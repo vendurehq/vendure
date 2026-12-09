@@ -40,7 +40,8 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
     config.authOptions.tokenMethod = ['cookie', 'bearer', 'api-key'];
 
     const { server, adminClient } = createTestEnvironment(config);
-    const adminApiUrl = `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
+    const adminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
     const apiKeyHeader = String(config.authOptions.apiKeyHeaderKey);
 
     const manager = { emailAddress: 'apikey-manager@test.com', password: 'test-password' };
@@ -60,7 +61,7 @@ describe('API-key authorization (GHSA-37xp-mjp8-6f9x)', () => {
      * cookie/bearer session. Returns the parsed GraphQL response.
      */
     async function queryWithApiKey(apiKey: string, query: string): Promise<any> {
-        return fetch(adminApiUrl, {
+        return fetch(adminApiUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', [apiKeyHeader]: apiKey },
             body: JSON.stringify({ query }),

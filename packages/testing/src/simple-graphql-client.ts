@@ -1,5 +1,12 @@
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
-import { SUPER_ADMIN_USER_IDENTIFIER, SUPER_ADMIN_USER_PASSWORD } from '@vendure/common/lib/shared-constants';
+import {
+    DEFAULT_MARKET_CODE_KEY,
+    DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+    DEFAULT_SELLER_HEADER_KEY,
+    DEFAULT_STORE_HEADER_KEY,
+    SUPER_ADMIN_USER_IDENTIFIER,
+    SUPER_ADMIN_USER_PASSWORD,
+} from '@vendure/common/lib/shared-constants';
 import { VendureConfig } from '@vendure/core';
 import fs from 'fs';
 import { DocumentNode } from 'graphql';
@@ -17,8 +24,16 @@ const LOGIN = gql`
             ... on CurrentUser {
                 id
                 identifier
-                channels {
-                    token
+                scopes {
+                    global
+                    stores {
+                        storeId
+                        permissions
+                    }
+                    sellers {
+                        sellerId
+                        permissions
+                    }
                 }
             }
             ... on ErrorResult {
@@ -39,13 +54,19 @@ const LOGIN = gql`
 export class SimpleGraphQLClient {
     private authToken: string;
     private channelToken: string | null = null;
+    private autoScopedStore = false;
     private headers: { [key: string]: any } = {
         'Apollo-Require-Preflight': 'true',
     };
 
+    /**
+     * @param apiUrl The URL of the GraphQL API. A function is called for each request, so the URL
+     * can contain a port that is only known after the server starts to listen. The function form
+     * is available since 4.0.0.
+     */
     constructor(
         private vendureConfig: Required<VendureConfig>,
-        private apiUrl: string = '',
+        private apiUrl: string | (() => string) = '',
     ) {}
 
     /**
@@ -59,13 +80,99 @@ export class SimpleGraphQLClient {
 
     /**
      * @description
-     * Sets the authToken to be used in each GraphQL request.
+     * Sets the token of the SalesChannel (formerly the Channel) to be named in each GraphQL
+     * request. It is sent in the SalesChannel token header (`apiOptions.salesChannelTokenKey`).
+     * `null` stops sending the header.
      */
     setChannelToken(token: string | null) {
-        this.channelToken = token;
-        if (this.vendureConfig.apiOptions.channelTokenKey) {
-            this.headers[this.vendureConfig.apiOptions.channelTokenKey] = this.channelToken;
+        if (this.autoScopedStore) {
+            this.setStoreHeader(undefined);
         }
+        this.channelToken = token;
+        this.setHeader(
+            this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+            token,
+        );
+    }
+
+    /**
+     * @description
+     * Sets the code of the Market which each subsequent request names in the Market header
+     * (`apiOptions.marketCodeKey`), or stops sending the header when passed `null`.
+     *
+     * @since 4.0.0
+     */
+    setMarketCode(code: string | null) {
+        this.setHeader(this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY, code);
+    }
+
+    /**
+     * @description
+     * Sets the id of the Store which each subsequent Admin API request names in the Store header
+     * (`apiOptions.storeHeaderKey`), or stops sending the header when passed `undefined`.
+     *
+     * @since 4.0.0
+     */
+    setStoreHeader(storeId: string | undefined) {
+        this.autoScopedStore = false;
+        this.setHeader(
+            this.vendureConfig.apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY,
+            storeId ?? null,
+        );
+    }
+
+    /**
+     * @description
+     * Sets the id of the Seller which each subsequent Admin API request names in the Seller header
+     * (`apiOptions.sellerHeaderKey`), or stops sending the header when passed `undefined`.
+     *
+     * @since 4.0.0
+     */
+    setSellerHeader(sellerId: string | undefined) {
+        this.setHeader(
+            this.vendureConfig.apiOptions.sellerHeaderKey ?? DEFAULT_SELLER_HEADER_KEY,
+            sellerId ?? null,
+        );
+    }
+
+    /**
+     * @description
+     * Returns the Market code set by {@link SimpleGraphQLClient.setMarketCode}, if any.
+     *
+     * @since 4.0.0
+     */
+    getMarketCode(): string | null {
+        return this.headers[this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY] ?? null;
+    }
+
+    /**
+     * @description
+     * Returns the Store id set by {@link SimpleGraphQLClient.setStoreHeader}, if any.
+     *
+     * @since 4.0.0
+     */
+    getStoreHeader(): string | undefined {
+        return this.headers[this.vendureConfig.apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY];
+    }
+
+    /**
+     * @description
+     * Returns the Seller id set by {@link SimpleGraphQLClient.setSellerHeader}, if any.
+     *
+     * @since 4.0.0
+     */
+    getSellerHeader(): string | undefined {
+        return this.headers[this.vendureConfig.apiOptions.sellerHeaderKey ?? DEFAULT_SELLER_HEADER_KEY];
+    }
+
+    /**
+     * @description
+     * Returns the SalesChannel token set by {@link SimpleGraphQLClient.setChannelToken}, if any.
+     *
+     * @since 4.0.0
+     */
+    getChannelToken(): string | null {
+        return this.channelToken;
     }
 
     /**
@@ -153,6 +260,9 @@ export class SimpleGraphQLClient {
     async asUserWithCredentials(username: string, password: string) {
         // first log out as the current user
         if (this.authToken) {
+            if (this.autoScopedStore) {
+                this.setStoreHeader(undefined);
+            }
             await this.query(gql`
                 mutation {
                     logout {
@@ -162,8 +272,17 @@ export class SimpleGraphQLClient {
             `);
         }
         const result = await this.query(LOGIN, { username, password });
-        if (result.login.channels?.length === 1) {
-            this.setChannelToken(result.login.channels[0].token);
+        const scopes = result.login?.scopes;
+        if (
+            scopes &&
+            scopes.global.length === 0 &&
+            scopes.stores.length === 1 &&
+            scopes.sellers.length === 0 &&
+            this.getStoreHeader() === undefined &&
+            this.channelToken === null
+        ) {
+            this.setStoreHeader(scopes.stores[0].storeId);
+            this.autoScopedStore = true;
         }
         return result.login;
     }
@@ -185,6 +304,9 @@ export class SimpleGraphQLClient {
      * Logs out so that the client is then treated as an anonymous user.
      */
     async asAnonymousUser() {
+        if (this.autoScopedStore) {
+            this.setStoreHeader(undefined);
+        }
         await this.query(gql`
             mutation {
                 logout {
@@ -205,12 +327,17 @@ export class SimpleGraphQLClient {
             variables: variables ? variables : undefined,
         });
 
-        const url = queryParams ? this.apiUrl + `?${stringify(queryParams)}` : this.apiUrl;
+        const apiUrl = this.getApiUrl();
+        const url = queryParams ? apiUrl + `?${stringify(queryParams)}` : apiUrl;
 
         return this.fetch(url, {
             method: 'POST',
             body,
         });
+    }
+
+    private getApiUrl(): string {
+        return typeof this.apiUrl === 'function' ? this.apiUrl() : this.apiUrl;
     }
 
     private async getResult(response: Response): Promise<any> {
@@ -294,7 +421,7 @@ export class SimpleGraphQLClient {
             body.append(filePath.name, blob, filePath.file);
         });
 
-        const result = await fetch(this.apiUrl, {
+        const result = await fetch(this.getApiUrl(), {
             method: 'POST',
             body,
             headers: {

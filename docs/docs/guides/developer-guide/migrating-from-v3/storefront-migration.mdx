@@ -1,7 +1,7 @@
 ---
-title: "Storefront Migration"
-metaTitle: "Vendure v4 Storefront Migration - Shop API Breaking Changes"
-metaDescription: "Shop API changes in Vendure v4 that affect storefronts, such as Customers being limited to the Channels they are a member of, and removed deprecated fields."
+title: 'Storefront Migration'
+metaTitle: 'Vendure v4 Storefront Migration - Shop API Breaking Changes'
+metaDescription: 'Shop API changes in Vendure v4 that affect storefronts, such as Customers being limited to the Channels they are a member of, and removed deprecated fields.'
 order: 4
 ---
 
@@ -11,10 +11,64 @@ This page lists the v4 changes to the Shop API, and to the server defaults, that
 
 Single-channel storefronts are not affected. Where Customers use more than one Channel:
 
-- A Customer holds `Authenticated` only on the Channels they are a member of. With the default `CustomerChannelAssignmentStrategy` nothing changes for the shopper. With a strategy that declines the assignment, `me` fails with a `ForbiddenError` on that Channel, `activeCustomer` returns `null`, and `setCustomerForOrder` returns an `AlreadyLoggedInError`.
+- A Customer holds `Authenticated` only on the Channels of the Stores they are linked to. With the default `CustomerStoreLinkStrategy` nothing changes for the shopper. With a strategy that declines the link, `me` fails with a `ForbiddenError` on that Channel, `activeCustomer` returns `null`, and `setCustomerForOrder` returns an `AlreadyLoggedInError`.
 - `CurrentUser.channels`, returned by `login`, `authenticate` and `me`, lists only the Channels the Customer is a member of.
 
 For details, see [Storefront changes](/developer-guide/migrating-from-v3/role-assignments#storefront-changes).
+
+## SalesChannel tokens
+
+In v4 a storefront token names a SalesChannel, and through it a Store. The migration turns each v3 Channel token into a SalesChannel token, unchanged, so every token keeps working. See [What a v3 Channel becomes](/developer-guide/migrating-from-v3/channels#what-a-v3-channel-becomes).
+
+- **Send the token in the `vendure-sales-channel-token` header** (`apiOptions.salesChannelTokenKey`), or the query parameter of that name. The `vendure-token` header (`apiOptions.channelTokenKey`) is deprecated in v4.0. It is still read when a request sends no token in `vendure-sales-channel-token`.
+- **A Store with several SalesChannels needs a token.** A Shop API request without a token gets the only SalesChannel of its Store. When the Store has several, the request fails with `error.sales-channel-token-required`. In a v3 marketplace, the migration adds a SalesChannel to the marketplace Store for each Seller's token, so a storefront which sent no token in v3 must now send its own.
+
+## The `currencyCode` query parameter
+
+`?currencyCode=` no longer chooses the currency. A request is in the currency of its Market, and a v3 Channel with several currencies becomes one Market per currency. Name the Market by its code in the `vendure-market` header (`apiOptions.marketCodeKey`), or the query parameter of that name. A request which still sends `?currencyCode=` works only when it names the currency of its Market. Otherwise it fails with `error.currency-not-in-market`. See [Currency and tax come from the Market](/developer-guide/migrating-from-v3/breaking-api-changes#currency-and-tax-come-from-the-market), and [Changing the currency of an order](#changing-the-currency-of-an-order) below.
+
+## Variants that only a Seller sells
+
+In a v3 marketplace, each Seller had a Channel. After the migration, each of a Seller's ProductVariants has an `APPROVED` Listing of the Seller in the marketplace Store, and no Listing of the shop. The shop doesn't sell such a variant, so in the Shop API:
+
+- `ProductVariant.price` and `priceWithTax` are `null`, and `purchasable.isPurchasable` is `false`, with the reason `UNAVAILABLE`, because the shop has no offer of its own for it.
+- The Seller's price is in `ProductVariant.offers`, one offer for each Seller which sells the variant in the Store, and in `defaultOffer`, the offer that the `OfferSelectionStrategy` selects. Each offer has its `sellerId`, `seller`, `price`, `priceWithTax`, `stockLevel` and `purchasable`.
+- `addItemToOrder` without a `sellerId` returns a `VariantNotPurchasableError` with the reason `UNAVAILABLE`.
+
+Read the price and the Seller from `defaultOffer`, and pass its `sellerId` to `addItemToOrder`, or in each input of `addItemsToOrder`:
+
+```graphql
+query {
+    product(slug: "brass-lamp") {
+        variants {
+            id
+            defaultOffer {
+                sellerId
+                seller {
+                    name
+                }
+                priceWithTax
+                purchasable {
+                    isPurchasable
+                }
+            }
+        }
+    }
+}
+
+mutation {
+    addItemToOrder(productVariantId: "42", quantity: 1, sellerId: "3") {
+        ... on Order {
+            id
+        }
+        ... on VariantNotPurchasableError {
+            reason
+        }
+    }
+}
+```
+
+See [Seller detection](/developer-guide/migrating-from-v3/channels#seller-detection) for which Channels become Sellers.
 
 ## CORS and CSRF prevention
 
@@ -25,15 +79,45 @@ Two server defaults changed, and both can stop a storefront from reaching the Sh
 
 For details, see [Changed defaults](/developer-guide/migrating-from-v3/breaking-api-changes#cors-allows-no-cross-origin-requests).
 
+## Variants that can't be bought
+
+- `ProductVariant.price` and `priceWithTax` are nullable. They are `null` when the variant has no price, never 0. Show the reason from the new `purchasable` field instead: `UNAVAILABLE`, `PRICE_ON_REQUEST` or `OUT_OF_STOCK`.
+- `addItemToOrder` and `addItemsToOrder` return a `VariantNotPurchasableError` with the same reasons, where they used to throw. This covers a variant with no price, a variant with no price for the shopper, a disabled variant and a variant ID that does not exist in the Channel. Add `... on VariantNotPurchasableError { reason }` to these mutations.
+
+For details, see [Variants that can't be bought](/developer-guide/migrating-from-v3/breaking-api-changes#variants-that-cant-be-bought).
+
+## Changing the currency of an order
+
+`setCurrencyCodeForOrder` is replaced by `setOrderMarket(marketCode, removeUnpurchasable)`. A storefront which lets shoppers switch currency switches the Market: it sends the new Market's code in the `vendure-market` header, and moves an order which already has lines with `setOrderMarket`. When some lines have no price in the new Market, `setOrderMarket` returns an `OrderLinesNotPurchasableError` with the lines and the reason for each. Show them, and call it again with `removeUnpurchasable: true` to remove them. When the order's shipping address is in a country which the new Market does not ship to, it returns a `ShippingCountryNotInMarketError` with the `countryCode` and `marketCode`.
+
+A shipping address must be in a country of the order's Market. Otherwise `setOrderShippingAddress` fails with `error.shipping-country-not-in-market`.
+
+## Lines that can't be bought at checkout
+
+The active order follows the shopper across the SalesChannels of the Store, and its lines are checked when they log in, when it moves, and at checkout. A line that can't be bought stays in the order with its `notPurchasableReason` (`UNAVAILABLE`, `PRICE_ON_REQUEST` or `OUT_OF_STOCK`). Show the reason on the line. While such a line is in the order, `transitionOrderToState(state: "ArrangingPayment")` returns an `OrderLinesNotPurchasableError` with the lines and their reasons: add `... on OrderLinesNotPurchasableError { lines { orderLineId reason } }` to the mutation, and let the shopper remove the lines.
+
+For details, see [Orders belong to a Store, Market and SalesChannel](/developer-guide/migrating-from-v3/breaking-api-changes#orders-belong-to-a-store-market-and-saleschannel).
+
+## The price is frozen in ArrangingPayment
+
+The customer pays exactly the price of the Order when it moves to `ArrangingPayment`. In that state, changing the coupon codes, the addresses or the customer returns an `OrderModificationError`. Collect them before the move, or move the Order back to `AddingItems` with `transitionOrderToState` first. `addPaymentToOrder` no longer returns `CouponRemovedDuringCheckoutError`. For details, see [Checkout prices the Order once](/developer-guide/migrating-from-v3/breaking-api-changes#checkout-prices-the-order-once).
+
+## Order totals and pricing status
+
+- `Order.subTotal` and `subTotalWithTax` no longer include the surcharges. Show them with the new `surchargeTotal` and `surchargeTotalWithTax`, or the `surcharges` list. `total` and `totalWithTax` are unchanged. See [`subTotal` no longer includes surcharges](/developer-guide/migrating-from-v3/order-pricing#subtotal-no-longer-includes-surcharges).
+- `Order.pricingStatus` is `ESTIMATE` while the prices may still change, for example while an external price service is unavailable, and the move to `ArrangingPayment` is refused until it is `FINAL`. `Order.pricingProblems` says why, in a message you can show to the customer.
+- `ShippingLine.shippingMethod` is nullable, for the shipping of an Order imported from another platform.
+- An OrderLine with a `pricingKey`, such as a free gift that the pricing strategy adds, may not allow the customer to remove it or change its quantity. Read `customerCanRemove` and `customerCanChangeQuantity` to hide the controls.
+
 ## Removed deprecated fields
 
 These Shop API fields were deprecated during v3 and are removed in v4:
 
-| Removed | Use instead |
-|---|---|
+| Removed                                                          | Use instead                                                                                                                                      |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SearchInput.facetValueIds` and `SearchInput.facetValueOperator` | `SearchInput.facetValueFilters`. `facetValueIds: [a, b]` with `AND` becomes `[{ and: a }, { and: b }]`; with `OR` it becomes `[{ or: [a, b] }]`. |
-| `Channel.currencyCode` | `Channel.defaultCurrencyCode` |
-| `Fulfillment.summary` | `Fulfillment.lines` |
+| `Channel.currencyCode`                                           | `Channel.defaultCurrencyCode`                                                                                                                    |
+| `Fulfillment.summary`                                            | `Fulfillment.lines`                                                                                                                              |
 
 ## Next steps
 

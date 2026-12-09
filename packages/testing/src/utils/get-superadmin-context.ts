@@ -1,37 +1,30 @@
 import { INestApplicationContext } from '@nestjs/common';
-import { ChannelService, ConfigService, RequestContext, TransactionalConnection, User } from '@vendure/core';
+import {
+    ConfigService,
+    RequestContext,
+    RequestContextService,
+    TransactionalConnection,
+    User,
+} from '@vendure/core';
 
 /**
  * @description
- * Creates a {@link RequestContext} configured for the default Channel with the activeUser set
- * as the superadmin user. Useful for populating data.
+ * Creates a global {@link RequestContext} with the activeUser set as the superadmin user.
+ * With a single Store, the context also carries that Store, its default Market and its default
+ * SalesChannel. Useful for populating data.
  *
  * @docsCategory testing
  */
 export async function getSuperadminContext(app: INestApplicationContext): Promise<RequestContext> {
-    const defaultChannel = await app.get(ChannelService).getDefaultChannel();
     const connection = app.get(TransactionalConnection);
     const configService = app.get(ConfigService);
     const { superadminCredentials } = configService.authOptions;
     const superAdminUser = await connection.rawConnection
         .getRepository(User)
         .findOneOrFail({ where: { identifier: superadminCredentials.identifier } });
-    return new RequestContext({
-        channel: defaultChannel,
+    return app.get(RequestContextService).create({
         apiType: 'admin',
-        isAuthorized: true,
-        authorizedAsOwnerOnly: false,
-        session: {
-            id: '',
-            token: '',
-            expires: new Date(),
-            cacheExpiry: 999999,
-            user: {
-                id: superAdminUser.id,
-                identifier: superAdminUser.identifier,
-                verified: true,
-                channelPermissions: [],
-            },
-        },
+        user: superAdminUser,
+        isGlobal: true,
     });
 }

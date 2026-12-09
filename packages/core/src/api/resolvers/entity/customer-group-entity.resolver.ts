@@ -5,7 +5,9 @@ import { GraphQLResolveInfo } from 'graphql';
 
 import { Customer } from '../../../entity/customer/customer.entity';
 import { CustomerGroup } from '../../../entity/customer-group/customer-group.entity';
+import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { CustomerGroupService } from '../../../service/services/customer-group.service';
+import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
@@ -28,5 +30,19 @@ export class CustomerGroupEntityResolver {
     ): Promise<PaginatedList<Customer>> {
         const { options } = this.idArgumentDecoder.decode(info, args);
         return this.customerGroupService.getGroupCustomers(ctx, customerGroup.id, options || undefined);
+    }
+}
+
+@Resolver('CustomerGroup')
+export class CustomerGroupAdminEntityResolver {
+    constructor(private customerPoolService: CustomerPoolService) {}
+
+    /**
+     * The group's pool. It is shown to any administrator who can read the group, including a
+     * Store administrator who cannot list the pools.
+     */
+    @ResolveField()
+    async pool(@Ctx() ctx: RequestContext, @Parent() customerGroup: CustomerGroup): Promise<CustomerPool> {
+        return customerGroup.pool ?? this.customerPoolService.findOneForPoolScoped(ctx, customerGroup.poolId);
     }
 }

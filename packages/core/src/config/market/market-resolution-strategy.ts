@@ -1,0 +1,120 @@
+import { Request } from 'express';
+
+import { ApiType } from '../../api/common/get-api-type';
+import type { RequestContext } from '../../api/common/request-context';
+import { InjectableStrategy } from '../../common/types/injectable-strategy';
+import { Market } from '../../entity/market/market.entity';
+import type { Order } from '../../entity/order/order.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Store } from '../../entity/store/store.entity';
+
+/**
+ * @description
+ * What a {@link MarketResolutionStrategy} picks the Market of a request from.
+ *
+ * @docsCategory markets
+ * @docsPage MarketResolutionStrategy
+ * @since 4.0.0
+ */
+export interface MarketResolutionInput {
+    /**
+     * @description
+     * The request, for a strategy which picks the Market from a domain, a path or another header.
+     */
+    req: Request;
+    /**
+     * @description
+     * Whether the request is to the Shop API or the Admin API.
+     */
+    apiType: ApiType;
+    /**
+     * @description
+     * The code which the request names in the Market header (`apiOptions.marketCodeKey`) or
+     * in the query parameter of the same name, if any.
+     */
+    marketCode?: string;
+    /**
+     * @description
+     * The Store of the request.
+     */
+    store: Store;
+    /**
+     * @description
+     * The SalesChannel of the request, if it has one.
+     */
+    salesChannel?: SalesChannel;
+    /**
+     * @description
+     * The Markets the request may be in, with their zones and countries, ordered by id: every
+     * Market of the Store, or the SalesChannel's allowed Markets if it limits them.
+     */
+    markets: Market[];
+}
+
+/**
+ * @description
+ * Picks the {@link Market} of each Shop API and Admin API request which has a Store. A Market
+ * holds the currency, languages and tax settings of a region, so this decides, for example,
+ * which country's storefront a request is for.
+ *
+ * The default, {@link DefaultMarketResolutionStrategy}, reads the code in the Market header and
+ * falls back to the SalesChannel's default Market, then the Store's. A custom strategy can pick
+ * the Market from the domain, the shipping country or the locale instead.
+ *
+ * It must return one of the given `markets`, or `undefined` for the Store's default Market. A
+ * Market of another Store is an error, and so is a Market which the request's SalesChannel
+ * doesn't allow. A strategy which can't accept the request, such as one
+ * which names a Market the Store doesn't have, throws an error, which the request then fails with.
+ *
+ * It runs for every request, so it should not query the database: the Store's Markets are given,
+ * and they are cached.
+ *
+ * :::info
+ *
+ * This is configured via the `apiOptions.marketResolutionStrategy` property of
+ * your VendureConfig.
+ *
+ * :::
+ *
+ * @docsCategory markets
+ * @docsPage MarketResolutionStrategy
+ * @docsWeight 0
+ * @since 4.0.0
+ */
+export interface MarketResolutionStrategy extends InjectableStrategy {
+    /**
+     * @description
+     * Returns the Market of the request: one of `input.markets`, or `undefined` for the Store's
+     * default Market. Throws an error to reject the request.
+     */
+    resolveMarket(input: MarketResolutionInput): Market | undefined | Promise<Market | undefined>;
+
+    /**
+     * @description
+     * Whether an Order in the Market may be shipped to the country, which is checked when its
+     * shipping address is set. An address that is refused is not stored, and the request fails
+     * with an error.
+     *
+     * Without this method, the country must be one of the Market's `countries`, and a Market
+     * without countries accepts every country, as {@link DefaultMarketResolutionStrategy} does.
+     * Implement it to relax the rule, for example for a Market which ships worldwide but is picked
+     * by country.
+     *
+     * @since 4.0.0
+     */
+    acceptsShippingCountry?(
+        ctx: RequestContext,
+        market: Market,
+        countryCode: string,
+        order: Order,
+    ): boolean | Promise<boolean>;
+}
+
+/**
+ * Whether the Market sells into the country: it has no countries, or the country is one of them.
+ *
+ * @internal
+ */
+export function marketSellsInto(market: Market, countryCode: string): boolean {
+    return !market.countries?.length || market.countries.some(country => country.code === countryCode);
+}

@@ -11,6 +11,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     EventBus,
     Order,
@@ -90,14 +91,15 @@ import {
     getActiveCustomerWithOrdersProductSlugDocument,
     getActiveOrderDocument,
     getOrderByCodeWithPaymentsDocument,
-    setCurrencyCodeForOrderDocument,
     setCustomerDocument,
+    setOrderMarketDocument,
     setShippingAddressDocument,
     setShippingMethodDocument,
     testOrderWithPaymentsFragment,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { currencyMarketCode } from './utils/currency-market';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
 
 describe('Orders resolver', () => {
@@ -134,9 +136,8 @@ describe('Orders resolver', () => {
         ResultOf<typeof cancelOrderDocument>['cancelOrder'],
         { errorCode: unknown }
     >;
-    type SetCurrencyCodeResult = ResultOfShop<
-        typeof setCurrencyCodeForOrderDocument
-    >['setCurrencyCodeForOrder'];
+    type SetOrderMarketResult = ResultOfShop<typeof setOrderMarketDocument>['setOrderMarket'];
+    type AddItemToOrderResult = ResultOfShop<typeof addItemToOrderDocument>['addItemToOrder'];
     type ShopOrderFragment = FragmentOfShop<typeof testOrderWithPaymentsFragment>;
 
     const canceledOrderGuard: ErrorResultGuard<CanceledOrderFragment> = createErrorResultGuard(
@@ -667,15 +668,15 @@ describe('Orders resolver', () => {
             });
 
             expect(result.order!.fulfillments?.length).toBe(1);
-            expect(result.order!.fulfillments![0]!.id).toBe(addFulfillmentToOrder.id);
-            expect(result.order!.fulfillments![0]!.lines).toEqual([
+            expect(result.order!.fulfillments![0].id).toBe(addFulfillmentToOrder.id);
+            expect(result.order!.fulfillments![0].lines).toEqual([
                 {
                     orderLineId: order?.lines[0].id,
                     quantity: order?.lines[0].quantity,
                 },
             ]);
             expect(
-                result.order!.fulfillments![0]!.lines.filter(l => l.orderLineId === lines[1].id).length,
+                result.order!.fulfillments![0].lines.filter(l => l.orderLineId === lines[1].id).length,
             ).toBe(0);
         });
 
@@ -2440,7 +2441,6 @@ describe('Orders resolver', () => {
                 .findOne(ctx, internalOrderId, [
                     'lines',
                     'lines.productVariant',
-                    'lines.productVariant.productVariantPrices',
                     'shippingLines',
                     'surcharges',
                     'customer',
@@ -2563,6 +2563,9 @@ describe('Orders resolver', () => {
                 internalOrderId,
                 loyaltyDiscount.id,
             );
+            if (!(afterRemoval instanceof Order)) {
+                throw new Error('Expected the Surcharge to be removed');
+            }
             expect(afterRemoval.surcharges.map(s => s.description)).toEqual(['Gift wrap']);
             expect(afterRemoval.subTotal).toBe(expectedSubTotal);
             expect(afterRemoval.surchargeTotal).toBe(200);
@@ -2622,8 +2625,10 @@ describe('Orders resolver', () => {
         });
     });
 
-    describe('set order currency code', () => {
-        it('throws if currency is not available on channel', async () => {
+    describe('set order market', () => {
+        const gbpMarketCode = currencyMarketCode(CurrencyCode.GBP);
+
+        it('throws if the Store has no Market with the code', async () => {
             await shopClient.asAnonymousUser();
             await shopClient.query(addItemToOrderDocument, {
                 productVariantId: 'T_1',
@@ -2631,44 +2636,69 @@ describe('Orders resolver', () => {
             });
 
             try {
-                await shopClient.query(setCurrencyCodeForOrderDocument, {
-                    currencyCode: 'GBP' as CurrencyCode,
-                });
+                await shopClient.query(setOrderMarketDocument, { marketCode: gbpMarketCode });
                 expect.fail('Should have thrown');
             } catch (e: any) {
-                expect(e.message).toContain('The currency "GBP" is not available in the current Channel');
+                expect(e.message).toContain(`has no Market with the code "${gbpMarketCode}"`);
             }
         });
 
-        it('returns order unchanged if setting same currency', async () => {
-            const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                currencyCode: 'USD' as CurrencyCode,
+        it('returns the order unchanged if it is already in the Market', async () => {
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: DEFAULT_CHANNEL_CODE,
             });
             expect(
-                (setCurrencyCodeForOrder as Extract<SetCurrencyCodeResult, { currencyCode: unknown }>)
-                    .currencyCode,
+                (setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>).currencyCode,
             ).toBe('USD');
         });
 
-        it('successfully changes currency code', async () => {
-            // First, add GBP as available currency on the default channel
+        it('lists the lines which have no price in the new Market, and changes nothing', async () => {
+            // A GBP Market in the default Channel's Store
             await adminClient.query(updateChannelDocument, {
                 input: {
                     id: 'T_1',
                     availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP],
                 },
             });
-
-            const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                currencyCode: 'GBP' as CurrencyCode,
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_2', prices: [{ currencyCode: CurrencyCode.GBP, price: 2000 }] }],
             });
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_2',
+                quantity: 1,
+            });
+            const lines = (addItemToOrder as Extract<AddItemToOrderResult, { lines: unknown }>).lines;
+            const t1Line = lines.find(l => l.productVariant.id === 'T_1')!;
+
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: gbpMarketCode,
+            });
+            expect(setOrderMarket).toEqual(
+                expect.objectContaining({
+                    errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+                    message: 'Some lines of the Order cannot be bought',
+                    lines: [{ orderLineId: t1Line.id, productVariantId: 'T_1', reason: 'UNAVAILABLE' }],
+                }),
+            );
+            const { activeOrder: unchanged } = await shopClient.query(getActiveOrderDocument);
+            expect(unchanged?.currencyCode).toBe('USD');
+            expect(unchanged?.lines.length).toBe(2);
             expect(
-                (setCurrencyCodeForOrder as Extract<SetCurrencyCodeResult, { currencyCode: unknown }>)
-                    .currencyCode,
-            ).toBe('GBP');
+                unchanged?.history.items.filter(i => i.type === HistoryEntryType.ORDER_CURRENCY_UPDATED),
+            ).toEqual([]);
         });
 
-        it('creates a history entry when currency is changed', async () => {
+        it('removes those lines with removeUnpurchasable, and prices the rest in the new Market', async () => {
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: gbpMarketCode,
+                removeUnpurchasable: true,
+            });
+            const moved = setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>;
+            expect(moved.currencyCode).toBe('GBP');
+            expect(moved.lines.map(l => [l.productVariant.id, l.unitPrice])).toEqual([['T_2', 2000]]);
+        });
+
+        it('creates a history entry when the currency changes', async () => {
             const { activeOrder } = await shopClient.query(getActiveOrderDocument);
             expect(activeOrder).not.toBeNull();
             const currencyUpdatedEntry = activeOrder!.history.items.find(
@@ -2677,6 +2707,29 @@ describe('Orders resolver', () => {
             expect(currencyUpdatedEntry).toBeDefined();
             expect(currencyUpdatedEntry!.data.previousCurrency).toBe('USD');
             expect(currencyUpdatedEntry!.data.newCurrency).toBe('GBP');
+        });
+
+        it('keeps the Market of an order with lines when a request names another Market', async () => {
+            // A request in the default (USD) Market
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_2',
+                quantity: 1,
+            });
+            const order = addItemToOrder as Extract<AddItemToOrderResult, { lines: unknown }>;
+            expect(order.currencyCode).toBe('GBP');
+            expect(order.lines.map(l => [l.productVariant.id, l.quantity, l.unitPrice])).toEqual([
+                ['T_2', 2, 2000],
+            ]);
+        });
+
+        it('moves back, and prices the lines in the first Market again', async () => {
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: DEFAULT_CHANNEL_CODE,
+            });
+            const moved = setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>;
+            expect(moved.currencyCode).toBe('USD');
+            expect(moved.lines.map(l => l.productVariant.id)).toEqual(['T_2']);
+            expect(moved.lines[0].unitPrice).not.toBe(2000);
         });
 
         it('returns error if order is not in AddingItems state', async () => {
@@ -2704,12 +2757,11 @@ describe('Orders resolver', () => {
             });
             expect((transitionOrderToState as { state?: string } | null)?.state).toBe('ArrangingPayment');
 
-            const { setCurrencyCodeForOrder } = await shopClient.query(setCurrencyCodeForOrderDocument, {
-                currencyCode: 'USD' as CurrencyCode,
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: gbpMarketCode,
             });
             expect(
-                (setCurrencyCodeForOrder as Exclude<SetCurrencyCodeResult, { currencyCode: unknown }>)
-                    .errorCode,
+                (setOrderMarket as Exclude<SetOrderMarketResult, { currencyCode: unknown }>).errorCode,
             ).toBe('ORDER_MODIFICATION_ERROR');
         });
     });

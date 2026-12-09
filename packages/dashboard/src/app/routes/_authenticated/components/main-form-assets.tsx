@@ -49,11 +49,14 @@ export function MainFormAssetsField({
     featuredAsset,
     form,
     className,
+    updatePermissions,
 }: Readonly<{
     assets?: AssetFragment[];
     featuredAsset?: AssetFragment | null;
     form: UseFormReturn<any>;
     className?: string;
+    /** `false` shows the assets read-only. */
+    updatePermissions?: boolean;
 }>) {
     return (
         <MainFormAssets>
@@ -65,6 +68,7 @@ export function MainFormAssetsField({
                     <EntityAssets
                         assets={assets}
                         featuredAsset={featuredAsset}
+                        updatePermissions={updatePermissions}
                         value={form.getValues()}
                         onChange={value => {
                             form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {

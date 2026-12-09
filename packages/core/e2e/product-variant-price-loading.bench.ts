@@ -1,8 +1,8 @@
 /* eslint-disable no-console */
 /**
  * OSS-1009: measures what a request reads, and how fast it is, as the number of Channels a
- * ProductVariant is assigned to grows. Before v4.0 `ProductVariant.productVariantPrices` was
- * eager, so every variant arrived with one price row per Channel.
+ * ProductVariant is assigned to grows. Before v4.0 a variant's prices were an eager relation, so
+ * every variant arrived with one price row per Channel.
  *
  * Postgres only, because the rows read come from `pg_stat_statements`. Start Postgres with
  * `-c shared_preload_libraries=pg_stat_statements`, then:
@@ -18,7 +18,7 @@
  */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import fs from 'fs';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -97,15 +97,6 @@ const ADMIN_VARIANTS = gql`
                     price
                     currencyCode
                 }
-            }
-        }
-    }
-`;
-const CREATE_CHANNEL = gql`
-    mutation BenchCreateChannel($input: CreateChannelInput!) {
-        createChannel(input: $input) {
-            ... on Channel {
-                id
             }
         }
     }
@@ -238,6 +229,8 @@ interface ScenarioResult {
     scenario: string;
     queries: number;
     rows: number;
+    /** The queries which read prices from the price lists. */
+    priceQueries: number;
     meanMs: number;
     p50Ms: number;
     p95Ms: number;
@@ -330,24 +323,22 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
         while (channelCount < target) {
             const code = `bench-${channelCount}`;
             ownChannelToken ??= code;
-            const { createChannel } = await adminClient.query(CREATE_CHANNEL, {
-                input: {
-                    code,
-                    token: code,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code,
+                token: code,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
             await adminClient.query(ASSIGN_PRODUCTS, {
-                input: { channelId: createChannel.id, productIds, priceFactor: 1 + channelCount / 100 },
+                input: { channelId: storeId, productIds, priceFactor: 1 + channelCount / 100 },
             });
             // Every Channel offers the same facets, so that the facet values of a variant grow with
             // the number of Channels too.
             await adminClient.query(ASSIGN_FACETS, {
-                input: { channelId: createChannel.id, facetIds },
+                input: { channelId: storeId, facetIds },
             });
             // Each Channel has a shipping and a payment method of its own, as each tenant or seller
             // would. Created in the Channel, they are also assigned to the default Channel.
@@ -399,6 +390,13 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
              WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
                AND query NOT ILIKE '%pg_stat_statements%'`,
         );
+        const [priceStats] = await query(
+            `SELECT COALESCE(SUM(calls), 0) AS calls
+             FROM pg_stat_statements
+             WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+               AND query NOT ILIKE '%pg_stat_statements%'
+               AND query ILIKE '%price_list_entry%'`,
+        );
         if (process.env.BENCH_DUMP) {
             // The queries which read the most rows, to see where they come from.
             const top = await query(
@@ -413,6 +411,7 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
         return {
             queries: Math.round(Number(stats.calls) / ROW_SAMPLES),
             rows: Math.round(Number(stats.rows) / ROW_SAMPLES),
+            priceQueries: Math.round(Number(priceStats.calls) / ROW_SAMPLES),
         };
     }
 

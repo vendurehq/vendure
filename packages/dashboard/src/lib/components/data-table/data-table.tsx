@@ -10,10 +10,10 @@ import { toast } from '@/vdb/components/ui/sonner.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { TableCell, TableRow } from '@/vdb/components/ui/table.js';
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useDragAndDrop } from '@/vdb/hooks/use-drag-and-drop.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { closestCenter, DndContext } from '@dnd-kit/core';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
@@ -220,7 +220,7 @@ interface DataTableProps<TData> {
      * @description
      * Keeps the row selection in session storage under this key, so it survives
      * opening an item and going back, and a reload in the same tab. Name the list
-     * and anything that scopes its rows, such as the channel. Without it the
+     * and anything that scopes its rows, such as the Store or Seller. Without it the
      * selection lasts until the table unmounts.
      *
      * @since 4.0.0
@@ -232,7 +232,7 @@ interface DataTableProps<TData> {
      * next first load draws as many skeleton rows as the page will have, so the
      * table keeps its height when the rows arrive, also after a reload. The total
      * is read once, when the table mounts, so the key must be known then: name the
-     * list, and leave out anything that loads later, such as the active channel.
+     * list, and leave out anything that loads later, such as the active scope.
      * Without it the first load draws one full page of skeleton rows.
      *
      * @since 4.0.0
@@ -391,7 +391,7 @@ export function DataTable<TData>({
         ? (columnFiltersProp ?? NO_COLUMN_FILTERS)
         : localColumnFilters;
     const [searchTerm, setSearchTerm] = React.useState<string>('');
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const { pageId } = usePage();
     const { t } = useLingui();
     const [pagination, setPagination] = React.useState<PaginationState>(() =>
@@ -490,6 +490,22 @@ export function DataTable<TData>({
         setColumnVisibility(defaultColumnVisibility);
     }, [defaultColumnVisibility]);
 
+    // Sync external updates to `columnFilters` (e.g. a page clearing or stripping a
+    // scope-unavailable filter) into DataTable's internal state so toolbar chips,
+    // saved views, and URL sync via `onFilterChange` stay consistent. Controlled
+    // filters are read from the prop directly and need no sync.
+    const lastAppliedFiltersRef = useRef<string>(JSON.stringify(columnFiltersProp ?? []));
+    useEffect(() => {
+        if (controlledColumnFilters) return;
+        const next = columnFiltersProp ?? NO_COLUMN_FILTERS;
+        const serialized = JSON.stringify(next);
+        if (lastAppliedFiltersRef.current === serialized) return;
+        lastAppliedFiltersRef.current = serialized;
+        if (JSON.stringify(prevColumnFiltersRef.current) !== serialized) {
+            setLocalColumnFilters(next);
+        }
+    }, [columnFiltersProp, controlledColumnFilters]);
+
     const isDragDisabled = disableDragAndDrop || !onReorder;
     const isDraggableEnabled = !isDragDisabled;
 
@@ -565,13 +581,26 @@ export function DataTable<TData>({
         onSearchTermChange?.(value);
     };
 
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    const knownColumnIds = new Set(
+        columns
+            .map(c => c.id ?? ('accessorKey' in c && c.accessorKey ? String(c.accessorKey) : undefined))
+            .filter((id): id is string => Boolean(id)),
+    );
+    // A filter on a column the table does not have (e.g. one the page strips when the scope
+    // changes) gets no chip and does not count as an active filter.
+    const knownColumnFilters = columnFilters.filter(
+        f => !!facetedFilters?.[f.id] || knownColumnIds.has(f.id),
+    );
+    // The same array when nothing is hidden, so the table state keeps its identity.
+    const activeColumnFilters =
+        knownColumnFilters.length === columnFilters.length ? columnFilters : knownColumnFilters;
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
     const { getTranslatedFieldName } = useDynamicTranslations();
     // Distinguishes the two empty states: `hasActiveFilters` means data may
     // exist but the current query hides it (offer clear-filters), otherwise
     // it's a genuine first-run empty (neutral message; the surrounding page
     // owns any create action, so the table can't teach it).
-    const hasActiveFilters = columnFilters.length > 0 || searchTerm.trim().length > 0;
+    const hasActiveFilters = activeColumnFilters.length > 0 || searchTerm.trim().length > 0;
     const clearFiltersAndSearch = () => {
         setColumnFilters([]);
         handleSearchChange('');
@@ -675,7 +704,7 @@ export function DataTable<TData>({
     };
 
     // One entry per applied filter: the chip text and the editor its chip opens.
-    const filterColumns: DataTableFilterColumn<TData>[] = columnFilters.map(filter => {
+    const filterColumns: DataTableFilterColumn<TData>[] = activeColumnFilters.map(filter => {
         const faceted = facetedFilters?.[filter.id];
         if (faceted) {
             return {
@@ -874,12 +903,18 @@ export function DataTable<TData>({
                         }
                         toolbar={hasToolbarContent ? renderToolbar : undefined}
                         filters={{
-                            value: columnFilters,
-                            onValueChange: setColumnFilters,
+                            value: activeColumnFilters,
+                            // Filters on columns the table does not have are kept, not shown.
+                            onValueChange: next =>
+                                setColumnFilters([
+                                    ...next,
+                                    ...columnFilters.filter(f => !activeColumnFilters.includes(f)),
+                                ]),
                             columns: filterColumns,
                             // The dashboard's own Filter menu adds filters.
                             showAddFilter: false,
-                            clearFilters: true,
+                            // Clears the hidden filters too.
+                            clearFilters: { onClear: () => setColumnFilters([]) },
                         }}
                         bulkActions={
                             hasSelectionColumn && bulkActions !== false

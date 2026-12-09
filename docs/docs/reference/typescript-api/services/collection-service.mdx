@@ -2,13 +2,13 @@
 title: "CollectionService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/collection.service.ts" sourceLine="121" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/collection.service.ts" sourceLine="158" packageName="@vendure/core" />
 
 Contains methods relating to [Collection](/reference/typescript-api/entities/collection#collection) entities.
 
 ```ts title="Signature"
 class CollectionService implements OnModuleInit {
-    constructor(connection: TransactionalConnection, channelService: ChannelService, assetService: AssetService, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, jobQueueService: JobQueueService, configService: ConfigService, slugValidator: SlugValidator, configArgService: ConfigArgService, customFieldRelationService: CustomFieldRelationService, translator: TranslatorService, roleService: RoleService, requestContextService: RequestContextService, transactionSubscriber: TransactionSubscriber)
+    constructor(connection: TransactionalConnection, channelService: ChannelService, assetService: AssetService, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, jobQueueService: JobQueueService, configService: ConfigService, slugValidator: SlugValidator, configArgService: ConfigArgService, customFieldRelationService: CustomFieldRelationService, translator: TranslatorService, roleService: RoleService, requestContextService: RequestContextService, transactionSubscriber: TransactionSubscriber, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, buyerVisibilityService: BuyerVisibilityService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Collection> & { topLevelOnly?: boolean }, relations?: RelationPaths<Collection>) => Promise<PaginatedList<Translated<Collection>>>;
     findOne(ctx: RequestContext, collectionId: ID, relations?: RelationPaths<Collection>) => Promise<Translated<Collection> | undefined>;
     findByIds(ctx: RequestContext, ids: ID[], relations?: RelationPaths<Collection>) => Promise<Array<Translated<Collection>>>;
@@ -25,7 +25,7 @@ class CollectionService implements OnModuleInit {
     getAncestors(collectionId: ID, ctx: RequestContext) => Promise<Array<Translated<Collection>>>;
     getAncestors(collectionId: ID, ctx?: RequestContext) => Promise<Array<Translated<Collection> | Collection>>;
     previewCollectionVariants(ctx: RequestContext, input: PreviewCollectionVariantsInput, options?: ListQueryOptions<ProductVariant>, relations?: RelationPaths<Collection>) => Promise<PaginatedList<ProductVariant>>;
-    create(ctx: RequestContext, input: CreateCollectionInput) => Promise<Translated<Collection>>;
+    create(ctx: RequestContext, input: CreateCollectionInput, slugOptions?: ValidateSlugsOptions) => Promise<Translated<Collection>>;
     update(ctx: RequestContext, input: UpdateCollectionInput) => Promise<Translated<Collection>>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
     move(ctx: RequestContext, input: MoveCollectionInput) => Promise<Translated<Collection>>;
@@ -131,7 +131,7 @@ will produce more queries the deeper the collection is in the tree.
 
 ### create
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateCollectionInput) => Promise<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateCollectionInput, slugOptions?: <a href='/reference/typescript-api/service-helpers/slug-validator#validateslugsoptions'>ValidateSlugsOptions</a>) => Promise<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>`}   />
 
 
 ### update

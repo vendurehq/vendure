@@ -229,7 +229,8 @@ const customConfig = mergeConfig(testConfig(), {
         PaymentMethod: [{ name: 'privateNote', type: 'string', public: false, nullable: true }],
         TaxCategory: [{ name: 'internalNote', type: 'string', internal: true, nullable: true }],
         Role: [{ name: 'note', type: 'string', nullable: true }],
-        ProductVariantPrice: [
+        // The custom fields of a ProductVariantPrice are those of its PriceListEntry
+        PriceListEntry: [
             {
                 name: 'costPrice',
                 type: 'int',

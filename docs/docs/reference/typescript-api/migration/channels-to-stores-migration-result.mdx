@@ -1,0 +1,54 @@
+---
+title: "ChannelsToStoresMigrationResult"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_mirror.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
+
+The result of [migrateChannelsToStores](/reference/typescript-api/migration/migrate-channels-to-stores#migratechannelstostores).
+
+```ts title="Signature"
+interface ChannelsToStoresMigrationResult {
+    created: number;
+    updated: number;
+    deletedOrphans: DeletedStoreMirrorOrphan[];
+    orphaned: StoreMirrorDrift[];
+    catalogAssignmentsCopied: { products: number; collections: number };
+    basePriceLists: { created: number; updated: number };
+}
+```
+
+<div className="members-wrapper">
+
+### created
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### updated
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### deletedOrphans
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/deleted-store-mirror-orphan#deletedstoremirrororphan'>DeletedStoreMirrorOrphan</a>[]`}   />
+
+
+### orphaned
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/store-mirror-drift#storemirrordrift'>StoreMirrorDrift</a>[]`}   />
+
+
+### catalogAssignmentsCopied
+
+<MemberInfo kind="property" type={`{ products: number; collections: number }`}   />
+
+
+### basePriceLists
+
+<MemberInfo kind="property" type={`{ created: number; updated: number }`}   />
+
+
+
+
+</div>

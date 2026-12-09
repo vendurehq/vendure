@@ -1,0 +1,42 @@
+---
+title: "MigrateOrderLineSellers"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_line_sellers.ts" sourceLine="101" packageName="@vendure/core" since="4.0.0" />
+
+Records the Seller of each v3 OrderLine and seller Order. It has two steps: call
+[prepareOrderLineSellers](/reference/typescript-api/migration/prepare-order-line-sellers#prepareorderlinesellers) before the generated statements, and this helper after them.
+
+In v3 an OrderLine recorded the Channel of its seller (`sellerChannelId`), which the
+`OrderSellerStrategy` set. In v4 it records the [Seller](/reference/typescript-api/entities/seller#seller) (`sellerId`), which the customer
+chooses when adding the line. Each line gets the Seller of its seller Channel, which
+`prepareOrderLineSellers()` copied, and each seller Order the Seller of its lines. Then the work
+table is dropped. `migrateOrdersToStores()` gives a seller Order the Store and Market of its
+aggregate Order.
+
+Lines and Orders which already have a Seller are left alone, so it is safe to run again. It
+throws when there is no work table while seller Orders have no Seller, which means that
+`prepareOrderLineSellers()` did not run before the generated statements: restore the backup,
+add the call, and run the migration again.
+
+*Example*
+
+```ts
+import { migrateOrderLineSellers, migrateOrdersToStores, prepareOrderLineSellers } from '@vendure/core';
+
+// In the v4 migration
+await prepareOrderLineSellers(queryRunner);
+// ... the generated statements ...
+await migrateOrderLineSellers(queryRunner);
+await migrateOrdersToStores(queryRunner);
+```
+
+```ts title="Signature"
+function migrateOrderLineSellers(queryRunner: QueryRunner): Promise<OrderLineSellersMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

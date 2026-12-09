@@ -1,0 +1,32 @@
+---
+title: "AppliedPriceList"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/common/types/common-types.ts" sourceLine="291" packageName="@vendure/core" since="4.0.0" />
+
+The [PriceList](/reference/typescript-api/entities/price-list#pricelist) that a price comes from, by its ID and code. An OrderLine keeps it as
+`appliedPriceList`, with no foreign key, so a past order keeps the attribution after the list is
+deleted.
+
+```ts title="Signature"
+interface AppliedPriceList {
+    id: ID;
+    code: string;
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>

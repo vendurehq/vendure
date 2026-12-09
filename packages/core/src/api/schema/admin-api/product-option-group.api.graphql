@@ -51,6 +51,8 @@ input CreateProductOptionGroupInput {
     code: String!
     translations: [ProductOptionGroupTranslationInput!]!
     options: [CreateGroupOptionInput!]
+    "The owner of the ProductOptionGroup. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0"
+    owner: OwnerInput
 }
 
 input UpdateProductOptionGroupInput {

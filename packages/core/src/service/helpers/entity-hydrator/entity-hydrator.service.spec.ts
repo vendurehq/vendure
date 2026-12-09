@@ -377,7 +377,25 @@ describe('EntityHydrator', () => {
                 { getApplicableTaxRate: () => Promise.resolve({ id: 1 }) } as any,
                 { getAllWithMembers: () => Promise.resolve([]) } as any,
                 { get: (_ctx: any, _key: any, getValue: () => any) => getValue() } as any,
-                {} as any,
+                {
+                    resolveCatalogOffers: (_ctx: any, ids: any[]) =>
+                        Promise.resolve(
+                            new Map(
+                                ids.map(id => [
+                                    String(id),
+                                    {
+                                        sellers: new Map(),
+                                        shop: {
+                                            price: 4200,
+                                            pricesIncludeTax: null,
+                                            priceListId: 1,
+                                            priceListCode: 'base',
+                                        },
+                                    },
+                                ]),
+                            ),
+                        ),
+                } as any,
             );
             const translator = { translate: (entity: any) => entity };
             const hydrator = new EntityHydrator(
@@ -386,14 +404,20 @@ describe('EntityHydrator', () => {
                 translator as any,
                 configService as any,
             );
-            const ctx = { channelId: 1, channel: { id: 1 }, currencyCode: 'USD' } as any;
+            const ctx = {
+                channelId: 1,
+                channel: { id: 1 },
+                store: { id: 1 },
+                market: { id: 1, currencyCode: 'USD' },
+                currencyCode: 'USD',
+                requireMarket: () => ({ id: 1, currencyCode: 'USD' }),
+            } as any;
             return { hydrator, ctx, target: new TestOrder() };
         }
 
         function createVariant(id: number): ProductVariant {
             return new ProductVariant({
                 id,
-                productVariantPrices: [{ price: 4200, currencyCode: 'USD', channelId: 1 }] as any,
                 taxCategory: { id: 1 } as any,
             });
         }

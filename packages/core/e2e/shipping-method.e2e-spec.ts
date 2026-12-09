@@ -11,7 +11,12 @@ import {
     ShippingCalculator,
     ShippingMethod,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createStore,
+    createTestEnvironment,
+    ErrorResultGuard,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -24,7 +29,6 @@ import { shippingMethodFragment } from './graphql/fragments-admin';
 import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignProductVariantToChannelDocument,
-    createChannelDocument,
     createPromotionDocument,
     createShippingMethodDocument,
     deleteShippingMethodDocument,
@@ -607,18 +611,15 @@ describe('ShippingMethod resolver', () => {
 
         beforeAll(async () => {
             // Create a new channel
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'shipping-test-channel',
-                    token: 'shipping-test-channel-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: 'USD',
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            });
-            channelId = (createChannel as { id: string }).id;
+            ({ storeId: channelId } = await createStore(adminClient, {
+                code: 'shipping-test-channel',
+                token: 'shipping-test-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            }));
 
             // Create a shipping method and assign it to the new channel
             const { createShippingMethod } = await adminClient.query(createShippingMethodDocument, {
@@ -693,6 +694,42 @@ describe('ShippingMethod resolver', () => {
                 expect(orderAfter!.shippingWithTax).toBe(0);
                 expect(orderAfter!.total).toBe(orderAfter!.subTotal);
                 expect(orderAfter!.totalWithTax).toBe(orderAfter!.subTotalWithTax);
+            } finally {
+                shopClient.setChannelToken('e2e-default-channel');
+            }
+        });
+
+        // OSS-1828: the price of an Order in ArrangingPayment is frozen
+        it('leaves an order in ArrangingPayment alone when its shipping method is unassigned', async () => {
+            await adminClient.query(assignShippingMethodsToChannelDocument, {
+                input: { channelId, shippingMethodIds: [shippingMethodId] },
+            });
+            shopClient.setChannelToken('shipping-test-channel-token');
+            try {
+                await shopClient.asAnonymousUser();
+                await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+                await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
+                await shopClient.query(setShippingAddressDocument, {
+                    input: { streetLine1: '1 Test Street', countryCode: 'GB' },
+                });
+                await shopClient.query(setCustomerDocument, {
+                    input: { firstName: 'Frozen', lastName: 'Shipping', emailAddress: 'frozen@test.com' },
+                });
+                const { transitionOrderToState } = await shopClient.query(transitionToStateDocument, {
+                    state: 'ArrangingPayment',
+                });
+                expect((transitionOrderToState as { state: string }).state).toBe('ArrangingPayment');
+                const { activeOrder: before } = await shopClient.query(getActiveOrderDocument);
+
+                await adminClient.query(removeShippingMethodsFromChannelDocument, {
+                    input: { channelId, shippingMethodIds: [shippingMethodId] },
+                });
+
+                const { activeOrder: after } = await shopClient.query(getActiveOrderDocument);
+                expect(after!.state).toBe('ArrangingPayment');
+                expect(after!.shippingLines).toHaveLength(1);
+                expect(after!.shipping).toBe(500);
+                expect(after!.totalWithTax).toBe(before!.totalWithTax);
             } finally {
                 shopClient.setChannelToken('e2e-default-channel');
             }
@@ -872,31 +909,25 @@ describe('ShippingMethod resolver', () => {
         }
 
         beforeAll(async () => {
-            const { createChannel: gbpChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'gbp-shipping-channel',
-                    token: GBP_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            });
-            gbpChannelId = (gbpChannel as { id: string }).id;
+            ({ storeId: gbpChannelId } = await createStore(adminClient, {
+                code: 'gbp-shipping-channel',
+                token: GBP_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            }));
 
-            const { createChannel: secondChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'second-shipping-channel',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            });
-            secondChannelId = (secondChannel as { id: string }).id;
+            ({ storeId: secondChannelId } = await createStore(adminClient, {
+                code: 'second-shipping-channel',
+                token: SECOND_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            }));
 
             const { createShippingMethod: multiMethod } = await adminClient.query(
                 createShippingMethodDocument,

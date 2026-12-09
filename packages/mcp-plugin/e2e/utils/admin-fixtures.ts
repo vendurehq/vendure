@@ -53,7 +53,10 @@ export async function provisionAdmin(
                 lastName: 'Admin',
                 emailAddress: email,
                 password: 'test',
-                roleAssignments: [{ roleId: role.createRole.id, channelId }],
+                // A Store has the id of its Channel
+                roleAssignments: [
+                    { roleId: role.createRole.id, scope: { kind: 'STORE', storeId: channelId } },
+                ],
             },
         },
     );

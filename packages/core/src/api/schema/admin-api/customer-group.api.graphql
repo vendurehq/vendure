@@ -29,6 +29,8 @@ input CustomerGroupListOptions
 input CreateCustomerGroupInput {
     name: String!
     customerIds: [ID!]
+    "The CustomerPool of the group. Defaults to the pool of the active Store. Only a global context may name another pool. Since 4.0.0"
+    poolId: ID
 }
 
 input UpdateCustomerGroupInput {

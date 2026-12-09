@@ -17,6 +17,25 @@ import { useState } from 'react';
 
 import { orderHistoryDocument, transitionOrderToStateDocument } from '../orders.graphql.js';
 
+type TransitionResult = ResultOf<typeof transitionOrderToStateDocument>['transitionOrderToState'];
+
+/**
+ * The error of a transition that did not happen, or undefined when the Order moved. An
+ * OrderLinesNotPurchasableError lists the lines that block it, with the reason of each.
+ */
+function getTransitionError(result: TransitionResult): string | undefined {
+    if (result?.__typename === 'OrderStateTransitionError') {
+        return result.transitionError;
+    }
+    if (result?.__typename === 'OrderLinesNotPurchasableError') {
+        const lines = result.lines
+            .map(line => `line ${line.orderLineId} (variant ${line.productVariantId}): ${line.reason}`)
+            .join('; ');
+        return `${result.message}: ${lines}`;
+    }
+    return undefined;
+}
+
 /**
  * The message of a failed request, or `fallback` when the error has no message, so the
  * user always sees that the request failed.
@@ -63,9 +82,7 @@ export function useTransitionOrderToState(orderId: string | undefined) {
                     id: orderId,
                     state,
                 });
-                if (transitionOrderToState?.__typename === 'OrderStateTransitionError') {
-                    return transitionOrderToState.transitionError;
-                }
+                return getTransitionError(transitionOrderToState);
             } catch (error) {
                 return getRequestErrorMessage(error, t`Failed to transition order to state`);
             }
@@ -144,8 +161,9 @@ function NextStateForm({
     const manuallyTransition = useMutation({
         mutationFn: api.mutate(transitionOrderToStateDocument),
         onSuccess: (result: ResultOf<typeof transitionOrderToStateDocument>) => {
-            if (result.transitionOrderToState?.__typename === 'OrderStateTransitionError') {
-                setTransitionError(result.transitionOrderToState.transitionError);
+            const errorMessage = getTransitionError(result.transitionOrderToState);
+            if (errorMessage) {
+                setTransitionError(errorMessage);
             } else {
                 setTransitionError(undefined);
                 onOpenChange(false);

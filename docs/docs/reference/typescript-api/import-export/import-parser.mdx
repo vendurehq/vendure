@@ -4,7 +4,7 @@ generated: true
 ---
 ## ImportParser
 
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="161" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="175" packageName="@vendure/core" />
 
 Validates and parses CSV files into a data structure which can then be used to created new entities.
 This is used internally by the [Importer](/reference/typescript-api/import-export/importer#importer).
@@ -28,7 +28,7 @@ returns a data structure which can then be used to populate Vendure using the [F
 </div>
 ## ParsedOptionGroup
 
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="48" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="47" packageName="@vendure/core" />
 
 The intermediate representation of an OptionGroup after it has been parsed
 by the [ImportParser](/reference/typescript-api/import-export/import-parser#importparser).
@@ -62,7 +62,7 @@ When two products specify the same code, they will share the option group.
 </div>
 ## ParsedFacet
 
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="70" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="69" packageName="@vendure/core" />
 
 The intermediate representation of a Facet after it has been parsed
 by the [ImportParser](/reference/typescript-api/import-export/import-parser#importparser).
@@ -89,7 +89,7 @@ interface ParsedFacet {
 </div>
 ## ParsedProductVariant
 
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="86" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="85" packageName="@vendure/core" />
 
 The intermediate representation of a ProductVariant after it has been parsed
 by the [ImportParser](/reference/typescript-api/import-export/import-parser#importparser).
@@ -97,10 +97,10 @@ by the [ImportParser](/reference/typescript-api/import-export/import-parser#impo
 ```ts title="Signature"
 interface ParsedProductVariant {
     sku: string;
-    price: number;
+    price?: number;
     taxCategory: string;
-    stockOnHand: number;
-    trackInventory: GlobalFlag;
+    stockOnHand?: number;
+    trackInventory?: GlobalFlag;
     assetPaths: string[];
     facets: ParsedFacet[];
     translations: Array<{
@@ -160,7 +160,7 @@ interface ParsedProductVariant {
 </div>
 ## ParsedProduct
 
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="111" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="122" packageName="@vendure/core" />
 
 The intermediate representation of a Product after it has been parsed
 by the [ImportParser](/reference/typescript-api/import-export/import-parser#importparser).
@@ -173,6 +173,9 @@ interface ParsedProduct {
     translations: Array<{
         languageCode: LanguageCode;
         name: string;
+        /**
+         * Empty for an empty cell. Since v4.0; before, it was generated from the name.
+         */
         slug: string;
         description: string;
         customFields: {
@@ -201,7 +204,7 @@ interface ParsedProduct {
 
 ### translations
 
-<MemberInfo kind="property" type={`Array<{         languageCode: <a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>;         name: string;         slug: string;         description: string;         customFields: {             [name: string]: string;         };     }>`}   />
+<MemberInfo kind="property" type={`Array<{         languageCode: <a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>;         name: string;         /**          * Empty for an empty cell. Since v4.0; before, it was generated from the name.          */         slug: string;         description: string;         customFields: {             [name: string]: string;         };     }>`}   />
 
 
 
@@ -209,7 +212,7 @@ interface ParsedProduct {
 </div>
 ## ParsedProductWithVariants
 
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="134" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="148" packageName="@vendure/core" />
 
 The data structure into which an import CSV file is parsed by the
 [ImportParser](/reference/typescript-api/import-export/import-parser#importparser) `parseProducts()` method.
@@ -238,7 +241,7 @@ interface ParsedProductWithVariants {
 </div>
 ## ParseResult
 
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="146" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/import-parser/import-parser.ts" sourceLine="160" packageName="@vendure/core" />
 
 The result returned by the [ImportParser](/reference/typescript-api/import-export/import-parser#importparser) `parseProducts()` method.
 

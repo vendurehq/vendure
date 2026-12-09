@@ -1,7 +1,7 @@
 ---
-title: "Breaking API Changes"
-metaTitle: "Vendure v3 to v4 Breaking API Changes"
-metaDescription: "Breaking API changes in Vendure v4 that affect plugins, custom code and Admin API clients, with the codemods and searches that find them."
+title: 'Breaking API Changes'
+metaTitle: 'Vendure v3 to v4 Breaking API Changes'
+metaDescription: 'Breaking API changes in Vendure v4 that affect plugins, custom code and Admin API clients, with the codemods and searches that find them.'
 order: 3
 ---
 
@@ -10,12 +10,22 @@ This page lists the v4 changes that break plugins, custom code and Admin API cli
 ## Codemods
 
 | Codemod | Change |
-|---|---|
+| --- | --- |
 | `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod) |
+| `npx vendure codemod channels [path]` | [Channels](/developer-guide/migrating-from-v3/channels#update-your-plugin-code): the `ctx.channel` and `ctx.channelId` reads whose target is clear, the permission checks that took a Channel id, the `channelId` option of the `ListQueryBuilder` for Products and Collections, and each `ChannelAware` entity, rewritten to the shape named in `vendure-v4-entities.json` in the project root. A first run writes that file, with a `null` shape for each entity: fill in `StoreAware`, `StoreRecord`, `Owned`, `PoolScoped` or `Child`, then run it again. See [Plugin entities scoped to Stores](#plugin-entities-scoped-to-stores). |
 
 A codemod makes the edits that have one right answer. Where the replacement depends on what your code is meant to do, it adds a `// TODO(vendure-v4):` comment naming the replacement instead.
 
-**Done when:** each codemod has run, and `rg "TODO\(vendure-v4\)"` lists only comments you still have to work through.
+`npx vendure codemod channels` adds a comment to:
+
+- each `ctx.channel` or `ctx.channelId` read whose target it can't tell, such as `ctx.channel.code`, `ctx.channel.token`, `ctx.channel.customFields`, `ctx.channel.availableCurrencyCodes`, the whole Channel passed to a function, and a comparison with `DEFAULT_CHANNEL_CODE`. The comment says why, and names the likely replacement: see [Replacing `ctx.channel`](/developer-guide/migrating-from-v3/channels#replacing-ctxchannel);
+- each `ChannelAware` entity without a shape in `vendure-v4-entities.json`, and each rewritten entity, with the helper that migrates its data;
+- the Channel events (`ChannelEvent`, `ProductChannelEvent`, `ProductVariantChannelEvent`, `ChangeChannelEvent`, `AssetChannelEvent`, `ChannelStockSettingsEvent` and `ChannelTaxCountryEvent`), and the `channel` and `userAndChannel` scopes of the settings store;
+- a permission target that may be a Seller's id rather than a Store's, `CurrentUser.channels` in code and in GraphQL documents, `SplitOrderContents.channelId`, `OrderSellerStrategy.setOrderLineSellerChannel()`, the `roles` of `ExternalAuthenticationService.createAdministratorAndUser()`, and each class that implements `SessionCacheStrategy`.
+
+A comment written by an earlier version, with a `// TODO(v4-channels):` prefix, counts as already there. Search for both prefixes.
+
+**Done when:** each codemod has run, and `rg "TODO\((vendure-v4|v4-channels)"` lists only comments you still have to work through.
 
 ## Finding code to update
 
@@ -31,21 +41,24 @@ rg -n "ApiPlayground|ApiDebug|healthChecks|HealthCheck|HealthIndicator|TaxRateMo
 rg -n "customFulfillmentProcess|customPaymentProcess|Custom(Order|Payment|Fulfillment|Refund)(Process|States)"
 rg -n "getOrderFromContext|addPromotionsToOrder|deleteGroupAndOptionsFromProduct|\.isAuthorized\b"
 rg -n "useExperimentalBundle|tanstackRouterPluginOptions|from '@/(vdb|graphql)/"
-rg -n "productVariantPrices|implements ProductVariantPrice(Selection|Calculation)Strategy"
+rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Strategy|ProductVariantPriceEvent|syncPricesAcrossChannels|product_variant_price"
 ```
 
-| Match | What to do |
-|---|---|
-| `RoleChangeEvent` | Subscribe to `RoleAssignmentEvent`. See [Events](/developer-guide/migrating-from-v3/role-assignments#events). |
-| `trackInventory`, `outOfStockThreshold`, `StockLocationStrategy`, `getAvailableStock(`, `createCancellationsForOrderLines` | See [Updating your code](/developer-guide/migrating-from-v3/inventory-tracking#updating-your-code). |
-| `getCustomerRole`, `CUSTOMER_ROLE_CODE`, `CUSTOMER_ROLE_DESCRIPTION` | Remove. There is no Customer role. See [Customers](/developer-guide/migrating-from-v3/role-assignments#customers). |
-| `getChannelsForRole`, `assignRoleToChannel`, `assertActiveUserCanGrantRoles`, `createApiKeyUser(`, `createAdministratorAndUser(` | See [Services](/developer-guide/migrating-from-v3/role-assignments#services). |
-| `user_roles_role`, `role_channels_channel` in SQL | Query the `role_assignment` table. See [Entities](/developer-guide/migrating-from-v3/role-assignments#entities). |
-| `implements SessionCacheStrategy` | Check that it stores `globalPermissions`. See [Sessions and permission checks](/developer-guide/migrating-from-v3/role-assignments#sessions-and-permission-checks). |
-| `roleIds` in Admin API calls | Works on the active Channel only. Move multi-channel clients to `assignRolesToUser`. See [Admin API](/developer-guide/migrating-from-v3/role-assignments#admin-api). |
-| Anything matched by the three searches before the last | See [Removed deprecated APIs](#removed-deprecated-apis). |
-| `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/` | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle). |
-| `productVariantPrices`, a custom `ProductVariantPriceSelectionStrategy` or `ProductVariantPriceCalculationStrategy` | See [ProductVariant prices are loaded per Channel](#productvariant-prices-are-loaded-per-channel). |
+| Match                                                                                                                            | What to do                                                                                                                                                           |
+| -------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RoleChangeEvent`                                                                                                                | Subscribe to `RoleAssignmentEvent`. See [Events](/developer-guide/migrating-from-v3/role-assignments#events).                                                        |
+| `trackInventory`, `outOfStockThreshold`, `StockLocationStrategy`, `getAvailableStock(`, `createCancellationsForOrderLines`       | See [Updating your code](/developer-guide/migrating-from-v3/inventory-tracking#updating-your-code).                                                                  |
+| `getCustomerRole`, `CUSTOMER_ROLE_CODE`, `CUSTOMER_ROLE_DESCRIPTION`                                                             | Remove. There is no Customer role. See [Customers](/developer-guide/migrating-from-v3/role-assignments#customers).                                                   |
+| `getChannelsForRole`, `assignRoleToChannel`, `assertActiveUserCanGrantRoles`, `createApiKeyUser(`, `createAdministratorAndUser(` | See [Services](/developer-guide/migrating-from-v3/role-assignments#services).                                                                                        |
+| `user_roles_role`, `role_channels_channel` in SQL                                                                                | Query the `role_assignment` table. See [Entities](/developer-guide/migrating-from-v3/role-assignments#entities).                                                     |
+| `implements SessionCacheStrategy`                                                                                                | Check that it stores `globalPermissions`. See [Sessions and permission checks](/developer-guide/migrating-from-v3/role-assignments#sessions-and-permission-checks).  |
+| `roleIds` in Admin API calls                                                                                                     | Works on the active Channel only. Move multi-channel clients to `assignRolesToUser`. See [Admin API](/developer-guide/migrating-from-v3/role-assignments#admin-api). |
+| Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
+| `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
+| `useChannel`, `ChannelProvider`, `activeChannelId`, `setActiveChannelId`, `channelTokenKey` in Dashboard code | See [The Dashboard works in a Store or Seller scope](#the-dashboard-works-in-a-store-or-seller-scope). |
+| The `channel-list` or `channel-detail` page ids, the `channels` nav item id, links to `/channels` | See [Store, Market, SalesChannel and CustomerPool pages](#store-market-saleschannel-and-customerpool-pages). |
+| `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
+| Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal`                                                   | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected).                                |
 
 **Done when:** every match is updated, and `npx tsc --noEmit` passes.
 
@@ -65,6 +78,48 @@ rg -n "productVariantPrices|implements ProductVariantPrice(Selection|Calculation
 
 For the full list, and what stays the same, see [Updating your code](/developer-guide/migrating-from-v3/role-assignments#updating-your-code).
 
+## Permission definitions take an options object
+
+The second argument of `CrudPermissionDefinition` and `RwPermissionDefinition` was a function which returns the description of each permission. It is now an options object, `{ description, scopes }`.
+
+```ts
+// Before
+export const wishlist = new CrudPermissionDefinition(
+    'Wishlist',
+    operation => `Allows to ${operation} wishlists`,
+);
+
+// After
+export const wishlist = new CrudPermissionDefinition('Wishlist', {
+    description: operation => `Allows to ${operation} wishlists`,
+});
+```
+
+The optional `scopes` lists where the permissions apply: `global`, `store` and `seller`. A definition without it applies at all three.
+
+## Order pricing
+
+Vendure v4 stores the prices and totals of every Order, and prices it with an `OrderPricingStrategy`. [Order pricing](/developer-guide/migrating-from-v3/order-pricing) is the upgrade guide for it: how to tell if you're affected, a recipe for each replacement of `OrderTaxCalculationStrategy`, code that writes prices, `subTotal` without surcharges, and the backfill of the existing Orders. The sections below list the changed APIs.
+
+## The `channels` and `sellers` queries show only what the Administrator may read
+
+An Administrator who holds the permission of the query only in some Stores lists only those. `channels` lists the Channels whose Store they hold `ReadChannel` or `ReadSettings` on, and the Channels of the Sellers they hold one for. `sellers` lists the Sellers they hold `ReadSeller` for, and the Sellers of the Channels whose Store they hold it on. A permission held globally lists everything, and holding some other permission does not. The totals and the pagination count only the visible rows, so the channel switcher of the Dashboard shrinks for a Store Administrator.
+
+The new `myChannels` query lists the Channels where the Administrator holds any permission, without needing `ReadChannel` or `ReadSettings`, for a channel switcher. It is paged, so it stays cheap with thousands of Stores.
+
+`ChannelService.findAll()` and `SellerService.findAll()` still list everything. Use the new `findAllVisible()` methods to apply the rule in your own code. A context with no active user is not restricted.
+
+Creating a Channel no longer clears the session cache, because a global assignment already covers a Store created later. Updating or deleting a Channel, and any change to a Role, still clear it.
+
+## API keys belong to no Channel
+
+`ApiKey.channels` is gone, and `ApiKey` is no longer `ChannelAware`. The scope of a key comes only from the role assignments of its User, which can be global, in a Store or for a Seller (a key can still not hold SuperAdmin). The role migration copies the roles of a key's User to every Channel the role was assigned to, and by default turns the grants on the default Channel into global assignments, which would make a key work in more Stores than it did. Call `narrowApiKeyRoleAssignments` after `migrateRoleAssignmentData` and before the statements that drop the `api_key_channels_channel` table, see [API keys](/developer-guide/migrating-from-v3/role-assignments#api-keys). It narrows each key to the Stores of the Channels it belonged to.
+
+- A key can be presented in any Store. It holds only what its assignments give it there.
+- `ApiKeyService.findOneByLookupId()` and the other lookups no longer filter by Channel. `RoleAssignmentService.assertValidApiKeyGrants(ctx, pairs)` no longer takes Channel ids.
+- A key without roles is seen only by its owner and by actors holding `ReadApiKey` globally.
+- Store-scoped custom fields on `ApiKey` are no longer possible. Its custom fields are global.
+
 ## Order item pricing
 
 The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-buyer-price). Without custom strategies, the prices do not change.
@@ -73,24 +128,58 @@ The default cart pricing now uses the [buyer price](/core-concepts/pricing/#the-
 - When the customer of an active order or a draft order changes, Vendure calculates the price of all lines again, so a custom `OrderItemPriceCalculationStrategy` now also runs for `setCustomerForOrder`, `setCustomerForDraftOrder`, `setOrderCustomer` and the login of a guest. A line that has no price for the new customer keeps its current price.
 - `OrderItemPriceCalculationStrategy.calculateUnitPrice()` has an optional last argument, `options?: { buyer?: Buyer }`. Vendure does not pass it, so existing strategies work without changes. A `StrategyLayer` can pass `options.buyer` to `inner`, and the default strategy then prices the line for that buyer and not for the customer of the order. A custom strategy that calls `calculateBuyerPriceForOrder()` should pass `buyer: options?.buyer` to it. A layer that calls `inner` with its own argument list should pass `options` on. See [the buyer](/core-concepts/pricing/#the-buyer).
 - `DefaultOrderItemPriceCalculationStrategy` is now exported from `@vendure/core`. You can extend or wrap it directly.
+- **The `quotedLinePrice` and `quotedQuantity` columns of `order_line`**, which v3.9 added for `calculateLinePrices()`, are removed. A line priced from `calculateLinePrices()` keeps its line price as its stored `linePrice`. The generated v4 migration reads the columns to fill the new price columns, and the migration that sets their constraints drops them. On the entity, `OrderLine.quotedLinePrice` and `OrderLine.quotedQuantity` now hold only the line price that `calculateLinePrices()` returned in the current request. If the quantity of a line changes and nothing asks for a new line price, the line is priced at its unit price times the new quantity. In v3.9 the line price was scaled to the new quantity instead.
 
-## ProductVariant prices are loaded per Channel
+## Variants that can't be bought
 
-`ProductVariant.productVariantPrices` is no longer an eager relation. In v3, every variant Vendure loaded came with one price row per Channel it is assigned to, although a request only needs the rows of its own Channel. With many Channels these rows were most of what a product page, a cart or a checkout read.
+Part of the v4 Channel redesign. A variant with no price, or with no price for the buyer, now gives one answer with a reason. See [When a variant can't be bought](/core-concepts/pricing/#when-a-variant-cant-be-bought).
 
-Now, when a variant is priced, the [`ProductPriceApplicator`](/reference/typescript-api/service-helpers/product-price-applicator) loads the prices of the active Channel, for all variants priced together in one query. The GraphQL APIs return the same prices as before.
+- `ProductVariant.price` and `priceWithTax` are nullable in both APIs. They are `null` when the variant has no price in the Channel and currency. In v3 they were 0, and selecting them in a query on such a variant threw "No price information was found". In TypeScript, `ProductVariant.price`, `priceWithTax` and `listPrice` are `number | null`.
+- `ProductPriceApplicator.applyChannelPriceAndTax()` and `ProductVariantService.applyChannelPriceAndTax()` no longer have the `throwIfNoPriceFound` argument. Check `variant.listPrice == null` instead. For an unpriced variant, the `ProductVariantPriceCalculationStrategy` is not called.
+- A `ProductVariantBuyerPriceStrategy` receives `listPrice: null` for a variant that has a price in the Channel, but not in the active currency. The default strategy then returns no price. A strategy that reads `listPrice` must handle `null`.
+- `NoBuyerPriceError` is replaced by `UnpurchasableVariantError`, which has a `reason`: `PRICE_MISSING` when the variant has no price in the active currency, `NO_BUYER_PRICE` when the strategy gives none for the buyer. The error message keys `error.no-buyer-price-for-product-variant` and `error.no-price-found-for-channel` are replaced by `error.variant-not-purchasable`.
+- `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder`, `modifyOrder` and `setCurrencyCodeForOrder` return a `VariantNotPurchasableError` instead of throwing. Add it to the error handling of your client. `OrderService.addItemsToOrder()` and `modifyOrder()` return it too. They check every item before they write to the Order, so an item that cannot be bought creates no OrderLine, publishes no `OrderLineEvent` and is not passed to the `OrderInterceptor`s. A currency change that leaves a line without a price changes nothing, and writes no history entry.
+- A disabled variant, or one whose product is disabled, gives a `VariantNotPurchasableError` with the reason `NOT_LISTED` (`UNAVAILABLE` in the Shop API), not an "entity not found" error. In the Shop API, a variant ID that does not exist in the Channel gives `UNAVAILABLE` too.
+- `assignProductVariantsToChannel` no longer creates a price of 0 in the target Channel for a variant with no price in the active Channel.
+- `ProductVariant.purchasable` is new in both APIs.
 
-What breaks:
+## Promotions
 
-- **Code which reads `variant.productVariantPrices`** after loading a variant with the `TransactionalConnection`, a repository or the `EntityHydrator`, or from an entity event, finds it `undefined` unless the query requested the relation. Request it (`relations: { productVariantPrices: true }`), or call `ProductVariantService.getProductVariantPrices(ctx, variantId)`, which returns the prices of the active Channel.
-- **A custom `ProductVariantPriceSelectionStrategy` or `ProductVariantPriceCalculationStrategy`** now sees only the prices of the active Channel, unless the variant was loaded with others. A strategy which falls back to the price of another Channel, such as the default Channel, has to load that price itself, for example with the `TransactionalConnection` from the `Injector`.
-- **Constructor:** `ProductPriceApplicator` takes a `TransactionalConnection` as its last argument. This only matters if you create it with `new` or subclass it with your own constructor.
+- `OrderLine.getUnitPriceForPromotion()` returns the line price divided by the quantity, before rounding, for every line. It can be a fraction of a cent, and can differ from `unitPrice` or `unitPriceWithTax` by less than a cent. A custom promotion action or condition that compares it with `unitPrice`, uses it as a key or expects a whole number should round it first.
+- An order-level discount is no longer lost when a line can't take its share. A line takes at most its prorated price, and the rest goes to the other lines in proportion to their weights. See [OrderLineDiscountDistributionStrategy](/reference/typescript-api/orders/order-line-discount-distribution-strategy). A custom strategy is called a second time for a line with cancelled units, and must compute the weight from the line it receives.
+- A line stores only as much of its order-level share as its price can hold after the `MoneyStrategy` rounds it. The cents a line can't store go to the other lines, in the order of the lines. With the default `MoneyStrategy` the whole discount is placed. With one that rounds each unit, the discount on the order can be smaller than the promotion's amount, by less than the smallest amount a line with room can store (about that line's quantity in cents), and a different order of the lines can place a different amount.
+- An order-level promotion action must return zero or a negative amount. A positive amount is rejected with an `OrderPricingValidationError`. Use a line charge for a positive amount.
+- The `DISTRIBUTED_ORDER_PROMOTION` adjustments of an order line no longer have `data.itemDistribution`, the split of the share per unit. Use the line's prorated prices.
 
-Saving a priced variant leaves the prices of its other Channels in place, even though the variant carries only those of the active Channel.
+## ProductVariant prices are PriceList entries
 
-Sorting or filtering a variant list by `price` or `priceWithTax` now uses the prices of the active Channel in the active currency. In v3 it used the prices of every Channel, so a list could be out of order when a variant cost more in one Channel than another.
+The prices of ProductVariants are the entries of [`PriceList`](/reference/typescript-api/entities/price-list)s. Each Store has a base list per currency, and a global default list per currency (`default-usd` and so on) holds the prices set in a global context. When a variant is priced, the price lists that apply in the active Store, Market and currency resolve its price, and the Store's own base price comes before the global default one. The database migration copies the v3 prices: see [ProductVariant prices](/developer-guide/migrating-from-v3/database-migration#productvariant-prices).
 
-Code which prices variants with `ProductPriceApplicator.applyChannelPriceAndTax()` or `ProductVariantService.applyChannelPriceAndTax()` needs no change. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadChannelPrices(ctx, variants)` first, so their prices are loaded in one query rather than one per variant.
+The Admin API keeps the `price` and `prices` inputs and fields of a variant, and the `ProductVariantPrice` GraphQL type, as a view of the active Store's base prices.
+
+Removed:
+
+| v3                                                                                                                                                                 | v4                                                                                                                                                                                                      |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| The `ProductVariantPrice` entity and `ProductVariant.productVariantPrices`                                                                                         | `PriceListEntry` rows of the base lists. `ProductVariantService.getProductVariantPrices(ctx, variantId)` returns the base prices of the active Store, or in a global context the global default prices. |
+| `ProductVariantPriceSelectionStrategy`, `DefaultProductVariantPriceSelectionStrategy` and `catalogOptions.productVariantPriceSelectionStrategy`                    | The price lists select the price. To price a variant differently for some buyers, add a PriceList that targets them, or implement a `ProductVariantBuyerPriceStrategy`.                                 |
+| `ProductVariantPriceUpdateStrategy`, `DefaultProductVariantPriceUpdateStrategy`, `syncPricesAcrossChannels` and `catalogOptions.productVariantPriceUpdateStrategy` | A price set in a global context is in the global default list, which applies in every Store without a base price of its own. To react to a price change, subscribe to `PriceListEntryEvent`.            |
+| `ProductVariantPriceEvent`                                                                                                                                         | `PriceListEntryEvent`                                                                                                                                                                                   |
+| Custom fields on `ProductVariantPrice`                                                                                                                             | Custom fields on `PriceListEntry`. Rename the key in your `customFields` config; Vendure refuses to start with the old one. The `ProductVariantPrice` GraphQL type shows them.                          |
+
+`ProductVariantPriceCalculationStrategy.calculate()` gets the resolved price as `inputPrice`, whether it includes tax as `inputPriceIncludesTax`, and the list it comes from as `priceList`, in place of the `productVariantPrice` argument.
+
+A variant is priced in one query for all the variants priced together. When you price variants one after another in a loop, call `ProductPriceApplicator.preloadChannelPrices(ctx, variants)` first. Code which prices variants with `ProductPriceApplicator.applyChannelPriceAndTax()` or `ProductVariantService.applyChannelPriceAndTax()` needs no change.
+
+**Constructor:** `ProductPriceApplicator` takes a `PriceListResolver` as its last argument. This only matters if you create it with `new` or subclass it with your own constructor.
+
+Sorting or filtering a variant list by `price` or `priceWithTax` uses the base price in the active currency, not the price that other lists resolve to.
+
+An OrderLine records the PriceList that its price comes from, as `appliedPriceList: { id, code }`. The Admin API shows it on `OrderLine`, and an `OrderPricingStrategy` reads it from the lines of its input. The line takes it from `metadata.appliedPriceList` of the price that sets its `listPrice`, which the default `ProductVariantBuyerPriceStrategy` sets. A price without it clears the line's attribution. So:
+
+- An `OrderItemPriceCalculationStrategy` or buyer price layer that replaces the price should leave `appliedPriceList` out of its `metadata`, or name its own list. A layer that passes on the `metadata` of `inner` while changing the price would leave the line attributed to the list.
+- A `ChangedPriceHandlingStrategy` that keeps a line's current price should return the line's list with it: `metadata: { appliedPriceList: orderLine.appliedPriceList }`. Without it, the line's attribution is cleared.
+- Lines priced before the upgrade have no list: `appliedPriceList` is `null` until they are priced again.
 
 `ProductVariantService.getFacetValuesForVariant()` now returns only the FacetValues of the active Channel, and no longer loads their `channels`. This is not exposed in GraphQL. To read the Channels of a FacetValue, load it with `relations: ['channels']`, for example with `TransactionalConnection.getEntityOrThrow()`.
 
@@ -119,9 +208,9 @@ A ShippingMethod can now offer several priced [shipping options](/core-concepts/
 - **`OrderModifier.setShippingMethods()`** returns a `SetShippingMethodsResult` with the `order` and a `selectionKept()` function rather than the Order itself. As before, it does not price the ShippingLines: recalculate the Order afterwards, then pass its ShippingLines to `selectionKept()` to find out whether a selected option was refused. `OrderService.setShippingMethod()` does both.
 - **`ShippingLine`** has two new nullable columns, `shippingOptionCode` and `shippingOptionName`. The generated migration adds them.
 - **A ShippingLine can have no ShippingMethod**, such as the shipping of an order imported from another platform. Its price and adjustments are fixed: recalculating the Order keeps them, and shipping promotions do not apply to it. Code which reads the ShippingMethod of a ShippingLine must handle `null`:
-  - The GraphQL field `ShippingLine.shippingMethod` is nullable. Generated TypeScript types change accordingly.
-  - The entity property `ShippingLine.shippingMethod` has the type `ShippingMethod | null`, for example in a `ShippingLineAssignmentStrategy`: write `shippingLine.shippingMethod?.customFields`.
-  - The `shippingMethodId` column of the `shipping_line` table is nullable. The generated migration changes it.
+    - The GraphQL field `ShippingLine.shippingMethod` is nullable. Generated TypeScript types change accordingly.
+    - The entity property `ShippingLine.shippingMethod` has the type `ShippingMethod | null`, for example in a `ShippingLineAssignmentStrategy`: write `shippingLine.shippingMethod?.customFields`.
+    - The `shippingMethodId` column of the `shipping_line` table is nullable. The generated migration changes it.
 
 ## Tax rates
 
@@ -135,8 +224,334 @@ A TaxRate can now target a country as well as a Zone, and a country rate wins ov
 These additions need no change to your code:
 
 - **`TaxZoneStrategy.determineTaxCountryCode()`** is a new optional method, which chooses the country whose country rates apply. Without it, the country of the shipping address is used, as above. The new **`defaultTaxCountryCode()`** function exports that default, so a strategy can keep it for some cases. See [Choosing the tax country](/core-concepts/taxes/#choosing-the-tax-country).
-- **`Channel.taxCountryCode`** is a new optional field, the country whose rate the Channel's tax-inclusive prices include. **`channel`** has a new nullable column, `taxCountryCode`. The generated migration adds it. Channels that leave it unset behave as before, and `defaultTaxZone` keeps all its roles. **`TaxRateService.findIncludedTaxRate()`** returns the included rate, and `DefaultProductVariantPriceCalculationStrategy` uses it. See [The Channel's tax country](/core-concepts/taxes/#the-channels-tax-country).
+- **`Channel.taxCountryCode`** is a new optional field, the country whose rate the Channel's tax-inclusive prices include. It is written to the Channel's own Market, which prices read it from: see [Currency and tax come from the Market](#currency-and-tax-come-from-the-market). **`channel`** has a new nullable column, `taxCountryCode`. The generated migration adds it. Channels that leave it unset behave as before, and `defaultTaxZone` keeps all its roles. **`TaxRateService.findIncludedTaxRate()`** returns the included rate, and `DefaultProductVariantPriceCalculationStrategy` uses it. See [The Channel's tax country](/core-concepts/taxes/#the-channels-tax-country).
 - In a Channel whose prices include tax, when the tax Zone or the tax country of an active Order changes, every OrderLine is now priced again, as on a currency change, because its net price depends on the rate. Before, only the lines being edited were. The line's `initialListPrice` is converted between gross and net the same way, so the `ChangedPriceHandlingStrategy` is only called when the merchant changed the price. Order modifications keep the prices of the lines they do not change.
+
+### Tax amounts from an external system
+
+Tax amounts now come only from `TaxLineCalculationStrategy.calculateOrderTaxLines()`, which Vendure calls once per price calculation. See [Tax amounts from an external system](/core-concepts/taxes/#tax-amounts-from-an-external-system).
+
+- **`calculateShippingLineTaxLines()` and `calculateSurchargeTaxLines()`** are removed from `TaxLineCalculationStrategy`, together with `CalculateShippingLineTaxLinesArgs` and `CalculateSurchargeTaxLinesArgs`. Return the tax of every shipping line and surcharge from `calculateOrderTaxLines()`.
+- **An `amount` returned from `calculate()` is ignored.** `calculate()` gives the rates. Return the amounts of every order line, shipping line, surcharge and charge from `calculateOrderTaxLines()`.
+- **A placed order keeps the paid tax of its unchanged order lines** unless `recalculateTax` is set. Shipping lines and surcharges take the new answer on every price calculation; in v3.9 they were asked again only when their price changed. See [Placed orders keep what was paid](/core-concepts/taxes/#placed-orders-keep-what-was-paid) for the cases that take the new answer.
+- In a custom `OrderPricingStrategy`, use the new `reconcileGrossAmounts()` to spread a line's tax over its discounts and charges.
+
+### Order totals
+
+Vendure now adds up the order totals itself, from the prices of the Order's lines and shipping lines, during and after each price calculation.
+
+- **`OrderTaxCalculationStrategy`** is removed, together with `DefaultOrderTaxCalculationStrategy`, `OrderLevelTaxCalculationStrategy`, `OrderTotalsResult` and the `taxOptions.orderTaxCalculationStrategy` option. The new **`taxOptions.taxRounding`** option chooses how Vendure rounds the tax when the amounts come from the rates: `'line'` (the default, as `DefaultOrderTaxCalculationStrategy` did) or `'rate-group'` (as `OrderLevelTaxCalculationStrategy` did). If your config still sets `orderTaxCalculationStrategy`, Vendure stops at startup with the error code `core.config.removed-order-tax-calculation-strategy`, which names the `taxRounding` to set. To find affected code, search your project and plugins for `orderTaxCalculationStrategy`, `OrderTaxCalculationStrategy`, `calculateOrderTotals(` and `calculateTaxSummary(`. What to do instead of a custom strategy:
+    - Vendure now adds up the order totals itself, and `calculateOrderTotals()` is no longer called. To change the tax, return the tax amounts from `TaxLineCalculationStrategy.calculateOrderTaxLines()`. See [Tax amounts from an external system](/core-concepts/taxes/#tax-amounts-from-an-external-system). To change the total in another way, add an `OrderPricingStrategy` layer that adds a surcharge of type `rounding` or `fee` for the difference.
+    - Vendure stores `Order.taxSummary` during each price calculation, grouping the tax lines of the Order's lines, shipping lines and surcharges by description, rate and code, and `calculateTaxSummary()` is no longer called. To change the summary, return a `taxSummary` from an `OrderPricingStrategy` layer.
+- **With `taxRounding: 'rate-group'`**, the tax of each rate group is rounded once, as `OrderLevelTaxCalculationStrategy` did, and then spread over the lines of the group, so that each line holds its share. The tax of a single line can differ by one minor unit from its net price times the rate. In a Channel whose prices exclude tax, the stored order totals and the tax summary stay as in v3.9. During a price calculation, promotion conditions and shipping eligibility see totals whose tax comes from the rates, rounded once per rate group, because the tax amounts from `calculateOrderTaxLines()` only arrive at the end of the calculation. In a Channel whose prices include tax, a line, shipping line or surcharge keeps its gross price and its net price takes the difference, so the gross totals are the sum of the gross prices and a net total can differ by one minor unit for each rate group. For example, a shipping price of 3.45 including 20% tax has a net price of 2.87, where it was 2.88.
+- **`OrderCalculator`** is removed. The configured `OrderPricingStrategy` prices the Order. To price an Order and save it, call `OrderService.repriceOrder()`. **`ApplyPriceAdjustmentsOptions`** is removed too: use `OrderPricingOptions`, which has the same fields. To find affected code, search for `OrderCalculator` and `ApplyPriceAdjustmentsOptions`.
+
+## Currency and tax come from the Market
+
+A Store sells into Markets, and each Market has one currency, a default language and its own tax settings. While Channels exist, the Store of a Channel has one Market for each of the Channel's currencies. The Channel's own Market (`Store.defaultMarket`) has its `defaultCurrencyCode`. Each other code in `availableCurrencyCodes` gets a Market with the code `<channel code>-<currency code in lower case>` and the settings of the Channel's own Market. `migrateChannelsToStores()` creates them.
+
+- **The `currencyCode` query parameter no longer chooses the currency.** A request is in the currency of its Market. Name the Market with its code in the `vendure-market` header (`apiOptions.marketCodeKey`) or in the query parameter of that name. A request which still sends `?currencyCode=` works only when it names the currency of its Market. Otherwise it fails with `error.currency-not-in-market`. A storefront which lets shoppers switch currency must switch the Market.
+- **`ctx.currencyCode` is the currency of `ctx.market`.** It is `undefined` in a context without a Market, such as one built with `new RequestContext()` from a Channel alone. There, the constructor's `currencyCode` option still sets it. Where a currency or a Market is needed, call `ctx.requireCurrencyCode()` or `ctx.requireMarket()`, which throw without one.
+- **Use `RequestContextService.forCurrency(ctx, currencyCode)` to work in another currency**, rather than setting the private currency field of a context. It returns a copy in a Market of the context's Store with that currency: the context's own Market, else the Store's default Market, else the Store's first Market in that currency. It throws `error.currency-not-available` when the Store has no Market in that currency.
+- **A request's default language is its Market's `defaultLanguageCode`.**
+- **Catalog prices read `pricesIncludeTax`, `taxCountryCode` and `defaultTaxZone` from `ctx.market`.** A base PriceList's `pricesIncludeTax` follows the Markets of its Store in its currency: the Store's default Market if it has that currency, else the Store's first Market in that currency.
+- **`TaxZoneStrategy.determineTaxZone(ctx, zones, market, order?)` takes the Market in place of the Channel**, and so does the optional `determineTaxCountryCode(ctx, market, zone, order)`. `defaultTaxCountryCode()` and `TaxRateService.findIncludedTaxRate(ctx, market, taxCategory)` take a Market too. `findIncludedTaxRate()` returns `undefined` when the Market has no default tax Zone.
+- **`MarketTaxSettingsEvent` replaces `ChannelTaxCountryEvent`.** It is published when the tax country, `pricesIncludeTax` or default tax Zone of a Market changes, with the changed settings and their previous values. A change on the Channel publishes it for the Channel's own Market.
+- **Changing a Channel's `availableCurrencyCodes`** creates a Market for each new currency and deletes the Market of each removed one. Removing a currency whose Market has Orders, or is the default Market of a SalesChannel, fails with `error.market-currency-in-use`.
+- **The `DefaultSearchPlugin` indexes the prices of every Market of the Store** (see [The search index is keyed by Store and Market](#the-search-index-is-keyed-by-store-and-market)).
+
+## Orders belong to a Store, Market and SalesChannel
+
+An Order records the Store, Market and SalesChannel it was placed in, in the new `storeId`, `marketId` and `salesChannelId` columns. Its prices, promotions, shipping and tax are worked out in its own Market, not in the Market of the request.
+
+- **`setOrderMarket(marketCode, removeUnpurchasable)` replaces `setCurrencyCodeForOrder`** in the Shop API. To change the currency of an order, move it to a Market of the Store in that currency. When some lines have no price in the new Market, it returns an `OrderLinesNotPurchasableError` which lists them, and changes nothing. Call it again with `removeUnpurchasable: true` to remove those lines and move the order. The lines it removes go through `OrderInterceptor.willRemoveItemFromOrder()`. When the order's shipping address is in a country which the new Market does not ship to, it returns a `ShippingCountryNotInMarketError`.
+- **`setDraftOrderMarket(orderId, marketId, removeUnpurchasable)` does the same for a draft order in the Admin API.**
+- **`OrderService.setOrderMarket(ctx, orderId, marketId, options)` replaces `updateOrderCurrency()`.**
+- **An order keeps its Market once it has lines.** An empty Shop API order follows the Market of the request, unless that Market does not ship to its shipping address. After its first line, a request in another Market does not move it: call `setOrderMarket`.
+- **There is one active order per Store.** `DefaultActiveOrderStrategy` and `OrderService.getActiveOrderForUser()` find it by `Order.storeId`, not through the order's Channels. A session's active order is used only in its own Store, so an anonymous session starts a new cart in another Store. An order of a v3 database is found once `migrateOrdersToStores()` has given it a Store. The active order follows the customer across the SalesChannels of its Store: a Shop API request through another SalesChannel moves it there (`salesChannelId`, with an `ORDER_SALES_CHANNEL_UPDATED` history entry) and keeps its Market.
+- **The lines of an order are checked, and a line that can't be bought blocks the checkout.** `OrderService.checkOrderLines()` checks each line against the listing, the Market and SalesChannel, a price for the customer and stock. It runs when the customer logs in, when the order moves to another SalesChannel or Market, and on the transition from `AddingItems` to `ArrangingPayment`. A line that fails stays in the order and records why in the new `OrderLine.notPurchasableReason` field. Nothing is removed. A guest line that the customer can't buy is now kept when the orders merge at login, where it used to be dropped.
+- **`transitionOrderToState` can return an `OrderLinesNotPurchasableError`.** The transition to `ArrangingPayment` returns it, listing the lines, while a line fails the check. `TransitionOrderToStateResult` gains this member in the Shop and Admin APIs, and `OrderService.transitionToState()` returns `Order | OrderStateTransitionError | OrderLinesNotPurchasableError`: narrow by `__typename` before you read `transitionError`. A line with no saleable stock now gives this error with the reason `OUT_OF_STOCK`, rather than the insufficient-stock message. The new `arrangingPaymentRequiresPurchasableLines` option of `configureDefaultOrderProcess()` (default `true`) turns the check off; with `arrangingPaymentRequiresStock: false`, an `OUT_OF_STOCK` line does not block. A custom `OrderProcess` can refuse a transition with lines the same way, by throwing an `UnpurchasableOrderLinesError` from `onTransitionStart`.
+- **Work on an Order in its own Market with `RequestContextService.forOrder(ctx, orderId)`**, or `forOrderMarket(ctx, order)` when you have the Order. Promotion actions and conditions, `ShippingCalculator`s and `OrderItemPriceCalculationStrategy`s are called in the Order's Market. Read `pricesIncludeTax` from `ctx.requireMarket()` in them, not from `ctx.channel`. In a context without a Market, `requireMarket()` throws.
+- **An `OrderPricingStrategy` gets the Order's `store`, `market` and `salesChannel` in its input.** Vendure prices an Order only in a context of its own Store, Market and SalesChannel, and throws otherwise.
+- **A shipping address must be in a country of the order's Market.** `setOrderShippingAddress` fails with `error.shipping-country-not-in-market` otherwise. A Market with no countries accepts every country. To relax the rule, implement `acceptsShippingCountry(ctx, market, countryCode, order)` in your `MarketResolutionStrategy`.
+- **A Market with Orders can't be deleted, and its currency can't change.** When a Channel's `defaultCurrencyCode` changes, the Orders of the Channel's own Market move to the Market of their old currency, which keeps its settings, so they keep their currency and prices. Removing the old currency from `availableCurrencyCodes` at the same time fails with `error.market-currency-in-use` when the Channel's own Market has Orders.
+- **A Channel whose Store has placed Orders can't be deleted.** `deleteChannel` returns `NOT_DELETED`. Its Orders which were never placed, such as carts and draft Orders, are deleted with it. In v3 the Orders stayed in the default Channel.
+- **A seller Order belongs to the Store, Market and SalesChannel of its Aggregate Order**, where the customer bought, and records its Seller in the new `Order.sellerId`. In v3 it belonged to its seller's Channel. It is priced, and offered payment methods, in the Aggregate Order's Store and Market. It keeps the discounts its lines and shipping had on the Aggregate Order, including their share of order-level discounts, and the Store's Promotions are not applied to it again, so the seller Orders add up to the Aggregate Order. Coupon codes stay on the Aggregate Order. See [Order lines record their Seller](#order-lines-record-their-seller).
+- **The `ActiveTaxZone` cache key takes the Order's id**, and is per Store and Market.
+- **`migrateOrdersToStores()` fills the columns of existing Orders.** Call it from your v4 migration, after `migrateChannelsToStores`. Until then an Order has no Market and is priced in the Market of the request. See [Data-migration helpers](/developer-guide/migrating-from-v3/database-migration#data-migration-helpers).
+
+## Order lines record their Seller
+
+In v3 an `OrderSellerStrategy` decided the seller of each line, after the line was added, and recorded the seller's Channel in `OrderLine.sellerChannel`. In v4 the customer chooses the Seller of a line when adding it, and the line records the `Seller` itself.
+
+- **`OrderLine.sellerChannel` and `sellerChannelId` are replaced by `OrderLine.seller` and `sellerId`.** A line with no Seller is the shop's own offer. The Seller is part of a line's identity: the same variant from two Sellers makes two lines, which merge only with a line of the same Seller.
+- **`addItemToOrder` takes an optional `sellerId`** in the Shop API, and so do `AddItemInput` and the Admin API `AddItemToDraftOrderInput`. The Seller needs an `APPROVED` Listing of the variant in the order's Store; otherwise the item is not added, and the result is a `VariantNotPurchasableError`. Without a `sellerId`, the item is the shop's offer, as before: Vendure does not pick the default offer for you. A storefront of a marketplace passes the `sellerId` of the offer the customer chose, which for the buy box is `ProductVariant.defaultOffer.sellerId`.
+- **A Seller's line has the price of the Seller's offer and is served from the Seller's own stock locations.** It is priced from the Seller's own price lists, as `ProductVariant.offers` shows it. Its saleable stock is read in the Seller's locations, and it is allocated there, never from the Store's collection point.
+- **`OrderItemPriceCalculationStrategy.calculateUnitPrice()` gets `options.sellerId`**, the Seller of the line's offer, and its `productVariant` has the price of that offer. `ProductVariantService.calculateBuyerPriceForOrder()` takes a `sellerId` option, and `applyOfferPriceAndTax()` applies the price of an offer.
+- **`OrderSellerStrategy.setOrderLineSellerChannel()` is removed.** The Seller of a line comes from the customer.
+- **`SplitOrderContents.sellerId` replaces `channelId`.** `splitOrder()` returns one entry per Seller, with the Seller's id.
+- **`DefaultOrderSellerStrategy` splits an Order by Seller.** When an Order with Seller lines is placed, it gets one seller Order per Seller. The shop's own lines stay on the Aggregate Order only. To keep v3 behaviour, where the default strategy did not split, configure an `OrderSellerStrategy` without `splitOrder()`. `splitOrderBySeller(order, state)` is exported for a custom strategy which splits the same way.
+- **An `OrderPricingStrategy` gets the `seller` of a seller Order in its input.**
+- **`OrderLine.sellerId` and `Order.sellerId`** are new fields of the Shop and Admin APIs.
+- **A Seller has a tax origin.** `Seller.countryCode` is the country its goods are taxed from, and the new `SellerTaxOrigin` entity overrides it in one Market. The Admin API has `Seller.countryCode` and `Seller.taxOrigins`, and the `countryCode` and `taxOrigins` fields of `CreateSellerInput` and `UpdateSellerInput`. **`seller`** has a new nullable column, `countryCode`, and the new **`seller_tax_origin`** table holds the overrides. The generated migration adds them, and no data needs migrating.
+- **`TaxZoneStrategy.determineTaxZone()` and `determineTaxCountryCode()` get an optional last argument, `origin`**, a `TaxOrigin`, for the lines of a Seller and the prices of a Seller's offers. The built-in strategies ignore it, so a Seller's lines are taxed as before. A Seller's lines are taxed at the rates of the Zone and country the strategy returns for them, which are not stored on the Order. So on a placed Order, when one line of a Seller changes, every line of that Seller is taxed again at the current rates. With tax-inclusive prices, a change of a Seller's origin taxes the Seller's cart lines at the new rates without converting their prices between gross and net. A Seller's shipping lines are still taxed at the rate of their ShippingMethod's calculator, not from the Seller's origin. `ProductPriceApplicator.calculateResolvedPrice()` takes an optional `sellerId`, so that a Seller's buyer price uses that origin too. See [A Seller's tax origin](/core-concepts/taxes/#a-sellers-tax-origin).
+
+Search your code for `sellerChannel`, `setOrderLineSellerChannel` and `SplitOrderContents`. The data of existing orders is migrated by `prepareOrderLineSellers` and `migrateOrderLineSellers` (see [Data-migration helpers](/developer-guide/migrating-from-v3/database-migration#data-migration-helpers)).
+
+## Kits in Orders
+
+A ProductVariant can be a kit which is made of other ProductVariants. A kit in an Order is an `OrderLineGroup`, with one OrderLine for each component. See [Bundles and kits](/core-concepts/stock-control/#bundles-and-kits). Nothing changes until you configure a `VariantComponentStrategy`.
+
+- **The database schema changes.** The generated v4 migration adds the `order_line_group` table and the nullable `groupId` and `groupQuantity` columns of `order_line`. No data migration is needed.
+- **`Order.lineGroups`, `OrderLine.group` and `OrderLine.groupQuantity` are new fields** of the Shop and Admin APIs. The new mutations are `adjustOrderLineGroup` in the Shop API and `adjustDraftOrderLineGroup` in the Admin API. `ModifyOrderInput` has the new `adjustOrderLineGroups` field.
+- **Plugins which read `order.lines` see the component lines of a kit.** A line with a `groupId` is changed with its group, not by itself.
+
+## Promotions and shipping methods of Sellers
+
+A Promotion or ShippingMethod is owned by a Store or a Seller. A Seller's own Promotions and ShippingMethods apply to the Seller's lines on the Aggregate Order, so the customer sees them at checkout. In v3 a seller Channel's Promotion applied only to the seller Order.
+
+- **A Seller's Promotion tests and discounts only that Seller's lines.** Its conditions and actions get a view of the Order made of those lines, with its own `subTotal` and `shipping`: "€10 off over €50" counts only the Seller's lines, and an order discount is shared over them only. A shipping action discounts only a ShippingLine that ships the Seller's lines alone. It applies only to an Order with a line of the Seller. `Promotion.appliesToLine()` and `Promotion.viewOfOrder()` give the same view to custom code. `PromotionService.getActivePromotionsForOrder()` returns the Store's Promotions and those of the Sellers of the Order's lines; OrderService prices with it.
+- **The seller Orders keep the discounts of the Sellers' Promotions** from the Aggregate Order, as they keep the Store's. No Promotion is applied to a seller Order again.
+- **Each discount records who funds it.** A Promotion's adjustments carry its owner as `funder`, and the Admin API's `Discount.funder` gives it, for example a Store's Promotion on a Seller's line. `PricedAdjustment.funder` carries it through an `OrderPricingStrategy`.
+- **A coupon code is unique in a Store**, case-insensitively: among the Store's own Promotions and those of the Sellers with an approved Listing in it. `createPromotion` and `updatePromotion` return the new `DuplicateCouponCodeError` otherwise, and the Promotion duplicator gives a copy the code `<code>-COPY`. `validateCouponCode` looks up the code among the same Promotions. Two Promotions which shared a code in v3 kept it after the migration; give one of them a new code. Approving a Seller's Listing does not refuse a Seller code which a Store Promotion has too: the store check warns of it (`store.channel.seller-coupon-code-clash`), and the Store's enabled Promotion wins the code.
+- **A ShippingMethod ships the lines of its owner.** A Store's method ships the shop's own lines, and also the Sellers' lines when it is `availableToSellers`. A Seller's method ships only that Seller's lines. Its checker and calculator get a view of those lines (`ShippingMethod.viewOfOrder()`), and it is not eligible for an Order with none of them. So a Store's method that shipped every line in v3 is no longer offered for an Order of only Sellers' lines: mark it `availableToSellers` where the marketplace ships the Sellers' goods.
+- **`DefaultShippingLineAssignmentStrategy` assigns a ShippingLine the lines its method ships** (`ShippingMethod.shipsLine()`), which is still every line of an Order without Seller lines.
+- **An OrderLine which the `ShippingLineAssignmentStrategy` returns for two selected ShippingMethods goes to the first of them**, and only that one charges for it. In v3 it went to the last one. A selected method left with no lines is removed from the Order.
+- **`ShippingMethodService.getActiveShippingMethods(ctx, sellerIds)`** also returns the methods of the given Sellers, and `findOne()` with `filterOnChannel: true` finds a Seller's method too.
+- **The `ExhaustedPromotions` cache key takes the ids of the Promotions checked.**
+
+## Checkout prices the Order once
+
+The move to `ArrangingPayment` now prices the Order once, and the customer pays exactly that price. Nothing prices the Order while it is in `ArrangingPayment`. What can break:
+
+- **The move to `ArrangingPayment`** is one pricing run with the reason `checkout`. It prices the chosen shipping options again without switching methods. A chosen method or option that is no longer offered is stored as a pricing problem, and the move is refused. The coupon codes are checked again on the move, under a lock, so a usage-limited coupon that another Order claimed first is removed before the customer pays. In v3 the Order was priced twice on the move, and the coupons were checked again when the payment was added. A shipping line with no order lines is now kept on the move. In v3 it was removed.
+- **In `ArrangingPayment`, `applyCouponCode`, `removeCouponCode`, `setOrderShippingAddress`, `setOrderBillingAddress`, `unsetOrderShippingAddress`, `unsetOrderBillingAddress` and `setCustomerForOrder` with a different customer return an `OrderModificationError`.** To change the Order, move it back to `AddingItems` first, which prices it again with the reason `cart`. `ApplyCouponCodeResult`, `ActiveOrderResult` and `SetCustomerForOrderResult` include `OrderModificationError`, and `removeCouponCode` returns the new `RemoveCouponCodeResult` union instead of a nullable `Order`. Generated TypeScript types change accordingly. The matching `OrderService` methods return the error too. `applyCouponCodeToDraftOrder` returns it as part of `ApplyCouponCodeResult`, the other draft order mutations of the Admin API throw it, and so does the Admin API `setOrderCustomer` for an Order in `ArrangingPayment`.
+- **`OrderService.addSurchargeToOrder()` and `removeSurchargeFromOrder()` return an `OrderModificationError` in `ArrangingPayment`.** A plugin that adds a fee, such as a payment fee, adds it before the move to `ArrangingPayment`, or moves the Order back to `AddingItems` first.
+- **`addPaymentToOrder` and `addManualPaymentToOrder` don't check the coupon codes or price the Order.** `CouponRemovedDuringCheckoutError` is removed from the Shop API and from `AddPaymentToOrderResult`. A payment added after a coupon reached its usage limit keeps the agreed price.
+- **Unassigning a ShippingMethod from a Channel leaves the Orders in `ArrangingPayment` alone.** They keep their shipping line and price.
+
+## Job workers and RequestContext
+
+- **Job workers now run in the currency of the request that enqueued the job.** `RequestContext.serialize()` writes the context's currency, and a worker's context keeps it. In v3 a worker ran in the Channel's default currency. A job enqueued before the upgrade still runs in the Channel's default currency.
+- **Rebuild a worker's context with `RequestContextService.deserialize()`.** It returns the context with its Store, Market and SalesChannel. The static `RequestContext.deserialize()` still works, but its Store, Market and SalesChannel have only their ids and settings: no custom fields, no relations, and no SalesChannel token. The job data holds only those, to keep it minimal.
+- **Re-scope a context to another Channel with `RequestContextService.forChannel(ctx, channel)`**, rather than `ctx.copy(channel)`. It loads the Channel's Store, Market and SalesChannel through the context's transaction. Pass `{ keepCurrencyAndLanguage: true }` to keep the context's currency and language, for example to create a seller's Order from an aggregate Order. Pass `{ withStore: true }` for work in the Channel's Store: the copy then always has the Channel's Store, Market and SalesChannel, also when a global context without a Store moves to the default Channel. To act on an Order in its own Channel, use `RequestContextService.forOrder(ctx, orderId)`.
+- **Every Channel needs its Store, Market and SalesChannel.** `RequestContextService.create()`, `deserialize()`, `forChannel()` and `forOrder()` throw an `error.store-mirror-not-found` error for a Channel that has none. Vendure re-scopes contexts with `forChannel()` when it processes multi-Channel Orders, moves stock and rebuilds the search index. So one Channel without these rows fails a whole search reindex, where v3 went on. Run `migrateChannelsToStores()` to create the rows. A global context is in the default Channel. `forChannel()` gives a global context moved to another Channel that Channel's Store, Market and SalesChannel, and the copy is not global. Moved to the default Channel, it stays global, and a global context without a Store keeps none.
+
+## Global contexts and the single-Store rule
+
+v4 adds `ctx.isGlobal`. A global context works on global data rather than on one Store. While Channels still exist, the default Channel stands for the global scope:
+
+- **A context in the default Channel is global.** That covers an Admin API or Shop API request without a Channel token, a job enqueued from such a request, and a context created with `RequestContextService.create()` without a `channelOrToken`. A context for any other Channel is not global.
+- **Replace checks for the default Channel with `ctx.isGlobal`** where the meaning is "global data", for example `ctx.channel.code === DEFAULT_CHANNEL_CODE`. `DEFAULT_CHANNEL_CODE` is deprecated. Code that reads or writes the default Channel's own rows, such as its price rows or Channel assignments, should keep comparing with the id of `ChannelService.getDefaultChannel()`.
+- **With a single Store, a global context has that Store** (the single-Store rule), so `ctx.storeId`, `ctx.marketId` and `ctx.salesChannelId` work as before. The Store count is cached per process, for `entityOptions.channelCacheTtl`.
+- **With several Stores, a context which names no Store falls back to the default Channel's Store.** This fallback is deprecated and logs a warning once per process. Pass a `channelOrToken` to `create()` for work in one Store, or send a Channel token with the request.
+- **`create({ isGlobal: true })` has no Store when there are several Stores**, so its `storeId`, `marketId` and `salesChannelId` throw `error.request-context-global-without-store`. Adding a second Store changes such a context, and Vendure logs this once. Use `isGlobal: true` only for work on global data. `isGlobal: true` with the default Channel as `channelOrToken` keeps the default Channel's Store.
+- **A global context is always in the default Channel.** `isGlobal: true` with any other Channel throws `error.global-context-in-non-default-channel`, in `create()` and in the `RequestContext` constructor. `ctx.copy(channel)` and `RequestContextService.forChannel(ctx, channel)` to another Channel give a context which is not global, with that Channel's Store. To the default Channel, the copy is global.
+
+## Customers are linked to Stores
+
+A Customer is no longer assigned to Channels. It is linked to the Stores it uses, through the new `CustomerStore` entity.
+
+- `Customer.channels` is removed, and so is the `CustomerChannel` entity. To find the Customers of a Store, query `CustomerStore` by `storeId`. Use `CustomerStoreLinkService` to check, add or remove a link: `isLinked()`, `linkToStore()` and `unlinkFromStore()`. It replaces `CustomerChannelAssignmentService`.
+- `CustomerChannelAssignmentStrategy` is renamed to [`CustomerStoreLinkStrategy`](/reference/typescript-api/auth/customer-store-link-strategy), and its `canAssignCustomerToChannel()` method to `canLinkCustomerToStore()`. Configure it with `authOptions.customerStoreLinkStrategy`.
+- Linking and unlinking publish a `CustomerStoreEvent` instead of a `ChangeChannelEvent`.
+- `OrderService.updateOrderCustomer()` (the `setOrderCustomer` mutation) requires the Customer to be in the pool of the Order's Store, instead of in every Channel of the Order. The error key `error.target-customer-not-assigned-to-order-channels` is replaced by `error.target-customer-not-in-order-pool`.
+- Customers are no longer added to the default Channel as well. An administrator of a Store sees the Customers linked to it. The new `ReadPoolCustomers` permission shows every Customer of the Store's pool instead, and `UpdatePoolCustomers` allows changing the email address of a Customer who is linked to other Stores too. SuperAdmins hold both.
+- Store-scoped custom fields of a Customer belong to its link to each Store. A new link starts with the fields' default values; values are not copied from another Store.
+- `createCustomer` with the email address of a Customer of the pool who is not linked to the Store links that Customer and returns it, if the administrator has `ReadPoolCustomers`. It does not overwrite the Customer's profile. Without the permission, it returns an `EmailAddressConflictError`.
+- In a Store, changing or deleting a Customer who is also linked to other Stores of the pool needs `UpdatePoolCustomers`: its profile, addresses and email address are shared. Its Store-scoped custom fields belong to the Store, so `UpdateCustomer` is enough for them. Without `UpdatePoolCustomers`, `deleteCustomer` only unlinks the Customer from the Store: it returns `DELETED` with a message which says so.
+- A registered Customer is linked to the Store once their account is verified, and only if the `CustomerStoreLinkStrategy` allows it.
+
+To move the v3 Channel memberships to Store links, call [`migrateCustomerStoreLinks`](/reference/typescript-api/migration/migrate-customer-store-links) from your migration, after `migrateCustomersToPools`. It skips the memberships of the default Channel, which v3 gave every Customer. If your default Channel is a storefront, pass `{ defaultChannelIsStorefront: true }` to link the Customers who placed an order there. The generated migration keeps the v3 `customer_channels_channel` table, which v3 servers still read. Once the last v3 server has stopped, drop it with [`removeLegacyCustomerChannelTable`](/reference/typescript-api/migration/remove-legacy-customer-channel-table), which refuses while memberships have not been copied.
+
+## Facets, Assets and Collections have an owner
+
+Facets, FacetValues, Assets and Collections now have an owner: global, or a Store. While Channels still exist, each Channel has one Store.
+
+- **A row created in a global context is global.** A row created in any other Channel belongs to that Channel's Store. Existing rows are global until the migration helper gives them owners.
+- **Only the owner, or a global admin, may edit or delete a row.** An admin who has permissions only in a Store gets a `FORBIDDEN` error for a global Facet, FacetValue, Asset or Collection. Deleting a global Asset in a Store removes it from that Store only. Deleting a Store's own Asset there deletes it.
+- **A Store-owned Facet, FacetValue or Asset is visible only in its Store**, even when it is assigned to another Channel and even on a global Product. A Store can add its own values to a global Facet. Only a global context in the Admin API sees every owner. A Shop API request in the default Channel is the default Store's shop, so it does not see the rows of other Stores. Collections are listed by their Channel assignment, as Products are.
+- **Facet codes are unique per owner.** A Store can have a Facet with the same code as a global Facet. `FacetService.findByCode()` returns the Store's own Facet first, then the global one. A global context finds only the global one.
+- **A Collection sits under the root, under a global Collection, or under a Collection with the same owner.** So a Store's Collection can sit under a global parent, but a global Collection cannot move under a Store's Collection. A Collection created in a global context under a Store's Collection belongs to that Store. A `parentId` which is not in the active Channel is now an error. In v3 the Collection was created without a parent. `updateCollection` with a new `parentId` now moves the Collection as `moveCollection` does, to the end of its new siblings, with the same checks.
+- **`AssetChannelEvent` is removed.** Assigning an Asset to a Channel, or removing it from one, publishes an `AssetEvent` of type `updated`. Subscribe to `AssetEvent` instead.
+
+## Product and Collection Store events
+
+Products and Collections are assigned to Stores (see [Product and Collection assignments](/developer-guide/migrating-from-v3/database-migration#product-and-collection-assignments)), and their events say so.
+
+- **`ProductChannelEvent` is replaced by `ProductStoreEvent`.** It carries the `product`, the `store` and `listed` (a `StoreListingChange`, `{ before, after }`), which says whether the Store lists the Product before and after the change, instead of `channelId` and `type`. `type: 'assigned'` becomes `listed.after === true`, and `type: 'removed'` becomes `listed.after === false`. While Channels exist, each Store has the id of its Channel, so `event.store.id` is the id that `event.channelId` was. Treat it as a Store id: it will stop matching a Channel id when Channels are removed.
+- **`CollectionStoreEvent` is new.** Assigning a Collection to a Store, or removing it from one, publishes it, with the same shape. `CollectionModificationEvent` is still published as before.
+- The events are published for every Product or Collection in the request, as `ProductChannelEvent` was, also when nothing changes. So `listed.before` and `listed.after` can be equal: assigning one which the Store already lists gives `true` for both, and removing one which it does not list gives `false` for both. Check `listed.before !== listed.after` to react only to changes.
+
+Search your code for `ProductChannelEvent` and update each subscriber by hand, since the payload changes.
+
+## Stock locations have an owner
+
+A StockLocation is owned by one Store and can be assigned to others. The locations which serve a request are those which its Store owns or is assigned to, narrowed by the stock locations of its Market if it lists any.
+
+- **Only the owner, or a global admin, edits a location and its stock.** An admin of a Store which has no location of its own can no longer change the stock at the default location, which the default Store owns. Create a location in that Store, or have a global admin set the stock.
+- **Duplicating a Product** copies no stock at locations which the admin may not edit.
+- **A location can't be removed from the Channel of its owner Store**, and a Channel whose Store owns a location can't be deleted.
+- **`migrateStockLocationOwners()` gives existing locations an owner.** Call it from your v4 migration, after `migrateChannelsToStores`. Until then a location has no owner and anyone who sees it can edit it. The default Channel had every location in v3, so a location in exactly one other Channel belongs to that Channel's Store. A location shared by several belongs to the default Store if the default Channel had it, and otherwise to the oldest of them. The result lists the shared ones: check them.
+- **`StockLocationStrategy` is only passed the locations which serve the request.** `DefaultStockLocationStrategy` therefore no longer counts every location. `forAllocation()` gets an optional fifth argument with the collect-at location of the Order.
+- **`ChannelStockSettingsEvent` is replaced by `StoreStockSettingsEvent`**, which carries the `store`.
+- **`resolveOutOfStockThreshold()` takes the Store, and `resolveTrackInventory()` takes `store`** in place of `channel`.
+
+## Customer impersonation
+
+Administrators with the new `ImpersonateCustomer` permission can log in to the storefront as a Customer. See [Customer impersonation](/developer-guide/customer-impersonation). The permission can be held globally or in a Store. A session is bound to the Store in which the administrator created the code.
+
+- **The database schema changes.** The generated v4 migration adds the `customer_impersonation_code` table and the nullable `impersonatingAdministratorId` and `impersonationStoreId` columns of `authenticated_session`. No data migration is needed.
+- **A custom `SessionCacheStrategy` must keep `impersonatingAdministratorId` and `impersonationStoreId`.** `CachedSession` has these new optional fields. A strategy which stores only some fields of the session must store them too. If it does not, an impersonation session acts as a normal session of the Customer: the password and email address mutations are no longer refused in it, and it is accepted in every Store of the Customer's pool.
+- **Plugins with Shop API operations that change credentials or delete the account** should refuse them when `ctx.impersonatingAdministratorId` is set, as the built-in password and email address mutations do.
+- **`HistoryEntryType` has the new `ORDER_PLACED_ON_BEHALF` value.** Update clients which handle every value of the enum.
+
+## Payment methods are Store-owned
+
+A PaymentMethod belongs to one Store, and only that Store offers it.
+
+- **Assigning a method to another Channel no longer offers it there.** The assign and remove mutations are deprecated. Create a method in each Store which needs one.
+- **A method can be restricted to Markets** with `marketIds`. The restriction applies to listing, eligibility and `addPaymentToOrder`, not to settling, cancelling or refunding a payment. A Market which a method is restricted to can't be deleted.
+- **Deleting a method removes it entirely** and needs edit access in its owner Store. Pass `force` if other Channels use it.
+- **`migratePaymentMethodOwners()` gives existing methods an owner.** Call it from your v4 migration, after `migrateChannelsToStores`. A method used by several Channels belongs to the default Store if the default Channel had it, and otherwise to the oldest of them. Every other Store gets a copy with the same code, handler, checker, translations and custom fields, and the Channel's assignment moves to the copy. Many-to-many custom field relations, and relations of custom entities to the original, are not copied. The result lists the copies: check them.
+- **Until a method has an owner** it is offered wherever it is assigned, only a global admin can update or delete it, and a startup warning names it.
+
+## Plugin entities scoped to Stores
+
+`ChannelAware` is deprecated. v4 gives a plugin entity one of these shapes instead, by what it is:
+
+- **`StoreAware`**, for an entity assigned to any number of Stores. It has a many-to-many `stores` relation to `Store`. Read it with `TransactionalConnection.findOneInStore()` and `findInStore()`, the `storeId` option of `getEntityOrThrow()`, or the `storeId` option of the `ListQueryBuilder`. Assign it with `StoreAssignmentService`: `assignToStore()` adds the active Store to a new entity before it is saved, and `assignToStores()` and `removeFromStores()` save the change.
+- **A Store record**, for order-book data which belongs to one Store, such as a quote or a shopping list. Declare its non-null `storeId` and `store` relation with the `@StoreRecordColumns()` decorator, and implement `StoreRecord`. The same `findOneInStore()`, `findInStore()` and `storeId` options limit it to its Store. Deleting a Channel whose Store still has records returns `NOT_DELETED`.
+- **`Owned`**, for a definition one Store or Seller edits, with `@OwnerColumns()`.
+- **A pool root**, for a buyer-side account which Stores of one CustomerPool share, as they share Customers. Declare it with `@PoolScopedColumn()` and implement `PoolScoped`. Read it with `TransactionalConnection.findOneInPool()` and `findInPool()`, which limit by pool only: for a root with Store links, use them in the Shop API and internal code, and read for the Admin API through `restrictToVisibleInStore()`. To record which Stores deal with it, subclass [`StoreLink`](/reference/typescript-api/entities/store-link), add and remove links with `StoreLinkService`, and limit Admin API queries with `restrictToVisibleInStore()`: a Store's administrators then see only the linked rows, unless they have your read-pool permission.
+- **A child of a Customer or of a pool root**, such as an address or a tax id. It has no scope column of its own: it is visible wherever its parent is, so join the parent and apply the parent's rule.
+
+For a v3 `ChannelAware` entity, the data migration is:
+
+| Shape | What happens to the v3 Channel assignments |
+| --- | --- |
+| `StoreAware` | [`migrateStoreAwareEntity`](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity) copies each Channel assignment to the Channel's Store, the default Channel's included. An assignment to a Channel without a Store is reported. |
+| Store record | [`migrateStoreRecordEntity`](/reference/typescript-api/migration/plugin-entity-migrations#migratestorerecordentity) gives each row the Store of its one Channel other than the default Channel, or the default Store when that is its only Channel. A row in several other Channels, in none, or in a Channel without a Store is reported, not guessed. Add the `storeId` column nullable in the generated migration, and make it NOT NULL once nothing is reported. |
+| `Owned` | [`migrateOwnedEntity`](/reference/typescript-api/migration/plugin-entity-migrations#migrateownedentity) applies the catalog's rule: a row in exactly one Channel other than the default Channel is owned by that Channel's Store, and every other row stays global. |
+| Pool root | [`migratePoolScopedEntity`](/reference/typescript-api/migration/migrate-pool-scoped-entity) gives each row the pool of its Channels' Stores and, with a `linkEntity`, links it to those Stores. A row whose Channels are on several pools is reported, not split. |
+| Child | Nothing to move: drop the `channels` relation. The row follows its parent. |
+
+`migrateChannelsFromV3()` calls the helper of each entity's shape in `vendure-v4-entities.json`, after it converts the [Seller channels](/developer-guide/migrating-from-v3/database-migration#seller-channels). `migrateStoreAwareEntity` does not copy assignments to a pure Seller's Channel, and reports a row which was only in pure Sellers' Channels as `pureSellerChannelOnly`. `migrateStoreRecordEntity` gives a pure Seller's records the Store its SalesChannel moved to. `migrateOwnedEntity` gives a row of any Seller's Channel to that Seller. If an entity's `channels` relation had `@JoinTable({ name })`, give its entry as `{ "shape": "StoreAware", "channelJoinTable": "<name>" }`: while the v3 tables exist, a mapped entity without its join table is an error.
+
+```ts
+@Entity()
+export class Brand extends VendureEntity implements StoreAware {
+    @ManyToMany(type => Store)
+    @JoinTable()
+    stores: Store[];
+}
+
+@StoreRecordColumns()
+@Entity()
+export class ShoppingList extends VendureEntity implements StoreRecord {
+    storeId: ID;
+    store?: Store;
+}
+```
+
+While Channels still exist, each Store has the id of its Channel, and Product and Collection keep their `channels` relation, whose rows are keyed by Store. `findOneInStore()`, `findInStore()` and the `storeId` options read them too, including those a Store lists without a row (see [A Store's global catalog](#a-stores-global-catalog)). Assign them with `ProductService.assignProductsToChannel()` and `CollectionService.assignCollectionsToChannel()`, which also update their variants, prices, assets and listing: `StoreAssignmentService` throws for them.
+
+- **`StoreAssignmentEvent` replaces `ChangeChannelEvent`** for entities assigned to Stores. It has the entity, its type, the ids of the Stores whose assignment changed, and `assigned` or `removed`. `ChannelService` publishes both events for a Product or Collection until `ChangeChannelEvent` is removed. Assign Products and Collections through `ProductService` and `CollectionService`, which also publish the `ProductStoreEvent` or `CollectionStoreEvent` that the search index listens for.
+- **`ChannelAware`, `findOneInChannel()`, `findInChannel()`, `findByIdsInChannel()`, `ChannelService.assignToCurrentChannel()` and `ChangeChannelEvent` still work**, and are deprecated. They are removed with Channel.
+- **A relation custom field to a `StoreAware` entity or a Store record** accepts and returns only entities in the active Store. A global Admin API context sees those of every Store.
+
+## A Store's global catalog
+
+A Store's `globalCatalog` setting decides which global Products and Collections it sells. A global one has no owner.
+
+- **`SELECTED`:** the Store sells those assigned to it, which have a `ProductStore` or `CollectionStore` row there, as Channels did in v3. A Store of an upgraded database starts with `SELECTED`, and so does each new Store.
+- **`ALL`:** the Store sells every global Product and Collection, also without a row. The first Store of a new install has `ALL`.
+- **Off sale:** in either case, a row with `enabled: false` takes a Product off sale in the Store, or hides a Collection there. The Admin API still lists it, and the Shop API and search leave it out. A Product shows `enabledInChannel: false`.
+- **Setting it:** the `globalCatalog` field of `UpdateChannelInput` sets it on the Channel's Store, for example `updateChannel(input: { id: "2", globalCatalog: ALL })`, and the Admin API `Channel.globalCatalog` field shows it. Changing it publishes no `ProductStoreEvent` or `CollectionStoreEvent`. It publishes a `StoreGlobalCatalogEvent`, and the `DefaultSearchPlugin` reindexes the Store.
+- **A Store's own Products and Collections** are in it, with or without a row.
+- **Variants follow their Product.** An `ALL` Store also lists the variants of a global Product, without a `Listing` row. A `SELECTED` Store lists a global variant only with a `Listing` row. Each Store lists the variants of the Products it owns. Wherever a variant is listed, it is only on sale once it has a price in the Channel. See [ProductVariant Listings](#productvariant-listings).
+
+- **"Listed" in `ProductStoreEvent` and `CollectionStoreEvent`** means "in the Store and not off sale".
+- **Code which joins `product_store` or `collection_store` itself**, such as raw SQL or a query builder in a plugin, misses the Products and Collections that an `ALL` Store has without a row. Use `ChannelAssignmentService.storeCatalogCondition()` or `getIdsListedInStore()` instead. `TransactionalConnection.findOneInChannel()`, `findInChannel()` and `findByIdsInChannel()`, and lists built by the `ListQueryBuilder` with a `channelId`, already apply it.
+- **The `enabledInChannelFilter()` filter** reads the row, so it leaves out a Product that is listed without one. The Shop API `products` query no longer uses it.
+
+## Slugs and SKUs
+
+A Product or Collection slug is unique per language in each Store, including the global products and collections the Store lists. Global products are also unique among themselves, as are global collections. A taken slug gets a suffix. One case is an error instead: creating or renaming a global product or collection with a slug which a Store already uses for its own, in a Store that lists both. The error names the Store. A lookup by slug in a global context returns the global entity before a Store's. `findSlugConflicts()` lists the duplicates which existing data holds, both within a Channel and between global entities in different Channels. Duplicates keep their slug until it is changed. Setting a Store's `globalCatalog` to `ALL` does not check slugs, so run `findSlugConflicts()` after it.
+
+Because two global entities cannot share a slug, copying a global product and giving the copy the same slug in another Channel only works if the copy is owned by that Channel's Store.
+
+A ProductVariant SKU is now unique per owner: among global products, and among the products of each Store and each Seller. Creating a variant with a taken SKU, or changing a SKU to a taken one, is an error. The comparison follows the collation of the `sku` column, so it ignores case on MySQL and MariaDB with their default collations, and not on Postgres and SQLite. Duplicates which exist already are not touched, and can be saved with their SKU unchanged. The product duplicator numbers a copied SKU which is taken (`ABC-copy-2`). The `FastImporterService`, which the built-in product import uses, does not check SKUs, just as it does not validate slugs. The import updates a variant whose SKU matches an existing one (see [Product imports](#product-imports)), but rows within one file can still create duplicates. `ProductVariant.sku` has a new index, which your next migration adds. `findSkuConflicts()` lists the duplicates which existing data holds, per owner. Run it after `migrateStoreCatalog()`, which sets the owners (see [The Store catalog](/developer-guide/migrating-from-v3/database-migration#the-store-catalog)).
+
+## ProductVariant Listings
+
+A ProductVariant is no longer assigned to Channels through a join table. A `Listing` row offers it in a Store, with a `status` of `PENDING`, `APPROVED` or `PAUSED`. A Listing with no Seller (`sellerId` is `null`) is the shop's own offer. The `listing` table replaces the v3 `product_variant_channels_channel` table (see [ProductVariant Listings](/developer-guide/migrating-from-v3/database-migration#productvariant-listings)).
+
+- **`ProductVariant.channels` is no longer a relation**, and `ProductVariant` no longer implements `ChannelAware`. Remove `channels` from the `relations` of a variant query, and from `EntityHydrator` calls. The Admin API `ProductVariant.channels` field still lists the Channels of the Stores of which the variant is a member, with or without a Listing, also where it is paused. To restrict a query builder to the variants of a Channel, use `ChannelAssignmentService.restrictToChannel()` instead of joining `channels`. To read the Channels of several variants, use `ChannelAssignmentService.getChannelsOfMembers()`.
+- **`ProductVariantChannel` is replaced by `Listing`**, and the variant's Store-scoped custom field values (`scope: 'store'`) move to `Listing.customFields`.
+- **`enabledInChannel` reads the Listing.** The Admin API `ProductVariant.enabledInChannel` field is `true` when the variant is listed in the Store: its Listing there is `APPROVED`, or it is listed without a row. Setting `enabledInChannel: false` writes `PAUSED`, and `true` writes `APPROVED`. The `enabledInChannel` list filter of variants uses the same rule.
+- **Removing a variant from an `ALL` Store pauses it.** The Store lists it without a row, so `removeProductVariantsFromChannel` writes a `PAUSED` Listing there instead of deleting one, and keeps its price there. Assigning it again sets the Listing to `APPROVED`. In a `SELECTED` Store, removing it deletes the Listing, as before.
+- **A variant needs a price in the Channel to be sold.** The Shop API and the order item checks leave out a listed variant without a price that the price lists resolve to in the Channel and the active currency. The `search` query returns it last, with a `null` price (see [The search index is keyed by Store and Market](#the-search-index-is-keyed-by-store-and-market)).
+- **`ProductVariantChannelEvent` is replaced by `ListingEvent`.** It carries the `productVariant`, the `store`, the `seller` (`null` for the shop's own Listing) and `status` (a `ListingStatusChange`, `{ before, after }`), the Listing status before and after the change. It is published when a variant is assigned to a Store or removed from one, and when `enabledInChannel` changes. Creating a variant publishes it with `variantCreated: true`, only for the Stores in which the variant gets a Listing row: the active Store, the default Store, and the other Stores and the owner Store of its Product. The `ALL` Stores which list a new global variant without a row get none; the `ProductVariantEvent` of type `created` covers them. `after` is `null` when the Listing is deleted, and `before` is `null` when it is created. A variant that is listed without a row has the status `APPROVED`. As with `ProductStoreEvent`, `event.store.id` is the id that `event.channelId` was while Channels exist.
+- **`ChangeChannelEvent`, `findOneInChannel()`, `findInChannel()`, `assignToChannels()` and `removeFromChannels()`** take a `StoreListed` entity: a `ChannelAware` entity or a `ProductVariant`, which is not `ChannelAware` any more.
+- **The TypeORM subscriber data** of a variant create or update carries the `storeId` of the change, as well as the `channelId`.
+
+Search your code for `ProductVariantChannel`, `ProductVariantChannelEvent` and `variant.channels`. `npx vendure codemod channels` flags each use of `ProductVariantChannelEvent` with a comment.
+
+## The search index is keyed by Store and Market
+
+The `DefaultSearchPlugin` replaces its `search_index_item` table, which had a row per variant, language and Channel (and currency), with four tables:
+
+- `search_item`: the text of a variant, one row per language. A global product in many Stores has one row per language, so a change to its name writes those rows only.
+- `search_item_facet` and `search_item_collection`: the FacetValues and the Collections of each variant.
+- `search_price`: one row per Market and variant, for every Market of every Store which has the variant. It holds the price of the default offer (the buy box, which the `OfferSelectionStrategy` selects without a buyer), the lowest and highest price of all its offers, whether it is on sale in the Market (listed, not paused, not excluded by the Market), and its stock status.
+
+The index is rebuilt, not migrated. The tables hold only data derived from your catalog, so in the generated migration drop `search_index_item`, and run a full `reindex` once after deploying. Until then, the search returns nothing, the `DefaultSearchPlugin` logs a warning on each startup, and the store check reports each Market's index as missing. A full reindex no longer empties the index first: it overwrites the rows and then deletes the ones it did not write, so the search keeps working while it runs.
+
+On Postgres, `search_item` has a `tsv` column, which the indexer writes. On start, the `PostgresSearchStrategy` creates the `btree_gin` extension and a GIN index on the owner Store and `tsv`, so that a Store which owns its catalogue searches only its own rows. If the database user may not create the extension, it creates the index on `tsv` alone and logs a warning. The entity metadata registers the index without synchronizing it, so synchronize and generated migrations leave it in place. On MySQL and MariaDB, the FULLTEXT index can't be narrowed to a Store, so with many Stores which share no products, use Postgres or an external search engine. On SQLite, a search reads the index rows of every Store in the language, so the same advice applies there.
+
+- **`SearchResult.price`, `priceWithTax` and `currencyCode` are nullable**, a breaking change for typed storefronts. They are the price of the default offer in the Market of the request. A listed variant without a price in the Market is returned after the variants with one, with a `null` price. A search without a Market, such as one in a Seller context or in a global context of an installation with several Stores, has no prices and no currency. The `inStock` field is nullable for the same reason.
+- **The languages of the index** are those of the product's and the variant's translations, plus the default language of the config, whatever the languages of each Channel. A language without a translation falls back to the default language, as before.
+- **A Seller context** finds the Seller's own products.
+- **A grouped result** is in stock when one of its matching variants is. `inStock: false` with `groupByProduct: true` finds the products with no matching variant in stock.
+- **The Admin API `SearchResult.channelIds` field is deprecated.** Use `storeIds`, the Stores which have the result. While Channels exist, both return the same ids.
+- **The `indexCurrencyCode` option is removed.** A price row's Market fixes its currency, so each Market of a Store returns its own prices.
+- **A `collectionSlug` filter** finds the Collection with the slug in the Store of the request before the search runs. The index no longer holds Collection slugs.
+- **`SearchStrategy` has one method**, `search(ctx, input, { enabledOnly, include })`, which returns the page, the total and the FacetValue and Collection counts of a search, so that a strategy can compute them in one statement. It replaces `getSearchResults()`, `getTotalCount()`, `getFacetValueIds()` and `getCollectionIds()`. The built-in strategies extend the new `SqlSearchStrategy`. `getFieldsToSelect()`, `fieldsToSelect`, `applyLanguageConstraints()`, `createFacetIdCountMap()` and `createCollectionIdCountMap()` are removed, and `mapToSearchResult()` takes the RequestContext.
+- **The index updates per Store and Market.** A change writes only the rows it affects: the text rows of a renamed product, or the price rows of the Markets a price list reaches. Price list, Listing, Market and tax rate changes now update the index too. A variant with an approved Seller Listing in a Store is indexed there, even when the shop does not list it. A Market without an active tax zone gets no price rows, and the indexer logs a warning.
+- **The search index job types have changed.** One `update-scope` job replaces `update-product`, `update-variants`, `update-variants-by-id`, `delete-product`, `delete-variant` and the jobs that assigned products and variants to Channels. A job of an old type that is still in the `update-search-index` queue after the upgrade is skipped with a warning. Let the queue drain before you upgrade, or run a full `reindex` after deploying, which you need to do anyway.
+- **`SearchIndexItem` is replaced** by `SearchItem`, `SearchItemFacet`, `SearchItemCollection` and `SearchPrice`. Code which reads `search_index_item` directly must read these instead.
+
+### Search by SalesChannel, purchasable and price
+
+- **A Shop API search returns only the assortment of the request's SalesChannel.** An `ONLY` SalesChannel finds the products and variants it names, and an `ALL_EXCEPT` one leaves them out. The total and the FacetValue and Collection counts agree with it. The Admin API search is not narrowed.
+- **New Shop and Admin API fields.** `SearchInput.priceRange` and `priceRangeWithTax` filter on the price of the default offer, and leave out variants without a price. `SearchInput.purchasable` keeps the results which can be bought, or those which cannot. `SearchResult.purchasable` (a `PurchasableStatus`, as on `ProductVariant`) is true when the default offer is on sale in the Market, has a price and has stock; a grouped result is purchasable when one of its variants is. `SearchResult.offerPriceRange` and `offerPriceRangeWithTax` span the prices of all offers of the variant, the shop's and the Sellers'. `SearchResponse.prices` has the `range` and `rangeWithTax` of the results with a price. These fields are part of the core schema, so a search plugin which added fields of the same name (for example `priceRange`, `PriceRangeInput` or `SearchResponse.prices`) must remove its own definitions, and can extend `SearchResponsePriceData` with more fields.
+- **`search_price` has a `notPurchasableReason` column**, and `inStock` always holds the stock of the default offer. The `indexStockStatus` option now only adds the `inStock` field and filter to the API. Rebuild the index after upgrading.
+- **`SearchStrategy.search()`** gets `include.prices` and returns `prices`, and an optional `visibility`, the buyer visibility of the search, which the built-in strategies don't apply yet.
+- **Check a custom search plugin or `SearchStrategy` with the contract suite** of `@vendure/testing`, and name its engine check. See [The search plugin contract](/core-concepts/search/#the-search-plugin-contract).
+
+## Collection filters run once, in their owner's context
+
+A Collection's filters match the same variants in every Store, and each Store's reads keep only the variants it sells. So the `apply-collection-filters` job applies a Collection's filters once, not once per Store.
+
+- **The job applies each Collection in the context of its owner.** A global Collection is applied in a global context, whichever Store the change came from. With several Stores, that context has no Store, so a `CollectionModificationEvent` subscriber that reads `ctx.storeId` throws. A Store's own Collection is applied in that Store's context.
+- **A `CollectionModificationEvent` can name variants that the Store of its context doesn't sell.** It carries every variant that the Collection's filters match, in every Store. The filters job publishes it in the owner's context, but `update()`, `delete()` and the Store assignment mutations publish it in the caller's context, which can be any Store that has the Collection. A subscriber that works per Store should use the Stores that each variant is in, as the `DefaultSearchPlugin` indexer does, and not the Store of the event's context.
+- **The job data no longer names a Channel.** `ApplyCollectionFiltersJobData.ctx` has only `languageCode`, and `channelToken` is gone. An empty `collectionIds` means every Collection. The token of a job enqueued before the upgrade is ignored.
+- **A `JobBuffer` for this queue can merge any jobs**, because the job doesn't depend on its `ctx`. It should keep an empty `collectionIds`, which means every Collection, and keep `applyToChangedVariantsOnly: false` if any merged job has it, as `CollectionJobBuffer` of the `DefaultSearchPlugin` does.
+- **Assigning a Collection to a Store no longer applies its filters again.** It still publishes a `CollectionModificationEvent` with the Collection's variants, so search indexes add the Store.
+- **The `DefaultSearchPlugin` writes each Channel's rows in that Channel's own languages.** Before, the rows of every Channel took the languages of the Channel the indexing ran in, so a Channel could get rows in a language it doesn't have. A Channel that gets a new language gets rows in it as its products are indexed again, so run a reindex after adding a language.
+
+## Product imports
+
+An import in a global context is a shared import, and it writes only global data. The built-in import (the `importProducts` mutation, `populate()` and the `Importer`) runs in a global context when it runs in the default Channel, or without a Channel.
+
+- **It writes no Store rows.** A shared import writes global Products, ProductVariants and option groups, the price in the default Channel and the stock. It writes no `ProductStore` row and no `Listing`, so the products are on sale at once in a Store whose `globalCatalog` is `ALL`, and wait for the merchant in a `SELECTED` Store. In v3, an import assigned every new product and variant to the default Channel. An upgraded database's default Store has `SELECTED`, so set it to `ALL` (see [A Store's global catalog](#a-stores-global-catalog)), or assign the imported products to it.
+- **`populate()` without a Channel** creates the Collections of the initial data as global Collections. In a Store whose `globalCatalog` is `ALL`, they have no `CollectionStore` row.
+- **It writes no Store-scoped custom field values.** They belong to a Store. A shared import leaves them out, and reports one error for each such column. Import them in the context of the Store they are for.
+- **Imports upsert.** A row whose SKU matches an existing variant with the same owner (global for a shared import, the Store for an import in a Store) updates that variant and its product in place, and its option groups and options are reused. In v3, importing a file twice created every product twice. A field which the row doesn't supply, because its column is absent or its cell is blank, is left unchanged on an update, also `facets`, `variantFacets` and `description`; `ParsedProductVariant.price`, `stockOnHand` and `trackInventory` are `undefined` for an empty cell, and `ParsedProduct.slug` is empty for an empty cell: the `ImportParser` no longer generates it from the name, the `Importer` does that for a new product. A blank list custom field cell is also left unchanged. Rows which cannot be matched (a SKU-less variant under a matched product, a product row whose SKUs span several products, a product row whose option groups differ from the product's, a new option for a product-specific group other products also use, a SKU an earlier row updated) are reported as errors, and the `imported` count leaves out the skipped rows. Imports run one at a time. Products whose variants have no SKU, and SKUs which only deleted variants have, create new products and variants. See [Reimporting](/developer-guide/importing-data/#reimporting).
+- **A Store's state survives a reimport.** The upsert writes no Store rows, so a Store's pause (a `PAUSED` Listing), its product `enabled: false`, its own price and its Store-scoped custom field values stay as they are. Deleting a variant and importing it again creates a new variant, without any of the old one's Store rows: every Store's pause, price and values for it are gone.
+- **An import in a Store's context** (a Channel other than the default one) creates products owned by that Store, assigns them to the Store and to the default Channel, and writes their Store-scoped custom field values for the Store, as the Admin API does.
+- **`FastImporterService.initialize()`** also takes a `RequestContext`. Without an argument it now starts a shared import in the default Channel, in a global context; in v3 it used `RequestContext.empty()` and assigned the new entities to the default Channel. Its new `updateProduct()`, `updateProductVariant()`, `findProductVariantsBySku()` (which returns a `ProductVariantSkuMatch`), `getProductOptionGroups()` and `findProductOptionGroupByCode()` methods are what the `Importer` uses to upsert, and its new `isSharedImport` getter says whether an import is shared. The CSV has no `id` column: a custom importer can update by id with `updateProduct()` and `updateProductVariant()`.
 
 ## Changed defaults
 
@@ -177,17 +592,9 @@ Requests sent as `application/json` are unaffected. `@vendure/dashboard` and `@v
 
 If a client cannot send either header, name a header it already sends, for example `csrfPrevention: { requestHeaders: ['x-my-client-header', 'apollo-require-preflight'] }`. Setting `csrfPrevention: false` restores the v3 behaviour, and Vendure logs a warning at startup. See [CSRF prevention](/developer-guide/security/#csrf-prevention).
 
-### DefaultSearchPlugin indexes stock status and currency
+### DefaultSearchPlugin indexes stock status
 
-`indexStockStatus` and `indexCurrencyCode` now default to `true`, also when the plugin is used without `init()`. The `search` query gets the `inStock` field and filter, and returns prices in the currency of the request in Channels with more than one currency.
-
-This changes the `search_index_item` table: it gets the `inStock` and `productInStock` columns, and `currencyCode` joins its primary key. The search index only holds data derived from your catalog, so in the generated migration, empty the table before the new columns are added (`DELETE FROM search_index_item`), and run a full reindex after deploying.
-
-To keep the v3 table and behaviour:
-
-```ts
-DefaultSearchPlugin.init({ indexStockStatus: false, indexCurrencyCode: false });
-```
+`indexStockStatus` now defaults to `true`, also when the plugin is used without `init()`. The `search` query gets the `inStock` field and filter. Set `DefaultSearchPlugin.init({ indexStockStatus: false })` to leave them out.
 
 ### DefaultJobQueuePlugin buffers jobs in the database
 
@@ -251,27 +658,46 @@ orderOptions: {
 - Remove the `@/vdb/*` path from your `tsconfig.json`. `@vendure/dashboard` now ships type declarations, so TypeScript no longer reads the Dashboard's source.
 - The package no longer ships the Dashboard's TypeScript source. Code that reads files from `node_modules/@vendure/dashboard/src` must import from `@vendure/dashboard` instead.
 
+## The Dashboard works in a Store or Seller scope
+
+The Dashboard keeps an active scope (all Stores, one Store, or one Seller, with a Market of the Store) and sends it with every Admin API request in the Store, Seller and Market headers (`apiOptions.storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey`, which the `DashboardPlugin` reads from your config). It no longer sends the `vendure-token` Channel token.
+
+- Read the scope with `useScope()`: `scope`, `store`, `market`, `seller`, `setScope()` and `setMarket()`. Read prices, currencies and languages from `market`.
+- `useChannel()` and `ChannelProvider` are deprecated and kept until Channel is removed. `activeChannel` is the Channel of the active Store, with the currency, tax and language fields of the active Market. A Seller scope has no `activeChannel`. `channels` holds the Stores loaded so far, and `setActiveChannel(id)` sets a Store scope.
+- `usePermissions().hasPermissions()` checks the active scope: the global permissions in an all-Stores scope, and the Store's or Seller's permissions too in a Store or Seller scope.
+- `UserSettings.activeChannelId` and `setActiveChannelId()` are replaced by `activeScope` and `setActiveScope()`. A saved `activeChannelId` is read once as a Store scope.
+- The `channelTokenKey` option of the Dashboard plugin's `api` options is not read any more. Set `storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey` there only if the Dashboard reaches the server under other header names.
+
+## Store, Market, SalesChannel and CustomerPool pages
+
+The Dashboard's Channel pages are replaced by four Settings pages: Stores (`/stores`), Markets (`/markets`), Sales channels (`/sales-channels`) and Customer pools (`/customer-pools`).
+
+- `/channels` redirects to `/stores`, and `/channels/<id>` to `/stores/<id>`, because a Store has the id of its Channel.
+- The `channel-list` and `channel-detail` page ids are gone. Extensions that add page blocks, action bar items or columns there use `store-list` and `store-detail`, or `market-*`, `sales-channel-*` and `customer-pool-*`. Currency, languages, tax and zones are on the Market page.
+- The `channels` navigation item id is gone. The new ids are `stores`, `markets`, `sales-channels` and `customer-pools` (`BUILT_IN_NAV_ITEM_IDS.Stores`, `Markets`, `SalesChannels` and `CustomerPools`).
+- The store readiness findings about default zones and the tax country link to `/markets`.
+
 ## CLI login API
 
 The Vendure CLI signs in with a device login, so the browser login API that `@vendure/cli` exported since v3.8.0 is removed. It was not deprecated first.
 
-| Removed | Use instead |
-|---|---|
-| `loginWithBrowser()`, `ConsoleBrowserLoginOptions` | `loginWithDevice()`, which stores the login the CLI shares. See [Console authentication](https://github.com/vendurehq/vendure/blob/major/packages/cli/CONSOLE_AUTH.md). |
-| `refreshSession()`, `ConsoleRefreshOptions`, `ConsoleTokenGrantError` | `getAccessToken()`, which renews the stored login, or `refreshAccessToken()` after a 401 |
-| Imports from `@vendure/cli/dist/commands/console/cli-auth` | The package root, `@vendure/cli` |
-| `ConsoleSession.refreshToken` | Nothing. The session an `afterConsoleLink` hook gets never carried one. |
+| Removed                                                               | Use instead                                                                                                                                                             |
+| --------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `loginWithBrowser()`, `ConsoleBrowserLoginOptions`                    | `loginWithDevice()`, which stores the login the CLI shares. See [Console authentication](https://github.com/vendurehq/vendure/blob/major/packages/cli/CONSOLE_AUTH.md). |
+| `refreshSession()`, `ConsoleRefreshOptions`, `ConsoleTokenGrantError` | `getAccessToken()`, which renews the stored login, or `refreshAccessToken()` after a 401                                                                                |
+| Imports from `@vendure/cli/dist/commands/console/cli-auth`            | The package root, `@vendure/cli`                                                                                                                                        |
+| `ConsoleSession.refreshToken`                                         | Nothing. The session an `afterConsoleLink` hook gets never carried one.                                                                                                 |
 
 ## vendure dev
 
 `vendure dev` is declared with `defineCommand`, like the CLI's other agent-ready commands.
 
-| Before | In v4 |
-|---|---|
-| `vendure dev --project <dir>` | `vendure dev --dir <dir>`. `--project` names the Vendure Cloud project. |
-| Ctrl+C ended the run with exit code 130 | A run stopped with Ctrl+C or SIGTERM ends with exit code 0. A run that a process ends with an error exits 1. |
-| `vendure dev` stopped at once on Ctrl+C or SIGTERM | `vendure dev` waits up to 30 s for its processes after Ctrl+C or SIGTERM, then gives up with `cli.cancelled`. A second Ctrl+C ends it at once. |
-| `devCommand()`, imported from `@vendure/cli/dist/commands/dev/dev.js` | Run `vendure dev`. Files under `dist` are not a public API of `@vendure/cli`. |
+| Before                                                                            | In v4                                                                                                                                                                                                                                                                                        |
+| --------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vendure dev --project <dir>`                                                     | `vendure dev --dir <dir>`. `--project` names the Vendure Cloud project.                                                                                                                                                                                                                      |
+| Ctrl+C ended the run with exit code 130                                           | A run stopped with Ctrl+C or SIGTERM ends with exit code 0. A run that a process ends with an error exits 1.                                                                                                                                                                                 |
+| `vendure dev` stopped at once on Ctrl+C or SIGTERM                                | `vendure dev` waits up to 30 s for its processes after Ctrl+C or SIGTERM, then gives up with `cli.cancelled`. A second Ctrl+C ends it at once.                                                                                                                                               |
+| `devCommand()`, imported from `@vendure/cli/dist/commands/dev/dev.js`             | Run `vendure dev`. Files under `dist` are not a public API of `@vendure/cli`.                                                                                                                                                                                                                |
 | A CLI plugin could add options to `dev` and wrap its action with `extendCommands` | That extension is skipped, with a warning, and the rest of the plugin still loads. Declare an `extensions` entry with `defineCommandExtension` instead, which adds typed fields and wraps `run` with `next()` (see [Extending a command](/guides/developer-guide/cli/#extending-a-command)). |
 
 Update scripts, `package.json` scripts and CI jobs that pass `--project` to `vendure dev`.
@@ -281,18 +707,18 @@ Update scripts, `package.json` scripts and CI jobs that pass `--project` to `ven
 `vendure console link`, `status` and `unlink` are declared with `defineCommand`, like the CLI's other agent-ready
 commands. They are also tools of the Developer MCP.
 
-| Before | In v4 |
-|---|---|
-| `vendure console link --project <dir>` | `vendure console link --dir <dir>`. The same applies to `status` and `unlink`. |
-| `vendure console link --console-project <id\|slug>` | `vendure console link --project <id\|slug>`. A `--project` value that is a Vendure project directory is refused with the coded error `console.project-is-directory`. |
-| `--force` replaced a link with another Console Project, or removed a link, without asking | Each needs a named consent: `replaceLink` for `link`, and `removeLink` for `unlink`. A person at a terminal is asked. Without one, the command returns `incomplete` with a `consent` need, and you run it again with `--replace-link <digest>` or `--remove-link <digest>`. |
-| `vendure console link --force` without `--console-project` chose a new Project in the terminal | Run `vendure console unlink`, then `vendure console link`. |
-| `--yes` answered the CLI's confirmations, including replacing and removing a link | `--yes` is gone from `vendure console`. It never gives a consent. Without a person at a terminal, a repair runs plugin setup without asking, as before. |
-| `--json` wrote a `ConsoleCommandResult` (`schemaVersion`, `operation`, `outcome`, `data`, `needs`, `nextSteps`) | `--json` writes the envelope that every command writes. `link` returns `outcome`, `manifestPath`, `project`, `account`, `plugins` and `nextSteps` as its output, its needs as an `incomplete` result, a plugin setup that failed after the link as a `failed` result with that output, and a link that failed as the coded error `console.link-failed`. `ConsoleCommandResult` is deprecated. |
-| `--non-interactive` | Removed. A run never prompts without a person at a terminal: under `--json`, through the Developer MCP, with `CI` or `VENDURE_CLI_NON_INTERACTIVE` set, or without a TTY. |
-| A CLI plugin could add options to `console` and wrap its action with `extendCommands` | That extension is skipped, with a warning. Declare an `extensions` entry with `defineCommandExtension` instead (see [Extending a command](/guides/developer-guide/cli/#extending-a-command)). `afterConsoleLink` hooks run as before. |
-| An `afterConsoleLink` hook read the parsed options in `context.options`: `project` (the directory), `consoleProject`, `organization`, `force`, `yes`, `json`, `nonInteractive` and plugin flags | `context.options` holds the command's input: `dir` (the directory, which was `project`), `consoleProject` (unchanged) and `organization`. Hooks no longer get `project`. `json`, `nonInteractive`, `yes`, `force` and plugin flags are gone. Read `context.force` for the `replaceLink` consent, and `context.outputMode` and `context.isNonInteractive` for the rest. |
-| An `afterConsoleLink` hook's `needs` went into the `--json` result as they were | Without a person, a need with a `fix`, or an `input` need for `dir`, `project` or `organization`, makes the result `incomplete`. Any other need is reported as a next step, and the result is `failed`. |
+| Before                                                                                                                                                                                          | In v4                                                                                                                                                                                                                                                                                                                                                                                         |
+| ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `vendure console link --project <dir>`                                                                                                                                                          | `vendure console link --dir <dir>`. The same applies to `status` and `unlink`.                                                                                                                                                                                                                                                                                                                |
+| `vendure console link --console-project <id\|slug>`                                                                                                                                             | `vendure console link --project <id\|slug>`. A `--project` value that is a Vendure project directory is refused with the coded error `console.project-is-directory`.                                                                                                                                                                                                                          |
+| `--force` replaced a link with another Console Project, or removed a link, without asking                                                                                                       | Each needs a named consent: `replaceLink` for `link`, and `removeLink` for `unlink`. A person at a terminal is asked. Without one, the command returns `incomplete` with a `consent` need, and you run it again with `--replace-link <digest>` or `--remove-link <digest>`.                                                                                                                   |
+| `vendure console link --force` without `--console-project` chose a new Project in the terminal                                                                                                  | Run `vendure console unlink`, then `vendure console link`.                                                                                                                                                                                                                                                                                                                                    |
+| `--yes` answered the CLI's confirmations, including replacing and removing a link                                                                                                               | `--yes` is gone from `vendure console`. It never gives a consent. Without a person at a terminal, a repair runs plugin setup without asking, as before.                                                                                                                                                                                                                                       |
+| `--json` wrote a `ConsoleCommandResult` (`schemaVersion`, `operation`, `outcome`, `data`, `needs`, `nextSteps`)                                                                                 | `--json` writes the envelope that every command writes. `link` returns `outcome`, `manifestPath`, `project`, `account`, `plugins` and `nextSteps` as its output, its needs as an `incomplete` result, a plugin setup that failed after the link as a `failed` result with that output, and a link that failed as the coded error `console.link-failed`. `ConsoleCommandResult` is deprecated. |
+| `--non-interactive`                                                                                                                                                                             | Removed. A run never prompts without a person at a terminal: under `--json`, through the Developer MCP, with `CI` or `VENDURE_CLI_NON_INTERACTIVE` set, or without a TTY.                                                                                                                                                                                                                     |
+| A CLI plugin could add options to `console` and wrap its action with `extendCommands`                                                                                                           | That extension is skipped, with a warning. Declare an `extensions` entry with `defineCommandExtension` instead (see [Extending a command](/guides/developer-guide/cli/#extending-a-command)). `afterConsoleLink` hooks run as before.                                                                                                                                                         |
+| An `afterConsoleLink` hook read the parsed options in `context.options`: `project` (the directory), `consoleProject`, `organization`, `force`, `yes`, `json`, `nonInteractive` and plugin flags | `context.options` holds the command's input: `dir` (the directory, which was `project`), `consoleProject` (unchanged) and `organization`. Hooks no longer get `project`. `json`, `nonInteractive`, `yes`, `force` and plugin flags are gone. Read `context.force` for the `replaceLink` consent, and `context.outputMode` and `context.isNonInteractive` for the rest.                        |
+| An `afterConsoleLink` hook's `needs` went into the `--json` result as they were                                                                                                                 | Without a person, a need with a `fix`, or an `input` need for `dir`, `project` or `organization`, makes the result `incomplete`. Any other need is reported as a next step, and the result is `failed`.                                                                                                                                                                                       |
 
 Update scripts and CI jobs that pass `--project <dir>`, `--console-project`, `--force`, `--yes` or `--non-interactive`
 to `vendure console`.
@@ -307,70 +733,70 @@ they are.
 
 A CLI plugin no longer declares commands. A package adds its commands by declaring each one with `defineCommand` from `@vendure/common/lib/command` and shipping the command manifest built from them. This gives every command `--json`, `--input`, coded errors and a tool in the Developer MCP. See [Commands declared with `defineCommand`](/guides/developer-guide/cli/#commands-declared-with-definecommand).
 
-| Before | In v4 |
-|---|---|
-| `CliPlugin.commands` declared Commander-style commands, groups and subcommands | Removed. A CLI plugin that declares a non-empty `commands` array fails to load with the coded error `plugin.commands-removed`, and the rest of the CLI keeps working. Declare the commands with `defineCommand` and `defineCommandGroup`, build the manifest with `writeCommandManifest` from `@vendure/common/lib/command/manifest`, and list it in `package.json` as `vendure.commandManifest` and `vendure.commandDefinitions`. A plugin that was built with `commands: []` keeps loading. `CliPlugin` no longer declares `commands`, so the source of a TypeScript plugin drops `commands: []` when it is rebuilt against v4. |
-| `replaces: true` on a plugin command replaced a built-in command, and `CliCommandDefinition.replaces` declared it | Removed. A plugin cannot replace a built-in. Extend a `defineCommand` command with `defineCommandExtension`, and a built-in Commander command such as `start` with `extendCommands`. |
-| `requiresProject` on a plugin command | The field stays on the command types of the built-in commands. It no longer applies to plugins, since they declare no commands. |
-| `vendure.cliCommands` in `package.json` listed a plugin's command names for hints | Removed. The CLI reads the command names from the command manifest, without loading the package's code. |
-| `vendure plugins --json` listed `declaredCommands` and `loadedCommands` | Removed. `manifestCommands` lists the top-level commands of the package's manifest. |
-| `CLI_PLUGIN_EXTENSION_POINTS` included `commands`, `subcommands` and `requiresProject` | Removed from the list. A plugin that checks for `commands` learns from its absence that it has to declare its commands with `defineCommand`. |
-| The `command.replaced` error of a Developer MCP tool call to a command that a plugin replaced | Removed, because no plugin can replace a command. |
+| Before                                                                                                            | In v4                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ----------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CliPlugin.commands` declared Commander-style commands, groups and subcommands                                    | Removed. A CLI plugin that declares a non-empty `commands` array fails to load with the coded error `plugin.commands-removed`, and the rest of the CLI keeps working. Declare the commands with `defineCommand` and `defineCommandGroup`, build the manifest with `writeCommandManifest` from `@vendure/common/lib/command/manifest`, and list it in `package.json` as `vendure.commandManifest` and `vendure.commandDefinitions`. A plugin that was built with `commands: []` keeps loading. `CliPlugin` no longer declares `commands`, so the source of a TypeScript plugin drops `commands: []` when it is rebuilt against v4. |
+| `replaces: true` on a plugin command replaced a built-in command, and `CliCommandDefinition.replaces` declared it | Removed. A plugin cannot replace a built-in. Extend a `defineCommand` command with `defineCommandExtension`, and a built-in Commander command such as `start` with `extendCommands`.                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `requiresProject` on a plugin command                                                                             | The field stays on the command types of the built-in commands. It no longer applies to plugins, since they declare no commands.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `vendure.cliCommands` in `package.json` listed a plugin's command names for hints                                 | Removed. The CLI reads the command names from the command manifest, without loading the package's code.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                           |
+| `vendure plugins --json` listed `declaredCommands` and `loadedCommands`                                           | Removed. `manifestCommands` lists the top-level commands of the package's manifest.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
+| `CLI_PLUGIN_EXTENSION_POINTS` included `commands`, `subcommands` and `requiresProject`                            | Removed from the list. A plugin that checks for `commands` learns from its absence that it has to declare its commands with `defineCommand`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| The `command.replaced` error of a Developer MCP tool call to a command that a plugin replaced                     | Removed, because no plugin can replace a command.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 ## Removed deprecated APIs
 
 These APIs were deprecated during v3 or earlier and are removed in v4. Each has a replacement that also works in v3, so you can move to it before you upgrade.
 
-| Removed | Use instead |
-|---|---|
-| `apiOptions.adminApiPlayground`, `apiOptions.shopApiPlayground` | The [GraphiQL plugin](/reference/core-plugins/graphiql-plugin/) |
-| `apiOptions.adminApiDebug`, `apiOptions.shopApiDebug` | Nothing. They have had no effect since v3.8.0. |
+| Removed                                                                                                                                                                                                            | Use instead                                                                                                                            |
+| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
+| `apiOptions.adminApiPlayground`, `apiOptions.shopApiPlayground`                                                                                                                                                    | The [GraphiQL plugin](/reference/core-plugins/graphiql-plugin/)                                                                        |
+| `apiOptions.adminApiDebug`, `apiOptions.shopApiDebug`                                                                                                                                                              | Nothing. They have had no effect since v3.8.0.                                                                                         |
 | `systemOptions.healthChecks`, `HealthCheckStrategy`, `HttpHealthCheckStrategy`, `TypeORMHealthCheckStrategy`, `HealthCheckRegistryService`, `HealthIndicator`, `HealthCheckError` and the `HealthIndicator*` types | Health checks in your infrastructure. `/health` still returns `{ "status": "ok" }`. See [Health checks](/core-concepts/healthchecks/). |
-| BullMQ `RedisHealthCheckStrategy` | Health checks in your infrastructure |
-| Top-level `entityIdStrategy` in the VendureConfig, and `ConfigService.entityIdStrategy` | `entityOptions.entityIdStrategy` |
-| `shippingOptions.customFulfillmentProcess` | `shippingOptions.process`. Keep `defaultFulfillmentProcess` in the array. |
-| `paymentOptions.customPaymentProcess` | `paymentOptions.process`. Keep `defaultPaymentProcess` in the array. |
-| `CustomOrderProcess`, `CustomPaymentProcess`, `CustomFulfillmentProcess`, `CustomRefundProcess` | `OrderProcess`, `PaymentProcess`, `FulfillmentProcess`, `RefundProcess` |
-| `CustomOrderStates`, `CustomPaymentStates`, `CustomFulfillmentStates`, `CustomRefundStates` | Declare your states on `OrderStates`, `PaymentStates`, `FulfillmentStates`, `RefundStates` |
-| `TransactionalConnection.getRepository(Entity)` without a `RequestContext` | `getRepository(ctx, Entity)`, or `rawConnection.getRepository(Entity)` outside a request |
-| `TtlCache` | `CacheService` |
-| `FacetService.findByCode(code, lang)` | `findByCode(ctx, code, lang)` |
-| `FacetValueService.findAll(lang)` | `findAll(ctx, lang)` |
-| `PromotionService.addPromotionsToOrder()` | Nothing. It was not used. |
-| `ProductOptionGroupService.deleteGroupAndOptionsFromProduct()` | `ProductOptionGroupService.delete()` |
-| `ActiveOrderService.getOrderFromContext()` | `ActiveOrderService.getActiveOrder(ctx, undefined, createIfNotExists)` |
-| `SettingsStoreService` `get`, `getMany`, `set` and `setMany` with `ctx` as the last argument | Pass `ctx` as the first argument |
-| `SettingsStoreService.hasPermission()` | `hasReadPermission()` and `hasWritePermission()` |
-| `RequestContext.isAuthorized` | `RequestContext.userHasPermissions()` |
-| `TaxRateModificationEvent` | `TaxRateEvent`. It is also published on delete, so check `event.type`. |
-| `AssetEvent.asset`, `CustomerEvent.customer`, `CustomerAddressEvent.address`, `OrderEvent.order`, `ProductEvent.product`, `ProductVariantEvent.variants` | `event.entity` |
+| BullMQ `RedisHealthCheckStrategy`                                                                                                                                                                                  | Health checks in your infrastructure                                                                                                   |
+| Top-level `entityIdStrategy` in the VendureConfig, and `ConfigService.entityIdStrategy`                                                                                                                            | `entityOptions.entityIdStrategy`                                                                                                       |
+| `shippingOptions.customFulfillmentProcess`                                                                                                                                                                         | `shippingOptions.process`. Keep `defaultFulfillmentProcess` in the array.                                                              |
+| `paymentOptions.customPaymentProcess`                                                                                                                                                                              | `paymentOptions.process`. Keep `defaultPaymentProcess` in the array.                                                                   |
+| `CustomOrderProcess`, `CustomPaymentProcess`, `CustomFulfillmentProcess`, `CustomRefundProcess`                                                                                                                    | `OrderProcess`, `PaymentProcess`, `FulfillmentProcess`, `RefundProcess`                                                                |
+| `CustomOrderStates`, `CustomPaymentStates`, `CustomFulfillmentStates`, `CustomRefundStates`                                                                                                                        | Declare your states on `OrderStates`, `PaymentStates`, `FulfillmentStates`, `RefundStates`                                             |
+| `TransactionalConnection.getRepository(Entity)` without a `RequestContext`                                                                                                                                         | `getRepository(ctx, Entity)`, or `rawConnection.getRepository(Entity)` outside a request                                               |
+| `TtlCache`                                                                                                                                                                                                         | `CacheService`                                                                                                                         |
+| `FacetService.findByCode(code, lang)`                                                                                                                                                                              | `findByCode(ctx, code, lang)`                                                                                                          |
+| `FacetValueService.findAll(lang)`                                                                                                                                                                                  | `findAll(ctx, lang)`                                                                                                                   |
+| `PromotionService.addPromotionsToOrder()`                                                                                                                                                                          | Nothing. It was not used.                                                                                                              |
+| `ProductOptionGroupService.deleteGroupAndOptionsFromProduct()`                                                                                                                                                     | `ProductOptionGroupService.delete()`                                                                                                   |
+| `ActiveOrderService.getOrderFromContext()`                                                                                                                                                                         | `ActiveOrderService.getActiveOrder(ctx, undefined, createIfNotExists)`                                                                 |
+| `SettingsStoreService` `get`, `getMany`, `set` and `setMany` with `ctx` as the last argument                                                                                                                       | Pass `ctx` as the first argument                                                                                                       |
+| `SettingsStoreService.hasPermission()`                                                                                                                                                                             | `hasReadPermission()` and `hasWritePermission()`                                                                                       |
+| `RequestContext.isAuthorized`                                                                                                                                                                                      | `RequestContext.userHasPermissions()`                                                                                                  |
+| `TaxRateModificationEvent`                                                                                                                                                                                         | `TaxRateEvent`. It is also published on delete, so check `event.type`.                                                                 |
+| `AssetEvent.asset`, `CustomerEvent.customer`, `CustomerAddressEvent.address`, `OrderEvent.order`, `ProductEvent.product`, `ProductVariantEvent.variants`                                                           | `event.entity`                                                                                                                         |
 
 `FacetValueChecker` must be obtained from the injector (`injector.get(FacetValueChecker)`). Creating it with `new` no longer works without an `EventBus`.
 
 ### Plugins and Dashboard
 
-| Removed | Use instead |
-|---|---|
-| `AssetServerPlugin` options `previewMaxWidth` and `previewMaxHeight` | `previewStrategy: new SharpAssetPreviewStrategy({ maxWidth, maxHeight })` |
-| `BullMQJobQueuePlugin` options `setRetries` and `setBackoff` | `setJobOptions`, returning `attempts` (retries + 1) and `backoff` |
-| `MockDataService.populateCustomers()` in `@vendure/testing` | `MockDataService.getCustomers()`, or the `populateCustomers()` function |
-| The top-level `widgets` option of `defineDashboardExtension()` | `insights.widgets` |
-| `PageActionBarLeft` and `PageActionBarRight` | Put `ActionBarItem` components (or buttons) directly inside `PageActionBar`, and pass `dropdownMenuItems` to `PageActionBar` |
-| `isStructFieldConfig` | `isStructCustomFieldConfig` |
-| `setWidgetLayout()` of the user settings context | `saveWidgetInstanceLayouts()` |
-| The `refresh` field of `DashboardMetricSummaryInput` | Nothing. Metrics are calculated on every request. |
-| The `useExperimentalBundle` option of `vendureDashboardPlugin` | Nothing. The bundle is always used. |
-| The `tanstackRouterPluginOptions` option of `vendureDashboardPlugin` | Nothing. The TanStack Router plugin no longer runs in your project. |
+| Removed                                                              | Use instead                                                                                                                  |
+| -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `AssetServerPlugin` options `previewMaxWidth` and `previewMaxHeight` | `previewStrategy: new SharpAssetPreviewStrategy({ maxWidth, maxHeight })`                                                    |
+| `BullMQJobQueuePlugin` options `setRetries` and `setBackoff`         | `setJobOptions`, returning `attempts` (retries + 1) and `backoff`                                                            |
+| `MockDataService.populateCustomers()` in `@vendure/testing`          | `MockDataService.getCustomers()`, or the `populateCustomers()` function                                                      |
+| The top-level `widgets` option of `defineDashboardExtension()`       | `insights.widgets`                                                                                                           |
+| `PageActionBarLeft` and `PageActionBarRight`                         | Put `ActionBarItem` components (or buttons) directly inside `PageActionBar`, and pass `dropdownMenuItems` to `PageActionBar` |
+| `isStructFieldConfig`                                                | `isStructCustomFieldConfig`                                                                                                  |
+| `setWidgetLayout()` of the user settings context                     | `saveWidgetInstanceLayouts()`                                                                                                |
+| The `refresh` field of `DashboardMetricSummaryInput`                 | Nothing. Metrics are calculated on every request.                                                                            |
+| The `useExperimentalBundle` option of `vendureDashboardPlugin`       | Nothing. The bundle is always used.                                                                                          |
+| The `tanstackRouterPluginOptions` option of `vendureDashboardPlugin` | Nothing. The TanStack Router plugin no longer runs in your project.                                                          |
 
 ### GraphQL API
 
-| Removed | Use instead |
-|---|---|
+| Removed                                                                               | Use instead                                                                                                                                      |
+| ------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `SearchInput.facetValueIds` and `SearchInput.facetValueOperator` (Shop and Admin API) | `SearchInput.facetValueFilters`. `facetValueIds: [a, b]` with `AND` becomes `[{ and: a }, { and: b }]`; with `OR` it becomes `[{ or: [a, b] }]`. |
-| `Channel.currencyCode` (Shop and Admin API) | `Channel.defaultCurrencyCode` |
-| `currencyCode` on `CreateChannelInput` and `UpdateChannelInput` | `defaultCurrencyCode`. It is now required on `CreateChannelInput`. |
-| `Fulfillment.summary` (Shop and Admin API) | `Fulfillment.lines` |
-| `RefundOrderInput.shipping` and `RefundOrderInput.adjustment` | `RefundOrderInput.amount`, or `targets` to split a refund over several Payments |
+| `Channel.currencyCode` (Shop and Admin API)                                           | `Channel.defaultCurrencyCode`                                                                                                                    |
+| `currencyCode` on `CreateChannelInput` and `UpdateChannelInput`                       | `defaultCurrencyCode`. It is now required on `CreateChannelInput`.                                                                               |
+| `Fulfillment.summary` (Shop and Admin API)                                            | `Fulfillment.lines`                                                                                                                              |
+| `RefundOrderInput.shipping` and `RefundOrderInput.adjustment`                         | `RefundOrderInput.amount`, or `targets` to split a refund over several Payments                                                                  |
 
 `refundOrder` no longer works out the amount from `lines`, `shipping` and `adjustment`. Give the amount with `amount` or `targets`; without either, it returns a `NothingToRefundError`. `lines` is still accepted and records which OrderLines the refund relates to. An `amount` must fit within the selected Payment: to refund more than one Payment holds, use `targets`. Before v4 a line-based refund was split over the Order's Payments automatically.
 

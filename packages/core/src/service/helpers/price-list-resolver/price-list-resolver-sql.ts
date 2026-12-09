@@ -1,0 +1,228 @@
+/**
+ * The SQL engines the resolver's query is written for. `sqlite` covers sql.js and better-sqlite3,
+ * `mysql` covers MySQL 8 and MariaDB.
+ *
+ * @internal
+ */
+export type PriceListResolverDialect = 'postgres' | 'sqlite' | 'mysql';
+
+/**
+ * The tables and columns the query reads. `table` and `column` return escaped identifiers, so that
+ * the query follows the configured naming strategy and table prefix.
+ *
+ * @internal
+ */
+export interface PriceListResolverNames {
+    table(name: PriceListResolverTable): string;
+    column(table: PriceListResolverTable, column: string): string;
+}
+
+/**
+ * @internal
+ */
+export type PriceListResolverTable =
+    | 'priceList'
+    | 'priceListMarket'
+    | 'priceListTarget'
+    | 'priceListEntry'
+    | 'productVariant'
+    | 'product'
+    | 'listing';
+
+/**
+ * @internal
+ */
+export interface PriceListResolutionSqlInput {
+    dialect: PriceListResolverDialect;
+    names: PriceListResolverNames;
+    /** The distinct quantities to resolve at. Each gets the parameter `variantIds<index>`. */
+    quantities: number[];
+    /** The number of target keys. Each gets the parameters `targetType<n>` and `targetId<n>`. */
+    targetCount: number;
+    /**
+     * Resolves the offer of the Seller in the parameter `sellerId` instead of the shop's: only the
+     * Seller's lists apply, and its base is the Seller's base list (RFC 6.7 rule 1).
+     */
+    seller?: boolean;
+    /**
+     * Also returns a row for each `APPROVED` Listing of a Seller of the variants in the Store, with
+     * `qty` 0, no price, the Listing in `list_id` and the Seller in `seller_id`, so that the catalog query reports the
+     * Sellers' offers without another query. Needs the parameter `approved`.
+     */
+    withSellerListings?: boolean;
+}
+
+/**
+ * A percentage is stored with 4 decimals, so the query works on it as an integer number of
+ * ten-thousandths of a percent, and every engine computes the same price.
+ */
+const PERCENTAGE_DECIMALS = 10_000;
+/** 100%, in ten-thousandths of a percent. */
+const WHOLE = 100 * PERCENTAGE_DECIMALS;
+
+/**
+ * Builds the resolver's one set-based query: for every (quantity, variant), the winning price of
+ * the shop's offer in a Store and Market, by RFC 6.7 rules 1 to 6, using window functions.
+ *
+ * Its named parameters are `storeId`, `marketId`, `currencyCode`, `now`, `yes` (true), `no`
+ * (false), `fixed` and `percentage` (the entry types), `allVariantIds`, `variantIds<i>` per
+ * quantity, and `targetType<n>` and `targetId<n>` per target key. It returns one row per priced
+ * (quantity, variant): `qty`, `variant_id`, `price`, `list_id`, `list_code` and
+ * `prices_include_tax`. A price derived by a percentage keeps the tax basis of the base price it
+ * was derived from.
+ *
+ * @internal
+ */
+export function buildPriceListResolutionSql(input: PriceListResolutionSqlInput): string {
+    const { dialect, names, quantities, targetCount, seller = false, withSellerListings = false } = input;
+    if (!quantities.length) {
+        throw new Error('At least one quantity is needed');
+    }
+    for (const qty of quantities) {
+        if (!Number.isInteger(qty) || qty < 1) {
+            throw new Error(`Invalid quantity ${String(qty)}`);
+        }
+    }
+    if (targetCount < 1) {
+        throw new Error('At least one target key is needed');
+    }
+    const t = (table: PriceListResolverTable) => names.table(table);
+    const c = (table: PriceListResolverTable, column: string) => names.column(table, column);
+    // PG and SQLite inline a CTE that is used more than once unless it is materialised, and SQLite
+    // then re-evaluates it per use. MySQL and MariaDB have no such hint.
+    const mat = dialect === 'mysql' ? '' : 'MATERIALIZED ';
+    const int = dialect === 'mysql' ? 'SIGNED' : 'BIGINT';
+    const idiv = (a: string, b: string) => (dialect === 'mysql' ? `(${a}) DIV ${b}` : `(${a}) / ${b}`);
+    const percentOf = (base: string, pct4: string) =>
+        idiv(`${base} * (${WHOLE} - ${pct4}) + ${WHOLE / 2}`, String(WHOLE));
+    const scaled = (decimal: string) => `CAST(ROUND(${decimal} * ${PERCENTAGE_DECIMALS}) AS ${int})`;
+
+    const items = quantities
+        .map(
+            (qty, i) => `
+    SELECT ${qty} AS qty, v.${c('productVariant', 'id')} AS variant_id,
+      ${
+          seller
+              ? // A Seller's offer has no global base: only its own base list
+                '0'
+              : `CASE WHEN p.${c('product', 'ownerStoreId')} IS NULL AND p.${c('product', 'ownerSellerId')} IS NULL
+        THEN 1 ELSE 0 END`
+      } AS is_global
+    FROM ${t('productVariant')} v
+    JOIN ${t('product')} p ON p.${c('product', 'id')} = v.${c('productVariant', 'productId')}
+    WHERE v.${c('productVariant', 'id')} IN (:...variantIds${i})`,
+        )
+        .join('\n    UNION ALL');
+    const targets = Array.from(
+        { length: targetCount },
+        (_, n) =>
+            `(tg.${c('priceListTarget', 'type')} = :targetType${n} AND tg.${c('priceListTarget', 'targetId')} = :targetId${n})`,
+    ).join(' OR ');
+    const l = (column: string) => `l.${c('priceList', column)}`;
+    const e = (column: string) => `e.${c('priceListEntry', column)}`;
+    const plm = (column: string) => `plm.${c('priceListMarket', column)}`;
+
+    return `
+WITH items AS ${mat}(${items}
+),
+pl AS ${mat}(
+  SELECT ${l('id')} AS list_id, ${l('code')} AS list_code, ${l('priority')} AS priority,
+    ${l('isBase')} AS is_base, ${l('createdAt')} AS created_at, ${l('pricesIncludeTax')} AS pit,
+    ${scaled(l('percentageAdjustment'))} AS pct4,
+    ${seller ? '1' : `CASE WHEN ${l('ownerStoreId')} IS NULL THEN 0 ELSE 1 END`} AS own
+  FROM ${t('priceList')} l
+  WHERE ${l('currencyCode')} = :currencyCode
+    AND ${l('enabled')} = :yes
+    AND ${
+        seller
+            ? `${l('ownerSellerId')} = :sellerId`
+            : `${l('ownerSellerId')} IS NULL
+    AND (${l('ownerStoreId')} = :storeId OR ${l('ownerStoreId')} IS NULL)`
+    }
+    AND (${l('validFrom')} IS NULL OR ${l('validFrom')} <= :now)
+    AND (${l('validUntil')} IS NULL OR ${l('validUntil')} > :now)
+    AND EXISTS (SELECT 1 FROM ${t('priceListTarget')} tg
+      WHERE tg.${c('priceListTarget', 'priceListId')} = ${l('id')} AND (${targets}))
+    AND (NOT EXISTS (SELECT 1 FROM ${t('priceListMarket')} plm WHERE ${plm('priceListId')} = ${l('id')})
+      OR EXISTS (SELECT 1 FROM ${t('priceListMarket')} plm
+        WHERE ${plm('priceListId')} = ${l('id')} AND ${plm('marketId')} = :marketId))
+),
+ent AS ${mat}(
+  SELECT list_id, qty, variant_id, kind, price, pct4 FROM (
+    SELECT ${e('priceListId')} AS list_id, i.qty, i.variant_id, ${e('type')} AS kind, ${e('price')} AS price,
+      ${scaled(e('percentage'))} AS pct4,
+      ROW_NUMBER() OVER (PARTITION BY ${e('priceListId')}, i.qty, i.variant_id
+                         ORDER BY ${e('minQuantity')} DESC) AS rn
+    FROM ${t('priceListEntry')} e
+    JOIN items i ON i.variant_id = ${e('productVariantId')} AND ${e('minQuantity')} <= i.qty
+    WHERE ${e('priceListId')} IN (SELECT list_id FROM pl)
+      AND ${e('productVariantId')} IN (:...allVariantIds)
+  ) x WHERE rn = 1
+),
+pe AS ${mat}(
+  SELECT p.list_id, p.list_code, p.priority, p.is_base, p.created_at, p.pit, p.own,
+    n.qty, n.variant_id, n.kind, n.price, n.pct4
+  FROM pl p JOIN ent n ON n.list_id = p.list_id
+),
+gp AS ${mat}(
+  SELECT qty, variant_id, price, list_id, list_code, created_at, pit FROM (
+    SELECT pe.*, ROW_NUMBER() OVER (PARTITION BY qty, variant_id
+                                    ORDER BY priority DESC, price, created_at, list_id) AS rn
+    FROM pe WHERE own = 0 AND kind = :fixed
+  ) x WHERE rn = 1
+),
+base AS ${mat}(
+  SELECT i.qty, i.variant_id,
+    CASE WHEN sb.price IS NOT NULL THEN sb.price WHEN i.is_global = 1 THEN g.price END AS price,
+    CASE WHEN sb.price IS NOT NULL THEN sb.list_id WHEN i.is_global = 1 THEN g.list_id END AS list_id,
+    CASE WHEN sb.price IS NOT NULL THEN sb.list_code WHEN i.is_global = 1 THEN g.list_code END AS list_code,
+    CASE WHEN sb.price IS NOT NULL THEN sb.created_at WHEN i.is_global = 1 THEN g.created_at END AS created_at,
+    CASE WHEN sb.price IS NOT NULL THEN sb.pit WHEN i.is_global = 1 THEN g.pit END AS pit
+  FROM items i
+  LEFT JOIN pe sb ON sb.qty = i.qty AND sb.variant_id = i.variant_id AND sb.own = 1
+    AND sb.is_base = :yes AND sb.kind = :fixed
+  LEFT JOIN gp g ON g.qty = i.qty AND g.variant_id = i.variant_id
+),
+cand AS (
+  SELECT qty, variant_id, 0 AS priority, price, created_at, list_id, list_code, pit
+  FROM base WHERE price IS NOT NULL
+  UNION ALL
+  SELECT b.qty, b.variant_id, p.priority,
+    CASE WHEN n.kind = :fixed THEN n.price
+         WHEN n.kind = :percentage THEN ${percentOf('b.price', 'n.pct4')}
+         ELSE ${percentOf('b.price', 'p.pct4')} END,
+    p.created_at, p.list_id, p.list_code,
+    CASE WHEN n.kind = :fixed THEN p.pit ELSE b.pit END
+  FROM base b
+  JOIN pl p ON p.own = 1 AND p.is_base = :no
+  LEFT JOIN pe n ON n.list_id = p.list_id AND n.qty = b.qty AND n.variant_id = b.variant_id
+  WHERE n.kind = :fixed
+    OR (b.price IS NOT NULL AND (n.kind = :percentage OR (n.kind IS NULL AND p.pct4 IS NOT NULL)))
+)
+SELECT qty, variant_id, price, list_id, list_code, pit AS prices_include_tax${
+        withSellerListings ? ', NULL AS seller_id' : ''
+    } FROM (
+  SELECT cand.*, ROW_NUMBER() OVER (PARTITION BY qty, variant_id
+                                    ORDER BY priority DESC, price, created_at, list_id) AS rn
+  FROM cand
+) x WHERE rn = 1${withSellerListings ? sellerListingRows(c, t) : ''}`;
+}
+
+/**
+ * The rows of the Sellers' `APPROVED` Listings of the variants in the Store: `qty` 0, the Listing
+ * in `list_id` and the Seller in `seller_id`, after the price rows.
+ */
+function sellerListingRows(
+    c: (table: PriceListResolverTable, column: string) => string,
+    t: (table: PriceListResolverTable) => string,
+): string {
+    const ls = (column: string) => `ls.${c('listing', column)}`;
+    return `
+UNION ALL
+SELECT 0, ${ls('productVariantId')}, NULL, ${ls('id')}, NULL, NULL, ${ls('sellerId')}
+FROM ${t('listing')} ls
+WHERE ${ls('productVariantId')} IN (:...allVariantIds)
+  AND ${ls('storeId')} = :storeId
+  AND ${ls('sellerId')} IS NOT NULL
+  AND ${ls('status')} = :approved`;
+}

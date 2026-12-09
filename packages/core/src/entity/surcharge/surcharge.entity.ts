@@ -1,4 +1,4 @@
-import { TaxLine } from '@vendure/common/lib/generated-types';
+import { SurchargeSource, TaxLine } from '@vendure/common/lib/generated-types';
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { Column, Entity, Index, ManyToOne } from 'typeorm';
@@ -67,12 +67,15 @@ export class Surcharge extends VendureEntity {
 
     /**
      * @description
-     * Who added the Surcharge.
+     * Who owns the Surcharge: `INTENT` for one that an admin or a plugin added, `PRICING` for a
+     * part that the {@link OrderPricingStrategy} returned. Each pricing run replaces the values of
+     * the `PRICING` surcharges, and they keep their IDs while the strategy returns as many. Null on
+     * rows that were written before v4, which count as `INTENT`.
      *
      * @since 4.0.0
      */
     @Column({ type: 'varchar', nullable: true })
-    source: string | null;
+    source: SurchargeSource | null;
 
     /**
      * @description

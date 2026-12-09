@@ -20,50 +20,56 @@ import {
     couponCodeSelectorPromotionListDocument,
     draftOrderEligibleShippingMethodsDocument,
     orderDetailDocument,
-    orderLineFragment,
 } from '../orders.graphql.js';
 import type { ShippingMethodSelection } from '../utils/order-utils.js';
 
 import { MoneyGrossNet } from './money-gross-net.js';
+import { OrderCharges } from './order-charges.js';
+import { getOrderTableRowData, OrderTableRowData, renderKitProductCell } from './order-kit-rows.js';
 import { OrderLineCustomFieldsForm } from './order-line-custom-fields-form.js';
 import { OrderTableTotals } from './order-table-totals.js';
 import { ShippingMethodSelector } from './shipping-method-selector.js';
 
 type OrderFragment = NonNullable<ResultOf<typeof orderDetailDocument>['order']>;
 
-function QuantityCell({
-    line,
-    onAdjustLine,
-    onRemoveLine,
-}: {
-    line: OrderLineFragment & { customFields?: Record<string, any> };
-    onAdjustLine: OrderTableProps['onAdjustLine'];
-    onRemoveLine: OrderTableProps['onRemoveLine'];
-}) {
-    const { t } = useLingui();
-    const [localValue, setLocalValue] = useState<string>(String(line.quantity));
+/**
+ * The quantity input and remove button of a row. A quantity of 0 removes the row on Enter, and is
+ * reverted on blur.
+ */
+function QuantityInput({
+    quantity,
+    onAdjust,
+    onRemove,
+    removeLabel,
+}: Readonly<{
+    quantity: number;
+    onAdjust: (quantity: number) => void;
+    onRemove: () => void;
+    removeLabel: string;
+}>) {
+    const [localValue, setLocalValue] = useState<string>(String(quantity));
 
     // Sync local value when server state changes (e.g. after mutation completes)
     useEffect(() => {
-        setLocalValue(String(line.quantity));
-    }, [line.quantity]);
+        setLocalValue(String(quantity));
+    }, [quantity]);
 
     const commitValue = (removeOnZero: boolean) => {
         const numValue = localValue === '' ? 0 : Number(localValue);
         if (numValue <= 0 || Number.isNaN(numValue)) {
             if (removeOnZero) {
-                onRemoveLine({ lineId: line.id });
+                onRemove();
             } else {
                 // Revert to the server value on blur
-                setLocalValue(String(line.quantity));
+                setLocalValue(String(quantity));
             }
-        } else if (numValue !== line.quantity) {
-            onAdjustLine({ lineId: line.id, quantity: numValue, customFields: line.customFields });
+        } else if (numValue !== quantity) {
+            onAdjust(numValue);
         }
     };
 
     return (
-        <div className="flex gap-2">
+        <>
             <Input
                 type="number"
                 value={localValue}
@@ -79,15 +85,52 @@ function QuantityCell({
                 }}
                 onBlur={() => commitValue(false)}
             />
-            <Button
-                variant="outline"
-                type="button"
-                size="icon"
-                onClick={() => onRemoveLine({ lineId: line.id })}
-                aria-label={t`Remove ${line.productVariant.name}`}
-            >
+            <Button variant="outline" type="button" size="icon" onClick={onRemove} aria-label={removeLabel}>
                 <Trash2 />
             </Button>
+        </>
+    );
+}
+
+function QuantityCell({
+    line,
+    onAdjustLine,
+    onRemoveLine,
+    onAdjustLineGroup,
+}: {
+    line: OrderTableRowData & { customFields?: Record<string, any> };
+    onAdjustLine: OrderTableProps['onAdjustLine'];
+    onRemoveLine: OrderTableProps['onRemoveLine'];
+    onAdjustLineGroup: OrderTableProps['onAdjustLineGroup'];
+}) {
+    const { t } = useLingui();
+    const { kitGroup } = line;
+    if (kitGroup) {
+        // A kit changes as a whole: its lines change with it
+        return (
+            <div className="flex gap-2" data-testid="order-kit-quantity">
+                <QuantityInput
+                    quantity={kitGroup.quantity}
+                    onAdjust={quantity => onAdjustLineGroup({ groupId: kitGroup.id, quantity })}
+                    onRemove={() => onAdjustLineGroup({ groupId: kitGroup.id, quantity: 0 })}
+                    removeLabel={t`Remove ${kitGroup.name}`}
+                />
+            </div>
+        );
+    }
+    if (line.isKitLine) {
+        return <div className="text-muted-foreground px-3">{line.quantity}</div>;
+    }
+    return (
+        <div className="flex gap-2">
+            <QuantityInput
+                quantity={line.quantity}
+                onAdjust={quantity =>
+                    onAdjustLine({ lineId: line.id, quantity, customFields: line.customFields })
+                }
+                onRemove={() => onRemoveLine({ lineId: line.id })}
+                removeLabel={t`Remove ${line.productVariant.name}`}
+            />
             {line.customFields && (
                 <OrderLineCustomFieldsForm
                     onUpdate={customFields => {
@@ -103,7 +146,6 @@ function QuantityCell({
         </div>
     );
 }
-type OrderLineFragment = ResultOf<typeof orderLineFragment>;
 
 type ShippingMethodQuote = ResultOf<
     typeof draftOrderEligibleShippingMethodsDocument
@@ -131,6 +173,8 @@ export interface OrderTableProps {
         customFields: Record<string, any> | undefined;
     }) => void;
     onRemoveLine: (event: { lineId: string }) => void;
+    /** Sets the quantity of a kit. A quantity of 0 removes it. */
+    onAdjustLineGroup: (event: { groupId: string; quantity: number }) => void;
     onSetShippingMethod: (event: ShippingMethodSelection) => void;
     onApplyCouponCode: (event: { couponCode: string }) => void;
     onRemoveCouponCode: (event: { couponCode: string }) => void;
@@ -146,6 +190,7 @@ export function EditOrderTable({
     onAddItem,
     onAdjustLine,
     onRemoveLine,
+    onAdjustLineGroup,
     onSetShippingMethod,
     onApplyCouponCode,
     onRemoveCouponCode,
@@ -154,7 +199,7 @@ export function EditOrderTable({
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
     const { t } = useLingui();
     const currencyCode = order.currencyCode;
-    const columns: Array<ColumnDef<OrderLineFragment & { customFields?: Record<string, any> }>> = useMemo(
+    const columns: Array<ColumnDef<OrderTableRowData & { customFields?: Record<string, any> }>> = useMemo(
         () => [
             {
                 header: '',
@@ -163,7 +208,13 @@ export function EditOrderTable({
                     const asset = row.original.featuredAsset;
                     const removing = row.original.quantity === 0;
                     return (
-                        <VendureImage className={removing ? 'opacity-50' : ''} asset={asset} preset="tiny" />
+                        <div className={row.original.isKitLine ? 'ps-6' : undefined}>
+                            <VendureImage
+                                className={removing ? 'opacity-50' : ''}
+                                asset={asset}
+                                preset="tiny"
+                            />
+                        </div>
                     );
                 },
             },
@@ -171,6 +222,10 @@ export function EditOrderTable({
                 header: t`Product`,
                 accessorKey: 'productVariant.name',
                 cell: ({ row }) => {
+                    const kitCell = renderKitProductCell(row.original, { link: false, showSku: false });
+                    if (kitCell) {
+                        return kitCell;
+                    }
                     const value = row.original.productVariant.name;
                     const removing = row.original.quantity === 0;
                     return <div className={removing ? 'text-muted-foreground' : ''}>{value}</div>;
@@ -205,6 +260,7 @@ export function EditOrderTable({
                         line={row.original}
                         onAdjustLine={onAdjustLine}
                         onRemoveLine={onRemoveLine}
+                        onAdjustLineGroup={onAdjustLineGroup}
                     />
                 ),
             },
@@ -221,6 +277,7 @@ export function EditOrderTable({
                                 price={netValue}
                                 currencyCode={currencyCode}
                             />
+                            <OrderCharges charges={row.original.charges} currencyCode={currencyCode} />
                         </div>
                     );
                 },
@@ -229,7 +286,7 @@ export function EditOrderTable({
         [],
     );
 
-    const data = order.lines;
+    const data = useMemo(() => getOrderTableRowData(order.lines, order.lineGroups), [order]);
 
     const table = useReactTable({
         data,

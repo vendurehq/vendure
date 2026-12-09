@@ -2,7 +2,7 @@
 title: "FastImporterService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/fast-importer.service.ts" sourceLine="42" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/fast-importer.service.ts" sourceLine="85" packageName="@vendure/core" />
 
 A service to import entities into the database. This replaces the regular `create` methods of the service layer with faster
 versions which skip much of the defensive checks and other DB calls which are not needed when running an import. It also
@@ -10,14 +10,43 @@ does not publish any events, so e.g. will not trigger search index jobs.
 
 In testing, the use of the FastImporterService approximately doubled the speed of bulk imports.
 
+## Shared and Store imports
+
+An import in a global context (`ctx.isGlobal`), which is the default, is a shared import. It
+writes only global data: global Products, ProductVariants and ProductOptionGroups, the global
+price and the stock. It never writes the rows which belong to a Store: no `ProductStore` row, no
+`Listing` and no Store-scoped custom field value. So a Store's pause, its Product
+`enabled: false` and its Store-scoped custom field values survive a reimport. A new global
+Product is on sale at once in a Store whose `globalCatalog` is `ALL`, and waits to be listed in a
+Store whose `globalCatalog` is `SELECTED`.
+
+An import in the context of a Store creates Products owned by that Store, assigns them to the
+Store and to the default Channel, and writes the Store-scoped custom field values for that
+Store, as the Admin API does.
+
+The service is a singleton, and `initialize()` sets the context of every later call, which
+decides the owner of what they create and whether they write Store rows. So two imports must not
+run at the same time in one process, for example a shared import and a Store import.
+
+The `update` methods let an import upsert: the [Importer](/reference/typescript-api/import-export/importer#importer) matches a ProductVariant by its
+SKU, among the ProductVariants with the same owner as the import, and updates it in place,
+leaving its Store rows as they are. A ProductVariant which is deleted and then created again is
+a new ProductVariant, with none of the old one's Store rows.
+
 ```ts title="Signature"
 class FastImporterService {
-    initialize(channel?: Channel) => ;
+    initialize(channelOrCtx?: Channel | RequestContext) => ;
+    isSharedImport: boolean
     createProduct(input: CreateProductInput) => Promise<ID>;
+    updateProduct(input: UpdateProductInput) => Promise<ID>;
     createProductOptionGroup(input: CreateProductOptionGroupInput) => Promise<ID>;
     createProductOption(input: CreateProductOptionInput) => Promise<ID>;
     addOptionGroupToProduct(productId: ID, optionGroupId: ID) => ;
+    getProductOptionGroups(productId: ID) => Promise<ProductOptionGroup[]>;
+    findProductOptionGroupByCode(code: string) => Promise<ProductOptionGroup | undefined>;
+    findProductVariantsBySku(skus: string[]) => Promise<ProductVariantSkuMatch[]>;
     createProductVariant(input: CreateProductVariantInput) => Promise<ID>;
+    updateProductVariant(input: UpdateProductVariantInput) => Promise<ID>;
 }
 ```
 
@@ -25,18 +54,34 @@ class FastImporterService {
 
 ### initialize
 
-<MemberInfo kind="method" type={`(channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>) => `}   />
+<MemberInfo kind="method" type={`(channelOrCtx?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
 
 This should be called prior to any of the import methods, as it establishes the
 default Channel as well as the context in which the new entities will be created.
 
-Passing a `channel` argument means that Products and ProductVariants will be assigned
-to that Channel.
+Without an argument, the import runs in the default Channel, in a global context: a shared
+import. A global RequestContext, or the default Channel, also gives a shared import. Another
+Channel, or a RequestContext which is not global, gives an import for that Channel's Store.
+See the description of this service. Since v4.0, it accepts a RequestContext, and an import
+without a Channel writes global data only.
+### isSharedImport
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+True if the import runs in a global context, and so writes only global data.
 ### createProduct
 
 <MemberInfo kind="method" type={`(input: CreateProductInput) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
 
 
+### updateProduct
+
+<MemberInfo kind="method" type={`(input: UpdateProductInput) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}  since="4.0.0"  />
+
+Updates a Product which an earlier import created, as [FastImporterService](/reference/typescript-api/import-export/fast-importer-service#fastimporterservice) `createProduct()`
+creates one. Its translations are matched by language. Its FacetValues are replaced by the
+given ones, and its Assets too if `assetIds` is given. In a shared import, it writes no Store
+row; see the description of this service.
 ### createProductOptionGroup
 
 <MemberInfo kind="method" type={`(input: CreateProductOptionGroupInput) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
@@ -52,11 +97,42 @@ to that Channel.
 <MemberInfo kind="method" type={`(productId: <a href='/reference/typescript-api/common/id#id'>ID</a>, optionGroupId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => `}   />
 
 
+### getProductOptionGroups
+
+<MemberInfo kind="method" type={`(productId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a>[]>`}  since="4.0.0"  />
+
+Returns the ProductOptionGroups of the Product, with their options and the translations of
+both, so that an import which updates the Product can reuse them.
+### findProductOptionGroupByCode
+
+<MemberInfo kind="method" type={`(code: string) => Promise<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a> | undefined>`}  since="4.0.0"  />
+
+Returns the ProductOptionGroup with the given code and the owner of the import (global in a
+shared import, the Store otherwise), with its options and the translations of both. With
+several, the oldest.
+### findProductVariantsBySku
+
+<MemberInfo kind="method" type={`(skus: string[]) => Promise<<a href='/reference/typescript-api/import-export/product-variant-sku-match#productvariantskumatch'>ProductVariantSkuMatch</a>[]>`}  since="4.0.0"  />
+
+Returns the ProductVariants with the given SKUs whose Product has the owner of the import:
+global in a shared import, the Store otherwise, oldest first. Deleted ProductVariants and
+Products are left out. The Admin API keeps SKUs unique per owner, but an import does not check
+them, so a SKU can have several variants; the [Importer](/reference/typescript-api/import-export/importer#importer) updates the oldest.
 ### createProductVariant
 
 <MemberInfo kind="method" type={`(input: CreateProductVariantInput) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
 
 
+### updateProductVariant
+
+<MemberInfo kind="method" type={`(input: UpdateProductVariantInput) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}  since="4.0.0"  />
+
+Updates a ProductVariant which an earlier import created. Its translations are matched by
+language. Its options and FacetValues are replaced by the given ones, and its Assets too if
+`assetIds` is given. A given `price` is written as [FastImporterService](/reference/typescript-api/import-export/fast-importer-service#fastimporterservice) `createProductVariant()`
+writes it, as are the given `prices`, and a given `stockOnHand` or `stockLevels` sets the stock.
+In a shared import, it writes no Store row, so the
+variant's Listings, and their pauses, stay as they are.
 
 
 </div>

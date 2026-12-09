@@ -2,7 +2,9 @@
 title: "OrderItemPriceCalculationStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="76" packageName="@vendure/core" />
+## OrderItemPriceCalculationStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="80" packageName="@vendure/core" />
 
 The OrderItemPriceCalculationStrategy defines the listPrice of an OrderLine when adding an item to an Order. By default the
 [DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) is used.
@@ -29,9 +31,10 @@ your VendureConfig.
 * when the Customer of an active Order or a draft Order changes, for example with setCustomerForOrder,
   setCustomerForDraftOrder, or a login that gives the guest Order to a Customer (on all order lines)
 
-When the strategy throws a [NoBuyerPriceError](/reference/typescript-api/errors/error-types#nobuyerpriceerror) for an order line that is already in the Order, the line
-keeps its current price, except on a currency change of the Order. This also applies to `modifyOrder`. For a new
-order line, the error is thrown.
+When the strategy throws an [UnpurchasableVariantError](/reference/typescript-api/errors/error-types#unpurchasablevarianterror) for an order line that is already in the Order, the
+line keeps its current price, except on a currency change of the Order. This also applies to `modifyOrder`. For a
+new order line, the line is not added: `addItemToOrder`, `addItemsToOrder`, `addItemToDraftOrder` and `modifyOrder`
+return a `VariantNotPurchasableError` with the reason of the error.
 
 ### OrderItemPriceCalculationStrategy vs Promotions
 Both the OrderItemPriceCalculationStrategy and Promotions can be used to alter the price paid for a product.
@@ -75,13 +78,13 @@ interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
         orderLineCustomFields: { [key: string]: any },
         order: Order,
         quantity: number,
-        options?: { buyer?: Buyer },
+        options?: { buyer?: Buyer; sellerId?: ID | null },
     ): PriceCalculationResult | Promise<PriceCalculationResult>;
     calculateLinePrices?(
         ctx: RequestContext,
         order: Order,
         lines: LinePriceCalculationInput[],
-    ): Array<PriceCalculationResult | undefined> | Promise<Array<PriceCalculationResult | undefined>>;
+    ): Array<LinePriceResult | undefined> | Promise<Array<LinePriceResult | undefined>>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -92,7 +95,7 @@ interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
 
 ### calculateUnitPrice
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, orderLineCustomFields: { [key: string]: any }, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, quantity: number, options?: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a> }) => <a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, orderLineCustomFields: { [key: string]: any }, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, quantity: number, options?: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>; sellerId?: <a href='/reference/typescript-api/common/id#id'>ID</a> | null }) => <a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | Promise<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a>>`}   />
 
 Receives the ProductVariant to be added to the Order as well as any OrderLine custom fields and returns
 the price for a single unit as an integer at the configured [MoneyStrategy](/reference/typescript-api/money/money-strategy#moneystrategy) precision.
@@ -104,15 +107,25 @@ to join the missing relations.
 
 Note: the `quantity` argument was added in v2.0.0
 
+The method may write to `orderLineCustomFields`, for example to record which price list
+applied. The values are stored on the OrderLine along with its price. Pricing runs on a
+working copy of the Order, so a write to any other part of the Order or the OrderLine is not
+stored.
+
 The optional `options.buyer` argument (since v4.0.0) is the [Buyer](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer) that the price is for.
 Vendure does not pass it. A layer can pass it to `inner`, so that the inner strategies price the
 OrderLine for a different Buyer than the Customer of the Order, for example a company for a
 shared cart. The [DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) passes it to
 `ProductVariantService.calculateBuyerPriceForOrder()`. If it is not given, the price is for the
 Customer of the Order.
+
+The optional `options.sellerId` argument (since v4.0.0) is the [Seller](/reference/typescript-api/entities/seller#seller) of the
+OrderLine's offer, and `null` for the shop's own offer. Vendure passes it, and the
+`productVariant` then has the price of the Seller's offer, from the Seller's own lists. The
+[DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) passes it on to the buyer price strategy.
 ### calculateLinePrices
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, lines: <a href='/reference/typescript-api/orders/line-price-calculation-input#linepricecalculationinput'>LinePriceCalculationInput</a>[]) => Array<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | undefined> | Promise<Array<<a href='/reference/typescript-api/common/price-calculation-result#pricecalculationresult'>PriceCalculationResult</a> | undefined>>`}  since="3.9.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, lines: <a href='/reference/typescript-api/orders/line-price-calculation-input#linepricecalculationinput'>LinePriceCalculationInput</a>[]) => Array<<a href='/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult'>LinePriceResult</a> | undefined> | Promise<Array<<a href='/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult'>LinePriceResult</a> | undefined>>`}  since="3.9.0"  />
 
 Optionally returns the price of whole lines, for their quantities, as integers in the
 smallest unit of the configured [MoneyStrategy](/reference/typescript-api/money/money-strategy#moneystrategy) precision. Use this when an external
@@ -122,15 +135,21 @@ For example, at precision 2 an ERP may price 20 units at 1.235 each as 24.70. Re
 `{ price: 2470, priceIncludesTax: true }` for that line. The line total is then exactly 24.70,
 and the unit price shown for the line is the rounded 1.24.
 
-Vendure calls this once each time it reprices lines, with every line it is repricing, so
-that an ERP can price them in a single request. That happens whenever an OrderLine is added
-or its quantity changes, and for all lines when the Order moves to `ArrangingPayment`. Return
-an array with one entry per line, in the same order. An entry of `undefined` prices that line
+Vendure calls this once each time it prices an Order that is not placed, such as an active or
+a draft Order, with every line of the Order, so
+that an ERP can price them in a single request and a change to one line, or to the Order,
+can change the price of another. Identical pricing runs within a request are priced once. On
+a placed Order it is called with every line whenever a line is added or changed. Return an
+array with one entry per line, in the same order. An entry of `undefined` prices that line
 with `calculateUnitPrice` instead.
 
-Vendure applies tax and promotions to the line total. A partial cancellation scales the
-existing quote to the remaining units without calling this method. The quote is stored on the
+Vendure applies tax and promotions to the line total. A partial cancellation keeps the paid
+value of the remaining units without calling this method. The line total is stored on the
 OrderLine, so placed Orders keep their prices if this method is later removed.
+
+A result can also carry the line's own discounts and charges, as an ERP returns them, so
+that they are stored as separate parts rather than folded into the price. See
+[LinePriceResult](/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult).
 
 *Example*
 
@@ -148,6 +167,139 @@ export class ErpPriceCalculationStrategy implements OrderItemPriceCalculationStr
     }
 }
 ```
+
+
+</div>
+## LinePriceResult
+
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="186" packageName="@vendure/core" since="4.0.0" />
+
+The price of a whole line, returned by `OrderItemPriceCalculationStrategy.calculateLinePrices`.
+`price` is the line total before any discount. The optional `adjustments` and `charges` are the
+line's own discounts and charges, such as an ERP's discount conditions and its freight or
+deposit surcharges. Vendure stores them as separate parts, as they are given, and each answer
+replaces the parts of the previous one. A line priced without a quote has none.
+
+Every amount is a line total, an integer in the smallest unit of the configured
+[MoneyStrategy](/reference/typescript-api/money/money-strategy#moneystrategy) precision, in the same basis as `price`: it includes tax when
+`priceIncludesTax` is `true`.
+
+```ts title="Signature"
+interface LinePriceResult extends PriceCalculationResult {
+    adjustments?: LinePriceAdjustment[];
+    charges?: LinePriceCharge[];
+}
+```
+* Extends: [`PriceCalculationResult`](/reference/typescript-api/common/price-calculation-result#pricecalculationresult)
+
+
+
+<div className="members-wrapper">
+
+### adjustments
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceadjustment'>LinePriceAdjustment</a>[]`}   />
+
+Discounts on the line, each zero or negative. A `PROMOTION` adjustment is a discount on the
+line, which counts towards its discounted price. A `DISTRIBUTED_ORDER_PROMOTION` adjustment is
+the line's share of an order-level discount, which counts towards its prorated price only.
+
+The `adjustmentSource` names the discount in the external system, for example `erp:HB00`.
+It must not start with `PROMOTION:`, which marks the adjustments of Vendure's own
+promotions. The promotions are applied after these discounts, so the order totals that their
+conditions test include them.
+### charges
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-item-price-calculation-strategy#linepricecharge'>LinePriceCharge</a>[]`}   />
+
+Positive amounts on the line that are not part of its price, such as a deposit or a freight
+charge spread over the items. They count towards the line's prorated price, not its
+discounted price, and are left out of the order totals that promotions test and discount.
+Each `adjustmentSource` must be unique within the line.
+
+
+</div>
+## LinePriceAdjustment
+
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="217" packageName="@vendure/core" since="4.0.0" />
+
+A discount in a [LinePriceResult](/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult).
+
+```ts title="Signature"
+interface LinePriceAdjustment {
+    adjustmentSource: string;
+    type: AdjustmentType.PROMOTION | AdjustmentType.DISTRIBUTED_ORDER_PROMOTION;
+    description: string;
+    amount: number;
+}
+```
+
+<div className="members-wrapper">
+
+### adjustmentSource
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### type
+
+<MemberInfo kind="property" type={`AdjustmentType.PROMOTION | AdjustmentType.DISTRIBUTED_ORDER_PROMOTION`}   />
+
+
+### description
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### amount
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>
+## LinePriceCharge
+
+<GenerationInfo sourceFile="packages/core/src/config/order/order-item-price-calculation-strategy.ts" sourceLine="235" packageName="@vendure/core" since="4.0.0" />
+
+A charge in a [LinePriceResult](/reference/typescript-api/orders/order-item-price-calculation-strategy#linepriceresult). Without `taxLines` it is taxed like its line, and its tax
+is part of the line's tax lines. With `taxLines` it is taxed on its own at those rates, such as
+a deposit with a different rate. Its tax amounts come from the rates, or from
+`TaxLineCalculationStrategy.calculateOrderTaxLines` when that returns them for the charge.
+
+```ts title="Signature"
+interface LinePriceCharge {
+    adjustmentSource: string;
+    description: string;
+    amount: number;
+    taxLines?: Array<{ description: string; taxRate: number }>;
+}
+```
+
+<div className="members-wrapper">
+
+### adjustmentSource
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### description
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### amount
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### taxLines
+
+<MemberInfo kind="property" type={`Array<{ description: string; taxRate: number }>`}   />
+
+The charge's own tax rates. Each rate must be a finite number, zero or more. Without them,
+the charge is taxed like its line; an empty array means the charge has no tax.
 
 
 </div>

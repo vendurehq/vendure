@@ -2,7 +2,7 @@
 title: "OrderLine"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="39" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order-line/order-line.entity.ts" sourceLine="42" packageName="@vendure/core" />
 
 A single line on an [Order](/reference/typescript-api/entities/order#order) which contains information about the [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) and
 quantity ordered, as well as the price and tax information.
@@ -11,10 +11,10 @@ quantity ordered, as well as the price and tax information.
 class OrderLine extends VendureEntity implements HasCustomFields {
     constructor(input?: DeepPartial<OrderLine>)
     @Index()
-    @ManyToOne(type => Channel, { nullable: true, onDelete: 'SET NULL' })
-    sellerChannel?: Channel;
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'SET NULL' })
+    seller?: Seller | null;
     @EntityId({ nullable: true })
-    sellerChannelId?: ID;
+    sellerId?: ID | null;
     @Index()
     @ManyToOne(type => ShippingLine, shippingLine => shippingLine.orderLines, {
         nullable: true,
@@ -39,6 +39,13 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     @Index()
     @ManyToOne(type => Order, order => order.lines, { onDelete: 'CASCADE' })
     order: Order;
+    @Index()
+    @ManyToOne(type => OrderLineGroup, group => group.lines, { nullable: true, onDelete: 'CASCADE' })
+    group?: OrderLineGroup | null;
+    @EntityId({ nullable: true })
+    groupId?: ID | null;
+    @Column({ type: 'int', nullable: true })
+    groupQuantity?: number | null;
     @OneToMany(type => OrderLineReference, lineRef => lineRef.orderLine)
     linesReferences: OrderLineReference[];
     @OneToMany(type => Sale, sale => sale.orderLine)
@@ -51,6 +58,8 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     initialListPrice: number;
     @Money()
     listPrice: number;
+    @Column('simple-json', { nullable: true })
+    appliedPriceList: AppliedPriceList | null;
     @Column()
     listPriceIncludesTax: boolean;
     @Column('simple-json')
@@ -67,6 +76,12 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     charges: PricedCharge[];
     @Column({ type: 'varchar', nullable: true })
     pricingKey: string | null;
+    @Column({ type: 'varchar', nullable: true })
+    notPurchasableReason: NotPurchasableReason | null;
+    @Column({ default: true })
+    customerCanRemove: boolean;
+    @Column({ default: true })
+    customerCanChangeQuantity: boolean;
     @Money({ default: 0 })
     unitPrice: number;
     @Money({ default: 0 })
@@ -117,14 +132,17 @@ class OrderLine extends VendureEntity implements HasCustomFields {
 
 <div className="members-wrapper">
 
-### sellerChannel
+### seller
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}  since="4.0.0"  />
 
-The [Channel](/reference/typescript-api/entities/channel#channel) of the [Seller](/reference/typescript-api/entities/seller#seller) for a multivendor setup.
-### sellerChannelId
+The [Seller](/reference/typescript-api/entities/seller#seller) whose offer the line is, or `null` for the shop's own offer. It is set when
+the line is added, from the `sellerId` of the input, which needs the Seller's approved
+[Listing](/reference/typescript-api/entities/listing#listing) of the variant in the Store. It is part of what makes a line: the same variant
+from two Sellers is two lines. The [OrderSellerStrategy](/reference/typescript-api/orders/order-seller-strategy#ordersellerstrategy) splits the Order by it.
+### sellerId
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
 ### shippingLine
@@ -168,6 +186,23 @@ The [ProductVariant](/reference/typescript-api/entities/product-variant#productv
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a>`}   />
 
 
+### group
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a> | null`}  since="4.0.0"  />
+
+The kit which the line is a component of, or `null` for a line which is not part of a kit.
+See [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy).
+### groupId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### groupQuantity
+
+<MemberInfo kind="property" type={`number | null`}  since="4.0.0"  />
+
+For a line of an [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup): the units of the component which one unit of the kit
+contains. Fixed when the group is created. `null` for a line which is not part of a kit.
 ### linesReferences
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line-reference#orderlinereference'>OrderLineReference</a>[]`}   />
@@ -201,6 +236,16 @@ the Order has been performed.
 
 This is the price as listed by the ProductVariant (and possibly modified by the [OrderItemPriceCalculationStrategy](/reference/typescript-api/orders/order-item-price-calculation-strategy#orderitempricecalculationstrategy)),
 which, depending on the current Channel, may or may not include tax.
+### appliedPriceList
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/applied-price-list#appliedpricelist'>AppliedPriceList</a> | null`}  since="4.0.0"  />
+
+The [PriceList](/reference/typescript-api/entities/price-list#pricelist) that `listPrice` comes from, as the `metadata.appliedPriceList` of the
+price calculation that set it. A quote from `calculateLinePrices` records the
+`metadata.appliedPriceList` of the quote. `null` when the price comes from no list, for
+example a price that an outer layer replaced without naming a list, or a line priced before
+v4.0. It names the list by its ID and code with no foreign key, so it stays after the list is
+deleted.
 ### listPriceIncludesTax
 
 <MemberInfo kind="property" type={`boolean`}   />
@@ -243,6 +288,24 @@ included in `proratedLinePrice`.
 
 Identifies a line that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns, such as a free gift. It is
 unique within the Order. `null` for a line that the customer added.
+### notPurchasableReason
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> | null`}  since="4.0.0"  />
+
+Why the line can't be bought, as found by the last check of the line, or `null` when it can.
+It is not a live value: see `OrderService.checkOrderLines()` for when the lines are checked.
+### customerCanRemove
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Whether the customer may remove the line in the Shop API. Always `true` for a line that the
+customer added. For a line with a `pricingKey`, the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) sets it.
+### customerCanChangeQuantity
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Whether the customer may change the quantity of the line in the Shop API. Always `true` for a
+line that the customer added. For a line with a `pricingKey`, the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy)sets it.
 ### unitPrice
 
 <MemberInfo kind="property" type={`number`}   />
@@ -371,8 +434,8 @@ left to discount.
 
 Sets this line's quantity to `newQuantity`, rescaling its adjustments (the net `amount` and
 the gross `amountWithTax`) to match: each stored adjustment is a total for the current
-quantity. Used where units are cancelled (see `OrderModifier.cancelOrderByOrderLines()`),
-before the Order is priced again with its promotions frozen.
+quantity. Used where an order modification lowers a line's quantity, before the Order is
+priced again with its promotions frozen.
 
 A `newQuantity` of 0 sets the quantity but leaves the adjustments untouched, so that the
 record of the discount that had applied is kept for plugins and accounting exports.
@@ -385,15 +448,17 @@ record of the discount that had applied is kept for plugins and accounting expor
 
 <MemberInfo kind="method" type={`(withTax: boolean) => number`}  since="3.9.0"  />
 
-The unit price that a promotion should discount, in the requested tax basis. For a line priced
-by `OrderItemPriceCalculationStrategy.calculateLinePrices` this is the quote divided by its
-quantity, before rounding, so a percentage discount matches the quoted line total. For other
-lines it is `unitPrice` or `unitPriceWithTax`.
+The unit price that a promotion should discount, in the requested tax basis: the line price
+divided by the quantity, before rounding. For a line priced by
+`OrderItemPriceCalculationStrategy.calculateLinePrices` this is the quote divided by its
+quantity. For other lines it is the `listPrice` converted to the requested tax basis. Since it
+is not rounded, a percentage discount on the unit price matches the same discount on the line
+total. It can differ by a fraction of a cent from `unitPrice` or `unitPriceWithTax`.
 
 *Example*
 
 ```ts
-const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
+const unitPrice = orderLine.getUnitPriceForPromotion(ctx.requireMarket().pricesIncludeTax);
 return -unitPrice * (args.discount / 100);
 ```
 

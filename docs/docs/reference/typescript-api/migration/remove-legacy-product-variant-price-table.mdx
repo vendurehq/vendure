@@ -1,0 +1,45 @@
+---
+title: "RemoveLegacyProductVariantPriceTable"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_stores_prices.ts" sourceLine="238" packageName="@vendure/core" since="4.0.0" />
+
+Drops the v3 `product_variant_price` table, once no v3 server or worker is running. Call it from
+a migration after the upgrade: in the v4 migration itself, after
+[migrateProductVariantPricesToPriceLists](/reference/typescript-api/migration/migrate-product-variant-prices-to-price-lists#migrateproductvariantpricestopricelists), if every v3 server was stopped first, or in a
+later one after a rolling deployment.
+
+The helper cannot tell a price which a v3 server set after the upgrade from one which a v4 server
+changed or deleted since, so it copies nothing. It lists each v3 price whose PriceList entry is
+missing, or has another price or other values in the columns both tables have (such as custom
+fields), as "not applied" in its result and its log. Set the ones still needed again.
+
+It refuses to drop the table while it holds rows with no variant or no Channel, prices of a
+Channel without a Store, or prices whose PriceList is missing, so that no price is lost: copy them first with
+`migrateProductVariantPricesToPriceLists({ onlyChannelIds })`, or delete them.
+
+*Example*
+
+```ts
+import { removeLegacyProductVariantPriceTable } from '@vendure/core';
+
+export class RemoveLegacyPrices implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        await removeLegacyProductVariantPriceTable(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function removeLegacyProductVariantPriceTable(queryRunner: QueryRunner, options: ProductVariantPricesMigrationOptions = {}): Promise<LegacyProductVariantPriceRemovalResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/product-variant-prices-migration-options#productvariantpricesmigrationoptions'>ProductVariantPricesMigrationOptions</a>`} />
+

@@ -1,4 +1,4 @@
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans } from '@lingui/react/macro';
 import { ResultOf } from 'gql.tada';
 import { Check } from 'lucide-react';
@@ -27,8 +27,8 @@ export function TestSingleMethodResult({
                                            onRunTest,
                                            loading = false,
                                        }: Readonly<TestSingleMethodResultProps>) {
-    const { activeChannel } = useChannel();
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    const { market, store } = useScope();
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
     const showEmptyState = testResult === undefined && hasTestedOnce && !testDataUpdated && !loading;
 
     return (

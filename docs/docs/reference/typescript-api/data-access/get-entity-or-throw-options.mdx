@@ -9,6 +9,8 @@ Options used by the [TransactionalConnection](/reference/typescript-api/data-acc
 ```ts title="Signature"
 interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<T> {
     channelId?: ID;
+    storeId?: ID;
+    owners?: readonly EntityOwner[];
     retries?: number;
     retryDelay?: number;
     includeSoftDeleted?: boolean;
@@ -26,6 +28,25 @@ interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<T> {
 
 An optional channelId to limit results to entities assigned to the given Channel. Should
 only be used when getting entities that implement the [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) interface.
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+Limits the result to an entity in the given Store, as
+[TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.findOneInStore()` does. Only use it with [StoreAware](/reference/typescript-api/entities/interfaces#storeaware)
+entities and [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord)s, and not together with `channelId` or `owners`.
+### owners
+
+<MemberInfo kind="property" type={`readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[]`}  since="4.0.0"  />
+
+Limits the result to an [Owned](/reference/typescript-api/entities/interfaces#owned) entity with one of the given owners, as
+[TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.findOneOwnedBy()` does. An empty array finds nothing, so
+the entity is reported as not found. Only use it with entities declared with
+[OwnerColumns](/reference/typescript-api/entities/owner-columns#ownercolumns), and not together with `channelId` or `storeId`.
+
+Owner scoping is opt-in for each call: the owners are not derived from the active
+RequestContext here. Deriving them from the scope of the active user's role belongs with
+the permission checks, not with this data-access method.
 ### retries
 
 <MemberInfo kind="property" type={`number`} default={`0`}  since="1.1.0"  />

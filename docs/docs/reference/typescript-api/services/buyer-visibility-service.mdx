@@ -1,0 +1,327 @@
+---
+title: "BuyerVisibilityService"
+generated: true
+---
+## BuyerVisibilityService
+
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="144" packageName="@vendure/core" since="4.0.0" />
+
+Checks buyer visibility with the configured [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)s. Vendure uses it in
+the purchasable checks of ProductVariants and in the checks of an Order's lines
+(`OrderService.checkOrderLines()`). Its `applyVariantCondition()` and `applyProductCondition()`
+build the SQL that limits a query to what the buyer may see. A plugin path that adds variants for a
+buyer, such as a quote, a shopping list or a quick order, calls `isVisible()`, so that it agrees
+with the purchasable checks.
+
+*Example*
+
+```ts
+// In a quick order, keep the variants which the Customer of the Order may see
+const visibleIds = await this.buyerVisibilityService.isVisible(ctx, variantIds, {
+    buyer: this.buyerIdentityService.forCustomer(ctx, order.customerId),
+    fresh: true,
+});
+```
+
+The keys of a buyer are cached in the [CacheService](/reference/typescript-api/cache/cache-service#cacheservice) for each Store, Seller, Customer and
+Company, or, in the Shop API, for each session for a buyer without a Customer, for up to
+`authOptions.sessionCacheTTL`. So a change that another server process makes can take that long to
+reach browsing. Changes to a Customer's groups and Store links in this process clear the cache at
+once, and a plugin clears it with `invalidate()`. The checks of an Order's lines pass
+`fresh: true`, so they resolve the keys again once for each request and never use the cache.
+
+```ts title="Signature"
+class BuyerVisibilityService implements OnModuleInit, OnApplicationBootstrap {
+    constructor(configService: ConfigService, connection: TransactionalConnection, cacheService: CacheService, requestCache: RequestContextCacheService, eventBus: EventBus, transactionSubscriber: TransactionSubscriber, buyerIdentityService: BuyerIdentityService)
+    onModuleInit() => ;
+    onApplicationBootstrap() => ;
+    hasStrategies() => boolean;
+    getMembershipMetadata(strategyCode: string) => BuyerVisibilityMembershipMetadata;
+    getVisibility(ctx: RequestContext, input: BuyerVisibilityInput) => Promise<BuyerVisibility>;
+    getActiveBuyerVisibility(ctx: RequestContext) => Promise<BuyerVisibility>;
+    getActiveBuyerVisibilityHash(ctx: RequestContext) => Promise<string>;
+    getHash(visibility: BuyerVisibility) => string;
+    applyActiveBuyerVariantCondition(ctx: RequestContext, qb: SelectQueryBuilder<any>, variantAlias: string) => Promise<void>;
+    applyActiveBuyerProductCondition(ctx: RequestContext, qb: SelectQueryBuilder<any>, productAlias: string) => Promise<void>;
+    isVisibleToBuyer(ctx: RequestContext, variantId: ID, options: { buyer?: Buyer; fresh?: boolean } = {}) => Promise<boolean>;
+    isProductVisibleToActiveBuyer(ctx: RequestContext, productId: ID) => Promise<boolean>;
+    isVisible(ctx: RequestContext, variantIds: ID[], input: BuyerVisibilityInput) => Promise<ID[]>;
+    explain(ctx: RequestContext, variantId: ID, input: BuyerVisibilityInput) => Promise<string | undefined>;
+    applyVariantCondition(qb: SelectQueryBuilder<T>, variantAlias: string, visibility: BuyerVisibility) => SelectQueryBuilder<T>;
+    applyProductCondition(qb: SelectQueryBuilder<T>, productAlias: string, visibility: BuyerVisibility) => SelectQueryBuilder<T>;
+    getVariantCondition(qb: SelectQueryBuilder<any>, variantAlias: string, visibility: BuyerVisibility) => string | undefined;
+    getProductCondition(qb: SelectQueryBuilder<any>, productAlias: string, visibility: BuyerVisibility) => string | undefined;
+    invalidate(ctx: RequestContext, input: { customerIds?: ID[]; storeId?: ID } = {}) => Promise<void>;
+}
+```
+* Implements: OnModuleInit, OnApplicationBootstrap
+
+
+
+<div className="members-wrapper">
+
+### onModuleInit
+
+<MemberInfo kind="method" type={`() => `}   />
+
+
+### onApplicationBootstrap
+
+<MemberInfo kind="method" type={`() => `}   />
+
+
+### hasStrategies
+
+<MemberInfo kind="method" type={`() => boolean`}   />
+
+Whether any [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) is configured. Without one, every buyer is unrestricted.
+### getMembershipMetadata
+
+<MemberInfo kind="method" type={`(strategyCode: string) => <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibilitymembershipmetadata'>BuyerVisibilityMembershipMetadata</a>`}   />
+
+The TypeORM table and column metadata for the membership table of the configured
+[BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) with the given code.
+### getVisibility
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibilityinput'>BuyerVisibilityInput</a>) => Promise<<a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>>`}   />
+
+The keys of each strategy for the buyer in the Store of the context, or `unrestricted` when no
+strategy restricts the buyer.
+### getActiveBuyerVisibility
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>>`}   />
+
+What the active buyer may see, for the Shop API catalog reads: the visibility of the Buyer of
+the active User (`BuyerIdentityService.forActiveUser()`) in the Shop API, and unrestricted
+elsewhere. Admin reads, and reads of the lines of an Order, never apply buyer visibility.
+### getActiveBuyerVisibilityHash
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<string>`}   />
+
+A short digest of what the active buyer may see (`getActiveBuyerVisibility()`), for response
+caches: two requests in the same Store, Market and SalesChannel with the same hash see the
+same catalog. It is built from each strategy's code and its sorted `key:version` pairs, and it
+does not vary from request to request. Every unrestricted buyer, a guest or a buyer with no
+catalog, gets the same hash, also when no strategy is configured. It is a SHA-256 digest, so
+it does not reveal the keys.
+
+It reads the cached keys, so a new version of a key reaches the hash when the plugin calls
+`invalidate()`, or when the cached keys expire after `authOptions.sessionCacheTTL`. A plugin
+that changes the variants behind a key calls `invalidate()` for the key's buyers.
+### getHash
+
+<MemberInfo kind="method" type={`(visibility: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>) => string`}   />
+
+The digest of `getActiveBuyerVisibilityHash()` for any visibility.
+### applyActiveBuyerVariantCondition
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<any>, variantAlias: string) => Promise<void>`}   />
+
+Limits a Shop API query to the ProductVariants that the active buyer may see, as
+`applyVariantCondition()` does with `getActiveBuyerVisibility()`. Adds nothing elsewhere.
+### applyActiveBuyerProductCondition
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, qb: SelectQueryBuilder<any>, productAlias: string) => Promise<void>`}   />
+
+Limits a Shop API query to the Products that the active buyer may see, as
+`applyProductCondition()` does with `getActiveBuyerVisibility()`. Adds nothing elsewhere.
+### isVisibleToBuyer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: { buyer?: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>; fresh?: boolean } = {}) => Promise<boolean>`}   />
+
+Whether the buyer may see the ProductVariant. The buyer is the `buyer` argument, which is
+checked in any API, or else the active buyer in the Shop API. Without either, as in the Admin
+API without a buyer, buyer visibility is not checked. `ProductVariantService.getPurchasableStatus()`
+decides the same way. The `fresh` option is that of `getVisibility()`.
+### isProductVisibleToActiveBuyer
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}   />
+
+Whether the active buyer may see the Product: whether it has at least one ProductVariant, not
+deleted, that they may see, as `applyProductCondition()` decides. Always true outside the
+Shop API.
+### isVisible
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variantIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], input: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibilityinput'>BuyerVisibilityInput</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
+
+The given ProductVariant IDs that the buyer may see, in the given order: those that every
+strategy lets the buyer see. It runs one query for each strategy, and remembers the answers
+for the rest of the request, so checking every line of an Order at once and then each line
+runs no further query.
+### explain
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, input: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibilityinput'>BuyerVisibilityInput</a>) => Promise<string | undefined>`}   />
+
+Why the variant is hidden from the buyer: the `explain()` of the first strategy that hides it,
+or `undefined` when it is visible or the strategy gives no detail.
+### applyVariantCondition
+
+<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<T>, variantAlias: string, visibility: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>) => SelectQueryBuilder<T>`}   />
+
+Limits the query to the ProductVariants that the buyer may see. `variantAlias` is the alias of
+a ProductVariant in the query, letters, digits and "_" only. It adds nothing for an unrestricted
+buyer.
+### applyProductCondition
+
+<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<T>, productAlias: string, visibility: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>) => SelectQueryBuilder<T>`}   />
+
+Limits the query to the Products that the buyer may see: those with at least one ProductVariant,
+not deleted, that the buyer may see. `productAlias` is the alias of a Product in the query. It
+adds nothing for an unrestricted buyer.
+### getVariantCondition
+
+<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, variantAlias: string, visibility: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>) => string | undefined`}   />
+
+The SQL condition of `applyVariantCondition()`, for a query that needs it inside another
+condition, or `undefined` for an unrestricted buyer. Its parameters are set on `qb`.
+### getProductCondition
+
+<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, productAlias: string, visibility: <a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibility'>BuyerVisibility</a>) => string | undefined`}   />
+
+The SQL condition of `applyProductCondition()`, or `undefined` for an unrestricted buyer. Its
+parameters are set on `qb`.
+### invalidate
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: { customerIds?: <a href='/reference/typescript-api/common/id#id'>ID</a>[]; storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a> } = {}) => Promise<void>`}   />
+
+Clears the cached visibility of the given Customers, of every buyer in the given Store, or of
+every buyer when neither is given, and publishes a [BuyerVisibilityChangeEvent](/reference/typescript-api/events/event-types#buyervisibilitychangeevent). A plugin
+calls it when the data behind its [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) changes, for example the
+targets or contents of a buyer catalog. A change of contents that bumps the key's version needs
+it too, so that the next read sees the new version.
+
+Inside a transaction, the cache is cleared at once and again once the transaction commits, so
+that keys which a concurrent request read before the commit are not kept. The event is
+published once the transaction commits, as every event is.
+
+
+</div>
+## BuyerVisibilityInput
+
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
+
+The buyer whose visibility [BuyerVisibilityService](/reference/typescript-api/services/buyer-visibility-service#buyervisibilityservice) resolves.
+
+```ts title="Signature"
+interface BuyerVisibilityInput {
+    buyer: Buyer;
+    sellerId?: ID;
+    fresh?: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### buyer
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The Seller whose offer is checked. See `BuyerVisibilityStrategy.getVisibility()`.
+### fresh
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+Skips the cached keys and asks the strategies again, once for each request: later calls in the
+same request, fresh or not, use the same keys. `OrderService.checkOrderLines()` passes it.
+
+
+</div>
+## BuyerVisibilitySet
+
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="66" packageName="@vendure/core" since="4.0.0" />
+
+The keys of one [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy) for a buyer, sorted and without duplicates.
+`versions[i]` is the version of `keys[i]`.
+
+```ts title="Signature"
+type BuyerVisibilitySet = {
+    strategyCode: string;
+    keys: string[];
+    versions: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### strategyCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### keys
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### versions
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## BuyerVisibility
+
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="81" packageName="@vendure/core" since="4.0.0" />
+
+What a buyer may see: everything, or the ProductVariants that every set lets them see. A strategy
+that gives `unrestricted` has no set.
+
+```ts title="Signature"
+type BuyerVisibility = { unrestricted: true } | { unrestricted: false; sets: BuyerVisibilitySet[] }
+```
+## BuyerVisibilityMembershipMetadata
+
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="92" packageName="@vendure/core" since="4.0.0" />
+
+The TypeORM table and column metadata of a [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)'s membership table,
+returned by `BuyerVisibilityService.getMembershipMetadata`.
+
+```ts title="Signature"
+interface BuyerVisibilityMembershipMetadata {
+    entity: Type<VendureEntity>;
+    tableName: string;
+    keyColumn: ColumnMetadata;
+    variantIdColumn: ColumnMetadata;
+}
+```
+
+<div className="members-wrapper">
+
+### entity
+
+<MemberInfo kind="property" type={`Type<<a href='/reference/typescript-api/entities/vendure-entity#vendureentity'>VendureEntity</a>>`}   />
+
+
+### tableName
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### keyColumn
+
+<MemberInfo kind="property" type={`ColumnMetadata`}   />
+
+
+### variantIdColumn
+
+<MemberInfo kind="property" type={`ColumnMetadata`}   />
+
+
+
+
+</div>
+## BUYER_VISIBILITY_KEYS_WARNING_THRESHOLD
+
+<GenerationInfo sourceFile="packages/core/src/service/services/buyer-visibility.service.ts" sourceLine="109" packageName="@vendure/core" since="4.0.0" />
+
+Above this many keys in one set, Vendure logs a warning: the keys are sent as one list of query
+parameters, and a database limits how many parameters a statement can have (SQLite to 32,766, for
+example). A strategy that gives buyers this many keys should group them.
+

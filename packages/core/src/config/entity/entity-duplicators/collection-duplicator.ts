@@ -9,6 +9,7 @@ import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { getStoreIdOfRead } from '../../../service/helpers/utils/owner-scope';
 import { CollectionService } from '../../../service/services/collection.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
@@ -38,7 +39,7 @@ export const collectionDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id }) {
         const collection = await connection.getEntityOrThrow(ctx, Collection, id, {
-            channelId: ctx.channelId,
+            storeId: getStoreIdOfRead(ctx),
             relations: {
                 featuredAsset: true,
                 assets: true,
@@ -67,7 +68,9 @@ export const collectionDuplicator = new EntityDuplicator({
             })),
         };
 
-        const duplicatedCollection = await collectionService.create(ctx, collectionInput);
+        const duplicatedCollection = await collectionService.create(ctx, collectionInput, {
+            generatedSlugs: true,
+        });
         return duplicatedCollection;
     },
 });

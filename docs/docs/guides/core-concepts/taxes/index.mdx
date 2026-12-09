@@ -212,50 +212,120 @@ export class BillingAddressTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
 
 `AddressBasedTaxZoneStrategy` still picks the Zone from the shipping address, so a billing country with no country rate gets the zone rate of the shipping address's Zone. Override `determineTaxZone()` as well if the Zone should follow the billing address too.
 
-### Tax amounts from an external system
+### A Seller's tax origin
 
-By default, Vendure derives the tax of an order line from the rates of its TaxLines. An external system such as an ERP may calculate the tax with its own rounding, for example rounding a tax of 199.4875 to 199.50 rather than 199.49. If the tax in Vendure must match it exactly, return the external system's result as the `amount` of each TaxLine from your TaxLineCalculationStrategy:
+In a marketplace, a Seller's goods can be taxed from the Seller's own country. A [Seller](/reference/typescript-api/entities/seller/) has a `countryCode`, its default tax origin, and can have a different origin in each Market, set with `taxOrigins` in the Admin API `createSeller` and `updateSeller` mutations:
 
-```ts
-import { CalculateTaxLinesArgs, TaxLineCalculationStrategy } from '@vendure/core';
-
-export class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
-    async calculate({ orderLine, applicableTaxRate }: CalculateTaxLinesArgs) {
-        const lineTotal = orderLine.listPriceIncludesTax
-            ? orderLine.proratedLinePriceWithTax
-            : orderLine.proratedLinePrice;
-        const erpTax = await erpClient.getLineTax(orderLine.productVariant.sku, lineTotal);
-        return [
-            {
-                description: applicableTaxRate.name,
-                taxRate: applicableTaxRate.value,
-                amount: erpTax.amountInCents,
-            },
-        ];
+```graphql
+mutation {
+    updateSeller(input: { id: "2", countryCode: "AT", taxOrigins: [{ marketId: "3", countryCode: "DE" }] }) {
+        id
+        taxOrigins {
+            market {
+                code
+            }
+            countryCode
+        }
     }
 }
 ```
 
-The `amount` is the tax of the whole line, as an integer in minor units. It applies to the line total in the tax basis of the line's price: the net total when prices exclude tax, and the gross total when they include it. Set it on all or none of a line's TaxLines.
+A `countryCode` of `null` in `taxOrigins` removes the origin of that Market, so that the Seller's own `countryCode` applies there again.
 
-The line's tax, the Order totals and the tax summary then use the amount, with both the default `OrderTaxCalculationStrategy` and the `OrderLevelTaxCalculationStrategy`. The `taxRate` remains the rate that the line displays. After a partial cancellation, the remaining units get their share of the amount, and refunds add up to exactly what was paid.
+For the order lines of a Seller, and for the prices of a Seller's offers, both methods of the TaxZoneStrategy receive a [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy/#taxorigin) as their last argument: the `sellerId` and the Seller's origin in the Market. The built-in strategies ignore it, so a Seller's lines are taxed like the shop's. A strategy that taxes them from the origin returns its country:
 
-For shipping lines and surcharges, implement the optional `calculateShippingLineTaxLines()` and `calculateSurchargeTaxLines()` methods in the same way. Vendure calls them after the shipping price and shipping promotions are applied. Without them, shipping and surcharges derive their tax from the rate.
+```ts title="src/seller-origin-tax-zone-strategy.ts"
+import {
+    AddressBasedTaxZoneStrategy,
+    defaultTaxCountryCode,
+    Market,
+    Order,
+    RequestContext,
+    TaxOrigin,
+    Zone,
+} from '@vendure/core';
 
-#### When Vendure asks again
+export class SellerOriginTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
+    determineTaxCountryCode(
+        ctx: RequestContext,
+        market: Market,
+        activeTaxZone: Zone,
+        order?: Order,
+        origin?: TaxOrigin,
+    ) {
+        if (origin?.countryCode) {
+            return origin.countryCode;
+        }
+        return defaultTaxCountryCode(market, activeTaxZone, order);
+    }
+}
+```
 
-- `calculate()` is called per order line. Cache the external system's answer for the whole order for the duration of a request, so that one request to it serves all the lines.
-- In a cart, when a line is added, removed or repriced, Vendure asks again about every line, shipping line and surcharge with an amount. An external system that rounds the tax on the order total may move a rounding difference from one line to another, so the amounts of the unchanged lines can change too.
-- When no line changed, for example when only the shipping method changed, the lines keep their amounts and Vendure does not ask about them again. A shipping line or surcharge is asked again only when its own price changed.
-- On a placed order, an unchanged line keeps the amount that was paid, even if the external system would answer differently today. To replace the amounts, for example after a change of address, use the `recalculateTax` option of `modifyOrder`, with `dryRun` first to see the result. The Dashboard offers it on the order modification page.
+The tax country of a Seller's lines is not stored on the Order: `Order.taxCountryCode` is the country of the shop's lines. Whether a Seller's prices include tax comes from the Seller's own price list, as for any [PriceList](/reference/typescript-api/entities/price-list/).
+
+### Tax amounts from an external system
+
+By default, Vendure derives the tax of an order from the rates of its TaxLines. An external system such as an ERP may calculate the tax with its own rounding, for example rounding a tax of 199.4875 to 199.50 rather than 199.49. If the tax in Vendure must match it exactly, implement `calculateOrderTaxLines()` on your TaxLineCalculationStrategy and return the external system's result for every part of the order:
+
+```ts
+import {
+    CalculateTaxLinesArgs,
+    Order,
+    OrderTaxLinesResult,
+    RequestContext,
+    TaxLineCalculationStrategy,
+} from '@vendure/core';
+
+export class ErpTaxLineCalculationStrategy implements TaxLineCalculationStrategy {
+    calculate({ applicableTaxRate }: CalculateTaxLinesArgs) {
+        return [{ description: applicableTaxRate.name, taxRate: applicableTaxRate.value }];
+    }
+
+    async calculateOrderTaxLines(ctx: RequestContext, order: Order): Promise<OrderTaxLinesResult> {
+        const erpTax = await erpClient.getOrderTax(order);
+        return {
+            lines: order.lines.map(line => ({
+                orderLineId: line.id,
+                taxLines: erpTax.forLine(line.id),
+            })),
+            shippingLines: order.shippingLines.map(shippingLine => ({
+                shippingLineId: shippingLine.id,
+                taxLines: erpTax.forShippingLine(shippingLine.id),
+            })),
+            surcharges: order.surcharges.map(surcharge => ({
+                surchargeId: surcharge.id,
+                taxLines: erpTax.forSurcharge(surcharge.id),
+            })),
+        };
+    }
+}
+```
+
+`calculate()` returns the rates only. Vendure uses them for promotions and shipping, and ignores an `amount` on them. `calculateOrderTaxLines()` is the only source of tax amounts. Vendure calls it once per price calculation, after promotions and shipping, with every order line, shipping line and surcharge. That includes every cart change and every order modification, so cache the external system's answer, for example per order and its contents, and ask again only when the order changed. It must return each of them exactly once; a part that is missing, repeated or not on the Order makes the calculation throw.
+
+Each `amount` is the tax of the part's final value, as an integer in minor units. A part priced net keeps its net values and its gross values are the net plus the tax. A part priced gross keeps its gross values and its net values move. Vendure spreads a line's tax over its price, its discounts and its charges, so the gross values of the discounts add up to the cent. If you write your own OrderPricingStrategy, [`reconcileGrossAmounts()`](/reference/typescript-api/orders/reconcile-gross-amounts/) does the same. The `taxRate` remains the rate that the line displays.
+
+A charge of a line that has its own tax, such as a deposit at a different rate, is listed by its `adjustmentSource` in the line's `charges`, with its own tax lines. Its tax is not part of the line's `taxLines`.
+
+#### Placed orders keep what was paid
+
+With the default `OrderPricingStrategy`, an order line of a placed order keeps the tax that was paid, even if the external system would answer differently today, while it keeps the quantity, discounted value and charges it was stored with. `cancelOrder` doesn't ask the external system: it stores the remaining units' share of the paid tax, so a partially cancelled line keeps that share. In a cart, every line takes the external system's latest answer. A placed order takes the new answer instead:
+
+- for a line that an order modification adds or changes, including one whose quantity it lowers;
+- for a line whose quantity, discounted value or charges changed since it was stored, for example by a promotion;
+- for every shipping line and surcharge, on every price calculation;
+- for every line when the tax zone or tax country of the order changes, for example after a change of shipping address;
+- for every line when `modifyOrder` sets the `recalculateTax` option. Use `dryRun` first to see the result.
 
 #### Promotions see the rate
 
-Promotions and their conditions judge the order on the tax that the rates give, and the external system's amounts are applied afterwards. Otherwise a promotion whose tax-inclusive threshold sits within a cent of the order total could switch on and off on every recalculation. Shipping, and the shipping eligibility checks, see the external system's amounts.
+Promotions and their conditions judge the order on the tax that the rates give, and the external system's amounts are applied afterwards. Otherwise a promotion whose tax-inclusive threshold sits within a cent of the order total could switch on and off on every recalculation.
 
 #### When the external system is unavailable
 
-If your strategy cannot reach the external system, it can either throw an error, which makes the cart operation fail, or return TaxLines without an `amount`, so that the tax comes from the rate. To keep a customer from paying an estimated tax, refuse the transition to `ArrangingPayment` in a custom [OrderProcess](/reference/typescript-api/orders/order-process/) while any line has an `amount` of `null`. A null `amount` means that the strategy provided none. A stored amount that was rescaled after a cancellation still has a value.
+`calculateOrderTaxLines()` runs on every price calculation: cart changes, checkout and order modifications. If it throws, the operation fails, so while the external system is down an administrator can't modify an order either. Cancellations don't call it.
+
+To keep the cart working instead, add [`EstimateOnErrorLayer`](/core-concepts/pricing/order-pricing/#when-an-external-system-is-down) to the `OrderPricingStrategy`. When the strategy throws an error that the layer accepts, it prices the order with Vendure's own steps, taking the tax from the rates, and marks the prices as an `estimate`. The default [OrderProcess](/reference/typescript-api/orders/order-process/#defaultorderprocessoptions) refuses the transition to `ArrangingPayment` while the prices are an estimate, so customers never pay an estimated tax. A placed order is never estimated: the modification fails, and the paid tax stays.
 
 ## Calculating tax on shipping
 

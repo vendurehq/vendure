@@ -1,30 +1,8 @@
 import { expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import {
-    createPriceFactorFixture,
-    selectAssignChannel,
-    typePriceFactor,
-} from '../../utils/price-factor-fixture.js';
-import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
-
-async function openBulkAssignDialog(
-    page: import('@playwright/test').Page,
-    fixture: { channelCode: string; productName: string },
-) {
-    const lp = new BaseListPage(page, {
-        path: '/products',
-        title: 'Products',
-        newButtonLabel: 'New Product',
-    });
-    await lp.goto();
-    await lp.expectLoaded();
-    await lp.search(fixture.productName);
-    await lp.getRows().filter({ hasText: fixture.productName }).getByRole('checkbox').click();
-    await page.getByRole('button', { name: 'Actions', exact: true }).click();
-    await page.getByRole('menuitem', { name: 'Assign to channel' }).click();
-    return selectAssignChannel(page, fixture.channelCode);
-}
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 
 test.describe('Product List', () => {
     const listPage = (page: import('@playwright/test').Page) =>
@@ -72,8 +50,8 @@ test.describe('Product List', () => {
 
     // "Rebuild search index" moved from an inline action-bar button into the action bar's overflow (⋮) menu
     test('should rebuild the search index from the action bar overflow menu', async ({ page }) => {
-        // The DefaultSearchPlugin (which provides the `reindex` mutation) is not loaded in the
-        // e2e backend, so stub the mutation to a success response to exercise the UI wiring.
+        // Stub the `reindex` mutation to exercise the UI wiring without triggering a full
+        // background reindex job during the test.
         await page.route('**/admin-api**', async route => {
             const body = route.request().postData() ?? '';
             if (body.includes('reindex')) {
@@ -146,7 +124,7 @@ test.describe('Product List', () => {
             // Should show the back button and facet values
             await expect(popover.getByRole('option', { name: 'Back' })).toBeVisible();
 
-            // Select "photo" facet value
+            // Select "photo" facet value and wait for the filtered results to load
             const photoItem = popover.getByRole('option', { name: 'photo' });
             await expect(photoItem).toBeVisible();
             // Wait for the filtered results to load
@@ -257,7 +235,7 @@ test.describe('Product List', () => {
             const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
 
-            // Type in the search box
+            // Type in the search box and wait for search results
             const searchInput = popover.getByPlaceholder('Search facet values...');
             // Wait for search results
             await Promise.all([
@@ -413,8 +391,7 @@ test.describe('Product List', () => {
             // Default operator is "contains" — fill in a filter value
             await dialog.getByPlaceholder('Enter filter value...').fill('Camera');
 
-            // Apply the filter
-            // Wait for filtered results
+            // Apply the filter and wait for filtered results
             await Promise.all([
                 page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
                 dialog.getByRole('button', { name: 'Apply filter' }).click(),
@@ -507,177 +484,150 @@ test.describe('Product List', () => {
             await lp.expectRowCount(initialCount);
         });
     });
+});
 
-    // #5950 — the price conversion factor must accept values typed after clearing the field
-    test('should assign products to a channel with a typed price conversion factor', async ({ page }) => {
-        const fixture = await createPriceFactorFixture(page, 'list');
+// v4 Channel redesign: bulk Store listing actions with paged Store picker dialog
+test.describe('bulk Store actions in the product list', () => {
+    test('pauses a product in the second Store without pausing it in the default Store', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-bulk-pause-${stamp}`;
+        const productName = `E2E Bulk Pause Product ${stamp}`;
         try {
-            const dialog = await openBulkAssignDialog(page, fixture);
-            const factor = dialog.getByRole('spinbutton');
-            await expect(factor).toHaveValue('1');
-            await factor.clear();
-            await expect(factor).toHaveValue('');
-            await factor.pressSequentially('0.5');
-            await expect(factor).toHaveValue('0.5');
+            const secondStoreId = await fixtures.createStore(storeCode);
+            const { productId } = await fixtures.createProduct(productName);
+            await fixtures.gql(
+                `mutation ($input: SetProductsStoreListingInput!) {
+                    setProductsStoreListing(input: $input) { storeId status }
+                }`,
+                { input: { productIds: [productId], storeIds: [secondStoreId], status: 'LISTED' } },
+            );
 
-            await dialog.getByRole('button', { name: 'Assign' }).click();
-            await listPage(page).expectSuccessToast();
-            expect(await fixture.priceInChannel()).toBe(500);
-        } finally {
-            await fixture.cleanup();
-        }
-    });
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-bulk-pause-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = new BaseListPage(page, {
+                    path: '/products',
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await lp.getRows().filter({ hasText: productName }).first().getByRole('checkbox').click();
+                await page.getByRole('button', { name: /Actions/i }).click();
+                await page.getByRole('menuitem', { name: 'Pause in Store…' }).click();
 
-    // #5950 — an invalid price conversion factor must block Assign instead of sending a factor of 1
-    test('should block Assign while the price conversion factor is invalid', async ({ page }) => {
-        const fixture = await createPriceFactorFixture(page, 'list-invalid');
-        try {
-            const dialog = await openBulkAssignDialog(page, fixture);
-            const assign = dialog.getByRole('button', { name: 'Assign' });
+                const dialog = page.getByTestId('store-picker-dialog');
+                await expect(dialog).toBeVisible();
+                const secondStoreOption = dialog.getByTestId(`store-picker-option-${storeCode}`);
+                await expect(secondStoreOption).toBeVisible();
+                await secondStoreOption.click();
+                await saveScreenshot(page, 'b2-list-in-store-dialog');
 
-            // Negative, and unparseable (reported by the browser as an empty value)
-            for (const text of ['-1', '1e']) {
-                const factor = await typePriceFactor(dialog, text);
-                await expect(factor).toHaveAttribute('aria-invalid', 'true');
-                await expect(assign).toBeDisabled();
+                await dialog.getByTestId('store-picker-confirm').click();
+                await expect(dialog).toBeHidden();
+                await lp.expectSuccessToast();
+
+                const { productStoreListings } = await fixtures.gql(
+                    `query ($productId: ID!) {
+                        productStoreListings(productId: $productId) {
+                            items { storeCode status }
+                        }
+                    }`,
+                    { productId },
+                );
+                const byCode = new Map(
+                    productStoreListings.items.map((i: { storeCode: string; status: string }) => [
+                        i.storeCode,
+                        i.status,
+                    ]),
+                );
+                expect(byCode.get(storeCode)).toBe('PAUSED');
+                expect(byCode.get('__default_channel__')).toBe('LISTED');
+            } finally {
+                await close();
             }
-
-            // An empty field falls back to the default of 1
-            const factor = dialog.getByRole('spinbutton');
-            await factor.clear();
-            await expect(factor).toHaveAttribute('aria-invalid', 'false');
-            await expect(assign).toBeEnabled();
-
-            // A factor of 0 is honoured, as in the Admin API
-            await typePriceFactor(dialog, '0');
-            await expect(assign).toBeEnabled();
-            await assign.click();
-            await listPage(page).expectSuccessToast();
-            expect(await fixture.priceInChannel()).toBe(0);
         } finally {
-            await fixture.cleanup();
+            await fixtures.close();
         }
     });
 });
 
-// #3777 — per-channel enabled: the Status column and filter, and the visibility option in the
-// assign-to-channel dialog
-test.describe('per-channel enabled in the product list', () => {
-    test.describe.configure({ mode: 'serial' });
-    // The Status column, the filter and the dialog option are only shown with more than one channel
-    const channelCode = `e2e-enabled-list-${Date.now()}`;
-    let channelId = '';
-    let keyboardId = '';
-
-    const listPage = (page: import('@playwright/test').Page) =>
-        new BaseListPage(page, { path: '/products', title: 'Products', newButtonLabel: 'New Product' });
-
-    test.beforeAll(async ({ browser }) => {
-        const page = await browser.newPage();
-        const client = new VendureAdminClient(page);
-        await client.login();
-        channelId = (await client.createChannel(channelCode)).id;
-        const { products } = await client.gql(
-            `query { products(options: { filter: { name: { eq: "Clacky Keyboard" } } }) { items { id } } }`,
-        );
-        keyboardId = products.items[0].id;
-        // Hidden in the default channel only
-        await client.gql(`mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`, {
-            input: { id: keyboardId, enabledInChannel: false },
-        });
-        await page.close();
-    });
-
-    test.afterAll(async ({ browser }) => {
-        const page = await browser.newPage();
-        const client = new VendureAdminClient(page);
-        await client.login();
-        await client.gql(`mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`, {
-            input: { id: keyboardId, enabledInChannel: true },
-        });
-        await client.deleteChannel(channelId);
-        await page.close();
-    });
-
-    test('shows the status in this channel in the Status column', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
-        // One column combines the global and the per-channel value
-        await expect(page.getByRole('columnheader', { name: 'Status', exact: true })).toBeVisible();
-        await expect(page.getByRole('columnheader', { name: /in this channel/i })).toHaveCount(0);
-        await lp.search('Clacky Keyboard');
-        const keyboardRow = lp.getRows().filter({ hasText: 'Clacky Keyboard' }).first();
-        await expect(keyboardRow).toContainText('Hidden');
-    });
-
-    test('filters on the status in this channel', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
-        await lp.openAddFilterMenu();
-        await page.getByRole('menuitem', { name: 'Status', exact: true }).click();
-        const filteredResponse = page.waitForResponse(resp => {
-            const body = (resp.request().postData() ?? '').replace(/\s/g, '');
-            return (
-                resp.url().includes('/admin-api') &&
-                body.includes('{"enabled":{"eq":true}},{"enabledInChannel":{"eq":false}}')
-            );
-        });
-        await page.getByRole('option', { name: 'Hidden in this channel' }).click();
-        await filteredResponse;
-        await page.keyboard.press('Escape');
+// v4 Channel redesign: the Owner column and filter, shown where the server lists every owner's rows
+test.describe('owners in the product list', () => {
+    test("shows each product's owner in the global scope and filters by owner", async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-owner-list-${stamp}`;
+        const productName = `E2E Store Product ${stamp}`;
         try {
-            // Other suites running in parallel may hide further products in this channel, so
-            // check that every listed product is hidden here and that the keyboard is listed.
-            // The list shows the unfiltered rows until the filtered result renders, so wait for
-            // the rows rather than reading them once.
-            await expect(lp.getRows().filter({ hasNotText: 'Hidden' })).toHaveCount(0);
-            await expect(lp.getRows().filter({ hasText: 'Clacky Keyboard' })).toHaveCount(1);
-            await expect(page.getByText(/An error occurred:/i)).toHaveCount(0);
+            const storeId = await fixtures.createStore(storeCode);
+            await fixtures.createProduct(productName, { channelToken: storeCode });
+            // A separate administrator, so the scope picked here is not saved for the superadmin
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-owner-list-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                const lp = new BaseListPage(page, {
+                    path: '/products',
+                    title: 'Products',
+                    newButtonLabel: 'New Product',
+                });
+                await lp.goto();
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                await lp.expectLoaded();
+                await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toBeVisible();
+                await saveScreenshot(page, 'b2a-product-list-all-stores');
+
+                await lp.openAddFilterMenu();
+                await page.getByRole('menuitem', { name: 'Owner', exact: true }).click();
+                const filteredRequest = page.waitForRequest(req => {
+                    const body = (req.postData() ?? '').replace(/\s/g, '');
+                    return (
+                        req.url().includes('/admin-api') &&
+                        body.includes(`"ownerStoreId":{"eq":"${storeId}"}`)
+                    );
+                });
+                await page.getByRole('option', { name: storeCode }).click();
+                await filteredRequest;
+                await page.keyboard.press('Escape');
+                await expect(lp.getRows()).toHaveCount(1);
+                await expect(lp.getRows().first()).toContainText(productName);
+                await expect(lp.getRows().first()).toContainText(storeCode);
+                await saveScreenshot(page, 'b2a-owner-filter');
+
+                // Switching to another Store while Owner filter is active in the URL strips the stale filter
+                const otherStoreId = await fixtures.createStore(`e2e-owner-other-${stamp}`);
+                const otherProductName = `E2E Other Store Product ${stamp}`;
+                await fixtures.createProduct(otherProductName, {
+                    channelToken: `e2e-owner-other-${stamp}`,
+                });
+                await setDashboardScope(page, { kind: 'STORE', storeId: otherStoreId });
+                await lp.expectLoaded();
+                await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
+                await expect(lp.getRows().filter({ hasText: otherProductName })).toHaveCount(1);
+
+                // In the Store's own scope every row is the Store's or global, so there is no column
+                await setDashboardScope(page, { kind: 'STORE', storeId });
+                await lp.expectLoaded();
+                await lp.search(productName);
+                await expect(lp.getRows().filter({ hasText: productName })).toHaveCount(1);
+                await expect(page.getByRole('columnheader', { name: 'Owner', exact: true })).toHaveCount(0);
+            } finally {
+                await close();
+            }
         } finally {
-            // Column filters are saved in the user settings, which other tests share
-            await page.getByText('Clear filters', { exact: true }).click();
-            await expect(page.getByText('Clear filters', { exact: true })).toHaveCount(0);
+            await fixtures.cleanUp();
         }
-    });
-
-    test('assigns products to a channel, hidden there', async ({ page }) => {
-        const lp = listPage(page);
-        await lp.goto();
-        await lp.expectLoaded();
-        await lp.search('Clacky Keyboard');
-        await lp.getRows().filter({ hasText: 'Clacky Keyboard' }).first().getByRole('checkbox').click();
-        await page
-            .getByRole('toolbar', { name: 'Bulk actions' })
-            .getByRole('button', { name: 'Actions', exact: true })
-            .click();
-        await page.locator('[role="menu"]').getByText('Assign to channel', { exact: true }).click();
-
-        const dialog = page.getByRole('dialog');
-        await expect(dialog).toBeVisible();
-        await dialog.getByRole('combobox').first().click();
-        await page.getByRole('option', { name: channelCode }).click();
-        await page.keyboard.press('Escape');
-        const visibility = dialog.getByTestId('assign-channel-availability');
-        // By default the products keep the visibility they have in the active channel
-        await expect(visibility.getByRole('radio', { name: 'Same as in Default channel' })).toBeChecked();
-        await visibility.getByRole('radio', { name: 'Hidden', exact: true }).click();
-        await dialog.getByRole('button', { name: 'Assign', exact: true }).click();
-        await expect(
-            page
-                .locator('[data-sonner-toast]')
-                .filter({ hasNotText: /error|fail/i })
-                .first(),
-        ).toBeVisible({ timeout: 10_000 });
-
-        const client = new VendureAdminClient(page);
-        await client.login();
-        const { product } = await client.gql(
-            `query ($id: ID!) { product(id: $id) { enabledInChannel } }`,
-            { id: keyboardId },
-            channelCode,
-        );
-        expect(product.enabledInChannel).toBe(false);
     });
 });

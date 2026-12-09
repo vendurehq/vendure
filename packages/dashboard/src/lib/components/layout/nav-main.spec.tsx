@@ -78,7 +78,6 @@ vi.mock('@lingui/react', () => ({
 }));
 
 function makeCtx(): DashboardUserContext {
-    const channel = { id: '1', token: 'default', code: '__default_channel__', permissions: [] };
     return buildDashboardUserContext({
         administrator: {
             id: '1',
@@ -87,8 +86,7 @@ function makeCtx(): DashboardUserContext {
             emailAddress: 'test@example.com',
             user: { id: '1', identifier: 'test', roles: [] },
         },
-        channels: [channel],
-        activeChannel: channel,
+        scope: { kind: 'STORE', storeId: '1' },
         customFields: undefined,
         hasPermissions: (permissions: string[]) => hasPermissionsMock(permissions),
     });

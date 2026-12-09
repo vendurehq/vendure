@@ -1,0 +1,92 @@
+---
+title: "ReconcileGrossAmounts"
+generated: true
+---
+## reconcileGrossAmounts
+
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/reconcile-gross-amounts.ts" sourceLine="76" packageName="@vendure/core" since="4.0.0" />
+
+Sets the tax of a priced order line to tax amounts from an external source, such as an ERP or a
+tax engine, and spreads that tax over the line's price, each of its adjustments and each charge
+that is taxed like the line. The kept side (see `basis`) does not change. The other side of the
+line price and of each adjustment and charge is the kept side plus or minus its share of the tax,
+so that the gross and net chains of the line add up to the cent and the final level carries
+exactly the given tax.
+
+Each share is the step in the cumulative tax, which is the tax in proportion to the kept value
+at that level. A line whose prorated value is zero has nothing to spread over: its earlier levels
+keep the tax from its rates.
+
+A charge listed in `options.charges` gets those tax lines as its own and is left out of the
+spread. Its tax is not part of the result's `taxLines`: the line's `taxLines` and the tax lines of
+its charges together add up to the tax of the line's prorated value.
+
+Item-level (`PROMOTION`) adjustments must come first in `line.adjustments`, as Vendure orders
+them. The display unit prices of the side that moves follow the line totals; the kept side's unit
+prices are unchanged. The prorated unit prices include the charges, as the prorated line price
+does.
+
+Use it for tax amounts that differ from the line's own rate tax, such as amounts from an ERP or
+a tax that is rounded once for a group of lines. The rate tax of a single line already adds up,
+and reconciling it would only move rounding.
+
+*Example*
+
+```ts
+const priced = reconcileGrossAmounts(rateBasedLine, erpTaxLines, {
+    quantity: orderLine.quantity,
+    basis: orderLine.listPriceIncludesTax ? 'gross' : 'net',
+});
+```
+
+```ts title="Signature"
+function reconcileGrossAmounts(line: OrderLinePriceResult, taxLines: SnapshotTaxLine[], options: ReconcileGrossAmountsOptions): OrderLinePriceResult
+```
+Parameters
+
+### line
+
+<MemberInfo kind="parameter" type={`OrderLinePriceResult`} />
+
+### taxLines
+
+<MemberInfo kind="parameter" type={`SnapshotTaxLine[]`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/orders/reconcile-gross-amounts#reconcilegrossamountsoptions'>ReconcileGrossAmountsOptions</a>`} />
+
+## ReconcileGrossAmountsOptions
+
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/reconcile-gross-amounts.ts" sourceLine="18" packageName="@vendure/core" since="4.0.0" />
+
+Options for [reconcileGrossAmounts](/reference/typescript-api/orders/reconcile-gross-amounts#reconcilegrossamounts).
+
+```ts title="Signature"
+interface ReconcileGrossAmountsOptions {
+    quantity: number;
+    basis: 'net' | 'gross';
+    charges?: ChargeTaxLines[];
+}
+```
+
+<div className="members-wrapper">
+
+### quantity
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### basis
+
+<MemberInfo kind="property" type={`'net' | 'gross'`}   />
+
+
+### charges
+
+<MemberInfo kind="property" type={`ChargeTaxLines[]`}   />
+
+
+
+
+</div>

@@ -1,6 +1,7 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
 import { JobState } from '@vendure/common/lib/generated-types';
 import {
+    ConfigService,
     JobQueue,
     JobQueueService,
     mergeConfig,
@@ -91,7 +92,7 @@ describe('JobQueue with InMemoryJobQueueStrategy', () => {
             plugins: [PluginWithJobQueue, MailQueuePlugin],
         }),
     );
-    const baseUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job`;
+    const baseUrl = () => `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job`;
     let runningJobId: string;
 
     beforeAll(async () => {
@@ -102,7 +103,7 @@ describe('JobQueue with InMemoryJobQueueStrategy', () => {
         });
         await adminClient.asSuperAdmin();
 
-        await adminClient.fetch(baseUrl);
+        await adminClient.fetch(baseUrl());
         await pollUntil(async () => {
             const { jobs } = await adminClient.query(getRunningJobsDocument, {
                 options: { filter: { queueName: { eq: 'test' }, state: { eq: JobState.RUNNING } } },
@@ -179,7 +180,7 @@ describe('JobQueue with InMemoryJobQueueStrategy', () => {
     });
 
     it('updates() emits until the job completes', async () => {
-        const response = await adminClient.fetch(`${baseUrl}/subscribe-all-updates`);
+        const response = await adminClient.fetch(`${baseUrl()}/subscribe-all-updates`);
         const result = JSON.parse(await response.text());
         expect(result.updateCount).toBeGreaterThanOrEqual(3);
         expect(result.finalState).toBe(JobState.COMPLETED);

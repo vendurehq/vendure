@@ -1,5 +1,7 @@
 type SearchResult {
     enabled: Boolean!
     "An array of ids of the Channels in which this result appears"
-    channelIds: [ID!]!
+    channelIds: [ID!]! @deprecated(reason: "Use storeIds")
+    "An array of ids of the Stores which have this result"
+    storeIds: [ID!]!
 }

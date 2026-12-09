@@ -1,0 +1,81 @@
+type Query {
+    """
+    Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
+    Store. Since 4.0.0
+    """
+    markets(storeId: ID, options: MarketListOptions): MarketList!
+    "Since 4.0.0"
+    market(id: ID!): Market
+}
+
+type Mutation {
+    """
+    Create a Market in a Store: the given Store in a global context, and otherwise the context's
+    Store. Since 4.0.0
+    """
+    createMarket(input: CreateMarketInput!): Market!
+    """
+    Update a Market. The default Market of a Store is the Market of the Store's Channel, so its
+    settings are written to the Channel too, and its code can't be changed. Since 4.0.0
+    """
+    updateMarket(input: UpdateMarketInput!): Market!
+    "Delete a Market. A Store's default Market can't be deleted. Since 4.0.0"
+    deleteMarket(id: ID!): DeletionResponse!
+    "Stop selling Products and ProductVariants of the Store's catalog in a Market. Since 4.0.0"
+    addMarketExclusions(input: MarketExclusionsInput!): Market!
+    "Sell excluded Products and ProductVariants in a Market again. Since 4.0.0"
+    removeMarketExclusions(input: MarketExclusionsInput!): Market!
+}
+
+extend type Market {
+    "The stock locations the Market is narrowed to. Empty means all of the Store's"
+    stockLocations: [StockLocation!]!
+    "The Products which are not sold in the Market, with all their variants"
+    excludedProductIds: [ID!]!
+    "The ProductVariants which are not sold in the Market"
+    excludedVariantIds: [ID!]!
+}
+
+type MarketList implements PaginatedList {
+    items: [Market!]!
+    totalItems: Int!
+}
+
+input MarketListOptions
+
+input CreateMarketInput {
+    "The Store of the Market, in a global context. Defaults to the context's Store"
+    storeId: ID
+    code: String!
+    currencyCode: CurrencyCode!
+    defaultLanguageCode: LanguageCode!
+    availableLanguageCodes: [LanguageCode!]
+    pricesIncludeTax: Boolean!
+    taxCountryCode: String
+    defaultTaxZoneId: ID
+    defaultShippingZoneId: ID
+    countryIds: [ID!]
+    stockLocationIds: [ID!]
+}
+
+input UpdateMarketInput {
+    id: ID!
+    code: String
+    currencyCode: CurrencyCode
+    defaultLanguageCode: LanguageCode
+    availableLanguageCodes: [LanguageCode!]
+    pricesIncludeTax: Boolean
+    "An empty string clears the tax country"
+    taxCountryCode: String
+    defaultTaxZoneId: ID
+    defaultShippingZoneId: ID
+    countryIds: [ID!]
+    stockLocationIds: [ID!]
+}
+
+input MarketExclusionsInput {
+    marketId: ID!
+    "Products of the Store's catalog, with all their variants"
+    productIds: [ID!]
+    productVariantIds: [ID!]
+}

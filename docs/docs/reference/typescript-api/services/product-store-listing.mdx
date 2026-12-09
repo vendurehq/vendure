@@ -1,0 +1,66 @@
+---
+title: "ProductStoreListing"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/store-listing.service.ts" sourceLine="44" packageName="@vendure/core" since="4.0.0" />
+
+The listing of a Product in one Store: see the Admin API `productStoreListings` query.
+
+```ts title="Signature"
+interface ProductStoreListing {
+    productId: ID;
+    store: Store;
+    storeId: ID;
+    storeCode: string;
+    status: StoreListingStatus;
+    implicit: boolean;
+    variants: { listed: number; paused: number; notListed: number };
+    pendingSellerListings: number;
+}
+```
+
+<div className="members-wrapper">
+
+### productId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### storeCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### status
+
+<MemberInfo kind="property" type={`StoreListingStatus`}   />
+
+
+### implicit
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### variants
+
+<MemberInfo kind="property" type={`{ listed: number; paused: number; notListed: number }`}   />
+
+
+### pendingSellerListings
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>

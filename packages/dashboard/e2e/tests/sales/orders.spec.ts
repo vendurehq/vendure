@@ -1,8 +1,12 @@
 import { type Page, type Response, expect, test } from '@playwright/test';
 
 import { VENDURE_PORT } from '../../constants.js';
+import { E2E_KIT } from '../../fixtures/kit-strategy.js';
+import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 /**
@@ -749,8 +753,10 @@ test.describe('Orders', () => {
         await customerPopover.getByPlaceholder('Search customers...').fill('hayden');
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
-        await haydenOption.first().click();
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            haydenOption.first().click(),
+        ]);
 
         // Open the shipping address selector and switch to the "New address" tab
         await page
@@ -771,10 +777,11 @@ test.describe('Orders', () => {
         // Country is a Select — open and pick the first available country
         await popover.getByRole('combobox').click();
         await page.getByRole('option').first().click();
-        await popover.getByRole('button', { name: /Okay/i }).click();
-
         // The new address is applied to the order
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            popover.getByRole('button', { name: /Okay/i }).click(),
+        ]);
         await expect(page.getByText('99 Inline Road')).toBeVisible({ timeout: 10_000 });
     });
 
@@ -1053,7 +1060,9 @@ test.describe('Orders', () => {
             );
 
             await page.goto(`/orders/${orderId}/modify`);
-            await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+            await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({
+                timeout: 10_000,
+            });
             const quantityInput = page.getByTestId('order-line-quantity').first();
             await quantityInput.fill('2');
             await quantityInput.press('Enter');
@@ -1171,6 +1180,257 @@ test.describe('Orders', () => {
         await expect(suggestion(seededTaxDescription)).toBeHidden();
         await taxDescriptionInput.fill('No such tax');
         await expect(suggestions).toBeHidden();
+    });
+
+    // OSS-1837 — the surcharges follow the sub total, with their total, and the timeline entry of
+    // the modification shows the old and new totals
+    test('should show the surcharge total and the totals of a modification', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await createModifyingOrder(page);
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const { order: before } = await client.gql(
+            `query ($id: ID!) { order(id: $id) { totalWithTax currencyCode } }`,
+            { id: orderId },
+        );
+        const formatMoney = (amount: number) =>
+            new Intl.NumberFormat('en', { style: 'currency', currency: before.currencyCode }).format(
+                amount / 100,
+            );
+        const surcharge = (description: string, price: number) => ({
+            description,
+            sku: description.toLowerCase().replace(/ /g, '-'),
+            price,
+            priceIncludesTax: false,
+            taxRate: 0,
+        });
+        const { modifyOrder } = await client.gql(
+            `mutation ($input: ModifyOrderInput!) {
+                modifyOrder(input: $input) {
+                    ... on Order { id }
+                    ... on ErrorResult { errorCode message }
+                }
+            }`,
+            {
+                input: {
+                    dryRun: false,
+                    orderId,
+                    surcharges: [surcharge('Handling fee', 1000), surcharge('Gift wrap', 500)],
+                },
+            },
+        );
+        expect(modifyOrder.errorCode).toBeUndefined();
+        // The surcharges raised the total, so the order waits for the difference to be paid
+        const { transitionOrderToState } = await client.gql(
+            `mutation ($id: ID!) {
+                transitionOrderToState(id: $id, state: "ArrangingAdditionalPayment") {
+                    ... on Order { state }
+                    ... on OrderStateTransitionError { errorCode transitionError }
+                }
+            }`,
+            { id: orderId },
+        );
+        expect(transitionOrderToState.state).toBe('ArrangingAdditionalPayment');
+
+        await page.goto(`/orders/${orderId}`);
+        await expect(page.getByText('Surcharge: Handling fee')).toBeVisible({ timeout: 10_000 });
+        await expect(page.getByText('Surcharge: Gift wrap')).toBeVisible();
+        const surchargeTotal = page.getByTestId('order-surcharge-total');
+        await expect(surchargeTotal).toContainText('Surcharges total');
+        await expect(surchargeTotal).toContainText('15.00');
+
+        const historyTitle = page.locator('[data-slot="card-title"]').filter({ hasText: 'Order history' });
+        await historyTitle.scrollIntoViewIfNeeded();
+        // The untaxed surcharges add 15.00 to the total
+        await expect(page.getByTestId('order-modified-totals')).toHaveText(
+            `Total changed from ${formatMoney(before.totalWithTax)} to ${formatMoney(before.totalWithTax + 1500)}`,
+        );
+    });
+
+    // OSS-1837 — an imported order has a ShippingLine without a ShippingMethod
+    test('should show an order whose shipping line has no shipping method', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page);
+        await client.login();
+        const orderId = await createPaidOrder(client);
+        await client.gql(`mutation ($orderId: ID!) { e2eRemoveShippingMethod(orderId: $orderId) }`, {
+            orderId,
+        });
+
+        await page.goto(`/orders/${orderId}`);
+        await expect(page.getByText('No shipping method')).toBeVisible({ timeout: 10_000 });
+    });
+
+    // OSS-1837 — an order priced as an estimate warns about it
+    test('should warn when the prices of an order are an estimate', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page);
+        await client.login();
+        // The pricing test plugin can't price this variant, so the order is an estimate
+        const orderId = await createDraftOrderWithVariant(client, PRICING_TEST_SKUS.estimate, {
+            complete: true,
+        });
+        try {
+            await page.goto(`/orders/draft/${orderId}`);
+            const status = page.getByTestId('order-pricing-status');
+            await expect(status).toContainText('The prices are an estimate', { timeout: 10_000 });
+            await expect(status).toContainText('the price service is unavailable');
+            // The default order process refuses to move an estimate to payment
+            await expect(page.getByText("Order draft isn't ready to be completed")).toBeVisible();
+            await expect(
+                page.getByText("The order can't be completed while its prices are an estimate"),
+            ).toBeVisible();
+            await expect(page.getByRole('button', { name: /Complete draft/i })).toBeDisabled();
+        } finally {
+            await deleteDraftOrder(client, orderId);
+        }
+    });
+
+    // OSS-1837 — a modification that would make a placed order an estimate lists the problems
+    test('should list the pricing problems when a modification would be an estimate', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const orderId = await createModifyingOrder(page);
+        await page.goto(`/orders/${orderId}/modify`);
+        await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+
+        // The pricing test plugin prices an order with the Orchid as an estimate
+        const addItemButton = page.locator('[role="combobox"]').filter({ hasText: 'Add item to order' });
+        await addItemButton.scrollIntoViewIfNeeded();
+        await addItemButton.click();
+        await page.getByPlaceholder('Add item to order...').fill('orchid');
+        await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
+        await page.getByRole('option').first().click();
+
+        await page.getByRole('button', { name: /Preview/i }).click();
+        const error = page.getByRole('dialog').getByTestId('order-modification-error');
+        await expect(error).toContainText('could only be priced as an estimate', { timeout: 10_000 });
+        // The problems of the estimate, not only the error message
+        await expect(error.getByRole('listitem')).toHaveText('The price of this item is on request');
+    });
+
+    // OSS-1837 — a line shows the charges the pricing strategy put on it
+    test('should show the charges of an order line', async ({ page }) => {
+        test.setTimeout(60_000);
+
+        const client = new VendureAdminClient(page);
+        await client.login();
+        // The pricing test plugin adds a 5.00 deposit to this variant's lines
+        const orderId = await createDraftOrderWithVariant(client, PRICING_TEST_SKUS.charge);
+        try {
+            await page.goto(`/orders/draft/${orderId}`);
+            await expect(page.getByTestId('order-charges')).toContainText(
+                /Charge: Tripod deposit \(.?5\.00\)/,
+                {
+                    timeout: 10_000,
+                },
+            );
+            await expect(page.getByTestId('order-pricing-status')).toHaveCount(0);
+        } finally {
+            await deleteDraftOrder(client, orderId);
+        }
+    });
+
+    test.describe('Kits', () => {
+        // A kit is an OrderLineGroup with one OrderLine for each component. The order tables show
+        // the kit as a header row with its components below it.
+        test('should show a kit as a group and set the number of kits on a draft order', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createDraftOrderWithVariant(client, E2E_KIT.sku);
+
+            await page.goto(`/orders/draft/${orderId}`);
+            const kitRow = page.getByTestId('order-kit-row');
+            await expect(kitRow).toContainText(E2E_KIT.name, { timeout: 10_000 });
+            const kitLines = page.getByTestId('order-kit-line');
+            await expect(kitLines).toHaveCount(2);
+            await expect(kitLines.filter({ hasText: 'USB Cable' })).toContainText('2 per kit');
+            // The components of a kit change only with the kit: the only quantity input is the kit's
+            const kitQuantity = page.getByTestId('order-kit-quantity').getByTestId('order-line-quantity');
+            await expect(page.getByTestId('order-line-quantity')).toHaveCount(1);
+            await expect(kitQuantity).toHaveCount(1);
+
+            const adjustResponse = page.waitForResponse(
+                resp => resp.request().postData()?.includes('mutation AdjustDraftOrderLineGroup(') ?? false,
+            );
+            await kitQuantity.fill('2');
+            await kitQuantity.press('Enter');
+            const body = await (await adjustResponse).json();
+            expect(body.errors).toBeUndefined();
+            expect(body.data.adjustDraftOrderLineGroup.__typename).toBe('Order');
+
+            const { order } = await client.gql(
+                `query ($id: ID!) {
+                    order(id: $id) { lineGroups { quantity } lines { quantity productVariant { sku } } }
+                }`,
+                { id: orderId },
+            );
+            expect(order.lineGroups).toEqual([{ quantity: 2 }]);
+            const quantityBySku = Object.fromEntries(
+                order.lines.map((l: { quantity: number; productVariant: { sku: string } }) => [
+                    l.productVariant.sku,
+                    l.quantity,
+                ]),
+            );
+            expect(quantityBySku).toEqual(
+                Object.fromEntries(E2E_KIT.components.map(c => [c.sku, 2 * c.quantity])),
+            );
+
+            await deleteDraftOrder(client, orderId);
+        });
+
+        test('should fulfill and cancel a kit by the number of kits', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidKitOrder(client);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByTestId('order-kit-row')).toContainText(E2E_KIT.name, { timeout: 10_000 });
+            // The order table has no SKU column, so the kit row shows the SKU
+            await expect(page.getByTestId('order-kit-row')).toContainText(E2E_KIT.sku);
+            await expect(page.getByTestId('order-kit-line')).toHaveCount(2);
+
+            // Fulfill: the kit input fills the quantity of each component
+            await page.getByRole('button', { name: /Fulfill order/i }).click();
+            const fulfillDialog = page.locator('[role="dialog"]');
+            await expect(fulfillDialog.getByTestId('fulfill-kit-quantity')).toHaveValue('1');
+            await expect(fulfillDialog).toContainText('1 of 1 kits available to fulfill');
+            await fulfillDialog.getByRole('button', { name: 'Cancel' }).click();
+            await expect(fulfillDialog).toBeHidden();
+
+            // Refund and cancel one kit
+            await openRefundDialog(page);
+            const dialog = page.locator('[role="dialog"]');
+            await expect(dialog).toBeVisible({ timeout: 5_000 });
+            await dialog.getByTestId('refund-kit-quantity').fill('1');
+            await dialog.getByRole('combobox').click();
+            await page.getByRole('option').first().click();
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
+            await expect(dialog).toBeHidden({ timeout: 10_000 });
+
+            const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { quantity } } }`, {
+                id: orderId,
+            });
+            expect(order.lines.map((l: { quantity: number }) => l.quantity)).toEqual([0, 0]);
+
+            // The history names each cancelled component with its kit
+            await page.reload();
+            const cancelledLines = page.getByTestId('order-cancellation-lines');
+            await expect(cancelledLines).toContainText(`USB Cable (${E2E_KIT.name}) × 2`, {
+                timeout: 10_000,
+            });
+            await expect(cancelledLines).toContainText(`Camera Lens (${E2E_KIT.name}) × 1`);
+        });
     });
 
     test.describe('Order lifecycle', () => {
@@ -1708,7 +1968,11 @@ test.describe('Orders', () => {
             await dialog.getByRole('combobox').click();
             await page.getByRole('option').first().click();
 
-            await dialog.getByTestId(/^refund-target-payment-/).getByRole('checkbox').first().uncheck();
+            await dialog
+                .getByTestId(/^refund-target-payment-/)
+                .getByRole('checkbox')
+                .first()
+                .uncheck();
             await storeCreditRow.getByRole('checkbox').first().check();
 
             const expiryInput = dialog.getByTestId('store-credit-expiry-input');
@@ -1851,7 +2115,10 @@ test.describe('Orders', () => {
                 .getByTestId('refund-target-amount')
                 .fill(remainingAmount);
 
-            await dialog.getByRole('button', { name: /Refund/i }).last().click();
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
 
             const toast = page
                 .locator('[data-sonner-toast]')
@@ -2028,6 +2295,108 @@ test.describe('Orders', () => {
             await expect(menu.getByRole('menuitem', { name: /^Cancel order$/i })).toHaveCount(0);
         });
     });
+
+    test.describe('Seller orders', () => {
+        test('a two-seller order shows two seller orders named by Seller, opens the seller order page, and filters by Seller on the order list', async ({
+            browser,
+            page,
+        }) => {
+            const fixtures = await ScopeFixtures.open(browser);
+            const client = new VendureAdminClient(page);
+            await client.login();
+            try {
+                const acmeSellerId = await fixtures.createSeller('Acme Goods');
+                const boltSellerId = await fixtures.createSeller('Bolt Supplies');
+
+                const aggregateOrderId = await createPaidOrder(client);
+                const acmeOrderId = await createPaidOrder(client);
+                const boltOrderId = await createPaidOrder(client);
+
+                for (const [orderId, sellerId] of [
+                    [acmeOrderId, acmeSellerId],
+                    [boltOrderId, boltSellerId],
+                ] as const) {
+                    await client.gql(
+                        `mutation ($orderId: ID!, $aggregateOrderId: ID!, $sellerId: ID!) {
+                            e2eLinkSellerOrder(
+                                orderId: $orderId
+                                aggregateOrderId: $aggregateOrderId
+                                sellerId: $sellerId
+                            ) { id }
+                        }`,
+                        { orderId, aggregateOrderId, sellerId },
+                    );
+                }
+
+                const { order: acmeOrder } = await client.gql(
+                    `query ($id: ID!) { order(id: $id) { code } }`,
+                    {
+                        id: acmeOrderId,
+                    },
+                );
+                const { order: boltOrder } = await client.gql(
+                    `query ($id: ID!) { order(id: $id) { code } }`,
+                    {
+                        id: boltOrderId,
+                    },
+                );
+
+                await test.step('Aggregate order detail shows both seller orders named by Seller', async () => {
+                    await page.goto(`/orders/${aggregateOrderId}`);
+                    await expect(page.getByText('Seller orders')).toBeVisible({ timeout: 15_000 });
+                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                    await expect(page.getByText('Bolt Supplies')).toBeVisible();
+                    await expect(page.getByRole('button', { name: acmeOrder.code })).toBeVisible();
+                    await expect(page.getByRole('button', { name: boltOrder.code })).toBeVisible();
+
+                    await saveScreenshot(page, 'b3-seller-orders-card');
+                });
+
+                await test.step('Seller order page opens with the Seller badge', async () => {
+                    await page.getByRole('button', { name: acmeOrder.code }).click();
+                    await expect(page).toHaveURL(
+                        new RegExp(`/orders/${aggregateOrderId}/seller-orders/${acmeOrderId}`),
+                        { timeout: 15_000 },
+                    );
+                    await expect(page.getByText('Seller order', { exact: true })).toBeVisible({
+                        timeout: 15_000,
+                    });
+                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                });
+
+                await test.step('Orders list shows the Seller column and filters by Seller', async () => {
+                    const lp = new BaseListPage(page, {
+                        path: '/orders',
+                        title: 'Orders',
+                        newButtonLabel: 'Draft order',
+                        newButtonRole: 'button',
+                    });
+                    await lp.goto();
+                    await lp.expectLoaded();
+
+                    await expect(
+                        lp.dataTable.locator('thead th').filter({ hasText: /^Seller$/ }),
+                    ).toBeVisible();
+                    const acmeRow = lp.getRows().filter({ hasText: acmeOrder.code });
+                    const boltRow = lp.getRows().filter({ hasText: boltOrder.code });
+                    await expect(acmeRow).toContainText('Acme Goods');
+                    await expect(boltRow).toContainText('Bolt Supplies');
+
+                    await saveScreenshot(page, 'b3-order-list-seller-column');
+
+                    await lp.openAddFilterMenu();
+                    await page.getByRole('menuitem', { name: /^Seller$/i }).click();
+                    await page.getByRole('option', { name: 'Acme Goods' }).click();
+                    await page.keyboard.press('Escape');
+
+                    await expect(acmeRow).toBeVisible({ timeout: 15_000 });
+                    await expect(boltRow).toBeHidden({ timeout: 15_000 });
+                });
+            } finally {
+                await fixtures.cleanUp();
+            }
+        });
+    });
 });
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -2125,10 +2494,95 @@ async function createDraftOrderWithAddress(client: VendureAdminClient): Promise<
 }
 
 /**
- * Creates a payment method (idempotent), builds an order via the
- * Admin API, and returns the order ID.
+ * Creates a draft order with one unit of the variant with the given SKU. With `complete`, it also
+ * sets a customer, a shipping address and a shipping method, so only the prices can stop it from
+ * being completed.
  */
-async function createNewOrder(client: VendureAdminClient) {
+async function createDraftOrderWithVariant(
+    client: VendureAdminClient,
+    sku: string,
+    options: { complete?: boolean } = {},
+): Promise<string> {
+    const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
+    const orderId: string = createDraftOrder.id;
+    const { productVariants } = await client.gql(
+        `query ($sku: String!) { productVariants(options: { filter: { sku: { eq: $sku } } }) { items { id } } }`,
+        { sku },
+    );
+    await client.gql(
+        `mutation ($orderId: ID!, $variantId: ID!) {
+            addItemToDraftOrder(orderId: $orderId, input: { productVariantId: $variantId, quantity: 1 }) {
+                ... on Order { id } ... on ErrorResult { errorCode message }
+            }
+        }`,
+        { orderId, variantId: productVariants.items[0].id },
+    );
+    if (options.complete) {
+        const { customers } = await client.gql(`query { customers(options: { take: 1 }) { items { id } } }`);
+        await client.gql(
+            `mutation ($orderId: ID!, $customerId: ID!) {
+                setCustomerForDraftOrder(orderId: $orderId, customerId: $customerId) {
+                    ... on Order { id } ... on ErrorResult { errorCode message }
+                }
+            }`,
+            { orderId, customerId: customers.items[0].id },
+        );
+        await client.gql(
+            `mutation ($orderId: ID!) {
+                setDraftOrderShippingAddress(orderId: $orderId, input: {
+                    fullName: "Test User", streetLine1: "123 Main St", city: "London", countryCode: "GB"
+                }) { id }
+            }`,
+            { orderId },
+        );
+        const { eligibleShippingMethodsForDraftOrder: methods } = await client.gql(
+            `query ($orderId: ID!) { eligibleShippingMethodsForDraftOrder(orderId: $orderId) { id } }`,
+            { orderId },
+        );
+        await client.gql(
+            `mutation ($orderId: ID!, $methodId: ID!) {
+                setDraftOrderShippingMethod(orderId: $orderId, shippingMethodId: $methodId) {
+                    ... on Order { id } ... on ErrorResult { errorCode message }
+                }
+            }`,
+            { orderId, methodId: methods[0].id },
+        );
+    }
+    return orderId;
+}
+
+/**
+ * Creates a paid order with one `E2E_KIT` and returns its id.
+ */
+async function createPaidKitOrder(client: VendureAdminClient): Promise<string> {
+    await ensureTestPaymentMethod(client);
+    const orderId = await createDraftOrderWithVariant(client, E2E_KIT.sku, { complete: true });
+    await client.gql(
+        `mutation ($orderId: ID!) {
+            transitionOrderToState(id: $orderId, state: "ArrangingPayment") {
+                ... on Order { id } ... on OrderStateTransitionError { errorCode message transitionError }
+            }
+        }`,
+        { orderId },
+    );
+    await client.gql(
+        `mutation ($orderId: ID!) {
+            addManualPaymentToOrder(input: {
+                orderId: $orderId, method: "test-payment", transactionId: "e2e-kit-tx-${orderId}", metadata: {}
+            }) { ... on Order { id } ... on ErrorResult { errorCode message } }
+        }`,
+        { orderId },
+    );
+    return orderId;
+}
+
+async function deleteDraftOrder(client: VendureAdminClient, orderId: string) {
+    await client.gql(`mutation ($orderId: ID!) { deleteDraftOrder(orderId: $orderId) { result } }`, {
+        orderId,
+    });
+}
+
+async function ensureTestPaymentMethod(client: VendureAdminClient) {
     // Ensure `test-payment` exists. Filter by code rather than checking for an empty
     // list: `payment-methods.spec.ts` creates its own method, and specs run in parallel,
     // so an unfiltered list can be non-empty without `test-payment` in it.
@@ -2150,6 +2604,14 @@ async function createNewOrder(client: VendureAdminClient) {
             }
         `);
     }
+}
+
+/**
+ * Creates a payment method (idempotent), builds an order via the
+ * Admin API, and returns the order ID.
+ */
+async function createNewOrder(client: VendureAdminClient) {
+    await ensureTestPaymentMethod(client);
 
     // Ensure `test-shipping` exists, for the same reason: `shipping-methods.spec.ts` creates
     // and deletes methods in parallel, so the seeded methods are not reliable here.
@@ -2232,7 +2694,9 @@ async function createNewOrder(client: VendureAdminClient) {
         { orderId },
     );
     if (!methods.some((method: { id: string }) => method.id === shippingMethodId)) {
-        throw new Error(`The test-shipping method (${shippingMethodId}) is not eligible for draft order ${orderId}.`);
+        throw new Error(
+            `The test-shipping method (${shippingMethodId}) is not eligible for draft order ${orderId}.`,
+        );
     }
     await client.gql(
         `

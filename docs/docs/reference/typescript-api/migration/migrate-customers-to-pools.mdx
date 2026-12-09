@@ -1,0 +1,282 @@
+---
+title: "MigrateCustomersToPools"
+generated: true
+---
+## migrateCustomersToPools
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="291" packageName="@vendure/core" since="4.0.0" />
+
+v4.0 data migration for CustomerPools. In v4 every Customer and CustomerGroup belongs to one
+CustomerPool, and an email address identifies one Customer per pool. The v4 migration of a 3.x
+database adds their `poolId` columns nullable. This helper gives every row without a pool its
+pool, and then makes the columns NOT NULL, as the v4 entities declare them.
+
+**Without options** every Customer and CustomerGroup goes to the default pool, which every Store
+of a migrated database is on. So all Customers stay one customer base, as in v3, and no Customer
+is changed otherwise.
+
+**With `poolForChannel`** the Stores get separate customer bases. The function returns a pool
+code for each Channel. The helper creates the pools, moves each Store to the pool of its Channel,
+and works out the pools of each Customer from the Channels it has joined. Pre-v4 versions joined
+every Customer to the default Channel, so that membership only counts if it is the Customer's
+only one, or if `defaultChannelIsStorefront` is on and the Customer has a non-draft Order placed
+on the default Channel only.
+
+- **One pool**: the Customer is put on that pool. No other data changes.
+- **No Channel**: the Customer is put on the default Channel's pool.
+- **Several pools**: the Customer is split. The original keeps the pool that holds most of
+  its Orders (ties go to the lowest Channel id). For each other pool a copy is created, with a
+  copy of the User and its authentication methods (so the same password and external logins
+  keep working there), the Addresses and the memberships of the CustomerGroups in that pool.
+  Pending verification, password reset and email change tokens are not copied: they stay with
+  the original. The Channel memberships and Orders of that pool move to the copy (a Seller Order
+  stays with its aggregate Order), and sessions whose active Order moved lose it. Every copy is
+  also joined to the default Channel, so that it is listed there in the Admin API. History
+  entries stay on the original. Custom fields are copied, including list relation custom fields
+  stored in join tables. Store-scoped custom field values move with the Channel memberships, and
+  the copy gets the original's values on the default Channel. Plugin data is not copied: use
+  `onCustomerSplit`.
+
+A CustomerGroup goes to the pool of most of its members (ties go to the pool code first in
+alphabetical order), and a group without members to the default Channel's pool. Members with no
+Customer in that pool are removed from the group, and listed in `customerGroupsSpanningPools`.
+Rows of other pool-scoped tables, such as those of plugins, go to the default Channel's pool.
+
+Splitting needs auto-increment ids, and refuses to run when Customer, User or Address has a
+unique custom field, because the copy would break the constraint. Both are checked before
+anything is written.
+
+Run it with `dryRun: true` first to see what it will do. Call it after
+[migrateChannelsToStores](/reference/typescript-api/migration/migrate-channels-to-stores#migratechannelstostores), which creates the Stores and the default pool. It can be run
+again with the same options: it only handles rows without a pool, and leaves columns which are
+already NOT NULL alone. On MySQL and MariaDB the DDL of the migration commits its transaction,
+so a run which stops part-way keeps what it wrote. The helper records the progress of each split
+in a scratch table, `v4_customer_pool_split`, one step at a time, with the pool of each Channel
+in `v4_customer_pool_split_pools`. The next run continues each split from its recorded step, and
+refuses to run with a poolForChannel which gives other pools. It drops both tables once every
+split is complete. On SQLite each
+table is rebuilt once. Sessions cached before the migration are treated as logged out on a
+Store of another pool until they expire from the session cache (`sessionCacheTTL`).
+
+*Example*
+
+```ts
+await migrateChannelsToStores(queryRunner);
+// One customer base, as in v3
+await migrateCustomersToPools(queryRunner);
+// Or one customer base per Seller
+await migrateCustomersToPools(queryRunner, {
+    poolForChannel: channel => `seller-${channel.sellerId}`,
+});
+```
+
+```ts title="Signature"
+function migrateCustomersToPools(queryRunner: QueryRunner, options: CustomerPoolsMigrationOptions = {}): Promise<CustomerPoolsMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/migrate-customers-to-pools#customerpoolsmigrationoptions'>CustomerPoolsMigrationOptions</a>`} />
+
+## CustomerSplit
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
+
+Passed to the `onCustomerSplit` option of [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools) for each copy it
+creates, so that plugin data belonging to the Customer or User can be copied or moved too.
+
+```ts title="Signature"
+interface CustomerSplit {
+    originalCustomerId: string;
+    copyCustomerId: string;
+    originalUserId: string | null;
+    copyUserId: string | null;
+    poolId: string;
+    poolCode: string;
+    movedOrderIds: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### originalCustomerId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### copyCustomerId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### originalUserId
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### copyUserId
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### poolId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### poolCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### movedOrderIds
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## CustomerPoolsMigrationOptions
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
+
+Options for [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
+
+```ts title="Signature"
+interface CustomerPoolsMigrationOptions {
+    poolForChannel?: (channel: Channel) => string | Promise<string>;
+    defaultChannelIsStorefront?: boolean;
+    dryRun?: boolean;
+    onCustomerSplit?: (queryRunner: QueryRunner, split: CustomerSplit) => Promise<void>;
+}
+```
+
+<div className="members-wrapper">
+
+### poolForChannel
+
+<MemberInfo kind="property" type={`(channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>) => string | Promise<string>`}   />
+
+Returns the code of the CustomerPool for the Store of the given Channel. Channels which
+return the same code share one customer base. The pools are created if they do not exist,
+and each Store is moved to the pool of its Channel. The Channel is loaded with its Seller
+and its default zones.
+
+Without it, every Customer and CustomerGroup goes to the default pool, and the Stores stay
+on the pools they are on, which is the default pool after migrateChannelsToStores().
+### defaultChannelIsStorefront
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}   />
+
+Pre-v4 versions join every Customer to the default Channel, so that membership does not show
+whether the Customer used the default Channel as a storefront. When true, the default
+Channel counts as one of the Customer's storefronts if the Customer has an Order placed on
+the default Channel only. Draft Orders, which administrators create, and Seller Orders do not
+count. Set it to false if the default Channel is not a storefront.
+### dryRun
+
+<MemberInfo kind="property" type={`boolean`} default={`false`}   />
+
+Works out and returns what would change, without writing anything. It also works before the
+schema migration has added the poolId columns.
+### onCustomerSplit
+
+<MemberInfo kind="property" type={`(queryRunner: QueryRunner, split: <a href='/reference/typescript-api/migration/migrate-customers-to-pools#customersplit'>CustomerSplit</a>) => Promise<void>`}   />
+
+Called for each copy created by a split. Use it to copy
+or move data that plugins keep for the Customer or User, such as wishlists, loyalty
+accounts or payment provider customer ids. The helper only copies core data. It is called
+once per copy, after the Orders have moved to the copy and before the Channel memberships
+do. Its writes through the given QueryRunner are committed together with the helper's
+record of the call, so a run which stops is not followed by a second call. It must not run
+DDL, such as creating a table: on MySQL and MariaDB that commits the transaction part-way.
+
+
+</div>
+## CustomerPoolsMigrationResult
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="121" packageName="@vendure/core" since="4.0.0" />
+
+The result of [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
+
+```ts title="Signature"
+interface CustomerPoolsMigrationResult {
+    dryRun: boolean;
+    assigned: Record<string, number>;
+    customersByPool: Record<string, number>;
+    customerGroupsByPool: Record<string, number>;
+    storesByPool: Record<string, string[]>;
+    withoutChannel: number;
+    split: number;
+    copiesCreated: number;
+    duplicateEmails: Array<{ pool: string; emailAddress: string; customerIds: string[] }>;
+    customerGroupsSpanningPools: Array<{
+        customerGroupId: string;
+        name: string;
+        pool: string;
+        removed: Array<{ customerId: string; pool: string }>;
+    }>;
+}
+```
+
+<div className="members-wrapper">
+
+### dryRun
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### assigned
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+### customersByPool
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+### customerGroupsByPool
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+### storesByPool
+
+<MemberInfo kind="property" type={`Record<string, string[]>`}   />
+
+
+### withoutChannel
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### split
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### copiesCreated
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### duplicateEmails
+
+<MemberInfo kind="property" type={`Array<{ pool: string; emailAddress: string; customerIds: string[] }>`}   />
+
+
+### customerGroupsSpanningPools
+
+<MemberInfo kind="property" type={`Array<{         customerGroupId: string;         name: string;         pool: string;         removed: Array<{ customerId: string; pool: string }>;     }>`}   />
+
+
+
+
+</div>

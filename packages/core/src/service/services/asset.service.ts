@@ -34,6 +34,7 @@ import { Translated } from '../../common/types/locale-types';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { getDataSource } from '../../connection/get-data-source';
+import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { AssetTranslation } from '../../entity/asset/asset-translation.entity';
 import { AssetUsage } from '../../entity/asset/asset-usage';
@@ -41,18 +42,27 @@ import { Asset } from '../../entity/asset/asset.entity';
 import { OrderableAsset } from '../../entity/asset/orderable-asset.entity';
 import { VendureEntity } from '../../entity/base/base.entity';
 import { Collection } from '../../entity/collection/collection.entity';
-import { Product } from '../../entity/product/product.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus/event-bus';
-import { AssetChannelEvent } from '../../event-bus/events/asset-channel-event';
 import { AssetEvent } from '../../event-bus/events/asset-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { StoredMedia, StoredMediaService } from '../helpers/stored-media/stored-media.service';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
+import {
+    canEditOwned,
+    getDefaultCreateOwner,
+    getReadableOwners,
+    getStoreIdOfRead,
+    isReadableOwned,
+    readableOrUndefined,
+} from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
+import { getReadStoreId, getStoreScope } from '../helpers/utils/store-scope';
 
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
@@ -106,6 +116,7 @@ export class AssetService {
         private readonly translator: TranslatorService,
         private readonly requestContextService: RequestContextService,
         private readonly storedMediaService: StoredMediaService,
+        private readonly ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
     findOne(
@@ -114,11 +125,11 @@ export class AssetService {
         relations?: RelationPaths<Asset>,
     ): Promise<Translated<Asset> | undefined> {
         return this.connection
-            .findOneInChannel(ctx, Asset, id, ctx.channelId, {
+            .findOneInChannel(ctx, Asset, id, getStoreIdOfRead(ctx), {
                 relations: relations ?? [],
             })
             .then(result =>
-                result?.usage === AssetUsage.LIBRARY
+                result?.usage === AssetUsage.LIBRARY && isReadableOwned(ctx, result)
                     ? this.translator.translate(result, ctx)
                     : undefined,
             );
@@ -132,7 +143,8 @@ export class AssetService {
         const qb = this.listQueryBuilder.build(Asset, options, {
             ctx,
             relations: [...(relations ?? []), 'tags'],
-            channelId: ctx.channelId,
+            channelId: getStoreIdOfRead(ctx),
+            owners: getReadableOwners(ctx),
         });
         qb.andWhere('asset.usage = :usage', { usage: AssetUsage.LIBRARY });
         const tags = options?.tags;
@@ -167,16 +179,29 @@ export class AssetService {
         const entityType: Type<T> = Object.getPrototypeOf(entity).constructor;
         let entityWithFeaturedAsset: T | undefined;
 
-        if (this.channelService.isChannelAware(entity)) {
+        const findOptions = { relations: ['featuredAsset'], loadEagerRelations: false };
+        const storeScope = getStoreScope(this.connection.rawConnection.getMetadata(entityType));
+        const isStoreScoped = storeScope === 'storeAware' || storeScope === 'storeRecord';
+        // A global admin context reads StoreAware entities and Store records of every Store
+        const readStoreId = isStoreScoped ? getReadStoreId(ctx) : undefined;
+        // A Seller context reads its own rows, with or without a Store (see getStoreIdOfRead())
+        if (readStoreId != null || (isStoreScoped && readsSellerRowsOnly(ctx))) {
+            entityWithFeaturedAsset = await this.connection.findOneInStore(
+                ctx,
+                entityType,
+                entity.id,
+                readStoreId,
+                findOptions,
+            );
+        } else if (!isStoreScoped && this.channelService.isChannelAware(entity)) {
+            // Any other ChannelAware entity. Product and Collection rows are keyed by Store, which has
+            // its Channel's id
             entityWithFeaturedAsset = await this.connection.findOneInChannel(
                 ctx,
                 entityType as Type<T & ChannelAware>,
                 entity.id,
                 ctx.channelId,
-                {
-                    relations: ['featuredAsset'],
-                    loadEagerRelations: false,
-                },
+                findOptions,
             );
         } else {
             entityWithFeaturedAsset = await this.connection
@@ -191,7 +216,9 @@ export class AssetService {
                 } as FindOneOptions<T>)
                 .then(result => result ?? undefined);
         }
-        return (entityWithFeaturedAsset && entityWithFeaturedAsset.featuredAsset) || undefined;
+        const featuredAsset = entityWithFeaturedAsset?.featuredAsset;
+        // A shared entity can have a featured Asset owned by one Store, which other Stores do not see
+        return readableOrUndefined(ctx, featuredAsset);
     }
 
     /**
@@ -206,33 +233,41 @@ export class AssetService {
         let orderableAssets = entity.assets;
         if (!orderableAssets) {
             const entityType: Type<EntityWithAssets> = Object.getPrototypeOf(entity).constructor;
-            const entityWithAssets = await this.connection
+            // Only the host entity's id is matched here: the caller has already checked that the
+            // context may read it. The Assets are limited to those the context may read.
+            const qb = this.connection
                 .getRepository(ctx, entityType)
                 .createQueryBuilder('entity')
                 .leftJoinAndSelect('entity.assets', 'orderable_asset')
                 .leftJoinAndSelect('orderable_asset.asset', 'asset')
                 .leftJoinAndSelect('asset.translations', 'asset_translations')
                 .leftJoinAndSelect('asset.channels', 'asset_channel')
-                .where('entity.id = :id', { id: entity.id })
-                .andWhere('asset_channel.id = :channelId', { channelId: ctx.channelId })
-                .getOne();
+                .where('entity.id = :id', { id: entity.id });
+            // A Seller context reads its own Assets, which are in no Channel: isReadableOwned() limits them
+            if (!ctx.isSellerContext) {
+                qb.andWhere('asset_channel.id = :channelId', { channelId: ctx.storeId });
+            }
+            const entityWithAssets = await qb.getOne();
 
-            orderableAssets = entityWithAssets?.assets ?? [];
+            orderableAssets = (entityWithAssets?.assets ?? []).filter(oa => isReadableOwned(ctx, oa.asset));
         } else if (0 < orderableAssets.length) {
             // the Assets are already loaded, but we need to limit them by Channel
             if (orderableAssets.every(oa => oa.asset?.channels)) {
                 orderableAssets = orderableAssets.filter(oa => this.isOrderableAssetInChannel(ctx, oa));
             } else {
-                const assetsInChannel = await this.connection
+                const assetsQb = this.connection
                     .getRepository(ctx, Asset)
                     .createQueryBuilder('asset')
                     .leftJoinAndSelect('asset.channels', 'asset_channel')
-                    .where('asset.id IN (:...ids)', { ids: orderableAssets.map(a => a.assetId) })
-                    .andWhere('asset_channel.id = :channelId', { channelId: ctx.channelId })
-                    .getMany();
+                    .where('asset.id IN (:...ids)', { ids: orderableAssets.map(a => a.assetId) });
+                if (!ctx.isSellerContext) {
+                    assetsQb.andWhere('asset_channel.id = :channelId', { channelId: ctx.storeId });
+                }
+                const assetsInChannel = await assetsQb.getMany();
 
                 orderableAssets = orderableAssets.filter(
-                    oa => !!assetsInChannel.find(a => idsAreEqual(a.id, oa.assetId)),
+                    oa =>
+                        !!assetsInChannel.find(a => idsAreEqual(a.id, oa.assetId) && isReadableOwned(ctx, a)),
                 );
             }
         } else {
@@ -283,10 +318,16 @@ export class AssetService {
         }
         const { assetIds } = input;
         if (assetIds && assetIds.length) {
-            const assets = await this.connection.findByIdsInChannel(ctx, Asset, assetIds, ctx.channelId, {});
+            const assets = await this.connection.findByIdsInChannel(
+                ctx,
+                Asset,
+                assetIds,
+                getStoreIdOfRead(ctx),
+                {},
+            );
             const sortedAssets = assetIds
                 .map(id => assets.find(a => idsAreEqual(a.id, id)))
-                .filter(asset => asset?.usage === AssetUsage.LIBRARY)
+                .filter(asset => asset?.usage === AssetUsage.LIBRARY && isReadableOwned(ctx, asset))
                 .filter(notNullOrUndefined);
             const { removed, kept } = await this.removeExistingOrderableAssets(ctx, entity);
             if (sortedAssets.length > 0) {
@@ -393,13 +434,17 @@ export class AssetService {
      * Updates the name, focalPoint, tags & custom fields of an Asset.
      */
     async update(ctx: RequestContext, input: UpdateAssetInput): Promise<Translated<Asset>> {
-        // Ensure the entity belongs to the active channel before updating.
+        // Ensure the entity belongs to the active channel, and that the context may edit it.
         const asset = await this.connection.getEntityOrThrow(ctx, Asset, input.id, {
-            channelId: ctx.channelId,
+            channelId: getStoreIdOfRead(ctx),
         });
-        if (asset.usage !== AssetUsage.LIBRARY) {
+        if (asset.usage !== AssetUsage.LIBRARY || !isReadableOwned(ctx, asset)) {
             throw new EntityNotFoundError('Asset', input.id);
         }
+        await this.ownerAccessChecker.assertCanEdit(ctx, asset, [
+            Permission.UpdateCatalog,
+            Permission.UpdateAsset,
+        ]);
         if (input.focalPoint) {
             const to3dp = (x: number) => +x.toFixed(3);
             input.focalPoint.x = to3dp(input.focalPoint.x);
@@ -448,10 +493,10 @@ export class AssetService {
         deleteFromAllChannels: boolean = false,
     ): Promise<DeletionResponse> {
         const assets = (
-            await this.connection.findByIdsInChannel(ctx, Asset, ids, ctx.channelId, {
+            await this.connection.findByIdsInChannel(ctx, Asset, ids, getStoreIdOfRead(ctx), {
                 relations: ['channels'],
             })
-        ).filter(asset => asset.usage === AssetUsage.LIBRARY);
+        ).filter(asset => asset.usage === AssetUsage.LIBRARY && isReadableOwned(ctx, asset));
         let channelsOfAssets: ID[] = [];
         assets.forEach(a => a.channels.forEach(c => channelsOfAssets.push(c.id)));
         channelsOfAssets = unique(channelsOfAssets);
@@ -483,16 +528,27 @@ export class AssetService {
             throw new ForbiddenError();
         }
         if (!deleteFromAllChannels) {
+            // A Store-owned Asset is visible only in its Store, so deleting it there, or in a global
+            // context, deletes it. A global Asset is removed from the active Channel only, and is
+            // deleted when that was its only Channel.
+            const storeAssets = assets.filter(
+                asset => asset.ownerStoreId != null && canEditOwned(ctx, asset),
+            );
+            const sharedAssets = assets.filter(asset => !storeAssets.includes(asset));
             await Promise.all(
-                assets.map(async asset => {
-                    await this.channelService.removeFromChannels(ctx, Asset, asset.id, [ctx.channelId]);
-                    await this.eventBus.publish(new AssetChannelEvent(ctx, asset, ctx.channelId, 'removed'));
+                sharedAssets.map(async asset => {
+                    // While Channels exist, the Store's assignment is its Channel's assignment.
+                    const channelId = ctx.store?.id ?? ctx.channelId;
+                    if (channelId != null) {
+                        await this.channelService.removeFromChannels(ctx, Asset, asset.id, [channelId]);
+                    }
+                    await this.eventBus.publish(new AssetEvent(ctx, asset, 'updated', asset.id));
                 }),
             );
             const isOnlyChannel = channelsOfAssets.length === 1;
-            if (isOnlyChannel) {
-                // only channel, so also delete asset
-                await this.deleteUnconditional(ctx, assets);
+            const toDelete = isOnlyChannel ? assets : storeAssets;
+            if (toDelete.length) {
+                await this.deleteUnconditional(ctx, toDelete);
             }
             return {
                 result: DeletionResult.DELETED,
@@ -502,7 +558,6 @@ export class AssetService {
         await Promise.all(
             assets.map(async asset => {
                 await this.channelService.removeFromChannels(ctx, Asset, asset.id, channelsOfAssets);
-                await this.eventBus.publish(new AssetChannelEvent(ctx, asset, ctx.channelId, 'removed'));
             }),
         );
         return this.deleteUnconditional(ctx, assets);
@@ -512,30 +567,28 @@ export class AssetService {
         ctx: RequestContext,
         input: AssignAssetsToChannelInput,
     ): Promise<Array<Translated<Asset>>> {
-        const hasPermission = await this.roleService.userHasPermissionOnChannel(
+        const hasPermission = await this.roleService.userHasPermissionOn(
             ctx,
-            input.channelId,
+            { storeId: input.channelId },
             Permission.UpdateCatalog,
         );
         if (!hasPermission) {
             throw new ForbiddenError();
         }
         const assets = (
-            await this.connection.findByIdsInChannel(ctx, Asset, input.assetIds, ctx.channelId, {})
-        ).filter(asset => asset.usage === AssetUsage.LIBRARY);
+            await this.connection.findByIdsInChannel(ctx, Asset, input.assetIds, getStoreIdOfRead(ctx), {})
+        ).filter(asset => asset.usage === AssetUsage.LIBRARY && isReadableOwned(ctx, asset));
         await Promise.all(
             assets.map(async asset => {
                 await this.channelService.assignToChannels(ctx, Asset, asset.id, [input.channelId]);
-                return await this.eventBus.publish(
-                    new AssetChannelEvent(ctx, asset, input.channelId, 'assigned'),
-                );
+                return await this.eventBus.publish(new AssetEvent(ctx, asset, 'updated', asset.id));
             }),
         );
         const updatedAssets = await this.connection.findByIdsInChannel(
             ctx,
             Asset,
             assets.map(a => a.id),
-            ctx.channelId,
+            getStoreIdOfRead(ctx),
             {},
         );
         return updatedAssets.map(asset => this.translator.translate(asset, ctx));
@@ -571,7 +624,11 @@ export class AssetService {
                     ? maybeFilePathOrCtx
                     : maybeCtx instanceof RequestContext
                       ? maybeCtx
-                      : await this.requestContextService.create({ apiType: 'admin' });
+                      : await this.requestContextService.create({
+                            apiType: 'admin',
+                            // A context in the default Channel is global, so the Asset is global
+                            channelOrToken: await this.channelService.getDefaultChannel(),
+                        });
             const storedMedia = await this.storedMediaService.storeStream(ctx, stream, filename, mimetype);
             if (isGraphQlErrorResult(storedMedia)) {
                 return storedMedia;
@@ -624,7 +681,11 @@ export class AssetService {
     private async hasDeletePermissionForChannels(ctx: RequestContext, channelIds: ID[]): Promise<boolean> {
         const permissions = await Promise.all(
             channelIds.map(async channelId => {
-                return this.roleService.userHasPermissionOnChannel(ctx, channelId, Permission.DeleteCatalog);
+                return this.roleService.userHasPermissionOn(
+                    ctx,
+                    { storeId: channelId },
+                    Permission.DeleteCatalog,
+                );
             }),
         );
         return !permissions.includes(false);
@@ -646,6 +707,7 @@ export class AssetService {
             customFields,
         });
         if (usage === AssetUsage.LIBRARY) {
+            Object.assign(asset, getDefaultCreateOwner(ctx));
             await this.channelService.assignToCurrentChannel(asset, ctx);
         }
         const savedAsset = await this.connection.getRepository(ctx, Asset).save(asset);
@@ -762,7 +824,12 @@ export class AssetService {
      * Requires `orderableAsset.asset.channels` to be loaded.
      */
     private isOrderableAssetInChannel(ctx: RequestContext, orderableAsset: OrderableAsset): boolean {
-        return orderableAsset.asset.channels.some(channel => idsAreEqual(channel.id, ctx.channelId));
+        // A Seller context reads its own Assets, which are in no Channel
+        return (
+            (ctx.isSellerContext ||
+                orderableAsset.asset.channels.some(channel => idsAreEqual(channel.id, ctx.storeId))) &&
+            isReadableOwned(ctx, orderableAsset.asset)
+        );
     }
 
     /**
@@ -785,9 +852,9 @@ export class AssetService {
             ctx,
             Asset,
             featuredAsset.id,
-            ctx.channelId,
+            getStoreIdOfRead(ctx),
         );
-        return !featuredAssetInChannel;
+        return !featuredAssetInChannel || !isReadableOwned(ctx, featuredAssetInChannel);
     }
 
     private getOrderableAssetType(ctx: RequestContext, entity: EntityWithAssets): Type<OrderableAsset> {

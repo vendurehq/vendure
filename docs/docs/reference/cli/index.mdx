@@ -40,11 +40,13 @@ A plugin package declares its own commands with `defineCommand` in the same way,
 | [`vendure explain`](/reference/cli/explain#explain) | readonly | Collect the error of one request to the local dev server, with its stack and the log lines of that request |
 | [`vendure guide`](/reference/cli/guide#guide) | readonly | Show how an agent works with this CLI, the Developer MCP and the Store MCP |
 | [`vendure mcp install`](/reference/cli/mcp#mcp-install) | mutating | Add the Developer MCP server to an MCP client's project config |
+| [`vendure migrate channels`](/reference/cli/migrate#migrate-channels) | readonly | Preview the data migration of v3 Channels to Stores, Markets and SalesChannels, without changing anything. The CustomerPools are those without the poolForChannel option of migrateChannelsFromV3(). |
 | [`vendure migrate generate`](/reference/cli/migrate#migrate-generate) | mutating | Generate a database migration from the changes to your entities |
 | [`vendure migrate revert`](/reference/cli/migrate#migrate-revert) | destructive | Revert the last applied database migration |
 | [`vendure migrate run`](/reference/cli/migrate#migrate-run) | mutating | Run the pending database migrations |
 | [`vendure seed`](/reference/cli/seed#seed) | mutating | Seed an empty database with a base-data preset, or list the presets |
 | [`vendure store check`](/reference/cli/store#store-check) | readonly | Check whether each channel of the running dev server can take an order |
+| [`vendure store merge`](/reference/cli/store#store-merge) | destructive | Merge Stores into the Markets or SalesChannels of one Store. Shows what the merge does, without changing anything, unless --apply is given. With --apply it asks for consent to the preview, then merges in one transaction. |
 
 ## Options of every command
 

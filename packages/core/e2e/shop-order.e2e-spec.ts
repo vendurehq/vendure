@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { ErrorCode } from '@vendure/common/lib/generated-shop-types';
-import { GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
     Asset,
@@ -9,7 +9,13 @@ import {
     manualFulfillmentHandler,
     mergeConfig,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createSalesChannel,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+    ErrorResultGuard,
+} from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -26,8 +32,8 @@ import {
     countryCodeShippingEligibilityChecker,
     hydratingShippingEligibilityChecker,
 } from './fixtures/test-shipping-eligibility-checkers';
-import { ResultOf, VariablesOf } from './graphql/graphql-admin';
-import { FragmentOf } from './graphql/graphql-shop';
+import { graphql as adminGraphql, ResultOf, VariablesOf } from './graphql/graphql-admin';
+import { FragmentOf, graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     attemptLoginDocument,
     cancelOrderDocument,
@@ -40,6 +46,7 @@ import {
     getCustomerListDocument,
     getProductWithVariantsDocument,
     getShippingMethodListDocument,
+    updateChannelDocument,
     updateCountryDocument,
     updateProductDocument,
     updateProductVariantsDocument,
@@ -78,12 +85,29 @@ import {
     unsetShippingAddressDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { inCurrencyMarket } from './utils/currency-market';
 
 type CreateAddressInput = VariablesOf<typeof setShippingAddressDocument>['input'];
 type CreateShippingMethodInput = VariablesOf<typeof createShippingMethodDocument>['input'];
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
 const customFieldsInput = (input: Record<string, unknown>) => input as never;
+
+const getVariantPurchasableDocument = shopGraphql(`
+    query GetVariantPurchasable($id: ID!) {
+        product(id: $id) {
+            variants {
+                id
+                price
+                priceWithTax
+                purchasable {
+                    isPurchasable
+                    reason
+                }
+            }
+        }
+    }
+`);
 
 describe('Shop orders', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -254,17 +278,19 @@ describe('Shop orders', () => {
             orderCode = addItemToOrder.code;
         });
 
-        it(
-            'addItemToOrder errors with an invalid productVariantId',
-            assertThrowsWithMessage(
-                () =>
-                    shopClient.query(addItemToOrderDocument, {
-                        productVariantId: 'T_999',
-                        quantity: 1,
-                    }),
-                'No ProductVariant with the id "999" could be found',
-            ),
-        );
+        // To a shopper, a variant that does not exist is unavailable, as a hidden one is
+        it('addItemToOrder returns UNAVAILABLE for an invalid productVariantId', async () => {
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_999',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual({
+                errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                message: 'The ProductVariant cannot be bought: it is not available',
+                productVariantId: 'T_999',
+                reason: 'UNAVAILABLE',
+            });
+        });
 
         it('addItemToOrder errors with a negative quantity', async () => {
             const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
@@ -2049,73 +2075,129 @@ describe('Shop orders', () => {
             await shopClient.asAnonymousUser();
         });
 
-        it(
-            'addItemToOrder errors when product is disabled',
-            assertThrowsWithMessage(async () => {
-                await adminClient.query(updateProductDocument, {
-                    input: {
-                        id: bonsaiProductId,
+        // A variant with no price is never added at 0, and never gives a server error
+        it('addItemToOrder returns UNAVAILABLE for a variant with no price, and its price is null', async () => {
+            // Variant T_1 has a USD price only
+            await adminClient.query(updateChannelDocument, {
+                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+            });
+            try {
+                const { addItemToOrder } = await shopClient.query(
+                    addItemToOrderDocument,
+                    { productVariantId: 'T_1', quantity: 1 },
+                    inCurrencyMarket(CurrencyCode.GBP),
+                );
+                expect(addItemToOrder).toEqual({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    message: 'The ProductVariant cannot be bought: it is not available',
+                    productVariantId: 'T_1',
+                    reason: 'UNAVAILABLE',
+                });
+
+                const { product } = await shopClient.query(
+                    getVariantPurchasableDocument,
+                    { id: 'T_1' },
+                    inCurrencyMarket(CurrencyCode.GBP),
+                );
+                expect(product?.variants.find(v => v.id === 'T_1')).toEqual({
+                    id: 'T_1',
+                    price: null,
+                    priceWithTax: null,
+                    purchasable: { isPurchasable: false, reason: 'UNAVAILABLE' },
+                });
+            } finally {
+                // GBP stays: its Market has Orders now, so the Channel can't drop it
+                await shopClient.asAnonymousUser();
+            }
+        });
+
+        it('a priced variant is purchasable', async () => {
+            const { product } = await shopClient.query(getVariantPurchasableDocument, { id: 'T_1' });
+            expect(product?.variants.find(v => v.id === 'T_1')?.purchasable).toEqual({
+                isPurchasable: true,
+                reason: null,
+            });
+        });
+
+        it('addItemToOrder returns UNAVAILABLE when product is disabled', async () => {
+            await adminClient.query(updateProductDocument, {
+                input: {
+                    id: bonsaiProductId,
+                    enabled: false,
+                },
+            });
+
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: bonsaiVariantId,
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
+        });
+
+        it('addItemToOrder returns UNAVAILABLE when product variant is disabled', async () => {
+            await adminClient.query(updateProductDocument, {
+                input: {
+                    id: bonsaiProductId,
+                    enabled: true,
+                },
+            });
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [
+                    {
+                        id: bonsaiVariantId,
                         enabled: false,
                     },
-                });
+                ],
+            });
 
-                await shopClient.query(addItemToOrderDocument, {
-                    productVariantId: bonsaiVariantId,
-                    quantity: 1,
-                });
-            }, 'No ProductVariant with the id "34" could be found'),
-        );
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: bonsaiVariantId,
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
+        });
+        it('addItemToOrder returns UNAVAILABLE when product is deleted', async () => {
+            await adminClient.query(deleteProductDocument, {
+                id: bonsaiProductId,
+            });
 
-        it(
-            'addItemToOrder errors when product variant is disabled',
-            assertThrowsWithMessage(async () => {
-                await adminClient.query(updateProductDocument, {
-                    input: {
-                        id: bonsaiProductId,
-                        enabled: true,
-                    },
-                });
-                await adminClient.query(updateProductVariantsDocument, {
-                    input: [
-                        {
-                            id: bonsaiVariantId,
-                            enabled: false,
-                        },
-                    ],
-                });
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: bonsaiVariantId,
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
+        });
+        it('addItemToOrder returns UNAVAILABLE when product variant is deleted', async () => {
+            await adminClient.query(deleteProductVariantDocument, {
+                id: bonsaiVariantId,
+            });
 
-                await shopClient.query(addItemToOrderDocument, {
-                    productVariantId: bonsaiVariantId,
-                    quantity: 1,
-                });
-            }, 'No ProductVariant with the id "34" could be found'),
-        );
-        it(
-            'addItemToOrder errors when product is deleted',
-            assertThrowsWithMessage(async () => {
-                await adminClient.query(deleteProductDocument, {
-                    id: bonsaiProductId,
-                });
-
-                await shopClient.query(addItemToOrderDocument, {
-                    productVariantId: bonsaiVariantId,
-                    quantity: 1,
-                });
-            }, 'No ProductVariant with the id "34" could be found'),
-        );
-        it(
-            'addItemToOrder errors when product variant is deleted',
-            assertThrowsWithMessage(async () => {
-                await adminClient.query(deleteProductVariantDocument, {
-                    id: bonsaiVariantId,
-                });
-
-                await shopClient.query(addItemToOrderDocument, {
-                    productVariantId: bonsaiVariantId,
-                    quantity: 1,
-                });
-            }, 'No ProductVariant with the id "34" could be found'),
-        );
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: bonsaiVariantId,
+                quantity: 1,
+            });
+            expect(addItemToOrder).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
+        });
 
         let orderWithDeletedProductVariantId: string;
         it('errors when transitioning to ArrangingPayment with deleted variant', async () => {
@@ -2396,6 +2478,186 @@ describe('Shop orders', () => {
 
             expect(result2.activeOrder?.lines.map(l => l.linePriceWithTax).sort()).toEqual([503640]);
             expect(result2.activeOrder?.subTotalWithTax).toBe(503640);
+        });
+    });
+
+    // The active Order belongs to the Store and follows the customer across its SalesChannels. Its
+    // lines are checked when it moves, and a line that fails stays in it and blocks the checkout.
+    describe('active Order across the SalesChannels of the Store', () => {
+        const activeOrderLineReasonsDocument = shopGraphql(`
+            query ActiveOrderLineReasons {
+                activeOrder {
+                    id
+                    state
+                    lines {
+                        id
+                        productVariant {
+                            id
+                        }
+                        notPurchasableReason
+                    }
+                }
+            }
+        `);
+        const checkoutDocument = shopGraphql(`
+            mutation CheckoutWithLineCheck($state: String!) {
+                transitionOrderToState(state: $state) {
+                    ... on Order {
+                        id
+                        state
+                    }
+                    ... on OrderLinesNotPurchasableError {
+                        errorCode
+                        message
+                        lines {
+                            orderLineId
+                            productVariantId
+                            reason
+                        }
+                    }
+                    ... on OrderStateTransitionError {
+                        errorCode
+                        transitionError
+                    }
+                }
+            }
+        `);
+        const orderSalesChannelDocument = adminGraphql(`
+            query OrderSalesChannel($id: ID!) {
+                order(id: $id) {
+                    id
+                    salesChannelId
+                    history(options: { filter: { type: { eq: "ORDER_SALES_CHANNEL_UPDATED" } } }) {
+                        items {
+                            data
+                        }
+                    }
+                }
+            }
+        `);
+        const addToAssortmentDocument = adminGraphql(`
+            mutation AddToKioskAssortment($input: SalesChannelAssortmentInput!) {
+                addToSalesChannelAssortment(input: $input) {
+                    id
+                }
+            }
+        `);
+        const removeFromAssortmentDocument = adminGraphql(`
+            mutation RemoveFromKioskAssortment($input: SalesChannelAssortmentInput!) {
+                removeFromSalesChannelAssortment(input: $input) {
+                    id
+                }
+            }
+        `);
+        let kiosk: { id: string; token: string };
+        let orderId: string;
+        let unofferedLineId: string;
+        let defaultSalesChannelId: string;
+
+        async function lineReasons() {
+            const { activeOrder } = await shopClient.query(activeOrderLineReasonsDocument);
+            return {
+                id: activeOrder?.id,
+                reasons: Object.fromEntries(
+                    (activeOrder?.lines ?? []).map(l => [l.productVariant.id, l.notPurchasableReason]),
+                ),
+            };
+        }
+
+        beforeAll(async () => {
+            // The kiosk offers only T_1
+            kiosk = await createSalesChannel(adminClient, { code: 'kiosk', assortment: 'ONLY' });
+            await adminClient.query(addToAssortmentDocument, {
+                input: { salesChannelId: kiosk.id, productVariantIds: ['T_1'] },
+            });
+            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await shopClient.asAnonymousUser();
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_2',
+                quantity: 1,
+            });
+            orderResultGuard.assertSuccess(addItemToOrder);
+            orderId = addItemToOrder.id;
+            unofferedLineId = addItemToOrder.lines.find(l => l.productVariant.id === 'T_2')!.id;
+            const { order } = await adminClient.query(orderSalesChannelDocument, { id: orderId });
+            defaultSalesChannelId = order!.salesChannelId!;
+            await shopClient.query(setCustomerDocument, {
+                input: { emailAddress: 'kiosk-shopper@test.com', firstName: 'Kiosk', lastName: 'Shopper' },
+            });
+            await shopClient.query(setShippingAddressDocument, {
+                input: { streetLine1: '1 Kiosk Street', countryCode: 'US' },
+            });
+            const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
+            await shopClient.query(setShippingMethodDocument, { id: [eligibleShippingMethods[0].id] });
+        });
+
+        afterAll(() => {
+            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        it('follows the customer to another SalesChannel, and gives the reason of a line it does not offer', async () => {
+            shopClient.setChannelToken(kiosk.token);
+            expect(await lineReasons()).toEqual({ id: orderId, reasons: { T_1: null, T_2: 'UNAVAILABLE' } });
+            // A second read through the same SalesChannel writes nothing
+            await lineReasons();
+            const { order } = await adminClient.query(orderSalesChannelDocument, { id: orderId });
+            expect(order?.salesChannelId).toBe(kiosk.id);
+            // History data holds the ids as they are stored, without the e2e "T_" prefix
+            const rawId = (id: string) => id.replace('T_', '');
+            expect(
+                order?.history.items.map(i => [
+                    String(i.data.previousSalesChannelId),
+                    String(i.data.newSalesChannelId),
+                ]),
+            ).toEqual([[rawId(defaultSalesChannelId), rawId(kiosk.id)]]);
+        });
+
+        it('blocks the checkout with OrderLinesNotPurchasableError, and keeps the line', async () => {
+            const { transitionOrderToState } = await shopClient.query(checkoutDocument, {
+                state: 'ArrangingPayment',
+            });
+            expect(transitionOrderToState).toEqual({
+                errorCode: ErrorCode.ORDER_LINES_NOT_PURCHASABLE_ERROR,
+                // The same message for a checkout and a change of Market
+                message: 'Some lines of the Order cannot be bought',
+                lines: [{ orderLineId: unofferedLineId, productVariantId: 'T_2', reason: 'UNAVAILABLE' }],
+            });
+            const { activeOrder } = await shopClient.query(activeOrderLineReasonsDocument);
+            expect(activeOrder?.state).toBe('AddingItems');
+            expect(activeOrder?.lines).toHaveLength(2);
+        });
+
+        it('clears the reason when the Order moves back to a SalesChannel that offers the line', async () => {
+            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            expect(await lineReasons()).toEqual({ id: orderId, reasons: { T_1: null, T_2: null } });
+            const { order } = await adminClient.query(orderSalesChannelDocument, { id: orderId });
+            expect(order?.salesChannelId).toBe(defaultSalesChannelId);
+            shopClient.setChannelToken(kiosk.token);
+            expect((await lineReasons()).reasons.T_2).toBe('UNAVAILABLE');
+        });
+
+        it('checks a line with a reason again when it is adjusted', async () => {
+            // The kiosk now offers T_2 too, which shows on the line once it is checked again
+            await adminClient.query(addToAssortmentDocument, {
+                input: { salesChannelId: kiosk.id, productVariantIds: ['T_2'] },
+            });
+            expect((await lineReasons()).reasons.T_2).toBe('UNAVAILABLE');
+            await shopClient.query(adjustItemQuantityDocument, { orderLineId: unofferedLineId, quantity: 2 });
+            expect((await lineReasons()).reasons.T_2).toBe(null);
+            await adminClient.query(removeFromAssortmentDocument, {
+                input: { salesChannelId: kiosk.id, productVariantIds: ['T_2'] },
+            });
+            await shopClient.query(adjustItemQuantityDocument, { orderLineId: unofferedLineId, quantity: 1 });
+            expect((await lineReasons()).reasons.T_2).toBe('UNAVAILABLE');
+        });
+
+        it('allows the checkout once the line is removed', async () => {
+            await shopClient.query(removeItemFromOrderDocument, { orderLineId: unofferedLineId });
+            const { transitionOrderToState } = await shopClient.query(checkoutDocument, {
+                state: 'ArrangingPayment',
+            });
+            expect(transitionOrderToState).toEqual({ id: orderId, state: 'ArrangingPayment' });
         });
     });
 });

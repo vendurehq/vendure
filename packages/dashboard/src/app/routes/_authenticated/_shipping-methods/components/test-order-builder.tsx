@@ -8,7 +8,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { LS_KEY_SHIPPING_TEST_ORDER } from '@/vdb/constants.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import {
@@ -37,7 +37,7 @@ interface TestOrderBuilderProps {
 export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuilderProps>) {
     const { t } = useLingui();
     const { formatCurrency } = useLocalFormat();
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const [lines, setLines] = useState<TestOrderLine[]>(() => {
         try {
             const stored = localStorage.getItem(LS_KEY_SHIPPING_TEST_ORDER);
@@ -48,7 +48,7 @@ export function TestOrderBuilder({ onOrderLinesChange }: Readonly<TestOrderBuild
     });
     const [columnVisibility, setColumnVisibility] = useState<VisibilityState>({});
 
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
     const subTotal = lines.reduce((sum, l) => sum + l.unitPriceWithTax * l.quantity, 0);
 
     useEffect(() => {

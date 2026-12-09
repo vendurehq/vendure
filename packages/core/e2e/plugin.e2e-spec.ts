@@ -170,17 +170,17 @@ describe('Plugins', () => {
     });
 
     describe('REST plugins', () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/test`;
+        const restControllerUrl = () => `http://localhost:${activeConfig.apiOptions.port}/test`;
 
         it('public route', async () => {
-            const response = await shopClient.fetch(restControllerUrl + '/public');
+            const response = await shopClient.fetch(restControllerUrl() + '/public');
             const body = await response.text();
 
             expect(body).toBe('success');
         });
 
         it('permission-restricted route forbidden', async () => {
-            const response = await shopClient.fetch(restControllerUrl + '/restricted');
+            const response = await shopClient.fetch(restControllerUrl() + '/restricted');
             expect(response.status).toBe(403);
             const result = (await response.json()) as { message: string };
             expect(result.message).toContain('FORBIDDEN');
@@ -188,14 +188,14 @@ describe('Plugins', () => {
 
         it('permission-restricted route forbidden allowed', async () => {
             await shopClient.asUserWithCredentials('hayden.zieme12@hotmail.com', 'test');
-            const response = await shopClient.fetch(restControllerUrl + '/restricted');
+            const response = await shopClient.fetch(restControllerUrl() + '/restricted');
             expect(response.status).toBe(200);
             const result = await response.text();
             expect(result).toBe('success');
         });
 
         it('handling I18nErrors', async () => {
-            const response = await shopClient.fetch(restControllerUrl + '/bad');
+            const response = await shopClient.fetch(restControllerUrl() + '/bad');
             expect(response.status).toBe(500);
             const result = (await response.json()) as { message: string };
             expect(result.message).toContain('uh oh!');

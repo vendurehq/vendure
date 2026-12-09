@@ -47,7 +47,8 @@ export class SetShippingMethodTool implements McpToolHandler<SetShippingMethodIn
 
     async execute(ctx: RequestContext, input: SetShippingMethodInput) {
         const order = await this.activeOrder.findOrThrow(ctx);
-        return this.serializer.orderOrError(
+        return await this.serializer.orderOrError(
+            ctx,
             await this.orderService.setShippingMethod(ctx, order.id, [
                 { shippingMethodId: input.methodId, shippingOptionCode: input.optionCode },
             ]),
