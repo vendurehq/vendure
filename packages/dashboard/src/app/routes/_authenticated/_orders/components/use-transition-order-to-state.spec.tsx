@@ -172,3 +172,58 @@ describe('ManuallySelectNextState', () => {
         expect(selectTrigger()?.textContent).toContain('Select a state');
     });
 });
+
+// OSS-1815 — a request that fails, rather than answering with an OrderStateTransitionError,
+// must still be reported to the user instead of rejecting unhandled.
+describe('a failed transition request', () => {
+    let hook!: ReturnType<typeof useTransitionOrderToState>;
+    const unhandled: unknown[] = [];
+    const onUnhandled = (reason: unknown) => unhandled.push(reason);
+
+    function HookProbe() {
+        hook = useTransitionOrderToState('1');
+        return null;
+    }
+
+    beforeEach(() => {
+        unhandled.length = 0;
+        process.on('unhandledRejection', onUnhandled);
+    });
+
+    afterEach(() => {
+        process.off('unhandledRejection', onUnhandled);
+    });
+
+    it('returns the request error from transitionToState', async () => {
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={i18n}>
+                    <QueryClientProvider client={queryClient}>
+                        <HookProbe />
+                    </QueryClientProvider>
+                </I18nProvider>,
+            );
+        });
+        mocks.transition.mockRejectedValueOnce(new TypeError('Failed to fetch'));
+
+        let result: string | undefined;
+        await act(async () => {
+            result = await hook.transitionToState('PaymentSettled');
+        });
+
+        expect(result).toContain('Failed to fetch');
+    });
+
+    it('shows the request error in the dialog without an unhandled rejection', async () => {
+        await renderPage();
+        await click('[data-testid="open"]');
+        await pickState('PaymentSettled');
+        mocks.transition.mockRejectedValueOnce(new Error('Connection lost'));
+
+        await click('button', 'Transition to selected state');
+        await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+
+        expect(dialog()?.textContent).toContain('Connection lost');
+        expect(unhandled).toEqual([]);
+    });
+});
