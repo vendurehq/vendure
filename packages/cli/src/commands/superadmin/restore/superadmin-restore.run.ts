@@ -45,7 +45,7 @@ export async function run(
                 .restoreSuperAdminAccess(requestContext, { identifier: input.identifier, password });
             switch (result.result) {
                 case 'invalid-password':
-                    return fail(passwordInvalid, { message: result.message });
+                    return fail(passwordInvalid, { message: result.message, generated });
                 case 'restored':
                     return {
                         identifier: result.administrator.emailAddress,

@@ -14,10 +14,14 @@ export const coreUnsupported = defineError<{ version: string }>({
         `The project's @vendure/core (${version}) cannot restore SuperAdmin access. It needs Vendure 4 or later.`,
 });
 
-export const passwordInvalid = defineError<{ message: string }>({
+export const passwordInvalid = defineError<{ message: string; generated: boolean }>({
     code: 'superadmin.password-invalid',
     exit: 1,
-    message: ({ message }) => `The password was rejected by the password validation strategy: ${message}`,
+    message: ({ message, generated }) =>
+        generated
+            ? `The generated password was rejected by the password validation strategy: ${message}. ` +
+              'Run the command again with a password that meets its rules.'
+            : `The password was rejected by the password validation strategy: ${message}`,
 });
 
 export const restoreFailed = defineError<{ message: string }>({
