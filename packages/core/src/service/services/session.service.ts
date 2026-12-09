@@ -188,26 +188,18 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
     }
 
     private deferActiveOrderCacheInvalidation(ctx: RequestContext, session: CachedSession): boolean {
-        // Publishing here would expose uncommitted state which might be rolled back. On
-        // either outcome, invalidate so the next request reloads the committed session.
-        return this.deferSessionCacheInvalidation(ctx, session.token);
-    }
-
-    /**
-     * Evicts the cached session when the transaction of the context ends, whether it commits or
-     * rolls back. Returns `false` if the context has no active transaction.
-     */
-    private deferSessionCacheInvalidation(ctx: RequestContext, token: string): boolean {
         const queryRunner: QueryRunner | undefined = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner;
         if (!queryRunner?.isTransactionActive) {
             return false;
         }
+        // Publishing here would expose uncommitted state which might be rolled back. On
+        // either outcome, invalidate so the next request reloads the committed session.
         let tokens = this.pendingSessionCacheInvalidations.get(queryRunner);
         if (!tokens) {
             tokens = new Set();
             this.pendingSessionCacheInvalidations.set(queryRunner, tokens);
         }
-        tokens.add(token);
+        tokens.add(session.token);
         return true;
     }
 
@@ -575,10 +567,6 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         await this.connection.getRepository(ctx, AuthenticatedSession).remove(userSessions);
         for (const session of userSessions) {
             await this.withTimeout(this.sessionCacheStrategy.delete(session.token));
-            // A request arriving before the commit still finds the row and caches the session
-            // again, which would keep a disabled or deleted User logged in for the sessionCacheTTL.
-            // So the entry is evicted once more when the transaction ends.
-            this.deferSessionCacheInvalidation(ctx, session.token);
         }
     }
 
