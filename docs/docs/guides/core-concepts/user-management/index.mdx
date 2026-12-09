@@ -39,7 +39,8 @@ Since v3.9.0, you can create an Administrator without a password. Leave `passwor
    which carries the invite token.
 2. The [EmailPlugin](/core-concepts/email/) sends the "admin-invite" email, which links to
    the `adminInviteUrl` global template variable with the token appended, e.g.
-   `https://my-server.com/dashboard/accept-invite?token=...`.
+   `https://my-server.com/dashboard/accept-invite?token=...`. The Angular Admin UI has the same page at
+   `/admin/login/accept-invite`.
 3. The Administrator opens the link, chooses a password, and the `acceptAdministratorInvite` mutation
    signs them in. The token works once.
 
@@ -54,8 +55,8 @@ so invites need the EmailPlugin, or your own handler of that event which deliver
 The `NativeAuthenticationStrategy` sends invites. A custom `AuthenticationStrategy` can support them by
 implementing the experimental `inviteAdministrator()` method. If none of the configured admin authentication
 strategies can invite, `createAdministrator` requires a password. The `adminAuthenticationStrategies` field of
-`serverConfig` lists the strategies and whether each can invite, and the Dashboard uses it to choose which
-sign-in options to offer.
+`serverConfig` lists the strategies and whether each can invite, and the Dashboard and the Angular Admin UI
+use it to choose which sign-in options to offer.
 
 ## Customers
 
