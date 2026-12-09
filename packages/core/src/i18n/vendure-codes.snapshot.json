@@ -22,6 +22,8 @@
         "core.cannot-delete-role",
         "core.cannot-delete-sole-superadmin",
         "core.cannot-delete-store-with-records",
+        "core.cannot-disable-own-administrator",
+        "core.cannot-disable-sole-superadmin",
         "core.cannot-locate-customer-for-user",
         "core.cannot-modify-role",
         "core.cannot-move-collection-into-self",
