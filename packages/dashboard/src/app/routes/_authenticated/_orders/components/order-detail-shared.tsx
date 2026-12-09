@@ -251,16 +251,16 @@ export function OrderDetailShared({
                         />
                     </ActionBarItem>
                 )}
-                {showRefundOption && (
-                    <RefundOrderDialog
-                        ref={refundDialogRef}
-                        order={entity}
-                        onSuccess={() => {
-                            void refreshPage();
-                        }}
-                    />
-                )}
             </PageActionBar>
+            {showRefundOption && (
+                <RefundOrderDialog
+                    ref={refundDialogRef}
+                    order={entity}
+                    onSuccess={() => {
+                        void refreshPage();
+                    }}
+                />
+            )}
             {showCancelOption && (
                 <CancelOrderDialog
                     orderId={entity.id}

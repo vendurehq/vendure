@@ -257,6 +257,12 @@ msgstr "Automatische Aktualisierung: {0}"
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "Titel"
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "Gesundheitsprüfungen"
@@ -1235,6 +1241,10 @@ msgstr "Nach {display} sortieren"
 msgid "No products found"
 msgstr "Keine Produkte gefunden"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund processed, but the order items were not cancelled"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
 msgstr "Zeile davor hinzufügen"
@@ -1257,8 +1267,8 @@ msgid "Failed to create facet"
 msgstr "Fehler beim Erstellen der Facette"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "Failed to cancel order items"
-msgstr "Fehler beim Stornieren der Bestellpositionen"
+#~ msgid "Failed to cancel order items"
+#~ msgstr "Fehler beim Stornieren der Bestellpositionen"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -2454,6 +2464,10 @@ msgstr "Sprache auswählen"
 #: src/lib/components/layout/nav-user.tsx
 msgid "Log out"
 msgstr "Abmelden"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The payment provider did not complete the refund. The order items were not cancelled."
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4330,6 +4344,10 @@ msgstr "Überschrift 1"
 msgid "Select Available Languages"
 msgstr "Verfügbare Sprachen auswählen"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
+msgstr ""
+
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} item(s)"
@@ -4394,12 +4412,14 @@ msgstr "Metriken-Widget"
 msgid "Search currencies..."
 msgstr "Währungen suchen..."
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund pending"
+msgstr ""
+
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 msgid "Remove from channel"
 msgstr "Aus Kanal entfernen"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Titel"
@@ -4580,6 +4600,10 @@ msgstr "In dieser Erfüllung enthaltene Artikel."
 #: src/app/routes/_authenticated/index.tsx
 #~ msgid "No widgets available"
 #~ msgstr "Keine Widgets verfügbar"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The refund has not been confirmed yet. Check that it settles."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -5532,6 +5556,10 @@ msgstr "Bestellung erfüllt"
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Loading selected items..."
 msgstr "Ausgewählte Einträge werden geladen..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept; cancel the items separately."
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -6488,6 +6516,7 @@ msgstr "Neue Facetten-Werte hinzufügen:"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to process refund"
 msgstr "Fehler bei der Verarbeitung der Erstattung"
 
@@ -7092,6 +7121,10 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Speichere..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund failed for the first payment"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx

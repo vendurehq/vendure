@@ -53,6 +53,7 @@ const VENDURE_PACKAGES = [
     'packages/create',
     'packages/dashboard',
     'packages/ui-devkit',
+    'packages/v4-upgrade-plugin',
     'packages/admin-ui',
 ];
 

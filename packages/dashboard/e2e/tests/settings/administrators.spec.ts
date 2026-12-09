@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 
 // Administrators have a password field and a multi-select role picker
 // that don't fit the standard CRUD factory, so we use custom tests.
@@ -107,7 +108,7 @@ test.describe('Administrators', () => {
         // Select the test admin row (not the first row which is the superadmin)
         const testAdminRow = lp.getRows().filter({ hasText: 'Updated Admin' });
         await testAdminRow.getByRole('checkbox').click();
-        await page.getByRole('button', { name: /Actions/i }).click();
+        await openBulkActionsMenu(page);
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
         await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
         await lp.expectSuccessToast();

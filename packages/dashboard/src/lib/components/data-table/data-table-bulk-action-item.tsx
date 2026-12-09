@@ -104,7 +104,7 @@ export function DataTableBulkActionItem({
     if (confirmationText) {
         return (
             <AlertDialog open={isOpen} onOpenChange={setIsOpen}>
-                <AlertDialogTrigger nativeButton={false} render={<DropdownMenuItem closeOnClick={false} onClick={handleClick} disabled={!userHasPermission || disabled} />}>
+                <AlertDialogTrigger role="menuitem" nativeButton={false} render={<DropdownMenuItem closeOnClick={false} onClick={handleClick} disabled={!userHasPermission || disabled} />}>
                         {Icon && <Icon className={cn('mr-1 h-4 w-4', className)} />}
                         <span className={cn('text-sm', className)}>
                             <Trans>{label}</Trans>

@@ -1033,6 +1033,17 @@ const manifestInput: DocsPackageManifestInput = {
                                 },
                             ),
                         },
+                        {
+                            title: 'V4UpgradePlugin',
+                            slug: 'v4-upgrade-plugin',
+                            file: file('docs/reference/core-plugins/v4-upgrade-plugin/index.mdx'),
+                            children: createNestedNavigationFromFolder(
+                                folder('docs/reference/core-plugins/v4-upgrade-plugin'),
+                                {
+                                    filter: (info: FileInfo) => info.filename !== 'index.mdx',
+                                },
+                            ),
+                        },
                     ],
                 },
                 {

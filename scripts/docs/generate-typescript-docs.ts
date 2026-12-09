@@ -43,6 +43,10 @@ const sections: DocsSectionConfig[] = [
         outputPath: '',
     },
     {
+        sourceDirs: ['packages/v4-upgrade-plugin/src/'],
+        outputPath: '',
+    },
+    {
         sourceDirs: ['packages/dashboard/plugin/'],
         outputPath: '',
     },

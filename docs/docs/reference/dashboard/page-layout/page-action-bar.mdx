@@ -4,7 +4,7 @@ generated: true
 ---
 ## PageActionBar
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="408" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="411" packageName="@vendure/dashboard" since="3.3.0" />
 
 A component for displaying the main actions for a page. This should be used inside the [Page](/reference/dashboard/page-layout/page#page) component.
 
@@ -12,8 +12,9 @@ You can add action bar items by including [ActionBarItem](/reference/dashboard/p
 For backwards compatibility, [PageActionBarLeft](/reference/dashboard/page-layout/page-action-bar#pageactionbarleft) and [PageActionBarRight](/reference/dashboard/page-layout/page-action-bar#pageactionbarright) are also supported.
 
 **Mobile behavior:** On mobile viewports, only the last inline [ActionBarItem](/reference/dashboard/page-layout/page-action-bar#actionbaritem) is
-shown (the primary action). Extension items and plain children are hidden to prevent
-overflow. The dropdown menu and entity info remain visible on all viewports.
+shown (the primary action), alongside all extension buttons. Actions wrap when space
+is limited. Plain children are hidden. The dropdown menu and entity info remain visible
+on all viewports.
 
 *Example*
 
@@ -90,8 +91,8 @@ extensions to position their items relative to it using `position.itemId`.
 
 **Mobile behavior:** On mobile viewports, only the **last** inline `ActionBarItem` is
 visible (treated as the primary action, e.g. Save/Update/Create). All other inline items
-and extension items are hidden. Place your primary action as the last `ActionBarItem`
-child of [PageActionBar](/reference/dashboard/page-layout/page-action-bar#pageactionbar).
+are hidden, while extension buttons remain visible alongside the primary action.
+Place your primary action as the last `ActionBarItem` child of [PageActionBar](/reference/dashboard/page-layout/page-action-bar#pageactionbar).
 
 In developer mode, hovering over the item will show a popover with the `pageId` and `itemId`,
 making it easy to discover the correct IDs for extension positioning.
@@ -117,7 +118,7 @@ Parameters
 
 ## PageActionBarLeft
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="563" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="571" packageName="@vendure/dashboard" since="3.3.0" />
 
 The PageActionBarLeft component is not used and will be removed in a future version.
 
@@ -132,7 +133,7 @@ Parameters
 
 ## PageActionBarRight
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="803" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="811" packageName="@vendure/dashboard" since="3.3.0" />
 
 The PageActionBarRight component is used to display the right content of the action bar.
 

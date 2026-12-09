@@ -15,6 +15,7 @@ import {
     Logger,
     manualFulfillmentHandler,
     mergeConfig,
+    OrderService,
     PaymentMethodEvent,
     Product,
     productIdCollectionFilter,
@@ -95,14 +96,17 @@ customFieldConfig.Product?.push(
     { name: 'cfShippingMethod', type: 'relation', entity: ShippingMethod, list: false },
     { name: 'cfInternalAsset', type: 'relation', entity: Asset, list: false, internal: true },
 );
-customFieldConfig.ProductVariant?.push({
-    name: 'cfRelatedProducts',
-    type: 'relation',
-    entity: Product,
-    list: true,
-    internal: false,
-    public: true,
-});
+customFieldConfig.ProductVariant?.push(
+    {
+        name: 'cfRelatedProducts',
+        type: 'relation',
+        entity: Product,
+        list: true,
+        internal: false,
+        public: true,
+    },
+    { name: 'cfEagerProduct', type: 'relation', entity: Product, list: false, eager: true },
+);
 
 const customConfig = mergeConfig(testConfig(), {
     paymentOptions: {
@@ -1041,6 +1045,29 @@ describe('Custom field relations', () => {
                         productOwner: null,
                     },
                     id: 'T_1',
+                });
+            });
+
+            it('loads an eager relation custom field of the order line variants', async () => {
+                await adminClient.query(gql`
+                    mutation {
+                        updateProductVariants(
+                            input: [{ id: "T_1", customFields: { cfEagerProductId: "T_2" } }]
+                        ) {
+                            id
+                        }
+                    }
+                `);
+                const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+                const order = await server.app
+                    .get(OrderService)
+                    .findOne(ctx, orderId.replace('T_', ''), ['lines', 'lines.productVariant']);
+
+                expect(order?.lines[0].productVariant.customFields).toMatchObject({
+                    cfEagerProduct: {
+                        id: 2,
+                        translations: [expect.objectContaining({ languageCode: 'en' })],
+                    },
                 });
             });
         });
