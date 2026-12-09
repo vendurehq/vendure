@@ -1,10 +1,9 @@
-import ms, { type StringValue } from 'ms';
-
 import { RequestContext } from '../../api/common/request-context';
 import { Injector } from '../../common';
 import { generatePublicId } from '../../common/generate-public-id';
 import { ConfigService } from '../config.service';
 
+import { getVerificationTokenDurationMs } from './verification-token-duration';
 import { VerificationTokenStrategy } from './verification-token-strategy';
 
 /**
@@ -40,11 +39,9 @@ export class DefaultVerificationTokenStrategy implements VerificationTokenStrate
      * as specified in the VendureConfig.
      */
     verifyVerificationToken(_ctx: RequestContext, token: string): boolean {
-        const { verificationTokenDuration } = this.configService.authOptions;
-        const verificationTokenDurationInMs =
-            typeof verificationTokenDuration === 'string'
-                ? ms(verificationTokenDuration as StringValue)
-                : verificationTokenDuration;
+        const verificationTokenDurationInMs = getVerificationTokenDurationMs(
+            this.configService.authOptions.verificationTokenDuration,
+        );
 
         const [generatedOn] = token.split('_');
         const dateString = Buffer.from(generatedOn, 'base64').toString();
