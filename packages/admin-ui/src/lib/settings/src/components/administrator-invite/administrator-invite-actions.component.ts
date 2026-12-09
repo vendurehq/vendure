@@ -24,7 +24,8 @@ import { finalize, switchMap } from 'rxjs/operators';
             <button
                 *vdrIfPermissions="'DeleteAdministrator'"
                 type="button"
-                [ngClass]="fullWidth ? 'btn btn-danger-outline' : 'button-small'"
+                class="invite-revoke"
+                [ngClass]="fullWidth ? 'btn' : 'button-small'"
                 [disabled]="inProgress"
                 (click)="revoke()"
             >
@@ -46,6 +47,10 @@ import { finalize, switchMap } from 'rxjs/operators';
             }
             .invite-actions-full-width .btn {
                 margin: 0;
+                justify-content: center;
+            }
+            .invite-revoke {
+                color: var(--color-error-700);
             }
         `,
     ],
