@@ -146,15 +146,16 @@ function createCustomizeColumns(currencyCode: string) {
 export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
     const { setTableSettings } = useUserSettings();
 
+    const baseColumnVisibility = {
+        featuredAsset: true,
+        productVariant: true,
+        sku: true,
+        unitPriceWithTax: true,
+        quantity: true,
+        linePriceWithTax: true,
+    };
     const { defaultColumnVisibility, defaultColumnOrder: columnOrder } = useViewOptionDefaults(
-        {
-            featuredAsset: true,
-            productVariant: true,
-            sku: true,
-            unitPriceWithTax: true,
-            quantity: true,
-            linePriceWithTax: true,
-        },
+        baseColumnVisibility,
         ['featuredAsset', 'productVariant', 'sku', 'unitPriceWithTax', 'quantity', 'linePriceWithTax'],
         pageId,
     );
@@ -186,7 +187,10 @@ export function OrderTable({ order, pageId }: Readonly<OrderTableProps>) {
         enableSorting: false,
     });
 
-    const columnVisibility = getColumnVisibility(columns, defaultColumnVisibility, customFieldColumnNames);
+    const columnVisibility = {
+        ...getColumnVisibility(columns, baseColumnVisibility, customFieldColumnNames),
+        ...defaultColumnVisibility,
+    };
     const data = order.lines;
 
     return (
