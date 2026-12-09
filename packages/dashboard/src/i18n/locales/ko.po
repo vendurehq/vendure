@@ -253,6 +253,12 @@ msgstr "임시 저장 주문이 완료되었습니다"
 msgid "Auto refresh: {0}"
 msgstr "자동 새로고침: {0}"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "제목"
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "헬스체크"
@@ -1222,11 +1228,6 @@ msgstr "배송지 주소가 변경되었습니다"
 #: src/lib/components/data-table/data-table-column-header.tsx
 msgid "Sort by {display}"
 msgstr ""
-
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
-msgctxt "image"
-msgid "Title"
-msgstr "제목"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
@@ -4394,8 +4395,7 @@ msgstr ""
 msgid "Remove from channel"
 msgstr "채널에서 제거"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "제목"
 

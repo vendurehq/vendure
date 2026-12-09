@@ -257,6 +257,12 @@ msgstr "Atualização automática: {0}"
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "Título"
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "Verificações de saúde"
@@ -1230,11 +1236,6 @@ msgstr "Endereço de entrega alterado"
 #: src/lib/components/data-table/data-table-column-header.tsx
 msgid "Sort by {display}"
 msgstr "Ordenar por {display}"
-
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
-msgctxt "image"
-msgid "Title"
-msgstr "Título"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
@@ -4419,8 +4420,7 @@ msgstr ""
 msgid "Remove from channel"
 msgstr "Remover do canal"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Título"
 

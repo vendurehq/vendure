@@ -257,6 +257,12 @@ msgstr "التحديث التلقائي: {0}"
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "العنوان"
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "فحوصات الصحة"
@@ -1230,11 +1236,6 @@ msgstr "تم تغيير عنوان الشحن"
 #: src/lib/components/data-table/data-table-column-header.tsx
 msgid "Sort by {display}"
 msgstr "الفرز حسب {display}"
-
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
-msgctxt "image"
-msgid "Title"
-msgstr "العنوان"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
@@ -4419,8 +4420,7 @@ msgstr ""
 msgid "Remove from channel"
 msgstr "إزالة من القناة"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "العنوان"
 

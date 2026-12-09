@@ -257,6 +257,12 @@ msgstr "Auto refresh: {0}"
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr "Successfully cancelled {fulfilled} job"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "Title"
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "Health checks"
@@ -1230,11 +1236,6 @@ msgstr "Shipping address changed"
 #: src/lib/components/data-table/data-table-column-header.tsx
 msgid "Sort by {display}"
 msgstr "Sort by {display}"
-
-#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
-msgctxt "image"
-msgid "Title"
-msgstr "Title"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
@@ -4419,8 +4420,7 @@ msgstr "Refund pending"
 msgid "Remove from channel"
 msgstr "Remove from channel"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Title"
 
