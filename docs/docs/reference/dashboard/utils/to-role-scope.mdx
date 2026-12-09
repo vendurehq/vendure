@@ -1,0 +1,18 @@
+---
+title: "ToRoleScope"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/role-grants.ts" sourceLine="306" packageName="@vendure/dashboard" since="4.0.0" />
+
+The Dashboard's active scope as a Role scope: global, the Store, or the Seller. A Seller
+working in a Store is the Seller's scope.
+
+```ts title="Signature"
+function toRoleScope(scope: { kind: PermissionScopeKind; storeId?: string; sellerId?: string } | undefined): RoleScope | undefined
+```
+Parameters
+
+### scope
+
+<MemberInfo kind="parameter" type={`{ kind: PermissionScopeKind; storeId?: string; sellerId?: string } | undefined`} />
+

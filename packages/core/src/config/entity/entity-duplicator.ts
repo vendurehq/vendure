@@ -106,7 +106,7 @@ export interface EntityDuplicatorConfig<T extends ConfigArgs> extends Configurab
  *         // Scope the lookup to the active Channel, so that an Administrator cannot
  *         // duplicate an entity belonging to a Channel they have no access to.
  *         const original = await connection.getEntityOrThrow(ctx, Collection, id, {
- *             channelId: ctx.channelId,
+ *             storeId: ctx.storeId,
  *             relations: {
  *                 assets: true,
  *                 featuredAsset: true,

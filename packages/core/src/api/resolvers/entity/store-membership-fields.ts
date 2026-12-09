@@ -74,5 +74,42 @@ export async function resolveChannelsOfMember(
         )
         .load(entityId);
     // TODO(v4-channels P11-2): the entity's rows point at Stores; the field lists the Channels of those Stores until Channel is removed.
-    return channels.filter(channel => (ctx.isGlobal ? true : idsAreEqual(channel.id, ctx.channelId)));
+    return channels.filter(channel =>
+        ctx.isGlobal ? true : ctx.store != null && idsAreEqual(channel.id, ctx.store.id),
+    );
+}
+
+/**
+ * Resolves the Admin API `storeIds` field of a Product or ProductVariant: the ids of the Stores of
+ * which it is a member. In a context which is not global, only the context's Store, if it is one
+ * of them. The entities of one request are read together.
+ */
+export async function resolveStoreIdsOfMember(
+    ctx: RequestContext,
+    requestContextCache: RequestContextCacheService,
+    channelAssignmentService: ChannelAssignmentService,
+    entityType: Type<any>,
+    cacheKey: string,
+    entityId: ID,
+): Promise<ID[]> {
+    const storeIds = await requestContextCache
+        .get(
+            ctx,
+            cacheKey,
+            () =>
+                new DataLoader<ID, string[]>(async ids => {
+                    const storeIdsById = await channelAssignmentService.getStoreIdsOfMembers(
+                        ctx,
+                        entityType,
+                        [...ids],
+                    );
+                    return ids.map(id => storeIdsById.get(String(id)) ?? []);
+                }),
+        )
+        .load(entityId);
+    if (ctx.isGlobal) {
+        return storeIds;
+    }
+    const storeId = ctx.store?.id;
+    return storeIds.filter(id => storeId != null && idsAreEqual(id, storeId));
 }

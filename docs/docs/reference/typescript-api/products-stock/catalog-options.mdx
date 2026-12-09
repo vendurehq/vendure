@@ -2,7 +2,7 @@
 title: "CatalogOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1084" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1086" packageName="@vendure/core" />
 
 Options related to products and collections.
 
@@ -10,10 +10,12 @@ Options related to products and collections.
 interface CatalogOptions {
     collectionFilters?: Array<CollectionFilter<any>>;
     buyerTargetStrategies?: BuyerTargetStrategy[];
+    buyerVisibilityStrategies?: BuyerVisibilityStrategy[];
     productVariantPriceCalculationStrategy?: ProductVariantPriceCalculationStrategy;
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
     offerSelectionStrategy?: OfferSelectionStrategy;
     stockDisplayStrategy?: StockDisplayStrategy;
+    variantComponentStrategy?: VariantComponentStrategy;
     stockLocationStrategy?: StockLocationStrategy;
     storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
 }
@@ -32,6 +34,14 @@ Allows custom [CollectionFilter](/reference/typescript-api/configuration/collect
 
 The types of buyer target, in addition to the public: what price lists, and other features
 which are only for some buyers, can target. A plugin pushes its own onto this array.
+### buyerVisibilityStrategies
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy'>BuyerVisibilityStrategy</a>[]`} default={`[]`}  since="4.0.0"  />
+
+The strategies that decide which ProductVariants each buyer may see, for example the buyer
+catalogs of a B2B catalogs plugin. With none, every buyer sees every variant that the Listing,
+Market and SalesChannel allow. With several, a variant is visible only when every strategy
+allows it. A plugin pushes its own onto this array. See [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy).
 ### productVariantPriceCalculationStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/product-variant-price-calculation-strategy#productvariantpricecalculationstrategy'>ProductVariantPriceCalculationStrategy</a>`} default={`DefaultTaxCalculationStrategy`}   />
@@ -62,6 +72,12 @@ sensitive information. However, the storefront will usually want to display _som
 of whether a given ProductVariant is in stock. The default StockDisplayStrategy will
 display "IN_STOCK", "OUT_OF_STOCK" or "LOW_STOCK" rather than exposing the actual saleable
 stock level.
+### variantComponentStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy'>VariantComponentStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-variant-component-strategy#defaultvariantcomponentstrategy'>DefaultVariantComponentStrategy</a>`}  since="4.0.0"  />
+
+Defines the components of a ProductVariant, which make it a kit (a bundle) of other
+ProductVariants. See [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy).
 ### stockLocationStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy'>StockLocationStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-stock-location-strategy#defaultstocklocationstrategy'>DefaultStockLocationStrategy</a>`}  since="2.0.0"  />

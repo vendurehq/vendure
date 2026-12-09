@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo } from 'react';
 import { OverriddenFormComponent } from '@/vdb/framework/form-engine/overridden-form-component.js';
 import { LocationWrapper } from '@/vdb/framework/layout-engine/location-wrapper.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
@@ -158,11 +158,11 @@ export const TranslatableFormFieldWrapper = <
     ...controllerProps
 }: TranslatableFormFieldWrapperProps<TFieldValues>) => {
     const { name, render, ...rest } = controllerProps;
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const { contentLanguage } = useUserSettings().settings;
     const { watch } = useFormContext();
     const translations = watch('translations');
-    const defaultLanguageCode = activeChannel?.defaultLanguageCode;
+    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode;
 
     const fallbackPlaceholder = useMemo(
         () => getLocaleFallbackPlaceholder(translations, defaultLanguageCode, contentLanguage, String(name)),

@@ -32,7 +32,7 @@ test.describe('API keys', () => {
         await lp.expectLoaded();
     });
 
-    // OSS-300 — API keys are granted roles per channel via roleAssignments
+    // API keys are granted roles per scope via roleAssignments
     test('should create an API key with a role on the active channel', async ({ page }) => {
         const dp = detailPage(page);
         await dp.gotoNew();
@@ -40,16 +40,19 @@ test.describe('API keys', () => {
 
         await dp.fillInput('Name', API_KEY_NAME);
 
-        // The role assignment editor starts with one row on the active channel,
-        // so only the role itself needs picking. The SuperAdmin role cannot be granted to an
-        // API key, so it is not offered.
-        const roleCombobox = page.getByRole('combobox').first();
+        // The add row is open on a new API key, and a shared role starts on the active Store.
+        // The SuperAdmin role cannot be granted to an API key, so it is not offered.
+        const roleCombobox = page.getByRole('combobox', { name: 'Select a role' });
         await roleCombobox.click();
         await expect(page.getByRole('option', { name: 'RoleEditor', exact: true })).toBeVisible();
         await expect(page.getByRole('option', { name: 'SuperAdmin', exact: true })).toHaveCount(0);
         // Picking an option closes this single-select popup
         await page.getByRole('option', { name: 'RoleEditor', exact: true }).click();
         await expectPopupClosed(roleCombobox);
+        await page.getByRole('button', { name: 'Assign role', exact: true }).click();
+        await expect(page.getByTestId('role-assignment-row').filter({ hasText: 'RoleEditor' })).toContainText(
+            'Default channel',
+        );
 
         await dp.clickCreate();
         await dp.expectSuccessToast(/Successfully created API key/);
@@ -62,7 +65,7 @@ test.describe('API keys', () => {
         await dialog.locator('button[data-slot="button"]', { hasText: 'Close' }).click();
     });
 
-    // OSS-800 — the saved (roleId, channelId) pair is listed in the role assignments table
+    // The saved role assignment is listed in the role assignments table
     test('should show the assigned role when reopening the API key', async ({ page }) => {
         const lp = listPage(page);
         await lp.goto();

@@ -11,6 +11,8 @@ Vendure v4 changes the database schema. A generated migration handles the new ta
 
 Before you start, complete steps 1 to 4 of [Migrating from v3](/developer-guide/migrating-from-v3): your project must be on v4 packages and compile.
 
+For what each v3 Channel becomes, and the order of the Channel upgrade from the preview to the storefront, see [Channels](/developer-guide/migrating-from-v3/channels).
+
 <Callout type="danger">
 Back up your production data before you migrate. After you go live on v4, restoring this backup is the only way back to v3, and it loses everything written on v4 since.
 </Callout>
@@ -49,12 +51,62 @@ The order pricing preview is the exception: it needs the columns that the schema
 Upgrade with `synchronize: false`, and run the previews before you migrate. See [With `synchronize: true`](#with-synchronize-true).
 </Callout>
 
+### The migration report
+
+`npx vendure migrate channels` prints the before and after counts of the Channels migration, then a report. Like the preview, it only reads the v3 tables, and `--json` gives it as `report` in the output. In code, call `buildChannelsMigrationReport(queryRunner, options)` with the options you will migrate with.
+
+The report has two parts:
+
+- **Detected patterns.** Every Channel becomes a Store, or a Seller, whatever the report finds. For some patterns it suggests a merge, which you make yourself after the migration:
+  - Regions of one brand: mostly the same products and promotions, in another currency, language or tax zone. Merge them into Markets of one Store.
+  - Touchpoints: the same products and prices, with another token. Merge them into SalesChannels of one Store.
+  - B2B segments: the products of the default Channel at other prices, with Customers of their own. Merge them into price lists for customer groups in the default Channel's Store.
+  - B2B segments with other products: no automatic merge. Price lists and a buyer catalog plugin can replace them.
+  - Tenants: Channels on their own CustomerPool, or with no products or Customers in common with another Channel. They stay separate Stores.
+  - Marketplace Sellers: see [Seller channels](#seller-channels).
+- **Items to review.** These are:
+  - the Administrators with grants on the default Channel, and what `defaultChannelAssignments` does with them (see [Role assignments](/developer-guide/migrating-from-v3/role-assignments));
+  - Store Roles with permissions that apply only globally;
+  - the StockLocations which several Stores use, with the owner the migration chooses;
+  - the Promotions, ShippingMethods and PaymentMethods which are copied to other Stores. Where a location or a ShippingMethod goes to a Seller, the report names it `Seller of <code>`;
+  - slug and SKU conflicts;
+  - the rows of `PoolScoped` plugin entities whose Channels are on two CustomerPools. For these, the report reads `vendure-v4-entities.json` from the directory the command runs in. The pools come from `poolForChannel`, which the command can't call, so it prints them as unknown. Call `buildChannelsMigrationReport` with your `poolForChannel` to list them.
+
+The detection compares the products, promotions, prices, currencies, languages, tax zones, CustomerPools and Customers of the Channels. Its thresholds are a first guess, so treat a pattern as a hint and check it against what you know of the shop.
+
+### Merging Stores
+
+Once the migration has run, `npx vendure store merge` merges the Stores which the report suggests merging into one Store. It is optional, and you can run it at any time later. Without `--apply` it only shows what the merge does, and changes nothing:
+
+```bash
+# Regions: the Markets of at and ch move to de, with their currencies, countries and tax settings
+npx vendure store merge --into de --store at --store ch --as markets
+
+# Touchpoints: the app's SalesChannel moves to web, and its Market folds into web's Market of the same currency
+npx vendure store merge --into web --store app --as sales-channels
+```
+
+The preview is the merge itself, run in a transaction that is rolled back, so its counts are those the merge writes. It lists:
+
+- the role assignments which widen: those of a source Store whose user had no assignment of the role in the target Store. They now see the Orders and data of every merged Store;
+- which Markets move, or merge into a Market of the target;
+- which tokens move: each SalesChannel moves with its token, so every old token opens the target Store. With `--as markets`, each SalesChannel, also those of the target, is limited to the Markets of its old Store;
+- the catalog rows which move and are written, and the exclusion rows which keep each Market (or SalesChannel) to the products its old Store listed. Collections have no Market gate, so a Collection which only some Stores listed is listed in every Market of the merged Store;
+- the price lists: with `--as markets`, a source's base list becomes the target's base list for a currency it lacks, and otherwise a list limited to the source's Markets with priority 1. A list which applied in every Market of its Store is limited to those Markets. With `--as sales-channels`, the target's base list takes the prices it lacks, and the source's is removed. A price list can't be limited to SalesChannels, so with `--as sales-channels` every other list is reported as widened: it now applies in each SalesChannel of the merged Store. Review those, or limit them to Customer groups;
+- the Promotions with the same configuration in several Stores, which become one, and those limited by a `sales_channel` condition to the SalesChannels of the Stores which had them. The Orders which used a removed duplicate count as usages of the kept Promotion, so its usage limits still count them, and a used single-use coupon stays used;
+- the shipping and payment methods which move, or which are removed as duplicates of the target's (a shipping method with the same code and another configuration is renamed). With `--as markets`, the kept payment method is limited to the Markets where a method of its code was offered. A shipping method can't be limited to Markets or SalesChannels, and a payment method can't be limited to SalesChannels, so a method which not every merged Store had is reported as widened: it is now offered wherever the merged Store sells. Limit it with its eligibility checker if need be. A Payment records its method by code, which the kept method shares, and the rows of other tables, such as a plugin's, which reference a removed payment method by id now reference the kept one. Settings which hold a method's id in a column without a foreign key are not updated;
+- the stock locations, customers, Orders and settings which move, and the Store settings where a source differs from the target. The target's settings apply.
+
+`--apply` asks for consent to the preview, then merges in one transaction, and only if the merge still equals the preview. The source Stores and their Channels are removed. Back up the database first: reverting a migration does not undo a merge. Then restart the servers and workers, and rebuild the search index.
+
+The merge is refused, and nothing is written, when the Stores are on different CustomerPools, when a Store is a Seller's or the default Store is a source, or when the merged Store would have slug or SKU conflicts, two Promotions with one coupon code, two payment methods with one code and different configurations, or two Facets with one code. `--as sales-channels` also needs a target Market with the same settings for each source Market, and the same base prices where both Stores price a variant. In code, call [`previewStoreMerge`](/reference/typescript-api/migration/merge-stores#previewstoremerge) and [`mergeStores`](/reference/typescript-api/migration/merge-stores).
+
 ## Running the migration
 
 The role assignment migration has two steps:
 
 1. [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) copies the role grants into the new `role_assignment` table, each grant on a Channel as an assignment in that Channel's Store, and checks the result. The grants on the default Channel become global assignments by default; pass `defaultChannelAssignments: 'store'` to keep them in the default Channel's Store. See [Grants on the default Channel](/developer-guide/migrating-from-v3/role-assignments#grants-on-the-default-channel). It needs the Stores, so call it after `migrateChannelsToStores`. It leaves the v3 tables in place, so v3 servers keep working. v4 servers can change role assignments straight away.
-   Between the two steps, [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) narrows every API key to the Channels it belonged to. Call it before the statements that drop the `api_key_channels_channel` table, which the generated migration places first: move them below the call.
+   Between the two steps, [`narrowApiKeyRoleAssignments`](/reference/typescript-api/migration/narrow-api-key-role-assignments) narrows every API key to the Channels it belonged to. It must run before the statements that drop the `api_key_channels_channel` table. The generated migration of a v3 database places them after `migrateChannelsFromV3`, which calls it.
 2. [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) drops the v3 tables and the Customer role. v3 servers stop working once it has run.
 
 If you stop every v3 server and worker before you migrate, call both helpers from the same migration, and `removeLegacyCatalogAssignmentTables` too. For a rolling deployment, call `removeLegacyRoleData` and `removeLegacyCatalogAssignmentTables` from a second migration once the last v3 server is gone. See [Removing the legacy tables](#removing-the-legacy-tables).
@@ -68,90 +120,38 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
    Running `npx vendure migrate` without flags opens an interactive menu with the same options.
 2. On PostgreSQL, the command writes the date column conversion as a separate first migration, `<timestamp>-v4-upgrade-timestamptz.ts`, which runs before the schema migration. See [Date and time columns](/developer-guide/migrating-from-v3/date-time-columns#with-migrations). With UUID ids on PostgreSQL or MariaDB 10.7+, delete the generated statements which drop and re-add id columns. See [Id columns and foreign keys](/developer-guide/migrating-from-v3/entity-id-columns#with-migrations).
    On a database with v3 orders, the command also writes the order pricing migrations after the schema migration: `<timestamp>-v4-upgrade-order-pricing-backfill.ts` fills the new price columns with [`backfillOrderPricingSnapshot`](/reference/typescript-api/migration/backfill-order-pricing-snapshot), and `<timestamp>-v4-upgrade-order-pricing-constraints.ts` then sets their constraints. The backfill runs outside a transaction on parallel connections, and resumes if it is run again. See [Migrating the order data](/developer-guide/migrating-from-v3/order-pricing#migrating-the-order-data) for its options, such as `isImportedOrder` and `v38RescaleRan`, and how long it takes. If you prepared the database on 3.x with `@vendure/v4-upgrade-plugin`, a migration `<timestamp>-v4-upgrade-upgrade-plugin-layout.ts` runs before the backfill. It calls [`applyV4UpgradeLayout`](/reference/typescript-api/migration/apply-v4upgrade-layout), which gives the plugin's columns their v4 names and keeps the prices it filled in. The backfill then converts the orders that the plugin didn't fill, and those that changed after it filled them. The constraints migration drops the plugin's tables. If the database has only some of the plugin's columns, the command stops and lists the missing ones. On MySQL and MariaDB, if the layout migration stops partway, run the migrations again: it resumes where it stopped.
-3. In the generated schema migration, `<timestamp>-v4-upgrade.ts`, call `prepareEntityIdForeignKeys` before the generated statements, and each other data-migration helper after them:
+3. On a database with v3 Channels, the command writes the data migration of the Channels into the generated schema migration, `<timestamp>-v4-upgrade.ts`: `prepareChannelsMigration` before the generated statements, then `migrateChannelsFromV3`, which calls every data-migration helper of the table above in order, and `removeLegacyChannelTables`, which drops the v3 tables. The statements that drop `api_key_channels_channel` go after `migrateChannelsFromV3`, which reads that table. If the project root has a `vendure-v4-entities.json` file, which `npx vendure codemod channels` writes, the migration passes its content as `entities`, the v4 shape of each plugin entity, copied into the call as it was when the migration was generated. If you change the file later, change the call too. Check the calls, and pass the options you need. The preview, `npx vendure migrate channels`, shows the CustomerPools without `poolForChannel`:
    ```ts
    import { MigrationInterface, QueryRunner } from 'typeorm';
-   import {
-       migrateCatalogAssignmentsToStores,
-       migrateChannelsToStores,
-       migrateCustomersToPools,
-       migrateCustomerStoreLinks,
-       migrateOrderLineSellers,
-       migrateOrdersToStores,
-       migrateOutOfStockThresholdToChannels,
-       migrateProductVariantPricesToPriceLists,
-       migrateRoleAssignmentData,
-       migrateStoreCatalog,
-       migrateTrackInventoryToChannels,
-       narrowApiKeyRoleAssignments,
-       prepareEntityIdForeignKeys,
-       prepareOrderLineSellers,
-       removeLegacyCatalogAssignmentTables,
-       removeLegacyCustomerChannelTable,
-       removeLegacyProductVariantPriceTable,
-       removeLegacyRoleData,
-   } from '@vendure/core';
+   import { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '@vendure/core';
 
    export class V4Upgrade1234567890 implements MigrationInterface {
        public async up(queryRunner: QueryRunner): Promise<any> {
-           // Removes references to deleted rows, which the new foreign keys would reject, and
-           // converts id columns to uuid where needed. Must run before the generated statements.
-           await prepareEntityIdForeignKeys(queryRunner);
-           // Copies the Seller of each order line's seller Channel, before the generated
-           // statements drop the order_line.sellerChannelId column
-           await prepareOrderLineSellers(queryRunner);
+           // Removes references to deleted rows, which the new foreign keys would reject, and copies
+           // the seller Channel of each order line. Must run before the generated statements.
+           await prepareChannelsMigration(queryRunner);
 
            // --- Auto-generated DDL ---
            // ...
 
-           // --- Data-migration helpers ---
-           // Inventory tracking: copies the global setting to every Channel and fills
-           // StockMovement.tracked for existing stock movements
-           await migrateTrackInventoryToChannels(queryRunner);
-           // Out-of-stock threshold: copies the global setting to every Channel
-           await migrateOutOfStockThresholdToChannels(queryRunner);
-           // Stores, Markets and SalesChannels: mirrors every Channel, and copies the Product and
-           // Collection assignments of each Channel to its new Store. Call it after the helpers
-           // above, because it copies Channel values which they set
-           await migrateChannelsToStores(queryRunner);
-           // Customer pools: puts every Customer and CustomerGroup on the default pool, then
-           // makes their poolId columns NOT NULL. Call it after migrateChannelsToStores. Pass
-           // poolForChannel to give the Stores separate customer bases
-           await migrateCustomersToPools(queryRunner);
-           // The Channel memberships of Customers become links to Stores. Call it after
-           // migrateCustomersToPools
-           await migrateCustomerStoreLinks(queryRunner);
-           // Role assignments: each grant on a Channel becomes an assignment in its Store, so
-           // call it after the Stores have been written. The grants on the default Channel
-           // become global; pass { defaultChannelAssignments: 'store' } to keep them in its Store
-           await migrateRoleAssignmentData(queryRunner);
-           // API keys: narrows each key to the Channels it belonged to. Call it before the
-           // generated statements that drop api_key_channels_channel, which you move below it
-           await narrowApiKeyRoleAssignments(queryRunner);
-           // For a rolling deployment, leave this out and call it from a later migration
-           await removeLegacyRoleData(queryRunner);
-           // Product and Collection assignments of Channels which already had a Store. On a
-           // normal upgrade there are none, and it copies nothing
-           await migrateCatalogAssignmentsToStores(queryRunner);
-           // The Store catalog: owners of the catalog rows, ALL or SELECTED Stores, and the
-           // Listings of the ProductVariants. Call it after the catalog assignments are copied
-           await migrateStoreCatalog(queryRunner);
-           // The Seller of each order line and seller Order. Call it before migrateOrdersToStores
-           await migrateOrderLineSellers(queryRunner);
-           // Orders: the Store, Market and SalesChannel each Order was placed in. A seller Order
-           // gets those of its Aggregate Order. Orders whose Store has no Market in their
-           // currency are logged and returned in `withoutMarket`
-           await migrateOrdersToStores(queryRunner);
-           // For a rolling deployment, leave this out and call it from a later migration
-           await removeLegacyCatalogAssignmentTables(queryRunner);
-           // ProductVariant prices: copies each Channel's prices to PriceList entries. Call it
-           // after migrateChannelsToStores, which creates the Stores' base price lists
-           await migrateProductVariantPricesToPriceLists(queryRunner);
-           // Once every v3 server has stopped, drops the v3 prices table. For a rolling
-           // deployment, keep this commented out and call it from a later migration
-           // await removeLegacyProductVariantPriceTable(queryRunner);
-           // For a rolling deployment, leave this out and call it from a later migration
-           await removeLegacyCustomerChannelTable(queryRunner);
+           // Migrates the Channels to Stores, Markets, SalesChannels and CustomerPools, with their
+           // role assignments, catalog, prices and Orders. It checks the result against the counts
+           // that `npx vendure migrate channels` predicts, and throws if they differ.
+           await migrateChannelsFromV3(queryRunner, {
+               // From vendure-v4-entities.json, when this migration was generated
+               entities: {
+                   ProductReview: 'PoolScoped',
+               },
+               // The grants on the default Channel become global by default; 'store' keeps them in
+               // the default Channel's Store
+               defaultChannelAssignments: 'global',
+               // Gives the Stores separate customer bases. Without it, every Store shares one
+               // poolForChannel: channel => channel.code,
+           });
+           // --- Auto-generated statements which drop api_key_channels_channel ---
+           // Drops the v3 tables. For a rolling deployment, move this call and the statements above
+           // it to a later migration. See "During a rolling deployment" below.
+           await removeLegacyChannelTables(queryRunner);
        }
 
        public async down(queryRunner: QueryRunner): Promise<any> {
@@ -159,6 +159,7 @@ If you stop every v3 server and worker before you migrate, call both helpers fro
        }
    }
    ```
+   `migrateChannelsFromV3` also takes `defaultChannelIsStorefront`, `onCustomerSplit` and `allStores`, which it passes to the helpers that take them. Every helper stays exported, so a migration which needs another order can call them one by one, as the table above lists them. Before migrating, preview what it will write with `npx vendure migrate channels`, which only reads the database.
 4. Run the migration:
    ```bash
    npx vendure migrate run
@@ -305,6 +306,36 @@ On startup, Vendure checks the rows:
 
 While Channels exist, a Store, Market or SalesChannel can't be created on its own: each one is created with its Channel, and takes the Channel's id. Vendure rejects any other insert of these entities through TypeORM, whether by `save()` or `insert()` with an entity or a plain object, or by a query builder. It can't check inserts in raw SQL, or query-builder inserts with `callListeners(false)`.
 
+## Seller channels
+
+A v3 marketplace gave each Seller a Channel. In v4 a Seller is not a Store: it sells in the Stores of the marketplace through its Listings. `migrateChannelsFromV3()` detects which Channels are Sellers with [`detectSellerChannels`](/reference/typescript-api/migration/detect-seller-channels), and converts them after the other steps. Every Channel has a Seller, so `Channel.sellerId` alone never decides. A Channel other than the default Channel is:
+
+- a **Seller** if it has a Seller of its own, each of its ProductVariants is assigned to it and to the default Channel only, it has seller Orders (the Orders that an Aggregate Order was split into), and no Customers of its own;
+- a **Seller + Store** if it is a Seller and also has storefront Orders of its own. It keeps its Store, with its token, its Customers and its Orders;
+- a **Store** otherwise.
+
+The conversion:
+
+- gives the Seller the Products, Facets, FacetValues, Assets and option groups that its Channel's Store owned, and the stock locations and shipping methods that served only its Channel;
+- turns the shop Listings of the Seller's ProductVariants in the other Stores into `APPROVED` Listings of the Seller;
+- moves the base price lists of a pure Seller's Store to the Seller, and copies those of a "Seller + Store". Where a Store showed another price for a Seller's ProductVariant than the Seller's own Channel, the Seller gets a price list for that Store's Markets, so that the Store keeps showing it;
+- converts the role grants on the Seller's Channel, see [Role assignments](/developer-guide/migrating-from-v3/role-assignments);
+- for a pure Seller, moves its SalesChannel, with its token, to the Store where its Listings are, and limits it to the Seller's Products (an `ONLY` assortment). The Seller's Store and Markets are then removed. If the Store or its Markets still have rows that a Seller can't own, such as payment methods or Collections, the Store is kept, and the migration logs a warning that lists them. The migration finds these rows from the database's foreign keys and from the entities, before it deletes anything, so a table which only a foreign key links to the Store keeps it too.
+
+`npx vendure migrate channels` lists what each Channel becomes, with the signals it was detected from (see [Reading the preview](/developer-guide/migrating-from-v3/channels#reading-the-preview)). If detection gets a Channel wrong, set its kind by code with the `sellerChannels` option, to `'seller'`, `'seller-and-store'` or `'store'`, and preview it with the matching flags. Each flag names one Channel, and can be repeated:
+
+```ts
+await migrateChannelsFromV3(queryRunner, {
+    sellerChannels: { 'bobs-parts': 'seller', 'alices-wares': 'seller-and-store', wholesale: 'store' },
+});
+```
+
+```bash
+npx vendure migrate channels --seller bobs-parts --seller-and-store alices-wares --store wholesale
+```
+
+Detection still runs, and an override replaces its result only for the Channel it names. The preview shows the detected kind and its signals next to the override. A code which is not a Channel, or a Channel named in two flags, is an error. So is an override of a Channel which an earlier run converted, unless it repeats that kind, and an override to a Seller kind once `removeLegacyChannelTables()` has dropped the v3 tables which the conversion reads. Only a Channel with a Seller of its own can be made a Seller. The migration records each converted Channel in the `v4_seller_channel` table, and a second run doesn't convert it again. The Store mirror leaves out pure Sellers, which have no Store.
+
 ## Customer pools
 
 In v4 every Customer and CustomerGroup belongs to one CustomerPool, and an email address identifies one Customer per pool. Every Store is on a pool, and Stores on the same pool share their customers and logins. A migrated database has one pool, `default`, which `migrateChannelsToStores` puts every Store on. So all Customers stay one customer base, as in v3.
@@ -421,5 +452,6 @@ console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
 
 ## Next steps
 
+- Update your plugin code and storefront for the Channel redesign: see [Channels](/developer-guide/migrating-from-v3/channels).
 - Update your storefront: see [Storefront migration](/developer-guide/migrating-from-v3/storefront-migration).
 - For the full upgrade order, go back to [Migrating from v3](/developer-guide/migrating-from-v3).

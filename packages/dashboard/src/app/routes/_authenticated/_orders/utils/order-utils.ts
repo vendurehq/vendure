@@ -1,4 +1,3 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { getGraphQlInputName } from '@/vdb/framework/form-engine/form-schema-tools.js';
 import { VariablesOf } from 'gql.tada';
 
@@ -88,17 +87,41 @@ export function canAddFulfillment(order: Order): boolean {
 }
 
 export function getSeller<T extends { id: string }>(order: {
-    sellerId?: string | null;
-    channels: Array<{ code: string; seller?: T | null }>;
-}) {
-    // A seller order records its Seller, and is also in the Channels of its aggregate order's Store
-    const ofSeller = order.channels.find(channel => channel.seller?.id === order.sellerId);
-    if (order.sellerId != null && ofSeller) {
-        return ofSeller.seller;
+    seller?: T | null;
+}): T | null | undefined {
+    return order.seller ?? undefined;
+}
+
+/**
+ * Maps the Seller faceted filter (`seller`) to `sellerId` in Store/global scopes, and strips any
+ * persisted `seller` filter clause when active in a Seller scope where the Seller filter is hidden.
+ */
+export function transformOrderListVariables<T extends { options?: { filter?: Record<string, any> } }>(
+    input: T,
+    options: { isSellerScope: boolean },
+): T {
+    const filter = input.options?.filter;
+    if (!filter?._and || !Array.isArray(filter._and)) {
+        return input;
     }
-    // An order of a database not yet migrated: the seller channel is its non-default channel
-    const sellerChannel = order.channels.find(channel => channel.code !== DEFAULT_CHANNEL_CODE);
-    return sellerChannel?.seller;
+    const nextAnd = options.isSellerScope
+        ? filter._and.filter((clause: Record<string, any>) => !('seller' in clause))
+        : filter._and.map((clause: Record<string, any>) =>
+              'seller' in clause ? { sellerId: clause.seller } : clause,
+          );
+    const nextFilter = { ...filter };
+    if (nextAnd.length > 0) {
+        nextFilter._and = nextAnd;
+    } else {
+        delete nextFilter._and;
+    }
+    return {
+        ...input,
+        options: {
+            ...input.options,
+            filter: Object.keys(nextFilter).length > 0 ? nextFilter : undefined,
+        },
+    };
 }
 
 type CustomFieldInputConfig = Parameters<typeof getGraphQlInputName>[0];
@@ -232,8 +255,20 @@ export function computePendingOrder(
     }>,
     orderLineCustomFieldNames?: string[],
 ): Order {
+    // Adjust kits: each line of a kit changes with the kit
+    const groupQuantity = (groupId: string | undefined) =>
+        input.adjustOrderLineGroups?.find(g => g.orderLineGroupId === groupId)?.quantity;
+    const lineGroups = order.lineGroups?.map(group => {
+        const quantity = groupQuantity(group.id);
+        return quantity != null ? { ...group, quantity } : group;
+    });
+
     // Adjust lines
     const lines = order.lines.map(line => {
+        const kitQuantity = groupQuantity(line.group?.id);
+        if (kitQuantity != null) {
+            return { ...line, quantity: kitQuantity * (line.groupQuantity ?? 1), charges: [] };
+        }
         const adjust = input.adjustOrderLines?.find(l => l.orderLineId === line.id);
         const adjustCf = (adjust as WithCustomFields<typeof adjust>)?.customFields;
         const lineCf = (line as WithCustomFields<typeof line>).customFields;
@@ -278,6 +313,7 @@ export function computePendingOrder(
     return {
         ...order,
         lines: [...lines, ...(addedLines ?? [])],
+        lineGroups,
         couponCodes: input.couponCodes ?? [],
         shippingLines: shippingSelections
             ? shippingSelections

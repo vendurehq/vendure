@@ -1,8 +1,9 @@
 import { INestApplication } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
-import { DefaultLogger, JobQueueService, Logger, VendureConfig } from '@vendure/core';
+import { ConfigService, DefaultLogger, JobQueueService, Logger, VendureConfig } from '@vendure/core';
 import { preBootstrapConfig, configureSessionCookies } from '@vendure/core/dist/bootstrap';
 import { wrapEarlyMiddlewareHandler } from '@vendure/core/dist/wrap-early-middleware-handler';
+import { AddressInfo } from 'net';
 
 import { populateForTesting } from './data-population/populate-for-testing';
 import { getInitializerFor } from './initializers/initializers';
@@ -17,8 +18,15 @@ import { TestServerOptions } from './types';
  */
 export class TestServer {
     public app: INestApplication;
+    /**
+     * The port to listen on. With `apiOptions.port: 0` the operating system picks a free port on
+     * the first start. Later starts use the same port, so that the URLs of the clients stay valid.
+     */
+    private port: number;
 
-    constructor(private vendureConfig: Required<VendureConfig>) {}
+    constructor(private vendureConfig: Required<VendureConfig>) {
+        this.port = vendureConfig.apiOptions.port;
+    }
 
     /**
      * @description
@@ -51,7 +59,15 @@ export class TestServer {
      * start and stop a Vendure instance multiple times without re-populating data.
      */
     async bootstrap() {
-        this.app = await this.bootstrapForTesting(this.vendureConfig);
+        this.app = await this.bootstrapForTesting({
+            ...this.vendureConfig,
+            apiOptions: { ...this.vendureConfig.apiOptions, port: this.port },
+        });
+        this.port = (this.app.getHttpServer().address() as AddressInfo).port;
+        // The tests and the clients of createTestEnvironment() read the port from the config, and
+        // the plugins read it from the ConfigService.
+        this.vendureConfig.apiOptions.port = this.port;
+        this.app.get(ConfigService).apiOptions.port = this.port;
     }
 
     /**

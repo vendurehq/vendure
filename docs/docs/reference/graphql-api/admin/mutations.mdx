@@ -213,6 +213,25 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="adjustdraftorderlinegroup"></a>
+
+## adjustDraftOrderLineGroup
+
+<GraphQLDoc
+  type="mutation"
+  typeName="adjustDraftOrderLineGroup"
+  typeLinks={{
+    UpdateOrderItemsResult: '/reference/graphql-api/admin/object-types#updateorderitemsresult',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    OrderLineGroupInput: '/reference/graphql-api/admin/input-types#orderlinegroupinput',
+  }}
+>
+{`"""Sets the quantity of a kit in a draft Order. A quantity of 0 removes the group. Since 4.0.0"""
+type Mutation {
+  adjustDraftOrderLineGroup(orderId: ID!, input: OrderLineGroupInput!): UpdateOrderItemsResult!
+}`}
+</GraphQLDoc>
+
 <a name="applycouponcodetodraftorder"></a>
 
 ## applyCouponCodeToDraftOrder
@@ -452,6 +471,24 @@ type Mutation {
 {`"""Assigns StockLocations to the specified Channel"""
 type Mutation {
   assignStockLocationsToChannel(input: AssignStockLocationsToChannelInput!): [StockLocation!]!
+}`}
+</GraphQLDoc>
+
+<a name="assignstocklocationstostores"></a>
+
+## assignStockLocationsToStores
+
+<GraphQLDoc
+  type="mutation"
+  typeName="assignStockLocationsToStores"
+  typeLinks={{
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
+    StockLocationsToStoresInput: '/reference/graphql-api/admin/input-types#stocklocationstostoresinput',
+  }}
+>
+{`"""Assigns StockLocations to Stores, named by id. Needs UpdateStockLocation in each Store. Since 4.0.0"""
+type Mutation {
+  assignStockLocationsToStores(input: StockLocationsToStoresInput!): [StockLocation!]!
 }`}
 </GraphQLDoc>
 
@@ -1083,6 +1120,27 @@ type Mutation {
 >
 {`type Mutation {
   createStockLocation(input: CreateStockLocationInput!): StockLocation!
+}`}
+</GraphQLDoc>
+
+<a name="createstore"></a>
+
+## createStore
+
+<GraphQLDoc
+  type="mutation"
+  typeName="createStore"
+  typeLinks={{
+    Store: '/reference/graphql-api/admin/object-types#store',
+    CreateStoreInput: '/reference/graphql-api/admin/input-types#createstoreinput',
+  }}
+>
+{`"""
+Create a Store with its default Market and its default SalesChannel. Only available in a global
+context. Since 4.0.0
+"""
+type Mutation {
+  createStore(input: CreateStoreInput!): Store!
 }`}
 </GraphQLDoc>
 
@@ -2023,6 +2081,27 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="deletestore"></a>
+
+## deleteStore
+
+<GraphQLDoc
+  type="mutation"
+  typeName="deleteStore"
+  typeLinks={{
+    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Delete a Store with its Markets and SalesChannels. A Store which still owns entities, or the
+first Store of the install, can't be deleted. Only available in a global context. Since 4.0.0
+"""
+type Mutation {
+  deleteStore(id: ID!): DeletionResponse!
+}`}
+</GraphQLDoc>
+
 <a name="deletetag"></a>
 
 ## deleteTag
@@ -2422,7 +2501,7 @@ type Mutation {
     ID: '/reference/graphql-api/admin/object-types#id',
   }}
 >
-{`"""Remove an OrderLine from the draft Order"""
+{`"""Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup."""
 type Mutation {
   removeDraftOrderLine(orderId: ID!, orderLineId: ID!): RemoveOrderItemsResult!
 }`}
@@ -2691,6 +2770,27 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
+<a name="removestocklocationsfromstores"></a>
+
+## removeStockLocationsFromStores
+
+<GraphQLDoc
+  type="mutation"
+  typeName="removeStockLocationsFromStores"
+  typeLinks={{
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
+    StockLocationsToStoresInput: '/reference/graphql-api/admin/input-types#stocklocationstostoresinput',
+  }}
+>
+{`"""
+Removes StockLocations from Stores, named by id. Needs DeleteStockLocation in each Store. A
+location can't be removed from the Store which owns it: that is an error. Since 4.0.0
+"""
+type Mutation {
+  removeStockLocationsFromStores(input: StockLocationsToStoresInput!): [StockLocation!]!
+}`}
+</GraphQLDoc>
+
 <a name="requestcustomerpasswordreset"></a>
 
 ## requestCustomerPasswordReset
@@ -2834,6 +2934,27 @@ type Mutation {
 {`"""Upload, replace or remove the active Administrator's profile picture"""
 type Mutation {
   setActiveAdministratorAvatar(file: Upload): Administrator!
+}`}
+</GraphQLDoc>
+
+<a name="setcollectionsstorelisting"></a>
+
+## setCollectionsStoreListing
+
+<GraphQLDoc
+  type="mutation"
+  typeName="setCollectionsStoreListing"
+  typeLinks={{
+    Collection: '/reference/graphql-api/admin/object-types#collection',
+    SetCollectionsStoreListingInput: '/reference/graphql-api/admin/input-types#setcollectionsstorelistinginput',
+  }}
+>
+{`"""
+Lists or unlists Collections in Stores, named by id. Listing needs UpdateCatalog or
+UpdateCollection in each Store, and unlisting needs DeleteCatalog or DeleteCollection. Since 4.0.0
+"""
+type Mutation {
+  setCollectionsStoreListing(input: SetCollectionsStoreListingInput!): [Collection!]!
 }`}
 </GraphQLDoc>
 
@@ -3011,6 +3132,51 @@ type Mutation {
 {`"""Allows a different Customer to be assigned to an Order. Added in v2.2.0."""
 type Mutation {
   setOrderCustomer(input: SetOrderCustomerInput!): Order
+}`}
+</GraphQLDoc>
+
+<a name="setproductvariantsstorelisting"></a>
+
+## setProductVariantsStoreListing
+
+<GraphQLDoc
+  type="mutation"
+  typeName="setProductVariantsStoreListing"
+  typeLinks={{
+    ProductVariantStoreListing: '/reference/graphql-api/admin/object-types#productvariantstorelisting',
+    SetProductVariantsStoreListingInput: '/reference/graphql-api/admin/input-types#setproductvariantsstorelistinginput',
+  }}
+>
+{`"""
+Lists, pauses or unlists the shop's Listing of ProductVariants in Stores, as
+setProductsStoreListing does for Products. Needs UpdateCatalog in each Store. Since 4.0.0
+"""
+type Mutation {
+  setProductVariantsStoreListing(input: SetProductVariantsStoreListingInput!): [ProductVariantStoreListing!]!
+}`}
+</GraphQLDoc>
+
+<a name="setproductsstorelisting"></a>
+
+## setProductsStoreListing
+
+<GraphQLDoc
+  type="mutation"
+  typeName="setProductsStoreListing"
+  typeLinks={{
+    ProductStoreListing: '/reference/graphql-api/admin/object-types#productstorelisting',
+    SetProductsStoreListingInput: '/reference/graphql-api/admin/input-types#setproductsstorelistinginput',
+  }}
+>
+{`"""
+Lists, pauses or unlists Products in Stores, named by id, in a global context or in a Store's
+own. Listing a Product which is not in a Store assigns it, with its variants. Pausing one keeps it
+in the Store off sale. Unlisting removes it, or pauses it where the Store lists it without a row.
+Needs UpdateCatalog or UpdateProduct in each Store. A Seller's Listing is set with
+setListingStatus. Since 4.0.0
+"""
+type Mutation {
+  setProductsStoreListing(input: SetProductsStoreListingInput!): [ProductStoreListing!]!
 }`}
 </GraphQLDoc>
 
@@ -3783,6 +3949,27 @@ type Mutation {
 >
 {`type Mutation {
   updateStockLocation(input: UpdateStockLocationInput!): StockLocation!
+}`}
+</GraphQLDoc>
+
+<a name="updatestore"></a>
+
+## updateStore
+
+<GraphQLDoc
+  type="mutation"
+  typeName="updateStore"
+  typeLinks={{
+    Store: '/reference/graphql-api/admin/object-types#store',
+    UpdateStoreInput: '/reference/graphql-api/admin/input-types#updatestoreinput',
+  }}
+>
+{`"""
+Update a Store. The other settings of its default Market and SalesChannel are updated with
+updateMarket and updateSalesChannel. Since 4.0.0
+"""
+type Mutation {
+  updateStore(input: UpdateStoreInput!): Store!
 }`}
 </GraphQLDoc>
 

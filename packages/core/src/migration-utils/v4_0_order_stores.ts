@@ -111,14 +111,7 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
         return (inCurrency.find(m => idsAreEqual(m.id, store?.defaultMarketId)) ?? inCurrency[0])?.id ?? null;
     };
     const withoutMarket = new Map<string, OrdersWithoutMarket>();
-    // The seller Channels of the lines: from the v3 column while migrateOrderLineSellers() has not
-    // dropped it, and else the Channels of the Seller of each line
-    const lineSellerChannelsSql = (await sql.columns('order_line')).includes('sellerChannelId')
-        ? `SELECT DISTINCT ${esc('orderId')}, ${esc('sellerChannelId')} FROM ${tbl('order_line')}
-           WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`
-        : `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
-           FROM ${tbl('order_line')} ol INNER JOIN ${tbl('channel')} c ON c.${esc('sellerId')} = ol.${esc('sellerId')}
-           WHERE ol.${esc('orderId')} IN (:...orderIds)`;
+    const lineSellerChannelsSql = await getLineSellerChannelsSql(sql);
     const isNotSellerOrder = `(${esc('type')} <> :sellerType OR ${esc('aggregateOrderId')} IS NULL)`;
     let migrated = 0;
     let lastId: ID | undefined;
@@ -150,21 +143,11 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
             { storeId: ID; marketId: ID | null; salesChannelId: ID | null; ids: ID[] }
         >();
         for (const order of orders) {
-            const channelIds = assignments
-                .filter(a => idsAreEqual(a.orderId, order.id))
-                .map(a => a.channelId)
-                .sort(compareIdsForLockOrder);
-            const ownChannels = channelIds.filter(
-                id =>
-                    !idsAreEqual(id, defaultChannel.id) &&
-                    !sellerChannels.some(
-                        s => idsAreEqual(s.orderId, order.id) && idsAreEqual(s.sellerChannelId, id),
-                    ),
+            const channelId = chooseOrderChannel(
+                assignments.filter(a => idsAreEqual(a.orderId, order.id)).map(a => a.channelId),
+                defaultChannel.id,
+                sellerChannels.filter(s => idsAreEqual(s.orderId, order.id)).map(s => s.sellerChannelId),
             );
-            const channelId =
-                ownChannels[0] ??
-                channelIds.find(id => !idsAreEqual(id, defaultChannel.id)) ??
-                defaultChannel.id;
             const storeId = getStoreIdOfChannel(channelId);
             const marketId = marketOf(storeId, order.currencyCode);
             const salesChannelId = salesChannels.find(s => idsAreEqual(s.storeId, storeId))?.id ?? null;
@@ -206,6 +189,117 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
         );
     }
     return { migrated, withoutMarket: [...withoutMarket.values()], sellerOrders };
+}
+
+/**
+ * The query for the seller Channels of the lines of some Orders (`:...orderIds`): from the v3
+ * column while `migrateOrderLineSellers()` has not dropped it, and else the Channels of the Seller
+ * of each line.
+ *
+ * @internal
+ */
+export async function getLineSellerChannelsSql(sql: MigrationSql): Promise<string> {
+    const { esc, tbl } = sql;
+    return (await sql.columns('order_line')).includes('sellerChannelId')
+        ? `SELECT DISTINCT ${esc('orderId')} AS ${esc('orderId')}, ${esc('sellerChannelId')} AS ${esc('sellerChannelId')}
+           FROM ${tbl('order_line')}
+           WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`
+        : `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
+           FROM ${tbl('order_line')} ol INNER JOIN ${tbl('channel')} c ON c.${esc('sellerId')} = ol.${esc('sellerId')}
+           WHERE ol.${esc('orderId')} IN (:...orderIds)`;
+}
+
+/**
+ * The Channel whose Store an Order that is not a seller Order goes to: the Channel it was placed
+ * in, leaving out the default Channel and the Channels of the sellers of its lines. With several,
+ * the one with the lowest id, and with none, the default Channel.
+ *
+ * @internal
+ */
+export function chooseOrderChannel(channelIds: ID[], defaultChannelId: ID, sellerChannelIds: ID[]): ID {
+    const sorted = [...channelIds].sort(compareIdsForLockOrder);
+    const nonDefault = sorted.filter(id => !idsAreEqual(id, defaultChannelId));
+    return (
+        nonDefault.find(id => !sellerChannelIds.some(s => idsAreEqual(s, id))) ??
+        nonDefault[0] ??
+        defaultChannelId
+    );
+}
+
+const ORDER_BATCH_SIZE = 500;
+
+/** The counts of `countOrdersByChannel()`, by Channel id. @internal */
+export type OrderCountsByChannel = Map<string, { orders: number; sellerOrders: number }>;
+
+/**
+ * The Orders which `migrateOrdersToStores()` gives to the Store of each Channel, by Channel id,
+ * from the v3 Channels of the Orders: `orders` other than seller Orders, and the `sellerOrders`
+ * of those, which go to the Store of their aggregate Order. It counts as it reads the Orders in
+ * batches, so it holds one batch at a time. Empty once the v3 table is gone.
+ *
+ * @internal
+ */
+export async function countOrdersByChannel(
+    sql: MigrationSql,
+    defaultChannelId: ID,
+): Promise<OrderCountsByChannel> {
+    const { esc, tbl } = sql;
+    const counts = new Map<string, { orders: number; sellerOrders: number }>();
+    if (!(await sql.hasTable('order_channels_channel'))) {
+        return counts;
+    }
+    const lineSellerChannelsSql = await getLineSellerChannelsSql(sql);
+    let lastId: ID | undefined;
+    for (;;) {
+        const after = lastId == null ? '' : `WHERE ${esc('id')} > :lastId`;
+        const orders = await sql.rows<{ id: ID; type: string; aggregateOrderId: ID | null }>(
+            `SELECT ${esc('id')} AS ${esc('id')}, ${esc('type')} AS ${esc('type')},
+                ${esc('aggregateOrderId')} AS ${esc('aggregateOrderId')}
+             FROM ${tbl('order')} ${after} ORDER BY ${esc('id')} LIMIT ${ORDER_BATCH_SIZE}`,
+            { lastId },
+        );
+        if (!orders.length) {
+            break;
+        }
+        lastId = orders[orders.length - 1].id;
+        // A seller Order is counted with its aggregate Order, below
+        const storeOrders = orders.filter(o => !(o.type === SELLER_ORDER_TYPE && o.aggregateOrderId != null));
+        if (!storeOrders.length) {
+            continue;
+        }
+        const orderIds = storeOrders.map(o => o.id);
+        const assignments = await sql.rows<{ orderId: ID; channelId: ID }>(
+            `SELECT ${esc('orderId')} AS ${esc('orderId')}, ${esc('channelId')} AS ${esc('channelId')}
+             FROM ${tbl('order_channels_channel')} WHERE ${esc('orderId')} IN (:...orderIds)`,
+            { orderIds },
+        );
+        const sellerChannels = await sql.rows<{ orderId: ID; sellerChannelId: ID }>(lineSellerChannelsSql, {
+            orderIds,
+        });
+        const sellerOrders = await sql.rows<{ aggregateOrderId: ID; n: unknown }>(
+            `SELECT ${esc('aggregateOrderId')} AS ${esc('aggregateOrderId')}, COUNT(*) AS ${esc('n')}
+             FROM ${tbl('order')}
+             WHERE ${esc('type')} = :sellerType AND ${esc('aggregateOrderId')} IN (:...orderIds)
+             GROUP BY ${esc('aggregateOrderId')}`,
+            { sellerType: SELLER_ORDER_TYPE, orderIds },
+        );
+        for (const order of storeOrders) {
+            const channelId = String(
+                chooseOrderChannel(
+                    assignments.filter(a => idsAreEqual(a.orderId, order.id)).map(a => a.channelId),
+                    defaultChannelId,
+                    sellerChannels.filter(s => idsAreEqual(s.orderId, order.id)).map(s => s.sellerChannelId),
+                ),
+            );
+            const count = counts.get(channelId) ?? { orders: 0, sellerOrders: 0 };
+            count.orders += 1;
+            count.sellerOrders += Number(
+                sellerOrders.find(s => idsAreEqual(s.aggregateOrderId, order.id))?.n ?? 0,
+            );
+            counts.set(channelId, count);
+        }
+    }
+    return counts;
 }
 
 /**

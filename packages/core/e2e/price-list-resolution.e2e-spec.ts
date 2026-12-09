@@ -61,7 +61,7 @@ describe('Price-list resolution', () => {
     const variantIds = {} as Record<WorldVariant, string>;
     const targetIds = { g1: '101', c1: '202' };
 
-    const createChannel = (code: string) => createPriceTestChannel(adminClient, code);
+    const createTestStore = (code: string) => createPriceTestChannel(adminClient, code);
 
     async function createVariants(token: string, names: WorldVariant[]) {
         adminClient.setChannelToken(token);
@@ -157,8 +157,8 @@ describe('Price-list resolution', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        storeIds.store = await createChannel('resolution-store');
-        storeIds.other = await createChannel('resolution-other');
+        storeIds.store = await createTestStore('resolution-store');
+        storeIds.other = await createTestStore('resolution-other');
         const globals = (Object.keys(WORLD_VARIANTS) as WorldVariant[]).filter(
             v => WORLD_VARIANTS[v] === 'global',
         );

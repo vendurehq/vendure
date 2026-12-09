@@ -356,7 +356,7 @@ describe('Order entity methods', () => {
                     new Surcharge({
                         description: 'Special surcharge',
                         listPrice: 400,
-                        listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+                        listPriceIncludesTax: ctx.requireMarket().pricesIncludeTax,
                         taxLines: [
                             { description: 'Special surcharge tax', taxRate: 50 },
                             { description: 'Special surcharge second tax', taxRate: 20 },
@@ -366,7 +366,7 @@ describe('Order entity methods', () => {
                     new Surcharge({
                         description: 'Other surcharge',
                         listPrice: 500,
-                        listPriceIncludesTax: ctx.channel.pricesIncludeTax,
+                        listPriceIncludesTax: ctx.requireMarket().pricesIncludeTax,
                         taxLines: [{ description: 'Other surcharge tax', taxRate: 0 }],
                         sku: 'other-surcharge',
                     }),

@@ -3,9 +3,7 @@ import { MiddlewareConsumer } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
 import { Test, TestingModule } from '@nestjs/testing';
 import { TypeOrmModule } from '@nestjs/typeorm';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
-    ChannelService,
     DefaultMoneyStrategy,
     EntityHydrator,
     EventBus,
@@ -19,6 +17,7 @@ import {
     PluginCommonModule,
     ProcessContext,
     RequestContext,
+    RequestContextService,
     resetConfig,
     SalesChannel,
     setConfig,
@@ -107,7 +106,7 @@ describe('EmailPlugin', () => {
 
     it('setting from, recipient, subject', async () => {
         const ctx = RequestContext.deserialize({
-            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: true,
             _languageCode: LanguageCode.en,
         } as any);
         const handler = new EmailEventListener('test')
@@ -127,10 +126,11 @@ describe('EmailPlugin', () => {
     });
 
     // The processor rebuilds the job's context with RequestContextService.deserialize(), which
-    // loads the full Store, Market and SalesChannel of a context whose Channel has an id.
+    // loads the full Store, Market and SalesChannel of a context whose Store has an id.
     it('processes an email in a context with the full Store, Market and SalesChannel', async () => {
         const ctx = RequestContext.deserialize({
-            _channel: { id: 1, code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: false,
+            _store: { id: 1, code: 'serialized-store' },
             _languageCode: LanguageCode.en,
         } as any);
         const fileLoader = new FileBasedTemplateLoader(path.join(__dirname, '../test-templates'));
@@ -148,17 +148,26 @@ describe('EmailPlugin', () => {
             .setSubject('Hello');
 
         await initPluginWithHandlers([handler], { templateLoader });
-        const channelService = module.get(ChannelService);
-        const getStoreMirror = vi.spyOn(channelService, 'getStoreMirror').mockResolvedValue({
+        const requestContextService = module.get(RequestContextService);
+        const hydratedCtx = new RequestContext({
+            apiType: 'shop',
+            isAuthorized: true,
+            authorizedAsOwnerOnly: false,
+            languageCode: LanguageCode.en,
             store: new Store({ id: 1, code: 'full-store', customFields: { brand: 'acme' } }),
-            market: new Market({ id: 1, code: 'full-market' }),
+            market: new Market({ id: 1, storeId: 1, code: 'full-market' }),
             salesChannel: new SalesChannel({ id: 1, storeId: 1, code: 'full-sales-channel', token: 'token' }),
-        });
+        } as any);
+        const deserializeSpy = vi
+            .spyOn(requestContextService, 'deserialize')
+            .mockResolvedValue(hydratedCtx);
 
         await eventBus.publish(new MockEvent(ctx, true));
         await pause();
         expect(onSend.mock.calls[0][0].subject).toBe('Hello');
-        expect(getStoreMirror).toHaveBeenCalledWith(expect.anything(), 1);
+        expect(deserializeSpy).toHaveBeenCalledWith(
+            expect.objectContaining({ _store: expect.objectContaining({ id: 1, code: 'serialized-store' }) }),
+        );
         expect(processorCtx?.store?.code).toBe('full-store');
         expect(processorCtx?.store?.customFields).toEqual({ brand: 'acme' });
         expect(processorCtx?.salesChannel?.token).toBe('token');
@@ -166,7 +175,7 @@ describe('EmailPlugin', () => {
 
     describe('event filtering', () => {
         const ctx = RequestContext.deserialize({
-            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: true,
             _languageCode: LanguageCode.en,
         } as any);
 
@@ -234,7 +243,7 @@ describe('EmailPlugin', () => {
 
     describe('templateVars', () => {
         const ctx = RequestContext.deserialize({
-            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: true,
             _languageCode: LanguageCode.en,
         } as any);
 
@@ -403,7 +412,7 @@ describe('EmailPlugin', () => {
 
     describe('plain text body', () => {
         const ctx = RequestContext.deserialize({
-            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: true,
             _languageCode: LanguageCode.en,
         } as any);
 
@@ -498,7 +507,7 @@ describe('EmailPlugin', () => {
 
     describe('handlebars helpers', () => {
         const ctx = RequestContext.deserialize({
-            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: true,
             _languageCode: LanguageCode.en,
         } as any);
 
@@ -547,7 +556,7 @@ describe('EmailPlugin', () => {
 
     describe('multiple configs', () => {
         const ctx = RequestContext.deserialize({
-            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: true,
             _languageCode: LanguageCode.en,
         } as any);
 
@@ -559,7 +568,7 @@ describe('EmailPlugin', () => {
                 .setRecipient(() => 'test@test.com')
                 .setTemplateVars(() => ({ name: 'Test' }))
                 .addTemplate({
-                    channelCode: 'default',
+                    storeCode: 'default',
                     languageCode: LanguageCode.de,
                     templateFile: 'body.de.hbs',
                     subject: 'Servus, {{ name }}!',
@@ -589,7 +598,7 @@ describe('EmailPlugin', () => {
                 .setLanguageCode(() => LanguageCode.de)
                 .setTemplateVars(() => ({ name: 'Test' }))
                 .addTemplate({
-                    channelCode: 'default',
+                    storeCode: 'default',
                     languageCode: LanguageCode.de,
                     templateFile: 'body.de.hbs',
                     subject: 'Servus, {{ name }}!',
@@ -600,6 +609,37 @@ describe('EmailPlugin', () => {
             await pause();
             expect(onSend.mock.calls[1][0].subject).toBe('Servus, Test!');
             expect(onSend.mock.calls[1][0].body).toContain('German body.');
+        });
+
+        it('matches storeCode against ctx.store.code', async () => {
+            const handler = new EmailEventListener('test')
+                .on(MockEvent)
+                .setFrom('"test from" <noreply@test.com>')
+                .setSubject('Hello, {{ name }}!')
+                .setRecipient(() => 'test@test.com')
+                .setTemplateVars(() => ({ name: 'Test' }))
+                .addTemplate({
+                    storeCode: 'dach-store',
+                    languageCode: 'default',
+                    templateFile: 'body.de.hbs',
+                    subject: 'DACH: {{ name }}!',
+                });
+
+            await initPluginWithHandlers([handler]);
+            const requestContextService = module.get(RequestContextService);
+            vi.spyOn(requestContextService, 'deserialize').mockImplementation(async serialized =>
+                RequestContext.deserialize(serialized),
+            );
+
+            const storeCtx = RequestContext.deserialize({
+                _isGlobal: false,
+                _store: { id: 2, code: 'dach-store' },
+                _languageCode: LanguageCode.en,
+            } as any);
+            await eventBus.publish(new MockEvent(storeCtx, true));
+            await pause();
+            expect(onSend.mock.calls[0][0].subject).toBe('DACH: Test!');
+            expect(onSend.mock.calls[0][0].body).toContain('German body.');
         });
     });
 
@@ -621,7 +661,7 @@ describe('EmailPlugin', () => {
             await eventBus.publish(
                 new MockEvent(
                     RequestContext.deserialize({
-                        _channel: { code: DEFAULT_CHANNEL_CODE },
+                        _isGlobal: true,
                         _languageCode: LanguageCode.en,
                     } as any),
                     true,
@@ -649,7 +689,7 @@ describe('EmailPlugin', () => {
             await eventBus.publish(
                 new MockEvent(
                     RequestContext.deserialize({
-                        _channel: { code: DEFAULT_CHANNEL_CODE },
+                        _isGlobal: true,
                         _languageCode: LanguageCode.en,
                     } as any),
                     true,
@@ -683,7 +723,7 @@ describe('EmailPlugin', () => {
 
     describe('attachments', () => {
         const ctx = RequestContext.deserialize({
-            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: true,
             _languageCode: LanguageCode.en,
         } as any);
         const TEST_IMAGE_PATH = path.join(__dirname, '../test-fixtures/test.jpg');
@@ -875,7 +915,7 @@ describe('EmailPlugin', () => {
         });
 
         const ctx = RequestContext.deserialize({
-            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: true,
             _languageCode: LanguageCode.en,
         } as any);
 
@@ -970,7 +1010,7 @@ describe('EmailPlugin', () => {
     describe('error handling', () => {
         it('Logs an error if the template file is not found', async () => {
             const ctx = RequestContext.deserialize({
-                _channel: { code: DEFAULT_CHANNEL_CODE },
+                _isGlobal: true,
                 _languageCode: LanguageCode.en,
             } as any);
             testingLogger.errorSpy.mockClear();
@@ -990,7 +1030,7 @@ describe('EmailPlugin', () => {
 
         it('Logs a Handlebars error if the template is invalid', async () => {
             const ctx = RequestContext.deserialize({
-                _channel: { code: DEFAULT_CHANNEL_CODE },
+                _isGlobal: true,
                 _languageCode: LanguageCode.en,
             } as any);
             testingLogger.errorSpy.mockClear();
@@ -1010,7 +1050,7 @@ describe('EmailPlugin', () => {
 
         it('Logs an error if the loadData method throws', async () => {
             const ctx = RequestContext.deserialize({
-                _channel: { code: DEFAULT_CHANNEL_CODE },
+                _isGlobal: true,
                 _languageCode: LanguageCode.en,
             } as any);
             testingLogger.errorSpy.mockClear();
@@ -1035,7 +1075,7 @@ describe('EmailPlugin', () => {
     describe('custom sender', () => {
         it('should allow a custom sender to be utilized', async () => {
             const ctx = RequestContext.deserialize({
-                _channel: { code: DEFAULT_CHANNEL_CODE },
+                _isGlobal: true,
                 _languageCode: LanguageCode.en,
             } as any);
             const handler = new EmailEventListener('test')
@@ -1064,7 +1104,7 @@ describe('EmailPlugin', () => {
 
     describe('optional address fields', () => {
         const ctx = RequestContext.deserialize({
-            _channel: { code: DEFAULT_CHANNEL_CODE },
+            _isGlobal: true,
             _languageCode: LanguageCode.en,
         } as any);
 
@@ -1138,7 +1178,7 @@ describe('EmailPlugin', () => {
                 },
             });
             const ctx = RequestContext.deserialize({
-                _channel: { code: DEFAULT_CHANNEL_CODE },
+                _isGlobal: true,
                 _languageCode: LanguageCode.en,
             } as any);
             await module!.get(EventBus).publish(new MockEvent(ctx, true));
@@ -1150,7 +1190,7 @@ describe('EmailPlugin', () => {
 
         it('Passes injector and context to transport function', async () => {
             const ctx = RequestContext.deserialize({
-                _channel: { code: DEFAULT_CHANNEL_CODE },
+                _isGlobal: true,
                 _languageCode: LanguageCode.en,
             } as any);
             await module!.get(EventBus).publish(new MockEvent(ctx, true));
@@ -1168,7 +1208,7 @@ describe('EmailPlugin', () => {
     describe('Dynamic subject handling', () => {
         it('With string', async () => {
             const ctx = RequestContext.deserialize({
-                _channel: { code: DEFAULT_CHANNEL_CODE },
+                _isGlobal: true,
                 _languageCode: LanguageCode.en,
             } as any);
             const handler = new EmailEventListener('test')
@@ -1188,7 +1228,7 @@ describe('EmailPlugin', () => {
         });
         it('With callback function', async () => {
             const ctx = RequestContext.deserialize({
-                _channel: { code: DEFAULT_CHANNEL_CODE },
+                _isGlobal: true,
                 _languageCode: LanguageCode.en,
             } as any);
             const handler = new EmailEventListener('test')
@@ -1239,7 +1279,7 @@ describe('EmailPlugin', () => {
             const loader = new CustomLanguageAwareTemplateLoader(templatePath);
 
             const requestContext = RequestContext.deserialize({
-                _channel: { code: DEFAULT_CHANNEL_CODE },
+                _isGlobal: true,
                 _languageCode: LanguageCode.de,
             } as any);
 

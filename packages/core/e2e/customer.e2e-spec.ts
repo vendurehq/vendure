@@ -21,6 +21,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -39,7 +40,6 @@ import {
     addNoteToCustomerDocument,
     createAddressDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCustomerDocument,
     createRoleDocument,
     deleteCustomerAddressDocument,
@@ -938,19 +938,17 @@ describe('Customer resolver', () => {
             const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
                 input: { code: 'verify-scope-pool' },
             });
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'verify-scope-channel',
-                    customerPoolId: createCustomerPool.id,
-                    token: 'verify-scope-channel-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { token } = await createStore(adminClient, {
+                code: 'verify-scope-channel',
+                customerPoolId: createCustomerPool.id,
+                token: 'verify-scope-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            expect('token' in createChannel && createChannel.token).toBe('verify-scope-channel-token');
+            expect(token).toBe('verify-scope-channel-token');
 
             adminClient.setChannelToken('verify-scope-channel-token');
             try {

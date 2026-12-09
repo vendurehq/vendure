@@ -18,3 +18,4 @@ export function leaseE2eSlot(): Promise<number>;
 export function acquireSlot(options?: AcquireOptions): Promise<SlotLease>;
 export function clearRedisKeys(slot: number, options?: { host?: string; port?: number }): Promise<number>;
 export function withE2eSlot(name: string, slot?: number): string;
+export function getDashboardE2ePorts(slot: number): { vendurePort: number; vitePort: number };

@@ -943,6 +943,8 @@ enum NotPurchasableReason {
   MARKET_EXCLUDED
   """The assortment of the request's SalesChannel does not offer the ProductVariant"""
   NOT_IN_SALES_CHANNEL
+  """A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0"""
+  NOT_VISIBLE_TO_BUYER
   """The ProductVariant has a price in the active Channel, but not in the active currency"""
   PRICE_MISSING
   """The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"""
@@ -1430,6 +1432,30 @@ enum StoreGlobalCatalog {
   ALL
   """Only those with a row in the Store, as Channels did in v3."""
   SELECTED
+}`}
+</GraphQLDoc>
+
+<a name="storelistingstatus"></a>
+
+## StoreListingStatus
+
+<GraphQLDoc
+  type="enum"
+  typeName="StoreListingStatus"
+  typeLinks={{}}
+>
+{`"""
+Whether a Store sells a Product, or the shop's offer of a ProductVariant.
+
+@since 4.0.0
+"""
+enum StoreListingStatus {
+  """In the Store and on sale, if it is enabled too"""
+  LISTED
+  """In the Store, taken off sale"""
+  PAUSED
+  """Not in the Store"""
+  NOT_LISTED
 }`}
 </GraphQLDoc>
 

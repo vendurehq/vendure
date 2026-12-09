@@ -1,11 +1,8 @@
 import { type Page, expect, test } from '@playwright/test';
 
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
-import {
-    createPriceFactorFixture,
-    selectAssignChannel,
-    typePriceFactor,
-} from '../../utils/price-factor-fixture.js';
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 async function navigateToLaptopProduct(page: Page) {
@@ -1051,124 +1048,100 @@ for (const productCount of [0, 1, 2]) {
     });
 }
 
-// #3777 — per-channel enabled: the Availability block, next to the global Enabled switch
-test.describe('per-channel enabled on the product detail page', () => {
-    test.describe.configure({ mode: 'serial' });
-    // The Availability block is only shown when there is more than one channel
-    const channelCode = `e2e-enabled-product-${Date.now()}`;
-    let channelId = '';
-
-    test.beforeAll(async ({ browser }) => {
-        const page = await browser.newPage();
-        const client = new VendureAdminClient(page);
-        await client.login();
-        channelId = (await client.createChannel(channelCode)).id;
-        await page.close();
-    });
-
-    test.afterAll(async ({ browser }) => {
-        const page = await browser.newPage();
-        const client = new VendureAdminClient(page);
-        await client.login();
-        await client.deleteChannel(channelId);
-        await page.close();
-    });
-
-    test('hides and shows the product in the active channel, leaving the global value', async ({ page }) => {
-        // Use a dedicated product, not the seeded "Laptop": hiding Laptop in the default channel
-        // makes the tests that run in parallel fail to add it to an order.
-        const client = new VendureAdminClient(page);
-        await client.login();
-        const { createProduct } = await client.gql(
-            `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
-            {
-                input: {
-                    enabled: true,
-                    translations: [
-                        {
-                            languageCode: 'en',
-                            name: 'E2E Channel Visibility Product',
-                            slug: `e2e-channel-visibility-${Date.now()}`,
-                            description: '',
-                        },
-                    ],
-                },
-            },
-        );
-        const productId = createProduct.id as string;
-        await page.goto(`/products/${productId}`);
-        const availability = page.getByTestId('channel-availability');
-        const visibleSwitch = availability.getByRole('switch', { name: 'Visible in this channel' });
-        const readValues = async () =>
-            (
-                await client.gql(`query ($id: ID!) { product(id: $id) { enabled enabledInChannel } }`, {
-                    id: productId,
-                })
-            ).product;
-        const save = () =>
-            Promise.all([
-                page.waitForResponse(
-                    response =>
-                        response.url().includes('/admin-api') &&
-                        response.request().postData()?.includes('UpdateProduct') === true &&
-                        response.status() === 200,
-                ),
-                page.getByRole('button', { name: 'Update' }).click(),
-            ]);
-
-        await expect(visibleSwitch).toBeChecked();
+// v4 Channel redesign: the Product "Stores" block lists Stores and lets admins list, pause and resume
+test.describe('Stores block on the product detail page', () => {
+    test('lists both seeded Stores in All Stores scope and supports list, pause, resume and unlist', async ({
+        browser,
+    }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-product-stores-${stamp}`;
+        const name = `E2E Product Stores Block ${stamp}`;
         try {
-            await visibleSwitch.click();
-            await expect(visibleSwitch).not.toBeChecked();
-            await save();
-            expect(await readValues()).toEqual({ enabled: true, enabledInChannel: false });
+            await fixtures.createStore(storeCode);
+            const { productId } = await fixtures.createProduct(name);
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-product-stores-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog', 'ReadSettings', 'ReadStore'],
+                { kind: 'GLOBAL' },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto(`/products/${productId}`);
+                await setDashboardScope(page, { kind: 'GLOBAL' });
+                const block = page.getByTestId('product-stores-block');
+                await expect(block).toBeVisible();
 
-            await page.reload();
-            await expect(visibleSwitch).not.toBeChecked();
+                const defaultRow = block.getByTestId('store-listing-row-__default_channel__');
+                const secondRow = block.getByTestId(`store-listing-row-${storeCode}`);
+                await expect(defaultRow).toBeVisible();
+                await expect(secondRow).toBeVisible();
+                await expect(defaultRow).toContainText('Listed');
+                await expect(secondRow).toContainText('Not listed');
 
-            // The global switch is the master switch: when it is off, the help text says so
-            await page.getByTestId('product-enabled-switch').getByRole('switch').click();
-            await expect(availability).toContainText('Disabled in every channel');
-            await page.getByTestId('product-enabled-switch').getByRole('switch').click();
+                // List in second Store
+                await secondRow.getByRole('button', { name: 'List', exact: true }).click();
+                await expect(secondRow).toContainText('Listed');
+                await saveScreenshot(page, 'b2-product-stores-block');
 
-            await visibleSwitch.click();
-            await save();
-            expect(await readValues()).toEqual({ enabled: true, enabledInChannel: true });
+                // Pause in second Store
+                await secondRow.getByRole('button', { name: 'Pause', exact: true }).click();
+                await expect(secondRow).toContainText('Paused');
+
+                // Resume in second Store
+                await secondRow.getByRole('button', { name: 'Resume', exact: true }).click();
+                await expect(secondRow).toContainText('Listed');
+
+                // Unlist from second Store
+                await secondRow.getByRole('button', { name: 'Unlist', exact: true }).click();
+                await expect(secondRow).toContainText('Not listed');
+            } finally {
+                await close();
+            }
         } finally {
-            await client.gql(`mutation ($id: ID!) { deleteProduct(id: $id) { result } }`, { id: productId });
+            await fixtures.close();
         }
     });
 });
 
-test.describe('Product detail assign to channel', () => {
-    // #5950 — the channels block uses the same price conversion factor as the bulk action
-    test('blocks an invalid price conversion factor and assigns with a typed one', async ({ page }) => {
-        const fixture = await createPriceFactorFixture(page, 'detail');
+// v4 Channel redesign: only the owner, or a global admin, edits the base data of a Product
+test.describe('read-only base data of a product', () => {
+    test('shows the base data of a global product read-only to a Store admin', async ({ browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        const stamp = Date.now();
+        const storeCode = `e2e-readonly-${stamp}`;
+        const name = `E2E Global Product ${stamp}`;
         try {
-            await page.goto(`/products/${fixture.productId}`);
-            await page.getByRole('button', { name: 'Assign to channel' }).click();
-            let dialog = await selectAssignChannel(page, fixture.channelCode);
-            await typePriceFactor(dialog, '-1');
-            await expect(dialog.getByRole('button', { name: 'Assign' })).toBeDisabled();
-
-            // Unparseable text must not keep Assign disabled once the dialog is reopened empty
-            await typePriceFactor(dialog, '1e');
-            await dialog.getByRole('button', { name: 'Cancel' }).click();
-            await expect(dialog).toBeHidden();
-            await page.getByRole('button', { name: 'Assign to channel' }).click();
-            dialog = await selectAssignChannel(page, fixture.channelCode);
-            await expect(dialog.getByRole('spinbutton')).toHaveAttribute('aria-invalid', 'false');
-            const assign = dialog.getByRole('button', { name: 'Assign' });
-            await expect(assign).toBeEnabled();
-
-            const factor = await typePriceFactor(dialog, '0.25');
-            await expect(factor).toHaveValue('0.25');
-            await expect(assign).toBeEnabled();
-            await assign.click();
-            await expect(dialog).toBeHidden();
-            await expect.poll(fixture.priceInChannel).toBe(250);
+            const storeId = await fixtures.createStore(storeCode);
+            const { productId } = await fixtures.createProduct(name);
+            await fixtures.gql(
+                `mutation ($input: SetProductsStoreListingInput!) {
+                    setProductsStoreListing(input: $input) { storeId }
+                }`,
+                { input: { productIds: [productId], storeIds: [storeId], status: 'LISTED' } },
+            );
+            const email = await fixtures.createAdministratorWithRole(
+                `e2e-readonly-${stamp}`,
+                ['ReadCatalog', 'UpdateCatalog'],
+                { kind: 'STORE', storeId },
+            );
+            const { page, close } = await fixtures.signIn(browser, email);
+            try {
+                await page.goto(`/products/${productId}`);
+                await expect(page.getByTestId('base-data-owner-notice')).toContainText('a global admin');
+                const nameInput = page
+                    .locator('[data-slot="field"]')
+                    .filter({ hasText: 'Product name' })
+                    .getByRole('textbox');
+                await expect(nameInput).toHaveValue(name);
+                await expect(nameInput).toBeDisabled();
+                await expect(page.getByTestId('product-enabled-switch').getByRole('switch')).toBeDisabled();
+                await saveScreenshot(page, 'b2a-readonly-base-data');
+            } finally {
+                await close();
+            }
         } finally {
-            await fixture.cleanup();
+            await fixtures.cleanUp();
         }
     });
 });

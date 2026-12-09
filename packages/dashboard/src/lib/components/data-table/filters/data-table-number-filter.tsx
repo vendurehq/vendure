@@ -1,7 +1,7 @@
 import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useEffect, useState } from 'react';
 import { HumanReadableOperator } from '../human-readable-operator.js';
 
@@ -18,7 +18,7 @@ export function DataTableNumberFilter({
     value: incomingValue,
     onChange,
 }: Readonly<DataTableNumberFilterProps>) {
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const initialOperator = incomingValue ? Object.keys(incomingValue)[0] : 'eq';
     const initialValue = incomingValue ? Object.values(incomingValue)[0] : 0;
     const [operator, setOperator] = useState<string>(initialOperator ?? 'eq');
@@ -78,7 +78,7 @@ export function DataTableNumberFilter({
                     name="amount"
                     value={Number.parseFloat(value) || 0}
                     onChange={newValue => onChange(newValue.toString())}
-                    currency={activeChannel?.defaultCurrencyCode ?? 'USD'}
+                    currency={market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD'}
                 />
             );
         }

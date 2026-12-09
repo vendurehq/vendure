@@ -2,6 +2,7 @@ import type { AssetStorageStrategy } from '@vendure/core';
 import {
     Asset,
     defaultCollectionFilters,
+    DefaultSearchPlugin,
     defaultShippingCalculator,
     mergeConfig,
     Product,
@@ -13,6 +14,7 @@ import {
     registerInitializer,
     SqljsInitializer,
 } from '@vendure/testing';
+import { parse } from 'graphql';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { Readable, Stream, Writable } from 'node:stream';
@@ -27,6 +29,7 @@ import {
     e2eShippingCalculators,
 } from './fixtures/e2e-shared-config.js';
 import { initialData } from './fixtures/initial-data.js';
+import { E2eKitStrategy } from './fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from './fixtures/pricing-test-skus.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
@@ -104,6 +107,9 @@ export default async function globalSetup() {
     const { PricingTestPlugin } = await importWithSwc<{
         PricingTestPlugin: { init(skus: typeof PRICING_TEST_SKUS): new (...args: any[]) => any };
     }>(path.join(__dirname, 'fixtures', 'pricing-test-plugin.ts'));
+    const { SellerOrderTestPlugin } = await importWithSwc<{
+        SellerOrderTestPlugin: new (...args: any[]) => any;
+    }>(path.join(__dirname, 'fixtures', 'seller-order-test-plugin.ts'));
 
     const config = mergeConfig(defaultTestConfig, {
         apiOptions: {
@@ -130,23 +136,54 @@ export default async function globalSetup() {
         },
         // PricingTestPlugin reserves the SKUs in pricing-test-skus.ts for pricing cases: a test
         // that orders them gets a deposit charge or an estimate.
-        plugins: [CustomHistoryEntryPlugin as any, PricingTestPlugin.init(PRICING_TEST_SKUS) as any],
+        plugins: [
+            DefaultSearchPlugin,
+            CustomHistoryEntryPlugin as any,
+            PricingTestPlugin.init(PRICING_TEST_SKUS) as any,
+            SellerOrderTestPlugin as any,
+        ],
         customFields: e2eCustomFields,
         // mergeConfig replaces arrays, so keep the defaults explicitly.
         catalogOptions: {
             collectionFilters: [...defaultCollectionFilters, ...e2eCollectionFilters],
+            // Makes "Slr Camera" a kit, for the kit cases of the order tests
+            variantComponentStrategy: new E2eKitStrategy(),
         },
         shippingOptions: {
             shippingCalculators: [defaultShippingCalculator, ...e2eShippingCalculators],
         },
     });
 
-    const { server } = createTestEnvironment(config);
+    const { server, adminClient } = createTestEnvironment(config);
     await server.init({
         initialData,
         productsCsvPath: path.join(__dirname, '../../core/e2e/fixtures/e2e-products-full.csv'),
         customerCount: 5,
     });
+
+    // Ensure the DefaultSearchPlugin index is populated for the seeded catalog.
+    await adminClient.asSuperAdmin();
+    const { reindex } = await adminClient.query<{ reindex: { id: string } }>(
+        parse(`mutation { reindex { id } }`),
+    );
+    const deadline = Date.now() + 30_000;
+    let finalState: string | undefined;
+    while (Date.now() < deadline) {
+        const { job } = await adminClient.query<{ job: { state: string } | null }>(
+            parse(`query ($id: ID!) { job(jobId: $id) { state } }`),
+            { id: reindex.id },
+        );
+        finalState = job?.state;
+        if (finalState === 'COMPLETED' || finalState === 'FAILED' || finalState === 'CANCELLED') {
+            break;
+        }
+        await new Promise(resolve => setTimeout(resolve, 100));
+    }
+    if (finalState !== 'COMPLETED') {
+        throw new Error(
+            `DefaultSearchPlugin reindex job ${reindex.id} did not complete (state: ${finalState ?? 'TIMED_OUT'})`,
+        );
+    }
 
     // Seed the readonly relation custom fields of #4902 on the "laptop" product. Readonly custom
     // fields are not in the GraphQL input types, so they cannot be set via the Admin API.

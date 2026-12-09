@@ -104,7 +104,7 @@ export class McpAdminResolver {
                 now: new Date(),
             });
         }
-        this.scopeToChannel(qb, 'mcpoauthgrant', ctx.channelId);
+        this.scopeToStore(qb, 'mcpoauthgrant', ctx.store?.id ?? null);
         this.applyDefaultOrder(qb, 'mcpoauthgrant', args.options?.sort, 'lastActivityAt');
         const [items, totalItems] = await qb.getManyAndCount();
         return { items, totalItems };
@@ -127,7 +127,7 @@ export class McpAdminResolver {
             ctx,
             entityAlias: 'log',
         });
-        this.scopeToChannel(qb, 'log', ctx.channelId);
+        this.scopeToStore(qb, 'log', ctx.store?.id ?? null);
         this.applyDefaultOrder(qb, 'log', args.options?.sort, 'createdAt');
         const [items, totalItems] = await qb.getManyAndCount();
         return { items, totalItems };
@@ -143,7 +143,7 @@ export class McpAdminResolver {
                 `Invalid timeRange "${timeRange}" - use one of ${Array.from(STATS_TIME_RANGE_HOURS.keys()).join(', ')}`,
             );
         }
-        const cacheKey = `mcp:stats:${String(ctx.channelId)}:${timeRange}`;
+        const cacheKey = `mcp:stats:${String(ctx.store?.id ?? 'global')}:${timeRange}`;
         const cached = await this.cacheService.get<McpStats>(cacheKey);
         if (cached) {
             return cached;
@@ -190,7 +190,7 @@ export class McpAdminResolver {
     @Mutation()
     @Allow(mcpServerPermission.Update)
     async removeExpiredMcpToolCallLogs(@Ctx() ctx: RequestContext): Promise<number> {
-        return this.toolCallLogRetention.deleteExpiredToolCallLogs(ctx, ctx.channelId);
+        return this.toolCallLogRetention.deleteExpiredToolCallLogs(ctx, ctx.store?.id ?? null);
     }
 
     @Mutation()
@@ -306,13 +306,21 @@ export class McpAdminResolver {
         since: Date,
     ) {
         qb.where('log.createdAt >= :since', { since });
-        this.scopeToChannel(qb, 'log', ctx.channelId);
+        this.scopeToStore(qb, 'log', ctx.store?.id ?? null);
         return qb;
     }
 
     // Shared by the grants list, the tool-call log list and the statistics window.
-    private scopeToChannel<T extends ObjectLiteral>(qb: SelectQueryBuilder<T>, alias: string, channelId: ID) {
-        qb.andWhere(`${alias}.channelId = :channelId`, { channelId });
+    private scopeToStore<T extends ObjectLiteral>(
+        qb: SelectQueryBuilder<T>,
+        alias: string,
+        storeId: ID | null,
+    ) {
+        if (storeId == null) {
+            qb.andWhere(`${alias}.channelId IS NULL`);
+        } else {
+            qb.andWhere(`${alias}.channelId = :channelId`, { channelId: storeId });
+        }
     }
 
     // Newest first by default, with id DESC always last so same-timestamp rows stay in a stable order.

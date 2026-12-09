@@ -2,7 +2,7 @@
 title: "Order"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="55" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="56" packageName="@vendure/core" />
 
 An Order is created whenever a [Customer](/reference/typescript-api/entities/customer#customer) adds an item to the cart. It contains all the
 information required to fulfill an order: which [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in what quantities;
@@ -66,6 +66,8 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     customerId?: ID;
     @OneToMany(type => OrderLine, line => line.order)
     lines: OrderLine[];
+    @OneToMany(type => OrderLineGroup, group => group.order)
+    lineGroups: OrderLineGroup[];
     @OneToMany(type => Surcharge, surcharge => surcharge.order)
     surcharges: Surcharge[];
     @Column('simple-array')
@@ -271,6 +273,11 @@ Shipping method eligibility and rates are NOT included in read-time recalculatio
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[]`}   />
 
 
+### lineGroups
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a>[]`}  since="4.0.0"  />
+
+The kits on the Order (see [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy)). Their components are in `lines`.
 ### surcharges
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/surcharge#surcharge'>Surcharge</a>[]`}   />

@@ -27,6 +27,11 @@ export const orderListDocument = graphql(`
                 total
                 totalWithTax
                 currencyCode
+                sellerId
+                seller {
+                    id
+                    name
+                }
                 shippingLines {
                     shippingMethod {
                         name
@@ -170,9 +175,37 @@ export const orderLineFragment = graphql(
             charges {
                 ...Charge
             }
+            group {
+                id
+            }
+            groupQuantity
         }
     `,
     [assetFragment, discountFragment, chargeFragment],
+);
+
+export const orderLineGroupFragment = graphql(
+    `
+        fragment OrderLineGroup on OrderLineGroup {
+            id
+            name
+            sku
+            quantity
+            featuredAsset {
+                ...Asset
+            }
+            productVariant {
+                id
+            }
+            unitPrice
+            unitPriceWithTax
+            linePrice
+            linePriceWithTax
+            discountedLinePrice
+            discountedLinePriceWithTax
+        }
+    `,
+    [assetFragment],
 );
 
 export const orderDetailFragment = graphql(
@@ -189,20 +222,12 @@ export const orderDetailFragment = graphql(
             sellerOrders {
                 id
                 code
-                channels {
-                    id
-                    code
-                }
-            }
-            channels {
-                id
-                code
-                seller {
-                    id
-                    name
-                }
             }
             sellerId
+            seller {
+                id
+                name
+            }
             code
             state
             nextStates
@@ -215,6 +240,9 @@ export const orderDetailFragment = graphql(
             }
             lines {
                 ...OrderLine
+            }
+            lineGroups {
+                ...OrderLineGroup
             }
             surcharges {
                 id
@@ -311,6 +339,7 @@ export const orderDetailFragment = graphql(
         orderAddressFragment,
         fulfillmentFragment,
         orderLineFragment,
+        orderLineGroupFragment,
         paymentWithRefundsFragment,
     ],
 );
@@ -337,6 +366,17 @@ export const orderHistoryDocument = graphql(`
             customer {
                 firstName
                 lastName
+            }
+            lines {
+                id
+                productVariant {
+                    id
+                    name
+                }
+                group {
+                    id
+                    name
+                }
             }
             history(options: $options) {
                 totalItems
@@ -393,6 +433,21 @@ export const adjustDraftOrderLineDocument = graphql(
     `
         mutation AdjustDraftOrderLine($orderId: ID!, $input: AdjustDraftOrderLineInput!) {
             adjustDraftOrderLine(orderId: $orderId, input: $input) {
+                __typename
+                ... on Order {
+                    id
+                }
+                ...ErrorResult
+            }
+        }
+    `,
+    [errorResultFragment],
+);
+
+export const adjustDraftOrderLineGroupDocument = graphql(
+    `
+        mutation AdjustDraftOrderLineGroup($orderId: ID!, $input: OrderLineGroupInput!) {
+            adjustDraftOrderLineGroup(orderId: $orderId, input: $input) {
                 __typename
                 ... on Order {
                     id
@@ -894,13 +949,9 @@ export const sellerOrdersDocument = graphql(`
                 currencyCode
                 totalWithTax
                 sellerId
-                channels {
+                seller {
                     id
-                    code
-                    seller {
-                        id
-                        name
-                    }
+                    name
                 }
             }
         }

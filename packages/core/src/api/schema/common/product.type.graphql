@@ -65,11 +65,6 @@ type ProductVariant implements Node {
     """
     priceWithTax: Money
     """
-    Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
-    status of the shop's own offer, as for `price`. Since 4.0.0
-    """
-    purchasable: PurchasableStatus!
-    """
     The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
     sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
     """
@@ -114,7 +109,6 @@ type Offer {
     priceWithTax: Money
     "The stock level of the offer's stock locations, as the StockDisplayStrategy gives it"
     stockLevel: String!
-    purchasable: PurchasableStatus!
     "The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API"
     buyerPrice: BuyerPrice
 }

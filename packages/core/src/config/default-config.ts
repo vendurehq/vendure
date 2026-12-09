@@ -38,6 +38,7 @@ import { DefaultOfferSelectionStrategy } from './catalog/default-offer-selection
 import { DefaultProductVariantBuyerPriceStrategy } from './catalog/default-product-variant-buyer-price-strategy';
 import { DefaultProductVariantPriceCalculationStrategy } from './catalog/default-product-variant-price-calculation-strategy';
 import { DefaultStockDisplayStrategy } from './catalog/default-stock-display-strategy';
+import { DefaultVariantComponentStrategy } from './catalog/default-variant-component-strategy';
 import { MultiChannelStockLocationStrategy } from './catalog/multi-channel-stock-location-strategy';
 import { AutoIncrementIdStrategy } from './entity/auto-increment-id-strategy';
 import { DefaultMoneyStrategy } from './entity/default-money-strategy';
@@ -155,10 +156,12 @@ export const defaultConfig: RuntimeVendureConfig = {
     catalogOptions: {
         collectionFilters: defaultCollectionFilters,
         buyerTargetStrategies: defaultBuyerTargetStrategies,
+        buyerVisibilityStrategies: [],
         productVariantPriceCalculationStrategy: new DefaultProductVariantPriceCalculationStrategy(),
         productVariantBuyerPriceStrategy: new DefaultProductVariantBuyerPriceStrategy(),
         offerSelectionStrategy: new DefaultOfferSelectionStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
+        variantComponentStrategy: new DefaultVariantComponentStrategy(),
         storeCatalogMigration: { allStores: 'detect' },
         stockLocationStrategy: new MultiChannelStockLocationStrategy(),
     },

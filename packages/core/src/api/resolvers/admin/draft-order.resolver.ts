@@ -11,6 +11,7 @@ import {
     DeletionResult,
     MutationAddItemToDraftOrderArgs,
     MutationAdjustDraftOrderLineArgs,
+    MutationAdjustDraftOrderLineGroupArgs,
     MutationApplyCouponCodeToDraftOrderArgs,
     MutationDeleteDraftOrderArgs,
     MutationRemoveCouponCodeFromDraftOrderArgs,
@@ -119,6 +120,16 @@ export class DraftOrderResolver {
             input.quantity,
             (input as any).customFields,
         );
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.UpdateOrder)
+    async adjustDraftOrderLineGroup(
+        @Ctx() ctx: RequestContext,
+        @Args() { orderId, input }: MutationAdjustDraftOrderLineGroupArgs,
+    ): Promise<ErrorResultUnion<UpdateOrderItemsResult, Order>> {
+        return this.orderService.adjustOrderLineGroup(ctx, orderId, input.orderLineGroupId, input.quantity);
     }
 
     @Transaction()

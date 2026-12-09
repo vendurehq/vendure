@@ -113,7 +113,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
                 if (arranging.movedOutOfCart) {
                     await this.orderService.transitionToState(txCtx, order.id, 'AddingItems');
                 }
-                return this.serializer.orderOrError(result);
+                return await this.serializer.orderOrError(txCtx, result);
             }
 
             result.payments = await this.orderService.getOrderPayments(txCtx, result.id);
@@ -125,7 +125,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
         txCtx: RequestContext,
         current: Order,
     ): Promise<
-        | { kind: 'error'; result: ReturnType<McpToolSerializerService['orderOrError']> }
+        | { kind: 'error'; result: Awaited<ReturnType<McpToolSerializerService['orderOrError']>> }
         | { kind: 'price-changed'; result: Record<string, unknown> }
         | { kind: 'ok'; movedOutOfCart: boolean }
     > {
@@ -148,7 +148,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
                         'lastName } first, or sign in as a customer.',
                 );
             }
-            return { kind: 'error', result: this.serializer.orderOrError(transition) };
+            return { kind: 'error', result: await this.serializer.orderOrError(txCtx, transition) };
         }
         // The customer pays the price of the move. The coupons are checked on the move, so it can
         // remove one and raise the total above the one the shopper confirmed.
@@ -164,7 +164,8 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
                 : '';
             const change =
                 transition.totalWithTax > current.totalWithTax
-                    ? `Checkout raised the total from ${previous} to ${next}` + (removed ? `, because ${removed}` : '')
+                    ? `Checkout raised the total from ${previous} to ${next}` +
+                      (removed ? `, because ${removed}` : '')
                     : `At checkout, ${removed}. The total is ${next}`;
             const message =
                 change +
@@ -225,7 +226,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
             if (txCtx.session && idsAreEqual(txCtx.session.activeOrderId, orderId)) {
                 await this.sessionService.unsetActiveOrder(txCtx, txCtx.session);
             }
-            return { status: 'placed' as const, order: this.serializer.order(result) };
+            return { status: 'placed' as const, order: await this.serializer.order(txCtx, result) };
         }
 
         let message =
@@ -236,7 +237,7 @@ export class PlaceOrderTool implements McpToolHandler<PlaceOrderInput> {
         }
         return {
             status: 'awaiting_payment' as const,
-            order: this.serializer.order(result),
+            order: await this.serializer.order(txCtx, result),
             message,
         };
     }

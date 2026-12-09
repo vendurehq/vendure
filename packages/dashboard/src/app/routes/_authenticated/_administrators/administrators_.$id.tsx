@@ -17,8 +17,6 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
-import { useRoles } from '@/vdb/hooks/use-roles.js';
-import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { UseFormReturn } from 'react-hook-form';
@@ -28,8 +26,8 @@ import {
     createAdministratorDocument,
     updateAdministratorDocument,
 } from './administrators.graphql.js';
-import { RoleAssignmentPair, toRoleAssignmentInputs } from './components/role-assignments-editor.js';
 import { RolesPageBlock } from './components/roles-page-block.js';
+import { RoleAssignmentValue, toRoleAssignmentInputs } from './utils/role-assignment-scopes.js';
 
 const pageId = 'administrator-detail';
 
@@ -54,9 +52,7 @@ function AdministratorDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { roles } = useRoles();
     const { user } = useAuth();
-    const isSuperAdminRoleId = (roleId: string) => isSuperAdminRole(roles.find(role => role.id === roleId));
 
     const { form, submitHandler, entity, isPending, resetForm, refreshEntity } = useDetailPage({
         pageId,
@@ -81,8 +77,7 @@ function AdministratorDetailPage() {
             const transformed = {
                 ...input,
                 roleAssignments: toRoleAssignmentInputs(
-                    input.roleAssignments as unknown as RoleAssignmentPair[] | undefined,
-                    isSuperAdminRoleId,
+                    input.roleAssignments as unknown as RoleAssignmentValue[] | undefined,
                 ),
             };
             delete transformed.roleIds;
@@ -117,7 +112,7 @@ function AdministratorDetailPage() {
     // useDetailPage types the form on the update input, and roleAssignments is a creation
     // input only: once the administrator exists, assignments are edited through their own
     // mutations (RolesPageBlock), not through updateAdministrator.
-    const createForm = form as unknown as UseFormReturn<{ roleAssignments: RoleAssignmentPair[] }>;
+    const createForm = form as unknown as UseFormReturn<{ roleAssignments: RoleAssignmentValue[] }>;
 
     const name = `${entity?.firstName} ${entity?.lastName}`;
     // The server refuses to let an Administrator disable themselves

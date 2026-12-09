@@ -2,6 +2,7 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import { largestRemainder } from '../../../common/order-pricing/group-rounded-tax';
 import { isPromotionAdjustment } from '../../../common/order-pricing/promotion-adjustments';
 import { recordQuotedParts } from '../../../common/order-pricing/strategy-parts';
 import { roundMoney } from '../../../common/round-money';
@@ -12,6 +13,7 @@ import {
     LinePriceResult,
     OrderItemPriceCalculationStrategy,
 } from '../../../config/order/order-item-price-calculation-strategy';
+import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
@@ -28,6 +30,11 @@ export interface OrderLinePriceEntry {
     line: OrderLine;
     variant: ProductVariant;
     isNewLine?: boolean;
+    /**
+     * For a line of an {@link OrderLineGroup}: the group, and the ProductVariant of its kit with its
+     * price applied. The entries must contain every line of the group.
+     */
+    kit?: { group: OrderLineGroup; variant: ProductVariant };
 }
 
 export interface SetOrderLinePricesOptions {
@@ -69,7 +76,11 @@ export async function setOrderLinePrices(
 ): Promise<void> {
     // A fully cancelled line keeps the price used for refunds.
     const toPrice = entries.filter(({ line }) => !(line.quantity === 0 && line.isQuoted()));
-    const quotable = toPrice.filter(({ line }) => line.quantity > 0);
+    // The lines of a kit take their prices from the kit, which is priced as one line of the kit's
+    // ProductVariant, then spread over them (see spreadKitPrice()).
+    const ownEntries = toPrice.filter(entry => !entry.kit);
+    const kits = kitEntriesOf(toPrice);
+    const quotable = [...ownEntries, ...kits.map(kit => kit.entry)].filter(({ line }) => line.quantity > 0);
     const quotes = new Map<OrderLine, LinePriceResult>();
     if (strategy.calculateLinePrices && quotable.length) {
         const inputs: LinePriceCalculationInput[] = quotable.map(({ line, variant }) => ({
@@ -95,9 +106,99 @@ export async function setOrderLinePrices(
             quotes.set(quotable[i].line, quote);
         });
     }
-    for (const entry of toPrice) {
+    for (const entry of ownEntries) {
         await applyPrice(ctx, strategy, order, entry, quotes.get(entry.line), options);
     }
+    for (const kit of kits) {
+        if (kit.entry.line.quantity <= 0) {
+            continue;
+        }
+        await applyPrice(ctx, strategy, order, kit.entry, quotes.get(kit.entry.line), {
+            currencyChanged: options.currencyChanged,
+        });
+        spreadKitPrice(strategy, kit.entry.line, kit.lines);
+    }
+}
+
+interface KitToPrice {
+    /** The kit, as one unsaved line of its ProductVariant with the quantity of the group. */
+    entry: OrderLinePriceEntry;
+    lines: OrderLinePriceEntry[];
+}
+
+function kitEntriesOf(entries: OrderLinePriceEntry[]): KitToPrice[] {
+    const kits = new Map<string, KitToPrice>();
+    for (const entry of entries) {
+        if (!entry.kit) {
+            continue;
+        }
+        const { group, variant } = entry.kit;
+        let kit = kits.get(String(group.id));
+        if (!kit) {
+            kit = {
+                entry: {
+                    line: new OrderLine({
+                        productVariant: variant,
+                        productVariantId: variant.id,
+                        taxCategory: variant.taxCategory,
+                        quantity: group.quantity,
+                        sellerId: group.sellerId ?? null,
+                        customFields: entry.line.customFields,
+                        listPrice: 0,
+                        listPriceIncludesTax: variant.listPriceIncludesTax,
+                        adjustments: [],
+                        taxLines: [],
+                        charges: [],
+                    }),
+                    variant,
+                },
+                lines: [],
+            };
+            kits.set(String(group.id), kit);
+        }
+        kit.lines.push(entry);
+    }
+    return [...kits.values()];
+}
+
+/**
+ * Spreads the price of the kit over its lines, in proportion to the catalog prices of the
+ * components, each times the units of the component in one kit. The shares are rounded so that
+ * they add up to the price of the kit. A line with fewer units than the group, after a
+ * cancellation, gets the share of its units. When no component has a price, the units of the
+ * components are the weights.
+ */
+function spreadKitPrice(
+    strategy: OrderItemPriceCalculationStrategy,
+    kitLine: OrderLine,
+    entries: OrderLinePriceEntry[],
+) {
+    const kitPrice = kitLine.quotedLinePrice ?? kitLine.listPrice * kitLine.quantity;
+    const priced = entries.filter(({ line }) => line.quantity > 0);
+    const perKit = ({ line }: OrderLinePriceEntry) => line.groupQuantity ?? 1;
+    let weights = priced.map(entry => (entry.variant.listPrice ?? 0) * perKit(entry));
+    if (!weights.some(weight => weight > 0)) {
+        weights = priced.map(perKit);
+    }
+    const totalWeight = weights.reduce((sum, weight) => sum + weight, 0);
+    // The share of each line for the units it has: one kit's share times its kits
+    const exact = priced.map(
+        (entry, i) =>
+            ((kitPrice / kitLine.quantity) * weights[i] * (entry.line.quantity / perKit(entry))) /
+            totalWeight,
+    );
+    const shares = largestRemainder(exact, Math.round(exact.reduce((sum, value) => sum + value, 0)));
+    priced.forEach(({ line }, i) => {
+        line.listPrice = roundMoney(shares[i] / line.quantity);
+        line.listPriceIncludesTax = kitLine.listPriceIncludesTax;
+        line.appliedPriceList = kitLine.appliedPriceList;
+        line.initialListPrice ??= line.listPrice;
+        line.quotedLinePrice = shares[i];
+        line.quotedQuantity = line.quantity;
+        if (strategy.calculateLinePrices) {
+            setLineParts(line, undefined);
+        }
+    });
 }
 
 async function applyPrice(

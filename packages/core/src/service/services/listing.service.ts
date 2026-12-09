@@ -11,6 +11,7 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import { ProductTranslation } from '../../entity/product/product-translation.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
@@ -23,6 +24,7 @@ import {
     getReadableListingFilter,
 } from '../helpers/seller-access/seller-access';
 import { getStoreIdsOfSeller } from '../helpers/seller-access/seller-store-ids';
+import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
 /**
@@ -51,6 +53,7 @@ export class ListingService {
         private eventBus: EventBus,
         private customFieldRelationService: CustomFieldRelationService,
         private requestContextCache: RequestContextCacheService,
+        private slugValidator: SlugValidator,
     ) {}
 
     /**
@@ -95,12 +98,19 @@ export class ListingService {
      * never sells another Seller's Product.
      */
     async create(ctx: RequestContext, input: CreateListingInput): Promise<Listing> {
-        const storeId = await resolveStoreOfInput(
-            this.connection,
-            ctx,
-            input.storeId,
-            'error.listing-store-required',
-        );
+        if (ctx.isSellerContext && !idsAreEqual(ctx.sellerId, input.sellerId)) {
+            throw new ForbiddenError();
+        }
+        const sellerWithoutStore = ctx.isSellerContext && !ctx.store;
+        const storeId =
+            sellerWithoutStore && input.storeId != null
+                ? (await this.connection.getEntityOrThrow(ctx, Store, input.storeId)).id
+                : await resolveStoreOfInput(
+                      this.connection,
+                      ctx,
+                      input.storeId,
+                      'error.listing-store-required',
+                  );
         const seller = await this.connection.getEntityOrThrow(ctx, Seller, input.sellerId);
         if (!canCreateSellerListing(ctx, { storeId, sellerId: seller.id })) {
             throw new ForbiddenError();
@@ -110,14 +120,14 @@ export class ListingService {
             relations: { product: true },
             loadEagerRelations: false,
         });
-        if (!variant || variant.deletedAt != null) {
+        if (!variant || variant.deletedAt != null || variant.product?.deletedAt != null) {
             throw new EntityNotFoundError('ProductVariant', input.productVariantId);
         }
         const { ownerStoreId, ownerSellerId } = variant.product;
         const ownerAllowed =
             ownerSellerId != null
                 ? idsAreEqual(ownerSellerId, seller.id)
-                : ownerStoreId == null || idsAreEqual(ownerStoreId, storeId);
+                : ownerStoreId == null || (!ctx.isSellerContext && idsAreEqual(ownerStoreId, storeId));
         if (!ownerAllowed) {
             throw new UserInputError('error.listing-variant-not-allowed', {
                 productVariantId: variant.id,
@@ -152,6 +162,9 @@ export class ListingService {
      * it back on sale needs `UpdateListing`. The shop's own Listing is set through the variant's
      * `enabledInChannel` instead.
      *
+     * Approving is refused when the variant's Product is not yet in the Store and one of its slugs
+     * is taken there (`error.slug-conflict-in-channel`).
+     *
      * Approving is not refused when a Promotion of the Seller shares a coupon code with one of the
      * Store's: the store check warns of it (`store.channel.seller-coupon-code-clash`), and the
      * Store's enabled Promotion wins the code.
@@ -168,16 +181,26 @@ export class ListingService {
             throw new ForbiddenError();
         }
         const before = listing.status;
-        if (before !== status) {
-            listing.status = status;
-            await this.connection.getRepository(ctx, Listing).save(listing, { reload: false });
-        }
         const [variant, seller] = await Promise.all([
             this.connection.getEntityOrThrow(ctx, ProductVariant, listing.productVariantId, {
                 includeSoftDeleted: true,
             }),
             this.connection.getEntityOrThrow(ctx, Seller, listing.sellerId),
         ]);
+        if (before !== status) {
+            if (status === ListingStatus.APPROVED) {
+                // An approved Listing puts the variant's Product in the Store, so its slug must
+                // not clash with one there
+                await this.slugValidator.assertNoConflictsInChannel(
+                    ctx,
+                    ProductTranslation,
+                    [variant.productId],
+                    listing.storeId,
+                );
+            }
+            listing.status = status;
+            await this.connection.getRepository(ctx, Listing).save(listing, { reload: false });
+        }
         await this.publish(ctx, listing, variant, seller, { before, after: status });
         return assertFound(this.findOne(ctx, listing.id));
     }

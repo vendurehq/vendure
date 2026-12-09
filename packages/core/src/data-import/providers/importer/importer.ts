@@ -241,7 +241,7 @@ export class Importer {
                 product.translations,
                 ctx.languageCode,
             );
-            const variantMatches = await this.findExistingVariants(variants, createdVariantIds);
+            const variantMatches = await this.findExistingVariants(ctx, variants, createdVariantIds);
             const existingVariants = unique([...variantMatches.values()], 'id');
             const notYetUpdated = existingVariants.filter(v => !updatedVariantIds.has(String(v.id)));
             const rowError = this.getProductRowError(
@@ -259,7 +259,7 @@ export class Importer {
             const isUpdate = existingProductId != null;
             const existingGroups =
                 existingProductId != null
-                    ? await this.fastImporter.getProductOptionGroups(existingProductId)
+                    ? await this.fastImporter.getProductOptionGroups(existingProductId, ctx)
                     : [];
             const groupMatches = await this.matchOptionGroups(
                 ctx,
@@ -307,16 +307,22 @@ export class Importer {
                 customFields: productCustomFields(product.translations[0].customFields),
             };
             const productId = isUpdate
-                ? await this.fastImporter.updateProduct({
-                      ...productInput,
-                      id: existingProductId,
-                      // Assets are replaced only by a row which names some
-                      assetIds: productAssets.length ? productAssets.map(a => a.id) : undefined,
-                  })
-                : await this.fastImporter.createProduct({
-                      ...productInput,
-                      assetIds: productAssets.map(a => a.id),
-                  });
+                ? await this.fastImporter.updateProduct(
+                      {
+                          ...productInput,
+                          id: existingProductId,
+                          // Assets are replaced only by a row which names some
+                          assetIds: productAssets.length ? productAssets.map(a => a.id) : undefined,
+                      },
+                      ctx,
+                  )
+                : await this.fastImporter.createProduct(
+                      {
+                          ...productInput,
+                          assetIds: productAssets.map(a => a.id),
+                      },
+                      ctx,
+                  );
 
             const optionsMap: { [optionName: string]: ID } = {};
             for (const [optionGroup, optionGroupIndex] of product.optionGroups.map(
@@ -335,7 +341,7 @@ export class Importer {
                         sharedGroupEntries,
                         sharedGroupMap,
                     );
-                    await this.fastImporter.addOptionGroupToProduct(productId, shared.groupId);
+                    await this.fastImporter.addOptionGroupToProduct(productId, shared.groupId, ctx);
                     for (const value of optionGroupMainTranslation.values) {
                         const optionId = shared.optionIds.get(value);
                         if (!optionId) {
@@ -349,25 +355,28 @@ export class Importer {
                     // A group the Product has, or a new product-specific one
                     const groupId =
                         existingGroup?.id ??
-                        (await this.fastImporter.createProductOptionGroup({
-                            code: normalizeString(
-                                `${productMainTranslation.name}-${optionGroupMainTranslation.name}`,
-                                '-',
-                            ),
-                            options: optionGroupMainTranslation.values.map(name => ({}) as any),
-                            translations: optionGroup.translations.map(translation => {
-                                return {
-                                    languageCode: translation.languageCode,
-                                    name: translation.name,
-                                };
-                            }),
-                        }));
+                        (await this.fastImporter.createProductOptionGroup(
+                            {
+                                code: normalizeString(
+                                    `${productMainTranslation.name}-${optionGroupMainTranslation.name}`,
+                                    '-',
+                                ),
+                                options: optionGroupMainTranslation.values.map(name => ({}) as any),
+                                translations: optionGroup.translations.map(translation => {
+                                    return {
+                                        languageCode: translation.languageCode,
+                                        name: translation.name,
+                                    };
+                                }),
+                            },
+                            ctx,
+                        ));
                     const optionIds = await this.getOrCreateOptions(ctx, groupId, optionGroup, existingGroup);
                     for (const [value, optionId] of optionIds) {
                         optionsMap[`${optionGroupIndex}_${value}`] = optionId;
                     }
                     if (!existingGroup) {
-                        await this.fastImporter.addOptionGroupToProduct(productId, groupId);
+                        await this.fastImporter.addOptionGroupToProduct(productId, groupId, ctx);
                     }
                 }
             }
@@ -434,17 +443,23 @@ export class Importer {
                 };
                 if (existingVariant) {
                     updatedVariantIds.add(String(existingVariant.id));
-                    await this.fastImporter.updateProductVariant({
-                        ...variantInput,
-                        id: existingVariant.id,
-                        // Assets are replaced only by a row which names some
-                        assetIds: variantAssets.length ? variantInput.assetIds : undefined,
-                    });
+                    await this.fastImporter.updateProductVariant(
+                        {
+                            ...variantInput,
+                            id: existingVariant.id,
+                            // Assets are replaced only by a row which names some
+                            assetIds: variantAssets.length ? variantInput.assetIds : undefined,
+                        },
+                        ctx,
+                    );
                 } else {
-                    const createdVariantId = await this.fastImporter.createProductVariant({
-                        ...variantInput,
-                        productId,
-                    });
+                    const createdVariantId = await this.fastImporter.createProductVariant(
+                        {
+                            ...variantInput,
+                            productId,
+                        },
+                        ctx,
+                    );
                     createdVariantIds.add(String(createdVariantId));
                 }
             }
@@ -534,20 +549,21 @@ export class Importer {
      * and the database decides. Variants created earlier in this import are left out.
      */
     private async findExistingVariants(
+        ctx: RequestContext,
         variants: ParsedProductVariant[],
         createdVariantIds: Set<string>,
     ): Promise<Map<string, ProductVariantSkuMatch>> {
         const skus = unique(variants.map(v => v.sku).filter(sku => !!sku));
         const notCreated = (found: ProductVariantSkuMatch[]) =>
             found.filter(v => !createdVariantIds.has(String(v.id)));
-        const rows = notCreated(await this.fastImporter.findProductVariantsBySku(skus));
+        const rows = notCreated(await this.fastImporter.findProductVariantsBySku(skus, ctx));
         const matches = new Map<string, ProductVariantSkuMatch>();
         const inexact = rows.some(row => !skus.includes(row.sku));
         for (const sku of skus) {
             const match =
                 rows.find(row => row.sku === sku) ??
                 (inexact
-                    ? notCreated(await this.fastImporter.findProductVariantsBySku([sku]))[0]
+                    ? notCreated(await this.fastImporter.findProductVariantsBySku([sku], ctx))[0]
                     : undefined);
             if (match) {
                 matches.set(sku, match);
@@ -744,7 +760,7 @@ export class Importer {
             return;
         }
         // TODO(v4-channels P11-2): the Facet and FacetValue Channel tables filter next to the owner until Channel goes; then this assigns nothing.
-        await this.channelService.assignToChannels(ctx, entityType, id, [ctx.channelId]);
+        await this.channelService.assignToChannels(ctx, entityType, id, [ctx.storeId]);
     }
 
     /**
@@ -776,14 +792,17 @@ export class Importer {
             const existingOption = existingGroup && this.findOption(existingGroup, value);
             const optionId =
                 existingOption?.id ??
-                (await this.fastImporter.createProductOption({
-                    productOptionGroupId: groupId,
-                    code,
-                    translations: optionGroup.translations.map(translation => ({
-                        languageCode: translation.languageCode,
-                        name: translation.values[optionIndex],
-                    })),
-                }));
+                (await this.fastImporter.createProductOption(
+                    {
+                        productOptionGroupId: groupId,
+                        code,
+                        translations: optionGroup.translations.map(translation => ({
+                            languageCode: translation.languageCode,
+                            name: translation.values[optionIndex],
+                        })),
+                    },
+                    ctx,
+                ));
             optionIds.set(value, optionId);
         }
         return optionIds;
@@ -900,17 +919,20 @@ export class Importer {
             optionGroup.translations,
             ctx.languageCode,
         );
-        const existingGroup = await this.fastImporter.findProductOptionGroupByCode(code);
+        const existingGroup = await this.fastImporter.findProductOptionGroupByCode(code, ctx);
         const groupId =
             existingGroup?.id ??
-            (await this.fastImporter.createProductOptionGroup({
-                code,
-                options: ogMainTranslation.values.map(() => ({}) as any),
-                translations: optionGroup.translations.map(translation => ({
-                    languageCode: translation.languageCode,
-                    name: translation.name,
-                })),
-            }));
+            (await this.fastImporter.createProductOptionGroup(
+                {
+                    code,
+                    options: ogMainTranslation.values.map(() => ({}) as any),
+                    translations: optionGroup.translations.map(translation => ({
+                        languageCode: translation.languageCode,
+                        name: translation.name,
+                    })),
+                },
+                ctx,
+            ));
         const optionIds = await this.getOrCreateOptions(ctx, groupId, optionGroup, existingGroup);
         const shared = { groupId, optionIds };
         sharedGroupMap.set(code, shared);

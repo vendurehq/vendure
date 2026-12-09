@@ -31,7 +31,7 @@ import {
     StockLocationService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { In } from 'typeorm';
@@ -45,16 +45,6 @@ import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order
 
 const CHANNEL_B_TOKEN = 'cf_channel_b_token';
 const CHANNEL_C_TOKEN = 'cf_channel_c_token';
-
-const CREATE_CHANNEL = gql`
-    mutation CreateChannel($input: CreateChannelInput!) {
-        createChannel(input: $input) {
-            ... on Channel {
-                id
-            }
-        }
-    }
-`;
 
 const ASSIGN_PRODUCTS = gql`
     mutation AssignProducts($input: AssignProductsToChannelInput!) {
@@ -333,19 +323,17 @@ describe('Store-scoped custom fields (#490)', () => {
             ['cf-channel-b', CHANNEL_B_TOKEN],
             ['cf-channel-c', CHANNEL_C_TOKEN],
         ]) {
-            const { createChannel } = await adminClient.query(CREATE_CHANNEL, {
-                input: {
-                    code,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
             if (code === 'cf-channel-c') {
-                channelCId = createChannel.id;
+                channelCId = storeId;
             }
         }
         await adminClient.query(ASSIGN_PRODUCTS, { input: { channelId: 'T_2', productIds: ['T_1', 'T_2'] } });

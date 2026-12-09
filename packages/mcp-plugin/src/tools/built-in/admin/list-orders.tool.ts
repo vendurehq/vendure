@@ -94,10 +94,6 @@ export class ListOrdersTool implements McpToolHandler<ListOrdersInput> {
         }
         const result = await this.orderService.findAll(ctx, options, ORDER_LIST_RELATIONS);
         translateLineVariants(result.items, this.translator, ctx);
-        return page(
-            result.items.map(order => this.serializer.order(order)),
-            result.totalItems,
-            input,
-        );
+        return page(await this.serializer.orders(ctx, result.items), result.totalItems, input);
     }
 }

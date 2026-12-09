@@ -1,6 +1,6 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
-import { Asset, FulfillmentLine, Order, OrderLine, ProductVariant } from '../../../entity';
+import { Asset, FulfillmentLine, Order, OrderLine, OrderLineGroup, ProductVariant } from '../../../entity';
 import {
     AssetService,
     FulfillmentService,
@@ -56,6 +56,19 @@ export class OrderLineEntityResolver {
         @Relations(Order) relations: RelationPaths<Order>,
     ): Promise<Order | undefined> {
         return this.orderService.findOneByOrderLineId(ctx, orderLine.id, relations);
+    }
+
+    @ResolveField()
+    async group(
+        @Ctx() ctx: RequestContext,
+        @Parent() orderLine: OrderLine,
+    ): Promise<OrderLineGroup | undefined> {
+        if (orderLine.group) {
+            return orderLine.group;
+        }
+        return orderLine.groupId == null
+            ? undefined
+            : this.orderService.getOrderLineGroup(ctx, orderLine.groupId);
     }
 
     @ResolveField()

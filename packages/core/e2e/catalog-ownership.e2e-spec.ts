@@ -1,6 +1,6 @@
 import { CurrencyCode, GlobalFlag, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { mergeConfig } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -14,7 +14,6 @@ import {
     assignProductOptionGroupsToChannelDocument,
     assignProductToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     duplicateEntityDocument,
 } from './graphql/shared-definitions';
@@ -499,16 +498,14 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             ['ownership-second', SECOND_CHANNEL_TOKEN],
             ['ownership-third', THIRD_CHANNEL_TOKEN],
         ]) {
-            await adminClient.query(createChannelDocument, {
-                input: {
-                    code,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            await createStore(adminClient, {
+                code,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
         }
         const { createRole } = await adminClient.query(createRoleDocument, {

@@ -8,8 +8,8 @@ import { useGeneratedForm } from './use-generated-form.js';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
 
-vi.mock('../../hooks/use-channel.js', () => ({
-    useChannel: () => ({ activeChannel: { defaultLanguageCode: 'en' } }),
+vi.mock('../../hooks/use-scope.js', () => ({
+    useScope: () => ({ market: { defaultLanguageCode: 'en' }, store: { defaultLanguageCode: 'en' } }),
 }));
 
 vi.mock('../../hooks/use-server-config.js', () => ({

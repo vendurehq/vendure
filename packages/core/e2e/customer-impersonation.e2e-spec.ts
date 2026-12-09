@@ -19,7 +19,7 @@ import {
     TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import crypto from 'crypto';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -33,7 +33,6 @@ import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     getCustomerListDocument,
     getOrderHistoryDocument,
@@ -255,19 +254,16 @@ describe('Customer impersonation', () => {
             { ...SAME_POOL_CHANNEL, customerPoolId: undefined },
             { ...OTHER_POOL_CHANNEL, customerPoolId: createCustomerPool.id },
         ]) {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code,
-                    token,
-                    customerPoolId,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId: channelId } = await createStore(adminClient, {
+                code,
+                token,
+                customerPoolId,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            const channelId = (createChannel as { id: string }).id;
             channelIds.push(channelId);
             await adminClient.query(assignProductToChannelDocument, {
                 input: { channelId, productIds: ['T_1'] },
@@ -394,7 +390,8 @@ describe('Customer impersonation', () => {
             expect(result.storefrontUrl).toBe(`https://shop.example.com/impersonate#code=${result.code}`);
             const validForMs = new Date(result.expiresAt).getTime() - Date.now();
             expect(validForMs).toBeGreaterThan(50_000);
-            expect(validForMs).toBeLessThanOrEqual(60_000);
+            // MySQL rounds DATETIME to whole seconds, so the stored expiry can be up to 0.5s later
+            expect(validForMs).toBeLessThanOrEqual(60_000 + 1000);
         });
 
         it('stores only the hash of the code', async () => {
@@ -466,7 +463,8 @@ describe('Customer impersonation', () => {
             expect(activeImpersonation?.administratorName).toBe('Sam Support');
             const remainingMs = new Date(activeImpersonation!.expiresAt).getTime() - Date.now();
             expect(remainingMs).toBeGreaterThan(29 * 60_000);
-            expect(remainingMs).toBeLessThanOrEqual(30 * 60_000);
+            // MySQL rounds DATETIME to whole seconds, so the stored expiry can be up to 0.5s later
+            expect(remainingMs).toBeLessThanOrEqual(30 * 60_000 + 1000);
             await pollUntil(() => events.some(event => event.type === 'started'));
             // Event payloads carry the ids as stored, not as encoded by the API
             expect(`T_${events[0].input.customerId}`).toBe(buyer.id);

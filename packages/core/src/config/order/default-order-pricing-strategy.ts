@@ -1,6 +1,7 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
+import type { TransactionalConnection } from '../../connection/transactional-connection';
 import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
 import type { OrderTaxTargetResolver } from '../../service/helpers/order-pricing/order-tax-target-resolver';
 import type { ProductVariantService } from '../../service/services/product-variant.service';
@@ -126,6 +127,7 @@ export interface DefaultOrderPricingStrategyOptions {
  */
 export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     private configService: ConfigService;
+    private connection: TransactionalConnection;
     private orderTaxTargetResolver: OrderTaxTargetResolver;
     private productVariantService: ProductVariantService;
     private sellerService: SellerService;
@@ -150,6 +152,9 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             await import('../../service/helpers/shipping-calculator/shipping-calculator.js');
         this.steps = await import('../../service/helpers/order-pricing/order-pricing-steps.js');
         this.configService = injector.get(ConfigServiceType);
+        const { TransactionalConnection: TransactionalConnectionType } =
+            await import('../../connection/transactional-connection.js');
+        this.connection = injector.get(TransactionalConnectionType);
         this.orderTaxTargetResolver = injector.get(OrderTaxTargetResolverType);
         this.productVariantService = injector.get(ProductVariantServiceType);
         this.sellerService = injector.get(SellerServiceType);
@@ -512,6 +517,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      */
     private async priceLines(ctx: RequestContext, order: Order, changedLineIds: ID[]) {
         const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
+        const { getOrderLinePriceEntries, withOtherLinesOfGroups } =
+            await import('../../service/helpers/utils/order-line-price-entries.js');
         const { changedPriceHandlingStrategy } = this.configService.orderOptions;
         const orderItemPriceCalculationStrategy =
             this.options.stepStrategies?.orderItemPriceCalculationStrategy ??
@@ -534,24 +541,17 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         if (!lines.length) {
             return;
         }
-        const entries = [];
-        for (const line of lines) {
-            // A Seller's line is priced with the Seller's offer
-            const variant =
-                line.sellerId == null
-                    ? await this.productVariantService.applyChannelPriceAndTax(
-                          line.productVariant,
-                          ctx,
-                          order,
-                      )
-                    : await this.productVariantService.applyOfferPriceAndTax(
-                          line.productVariant,
-                          ctx,
-                          line.sellerId,
-                          order,
-                      );
-            entries.push({ line, variant, isNewLine: line.initialListPrice == null });
-        }
+        // A Seller's line is priced with the Seller's offer
+        const entries = await getOrderLinePriceEntries(
+            ctx,
+            this.connection,
+            withOtherLinesOfGroups(order, lines),
+            (variant, sellerId) =>
+                sellerId == null
+                    ? this.productVariantService.applyChannelPriceAndTax(variant, ctx, order)
+                    : this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order),
+            line => line.initialListPrice == null,
+        );
         await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
             changedPriceHandling: changedPriceHandlingStrategy,
             currencyChanged,

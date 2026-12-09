@@ -72,8 +72,9 @@ export type ProductVariantSkuMatch = { id: ID; sku: string; productId: ID };
  * Store, as the Admin API does.
  *
  * The service is a singleton, and `initialize()` sets the context of every later call, which
- * decides the owner of what they create and whether they write Store rows. So two imports must not
- * run at the same time in one process, for example a shared import and a Store import.
+ * The `ctx` parameter on each import method (added in 4.0.0) lets callers pass a per-call
+ * {@link RequestContext} without calling `initialize()`, so concurrent imports do not share state.
+ * When `ctx` is omitted, `initialize()` sets the fallback context on this singleton instance.
  *
  * The `update` methods let an import upsert: the {@link Importer} matches a ProductVariant by its
  * SKU, among the ProductVariants with the same owner as the import, and updates it in place,
@@ -87,8 +88,10 @@ export class FastImporterService {
     private defaultChannel: Channel;
     // TODO(v4-channels P11-2): initialize(channel) goes with Channel; take the RequestContext in each method, so concurrent imports can't share it.
     private importCtx: RequestContext;
-    /** The lists that the import writes prices to, by owner and currency */
+    /** The lists that the import writes prices to, by owner and currency (legacy `initialize()` path) */
     private priceLists = new Map<string, PriceList>();
+    /** Per-RequestContext base price list cache so per-call `ctx` imports and transactions stay isolated */
+    private priceListsByCtx = new WeakMap<RequestContext, Map<string, PriceList>>();
 
     /** @internal */
     constructor(
@@ -141,38 +144,47 @@ export class FastImporterService {
 
     /**
      * The Channels whose Stores get assignment rows for a new entity: none in a shared import. In a
-     * Store import, the import Channel and the default Channel, as `ChannelService.assignToCurrentChannel()`
+     * Store import, the import Store and the default Channel, as `ChannelService.assignToCurrentChannel()`
      * assigns them.
      */
-    private get storeRowChannelIds(): ID[] {
-        return this.isSharedImport ? [] : unique([this.defaultChannel.id, this.importCtx.channelId]);
+    private async getStoreRowChannelIds(ctx: RequestContext): Promise<ID[]> {
+        if (ctx.isGlobal) {
+            return [];
+        }
+        const defaultChannelId = await this.getDefaultChannelId(ctx);
+        return unique([defaultChannelId, ctx.storeId]);
     }
 
-    async createProduct(input: CreateProductInput): Promise<ID> {
-        this.ensureInitialized();
+    /**
+     * @description
+     * Creates a Product. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
+    async createProduct(input: CreateProductInput, ctx?: RequestContext): Promise<ID> {
+        const importCtx = this.resolveCtx(ctx);
+        const storeRowChannelIds = await this.getStoreRowChannelIds(importCtx);
         // https://github.com/vendurehq/vendure/issues/2053
         // normalizes slug without validation for faster performance
         input.translations.map(translation => {
             translation.slug = normalizeString(translation.slug as string, '-');
         });
         const product = await this.translatableSaver.create({
-            ctx: this.importCtx,
+            ctx: importCtx,
             input: {
                 ...input,
-                customFields: this.withoutStoreValues(Product, input.customFields),
+                customFields: this.withoutStoreValues(importCtx, Product, input.customFields),
             } as CreateProductInput,
             entityType: Product,
             translationType: ProductTranslation,
             beforeSave: p => {
-                Object.assign(p, getDefaultCreateOwner(this.importCtx));
-                p.channels = this.storeRowChannelIds.map(id => ({ id }) as Channel);
+                Object.assign(p, getDefaultCreateOwner(importCtx));
+                p.channels = storeRowChannelIds.map(id => ({ id }) as Channel);
                 this.setProductRelations(p, input);
             },
         });
         if (input.assetIds) {
-            await this.saveAssets(ProductAsset, 'productId', product.id, input.assetIds, false);
+            await this.saveAssets(importCtx, ProductAsset, 'productId', product.id, input.assetIds, false);
         }
-        await this.writeStoreValues(Product, input.customFields, product);
+        await this.writeStoreValues(importCtx, Product, input.customFields, product);
         return product.id;
     }
 
@@ -185,8 +197,8 @@ export class FastImporterService {
      *
      * @since 4.0.0
      */
-    async updateProduct(input: UpdateProductInput): Promise<ID> {
-        this.ensureInitialized();
+    async updateProduct(input: UpdateProductInput, ctx?: RequestContext): Promise<ID> {
+        const importCtx = this.resolveCtx(ctx);
         input.translations?.forEach(translation => {
             if (translation.slug != null) {
                 translation.slug = normalizeString(translation.slug, '-');
@@ -194,10 +206,10 @@ export class FastImporterService {
         });
         const { facetValueIds, featuredAssetId, assetIds, ...rest } = input;
         await this.translatableSaver.update({
-            ctx: this.importCtx,
+            ctx: importCtx,
             input: {
                 ...rest,
-                customFields: this.withoutStoreValues(Product, input.customFields),
+                customFields: this.withoutStoreValues(importCtx, Product, input.customFields),
             } as UpdateProductInput,
             entityType: Product,
             translationType: ProductTranslation,
@@ -206,37 +218,47 @@ export class FastImporterService {
             },
         });
         if (assetIds) {
-            await this.saveAssets(ProductAsset, 'productId', input.id, assetIds, true);
+            await this.saveAssets(importCtx, ProductAsset, 'productId', input.id, assetIds, true);
         }
-        await this.writeStoreValues(Product, input.customFields, { id: input.id } as Product);
+        await this.writeStoreValues(importCtx, Product, input.customFields, { id: input.id } as Product);
         return input.id;
     }
 
-    async createProductOptionGroup(input: CreateProductOptionGroupInput): Promise<ID> {
-        this.ensureInitialized();
+    /**
+     * @description
+     * Creates a ProductOptionGroup. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
+    async createProductOptionGroup(input: CreateProductOptionGroupInput, ctx?: RequestContext): Promise<ID> {
+        const importCtx = this.resolveCtx(ctx);
+        const optionChannelIds = await this.getOptionChannelIds(importCtx);
         const group = await this.translatableSaver.create({
-            ctx: this.importCtx,
+            ctx: importCtx,
             input,
             entityType: ProductOptionGroup,
             translationType: ProductOptionGroupTranslation,
             beforeSave: g => {
-                Object.assign(g, getDefaultCreateOwner(this.importCtx));
-                g.channels = this.optionChannelIds.map(id => ({ id }) as Channel);
+                Object.assign(g, getDefaultCreateOwner(importCtx));
+                g.channels = optionChannelIds.map(id => ({ id }) as Channel);
             },
         });
         return group.id;
     }
 
-    async createProductOption(input: CreateProductOptionInput): Promise<ID> {
-        this.ensureInitialized();
+    /**
+     * @description
+     * Creates a ProductOption. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
+    async createProductOption(input: CreateProductOptionInput, ctx?: RequestContext): Promise<ID> {
+        const importCtx = this.resolveCtx(ctx);
+        const optionChannelIds = await this.getOptionChannelIds(importCtx);
         const option = await this.translatableSaver.create({
-            ctx: this.importCtx,
+            ctx: importCtx,
             input,
             entityType: ProductOption,
             translationType: ProductOptionTranslation,
             beforeSave: po => {
                 po.group = { id: input.productOptionGroupId } as any;
-                po.channels = this.optionChannelIds.map(id => ({ id }) as Channel);
+                po.channels = optionChannelIds.map(id => ({ id }) as Channel);
             },
         });
         return option.id;
@@ -247,15 +269,20 @@ export class FastImporterService {
      * Channel in a shared import too, because their Channel tables still filter what each Channel
      * sees.
      */
-    private get optionChannelIds(): ID[] {
+    private async getOptionChannelIds(ctx: RequestContext): Promise<ID[]> {
         // TODO(v4-channels P11-2): the option group and option Channel tables stay as a filter next to the owner until Channel goes; then a shared import writes none.
-        return unique([this.defaultChannel.id, this.importCtx.channelId]);
+        const defaultChannelId = await this.getDefaultChannelId(ctx);
+        return unique([defaultChannelId, ...(ctx.store ? [ctx.store.id] : [])]);
     }
 
-    async addOptionGroupToProduct(productId: ID, optionGroupId: ID) {
-        this.ensureInitialized();
+    /**
+     * @description
+     * Adds a ProductOptionGroup to a Product. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
+    async addOptionGroupToProduct(productId: ID, optionGroupId: ID, ctx?: RequestContext) {
+        const importCtx = this.resolveCtx(ctx);
         await this.connection
-            .getRepository(this.importCtx, Product)
+            .getRepository(importCtx, Product)
             .createQueryBuilder()
             .relation('optionGroups')
             .of(productId)
@@ -269,9 +296,9 @@ export class FastImporterService {
      *
      * @since 4.0.0
      */
-    async getProductOptionGroups(productId: ID): Promise<ProductOptionGroup[]> {
-        this.ensureInitialized();
-        const product = await this.connection.getRepository(this.importCtx, Product).findOne({
+    async getProductOptionGroups(productId: ID, ctx?: RequestContext): Promise<ProductOptionGroup[]> {
+        const importCtx = this.resolveCtx(ctx);
+        const product = await this.connection.getRepository(importCtx, Product).findOne({
             where: { id: productId },
             relations: {
                 optionGroups: { translations: true, options: { translations: true } },
@@ -288,10 +315,13 @@ export class FastImporterService {
      *
      * @since 4.0.0
      */
-    async findProductOptionGroupByCode(code: string): Promise<ProductOptionGroup | undefined> {
-        this.ensureInitialized();
-        const { ownerStoreId } = getDefaultCreateOwner(this.importCtx);
-        const group = await this.connection.getRepository(this.importCtx, ProductOptionGroup).findOne({
+    async findProductOptionGroupByCode(
+        code: string,
+        ctx?: RequestContext,
+    ): Promise<ProductOptionGroup | undefined> {
+        const importCtx = this.resolveCtx(ctx);
+        const { ownerStoreId } = getDefaultCreateOwner(importCtx);
+        const group = await this.connection.getRepository(importCtx, ProductOptionGroup).findOne({
             where: {
                 code,
                 deletedAt: IsNull(),
@@ -313,14 +343,14 @@ export class FastImporterService {
      *
      * @since 4.0.0
      */
-    async findProductVariantsBySku(skus: string[]): Promise<ProductVariantSkuMatch[]> {
-        this.ensureInitialized();
+    async findProductVariantsBySku(skus: string[], ctx?: RequestContext): Promise<ProductVariantSkuMatch[]> {
+        const importCtx = this.resolveCtx(ctx);
         const wanted = unique(skus.filter(sku => !!sku));
         if (!wanted.length) {
             return [];
         }
-        const { ownerStoreId } = getDefaultCreateOwner(this.importCtx);
-        const variants = await this.connection.getRepository(this.importCtx, ProductVariant).find({
+        const { ownerStoreId } = getDefaultCreateOwner(importCtx);
+        const variants = await this.connection.getRepository(importCtx, ProductVariant).find({
             select: { id: true, sku: true, productId: true },
             where: {
                 sku: In(wanted),
@@ -336,10 +366,15 @@ export class FastImporterService {
         return variants.map(({ id, sku, productId }) => ({ id, sku, productId }));
     }
 
-    async createProductVariant(input: CreateProductVariantInput): Promise<ID> {
+    /**
+     * @description
+     * Creates a ProductVariant. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+     */
+    async createProductVariant(input: CreateProductVariantInput, ctx?: RequestContext): Promise<ID> {
         // The SKU is not checked for uniqueness, just as slugs are not validated here (see
         // createProduct), so that an import is not slowed down or stopped by existing data.
-        this.ensureInitialized();
+        const importCtx = this.resolveCtx(ctx);
+        const storeRowChannelIds = await this.getStoreRowChannelIds(importCtx);
         if (!input.optionIds) {
             input.optionIds = [];
         }
@@ -349,12 +384,12 @@ export class FastImporterService {
 
         const inputWithoutPrice = {
             ...input,
-            customFields: this.withoutStoreValues(ProductVariant, input.customFields),
+            customFields: this.withoutStoreValues(importCtx, ProductVariant, input.customFields),
         };
         delete inputWithoutPrice.price;
 
         const createdVariant = await this.translatableSaver.create({
-            ctx: this.importCtx,
+            ctx: importCtx,
             input: inputWithoutPrice,
             entityType: ProductVariant,
             translationType: ProductVariantTranslation,
@@ -363,16 +398,17 @@ export class FastImporterService {
                 variant.product = { id: input.productId } as any;
             },
         });
-        if (this.storeRowChannelIds.length) {
+        if (storeRowChannelIds.length) {
             await this.channelAssignmentService.insertRows(
-                this.importCtx,
+                importCtx,
                 ProductVariant,
                 createdVariant.id,
-                this.storeRowChannelIds,
+                storeRowChannelIds,
             );
         }
         if (input.assetIds) {
             await this.saveAssets(
+                importCtx,
                 ProductVariantAsset,
                 'productVariantId',
                 createdVariant.id,
@@ -381,13 +417,20 @@ export class FastImporterService {
             );
         }
         await this.stockMovementService.adjustProductVariantStock(
-            this.importCtx,
+            importCtx,
             createdVariant.id,
             input.stockLevels ?? input.stockOnHand ?? 0,
         );
-        await this.writeBasePrices(createdVariant.id, input.price, input.prices ?? undefined, false);
+        await this.writeBasePrices(
+            importCtx,
+            createdVariant.id,
+            input.price,
+            input.prices ?? undefined,
+            false,
+            ctx != null,
+        );
 
-        await this.writeStoreValues(ProductVariant, input.customFields, createdVariant);
+        await this.writeStoreValues(importCtx, ProductVariant, input.customFields, createdVariant);
         return createdVariant.id;
     }
 
@@ -402,8 +445,8 @@ export class FastImporterService {
      *
      * @since 4.0.0
      */
-    async updateProductVariant(input: UpdateProductVariantInput): Promise<ID> {
-        this.ensureInitialized();
+    async updateProductVariant(input: UpdateProductVariantInput, ctx?: RequestContext): Promise<ID> {
+        const importCtx = this.resolveCtx(ctx);
         const {
             price,
             stockOnHand,
@@ -416,10 +459,10 @@ export class FastImporterService {
         } = input;
         const { prices, taxCategoryId, ...entityInput } = rest;
         await this.translatableSaver.update({
-            ctx: this.importCtx,
+            ctx: importCtx,
             input: {
                 ...entityInput,
-                customFields: this.withoutStoreValues(ProductVariant, input.customFields),
+                customFields: this.withoutStoreValues(importCtx, ProductVariant, input.customFields),
             } as UpdateProductVariantInput,
             entityType: ProductVariant,
             translationType: ProductVariantTranslation,
@@ -428,28 +471,45 @@ export class FastImporterService {
             },
         });
         if (assetIds) {
-            await this.saveAssets(ProductVariantAsset, 'productVariantId', input.id, assetIds, true);
+            await this.saveAssets(
+                importCtx,
+                ProductVariantAsset,
+                'productVariantId',
+                input.id,
+                assetIds,
+                true,
+            );
         }
         if (stockLevels != null || stockOnHand != null) {
             await this.stockMovementService.adjustProductVariantStock(
-                this.importCtx,
+                importCtx,
                 input.id,
                 stockLevels ?? (stockOnHand as number),
             );
         }
-        await this.writeBasePrices(input.id, price ?? undefined, prices ?? undefined, true);
-        await this.writeStoreValues(ProductVariant, input.customFields, { id: input.id } as ProductVariant);
+        await this.writeBasePrices(
+            importCtx,
+            input.id,
+            price ?? undefined,
+            prices ?? undefined,
+            true,
+            ctx != null,
+        );
+        await this.writeStoreValues(importCtx, ProductVariant, input.customFields, {
+            id: input.id,
+        } as ProductVariant);
         return input.id;
     }
 
     /**
      * Writes the base prices of an imported variant, as the Admin API does but without events: in a
      * shared import to the global default lists, and in a Store import to the Store's base lists.
-     * `price` is in the default currency of the import's Channel, and each of `prices` in its own
+     * `price` is in the default currency of the import's Market, and each of `prices` in its own
      * currency. A price of a Store import doesn't change the global price, so a Store keeps its
      * prices when a shared import runs again, and the other way round.
      */
     private async writeBasePrices(
+        ctx: RequestContext,
         variantId: ID,
         price: number | undefined,
         prices:
@@ -461,19 +521,31 @@ export class FastImporterService {
               } | null>
             | undefined,
         existing: boolean,
+        perCallCtx: boolean,
     ) {
-        const owner = { storeId: this.isSharedImport ? null : this.importCtx.storeId };
+        const owner = { storeId: ctx.isGlobal ? null : ctx.storeId };
         const writes = [
-            ...(price != null ? [{ price, currencyCode: this.importCtx.channel.defaultCurrencyCode }] : []),
+            ...(price != null ? [{ price, currencyCode: ctx.requireCurrencyCode() }] : []),
             ...(prices ?? []).filter(notNullOrUndefined),
         ];
-        const repository = this.connection.getRepository(this.importCtx, PriceListEntry);
+        let cache: Map<string, PriceList>;
+        if (perCallCtx) {
+            let ctxCache = this.priceListsByCtx.get(ctx);
+            if (!ctxCache) {
+                ctxCache = new Map<string, PriceList>();
+                this.priceListsByCtx.set(ctx, ctxCache);
+            }
+            cache = ctxCache;
+        } else {
+            cache = this.priceLists;
+        }
+        const repository = this.connection.getRepository(ctx, PriceListEntry);
         for (const write of writes) {
             const key = `${String(owner.storeId)}:${write.currencyCode}`;
-            let list = this.priceLists.get(key);
+            let list = cache.get(key);
             if (!list) {
-                list = await this.basePriceService.getWritableList(this.importCtx, owner, write.currencyCode);
-                this.priceLists.set(key, list);
+                list = await this.basePriceService.getWritableList(ctx, owner, write.currencyCode);
+                cache.set(key, list);
             }
             if ('delete' in write && write.delete === true) {
                 if (existing) {
@@ -486,7 +558,7 @@ export class FastImporterService {
                 continue;
             }
             await this.basePriceService.upsertBaseEntry(
-                this.importCtx,
+                ctx,
                 list,
                 variantId,
                 {
@@ -526,13 +598,14 @@ export class FastImporterService {
     }
 
     private async saveAssets(
+        ctx: RequestContext,
         assetType: typeof ProductAsset | typeof ProductVariantAsset,
         ownerKey: 'productId' | 'productVariantId',
         ownerId: ID,
         assetIds: ID[],
         replace: boolean,
     ) {
-        const repository = this.connection.getRepository(this.importCtx, assetType);
+        const repository = this.connection.getRepository(ctx, assetType);
         if (replace) {
             await repository.delete({ [ownerKey]: ownerId });
         }
@@ -547,10 +620,11 @@ export class FastImporterService {
      * them through the TransactionalConnection would write them to the default Channel's Store.
      */
     private withoutStoreValues(
+        ctx: RequestContext,
         entityType: typeof Product | typeof ProductVariant,
         customFields: Record<string, any> | undefined,
     ): Record<string, any> | undefined {
-        if (!customFields || !this.isSharedImport) {
+        if (!customFields || !ctx.isGlobal) {
             return customFields;
         }
         const result = { ...customFields };
@@ -561,22 +635,39 @@ export class FastImporterService {
         return result;
     }
 
-    /** Writes the values of Store-scoped custom fields in a Store import, for the import Channel. */
+    /** Writes the values of Store-scoped custom fields in a Store import, for the import Store. */
     private async writeStoreValues(
+        ctx: RequestContext,
         entityType: typeof Product | typeof ProductVariant,
         customFields: Record<string, any> | undefined,
         entity: Product | ProductVariant,
     ) {
-        if (this.isSharedImport) {
+        if (ctx.isGlobal) {
             return;
         }
         await this.customFieldRelationService.updateStoreScopedFields(
-            this.importCtx,
+            ctx,
             entityType,
             customFields,
             entity,
-            this.importCtx.channelId,
+            ctx.storeId,
         );
+    }
+
+    private resolveCtx(ctx?: RequestContext): RequestContext {
+        if (ctx) {
+            return ctx;
+        }
+        this.ensureInitialized();
+        return this.importCtx;
+    }
+
+    private async getDefaultChannelId(ctx: RequestContext): Promise<ID> {
+        if (this.defaultChannel) {
+            return this.defaultChannel.id;
+        }
+        this.defaultChannel = await this.channelService.getDefaultChannel(ctx);
+        return this.defaultChannel.id;
     }
 
     private ensureInitialized() {

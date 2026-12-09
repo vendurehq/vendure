@@ -1,7 +1,7 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { NotPurchasableReason } from '../../common/error/errors';
+import { PurchasableStatus } from '../../common/error/errors';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 
@@ -48,7 +48,7 @@ export interface ProductVariantOffer {
      * @description
      * Whether the buyer can buy the offer and, if not, why.
      */
-    purchasable: { isPurchasable: boolean; reason?: NotPurchasableReason };
+    purchasable: PurchasableStatus;
     /**
      * @description
      * The unit price for the buyer at a quantity of 1, when the request has a buyer and the

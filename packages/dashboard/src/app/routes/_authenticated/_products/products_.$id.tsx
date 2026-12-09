@@ -1,12 +1,11 @@
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { requireGeneratedSlug, SlugInput } from '@/vdb/components/data-input/slug-input.js';
-import { usePriceFactor } from '@/vdb/components/shared/assign-to-channel-dialog.js';
-import { AssignedChannels } from '@/vdb/components/shared/assigned-channels.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
-import { ChannelAvailabilityFormField } from '@/vdb/components/shared/channel-availability.js';
+import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { ProductStoreListingsBlock } from '@/vdb/components/shared/store-listings-block.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Field } from '@/vdb/components/ui/field.js';
@@ -26,9 +25,7 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { api } from '@/vdb/graphql/api.js';
-import { useChannelAvailabilityOption } from '@/vdb/hooks/use-channel-availability-option.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { Layers, Package, PlusIcon } from 'lucide-react';
@@ -42,10 +39,8 @@ import { ProductVariantsTable } from './components/product-variants-table.js';
 import { SharedOptionGroupWarning } from './components/shared-option-group-warning.js';
 import { useRemoveOptionGroup } from './hooks/use-remove-option-group.js';
 import {
-    assignProductsToChannelDocument,
     createProductDocument,
     productDetailDocument,
-    removeProductsFromChannelDocument,
     updateProductDocument,
 } from './products.graphql.js';
 
@@ -135,9 +130,6 @@ function ProductDetailPage() {
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const refreshRef = useRef<() => void>(() => {});
-    const { channels } = useChannel();
-    const { priceFactor, priceFactorField, priceFactorValid } = usePriceFactor();
-    const { enabledInChannel, channelAvailabilityField } = useChannelAvailabilityOption();
 
     const { form, submitHandler, entity, isPending, refreshEntity, resetForm } = useDetailPage({
         pageId,
@@ -151,11 +143,9 @@ function ProductDetailPage() {
             return {
                 id: entity.id,
                 enabled: entity.enabled,
-                enabledInChannel: entity.enabledInChannel,
                 featuredAssetId: entity.featuredAsset?.id,
                 assetIds: entity.assets.map(asset => asset.id),
                 facetValueIds: entity.facetValues.map(facetValue => facetValue.id),
-                channelIds: entity.channels.map(c => c.id) ?? [],
                 translations: entity.translations.map(translation => ({
                     id: translation.id,
                     languageCode: translation.languageCode,
@@ -183,6 +173,9 @@ function ProductDetailPage() {
             });
         },
     });
+
+    // Only the owner, or a global admin, may edit the base data. Others set the per-Store values.
+    const { isReadOnly, owner } = useEditableBaseData(entity?.owner, ['UpdateCatalog', 'UpdateProduct']);
 
     // The empty-string fallback only ever applies before `entity` has loaded;
     // `removeAllOptionGroups` is reachable exclusively from the onBack handler below,
@@ -226,11 +219,7 @@ function ProductDetailPage() {
                             render={({ field }) => (
                                 <div
                                     className="flex items-center gap-2"
-                                    title={
-                                        channels.length > 1
-                                            ? t`When enabled, a product is available in the shop of every channel where it is not hidden`
-                                            : t`When enabled, a product is available in the shop`
-                                    }
+                                    title={t`When enabled, a product is available in every Store where it is listed`}
                                     data-testid="product-enabled-switch"
                                 >
                                     <label
@@ -241,6 +230,7 @@ function ProductDetailPage() {
                                     </label>
                                     <Switch
                                         id="product-enabled-switch-input"
+                                        disabled={isReadOnly}
                                         checked={field.value}
                                         onCheckedChange={field.onChange}
                                     />
@@ -257,22 +247,14 @@ function ProductDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {channels.length > 1 && (
-                    <PageBlock
-                        column="side"
-                        blockId="channel-availability"
-                        title={<Trans>Availability</Trans>}
-                    >
-                        <ChannelAvailabilityFormField control={form.control} />
-                    </PageBlock>
-                )}
                 <PageBlock column="main" blockId="main-form">
+                    {isReadOnly && <BaseDataOwnerNotice owner={owner} />}
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper
                             control={form.control}
                             name="name"
                             label={<Trans>Product name</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
                         <TranslatableFormFieldWrapper
                             control={form.control}
@@ -285,6 +267,7 @@ function ProductDetailPage() {
                                     fieldName="slug"
                                     watchFieldName="name"
                                     entityId={entity?.id}
+                                    disabled={isReadOnly}
                                 />
                             )}
                         />
@@ -294,10 +277,15 @@ function ProductDetailPage() {
                         control={form.control}
                         name="description"
                         label={<Trans>Description</Trans>}
-                        render={({ field }) => <RichTextInput {...field} />}
+                        render={({ field }) => <RichTextInput {...field} disabled={isReadOnly} />}
                     />
                 </PageBlock>
-                <CustomFieldsPageBlock column="main" entityType="Product" control={form.control} />
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="Product"
+                    control={form.control}
+                    baseDataReadOnly={isReadOnly}
+                />
                 {entity && entity.variantList.totalItems > 0 && (
                     <PageBlock column="main" blockId="product-variants-table" layout="bare">
                         <ProductVariantsTable
@@ -315,7 +303,7 @@ function ProductDetailPage() {
                         />
                     </PageBlock>
                 )}
-                {entity && entity.variantList.totalItems === 0 && (
+                {entity && entity.variantList.totalItems === 0 && !isReadOnly && (
                     <PageBlock
                         column="main"
                         blockId="generate-variants"
@@ -355,7 +343,7 @@ function ProductDetailPage() {
                                         id={g.id}
                                         name={g.name}
                                         productId={entity.id}
-                                        onRemoved={() => refreshEntity()}
+                                        onRemoved={isReadOnly ? undefined : () => refreshEntity()}
                                     />
                                 );
                                 // A shared group takes a full row so its warning sits next to its name
@@ -369,11 +357,13 @@ function ProductDetailPage() {
                                 );
                             })}
                         </div>
-                        <AddOptionGroupDialog
-                            productId={entity.id}
-                            existingGroupIds={entity.optionGroups.map(g => g.id)}
-                            onSuccess={() => refreshEntity()}
-                        />
+                        {!isReadOnly && (
+                            <AddOptionGroupDialog
+                                productId={entity.id}
+                                existingGroupIds={entity.optionGroups.map(g => g.id)}
+                                onSuccess={() => refreshEntity()}
+                            />
+                        )}
                     </PageBlock>
                 )}
                 <PageBlock column="side" blockId="facet-values" title={<Trans>Facet Values</Trans>}>
@@ -381,37 +371,19 @@ function ProductDetailPage() {
                         control={form.control}
                         name="facetValueIds"
                         render={({ field }) => (
-                            <AssignedFacetValues facetValues={entity?.facetValues ?? []} {...field} />
+                            <AssignedFacetValues
+                                facetValues={entity?.facetValues ?? []}
+                                canUpdate={!isReadOnly}
+                                {...field}
+                            />
                         )}
                     />
                 </PageBlock>
-                {channels.length > 1 && entity && (
-                    <PageBlock column="side" blockId="channels" title={<Trans>Channels</Trans>}>
-                        <AssignedChannels
-                            channels={entity.channels}
-                            entityId={entity.id}
-                            entityType="product"
-                            canUpdate={!creatingNewEntity}
-                            assignMutationFn={api.mutate(assignProductsToChannelDocument)}
-                            removeMutationFn={api.mutate(removeProductsFromChannelDocument)}
-                            buildRemoveInput={(eid, channelId) => ({
-                                productIds: [eid],
-                                channelId,
-                            })}
-                            buildAssignInput={(eid, channelId) => ({
-                                productIds: [eid],
-                                channelId,
-                                priceFactor,
-                                enabledInChannel,
-                            })}
-                            additionalAssignFields={
-                                <>
-                                    {priceFactorField}
-                                    {channelAvailabilityField}
-                                </>
-                            }
-                            additionalAssignFieldsValid={priceFactorValid}
-                            queryKeyScope={['DetailPage', 'product']}
+                {entity && (
+                    <PageBlock column="main" blockId="product-stores" title={<Trans>Stores</Trans>}>
+                        <ProductStoreListingsBlock
+                            productId={entity.id}
+                            isSellerOwned={entity.owner?.kind === 'SELLER'}
                         />
                     </PageBlock>
                 )}
@@ -422,6 +394,7 @@ function ProductDetailPage() {
                             assets={entity?.assets}
                             featuredAsset={entity?.featuredAsset}
                             compact={true}
+                            updatePermissions={!isReadOnly}
                             value={form.getValues()}
                             onChange={value => {
                                 form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {

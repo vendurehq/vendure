@@ -17,7 +17,7 @@ import {
     TransactionalConnection,
     User,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import * as fs from 'node:fs';
 import http from 'node:http';
@@ -32,11 +32,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
-import {
-    createChannelDocument,
-    deleteProductVariantDocument,
-    duplicateEntityDocument,
-} from './graphql/shared-definitions';
+import { deleteProductVariantDocument, duplicateEntityDocument } from './graphql/shared-definitions';
 
 describe('Import resolver', () => {
     const baseConfig = testConfig();
@@ -359,16 +355,14 @@ describe('Import resolver', () => {
         const defaultPaperVariantFacetValueIds = idsByName(defaultPaper.variants[0].facetValues);
 
         // Create a new channel
-        await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'second-channel',
-                token: SECOND_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: false,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        await createStore(adminClient, {
+            code: 'second-channel',
+            token: SECOND_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
 
         try {
@@ -442,19 +436,18 @@ describe('Import resolver', () => {
 
         beforeAll(async () => {
             // Set up minimal static file server
-            staticServer = http
-                .createServer((req, res) => {
-                    const filePath = path.join(__dirname, 'fixtures/assets', req?.url ?? '');
-                    fs.readFile(filePath, (err, data) => {
-                        if (err) {
-                            res.writeHead(404);
-                            res.end(JSON.stringify(err));
-                            return;
-                        }
-                        res.writeHead(200);
-                        res.end(data);
-                    });
+            staticServer = http.createServer((req, res) => {
+                const filePath = path.join(__dirname, 'fixtures/assets', req?.url ?? '');
+                fs.readFile(filePath, (err, data) => {
+                    if (err) {
+                        res.writeHead(404);
+                        res.end(JSON.stringify(err));
+                        return;
+                    }
+                    res.writeHead(200);
+                    res.end(data);
                 });
+            });
             // Port 0 picks a free port, so that the e2e tests of several checkouts can run at once.
             // The CSV fixture points at port 3456, so a copy of it points at the chosen port.
             await new Promise<void>(resolve => staticServer.listen(0, '127.0.0.1', resolve));
@@ -583,18 +576,16 @@ describe('Import resolver', () => {
         }
 
         beforeAll(async () => {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: STORE_A_TOKEN,
-                    token: STORE_A_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const createdStore = await createStore(adminClient, {
+                code: STORE_A_TOKEN,
+                token: STORE_A_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            storeAId = (createChannel as { id: string }).id;
+            storeAId = createdStore.storeId;
             await adminClient.query(setGlobalCatalogDocument, {
                 id: storeAId,
                 globalCatalog: StoreGlobalCatalog.ALL,
@@ -981,18 +972,16 @@ describe('Import resolver', () => {
         });
 
         it("a Store import writes the price in the Store's own currency", async () => {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'import-store-eur',
-                    token: 'import-store-eur',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.EUR,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const createdStore = await createStore(adminClient, {
+                code: 'import-store-eur',
+                token: 'import-store-eur',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.EUR,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            const eurStoreId = numericId((createChannel as { id: string }).id);
+            const eurStoreId = numericId(createdStore.storeId);
             expect((await importCsv('product-import-store-values.csv', 'import-store-eur')).errors).toEqual(
                 [],
             );

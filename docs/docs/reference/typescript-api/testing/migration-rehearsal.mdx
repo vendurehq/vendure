@@ -1,0 +1,601 @@
+---
+title: "Migration Rehearsal"
+generated: true
+---
+## captureBehaviour
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="77" packageName="@vendure/testing" since="4.0.0" />
+
+Runs the probes of the plan, all four by default, and returns what they saw as plain JSON. Take
+one snapshot before a migration and one after, and compare them with [compareBehaviour](/reference/typescript-api/testing/migration-rehearsal#comparebehaviour).
+
+It only reads, except for the buyers' carts: each buyer's cart gets the products of the plan and
+is then emptied, so the buyer is left with an empty active order. The orders probes leave out
+active orders.
+
+A server caches sessions and the scope of each token, so clear those caches after migrating and
+before the second snapshot.
+
+*Example*
+
+```ts
+const before = await captureBehaviour({ adminClient, shopClient }, plan);
+await migrate();
+const after = await captureBehaviour({ adminClient, shopClient }, plan);
+expect(compareBehaviour(before, after).differences).toEqual([]);
+```
+
+```ts title="Signature"
+function captureBehaviour(clients: RehearsalClients, plan: RehearsalPlan): Promise<BehaviourSnapshot>
+```
+Parameters
+
+### clients
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#rehearsalclients'>RehearsalClients</a>`} />
+
+### plan
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#rehearsalplan'>RehearsalPlan</a>`} />
+
+## compareBehaviour
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/compare.ts" sourceLine="33" packageName="@vendure/testing" since="4.0.0" />
+
+Compares two snapshots of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour), taken before and after a migration. Objects
+are compared key by key, and arrays and other values as a whole, so each difference names the
+deepest key at which the two differ. A probe which only one snapshot has is a difference.
+
+A difference which one of `accepted` matches is listed under `accepted` with its name, and not
+under `differences`.
+
+*Example*
+
+```ts
+const { differences } = compareBehaviour(before, after, {
+    accepted: [acceptGlobalWidening(['admin:head-office'])],
+});
+expect(differences).toEqual([]);
+```
+
+```ts title="Signature"
+function compareBehaviour(before: BehaviourSnapshot, after: BehaviourSnapshot, options: { accepted?: AcceptedDifference[] } = {}): BehaviourComparison
+```
+Parameters
+
+### before
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#behavioursnapshot'>BehaviourSnapshot</a>`} />
+
+### after
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#behavioursnapshot'>BehaviourSnapshot</a>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`{ accepted?: <a href='/reference/typescript-api/testing/migration-rehearsal#accepteddifference'>AcceptedDifference</a>[] }`} />
+
+## acceptGlobalWidening
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/compare.ts" sourceLine="66" packageName="@vendure/testing" since="4.0.0" />
+
+Accepts that the given actors of the `visibleOrders` probe, such as `'admin:head-office'`, see
+with each token after the migration what the SuperAdmin sees. That is the `'global'` default of
+`defaultChannelAssignments`: the role assignments of the default Channel become global ones.
+
+```ts title="Signature"
+function acceptGlobalWidening(actors: string[]): AcceptedDifference
+```
+Parameters
+
+### actors
+
+<MemberInfo kind="parameter" type={`string[]`} />
+
+## acceptProductsLeavingStorefront
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/compare.ts" sourceLine="93" packageName="@vendure/testing" since="4.0.0" />
+
+Accepts that the products with the given slugs drop out of a storefront, and that its
+`totalItems` goes down by their number. The count is only accepted when the first page held
+every product of the storefront (see the `firstPage` option of the plan), as otherwise a
+product of a later page could have left unseen. The default Store no longer lists the products which
+the migration gives to another Store, as the v3 default Channel had every product.
+
+```ts title="Signature"
+function acceptProductsLeavingStorefront(storefront: string, slugs: string[], name:  = 'products owned by another Store leave the default Store'): AcceptedDifference
+```
+Parameters
+
+### storefront
+
+<MemberInfo kind="parameter" type={`string`} />
+
+### slugs
+
+<MemberInfo kind="parameter" type={`string[]`} />
+
+### name
+
+<MemberInfo kind="parameter" type={``} />
+
+## probeVisibleOrders
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="114" packageName="@vendure/testing" since="4.0.0" />
+
+The `visibleOrders` probe of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour): the codes of the orders, other than
+active ones, which the SuperAdmin, each Administrator and each API key can list with each token,
+or `'forbidden'`. The actors are named `superadmin`, `admin:<name>` and `apiKey:<name>`.
+
+```ts title="Signature"
+function probeVisibleOrders(adminClient: SimpleGraphQLClient, plan: RehearsalPlan): Promise<NonNullable<BehaviourSnapshot['visibleOrders']>>
+```
+Parameters
+
+### adminClient
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`} />
+
+### plan
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#rehearsalplan'>RehearsalPlan</a>`} />
+
+## probeOrderDestinations
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="174" packageName="@vendure/testing" since="4.0.0" />
+
+The `orderDestinations` probe of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour): for each token of the plan, and each
+order other than active ones which the SuperAdmin lists with it, the order's Store, Market,
+SalesChannel and Seller, its aggregate order and that order's Store, and the Seller and unit
+price of each line. While Channels exist, a Store has the id of its Channel, which names it here
+by its code.
+
+```ts title="Signature"
+function probeOrderDestinations(adminClient: SimpleGraphQLClient, plan: RehearsalPlan): Promise<Record<string, Record<string, OrderDestination>>>
+```
+Parameters
+
+### adminClient
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`} />
+
+### plan
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#rehearsalplan'>RehearsalPlan</a>`} />
+
+## probeBuyerPays
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="259" packageName="@vendure/testing" since="4.0.0" />
+
+The `buyerPays` probe of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour): each buyer of the plan signs in with the
+token, puts the first variant of each product in the cart, one of each, and the probe reads the
+unit price of each line and the subtotal, without and with tax. It buys the variant's
+`defaultOffer`, as a storefront does: it passes the offer's Seller to `addItemToOrder`, so that a
+variant which only a Seller sells is bought from that Seller. A product which can't be added
+gives the error code instead. The cart is emptied afterwards.
+
+```ts title="Signature"
+function probeBuyerPays(shopClient: SimpleGraphQLClient, plan: RehearsalPlan): Promise<NonNullable<BehaviourSnapshot['buyerPays']>>
+```
+Parameters
+
+### shopClient
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`} />
+
+### plan
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#rehearsalplan'>RehearsalPlan</a>`} />
+
+## probeStorefronts
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/probes.ts" sourceLine="319" packageName="@vendure/testing" since="4.0.0" />
+
+The `storefronts` probe of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour): what each token, and each of its other
+Markets, opens for an anonymous shopper: the active Channel, with `readScope` the Store, Market
+and SalesChannel, and the first page of products by id with their variants' prices, whether
+they can be bought, and their `defaultOffer`: its Seller and prices.
+
+```ts title="Signature"
+function probeStorefronts(shopClient: SimpleGraphQLClient, plan: RehearsalPlan): Promise<Record<string, StorefrontSnapshot>>
+```
+Parameters
+
+### shopClient
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`} />
+
+### plan
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#rehearsalplan'>RehearsalPlan</a>`} />
+
+## RehearsalClients
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="12" packageName="@vendure/testing" since="4.0.0" />
+
+The clients which [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour) sends its requests with. They are left signed in as
+the SuperAdmin (Admin API) and as an anonymous shopper (Shop API).
+
+```ts title="Signature"
+interface RehearsalClients {
+    adminClient: SimpleGraphQLClient;
+    shopClient: SimpleGraphQLClient;
+}
+```
+
+<div className="members-wrapper">
+
+### adminClient
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`}   />
+
+
+### shopClient
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/simple-graph-qlclient#simplegraphqlclient'>SimpleGraphQLClient</a>`}   />
+
+
+
+
+</div>
+## RehearsalCredentials
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="25" packageName="@vendure/testing" since="4.0.0" />
+
+The sign-in of an Administrator or a Customer.
+
+```ts title="Signature"
+interface RehearsalCredentials {
+    emailAddress: string;
+    password: string;
+}
+```
+
+<div className="members-wrapper">
+
+### emailAddress
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### password
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## BehaviourProbe
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="45" packageName="@vendure/testing" since="4.0.0" />
+
+The four probes of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour).
+
+- `visibleOrders`: the orders each Administrator and each API key can see with each token.
+- `buyerPays`: the line prices and the subtotal of each buyer's cart.
+- `orderDestinations`: where an export sends each order: its Store, Market, SalesChannel and
+  Seller, and for a seller order its aggregate order and that order's Store.
+- `storefronts`: what each token opens for an anonymous shopper: the scope and the first page of
+  products, with their prices.
+
+```ts title="Signature"
+type BehaviourProbe = 'visibleOrders' | 'buyerPays' | 'orderDestinations' | 'storefronts'
+```
+## RehearsalPlan
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="56" packageName="@vendure/testing" since="4.0.0" />
+
+What [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour) probes. Every name is a stable label, such as a Channel code, so
+that two snapshots taken before and after a migration can be compared.
+
+```ts title="Signature"
+interface RehearsalPlan {
+    tokens: Record<string, { token: string; marketCodes?: string[] }>;
+    admins?: Record<string, RehearsalCredentials>;
+    apiKeys?: Record<string, string>;
+    apiKeyHeader?: string;
+    buyers?: Array<RehearsalCredentials & { token: string; productSlugs: string[] }>;
+    readScope?: boolean;
+    firstPage?: number;
+    probes?: BehaviourProbe[];
+}
+```
+
+<div className="members-wrapper">
+
+### tokens
+
+<MemberInfo kind="property" type={`Record<string, { token: string; marketCodes?: string[] }>`}   />
+
+The tokens to probe, by name. `marketCodes` names the other Markets of the token whose
+storefront is also opened, with the Market header.
+### admins
+
+<MemberInfo kind="property" type={`Record<string, <a href='/reference/typescript-api/testing/migration-rehearsal#rehearsalcredentials'>RehearsalCredentials</a>>`}   />
+
+
+### apiKeys
+
+<MemberInfo kind="property" type={`Record<string, string>`}   />
+
+The secret of each API key, by name. The server's `authOptions.tokenMethod` must include
+`'api-key'`, or every API key is `'forbidden'`.
+### apiKeyHeader
+
+<MemberInfo kind="property" type={`string`} default={`'vendure-api-key'`}   />
+
+The header which carries an API key.
+### buyers
+
+<MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/testing/migration-rehearsal#rehearsalcredentials'>RehearsalCredentials</a> &#38; { token: string; productSlugs: string[] }>`}   />
+
+
+### readScope
+
+<MemberInfo kind="property" type={`boolean`} default={`false`}   />
+
+Reads the scope of the token from a `rehearsalScope` Shop API query, which a plugin of the
+server must add: `rehearsalScope: { store, market, salesChannel, currencyCode,
+languageCode }`, the codes which the request context has.
+### firstPage
+
+<MemberInfo kind="property" type={`number`} default={`20`}   />
+
+The number of products on the first page of a storefront.
+### probes
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#behaviourprobe'>BehaviourProbe</a>[]`} default={`every probe`}   />
+
+The probes to run.
+
+
+</div>
+## StorefrontSnapshot
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="114" packageName="@vendure/testing" since="4.0.0" />
+
+What a token shows to an anonymous shopper. The products are keyed by slug, and their variants
+by SKU.
+
+```ts title="Signature"
+interface StorefrontSnapshot {
+    channel: string;
+    scope?: Record<string, string | null>;
+    totalItems: number;
+    products: Record<string, Record<string, Record<string, unknown>>>;
+}
+```
+
+<div className="members-wrapper">
+
+### channel
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### scope
+
+<MemberInfo kind="property" type={`Record<string, string | null>`}   />
+
+
+### totalItems
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### products
+
+<MemberInfo kind="property" type={`Record<string, Record<string, Record<string, unknown>>>`}   />
+
+
+
+
+</div>
+## OrderDestination
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="130" packageName="@vendure/testing" since="4.0.0" />
+
+Where an export sends an order. Stores, Markets and SalesChannels are named by code, and Sellers
+by name. `null` where the order has none. The lines say whose offer each line is.
+
+```ts title="Signature"
+interface OrderDestination {
+    type: string;
+    store: string | null;
+    market: string | null;
+    salesChannel: string | null;
+    seller: string | null;
+    aggregateOrder: string | null;
+    aggregateStore: string | null;
+    lines: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### type
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### store
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### market
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### salesChannel
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### seller
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### aggregateOrder
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### aggregateStore
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### lines
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## BehaviourSnapshot
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="151" packageName="@vendure/testing" since="4.0.0" />
+
+The result of [captureBehaviour](/reference/typescript-api/testing/migration-rehearsal#capturebehaviour), which is plain JSON. A probe which was not run is
+missing.
+
+```ts title="Signature"
+interface BehaviourSnapshot {
+    visibleOrders?: Record<string, Record<string, string[] | 'forbidden'>>;
+    buyerPays?: Record<string, { lines: Record<string, string>; subTotal: string }>;
+    orderDestinations?: Record<string, Record<string, OrderDestination>>;
+    storefronts?: Record<string, StorefrontSnapshot>;
+}
+```
+
+<div className="members-wrapper">
+
+### visibleOrders
+
+<MemberInfo kind="property" type={`Record<string, Record<string, string[] | 'forbidden'>>`}   />
+
+
+### buyerPays
+
+<MemberInfo kind="property" type={`Record<string, { lines: Record<string, string>; subTotal: string }>`}   />
+
+
+### orderDestinations
+
+<MemberInfo kind="property" type={`Record<string, Record<string, <a href='/reference/typescript-api/testing/migration-rehearsal#orderdestination'>OrderDestination</a>>>`}   />
+
+
+### storefronts
+
+<MemberInfo kind="property" type={`Record<string, <a href='/reference/typescript-api/testing/migration-rehearsal#storefrontsnapshot'>StorefrontSnapshot</a>>`}   />
+
+
+
+
+</div>
+## BehaviourDifference
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="171" packageName="@vendure/testing" since="4.0.0" />
+
+One difference between two snapshots: the value at `path` under `probe`. `undefined` where one
+snapshot has no value there.
+
+```ts title="Signature"
+interface BehaviourDifference {
+    probe: BehaviourProbe;
+    path: string[];
+    before: unknown;
+    after: unknown;
+}
+```
+
+<div className="members-wrapper">
+
+### probe
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#behaviourprobe'>BehaviourProbe</a>`}   />
+
+
+### path
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### before
+
+<MemberInfo kind="property" type={`unknown`}   />
+
+
+### after
+
+<MemberInfo kind="property" type={`unknown`}   />
+
+
+
+
+</div>
+## AcceptedDifference
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="187" packageName="@vendure/testing" since="4.0.0" />
+
+A difference which a migration makes on purpose. `name` is the documented name it is reported
+under.
+
+```ts title="Signature"
+interface AcceptedDifference {
+    name: string;
+    matches(
+        difference: BehaviourDifference,
+        snapshots: { before: BehaviourSnapshot; after: BehaviourSnapshot },
+    ): boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### name
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### matches
+
+<MemberInfo kind="method" type={`(difference: <a href='/reference/typescript-api/testing/migration-rehearsal#behaviourdifference'>BehaviourDifference</a>, snapshots: { before: <a href='/reference/typescript-api/testing/migration-rehearsal#behavioursnapshot'>BehaviourSnapshot</a>; after: <a href='/reference/typescript-api/testing/migration-rehearsal#behavioursnapshot'>BehaviourSnapshot</a> }) => boolean`}   />
+
+
+
+
+</div>
+## BehaviourComparison
+
+<GenerationInfo sourceFile="packages/testing/src/migration-rehearsal/types.ts" sourceLine="203" packageName="@vendure/testing" since="4.0.0" />
+
+The result of [compareBehaviour](/reference/typescript-api/testing/migration-rehearsal#comparebehaviour).
+
+```ts title="Signature"
+interface BehaviourComparison {
+    differences: BehaviourDifference[];
+    accepted: Array<BehaviourDifference & { acceptedAs: string }>;
+}
+```
+
+<div className="members-wrapper">
+
+### differences
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/testing/migration-rehearsal#behaviourdifference'>BehaviourDifference</a>[]`}   />
+
+
+### accepted
+
+<MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/testing/migration-rehearsal#behaviourdifference'>BehaviourDifference</a> &#38; { acceptedAs: string }>`}   />
+
+
+
+
+</div>

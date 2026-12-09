@@ -245,7 +245,7 @@ export class CustomFieldRelationService {
                 qb,
                 field.entity,
                 'target',
-                channelId ?? ctx.channelId,
+                channelId ?? ctx.store?.id ?? ctx.channelId,
             );
         } else if (scope.storeScope) {
             // Each Channel has a Store with the same id, so the Channel's id is its Store's id

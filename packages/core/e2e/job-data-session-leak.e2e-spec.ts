@@ -2,6 +2,7 @@ import { OnApplicationBootstrap } from '@nestjs/common';
 import { JobState, Permission } from '@vendure/common/lib/generated-types';
 import {
     AdministratorPasswordResetEvent,
+    ConfigService,
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     EventBus,
@@ -247,10 +248,10 @@ describe('Serialized RequestContext in job data', () => {
         // context and index the catalogue.
         await waitForJobToComplete();
 
-        const { port, adminApiPath } = activeConfig.apiOptions;
+        const { port, adminApiPath } = server.app.get(ConfigService).apiOptions;
         restrictedClient = new SimpleGraphQLClient(
             activeConfig,
-            `http://localhost:${port}/${adminApiPath as string}`,
+            `http://localhost:${port}/${adminApiPath}`,
         );
         await restrictedClient.asUserWithCredentials(restrictedAdminIdentifier, restrictedAdminPassword);
     }, TEST_SETUP_TIMEOUT_MS);
@@ -545,10 +546,10 @@ describe('Serialized RequestContext in job data', () => {
                     roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
                 },
             });
-            const { port, adminApiPath } = activeConfig.apiOptions;
+            const { port, adminApiPath } = server.app.get(ConfigService).apiOptions;
             const deleteSettingsClient = new SimpleGraphQLClient(
                 activeConfig,
-                `http://localhost:${port}/${adminApiPath as string}`,
+                `http://localhost:${port}/${adminApiPath}`,
             );
             await deleteSettingsClient.asUserWithCredentials('delete-settings@test.com', 'test');
 

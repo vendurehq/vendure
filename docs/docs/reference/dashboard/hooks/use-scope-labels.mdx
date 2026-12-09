@@ -1,0 +1,20 @@
+---
+title: "UseScopeLabels"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-scope-labels.ts" sourceLine="34" packageName="@vendure/dashboard" since="4.0.0" />
+
+Names the scopes of role assignments and owners: "All Stores" for a global scope, the Store's
+code, or the Seller's name. Only the Stores and Sellers passed in are looked up, so a list of
+a few scopes stays cheap however many Stores exist. A Store or Seller the active user cannot
+read is named by its id.
+
+```ts title="Signature"
+function useScopeLabels(scopes: readonly RoleScope[]): void
+```
+Parameters
+
+### scopes
+
+<MemberInfo kind="parameter" type={`readonly <a href='/reference/dashboard/utils/role-scope#rolescope'>RoleScope</a>[]`} />
+

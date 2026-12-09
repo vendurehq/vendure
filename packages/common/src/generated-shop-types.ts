@@ -197,6 +197,19 @@ export type BuyerPriceInput = {
   sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
+/** What the active buyer may see of the catalog. */
+export type BuyerVisibility = {
+  __typename?: 'BuyerVisibility';
+  /**
+   * A digest of what the buyer may see. Every buyer who sees the same catalog gets the same hash,
+   * and every buyer who may see the whole catalog (a guest, for example) gets one shared hash. It
+   * changes when what the buyer may see changes.
+   */
+  hash: Scalars['String']['output'];
+  /** Whether the buyer sees only part of the catalog */
+  restricted: Scalars['Boolean']['output'];
+};
+
 export type Channel = Node & {
   __typename?: 'Channel';
   availableCurrencyCodes: Array<CurrencyCode>;
@@ -1859,6 +1872,34 @@ export enum LogicalOperator {
   OR = 'OR'
 }
 
+/**
+ * A region which a Store sells into, with exactly one currency. See the Market entity.
+ *
+ * @since 4.0.0
+ */
+export type Market = Node & {
+  __typename?: 'Market';
+  availableLanguageCodes: Array<LanguageCode>;
+  /** Identifies the Market within its Store, for example in the Market header of a request */
+  code: Scalars['String']['output'];
+  /** The countries the Market sells into. Empty means every country */
+  countries: Array<Country>;
+  createdAt: Scalars['DateTime']['output'];
+  currencyCode: CurrencyCode;
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  defaultLanguageCode: LanguageCode;
+  defaultShippingZone?: Maybe<Zone>;
+  defaultTaxZone?: Maybe<Zone>;
+  id: Scalars['ID']['output'];
+  /** True for the Store's default Market, the Market of requests which name none */
+  isDefault: Scalars['Boolean']['output'];
+  pricesIncludeTax: Scalars['Boolean']['output'];
+  storeId: Scalars['ID']['output'];
+  /** The code of the country whose tax rate the Market's tax-inclusive prices include */
+  taxCountryCode?: Maybe<Scalars['String']['output']>;
+  updatedAt: Scalars['DateTime']['output'];
+};
+
 /** Returned when attempting to register or verify a customer account without a password, when one is required. */
 export type MissingPasswordError = ErrorResult & {
   __typename?: 'MissingPasswordError';
@@ -1879,6 +1920,8 @@ export type Mutation = {
   addPaymentToOrder: AddPaymentToOrderResult;
   /** Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available. */
   adjustOrderLine: UpdateOrderItemsResult;
+  /** Sets the quantity of a kit: each line of the OrderLineGroup changes with it. A quantity of 0 removes the group. Since 4.0.0 */
+  adjustOrderLineGroup: UpdateOrderItemsResult;
   /** Applies the given coupon code to the active Order */
   applyCouponCode: ApplyCouponCodeResult;
   /** Authenticates the user using a named authentication strategy */
@@ -1935,7 +1978,7 @@ export type Mutation = {
   removeAllOrderLines: RemoveOrderItemsResult;
   /** Removes the given coupon code from the active Order */
   removeCouponCode: RemoveCouponCodeResult;
-  /** Remove an OrderLine from the Order */
+  /** Remove an OrderLine from the Order. A line of a kit removes the whole OrderLineGroup. */
   removeOrderLine: RemoveOrderItemsResult;
   /** Requests a password reset email to be sent */
   requestPasswordReset?: Maybe<RequestPasswordResetResult>;
@@ -2028,6 +2071,12 @@ export type MutationAddPaymentToOrderArgs = {
 
 export type MutationAdjustOrderLineArgs = {
   orderLineId: Scalars['ID']['input'];
+  quantity: Scalars['Int']['input'];
+};
+
+
+export type MutationAdjustOrderLineGroupArgs = {
+  orderLineGroupId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
 };
 
@@ -2282,6 +2331,8 @@ export type Order = Node & {
   fulfillments?: Maybe<Array<Fulfillment>>;
   history: HistoryEntryList;
   id: Scalars['ID']['output'];
+  /** The kits on the Order. Their components are in `lines`. Since 4.0.0 */
+  lineGroups: Array<OrderLineGroup>;
   lines: Array<OrderLine>;
   /**
    * The date & time that the Order was placed, i.e. the Customer
@@ -2452,6 +2503,10 @@ export type OrderLine = Node & {
   discounts: Array<Discount>;
   featuredAsset?: Maybe<Asset>;
   fulfillmentLines?: Maybe<Array<FulfillmentLine>>;
+  /** The kit which the line is a component of, or null for a line which is not part of a kit. Since 4.0.0 */
+  group?: Maybe<OrderLineGroup>;
+  /** For a line of a kit, the units of the component which one unit of the kit contains. Since 4.0.0 */
+  groupQuantity?: Maybe<Scalars['Int']['output']>;
   id: Scalars['ID']['output'];
   /** The total price of the line excluding tax and discounts. */
   linePrice: Scalars['Money']['output'];
@@ -2529,6 +2584,37 @@ export type OrderLineChangeNotAllowedError = ErrorResult & {
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
   orderLineId: Scalars['ID']['output'];
+};
+
+/**
+ * A kit on an Order. Each component of the kit is one OrderLine of the group. The name, sku and
+ * featuredAsset are copies of the kit, as it was when the group was created. The prices are the sums
+ * of the lines. Since 4.0.0
+ */
+export type OrderLineGroup = Node & {
+  __typename?: 'OrderLineGroup';
+  createdAt: Scalars['DateTime']['output'];
+  discountedLinePrice: Scalars['Money']['output'];
+  discountedLinePriceWithTax: Scalars['Money']['output'];
+  featuredAsset?: Maybe<Asset>;
+  id: Scalars['ID']['output'];
+  linePrice: Scalars['Money']['output'];
+  linePriceWithTax: Scalars['Money']['output'];
+  lines: Array<OrderLine>;
+  name: Scalars['String']['output'];
+  productVariant: ProductVariant;
+  proratedLinePrice: Scalars['Money']['output'];
+  proratedLinePriceWithTax: Scalars['Money']['output'];
+  /** The units of the kit */
+  quantity: Scalars['Int']['output'];
+  /** The Seller whose offer the kit is, or null for the shop's own offer */
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  sku: Scalars['String']['output'];
+  /** The price of one kit, excluding tax and discounts: the unit prices of the lines, each times its `groupQuantity` */
+  unitPrice: Scalars['Money']['output'];
+  /** The price of one kit, including tax but excluding discounts */
+  unitPriceWithTax: Scalars['Money']['output'];
+  updatedAt: Scalars['DateTime']['output'];
 };
 
 /**
@@ -3089,6 +3175,12 @@ export type PriceRange = {
   min: Scalars['Money']['output'];
 };
 
+/** A range of prices, both inclusive. Since 4.0.0 */
+export type PriceRangeInput = {
+  max: Scalars['Money']['input'];
+  min: Scalars['Money']['input'];
+};
+
 export type Product = Node & {
   __typename?: 'Product';
   assets: Array<Asset>;
@@ -3436,6 +3528,13 @@ export type PurchasableStatus = {
 
 export type Query = {
   __typename?: 'Query';
+  /**
+   * What the active buyer may see of the catalog. A response cache that keys on the Store, Market
+   * and SalesChannel can add the hash, so that buyers who see different catalogs get different
+   * cached responses. The response of this query is that of the session: do not serve it from a
+   * shared cache.
+   */
+  activeBuyerVisibility: BuyerVisibility;
   /** The active Channel */
   activeChannel: Channel;
   /** The active Customer */
@@ -3445,6 +3544,8 @@ export type Query = {
    * in the current session. Null for every other session.
    */
   activeImpersonation?: Maybe<ActiveImpersonation>;
+  /** The active Market. Since 4.0.0 */
+  activeMarket: Market;
   /**
    * The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
    * state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
@@ -3453,8 +3554,12 @@ export type Query = {
   activeOrder?: Maybe<Order>;
   /** Get active payment methods */
   activePaymentMethods: Array<Maybe<PublicPaymentMethod>>;
+  /** The active SalesChannel. Since 4.0.0 */
+  activeSalesChannel: SalesChannel;
   /** Get active shipping methods */
   activeShippingMethods: Array<Maybe<PublicShippingMethod>>;
+  /** The active Store. Since 4.0.0 */
+  activeStore: Store;
   /** An array of supported Countries */
   availableCountries: Array<Country>;
   /**
@@ -3700,6 +3805,30 @@ export type RoleList = PaginatedList & {
   totalItems: Scalars['Int']['output'];
 };
 
+/**
+ * Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
+ *
+ * @since 4.0.0
+ */
+export type SalesChannel = Node & {
+  __typename?: 'SalesChannel';
+  /** The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store */
+  allowedMarkets: Array<Market>;
+  /** Identifies the SalesChannel within its Store */
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  /** The Market of requests which name none. One of the allowed Markets */
+  defaultMarket?: Maybe<Market>;
+  id: Scalars['ID']['output'];
+  /** True for the Store's default SalesChannel, the SalesChannel of its Channel */
+  isDefault: Scalars['Boolean']['output'];
+  storeId: Scalars['ID']['output'];
+  /** The token which Shop API requests send to name the SalesChannel */
+  token: Scalars['String']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
 export type SearchInput = {
   collectionId?: InputMaybe<Scalars['ID']['input']>;
   collectionIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -3707,6 +3836,12 @@ export type SearchInput = {
   collectionSlugs?: InputMaybe<Array<Scalars['String']['input']>>;
   facetValueFilters?: InputMaybe<Array<FacetValueFilterInput>>;
   groupByProduct?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0 */
+  priceRange?: InputMaybe<PriceRangeInput>;
+  /** Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0 */
+  priceRangeWithTax?: InputMaybe<PriceRangeInput>;
+  /** Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0 */
+  purchasable?: InputMaybe<Scalars['Boolean']['input']>;
   skip?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<SearchResultSortParameter>;
   take?: InputMaybe<Scalars['Int']['input']>;
@@ -3723,25 +3858,52 @@ export type SearchResponse = {
   collections: Array<CollectionResult>;
   facetValues: Array<FacetValueResult>;
   items: Array<SearchResult>;
+  /** The prices of the results. Since 4.0.0 */
+  prices: SearchResponsePriceData;
   totalItems: Scalars['Int']['output'];
+};
+
+/**
+ * The lowest and highest price of the results, after every filter. Results without a price are left
+ * out, and a range is null when no result has a price. Since 4.0.0
+ */
+export type SearchResponsePriceData = {
+  __typename?: 'SearchResponsePriceData';
+  range?: Maybe<PriceRange>;
+  rangeWithTax?: Maybe<PriceRange>;
 };
 
 export type SearchResult = {
   __typename?: 'SearchResult';
   /** An array of ids of the Collections in which this result appears */
   collectionIds: Array<Scalars['ID']['output']>;
-  currencyCode: CurrencyCode;
+  /** The currency of the Market of the request, or null when the request has no Market */
+  currencyCode?: Maybe<CurrencyCode>;
   description: Scalars['String']['output'];
   facetIds: Array<Scalars['ID']['output']>;
   facetValueIds: Array<Scalars['ID']['output']>;
-  price: SearchResultPrice;
-  priceWithTax: SearchResultPrice;
+  /**
+   * The lowest and highest price of all offers of the result with a price in the Market: the shop's and
+   * those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+   */
+  offerPriceRange?: Maybe<PriceRange>;
+  /** As offerPriceRange, with tax. Since 4.0.0 */
+  offerPriceRangeWithTax?: Maybe<PriceRange>;
+  /** The price in the Market of the request, or null without one: see SearchResultPrice */
+  price?: Maybe<SearchResultPrice>;
+  /** The price with tax in the Market of the request, or null without one: see SearchResultPrice */
+  priceWithTax?: Maybe<SearchResultPrice>;
   productAsset?: Maybe<SearchResultAsset>;
   productId: Scalars['ID']['output'];
   productName: Scalars['String']['output'];
   productVariantAsset?: Maybe<SearchResultAsset>;
   productVariantId: Scalars['ID']['output'];
   productVariantName: Scalars['String']['output'];
+  /**
+   * Whether the result can be bought in the Market of the request: its default offer is on sale there,
+   * has a price and has stock. A grouped result can be bought when one of its variants can. Since 4.0.0
+   */
+  purchasable: PurchasableStatus;
   /** A relevance score for the result. Differs between database implementations */
   score: Scalars['Float']['output'];
   sku: Scalars['String']['output'];
@@ -3755,7 +3917,11 @@ export type SearchResultAsset = {
   preview: Scalars['String']['output'];
 };
 
-/** The price of a search result product, either as a range or as a single price */
+/**
+ * The price of a search result product, either as a range or as a single price. It is the price of
+ * the default offer (the buy box) in the Market of the request. A variant without a price in the
+ * Market has a null price, and is sorted after the variants with a price.
+ */
 export type SearchResultPrice = PriceRange | SinglePrice;
 
 export type SearchResultSortParameter = {
@@ -3907,6 +4073,31 @@ export enum SortOrder {
 }
 
 export type StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError;
+
+/**
+ * A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+ * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+ * entity.
+ *
+ * @since 4.0.0
+ */
+export type Store = Node & {
+  __typename?: 'Store';
+  /** A unique code which identifies the Store, for example in the Store header of a request */
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  /** The language of the Store's admin contexts, which have no Market */
+  defaultLanguageCode: LanguageCode;
+  /** The Market of requests which name none */
+  defaultMarket: Market;
+  id: Scalars['ID']['output'];
+  /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+  outOfStockThreshold: Scalars['Int']['output'];
+  /** Whether inventory is tracked for the variants whose trackInventory is INHERIT */
+  trackInventory: Scalars['Boolean']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
 
 export type StringCustomFieldConfig = CustomField & {
   __typename?: 'StringCustomFieldConfig';

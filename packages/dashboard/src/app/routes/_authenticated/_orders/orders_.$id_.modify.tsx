@@ -85,6 +85,7 @@ function ModifyOrderPage() {
         addItem,
         adjustLine,
         removeLine,
+        adjustLineGroup,
         setShippingMethod,
         applyCouponCode,
         removeCouponCode,
@@ -222,6 +223,7 @@ function ModifyOrderPage() {
                         onAddItem={addItem}
                         onAdjustLine={adjustLine}
                         onRemoveLine={removeLine}
+                        onAdjustLineGroup={adjustLineGroup}
                         onSetShippingMethod={setShippingMethod}
                         onApplyCouponCode={applyCouponCode}
                         onRemoveCouponCode={removeCouponCode}

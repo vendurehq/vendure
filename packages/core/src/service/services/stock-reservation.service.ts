@@ -92,7 +92,9 @@ export interface HeldStock {
      * @description
      * The units which are held: the requested quantity, or less when there is not enough
      * saleable stock. A ProductVariant which does not track inventory is never held, and its
-     * `held` is the requested quantity, since its stock has no limit.
+     * `held` is the requested quantity, since its stock has no limit. For a kit (see
+     * {@link VariantComponentStrategy}), the components are held, and `held` is the units of the
+     * kit which they make up.
      */
     held: number;
 }
@@ -158,9 +160,45 @@ export class StockReservationService {
      * its own reservations. A ProductVariant which does not track inventory returns
      * `Number.MAX_SAFE_INTEGER`.
      *
+     * A kit (see {@link VariantComponentStrategy}) returns the lowest saleable stock of its
+     * components, each divided by the component quantity and rounded down. Components which do not
+     * track inventory are skipped.
+     *
      * `ProductVariantService.getSaleableStockLevel()` returns the same figure.
      */
     async getSaleableStock(
+        ctx: RequestContext,
+        variant: ProductVariant,
+        options?: StockLevelReadOptions,
+    ): Promise<number> {
+        if (!(await this.stockLevelService.isKit(ctx, variant))) {
+            return this.getOwnSaleableStock(ctx, variant, options);
+        }
+        const components = await this.stockLevelService.getVariantComponents(ctx, variant);
+        const componentVariants = await this.connection.getRepository(ctx, ProductVariant).find({
+            where: { id: In(components.map(c => c.productVariantId)) },
+            loadEagerRelations: false,
+        });
+        let saleable = Number.MAX_SAFE_INTEGER;
+        for (const component of components) {
+            const componentVariant = componentVariants.find(v =>
+                idsAreEqual(v.id, component.productVariantId),
+            );
+            if (!componentVariant) {
+                return 0;
+            }
+            const own = await this.getOwnSaleableStock(ctx, componentVariant, options);
+            if (own < Number.MAX_SAFE_INTEGER) {
+                saleable = Math.min(saleable, Math.floor(own / component.quantity));
+            }
+        }
+        return saleable;
+    }
+
+    /**
+     * The saleable stock of the offer of the ProductVariant's own StockLevels.
+     */
+    private async getOwnSaleableStock(
         ctx: RequestContext,
         variant: ProductVariant,
         options?: StockLevelReadOptions,
@@ -361,37 +399,49 @@ export class StockReservationService {
         return this.connection.withTransaction(ctx, async txCtx => {
             const repository = this.connection.getRepository(txCtx, StockReservation);
             await repository.delete({ holder: input.holder });
-            const lines = input.lines.map(line => ({ ...line, sellerId: line.sellerId ?? null }));
             await this.stockLevelService.lockStockLevelsForVariants(
                 txCtx,
-                lines.map(line => line.productVariantId),
+                input.lines.map(line => line.productVariantId),
             );
-            const remainingByOffer = await this.getRemainingStock(txCtx, undefined, lines);
+            // A kit holds its components
+            const lines = [];
+            for (const line of input.lines) {
+                const sellerId = line.sellerId ?? null;
+                const components = await this.stockLevelService.getVariantComponents(
+                    txCtx,
+                    line.productVariantId,
+                );
+                const parts = components.map(component => ({
+                    productVariantId: component.productVariantId,
+                    sellerId,
+                    perUnit: component.quantity,
+                }));
+                lines.push({ ...line, sellerId, parts });
+            }
+            const remainingByOffer = await this.getRemainingStock(
+                txCtx,
+                undefined,
+                lines.flatMap(line => line.parts),
+            );
             const results: HeldStock[] = [];
             for (const line of lines) {
-                const offerKey = this.offerKey(line.productVariantId, line.sellerId);
-                const remaining = remainingByOffer.get(offerKey);
-                if (remaining === undefined) {
-                    results.push({
-                        productVariantId: line.productVariantId,
-                        sellerId: line.sellerId,
-                        requested: line.quantity,
-                        held: line.quantity,
-                    });
-                    continue;
-                }
-                const held = Math.max(0, Math.min(line.quantity, remaining));
-                remainingByOffer.set(offerKey, remaining - held);
-                if (held > 0) {
-                    await repository.save(
-                        new StockReservation({
-                            productVariantId: line.productVariantId,
-                            sellerId: line.sellerId,
-                            holder: input.holder,
-                            quantity: held,
-                            expiresAt: input.expiresAt,
-                        }),
-                    );
+                const held = this.getUnitsToHold(line.quantity, line.parts, remainingByOffer);
+                for (const part of line.parts) {
+                    // A part which does not track inventory is not held
+                    if (
+                        held > 0 &&
+                        remainingByOffer.has(this.offerKey(part.productVariantId, part.sellerId))
+                    ) {
+                        await repository.save(
+                            new StockReservation({
+                                productVariantId: part.productVariantId,
+                                sellerId: part.sellerId,
+                                holder: input.holder,
+                                quantity: held * part.perUnit,
+                                expiresAt: input.expiresAt,
+                            }),
+                        );
+                    }
                 }
                 results.push({
                     productVariantId: line.productVariantId,
@@ -402,6 +452,33 @@ export class StockReservationService {
             }
             return results;
         });
+    }
+
+    /**
+     * The units of a line which its parts can hold, at most `quantity`. Takes the stock of those
+     * units out of `remainingByOffer`. An offer which is not in the map has no limit.
+     */
+    private getUnitsToHold(
+        quantity: number,
+        parts: Array<{ productVariantId: ID; sellerId: ID | null; perUnit: number }>,
+        remainingByOffer: Map<string, number>,
+    ): number {
+        let units = quantity;
+        for (const part of parts) {
+            const remaining = remainingByOffer.get(this.offerKey(part.productVariantId, part.sellerId));
+            if (remaining !== undefined) {
+                units = Math.min(units, Math.floor(remaining / part.perUnit));
+            }
+        }
+        units = Math.max(0, units);
+        for (const part of parts) {
+            const offerKey = this.offerKey(part.productVariantId, part.sellerId);
+            const remaining = remainingByOffer.get(offerKey);
+            if (remaining !== undefined) {
+                remainingByOffer.set(offerKey, remaining - units * part.perUnit);
+            }
+        }
+        return units;
     }
 
     /**
@@ -535,7 +612,10 @@ export class StockReservationService {
             if (remaining.has(offerKey) || !variant) {
                 continue;
             }
-            const saleable = await this.getSaleableStock(ctx, variant, { sellerId: line.sellerId, orderId });
+            const saleable = await this.getOwnSaleableStock(ctx, variant, {
+                sellerId: line.sellerId,
+                orderId,
+            });
             if (saleable < Number.MAX_SAFE_INTEGER) {
                 remaining.set(offerKey, saleable);
             }

@@ -323,6 +323,8 @@ generated: true
   }}
 >
 {`input AssetFilterParameter {
+  ownerStoreId: IDOperators
+  ownerSellerId: IDOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -796,8 +798,8 @@ input BooleanOperators {
   type="input"
   typeName="CollectionFilterParameter"
   typeLinks={{
-    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
+    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
     StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     NumberOperators: '/reference/graphql-api/admin/input-types#numberoperators',
@@ -805,6 +807,8 @@ input BooleanOperators {
   }}
 >
 {`input CollectionFilterParameter {
+  ownerStoreId: IDOperators
+  ownerSellerId: IDOperators
   isPrivate: BooleanOperators
   inheritFilters: BooleanOperators
   id: IDOperators
@@ -1190,6 +1194,7 @@ input CreateApiKeyInput {
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     Int: '/reference/graphql-api/admin/object-types#int',
     ID: '/reference/graphql-api/admin/object-types#id',
+    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -1210,6 +1215,8 @@ input CreateApiKeyInput {
   sellerId: ID
   """The CustomerPool of the Channel's Store. Defaults to the default pool. Only available in a global context. Since 4.0.0"""
   customerPoolId: ID
+  """Which global Products and Collections the Channel's Store sells. Defaults to SELECTED. Since 4.0.0"""
+  globalCatalog: StoreGlobalCatalog
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -1941,6 +1948,51 @@ input CreatePriceListEntryInput {
 }`}
 </GraphQLDoc>
 
+<a name="createstoreinput"></a>
+
+## CreateStoreInput
+
+<GraphQLDoc
+  type="input"
+  typeName="CreateStoreInput"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`input CreateStoreInput {
+  """Also the code of the Store's default Market and SalesChannel"""
+  code: String!
+  """The token of the Store's default SalesChannel"""
+  token: String!
+  defaultLanguageCode: LanguageCode!
+  """The currency of the Store's default Market"""
+  currencyCode: CurrencyCode!
+  """The languages of the Store's default Market. Defaults to the default language"""
+  availableLanguageCodes: [LanguageCode!]
+  pricesIncludeTax: Boolean!
+  defaultTaxZoneId: ID!
+  defaultShippingZoneId: ID!
+  """The code of the country whose tax rate the default Market's tax-inclusive prices include"""
+  taxCountryCode: String
+  """Defaults to the default CustomerPool"""
+  poolId: ID
+  """Defaults to SELECTED"""
+  globalCatalog: StoreGlobalCatalog
+  """Defaults to true"""
+  trackInventory: Boolean
+  """Defaults to 0"""
+  outOfStockThreshold: Int
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
 <a name="createtaginput"></a>
 
 ## CreateTagInput
@@ -2464,14 +2516,16 @@ input DateOperators {
   type="input"
   typeName="FacetFilterParameter"
   typeLinks={{
-    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
+    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
     StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     FacetFilterParameter: '/reference/graphql-api/admin/input-types#facetfilterparameter',
   }}
 >
 {`input FacetFilterParameter {
+  ownerStoreId: IDOperators
+  ownerSellerId: IDOperators
   isPrivate: BooleanOperators
   id: IDOperators
   createdAt: DateOperators
@@ -3106,6 +3160,7 @@ input IDOperators {
     ID: '/reference/graphql-api/admin/object-types#id',
     AddItemInput: '/reference/graphql-api/admin/input-types#additeminput',
     OrderLineInput: '/reference/graphql-api/admin/input-types#orderlineinput',
+    OrderLineGroupInput: '/reference/graphql-api/admin/input-types#orderlinegroupinput',
     SurchargeInput: '/reference/graphql-api/admin/input-types#surchargeinput',
     UpdateOrderAddressInput: '/reference/graphql-api/admin/input-types#updateorderaddressinput',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -3119,6 +3174,8 @@ input IDOperators {
   orderId: ID!
   addItems: [AddItemInput!]
   adjustOrderLines: [OrderLineInput!]
+  """Sets the quantity of kits. A lower quantity cancels units of each line of the group. Since 4.0.0"""
+  adjustOrderLineGroups: [OrderLineGroupInput!]
   surcharges: [SurchargeInput!]
   updateShippingAddress: UpdateOrderAddressInput
   updateBillingAddress: UpdateOrderAddressInput
@@ -3338,6 +3395,24 @@ input NumberOperators {
 }`}
 </GraphQLDoc>
 
+<a name="orderlinegroupinput"></a>
+
+## OrderLineGroupInput
+
+<GraphQLDoc
+  type="input"
+  typeName="OrderLineGroupInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`input OrderLineGroupInput {
+  orderLineGroupId: ID!
+  quantity: Int!
+}`}
+</GraphQLDoc>
+
 <a name="orderlineinput"></a>
 
 ## OrderLineInput
@@ -3485,6 +3560,8 @@ input OwnerInput {
   }}
 >
 {`input PaymentMethodFilterParameter {
+  ownerStoreId: IDOperators
+  ownerSellerId: IDOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -3787,6 +3864,24 @@ input PriceListTargetInput {
 }`}
 </GraphQLDoc>
 
+<a name="pricerangeinput"></a>
+
+## PriceRangeInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceRangeInput"
+  typeLinks={{
+    Money: '/reference/graphql-api/admin/object-types#money',
+  }}
+>
+{`"""A range of prices, both inclusive. Since 4.0.0"""
+input PriceRangeInput {
+  min: Money!
+  max: Money!
+}`}
+</GraphQLDoc>
+
 <a name="productfilterparameter"></a>
 
 ## ProductFilterParameter
@@ -3806,6 +3901,10 @@ input PriceListTargetInput {
   facetValueId: IDOperators
   sku: StringOperators
   optionGroupId: IDOperators
+  """Filters by the owning Store: null for a global or Seller-owned Product. Since 4.0.0"""
+  ownerStoreId: IDOperators
+  """Filters by the owning Seller: null for a global or Store-owned Product. Since 4.0.0"""
+  ownerSellerId: IDOperators
   """
   Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
   also enabled globally (\`enabled\`).
@@ -3895,6 +3994,8 @@ input PriceListTargetInput {
   }}
 >
 {`input ProductOptionGroupFilterParameter {
+  ownerStoreId: IDOperators
+  ownerSellerId: IDOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -4114,6 +4215,10 @@ input PriceListTargetInput {
 >
 {`input ProductVariantFilterParameter {
   facetValueId: IDOperators
+  """Filters by the Store which owns the variant's Product. Since 4.0.0"""
+  ownerStoreId: IDOperators
+  """Filters by the Seller which owns the variant's Product. Since 4.0.0"""
+  ownerSellerId: IDOperators
   enabled: BooleanOperators
   """
   Whether the ProductVariant is enabled in the active Channel. It is available in the Channel only if it is
@@ -4288,6 +4393,8 @@ input PriceListTargetInput {
   }}
 >
 {`input PromotionFilterParameter {
+  ownerStoreId: IDOperators
+  ownerSellerId: IDOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -4479,6 +4586,28 @@ input PriceListTargetInput {
   languageCode: LanguageCode!
   name: String
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="purchasablebuyerinput"></a>
+
+## PurchasableBuyerInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PurchasableBuyerInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""The buyer to check \`purchasable\` for. Since 4.0.0"""
+input PurchasableBuyerInput {
+  customerId: ID!
+  """
+  The Company the Customer buys for. Core has no Company, so it is passed to the strategies,
+  which must check that the Customer belongs to it
+  """
+  companyId: ID
 }`}
 </GraphQLDoc>
 
@@ -5028,6 +5157,7 @@ input RoleAssignmentInput {
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     Int: '/reference/graphql-api/admin/object-types#int',
     SearchResultSortParameter: '/reference/graphql-api/admin/input-types#searchresultsortparameter',
+    PriceRangeInput: '/reference/graphql-api/admin/input-types#pricerangeinput',
   }}
 >
 {`input SearchInput {
@@ -5041,6 +5171,12 @@ input RoleAssignmentInput {
   take: Int
   skip: Int
   sort: SearchResultSortParameter
+  """Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0"""
+  priceRange: PriceRangeInput
+  """Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0"""
+  priceRangeWithTax: PriceRangeInput
+  """Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0"""
+  purchasable: Boolean
 }`}
 </GraphQLDoc>
 
@@ -5180,6 +5316,25 @@ input SellerTaxOriginInput {
 }`}
 </GraphQLDoc>
 
+<a name="setcollectionsstorelistinginput"></a>
+
+## SetCollectionsStoreListingInput
+
+<GraphQLDoc
+  type="input"
+  typeName="SetCollectionsStoreListingInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+  }}
+>
+{`input SetCollectionsStoreListingInput {
+  collectionIds: [ID!]!
+  storeIds: [ID!]!
+  listed: Boolean!
+}`}
+</GraphQLDoc>
+
 <a name="setordercustomerinput"></a>
 
 ## SetOrderCustomerInput
@@ -5196,6 +5351,44 @@ input SellerTaxOriginInput {
   orderId: ID!
   customerId: ID!
   note: String
+}`}
+</GraphQLDoc>
+
+<a name="setproductvariantsstorelistinginput"></a>
+
+## SetProductVariantsStoreListingInput
+
+<GraphQLDoc
+  type="input"
+  typeName="SetProductVariantsStoreListingInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreListingStatus: '/reference/graphql-api/admin/enums#storelistingstatus',
+  }}
+>
+{`input SetProductVariantsStoreListingInput {
+  productVariantIds: [ID!]!
+  storeIds: [ID!]!
+  status: StoreListingStatus!
+}`}
+</GraphQLDoc>
+
+<a name="setproductsstorelistinginput"></a>
+
+## SetProductsStoreListingInput
+
+<GraphQLDoc
+  type="input"
+  typeName="SetProductsStoreListingInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    StoreListingStatus: '/reference/graphql-api/admin/enums#storelistingstatus',
+  }}
+>
+{`input SetProductsStoreListingInput {
+  productIds: [ID!]!
+  storeIds: [ID!]!
+  status: StoreListingStatus!
 }`}
 </GraphQLDoc>
 
@@ -5243,14 +5436,16 @@ input SellerTaxOriginInput {
   type="input"
   typeName="ShippingMethodFilterParameter"
   typeLinks={{
-    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
+    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
     StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     ShippingMethodFilterParameter: '/reference/graphql-api/admin/input-types#shippingmethodfilterparameter',
   }}
 >
 {`input ShippingMethodFilterParameter {
+  ownerStoreId: IDOperators
+  ownerSellerId: IDOperators
   """
   Whether a Store-owned method also ships the lines of Sellers. Otherwise it ships only the
   shop's own lines, and a Seller's method only that Seller's lines. Since 4.0.0
@@ -5420,6 +5615,8 @@ input SellerTaxOriginInput {
   }}
 >
 {`input StockLocationFilterParameter {
+  ownerStoreId: IDOperators
+  ownerSellerId: IDOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -5478,6 +5675,23 @@ input SellerTaxOriginInput {
 }`}
 </GraphQLDoc>
 
+<a name="stocklocationstostoresinput"></a>
+
+## StockLocationsToStoresInput
+
+<GraphQLDoc
+  type="input"
+  typeName="StockLocationsToStoresInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`input StockLocationsToStoresInput {
+  stockLocationIds: [ID!]!
+  storeIds: [ID!]!
+}`}
+</GraphQLDoc>
+
 <a name="stockmovementlistoptions"></a>
 
 ## StockMovementListOptions
@@ -5494,6 +5708,111 @@ input SellerTaxOriginInput {
   type: StockMovementType
   skip: Int
   take: Int
+}`}
+</GraphQLDoc>
+
+<a name="storefilterparameter"></a>
+
+## StoreFilterParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="StoreFilterParameter"
+  typeLinks={{
+    IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
+    DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
+    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
+    NumberOperators: '/reference/graphql-api/admin/input-types#numberoperators',
+    StoreFilterParameter: '/reference/graphql-api/admin/input-types#storefilterparameter',
+  }}
+>
+{`input StoreFilterParameter {
+  id: IDOperators
+  createdAt: DateOperators
+  updatedAt: DateOperators
+  """A unique code which identifies the Store, for example in the Store header of a request"""
+  code: StringOperators
+  """The language of the Store's admin contexts, which have no Market"""
+  defaultLanguageCode: StringOperators
+  """Which globally owned products and collections the Store sells"""
+  globalCatalog: StringOperators
+  """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
+  trackInventory: BooleanOperators
+  """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
+  outOfStockThreshold: NumberOperators
+  _and: [StoreFilterParameter!]
+  _or: [StoreFilterParameter!]
+}`}
+</GraphQLDoc>
+
+<a name="storelistoptions"></a>
+
+## StoreListOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="StoreListOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+    StoreSortParameter: '/reference/graphql-api/admin/input-types#storesortparameter',
+    StoreFilterParameter: '/reference/graphql-api/admin/input-types#storefilterparameter',
+    LogicalOperator: '/reference/graphql-api/admin/enums#logicaloperator',
+  }}
+>
+{`input StoreListOptions {
+  """Skips the first n results, for use in pagination"""
+  skip: Int
+  """Takes n results, for use in pagination"""
+  take: Int
+  """Specifies which properties to sort the results by"""
+  sort: StoreSortParameter
+  """Allows the results to be filtered"""
+  filter: StoreFilterParameter
+  """Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND."""
+  filterOperator: LogicalOperator
+}`}
+</GraphQLDoc>
+
+<a name="storelistinglistoptions"></a>
+
+## StoreListingListOptions
+
+<GraphQLDoc
+  type="input"
+  typeName="StoreListingListOptions"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`input StoreListingListOptions {
+  skip: Int
+  take: Int
+  """Only the Stores whose code contains this text"""
+  storeCode: String
+}`}
+</GraphQLDoc>
+
+<a name="storesortparameter"></a>
+
+## StoreSortParameter
+
+<GraphQLDoc
+  type="input"
+  typeName="StoreSortParameter"
+  typeLinks={{
+    SortOrder: '/reference/graphql-api/admin/enums#sortorder',
+  }}
+>
+{`input StoreSortParameter {
+  id: SortOrder
+  createdAt: SortOrder
+  updatedAt: SortOrder
+  """A unique code which identifies the Store, for example in the Store header of a request"""
+  code: SortOrder
+  """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
+  outOfStockThreshold: SortOrder
 }`}
 </GraphQLDoc>
 
@@ -6776,6 +7095,40 @@ input UpdateProductVariantPriceInput {
   id: ID!
   name: String
   description: String
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="updatestoreinput"></a>
+
+## UpdateStoreInput
+
+<GraphQLDoc
+  type="input"
+  typeName="UpdateStoreInput"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
+    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`input UpdateStoreInput {
+  id: ID!
+  """Also the code of the Store's default Market and SalesChannel"""
+  code: String
+  """The token of the Store's default SalesChannel"""
+  token: String
+  """Also the default language of the Store's default Market"""
+  defaultLanguageCode: LanguageCode
+  """Only available in a global context"""
+  poolId: ID
+  globalCatalog: StoreGlobalCatalog
+  trackInventory: Boolean
+  outOfStockThreshold: Int
   customFields: JSON
 }`}
 </GraphQLDoc>

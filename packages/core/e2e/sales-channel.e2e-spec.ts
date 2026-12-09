@@ -22,7 +22,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
-    createChannelDocument,
     createPromotionDocument,
     createRoleDocument,
     deleteChannelDocument,
@@ -302,19 +301,17 @@ describe('SalesChannels', () => {
             );
         });
 
-        it('keeps a Channel from taking its code or token', async () => {
+        it('keeps a Store from taking its code or token', async () => {
             await expectRejects(
                 () =>
-                    adminClient.query(createChannelDocument, {
-                        input: {
-                            code: 'clash',
-                            token: 'app-token',
-                            defaultLanguageCode: LanguageCode.en,
-                            defaultCurrencyCode: CurrencyCode.USD,
-                            pricesIncludeTax: false,
-                            defaultShippingZoneId: 'T_1',
-                            defaultTaxZoneId: 'T_1',
-                        },
+                    createStore(adminClient, {
+                        code: 'clash',
+                        token: 'app-token',
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: false,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
                     }),
                 'already has the token',
             );

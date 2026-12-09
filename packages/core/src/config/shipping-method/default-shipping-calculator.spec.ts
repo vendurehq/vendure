@@ -16,7 +16,7 @@ import { ShippingCalculationResult } from './shipping-calculator';
  * `priceIncludesTax` from the `includesTax` argument. Test cases are derived by
  * equivalence partitioning over the three `TaxSetting` values, with the `auto`
  * partition split into its two sub-cases (channel prices include tax or not) to
- * cover both branches of `ctx.channel.pricesIncludeTax`.
+ * cover both branches of `ctx.requireMarket().pricesIncludeTax`.
  */
 
 /** Build the serialized `ConfigArg[]` the way the framework passes them to `calculate()`. */

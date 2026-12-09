@@ -4,7 +4,6 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import {
     ActiveOrderService,
     CachedSession,
-    ChannelService,
     ConfigService,
     Customer,
     CustomerService,
@@ -26,18 +25,25 @@ import {
     SessionService,
     ShippingCalculator,
     ShippingEligibilityChecker,
+    StoreService,
     TransactionalConnection,
     TtlOrderRecalculationStrategy,
     User,
     VendurePlugin,
 } from '@vendure/core';
 import { findOrCreateActiveOrder, McpTool, McpToolHandler, McpToolMetadata } from '@vendure/mcp-sdk';
-import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import {
+    createStore,
+    CreateStoreHelperInput,
+    createTestEnvironment,
+    SimpleGraphQLClient,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 import { awaitRunningJobs } from '../../core/e2e/utils/await-running-jobs';
+import { withRequestContextOverrides } from '../src/request-context-overrides';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';
 import { McpToolCallLog } from '../src/entities/mcp-tool-call-log.entity';
 import { McpOauthService } from '../src/oauth/oauth.service';
@@ -51,7 +57,8 @@ import { runAuthorizationCodeFlow, runShopAuthorizationCodeFlow } from './utils/
 import { getIdStrategy, testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'shop-tools-secret-000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
 const CHANNEL_TOKEN_HEADER = 'vendure-token';
 
@@ -320,7 +327,7 @@ describe('MCP built-in shop tools', () => {
     let secondChannelDbId: ID;
     let secondChannelToken: string;
     // Language, currency and zones every channel this suite creates shares with the default one.
-    let channelInputDefaults: Record<string, unknown>;
+    let storeInputDefaults: Omit<CreateStoreHelperInput, 'code'>;
 
     beforeAll(async () => {
         await server.init(testServerInit);
@@ -332,10 +339,14 @@ describe('MCP built-in shop tools', () => {
 
         const fixture = await adminClient.query(gql`
             query ShopToolFixture {
-                activeChannel {
-                    id
-                    defaultLanguageCode
-                    defaultCurrencyCode
+                activeScope {
+                    store {
+                        id
+                        defaultLanguageCode
+                        defaultMarket {
+                            currencyCode
+                        }
+                    }
                 }
                 zones(options: { take: 1 }) {
                     items {
@@ -384,8 +395,8 @@ describe('MCP built-in shop tools', () => {
         variantAdminId = product.variants[0].id;
         variantName = product.variants[0].name;
         variantSku = product.variants[0].sku;
-        defaultChannelAdminId = fixture.activeChannel.id;
-        defaultCurrencyCode = fixture.activeChannel.defaultCurrencyCode;
+        defaultChannelAdminId = fixture.activeScope.store.id;
+        defaultCurrencyCode = fixture.activeScope.store.defaultMarket.currencyCode;
         publicCollectionId = idStrategy.decodeId(collection.id);
         publicCollectionSlug = collection.slug;
 
@@ -468,54 +479,33 @@ describe('MCP built-in shop tools', () => {
         secondVariantId = idStrategy.decodeId(shirt.variants[0].id);
         secondVariantAdminId = shirt.variants[0].id;
 
-        channelInputDefaults = {
-            defaultLanguageCode: fixture.activeChannel.defaultLanguageCode,
-            defaultCurrencyCode: fixture.activeChannel.defaultCurrencyCode,
+        storeInputDefaults = {
+            defaultLanguageCode: fixture.activeScope.store.defaultLanguageCode,
+            currencyCode: fixture.activeScope.store.defaultMarket.currencyCode,
             pricesIncludeTax: false,
             defaultShippingZoneId: zoneId,
             defaultTaxZoneId: zoneId,
         };
-        const channelResult = await adminClient.query(
-            gql`
-                mutation CreateShopToolChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                            token
-                        }
-                        ... on ErrorResult {
-                            errorCode
-                            message
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'shop-tools-second-channel',
-                    token: 'shop-tools-second-channel-token',
-                    ...channelInputDefaults,
-                },
-            },
-        );
-        if (!channelResult.createChannel.id) {
-            throw new Error(
-                `Could not create second channel: ${JSON.stringify(channelResult.createChannel)}`,
-            );
-        }
-        secondChannelId = channelResult.createChannel.id;
+        const secondStore = await createStore(adminClient, {
+            code: 'shop-tools-second-channel',
+            token: 'shop-tools-second-channel-token',
+            ...storeInputDefaults,
+        });
+        secondChannelId = secondStore.storeId;
         secondChannelDbId = idStrategy.decodeId(secondChannelId);
-        secondChannelToken = channelResult.createChannel.token;
+        secondChannelToken = secondStore.token;
 
         await adminClient.query(
             gql`
-                mutation AssignShopToolProduct($input: AssignProductsToChannelInput!) {
-                    assignProductsToChannel(input: $input) {
-                        id
+                mutation AssignShopToolProduct($input: SetProductsStoreListingInput!) {
+                    setProductsStoreListing(input: $input) {
+                        store {
+                            id
+                        }
                     }
                 }
             `,
-            { input: { channelId: secondChannelId, productIds: [productAdminId], priceFactor: 1 } },
+            { input: { storeIds: [secondChannelId], productIds: [productAdminId], status: 'LISTED' } },
         );
 
         const privateCollection = await adminClient.query(
@@ -532,7 +522,7 @@ describe('MCP built-in shop tools', () => {
                     isPrivate: true,
                     translations: [
                         {
-                            languageCode: fixture.activeChannel.defaultLanguageCode,
+                            languageCode: fixture.activeScope.store.defaultLanguageCode,
                             name: 'Private MCP collection',
                             slug: 'private-mcp-collection',
                             description: '',
@@ -561,7 +551,7 @@ describe('MCP built-in shop tools', () => {
                 input: {
                     translations: [
                         {
-                            languageCode: fixture.activeChannel.defaultLanguageCode,
+                            languageCode: fixture.activeScope.store.defaultLanguageCode,
                             name: 'MCP shirts',
                             slug: 'mcp-shirts',
                             description: '',
@@ -624,39 +614,55 @@ describe('MCP built-in shop tools', () => {
     async function orderByCode(code: string): Promise<Order> {
         return connection.getRepository(adminCtx, Order).findOneOrFail({
             where: { code },
-            relations: { channels: true },
         });
     }
 
     /**
-     * Lets the default channel sell in a second currency and prices the fixture variant at 2000 in
-     * it. Returns that currency. Calling it again sets the same values.
+     * Lets the default store sell in a second currency via a second Market and prices the fixture
+     * variant at 2000 in it. Returns that currency. Calling it again sets the same values.
      */
     async function allowSecondCurrency(): Promise<CurrencyCode> {
         const second = defaultCurrencyCode === CurrencyCode.EUR ? CurrencyCode.USD : CurrencyCode.EUR;
-        const channelUpdate = await adminClient.query(
+        const { markets } = await adminClient.query(
             gql`
-                mutation AllowSecondCurrency($input: UpdateChannelInput!) {
-                    updateChannel(input: $input) {
-                        ... on Channel {
+                query DefaultStoreMarkets($storeId: ID!) {
+                    markets(storeId: $storeId) {
+                        items {
                             id
-                            availableCurrencyCodes
-                        }
-                        ... on ErrorResult {
-                            errorCode
-                            message
+                            currencyCode
                         }
                     }
                 }
             `,
-            {
-                input: {
-                    id: defaultChannelAdminId,
-                    availableCurrencyCodes: [defaultCurrencyCode, second],
-                },
-            },
+            { storeId: defaultChannelAdminId },
         );
-        expect(channelUpdate.updateChannel.availableCurrencyCodes).toContain(second);
+        const existingMarket = (markets.items as Array<{ id: string; currencyCode: CurrencyCode }>).find(
+            market => market.currencyCode === second,
+        );
+        if (!existingMarket) {
+            const createdMarket = await adminClient.query(
+                gql`
+                    mutation CreateSecondCurrencyMarket($input: CreateMarketInput!) {
+                        createMarket(input: $input) {
+                            id
+                            currencyCode
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        storeId: defaultChannelAdminId,
+                        code: `default-${second.toLowerCase()}`,
+                        currencyCode: second,
+                        defaultLanguageCode: storeInputDefaults.defaultLanguageCode,
+                        pricesIncludeTax: false,
+                        defaultTaxZoneId: storeInputDefaults.defaultTaxZoneId,
+                        defaultShippingZoneId: storeInputDefaults.defaultShippingZoneId,
+                    },
+                },
+            );
+            expect(createdMarket.createMarket.currencyCode).toBe(second);
+        }
 
         const variantUpdate = await adminClient.query(
             gql`
@@ -682,22 +688,24 @@ describe('MCP built-in shop tools', () => {
     }
 
     /**
-     * A Shop API context of the session, in the default Channel's Market of `currencyCode`, or in
+     * A Shop API context of the session, in the default Store's Market of `currencyCode`, or in
      * its default Market.
      */
     async function shopContext(session: CachedSession | undefined, currencyCode?: CurrencyCode) {
-        const channel = await server.app.get(ChannelService).getDefaultChannel();
+        const storeService = server.app.get(StoreService);
+        const defaultStoreId = getIdStrategy(server.app.get(ConfigService)).decodeId(defaultChannelAdminId);
+        const store = await storeService.findOne(adminCtx, defaultStoreId);
+        if (!store) {
+            throw new Error(`Default store ${String(defaultStoreId)} not found`);
+        }
+        const defaultSalesChannel = await storeService.getDefaultSalesChannel(adminCtx, store);
         const requestContextService = server.app.get(RequestContextService);
-        const defaultScope = await requestContextService.create({ apiType: 'shop', channelOrToken: channel });
-        const { store, market, salesChannel } = currencyCode
-            ? await requestContextService.forCurrency(defaultScope, currencyCode)
-            : defaultScope;
-        return new RequestContext({
+        const base = await requestContextService.create({
             apiType: 'shop',
-            channel,
-            store,
-            market,
-            salesChannel,
+            channelOrToken: defaultSalesChannel.token,
+            currencyCode,
+        });
+        return withRequestContextOverrides(base, {
             session,
             isAuthorized: false,
             authorizedAsOwnerOnly: true,
@@ -724,7 +732,7 @@ describe('MCP built-in shop tools', () => {
     async function shopFlow() {
         return runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: customerAuthToken,
             channelToken: secondChannelToken,
         });
@@ -746,7 +754,7 @@ describe('MCP built-in shop tools', () => {
         }
         const flow = await runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: client.getAuthToken(),
         });
         return flow.access_token;
@@ -975,15 +983,10 @@ describe('MCP built-in shop tools', () => {
 
         expect(added.body.result.isError).toBeUndefined();
         const order = await orderByCode(added.body.result.structuredContent.order.code);
-        expect(order.channels.map(channel => String(channel.id))).toContain(String(secondChannelDbId));
+        expect(String(order.storeId)).toBe(String(secondChannelDbId));
     });
 
     it('runs an OAuth shop call in the non-default channel stored on the grant', async () => {
-        const customerSession = await connection.getRepository(adminCtx, Session).findOneOrFail({
-            where: { token: customerAuthToken },
-        });
-        expect(String(customerSession.activeChannelId)).toBe(String(secondChannelDbId));
-
         const flow = await shopFlow();
         const grant = await connection.getRepository(adminCtx, McpOauthGrant).findOneOrFail({
             where: { accessTokenHash: lookupHash(flow.access_token) },
@@ -998,7 +1001,7 @@ describe('MCP built-in shop tools', () => {
         );
         expect(added.body.result.isError).toBeUndefined();
         const order = await orderByCode(added.body.result.structuredContent.order.code);
-        expect(order.channels.map(channel => String(channel.id))).toContain(String(grant.channelId));
+        expect(String(order.storeId)).toBe(String(grant.channelId));
     });
 
     // An authenticated caller's cart is fixed by the grant. A sessionToken argument is refused
@@ -1123,7 +1126,7 @@ describe('MCP built-in shop tools', () => {
         it("refuses to revoke a grant that is not the signed-in customer's own", async () => {
             const adminFlow = await runAuthorizationCodeFlow({
                 baseUrl: baseUrl(),
-                issuer: ISSUER,
+                issuer: getIssuer(),
                 superAdminToken: adminClient.getAuthToken(),
             });
             const adminGrantEntity = await connection.getRepository(adminCtx, McpOauthGrant).findOneOrFail({
@@ -1179,15 +1182,15 @@ describe('MCP built-in shop tools', () => {
 
         const deleteResult = await adminClient.query(
             gql`
-                mutation DeleteShopToolChannel($id: ID!) {
-                    deleteChannel(id: $id) {
+                mutation DeleteShopToolStore($id: ID!) {
+                    deleteStore(id: $id) {
                         result
                     }
                 }
             `,
             { id: secondChannelId },
         );
-        expect(deleteResult.deleteChannel.result).toBe('DELETED');
+        expect(deleteResult.deleteStore.result).toBe('DELETED');
 
         const denied = await postMcp(baseUrl(), 'shop', callTool('get_cart', {}, 1), {
             token: flow.access_token,
@@ -1275,7 +1278,7 @@ describe('MCP built-in shop tools', () => {
 
         const flow = await runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             vendureAuthToken: doomedAuthToken,
         });
 
@@ -1304,29 +1307,12 @@ describe('MCP built-in shop tools', () => {
     // mcp-transport.e2e-spec.ts accepted any status at or above 400.
     it('rejects an invalid vendure-token instead of falling back to the default channel', async () => {
         // Created here rather than shared: the second channel is deleted by an earlier test.
-        const created = await adminClient.query(
-            gql`
-                mutation CreateInvalidTokenChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                        }
-                        ... on ErrorResult {
-                            errorCode
-                            message
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'shop-tools-invalid-token-channel',
-                    token: 'shop-tools-invalid-token-channel-token',
-                    ...channelInputDefaults,
-                },
-            },
-        );
-        expect(created.createChannel.id).toBeDefined();
+        const created = await createStore(adminClient, {
+            code: 'shop-tools-invalid-token-channel',
+            token: 'shop-tools-invalid-token-channel-token',
+            ...storeInputDefaults,
+        });
+        expect(created.storeId).toBeDefined();
         try {
             const response = await postMcp(baseUrl(), 'shop', callTool('get_product', { id: productId }), {
                 headers: { [CHANNEL_TOKEN_HEADER]: 'not-a-real-channel-token' },
@@ -1345,13 +1331,13 @@ describe('MCP built-in shop tools', () => {
         } finally {
             await adminClient.query(
                 gql`
-                    mutation DeleteInvalidTokenChannel($id: ID!) {
-                        deleteChannel(id: $id) {
+                    mutation DeleteInvalidTokenStore($id: ID!) {
+                        deleteStore(id: $id) {
                             result
                         }
                     }
                 `,
-                { id: created.createChannel.id },
+                { id: created.storeId },
             );
         }
     });
@@ -1686,63 +1672,47 @@ describe('MCP built-in shop tools', () => {
         // A channel holding the Small and Medium shirt only; the Large one stays in the default
         // channel alone. Created here rather than shared: the second channel is deleted by an
         // earlier test.
-        const created = await adminClient.query(
-            gql`
-                mutation CreateRangeChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                            token
-                        }
-                        ... on ErrorResult {
-                            errorCode
-                            message
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'shop-tools-range-channel',
-                    token: 'shop-tools-range-channel-token',
-                    ...channelInputDefaults,
-                },
-            },
-        );
-        expect(created.createChannel.id).toBeDefined();
+        const created = await createStore(adminClient, {
+            code: 'shop-tools-range-channel',
+            token: 'shop-tools-range-channel-token',
+            ...storeInputDefaults,
+        });
+        expect(created.storeId).toBeDefined();
         try {
             await adminClient.query(
                 gql`
-                    mutation AssignSmallAndMediumShirt($input: AssignProductVariantsToChannelInput!) {
-                        assignProductVariantsToChannel(input: $input) {
-                            id
+                    mutation AssignSmallAndMediumShirt($input: SetProductVariantsStoreListingInput!) {
+                        setProductVariantsStoreListing(input: $input) {
+                            store {
+                                id
+                            }
                         }
                     }
                 `,
                 {
                     input: {
-                        channelId: created.createChannel.id,
+                        storeIds: [created.storeId],
                         productVariantIds: shirtVariants
                             .filter(variant => variant.sku !== 'SHIRT-L')
                             .map(variant => variant.id),
-                        priceFactor: 1,
+                        status: 'LISTED',
                     },
                 },
             );
-            expect(await shirtRange({ [CHANNEL_TOKEN_HEADER]: created.createChannel.token })).toEqual({
+            expect(await shirtRange({ [CHANNEL_TOKEN_HEADER]: created.token })).toEqual({
                 ...SHIRT_SMALL_TO_MEDIUM,
                 currencyCode: defaultCurrencyCode,
             });
         } finally {
             await adminClient.query(
                 gql`
-                    mutation DeleteRangeChannel($id: ID!) {
-                        deleteChannel(id: $id) {
+                    mutation DeleteRangeStore($id: ID!) {
+                        deleteStore(id: $id) {
                             result
                         }
                     }
                 `,
-                { id: created.createChannel.id },
+                { id: created.storeId },
             );
         }
     });

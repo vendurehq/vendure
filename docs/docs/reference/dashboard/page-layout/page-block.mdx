@@ -127,11 +127,21 @@ function CustomFieldsPageBlock(props: Readonly<{
     column: 'main' | 'side';
     entityType: string;
     control: AnyFormControl;
+    /**
+     * When true, all custom fields are disabled.
+     * Since 4.0.0
+     */
+    disabled?: boolean;
+    /**
+     * When true, only the Store-scoped custom fields can be edited: see useEditableBaseData.
+     * Since 4.0.0
+     */
+    baseDataReadOnly?: boolean;
 }>): void
 ```
 Parameters
 
 ### props
 
-<MemberInfo kind="parameter" type={`Readonly<{     column: 'main' | 'side';     entityType: string;     control: AnyFormControl; }>`} />
+<MemberInfo kind="parameter" type={`Readonly<{     column: 'main' | 'side';     entityType: string;     control: AnyFormControl;     /**      * When true, all custom fields are disabled.      * Since 4.0.0      */     disabled?: boolean;     /**      * When true, only the <a href='/reference/typescript-api/entities/store#store'>Store</a>-scoped custom fields can be edited: see <a href='/reference/dashboard/hooks/use-editable-base-data#useeditablebasedata'>useEditableBaseData</a>.      * Since 4.0.0      */     baseDataReadOnly?: boolean; }>`} />
 

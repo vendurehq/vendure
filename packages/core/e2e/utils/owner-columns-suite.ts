@@ -17,7 +17,7 @@ import {
 } from '@vendure/core/dist/connection/owner-metadata';
 import { logSchemaChanges } from '@vendure/core/dist/migrate';
 import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -62,16 +62,14 @@ export function describeOwnerColumnsSuite(options: {
             ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             const zone = await dataSource.getRepository('Zone').findOneByOrFail({});
             const zoneId = uuid ? String(zone.id) : `T_${String(zone.id)}`;
-            await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'second-store',
-                    token: 'second-store-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: zoneId,
-                    defaultTaxZoneId: zoneId,
-                },
+            await createStore(adminClient, {
+                code: 'second-store',
+                token: 'second-store-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: zoneId,
+                defaultTaxZoneId: zoneId,
             });
             // Each Channel is mirrored into a Store
             const stores = await dataSource.getRepository(Store).find({ order: { code: 'ASC' } });
@@ -357,22 +355,20 @@ export function describeOwnerColumnsSuite(options: {
             it("deleteChannel returns NOT_DELETED while the Channel's Store owns entities", async () => {
                 const encode = (id: ID) => (uuid ? String(id) : `T_${String(id)}`);
                 const zone = await dataSource.getRepository('Zone').findOneByOrFail({});
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'owning-store',
-                        token: 'owning-store-token',
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.USD,
-                        pricesIncludeTax: false,
-                        defaultShippingZoneId: encode(zone.id as ID),
-                        defaultTaxZoneId: encode(zone.id as ID),
-                    },
+                const { storeId: owningStoreId } = await createStore(adminClient, {
+                    code: 'owning-store',
+                    token: 'owning-store-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: false,
+                    defaultShippingZoneId: encode(zone.id as ID),
+                    defaultTaxZoneId: encode(zone.id as ID),
                 });
                 const store = await dataSource.getRepository(Store).findOneByOrFail({ code: 'owning-store' });
                 const thing = await saveThing('owned-by-deleted', { ownerStoreId: store.id });
 
                 const { deleteChannel } = await adminClient.query(deleteChannelDocument, {
-                    id: (createChannel as any).id,
+                    id: owningStoreId,
                 });
                 expect(deleteChannel.result).toBe('NOT_DELETED');
                 expect(deleteChannel.message).toBe(
@@ -382,7 +378,7 @@ export function describeOwnerColumnsSuite(options: {
 
                 await dataSource.getRepository(TestOwnedThing).delete(thing.id);
                 const { deleteChannel: retry } = await adminClient.query(deleteChannelDocument, {
-                    id: (createChannel as any).id,
+                    id: owningStoreId,
                 });
                 expect(retry.result).toBe('DELETED');
                 expect(await dataSource.getRepository(Store).countBy({ id: store.id })).toBe(0);

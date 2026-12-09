@@ -2,13 +2,29 @@ import { log, spinner } from '@clack/prompts';
 import path from 'node:path';
 import { CallExpression, Node, Project, PropertyAccessExpression, SourceFile, SyntaxKind } from 'ts-morph';
 
+import { coreSymbolName } from '../shared/core-symbols.js';
 import { FlagCollector } from '../shared/flag-collector.js';
+import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
 
+import { planApiBreaks } from './api-breaks.js';
+import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './current-user-documents.js';
+import { EntityShapePlan, planEntityShapes, PlannedFlag, updateCoreImports } from './entity-shapes.js';
 import { findChannelExtensionPoints } from './extension-points.js';
+import { EntityShape, MAPPING_FILE_NAME, readMappingFile, writeStarterMapping } from './mapping-file.js';
 import { ChannelReadIntent, decideChannelRead, isRequestContextType, TextEdit, unwrap } from './rules.js';
 
-export const FLAG_PREFIX = '// TODO(v4-channels):';
+export const FLAG_PREFIX = '// TODO(vendure-v4):';
+
+/**
+ * The prefixes of earlier versions of this codemod. A comment with one of them and the same
+ * message counts as present, so a project migrated with an earlier version gets no second copy.
+ */
+export const LEGACY_FLAG_PREFIXES = [
+    '// TODO(v4-channels):',
+    '// TODO(v4-channels P1-1):',
+    '// TODO(v4-channels P1-6):',
+];
 
 const CHANNEL_PROPERTIES = new Set(['channel', 'channelId']);
 
@@ -25,9 +41,9 @@ export interface ChannelRead {
 }
 
 export interface ChannelsTransformResult {
-    /** Reads rewritten to a Store or Market accessor */
+    /** Reads, entities and API calls rewritten */
     rewritten: number;
-    /** Reads left as they are and marked for review */
+    /** Reads, entities and API uses left as they are and marked for review */
     flagged: number;
     /**
      * TODO comments inserted: one per flagged line and message, plus the notes on rewrites. None for
@@ -35,6 +51,13 @@ export interface ChannelsTransformResult {
      */
     comments: number;
     reads: ChannelRead[];
+    /** The ChannelAware entities declared in the file that have no shape in the mapping file */
+    unmapped: string[];
+}
+
+export interface ChannelsTransformOptions {
+    /** The shape of each ChannelAware entity, from the mapping file */
+    entityShapes?: Map<string, EntityShape>;
 }
 
 /**
@@ -56,9 +79,20 @@ export interface ChannelsTransformResult {
  * context, which has no Store or Market. Store-scoped work there fails loudly rather than reading
  * `undefined`. An existing `?.` or `!` on the read is kept.
  *
- * Every other read is marked with a `// TODO(v4-channels):` comment that says why, with the likely
+ * Every other read is marked with a `// TODO(vendure-v4):` comment that says why, with the likely
  * replacement. So are uses of the channel event classes, such as `ProductChannelEvent`, and of the
- * settings store's `channel` and `userAndChannel` scopes. Running the codemod twice adds nothing.
+ * settings store's `channel` and `userAndChannel` scopes.
+ *
+ * Each `ChannelAware` entity of the project gets the shape that `vendure-v4-entities.json` in the
+ * project root names: its `implements` clause, its `channels` relation and its
+ * `findOneInChannel()` / `findInChannel()` reads are rewritten. An entity without a shape is
+ * flagged and added to the file with a `null` shape, which the user then fills in.
+ *
+ * The permission checks take a Store target instead of a Channel id, and the other changed role
+ * and order APIs are flagged, among them `CurrentUser.channels` in GraphQL documents.
+ *
+ * Running the codemod twice adds nothing, and a comment written by an earlier version with the
+ * `// TODO(v4-channels):` prefix counts as present.
  *
  * @param targetPath — Optional absolute path to the project directory.
  *                     If omitted, uses the current working directory.
@@ -75,15 +109,28 @@ export async function channelsMigration(targetPath?: string) {
         throw e;
     }
     const { project, projectDir, tsConfigPath, sourceFiles } = loaded;
-    s.stop(`Found ${sourceFiles.length} TypeScript files (using ${tsConfigPath})`);
+    const mapping = readMappingFile(projectDir);
+    const graphqlFiles = await findGraphqlFiles(projectDir);
+    s.stop(
+        `Found ${sourceFiles.length} TypeScript and ${graphqlFiles.length} GraphQL files (using ${tsConfigPath})`,
+    );
     warnIfRequestContextLacksScopes(project, projectDir);
+    for (const name of mapping.invalid) {
+        log.warn(
+            `${MAPPING_FILE_NAME}: "${name}" has no valid shape, so it is treated as unmapped. ` +
+                'Use StoreAware, StoreRecord, Owned, PoolScoped or Child.',
+        );
+    }
 
     let rewritten = 0;
     let flagged = 0;
     let comments = 0;
     let filesRewritten = 0;
     let filesFlagged = 0;
-    for (const { sourceFile, result, error } of transformFiles(sourceFiles)) {
+    const unmapped: string[] = [];
+    const transform = (sourceFile: SourceFile) =>
+        transformSourceFile(sourceFile, { entityShapes: mapping.shapes });
+    for (const { sourceFile, result, error } of transformFiles(sourceFiles, transform)) {
         const filePath = sourceFile.getFilePath();
         if (!result) {
             const message = error instanceof Error ? error.message : String(error);
@@ -92,6 +139,7 @@ export async function channelsMigration(targetPath?: string) {
         }
         rewritten += result.rewritten;
         flagged += result.flagged;
+        unmapped.push(...result.unmapped);
         comments += result.comments;
         if (result.rewritten > 0) {
             filesRewritten++;
@@ -101,27 +149,49 @@ export async function channelsMigration(targetPath?: string) {
         }
         if (result.rewritten + result.comments > 0) {
             log.info(
-                `Updated: ${filePath} (${result.rewritten} reads rewritten, ${result.flagged} reads flagged)`,
+                `Updated: ${filePath} (${result.rewritten} places rewritten, ${result.flagged} flagged)`,
             );
         }
+    }
+
+    for (const filePath of graphqlFiles) {
+        const added = await flagCurrentUserChannelsInFile(filePath).catch((e: unknown) => {
+            log.warn(`Error processing ${filePath}: ${e instanceof Error ? e.message : String(e)}`);
+            return 0;
+        });
+        if (added) {
+            comments += added;
+            flagged += added;
+            filesFlagged++;
+            log.info(`Updated: ${filePath} (${added} CurrentUser.channels selections flagged)`);
+        }
+    }
+    const addedToMapping = writeStarterMapping(projectDir, mapping, unmapped);
+    if (addedToMapping.length) {
+        log.warn(
+            `${mapping.exists ? 'Added' : `Wrote ${MAPPING_FILE_NAME} with`} ${addedToMapping.length} unmapped ` +
+                `ChannelAware entities (${addedToMapping.join(', ')}). Set the shape of each in ${MAPPING_FILE_NAME}, ` +
+                'then run the codemod again.',
+        );
     }
 
     if (rewritten + comments === 0) {
         log.info(
             flagged > 0
-                ? `Nothing to change. ${flagged} reads flagged on an earlier run are marked "TODO(v4-channels)" until updated by hand.`
-                : 'Nothing to change: no ctx.channel or ctx.channelId reads found.',
+                ? `Nothing to change. ${flagged} places flagged on an earlier run are marked "TODO(vendure-v4)", ` +
+                      'or "TODO(v4-channels)" by an earlier version, until updated by hand.'
+                : 'Nothing to change: no channel reads, ChannelAware entities or changed APIs found.',
         );
         return;
     }
     const saveSpinner = spinner();
     saveSpinner.start('Saving changes...');
     await project.save();
-    saveSpinner.stop(`Done! ${rewritten} reads rewritten across ${filesRewritten} files`);
+    saveSpinner.stop(`Done! ${rewritten} places rewritten across ${filesRewritten} files`);
     if (flagged > 0) {
         log.warn(
-            `${flagged} reads in ${filesFlagged} files need a manual update. ` +
-                'Search for "TODO(v4-channels)" to find them.',
+            `${flagged} places in ${filesFlagged} files need a manual update. ` +
+                'Search for "TODO(vendure-v4)" to find them, and for "TODO(v4-channels)" if an earlier version ran.',
         );
     }
 }
@@ -179,13 +249,13 @@ function warnIfRequestContextLacksScopes(project: Project, projectDir: string) {
     const check = checkRequestContextScopes(project, projectDir);
     if (check === 'missing') {
         log.warn(
-            'This codemod is experimental. The RequestContext of the installed @vendure/core lacks `store`, ' +
+            'The RequestContext of the installed @vendure/core lacks `store`, ' +
                 '`market`, `storeId` or `marketId`, so the rewritten reads (ctx.store, ctx.market, ctx.storeId, ctx.marketId) ' +
                 'will not compile until you upgrade to a version that has them.',
         );
     } else if (check === 'unresolved') {
         log.warn(
-            'This codemod is experimental. Could not resolve RequestContext from @vendure/core, so it cannot ' +
+            'Could not resolve RequestContext from @vendure/core, so it cannot ' +
                 'check that ctx.store, ctx.market, ctx.storeId and ctx.marketId exist. Only reads on a resolved RequestContext are changed.',
         );
     }
@@ -195,18 +265,35 @@ function warnIfRequestContextLacksScopes(project: Project, projectDir: string) {
  * Finds the channel reads in one file, applies the rewrites, then inserts the flags, so the
  * flagged positions are final.
  */
-export function transformSourceFile(sourceFile: SourceFile): ChannelsTransformResult {
+export function transformSourceFile(
+    sourceFile: SourceFile,
+    options: ChannelsTransformOptions = {},
+): ChannelsTransformResult {
     const reads: ChannelRead[] = [];
     const edits: TextEdit[] = [];
-    const flags: Array<{ position: number; message: string; prefix?: string }> = [];
+    const {
+        entityPlan,
+        flags: earlierFlags,
+        handledReads,
+        rewritten,
+    } = applyEntityAndApiEdits(sourceFile, options.entityShapes ?? new Map());
+    const flags: PlannedFlag[] = [...earlierFlags];
 
     for (const access of findChannelReads(sourceFile)) {
+        if (handledReads.has(access.getStart())) {
+            continue;
+        }
         const line = access.getStartLineNumber();
         const property = access.getName() as ChannelRead['property'];
         const receiver = access.getExpression();
         if (isThisOrSuper(receiver)) {
             // The RequestContext class and its subclasses are rewritten by hand
             reads.push({ line, property, action: 'skip', detail: 'RequestContext implementation' });
+            continue;
+        }
+        if (isCopiedIntoRequestContext(access)) {
+            // new RequestContext({ channel: base.channel, store: base.store, ... }) copies a context
+            reads.push({ line, property, action: 'skip', detail: 'copied into a new RequestContext' });
             continue;
         }
         const written = getWrittenTarget(access);
@@ -269,19 +356,41 @@ export function transformSourceFile(sourceFile: SourceFile): ChannelsTransformRe
     if (edits.length) {
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
     }
-    const collector = new FlagCollector(sourceFile, FLAG_PREFIX);
-    for (const { position, message, prefix } of flags) {
+    const collector = new FlagCollector(sourceFile, FLAG_PREFIX, LEGACY_FLAG_PREFIXES);
+    for (const { position, message } of flags) {
         const node = sourceFile.getDescendantAtPos(shiftPosition(position, edits));
         if (node) {
-            collector.add(node, message, prefix);
+            collector.add(node, message);
         }
     }
     const comments = collector.apply();
+    updateCoreImports(sourceFile, entityPlan.importsToAdd, entityPlan.importsToPrune);
     return {
-        rewritten: reads.filter(r => r.action === 'rewrite').length,
-        flagged: reads.filter(r => r.action === 'flag').length,
+        rewritten: rewritten + reads.filter(r => r.action === 'rewrite').length,
+        flagged: earlierFlags.length + reads.filter(r => r.action === 'flag').length,
         comments,
         reads,
+        unmapped: entityPlan.unmapped,
+    };
+}
+
+/**
+ * Applies the entity shape and API rewrites, which come before the read rules so that those see
+ * the rewritten calls. Returns their flags and the handled reads at positions in the new text.
+ */
+function applyEntityAndApiEdits(sourceFile: SourceFile, entityShapes: Map<string, EntityShape>) {
+    const entityPlan: EntityShapePlan = planEntityShapes(sourceFile, entityShapes);
+    const apiPlan = planApiBreaks(sourceFile);
+    const edits = [...entityPlan.edits, ...apiPlan.edits];
+    const flags = [...entityPlan.flags, ...apiPlan.flags, ...planCurrentUserTemplateFlags(sourceFile)];
+    if (edits.length) {
+        sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
+    }
+    return {
+        entityPlan,
+        flags: flags.map(flag => ({ ...flag, position: shiftPosition(flag.position, edits) })),
+        handledReads: new Set([...entityPlan.handledReads].map(position => shiftPosition(position, edits))),
+        rewritten: entityPlan.rewritten + apiPlan.rewritten,
     };
 }
 
@@ -454,9 +563,31 @@ function applyEdits(text: string, edits: TextEdit[]): string {
 function shiftPosition(position: number, edits: TextEdit[]): number {
     let shifted = position;
     for (const edit of edits) {
-        if (edit.end <= position) {
+        // An insertion at the position, such as a class decorator, goes after it: the flag stays above it
+        const isInsertionAt = edit.start === edit.end && edit.end === position;
+        if (edit.end <= position && !isInsertionAt) {
             shifted += edit.text.length - (edit.end - edit.start);
         }
     }
     return shifted;
+}
+
+/**
+ * True for the `channel` value of a core `new RequestContext({ ... })` argument, such as
+ * `channel: base.channel`, also when RequestContext is imported under another name. The
+ * constructor still takes the Channel while it exists, so the copy keeps working and needs no
+ * decision.
+ */
+function isCopiedIntoRequestContext(access: PropertyAccessExpression): boolean {
+    const assignment = access.getParentIfKind(SyntaxKind.PropertyAssignment);
+    if (!assignment || assignment.getInitializer() !== access || assignment.getName() !== access.getName()) {
+        return false;
+    }
+    const newExpression = assignment
+        .getParentIfKind(SyntaxKind.ObjectLiteralExpression)
+        ?.getParentIfKind(SyntaxKind.NewExpression);
+    return (
+        !!newExpression &&
+        coreSymbolName(newExpression.getExpression()) === 'RequestContext'
+    );
 }

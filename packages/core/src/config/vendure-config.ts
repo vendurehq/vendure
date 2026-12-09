@@ -29,12 +29,14 @@ import { PasswordHashingStrategy } from './auth/password-hashing-strategy';
 import { PasswordValidationStrategy } from './auth/password-validation-strategy';
 import { VerificationTokenStrategy } from './auth/verification-token-strategy';
 import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
+import { BuyerVisibilityStrategy } from './catalog/buyer-visibility-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
 import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
+import { VariantComponentStrategy } from './catalog/variant-component-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
 import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
@@ -1100,6 +1102,17 @@ export interface CatalogOptions {
     buyerTargetStrategies?: BuyerTargetStrategy[];
     /**
      * @description
+     * The strategies that decide which ProductVariants each buyer may see, for example the buyer
+     * catalogs of a B2B catalogs plugin. With none, every buyer sees every variant that the Listing,
+     * Market and SalesChannel allow. With several, a variant is visible only when every strategy
+     * allows it. A plugin pushes its own onto this array. See {@link BuyerVisibilityStrategy}.
+     *
+     * @since 4.0.0
+     * @default []
+     */
+    buyerVisibilityStrategies?: BuyerVisibilityStrategy[];
+    /**
+     * @description
      * Defines the strategy used for calculating the price of ProductVariants based
      * on the Channel settings and active tax Zone.
      *
@@ -1138,6 +1151,15 @@ export interface CatalogOptions {
      * @default DefaultStockDisplayStrategy
      */
     stockDisplayStrategy?: StockDisplayStrategy;
+    /**
+     * @description
+     * Defines the components of a ProductVariant, which make it a kit (a bundle) of other
+     * ProductVariants. See {@link VariantComponentStrategy}.
+     *
+     * @default DefaultVariantComponentStrategy
+     * @since 4.0.0
+     */
+    variantComponentStrategy?: VariantComponentStrategy;
     /**
      * @description
      * Defines the strategy used to determine which StockLocation should be used when performing

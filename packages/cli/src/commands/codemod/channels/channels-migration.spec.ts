@@ -37,9 +37,10 @@ export declare class Channel extends VendureEntity {
     defaultTaxZone: Zone; defaultShippingZone: Zone; taxCountryCode: string; trackInventory: boolean; outOfStockThreshold: number;
     sellerId: ID; seller: Seller; customFields: any;
 }
-export declare class RequestContext { get channel(): Channel; get channelId(): ID; languageCode: string }
+export declare class RequestContext { constructor(options: any); get channel(): Channel; get channelId(): ID; languageCode: string }
 export declare class MutableRequestContext extends RequestContext { setChannel(channel: Channel): void }
 export declare class Product extends VendureEntity { channels: Channel[] }
+export declare class Facet extends VendureEntity { channels: Channel[] }
 export declare class ProductVariant extends VendureEntity { channels: Channel[] }
 export declare class ProductVariantPrice extends VendureEntity { channelId: ID }
 export declare class Order extends VendureEntity { channels: Channel[] }
@@ -64,6 +65,9 @@ export declare class TransactionalConnection {
 }
 export declare class ListQueryBuilder {
     build<T>(entity: new (...args: any[]) => T, options?: any, extra?: { ctx?: RequestContext; channelId?: ID }): any;
+}
+export declare class ChannelAssignmentService {
+    restrictToChannel(qb: any, entityType: new (...args: any[]) => any, alias: string, channelId: ID): void;
 }
 export declare class TaxZoneStrategy { determineTaxZone(ctx: RequestContext, zones: Zone[], channel: Channel): Zone }
 export declare function resolveOutOfStockThreshold(variant: ProductVariant, channel: Channel): number;
@@ -96,7 +100,7 @@ const project = new Project({
 project.createSourceFile('/node_modules/@vendure/core/index.d.ts', VENDURE_CORE);
 
 const PREAMBLE = `import {
-    CacheKey, ConfigService, Customer, DEFAULT_CHANNEL_CODE, DEFAULT_LANGUAGE_CODE, idsAreEqual,
+    CacheKey, ConfigService, Customer, DEFAULT_CHANNEL_CODE, Facet, DEFAULT_LANGUAGE_CODE, idsAreEqual,
     ListQueryBuilder, MutableRequestContext, Order, Product, ProductVariant, ProductVariantPrice,
     RequestContext, RequestContextCacheService, resolveOutOfStockThreshold, Role, RoleService,
     TaxZoneStrategy, TransactionalConnection,
@@ -325,6 +329,29 @@ const channel = ctx.channel ?? null;
         );
     });
 
+    it('leaves the channel copied into a new RequestContext', () => {
+        const { text, flagged } = transform(`
+const copy = new RequestContext({ channel: ctx.channel, languageCode: ctx.languageCode });
+class Other { constructor(o: any) {} }
+const other = new Other({ channel: ctx.channel });
+`);
+        expect(flagged).toBe(1);
+        expect(text).toContain('const copy = new RequestContext({ channel: ctx.channel,');
+        expect(text).toContain(
+            todo('Uses the whole Channel: does this code need the Store, the Market or the SalesChannel?') +
+                '\nconst other',
+        );
+    });
+
+    it('leaves the channel copied into a RequestContext imported under another name', () => {
+        const { text, flagged } = transform(`
+import { RequestContext as Ctx } from '@vendure/core';
+const copy = new Ctx({ channel: ctx.channel, languageCode: ctx.languageCode });
+`);
+        expect(flagged).toBe(0);
+        expect(text).toContain('const copy = new Ctx({ channel: ctx.channel,');
+    });
+
     it('flags returning or passing on the whole channel', () => {
         const { text, flagged } = transform(`
 declare function use(c: unknown): void;
@@ -367,17 +394,17 @@ async function load() {
 
     it('notes the owner filters on rewrites of entities that can be global or Seller-owned', () => {
         const note =
-            '// TODO(v4-channels P1-1): a Store filter misses global and Seller-owned rows; use the owner filters';
+            '// TODO(vendure-v4): a Store filter misses global and Seller-owned rows; use the owner filters';
         const first = transform(`
 async function load() {
-    await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
+    await connection.findOneInChannel(ctx, Facet, 1, ctx.channelId);
     await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.channelId });
 }
 `);
         expect(first.rewritten).toBe(2);
         expect(first.flagged).toBe(0);
         expect(first.text).toContain(
-            note + '\n    await connection.findOneInChannel(ctx, Product, 1, ctx.storeId);',
+            note + '\n    await connection.findOneInChannel(ctx, Facet, 1, ctx.storeId);',
         );
         expect(first.text).toContain(
             ';\n    await connection.getEntityOrThrow(ctx, Order, 1, { channelId: ctx.storeId });',
@@ -388,6 +415,24 @@ async function load() {
             [],
         ]);
         expect(transformSourceFile(first.sourceFile).comments).toBe(0);
+    });
+
+    it('adds no owner note to catalog reads which apply the Store catalog rule', () => {
+        const { text, rewritten, reads } = transform(`
+import { ChannelAssignmentService } from '@vendure/core';
+declare const channelAssignmentService: ChannelAssignmentService;
+declare const qb: any;
+async function load() {
+    await connection.findOneInChannel(ctx, Product, 1, ctx.channelId);
+    listQueryBuilder.build(Product, {}, { ctx, channelId: ctx.channelId });
+    channelAssignmentService.restrictToChannel(qb, ProductVariant, 'variant', ctx.channelId);
+}
+`);
+        expect(rewritten).toBe(3);
+        expect(text).toContain('listQueryBuilder.build(Product, {}, { ctx, storeId: ctx.storeId });');
+        expect(text).toContain("restrictToChannel(qb, ProductVariant, 'variant', ctx.storeId);")
+        expect(text).not.toContain('owner filters');
+        expect(reads.map(r => r.notes)).toEqual([[], [], []]);
     });
 
     it('rewrites a non-null channel id as a direct filter', () => {
@@ -510,13 +555,13 @@ async function load() {
         expect(flagged).toBe(0);
         expect(text.match(/ctx\.storeId/g)).toHaveLength(5);
         // Only the query builder rewrites get the join note
-        expect(text.match(/TODO\(v4-channels P1-6\)/g)).toHaveLength(2);
+        expect(text.match(/TODO\(vendure-v4\): the join/g)).toHaveLength(2);
         expect(text).toContain(
-            "// TODO(v4-channels P1-6): the join on product.channels changes with the entity's Store relation; " +
+            "// TODO(vendure-v4): the join on product.channels changes with the entity's Store relation; " +
                 'use findInStore() or the ListQueryBuilder storeId option',
         );
         expect(text).toContain(
-            "// TODO(v4-channels P1-6): the join on order.channels changes with the entity's Store relation; " +
+            "// TODO(vendure-v4): the join on order.channels changes with the entity's Store relation; " +
                 "update the join with it\n        .innerJoin('order.channels'",
         );
     });
@@ -615,7 +660,9 @@ roleService.userHasAllPermissionsOnChannel(ctx, ctx.channel.id, ['ReadCatalog'])
 `);
         expect(flagged).toBe(0);
         expect(rewritten).toBe(3);
-        expect(text).toContain("roleService.userHasPermissionOn(ctx, { storeId: ctx.storeId }, 'ReadCatalog');");
+        expect(text).toContain(
+            "roleService.userHasPermissionOn(ctx, { storeId: ctx.storeId }, 'ReadCatalog');",
+        );
         expect(text).toContain(
             "roleService.userHasAnyPermissionsOn(ctx, { storeId: ctx.storeId }, ['ReadCatalog']);",
         );

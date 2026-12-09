@@ -88,11 +88,28 @@ export class SalesChannelService {
             storeId,
             'error.sales-channel-store-required',
         );
+        return this.findAllOfStore(ctx, id, options, relations);
+    }
+
+    /**
+     * @description
+     * Returns the SalesChannels of the given Store. Unlike findAll(), it does not check that the context
+     * can read the Store's rows, so the caller checks that the active user covers the Store, as the
+     * Store type's fields do.
+     *
+     * @since 4.0.0
+     */
+    findAllOfStore(
+        ctx: RequestContext,
+        storeId: ID,
+        options?: ListQueryOptions<SalesChannel>,
+        relations?: RelationPaths<SalesChannel>,
+    ): Promise<PaginatedList<SalesChannel>> {
         return this.listQueryBuilder
             .build(SalesChannel, options, {
                 ctx,
                 relations: relations ?? ['defaultMarket'],
-                where: { storeId: id },
+                where: { storeId },
             })
             .getManyAndCount()
             .then(([items, totalItems]) => ({ items, totalItems }));

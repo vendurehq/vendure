@@ -1,11 +1,14 @@
 import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
 import { NumberInput } from '@/vdb/components/data-input/number-input.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
-import { ChannelAvailabilityFormField } from '@/vdb/components/shared/channel-availability.js';
+import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
 import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
+import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
+import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
+import { ProductVariantStoreListingsBlock } from '@/vdb/components/shared/store-listings-block.js';
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -30,10 +33,12 @@ import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-lo
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
+import { useMarketPicker } from '@/vdb/hooks/use-market-picker.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { useMutation, useQuery } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { VariablesOf } from 'gql.tada';
 import { Settings2, Trash } from 'lucide-react';
@@ -41,15 +46,16 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
+import { variantPriceListEntriesQueryKey } from '../_price-lists/hooks/use-variant-price-lists.js';
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';
 import { VariantPriceDetail } from './components/variant-price-detail.js';
+import { VariantPriceLists } from './components/variant-price-lists.js';
 import {
     createProductOptionDocument,
     createProductVariantDocument,
     productOptionSlugForEntityDocument,
-    productVariantChannelStockSettingsDocument,
     productVariantDetailDocument,
     stockLocationsQueryDocument,
     updateProductVariantDocument,
@@ -93,9 +99,13 @@ type PriceInput = NonNullable<VariablesOf<typeof updateProductVariantDocument>['
 function ProductVariantDetailPage() {
     const params = Route.useParams();
     const navigate = useNavigate();
+    const queryClient = useQueryClient();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { activeChannel, channels } = useChannel();
+    const { isGlobal, scope, store, market } = useScope();
+    const { markets } = useMarketPicker();
+    // The purchasable status exists per Store (global or Seller without a Store has none)
+    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
     const { hasPermissions } = usePermissions();
     // Inline option creation calls createProductOption, which requires create permissions
     // server-side — gate the create-new path so it fails with a clear message, not a toast.
@@ -104,11 +114,6 @@ function ProductVariantDetailPage() {
     const { data: stockLocationsData } = useQuery({
         queryKey: ['stockLocations'],
         queryFn: () => api.query(stockLocationsQueryDocument, {}),
-    });
-
-    const { data: channelStockSettingsData } = useQuery({
-        queryKey: ['productVariantChannelStockSettings', activeChannel?.id],
-        queryFn: () => api.query(productVariantChannelStockSettingsDocument, {}),
     });
 
     // Free-text value per option group (the source of truth for the option comboboxes).
@@ -133,7 +138,6 @@ function ProductVariantDetailPage() {
             return {
                 id: entity.id,
                 enabled: entity.enabled,
-                enabledInChannel: entity.enabledInChannel,
                 sku: entity.sku,
                 optionIds: entity.options.map(option => option.id),
                 featuredAssetId: entity.featuredAsset?.id,
@@ -183,6 +187,7 @@ function ProductVariantDetailPage() {
                     : t`Successfully updated product variant`,
             );
             resetForm();
+            void queryClient.invalidateQueries({ queryKey: variantPriceListEntriesQueryKey(params.id) });
             if (creatingNewEntity) {
                 navigate({ to: `../${(data as any)?.[0]?.id}`, from: Route.id });
             }
@@ -196,6 +201,11 @@ function ProductVariantDetailPage() {
             );
         },
     });
+    // A variant is owned by its Product. Others may set its per-Store values: prices and stock.
+    const { isReadOnly, owner } = useEditableBaseData(entity?.product.owner, [
+        'UpdateCatalog',
+        'UpdateProduct',
+    ]);
 
     useEffect(() => {
         originalStockLevelsRef.current = entity?.stockLevels.map(stockLevel => ({
@@ -205,7 +215,15 @@ function ProductVariantDetailPage() {
         }));
     }, [entity]);
 
-    const availableCurrencies = activeChannel?.availableCurrencyCodes ?? [];
+    const availableCurrencies = useMemo(() => {
+        const codes = markets.map(m => m.currencyCode);
+        if (market?.currencyCode && !codes.includes(market.currencyCode)) {
+            codes.push(market.currencyCode);
+        }
+        return Array.from(new Set(codes));
+    }, [markets, market?.currencyCode]);
+    const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
+    const defaultCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     const [prices, taxCategoryId, stockLevels, trackInventory, useGlobalOutOfStockThreshold] = form.watch([
         'prices',
         'taxCategoryId',
@@ -290,7 +308,7 @@ function ProductVariantDetailPage() {
                 input: {
                     productOptionGroupId: group.id,
                     code: slugResult.slugForEntity,
-                    translations: [{ languageCode: activeChannel?.defaultLanguageCode ?? 'en', name }],
+                    translations: [{ languageCode: defaultLanguageCode, name }],
                 },
             });
             return result?.createProductOption ?? null;
@@ -415,8 +433,8 @@ function ProductVariantDetailPage() {
         trackInventory: (trackInventory ?? 'INHERIT') as 'INHERIT' | 'TRUE' | 'FALSE',
         useGlobalOutOfStockThreshold: useGlobalOutOfStockThreshold ?? false,
         outOfStockThreshold: form.getValues('outOfStockThreshold'),
-        channelTrackInventory: channelStockSettingsData?.activeChannel.trackInventory,
-        channelOutOfStockThreshold: channelStockSettingsData?.activeChannel.outOfStockThreshold,
+        channelTrackInventory: store?.trackInventory,
+        channelOutOfStockThreshold: store?.outOfStockThreshold,
     });
 
     const inheritTrackInventoryLabel =
@@ -517,11 +535,7 @@ function ProductVariantDetailPage() {
                             render={({ field }) => (
                                 <div
                                     className="flex items-center gap-2"
-                                    title={
-                                        channels.length > 1
-                                            ? t`When enabled, this variant is available in the shop of every channel where it is not hidden`
-                                            : t`When enabled, this variant is available in the shop`
-                                    }
+                                    title={t`When enabled, this variant is available in every Store where it is listed`}
                                     data-testid="variant-enabled-switch"
                                 >
                                     <label
@@ -532,6 +546,7 @@ function ProductVariantDetailPage() {
                                     </label>
                                     <Switch
                                         id="variant-enabled-switch-input"
+                                        disabled={isReadOnly}
                                         checked={field.value}
                                         onCheckedChange={field.onChange}
                                     />
@@ -556,15 +571,6 @@ function ProductVariantDetailPage() {
                 </ActionBarItem>
             </PageActionBar>
             <PageLayout>
-                {channels.length > 1 && (
-                    <PageBlock
-                        column="side"
-                        blockId="channel-availability"
-                        title={<Trans>Availability</Trans>}
-                    >
-                        <ChannelAvailabilityFormField control={form.control} />
-                    </PageBlock>
-                )}
                 {entity && optionGroups.length > 0 && (
                     <PageBlock column="side" blockId="options" title={<Trans>Options</Trans>}>
                         <div className="space-y-3">
@@ -580,6 +586,7 @@ function ProductVariantDetailPage() {
                                             setGroupText(group, option.name);
                                         }
                                     }}
+                                    disabled={isReadOnly}
                                     invalid={
                                         !(optionTextByGroup[group.id] ?? '').trim() ||
                                         (!canCreateOptions &&
@@ -605,23 +612,29 @@ function ProductVariantDetailPage() {
                     </PageBlock>
                 )}
                 <PageBlock column="main" blockId="main-form">
+                    {isReadOnly && <BaseDataOwnerNotice owner={owner} />}
                     <DetailFormGrid>
                         <TranslatableFormFieldWrapper
                             control={form.control}
                             name="name"
                             label={<Trans>Variant name</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
 
                         <FormFieldWrapper
                             control={form.control}
                             name="sku"
                             label={<Trans>SKU</Trans>}
-                            render={({ field }) => <Input {...field} />}
+                            render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
                     </DetailFormGrid>
                 </PageBlock>
-                <CustomFieldsPageBlock column="main" entityType="ProductVariant" control={form.control} />
+                <CustomFieldsPageBlock
+                    column="main"
+                    entityType="ProductVariant"
+                    control={form.control}
+                    baseDataReadOnly={isReadOnly}
+                />
 
                 <PageBlock column="main" blockId="price-and-tax" title={<Trans>Price and tax</Trans>}>
                     <DetailFormGrid>
@@ -630,7 +643,9 @@ function ProductVariantDetailPage() {
                             name="taxCategoryId"
                             label={<Trans>Tax category</Trans>}
                             render={({ field }) => (
-                                <TaxCategorySelector value={field.value} onChange={field.onChange} />
+                                <fieldset disabled={isReadOnly} className="contents">
+                                    <TaxCategorySelector value={field.value} onChange={field.onChange} />
+                                </fieldset>
                             )}
                         />
                     </DetailFormGrid>
@@ -641,9 +656,12 @@ function ProductVariantDetailPage() {
                         const currencyCodeLabel = (
                             <div className="uppercase text-muted-foreground">{price.currencyCode}</div>
                         );
+                        // The variant's prices are the base prices of the scope, one per currency: the
+                        // Store's base lists in a Store scope, the global default lists in a global one
                         const priceLabel = (
                             <div className="flex gap-1 items-center justify-between">
-                                <Trans>Price</Trans> {activePrices.length > 1 ? currencyCodeLabel : null}
+                                {isGlobal ? <Trans>Default price</Trans> : <Trans>Base price</Trans>}{' '}
+                                {currencyCodeLabel}
                             </div>
                         );
                         return (
@@ -672,11 +690,13 @@ function ProductVariantDetailPage() {
                                         )}
                                     </div>
                                     <VariantPriceDetail
-                                        priceIncludesTax={activeChannel?.pricesIncludeTax ?? false}
-                                        price={price.price}
-                                        currencyCode={
-                                            price.currencyCode ?? activeChannel?.defaultCurrencyCode ?? ''
+                                        priceIncludesTax={
+                                            market?.pricesIncludeTax ??
+                                            store?.defaultMarket?.pricesIncludeTax ??
+                                            false
                                         }
+                                        price={price.price}
+                                        currencyCode={price.currencyCode ?? defaultCurrencyCode}
                                         taxCategoryId={taxCategoryId}
                                     />
                                 </DetailFormGrid>
@@ -695,7 +715,21 @@ function ProductVariantDetailPage() {
                             unusedCurrencies={unusedCurrencies}
                         />
                     ) : null}
+                    {entity && (
+                        <p className="text-sm text-muted-foreground mt-4">
+                            <a href="#variant-price-lists" className="underline">
+                                <Trans>Prices in other price lists</Trans>
+                            </a>
+                        </p>
+                    )}
                 </PageBlock>
+                {entity && (
+                    <PageBlock column="main" blockId="variant-price-lists" title={<Trans>Price lists</Trans>}>
+                        <div id="variant-price-lists">
+                            <VariantPriceLists productVariantId={entity.id} />
+                        </div>
+                    </PageBlock>
+                )}
                 <PageBlock column="main" blockId="stock" title={<Trans>Stock</Trans>}>
                     <DetailFormGrid>
                         <FormFieldWrapper
@@ -716,6 +750,7 @@ function ProductVariantDetailPage() {
                                         }
                                     }}
                                     value={field.value}
+                                    disabled={isReadOnly}
                                 >
                                     <SelectTrigger className="">
                                         <SelectValue placeholder="Track inventory" />
@@ -743,7 +778,11 @@ function ProductVariantDetailPage() {
                                 </Trans>
                             }
                             render={({ field }) => (
-                                <Switch checked={field.value} onCheckedChange={field.onChange} />
+                                <Switch
+                                    checked={field.value}
+                                    onCheckedChange={field.onChange}
+                                    disabled={isReadOnly}
+                                />
                             )}
                         />
                         <FormFieldWrapper
@@ -759,7 +798,7 @@ function ProductVariantDetailPage() {
                             render={({ field }) => (
                                 <Input
                                     type="number"
-                                    disabled={effectiveStock.thresholdDisabled}
+                                    disabled={isReadOnly || effectiveStock.thresholdDisabled}
                                     value={
                                         effectiveStock.thresholdDisabled
                                             ? effectiveStock.displayedThreshold
@@ -862,13 +901,36 @@ function ProductVariantDetailPage() {
                         onStockLocationSelect={handleAddStockLocation}
                     />
                 </PageBlock>
+                {entity && (
+                    <PageBlock column="main" blockId="variant-stores" title={<Trans>Stores</Trans>}>
+                        <ProductVariantStoreListingsBlock
+                            productVariantId={entity.id}
+                            isSellerOwned={entity.product.owner?.kind === 'SELLER'}
+                        />
+                    </PageBlock>
+                )}
 
+                {entity && (
+                    <PageBlock column="side" blockId="purchasable" title={<Trans>Purchasable</Trans>}>
+                        {hasNoStore ? (
+                            <PickAStorePrompt
+                                message={<Trans>Pick a Store to see whether the variant can be bought</Trans>}
+                            />
+                        ) : (
+                            <PurchasableStatus status={entity.purchasable} />
+                        )}
+                    </PageBlock>
+                )}
                 <PageBlock column="side" blockId="facet-values" title={<Trans>Facet Values</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
                         name="facetValueIds"
                         render={({ field }) => (
-                            <AssignedFacetValues facetValues={entity?.facetValues ?? []} {...field} />
+                            <AssignedFacetValues
+                                facetValues={entity?.facetValues ?? []}
+                                canUpdate={!isReadOnly}
+                                {...field}
+                            />
                         )}
                     />
                 </PageBlock>
@@ -879,6 +941,7 @@ function ProductVariantDetailPage() {
                             assets={entity?.assets}
                             featuredAsset={entity?.featuredAsset}
                             compact={true}
+                            updatePermissions={!isReadOnly}
                             value={form.getValues()}
                             onChange={value => {
                                 form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
