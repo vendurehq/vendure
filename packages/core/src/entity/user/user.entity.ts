@@ -37,8 +37,8 @@ export class User extends VendureEntity implements HasCustomFields, SoftDeletabl
 
     /**
      * @description
-     * A disabled User cannot log in, and an ApiKey which authenticates as it is refused. The
-     * ApiKeys it created are not affected. Unlike `deletedAt`, this can be reversed.
+     * A disabled User cannot log in. ApiKeys are not affected, as for a soft-deleted User. Unlike
+     * `deletedAt`, this can be reversed.
      *
      * @since 4.0.0
      */

@@ -292,15 +292,6 @@ export class AuthGuard implements CanActivate {
         if (!apiKey) {
             return;
         }
-        // A key which authenticates as a disabled User is refused, as a login of that User is. This
-        // only concerns a key created for an existing User (see ApiKeyService.create): a key's own
-        // User is never disabled. The state of the key's owner is not checked, on the assumption
-        // that a key is a credential of the store and not a personal token of the Administrator who
-        // created it. Disabling an Administrator therefore leaves the keys they created working, as
-        // before `User.enabled` existed.
-        if (!apiKey.user.enabled) {
-            return;
-        }
 
         const isHashMatching = await strategy.hashingStrategy.check(extracted.token, apiKey.apiKeyHash);
         if (!isHashMatching) {

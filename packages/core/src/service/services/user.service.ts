@@ -306,10 +306,9 @@ export class UserService {
 
     /**
      * @description
-     * Enables or disables the User. A disabled User cannot log in, and an ApiKey which
-     * authenticates as it is refused. Disabling also deletes the User's sessions, so that it is
-     * logged out at once. The ApiKeys it created are not affected: they authenticate as their
-     * own User.
+     * Enables or disables the User. A disabled User cannot log in. Disabling also deletes the
+     * User's sessions, so that it is logged out at once. ApiKeys are not affected, as for a
+     * soft-deleted User.
      *
      * @since 4.0.0
      */
