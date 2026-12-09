@@ -270,7 +270,7 @@ export function RoleAssignmentsTable({
                         onClick={() => setAdding(true)}
                         disabled={!canEdit}
                     >
-                        <Plus className="h-4 w-4" />
+                        <Plus />
                         <Trans>Add role</Trans>
                     </Button>
                 </div>
