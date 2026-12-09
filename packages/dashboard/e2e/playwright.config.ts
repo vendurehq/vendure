@@ -6,6 +6,9 @@ import { fileURLToPath } from 'node:url';
 import { VENDURE_PORT, VITE_PORT } from './constants.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
+// Per Dashboard port, so that runs of several slots in one checkout do not share a session or a build
+const authFile = path.join(__dirname, `.auth/admin-${VITE_PORT}.json`);
+const appDir = `e2e/.dist/${VITE_PORT}`;
 
 function isListening(host: string) {
     return new Promise<boolean>(resolve => {
@@ -60,7 +63,7 @@ export default defineConfig({
             name: 'chromium',
             use: {
                 ...devices['Desktop Chrome'],
-                storageState: path.join(__dirname, '.auth/admin.json'),
+                storageState: authFile,
             },
             dependencies: ['setup'],
         },
@@ -72,7 +75,7 @@ export default defineConfig({
             testIgnore: process.env.LAYOUT_SWEEP ? [] : ['**/list-sweep.spec.ts'],
             use: {
                 ...devices['Desktop Chrome'],
-                storageState: path.join(__dirname, '.auth/admin.json'),
+                storageState: authFile,
                 contextOptions: { reducedMotion: 'reduce' },
                 actionTimeout: 15_000,
             },
@@ -83,7 +86,7 @@ export default defineConfig({
         // Tests the pre-built bundle, as projects that install the package get it. The app is
         // built outside `dist`, so that the build does not empty `dist/bundle` and the app is
         // never published with the package.
-        command: `npm run build:lib && npx vite build --outDir e2e/.dist && npx vite preview --outDir e2e/.dist --port ${VITE_PORT}`,
+        command: `npm run build:lib && npx vite build --outDir ${appDir} && npx vite preview --outDir ${appDir} --port ${VITE_PORT}`,
         port: VITE_PORT,
         cwd: path.join(__dirname, '..'),
         // The port comes from the e2e slot of the run, so a server on it may belong to the run of
