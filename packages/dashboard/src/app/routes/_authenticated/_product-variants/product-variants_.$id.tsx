@@ -92,6 +92,7 @@ export const Route = createFileRoute('/_authenticated/_product-variants/product-
                     entityType: 'ProductVariant',
                 },
                 { column: 'main', blockId: 'price-and-tax', rows: 2, title: true },
+                { column: 'main', blockId: 'variant-price-lists', rows: 2, title: true },
                 { column: 'main', blockId: 'stock', rows: 4, title: true },
                 { column: 'side', blockId: 'facet-values', content: 'field', title: true },
             ],
