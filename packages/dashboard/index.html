@@ -175,6 +175,19 @@
             width: 72px;
             height: 8px;
         }
+        /* The content language menu under the switcher: a small menu button of 28px, 8px apart. */
+        .boot-menu-row {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            height: 28px;
+            margin: 0 8px 8px;
+            padding: 0 10px;
+        }
+        .boot-menu-row-text {
+            width: 112px;
+            height: 8px;
+        }
         .boot-nav {
             display: flex;
             flex-direction: column;
@@ -434,6 +447,7 @@
     <div class="boot-shell" aria-hidden="true">
         <div class="boot-sidebar">
             <div class="boot-identity"><span class="boot-bone boot-avatar"></span><div class="boot-identity-lines"><span class="boot-bone boot-identity-title"></span><span class="boot-bone boot-identity-caption"></span></div></div>
+            <div class="boot-menu-row"><span class="boot-bone boot-icon"></span><span class="boot-bone boot-menu-row-text"></span></div>
             <div class="boot-search-group"><span class="boot-bone boot-search"></span></div>
             <div class="boot-nav">
                 <div class="boot-nav-item"><span class="boot-bone boot-icon"></span><span class="boot-bone boot-nav-text"></span></div>

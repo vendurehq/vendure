@@ -14,6 +14,7 @@ import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashbo
 import { useExtendedRouter } from '@/vdb/framework/page/use-extended-router.js';
 import { installCopyForAgentToasts } from '@/vdb/graphql/copy-for-agent.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { defaultLocale, dynamicActivate } from '@/vdb/providers/i18n-provider.js';
 import { AnyRoute, createRouter, RouterOptions, RouterProvider } from '@tanstack/react-router';
@@ -116,7 +117,19 @@ function InnerApp() {
         );
     }, [auth.status, router, isRTL]);
 
-    const isReady = hasSetCustomFieldsMap || auth.status === 'unauthenticated';
+    // The first page waits for the first answer about the scope: what a page shows, such as the
+    // Owner column of a list, depends on it. Later changes of scope keep the page on screen.
+    const scopeLoading = useScope().isLoading;
+    const [scopeResolved, setScopeResolved] = React.useState(false);
+    useEffect(() => {
+        if (!auth.isAuthenticated) {
+            setScopeResolved(false);
+        } else if (!scopeLoading) {
+            setScopeResolved(true);
+        }
+    }, [auth.isAuthenticated, scopeLoading]);
+
+    const isReady = (hasSetCustomFieldsMap && scopeResolved) || auth.status === 'unauthenticated';
 
     useEffect(() => {
         if (!isReady) {
