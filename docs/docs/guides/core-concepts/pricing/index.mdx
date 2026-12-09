@@ -248,6 +248,38 @@ The reasons are checked in this order, and the field gives the first that applie
 
 When a mutation adds such a variant to an order, it returns a `VariantNotPurchasableError` with the same reason. Vendure checks this before it writes anything, so no order line is created and no `OrderLineEvent` is published. Out-of-stock items still give an `InsufficientStockError`, as before. In the Shop API, `addItemToOrder` also returns `UNAVAILABLE` for a variant ID that does not exist in the Channel, so a shopper cannot tell a hidden variant from a missing one.
 
+## Converting prices from another currency
+
+By default a variant without a price in the currency of the Market can't be bought. If you want to derive such prices from another currency, add the `CurrencyConversionBuyerPriceLayer` to the buyer price strategy. It is off unless you add it.
+
+```ts title="src/vendure-config.ts"
+import {
+    composeStrategy,
+    CurrencyCode,
+    CurrencyConversionBuyerPriceLayer,
+    DefaultProductVariantBuyerPriceStrategy,
+    FixedExchangeRateProvider,
+    VendureConfig,
+} from '@vendure/core';
+
+export const config: VendureConfig = {
+    catalogOptions: {
+        productVariantBuyerPriceStrategy: composeStrategy(
+            CurrencyConversionBuyerPriceLayer.with({
+                sourceCurrencyCode: CurrencyCode.EUR,
+                exchangeRateProvider: new FixedExchangeRateProvider({ EUR: { CHF: 0.95 } }),
+            }),
+            new DefaultProductVariantBuyerPriceStrategy(),
+        ),
+    },
+};
+```
+
+- The layer converts only when the variant has no price in the Market's currency. A price list in that currency always wins.
+- The Store needs a Market in the source currency. The price lists of that Market apply, at the same quantity and for the same buyer.
+- `FixedExchangeRateProvider` has the rates that you set. For live rates, implement `ExchangeRateProvider`. When it gives no rate, the variant has no price.
+- A converted price is a buyer price. `price`, offer catalog prices and search results stay empty in that currency, so a storefront reads `buyerPrice` or `buyerPrices`.
+
 ## Channel-specific pricing
 
 Because each [channel](/core-concepts/channels/) has its own base price lists, one per currency, the same product variant can have entirely different prices in different channels. This is essential for multi-region or multi-vendor setups where each storefront operates with its own currency and pricing structure.

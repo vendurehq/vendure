@@ -29,7 +29,7 @@ export class ChannelEntityResolver {
 export class ChannelAdminEntityResolver {
     constructor(private channelService: ChannelService) {}
 
-    // TODO(v4-channels P11-2): read from the Channel's Store while Channel exists; it moves to the Store type.
+    // TODO(v4-channels P11-2): Channel.globalCatalog goes with Channel; Store.globalCatalog replaces it.
     @ResolveField()
     async globalCatalog(
         @Ctx() ctx: RequestContext,

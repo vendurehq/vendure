@@ -1,82 +1,106 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { JobState, LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
-import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import { Observable } from 'rxjs';
-import { Equal, FindManyOptions, FindOptionsWhere, In, IsNull } from 'typeorm';
-
 import {
-    RequestContext,
-    RequestContextScope,
-    SerializedRequestContext,
-} from '../../../api/common/request-context';
-import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+    Brackets,
+    FindManyOptions,
+    FindOptionsWhere,
+    In,
+    IsNull,
+    LessThan,
+    Not,
+    ObjectLiteral,
+    SelectQueryBuilder,
+} from 'typeorm';
+
+import { RequestContextScope, SerializedRequestContext } from '../../../api/common/request-context';
 import { AsyncQueue } from '../../../common/async-queue';
+import { InternalServerError } from '../../../common/error/errors';
 import { Translatable, Translation } from '../../../common/types/locale-types';
-import { asyncObservable } from '../../../common/utils';
+import { asyncObservable, idsAreEqual } from '../../../common/utils';
+import { ProductVariantOffer } from '../../../config/catalog/offer-selection-strategy';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Asset } from '../../../entity/asset/asset.entity';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { Collection } from '../../../entity/collection/collection.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
+import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { variantOfferedInStoreCondition } from '../../../service/helpers/channel-assignment/store-catalog-membership';
+import {
+    catalogGateFailsCondition,
+    findCatalogGates,
+} from '../../../service/helpers/channel-enabled-checker/catalog-gates';
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
-import { EntityHydrator } from '../../../service/helpers/entity-hydrator/entity-hydrator.service';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
-import { isVisibleInStore } from '../../../service/helpers/utils/owner-scope';
 import { ChannelService } from '../../../service/services/channel.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
-import { SearchIndexItem } from '../entities/search-index-item.entity';
+import { SearchItemCollection } from '../entities/search-item-collection.entity';
+import { SearchItemFacet } from '../entities/search-item-facet.entity';
+import { SearchItem } from '../entities/search-item.entity';
+import { SearchPrice } from '../entities/search-price.entity';
 import {
     DefaultSearchPluginInitOptions,
-    ProductChannelMessageData,
     ReindexMessageResponse,
     UpdateAssetMessageData,
     UpdateIndexQueueJobData,
-    UpdateProductMessageData,
-    UpdateVariantMessageData,
-    UpdateVariantsByIdJobData,
-    VariantChannelMessageData,
+    UpdateScopeMessageData,
 } from '../types';
 
-import { dedupeSearchIndexItems } from './index-item-utils';
+import { dedupeByKey, SYNTHETIC_VARIANT_ID } from './index-item-utils';
 import { MutableRequestContext } from './mutable-request-context';
+import { SearchVariantSelection } from './search-index-scope';
 import { POSTGRES_MAX_INDEXED_TEXT_BYTES, truncateToUtf8Bytes } from './truncate-to-utf8-bytes';
 
 export const BATCH_SIZE = 1000;
-export const productRelations = [
-    'translations',
-    'featuredAsset',
-    'facetValues',
-    'facetValues.facet',
-    'variants',
-    'channels',
-];
+export const productRelations = ['translations', 'featuredAsset', 'facetValues', 'facetValues.facet'];
 export const variantRelations = [
     'translations',
     'taxCategory',
     'featuredAsset',
     'facetValues',
     'facetValues.facet',
-    'product',
-    'product.translations',
-    'product.channels',
-    'product.facetValues',
-    'product.facetValues.facet',
     'collections',
-    'collections.translations',
 ];
 export const workerLoggerCtx = 'DefaultSearchPlugin Worker';
+
+/** The rows of the index which one write replaces */
+interface IndexRows {
+    items: SearchItem[];
+    facets: SearchItemFacet[];
+    collections: SearchItemCollection[];
+    prices: SearchPrice[];
+}
+
+/**
+ * Which rows a write replaces: the text rows, and the price rows in every Store of which the
+ * variants are a member, or only in the given Stores and Markets.
+ */
+interface IndexWrite {
+    text?: boolean;
+    prices?: { storeIds?: ID[]; marketIds?: ID[] };
+}
+
+/** The Store-specific status of the variants of a batch, keyed by Store id */
+interface ListedInStores {
+    listedProducts: Map<string, Set<string>>;
+    listedVariants: Map<string, Set<string>>;
+}
+
+/** An IN list stays well within the bound-parameter limits of all supported drivers */
+const ID_CHUNK_SIZE = 500;
+/** About 25 parameters per row: 500 rows per statement stay within SQLite's 32766 */
+const UPSERT_CHUNK_SIZE = 500;
 
 @Injectable()
 export class IndexerController {
@@ -84,10 +108,8 @@ export class IndexerController {
 
     constructor(
         private connection: TransactionalConnection,
-        private entityHydrator: EntityHydrator,
         private productPriceApplicator: ProductPriceApplicator,
         private configService: ConfigService,
-        private requestContextCache: RequestContextCacheService,
         private productVariantService: ProductVariantService,
         private channelAssignmentService: ChannelAssignmentService,
         private requestContextService: RequestContextService,
@@ -95,274 +117,119 @@ export class IndexerController {
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
     ) {}
 
+    /**
+     * Rebuilds the index of the job's Store: the text of its members and their prices in the
+     * Store's Markets. In a global context it rebuilds the whole index, including the text of the
+     * Products which no Store has, such as a Seller's own. The rows are upserted and stamped, then
+     * the rows of the scope which the run did not write are deleted, so the index is never empty
+     * while it runs, and an edit indexed meanwhile, which stamps a later time, survives.
+     */
     reindex(job: Job<UpdateIndexQueueJobData>): Observable<ReindexMessageResponse> {
         const { ctx: rawContext } = job.data;
         return asyncObservable(async observer => {
             const ctx = await this.deserializeContext(rawContext);
-            const timeStart = Date.now();
-            // TODO(v4-channels P7-2): the reindex job loads the Channel when its ctx has none; the indexer will reindex per Store, with prices per Market.
-            const channel = ctx.channel ?? (await this.loadChannel(ctx, ctx.channelId));
-            const { count } = await this.getSearchIndexQueryBuilder(ctx, { channels: [channel], take: 1 });
-            // TODO(v4-channels P7-2): the reindex log is labelled with the channel code.
-            Logger.verbose(`Reindexing ${count} variants for channel ${ctx.channel.code}`, workerLoggerCtx);
-            const batches = Math.ceil(count / BATCH_SIZE);
-
-            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys them by Store. Likely ctx.storeId.
-            await this.connection.getRepository(ctx, SearchIndexItem).delete({ channelId: ctx.channelId });
-            Logger.verbose('Deleted existing index items', workerLoggerCtx);
-
-            for (let i = 0; i < batches; i++) {
-                if (job.state === JobState.CANCELLED) {
-                    throw new Error('reindex job was cancelled');
-                }
-                Logger.verbose(`Processing batch ${i + 1} of ${batches}`, workerLoggerCtx);
-                const { variants } = await this.getSearchIndexQueryBuilder(ctx, {
-                    channels: [channel],
-                    take: BATCH_SIZE,
-                    skip: i * BATCH_SIZE,
-                });
-                await this.saveVariants(ctx, variants);
-                observer.next({
-                    total: count,
-                    completed: Math.min((i + 1) * BATCH_SIZE, count),
-                    duration: +new Date() - timeStart,
-                });
-            }
-            Logger.verbose('Completed reindexing', workerLoggerCtx);
-
-            return {
-                total: count,
-                completed: count,
-                duration: +new Date() - timeStart,
-            };
+            const storeId = ctx.isGlobal ? undefined : String(ctx.storeId);
+            return this.rebuild(ctx, storeId, {
+                isCancelled: () => job.state === JobState.CANCELLED,
+                progress: response => observer.next(response),
+            });
         });
     }
 
-    updateVariantsById(job: Job<UpdateVariantsByIdJobData>): Observable<ReindexMessageResponse> {
-        const { ctx: rawContext, ids } = job.data;
-        return asyncObservable(async observer => {
-            const ctx = await this.deserializeContext(rawContext);
-            const timeStart = Date.now();
-            if (ids.length) {
-                const batches = Math.ceil(ids.length / BATCH_SIZE);
-                Logger.verbose(`Updating ${ids.length} variants...`);
-
-                for (let i = 0; i < batches; i++) {
-                    if (job.state === JobState.CANCELLED) {
-                        throw new Error('updateVariantsById job was cancelled');
-                    }
-                    const begin = i * BATCH_SIZE;
-                    const end = begin + BATCH_SIZE;
-                    Logger.verbose(`Updating ids from index ${begin} to ${end}`);
-                    const batchIds = ids.slice(begin, end);
-                    const { variants: batch } = await this.getSearchIndexQueryBuilder(ctx, {
-                        channels: await this.getAllChannels(ctx),
-                        productVariantIds: batchIds,
-                        take: batchIds.length,
-                    });
-
-                    await this.saveVariants(ctx, batch);
-                    observer.next({
-                        total: ids.length,
-                        completed: Math.min((i + 1) * BATCH_SIZE, ids.length),
-                        duration: +new Date() - timeStart,
-                    });
-                }
-            }
-            Logger.verbose('Completed reindexing!');
-            return {
-                total: ids.length,
-                completed: ids.length,
-                duration: +new Date() - timeStart,
-            };
-        });
-    }
-
-    async updateProduct(data: UpdateProductMessageData): Promise<boolean> {
+    /**
+     * Writes the rows which the scope names (see {@link SearchIndexScope}): deleted rows first, then
+     * full Store rebuilds, text rows, and price rows per Market.
+     */
+    async updateScope(data: UpdateScopeMessageData): Promise<boolean> {
         const ctx = await this.deserializeContext(data.ctx);
-        // TODO(v4-channels P7-2): reindexes the product for the job's channel; the indexer will update the Store's rows.
-        return this.updateProductInChannel(ctx, data.productId, ctx.channelId);
-    }
-
-    async updateVariants(data: UpdateVariantMessageData): Promise<boolean> {
-        const ctx = await this.deserializeContext(data.ctx);
-        // TODO(v4-channels P7-2): reindexes the variants for the job's channel; the indexer will update the Store's rows.
-        return this.updateVariantsInChannel(ctx, data.variantIds, ctx.channelId);
-    }
-
-    async deleteProduct(data: UpdateProductMessageData): Promise<boolean> {
-        const ctx = await this.deserializeContext(data.ctx);
-        return this.deleteProductInChannel(
-            ctx,
-            data.productId,
-            (await this.getAllChannels(ctx)).map(x => x.id),
-        );
-    }
-
-    async deleteVariant(data: UpdateVariantMessageData): Promise<boolean> {
-        const ctx = await this.deserializeContext(data.ctx);
-        const variants = await this.connection.getRepository(ctx, ProductVariant).find({
-            where: { id: In(data.variantIds) },
-        });
-        if (variants.length) {
-            await this.removeSearchIndexItems(
-                ctx,
-                variants.map(v => v.id),
-                (await this.getAllChannels(ctx)).map(c => c.id),
+        const { scope } = data;
+        await this.deleteSelection(ctx, scope.deleted);
+        for (const ids of chunk(scope.deletedMarketIds, ID_CHUNK_SIZE)) {
+            await this.queue.push(() =>
+                this.connection.getRepository(ctx, SearchPrice).delete({ marketId: In(ids) }),
             );
         }
-        return true;
-    }
-
-    async assignProductToChannel(data: ProductChannelMessageData): Promise<boolean> {
-        const ctx = await this.deserializeContext(data.ctx);
-        return this.updateProductInChannel(ctx, data.productId, data.channelId);
-    }
-
-    async removeProductFromChannel(data: ProductChannelMessageData): Promise<boolean> {
-        const ctx = await this.deserializeContext(data.ctx);
-        return this.deleteProductInChannel(ctx, data.productId, [data.channelId]);
-    }
-
-    async assignVariantToChannel(data: VariantChannelMessageData): Promise<boolean> {
-        const ctx = await this.deserializeContext(data.ctx);
-        return this.updateVariantsInChannel(ctx, [data.productVariantId], data.channelId);
-    }
-
-    async removeVariantFromChannel(data: VariantChannelMessageData): Promise<boolean> {
-        const ctx = await this.deserializeContext(data.ctx);
-        const variant = await this.connection
-            .getRepository(ctx, ProductVariant)
-            .findOne({ where: { id: data.productVariantId } });
-        await this.removeSearchIndexItems(ctx, [data.productVariantId], [data.channelId]);
+        // One Store which fails to rebuild does not stop the others, nor the rest of the scope
+        const rebuilt = new Set<string>();
+        for (const storeId of scope.stores.map(String)) {
+            try {
+                await this.rebuild(ctx, storeId);
+            } catch (e) {
+                Logger.error(
+                    `Could not rebuild the search index of Store ${storeId}: ${e instanceof Error ? e.message : String(e)}`,
+                    workerLoggerCtx,
+                    e instanceof Error ? e.stack : undefined,
+                );
+            }
+            rebuilt.add(storeId);
+        }
+        // A Product without variants is written once per job, whichever parts of the scope select it
+        const productsWritten = new Set<string>();
+        await this.forSelection(
+            ctx,
+            scope.text,
+            variants => this.saveVariants(ctx, variants, { text: true }),
+            productsWritten,
+        );
+        await this.forSelection(
+            ctx,
+            scope.memberPrices,
+            variants => this.saveVariants(ctx, variants, { prices: {} }),
+            productsWritten,
+        );
+        for (const market of scope.markets) {
+            const storeId = String(market.storeId);
+            if (rebuilt.has(storeId)) {
+                continue;
+            }
+            if (market.variants === 'all') {
+                await this.rebuildMarket(ctx, storeId, market.marketId);
+            } else {
+                await this.forSelection(
+                    ctx,
+                    market.variants,
+                    variants =>
+                        this.saveVariants(ctx, variants, {
+                            prices: { storeIds: [storeId], marketIds: [market.marketId] },
+                        }),
+                    productsWritten,
+                );
+            }
+        }
         return true;
     }
 
     async updateAsset(data: UpdateAssetMessageData): Promise<boolean> {
         const id = data.asset.id;
         const ctx = await this.deserializeContext(data.ctx);
-
-        function getFocalPoint(point?: { x: number; y: number }) {
-            return point && point.x && point.y ? point : null;
-        }
-
-        const focalPoint = getFocalPoint(data.asset.focalPoint);
-        await this.connection
-            .getRepository(ctx, SearchIndexItem)
-            .update({ productAssetId: id }, { productPreviewFocalPoint: focalPoint });
-        await this.connection
-            .getRepository(ctx, SearchIndexItem)
-            .update({ productVariantAssetId: id }, { productVariantPreviewFocalPoint: focalPoint });
+        const point = data.asset.focalPoint;
+        const focalPoint = point && point.x && point.y ? point : null;
+        const repository = this.connection.getRepository(ctx, SearchItem);
+        await repository.update({ productAssetId: id }, { productPreviewFocalPoint: focalPoint });
+        await repository.update(
+            { productVariantAssetId: id },
+            { productVariantPreviewFocalPoint: focalPoint },
+        );
         return true;
     }
 
     async deleteAsset(data: UpdateAssetMessageData): Promise<boolean> {
         const id = data.asset.id;
         const ctx = await this.deserializeContext(data.ctx);
-
-        await this.connection
-            .getRepository(ctx, SearchIndexItem)
-            .update({ productAssetId: id }, { productAssetId: null });
-        await this.connection
-            .getRepository(ctx, SearchIndexItem)
-            .update({ productVariantAssetId: id }, { productVariantAssetId: null });
+        const repository = this.connection.getRepository(ctx, SearchItem);
+        await repository.update(
+            { productAssetId: id },
+            { productAssetId: null, productAssetOwnerStoreId: null, productAssetOwnerSellerId: null },
+        );
+        await repository.update(
+            { productVariantAssetId: id },
+            {
+                productVariantAssetId: null,
+                productVariantAssetOwnerStoreId: null,
+                productVariantAssetOwnerSellerId: null,
+            },
+        );
         return true;
-    }
-
-    /**
-     * The Asset if the Store's shop sees it. The default Channel's rows use the default Store's
-     * view, though the Admin API in the default Channel reads every owner.
-     */
-    private visibleInStore(asset: Asset | null | undefined, storeId: ID | undefined): Asset | undefined {
-        // TODO(v4-channels P7-1): default-Channel rows hide other Stores' Assets from a global admin; the per-Store index takes the Store from the row.
-        return asset && isVisibleInStore(asset, storeId) ? asset : undefined;
-    }
-
-    /**
-     * Resolves the catalog prices of the variants in one query per Channel and currency of their
-     * index rows, rather than one per variant and row. Each variant object then carries its prices.
-     */
-    private async preloadPrices(
-        ctx: MutableRequestContext,
-        variants: ProductVariant[],
-        channelsOf: Map<string, Channel[]>,
-        channelScopes: Map<string, RequestContextScope>,
-    ) {
-        const groups = new Map<string, { channel: Channel; market: Market; variants: ProductVariant[] }>();
-        for (const variant of variants) {
-            for (const channel of channelsOf.get(String(variant.id)) ?? []) {
-                for (const market of await this.marketsToIndex(ctx, channel, channelScopes)) {
-                    const key = `${String(channel.id)}:${String(market.id)}`;
-                    const group = groups.get(key) ?? { channel, market, variants: [] };
-                    group.variants.push(variant);
-                    groups.set(key, group);
-                }
-            }
-        }
-        for (const group of groups.values()) {
-            await this.setChannel(ctx, group.channel, channelScopes, group.market);
-            await this.productPriceApplicator.preloadChannelPrices(ctx, group.variants);
-        }
-    }
-
-    /**
-     * The Markets of the Channel's Store which get index rows. With the `indexCurrencyCode` option
-     * that is one per currency: the default Market for its currency, and the first Market (by id)
-     * of each other currency. Otherwise only the default Market.
-     */
-    private async marketsToIndex(
-        ctx: MutableRequestContext,
-        channel: Channel,
-        scopes: Map<string, RequestContextScope>,
-    ): Promise<Market[]> {
-        const { store, market } = await this.scopeOfChannel(ctx, channel, scopes);
-        if (!market || !store || !this.options.indexCurrencyCode) {
-            return market ? [market] : [];
-        }
-        const markets = [market];
-        for (const other of await this.channelService.getStoreMarkets(ctx, store.id)) {
-            if (!markets.some(m => m.currencyCode === other.currencyCode)) {
-                markets.push(other);
-            }
-        }
-        return markets;
-    }
-
-    /**
-     * Switches the context to the Channel and to its Store, SalesChannel and its default Market,
-     * or the given Market of its Store. The mirror lookup is cached per process, so this does not
-     * query the database per call. A loop over many rows passes `scopes`, so that each Channel's
-     * scope is looked up once.
-     */
-    private async setChannel(
-        ctx: MutableRequestContext,
-        channel: Channel,
-        scopes?: Map<string, RequestContextScope>,
-        market?: Market,
-    ) {
-        const scope = await this.scopeOfChannel(ctx, channel, scopes);
-        ctx.setChannel(channel, { ...scope, market: market ?? scope.market });
-    }
-
-    private async scopeOfChannel(
-        ctx: MutableRequestContext,
-        channel: Channel,
-        scopes?: Map<string, RequestContextScope>,
-    ): Promise<RequestContextScope> {
-        const key = String(channel.id);
-        let scope = scopes?.get(key);
-        if (!scope) {
-            // Each row belongs to the Channel's Store, also when the job runs in a global context
-            // without one
-            const channelCtx = await this.requestContextService.forChannel(ctx, channel, { withStore: true });
-            scope = {
-                store: channelCtx.store,
-                market: channelCtx.market,
-                salesChannel: channelCtx.salesChannel,
-            };
-            scopes?.set(key, scope);
-        }
-        return scope;
     }
 
     /**
@@ -373,514 +240,821 @@ export class IndexerController {
         return this.requestContextService.deserialize(raw, MutableRequestContext);
     }
 
-    private async updateProductInChannel(
+    /**
+     * Rebuilds the index of the Store, or in a global context, `storeId` undefined, the whole index.
+     * See {@link reindex}.
+     */
+    private async rebuild(
         ctx: MutableRequestContext,
-        productId: ID,
-        channelId: ID,
-    ): Promise<boolean> {
-        const channel = await this.loadChannel(ctx, channelId);
-        await this.setChannel(ctx, channel);
-        const product = await this.getProductInChannelQueryBuilder(ctx, productId, channel);
+        storeId: string | undefined,
+        options: { isCancelled?: () => boolean; progress?: (response: ReindexMessageResponse) => void } = {},
+    ): Promise<ReindexMessageResponse> {
+        const timeStart = Date.now();
+        const runStart = new Date();
+        const count = await this.variantsQueryBuilder(ctx, { storeId }).getCount();
+        Logger.verbose(
+            `Reindexing ${count} variants ${storeId != null ? `of the Store ${storeId}` : 'of all Stores'}`,
+            workerLoggerCtx,
+        );
+        const batches = Math.ceil(count / BATCH_SIZE);
+        for (let i = 0; i < batches; i++) {
+            if (options.isCancelled?.()) {
+                throw new Error('reindex job was cancelled');
+            }
+            Logger.verbose(`Processing batch ${i + 1} of ${batches}`, workerLoggerCtx);
+            const variants = await this.getVariants(ctx, { storeId, take: BATCH_SIZE, skip: i * BATCH_SIZE });
+            // A Store's rebuild writes the text of its members, and their prices in its own Markets
+            await this.saveVariants(ctx, variants, {
+                text: true,
+                prices: storeId != null ? { storeIds: [storeId] } : {},
+            });
+            options.progress?.({
+                total: count,
+                completed: Math.min((i + 1) * BATCH_SIZE, count),
+                duration: +new Date() - timeStart,
+            });
+        }
+        for (const product of await this.getProductsWithoutVariants(ctx, storeId)) {
+            await this.saveSyntheticVariant(ctx, product);
+        }
+        await this.queue.push(() => this.sweep(ctx, runStart, storeId));
+        Logger.verbose('Completed reindexing', workerLoggerCtx);
+        return { total: count, completed: count, duration: +new Date() - timeStart };
+    }
 
-        if (product) {
-            const affectedChannels = await this.getAllChannels(ctx, {
-                where: {
-                    availableLanguageCodes: In(product.translations.map(t => t.languageCode)),
-                },
+    /**
+     * Rewrites the price rows of every member of the Store in one of its Markets, as for a new
+     * Market, and deletes the Market's rows which the run did not write.
+     */
+    private async rebuildMarket(ctx: MutableRequestContext, storeId: string, marketId: ID) {
+        const runStart = new Date();
+        const count = await this.variantsQueryBuilder(ctx, { storeId }).getCount();
+        for (let skip = 0; skip < count; skip += BATCH_SIZE) {
+            const variants = await this.getVariants(ctx, { storeId, take: BATCH_SIZE, skip });
+            await this.saveVariants(ctx, variants, {
+                prices: { storeIds: [storeId], marketIds: [marketId] },
             });
-            const { variants: updatedVariants } = await this.getSearchIndexQueryBuilder(ctx, {
-                channels: unique(affectedChannels.concat(channel)),
-                productId,
-            });
-            if (updatedVariants.length === 0) {
-                const clone = new Product({ id: product.id });
-                await this.entityHydrator.hydrate(ctx, clone, { relations: ['translations'] });
-                product.translations = clone.translations;
+        }
+        for (const product of await this.getProductsWithoutVariants(ctx, storeId)) {
+            await this.saveSyntheticVariant(ctx, product);
+        }
+        await this.queue.push(() =>
+            this.connection
+                .getRepository(ctx, SearchPrice)
+                .delete({ marketId, indexedAt: LessThan(runStart) }),
+        );
+    }
+
+    /**
+     * Calls `fn` with the live variants of the selection, in batches. A selected Product without
+     * variants gets its rows written as a Product alone, unless it is in `productsWritten`, to which
+     * it is added.
+     */
+    private async forSelection(
+        ctx: MutableRequestContext,
+        selection: SearchVariantSelection,
+        fn: (variants: ProductVariant[]) => Promise<void>,
+        productsWritten: Set<string>,
+    ) {
+        const ids = new Set<string>();
+        for (const productIds of chunk(selection.productIds, ID_CHUNK_SIZE)) {
+            const rows = await this.variantsQueryBuilder(ctx, { productIds })
+                .select('productvariant.id', 'id')
+                .getRawMany<{ id: ID }>();
+            rows.forEach(row => ids.add(String(row.id)));
+        }
+        selection.variantIds.forEach(id => ids.add(String(id)));
+        for (const batch of chunk([...ids], BATCH_SIZE)) {
+            await fn(await this.getVariants(ctx, { productVariantIds: batch }));
+        }
+        const unwritten = selection.productIds.filter(id => !productsWritten.has(String(id)));
+        unwritten.forEach(id => productsWritten.add(String(id)));
+        for (const productIds of chunk(unwritten, ID_CHUNK_SIZE)) {
+            for (const product of await this.getProductsWithoutVariants(ctx, undefined, productIds)) {
                 await this.saveSyntheticVariant(ctx, product);
-            } else {
-                // Only the variants which the Store of this Channel lists, with or without a Listing
-                // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-                const storeIdsOf = await this.channelAssignmentService.getStoreIdsOfMembers(
-                    ctx,
-                    ProductVariant,
-                    updatedVariants.map(v => v.id),
-                    [ctx.channelId],
-                );
-                const variantsInCurrentChannel = updatedVariants.filter(
-                    v => !!storeIdsOf.get(String(v.id))?.length,
-                );
-
-                Logger.verbose(`Updating ${variantsInCurrentChannel.length} variants`, workerLoggerCtx);
-                if (variantsInCurrentChannel.length) {
-                    await this.saveVariants(ctx, variantsInCurrentChannel);
-                }
             }
         }
-        return true;
     }
 
-    private async updateVariantsInChannel(
-        ctx: MutableRequestContext,
-        variantIds: ID[],
-        channelId: ID,
-    ): Promise<boolean> {
-        if (!variantIds.length) {
-            return true;
+    /** Deletes every row of the selected Products and variants */
+    private async deleteSelection(ctx: MutableRequestContext, selection: SearchVariantSelection) {
+        for (const ids of chunk(selection.productIds, ID_CHUNK_SIZE)) {
+            await this.queue.push(() => this.deleteRows(ctx, { productId: In(ids) }));
         }
-        const channel = await this.loadChannel(ctx, channelId);
-        await this.setChannel(ctx, channel);
-        const { variants } = await this.getSearchIndexQueryBuilder(ctx, {
-            channels: [channel],
-            productVariantIds: variantIds,
-            take: variantIds.length,
-        });
-
-        if (variants) {
-            Logger.verbose(`Updating ${variants.length} variants`, workerLoggerCtx);
-            await this.saveVariants(ctx, variants);
+        for (const ids of chunk(selection.variantIds, ID_CHUNK_SIZE)) {
+            await this.queue.push(() => this.deleteRows(ctx, { productVariantId: In(ids) }));
         }
-        return true;
     }
 
-    private async deleteProductInChannel(
-        ctx: RequestContext,
-        productId: ID,
-        channelIds: ID[],
-    ): Promise<boolean> {
-        const channels = await Promise.all(channelIds.map(channelId => this.loadChannel(ctx, channelId)));
-        const product = await this.getProductInChannelQueryBuilder(ctx, productId, ...channels);
-
-        if (product) {
-            const removedVariantIds = product.variants.map(v => v.id);
-            if (removedVariantIds.length) {
-                await this.removeSearchIndexItems(ctx, removedVariantIds, channelIds);
-            }
-        }
-        return true;
-    }
-
-    private async loadChannel(ctx: RequestContext, channelId: ID): Promise<Channel> {
+    private async loadChannel(ctx: MutableRequestContext, channelId: ID): Promise<Channel> {
         return await this.connection.getRepository(ctx, Channel).findOneOrFail({ where: { id: channelId } });
     }
 
-    private async getAllChannels(
-        ctx: RequestContext,
-        options?: FindManyOptions<Channel>,
-    ): Promise<Channel[]> {
-        return await this.connection
-            .getRepository(ctx, Channel)
-            .find({ ...options, relationLoadStrategy: 'query' });
-    }
-
-    private async getSearchIndexQueryBuilder(
-        ctx: RequestContext,
-        options?: {
-            productId?: ID;
-            productVariantIds?: ID[];
-            channels?: Channel[];
-            take?: number;
-            skip?: number;
-        },
-    ): Promise<{ variants: ProductVariant[]; count: number }> {
-        const {
-            productId = undefined,
-            productVariantIds = undefined,
-            channels = [],
-            take,
-            skip = 0,
-        } = options ?? {};
+    /**
+     * The variants which are not deleted, of Products which are not deleted. With a `storeId`,
+     * only those indexed in the Store: its members, with or without a Listing, and the variants
+     * with an `APPROVED` Seller Listing there.
+     */
+    private variantsQueryBuilder(
+        ctx: MutableRequestContext,
+        options: { storeId?: ID; productIds?: ID[]; productVariantIds?: ID[] },
+        findOptions: FindManyOptions<ProductVariant> = {},
+    ): SelectQueryBuilder<ProductVariant> {
         const where: FindOptionsWhere<ProductVariant> = {
             deletedAt: IsNull(),
-            product: {
-                deletedAt: IsNull(),
-            },
+            product: { deletedAt: IsNull() },
         };
-        if (productId) {
-            where.productId = productId;
+        if (options.productIds) {
+            where.productId = In(options.productIds);
         }
-        if (productVariantIds && productVariantIds.length > 0) {
-            where.id = In(productVariantIds);
+        if (options.productVariantIds) {
+            where.id = In(options.productVariantIds);
         }
         const qb = this.connection
             .getRepository(ctx, ProductVariant)
             .createQueryBuilder('productvariant')
-            .setFindOptions({
-                loadEagerRelations: false,
-                relations: findOptionsArrayToObject<ProductVariant>(variantRelations),
-                where,
-                take,
-                skip,
-                // Ordering makes the take/skip pagination deterministic, otherwise variants
-                // can be repeated or skipped across batches when the catalog is concurrently
-                // modified during a reindex.
-                order: { id: 'ASC' },
-                relationLoadStrategy: 'query',
-            });
-        // The variants which the Store of any of the Channels lists, with or without a Listing
-        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        const members = channels.map(channel =>
-            this.channelAssignmentService.storeCatalogConditionOrThrow(
-                qb,
-                ProductVariant,
-                'productvariant',
-                channel.id,
-                'member',
-            ),
-        );
-        qb.andWhere(members.length ? `(${members.join(' OR ')})` : '1 = 0');
-        const [variants, count] = await qb.getManyAndCount();
-        return { variants, count };
+            .setFindOptions({ ...findOptions, loadEagerRelations: false, where });
+        if (options.storeId != null) {
+            // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+            qb.andWhere(variantOfferedInStoreCondition(qb, 'productvariant', options.storeId));
+        }
+        return qb;
+    }
+
+    private async getVariants(
+        ctx: MutableRequestContext,
+        options: { storeId?: ID; productVariantIds?: ID[]; take?: number; skip?: number },
+    ): Promise<ProductVariant[]> {
+        if (options.productVariantIds && !options.productVariantIds.length) {
+            return [];
+        }
+        return this.variantsQueryBuilder(ctx, options, {
+            relations: findOptionsArrayToObject<ProductVariant>(variantRelations),
+            take: options.take,
+            skip: options.skip,
+            // Ordering makes the take/skip pagination deterministic, otherwise variants
+            // can be repeated or skipped across batches when the catalog is concurrently
+            // modified during a reindex.
+            order: { id: 'ASC' },
+            relationLoadStrategy: 'query',
+        }).getMany();
     }
 
     /**
-     * The Products and Collections of the variants which each of their Stores lists, keyed by the
-     * id of the Store's Channel.
+     * The Products without variants which are not deleted, the Store's members only with a
+     * `storeId`, and only the given Products with `productIds`
      */
-    private async getListedInStores(
-        ctx: RequestContext,
-        variants: ProductVariant[],
-        channelsOf: Map<string, Channel[]>,
-    ) {
-        const productIds = unique(variants.map(v => v.productId));
-        const variantIds = variants.map(v => v.id);
-        const collectionIds = unique(variants.flatMap(v => v.collections.map(c => c.id)));
-        const channelIds = unique([...channelsOf.values()].flat().map(c => String(c.id)));
-        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        const listed = await Promise.all(
-            channelIds.map(channelId =>
-                Promise.all(
-                    (
-                        [
-                            [Product, productIds],
-                            [ProductVariant, variantIds],
-                            [Collection, collectionIds],
-                        ] as const
-                    ).map(([type, ids]) =>
-                        this.channelAssignmentService.getIdsListedInStore(ctx, type, ids, channelId),
-                    ),
-                ),
-            ),
-        );
-        const listedProducts = new Map(channelIds.map((id, i) => [id, listed[i][0]]));
-        const listedVariants = new Map(channelIds.map((id, i) => [id, listed[i][1]]));
-        const listedCollections = new Map(channelIds.map((id, i) => [id, listed[i][2]]));
-        return { listedProducts, listedVariants, listedCollections };
-    }
-
-    private async getProductInChannelQueryBuilder(
-        ctx: RequestContext,
-        productId: ID,
-        ...channels: Channel[]
-    ): Promise<Product | undefined> {
-        const channelLanguages = unique(
-            channels.flatMap(c => c.availableLanguageCodes).concat(this.configService.defaultLanguageCode),
-        );
-
-        // A Product can be in a Store without a row there: see storeCatalogCondition.
-        // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        const memberQb = this.connection
+    private async getProductsWithoutVariants(
+        ctx: MutableRequestContext,
+        storeId?: ID,
+        productIds?: ID[],
+    ): Promise<Product[]> {
+        if (productIds && !productIds.length) {
+            return [];
+        }
+        const qb = this.connection
             .getRepository(ctx, Product)
             .createQueryBuilder('product')
-            .select('product.id')
-            .where('product.id = :productId', { productId });
-        const conditions = channels.map(channel =>
-            this.channelAssignmentService.storeCatalogCondition(
-                memberQb,
-                Product,
-                'product',
-                channel.id,
-                'member',
-            ),
-        );
-        if (!conditions.length || !(await memberQb.andWhere(`(${conditions.join(' OR ')})`).getOne())) {
-            return undefined;
+            .select('product.id', 'id')
+            .where('product.deletedAt IS NULL')
+            .andWhere(
+                `NOT EXISTS (SELECT 1 FROM ${this.tableName(ProductVariant)} pv WHERE pv.${this.escape(
+                    'productId',
+                )} = product.id AND pv.${this.escape('deletedAt')} IS NULL)`,
+            );
+        if (productIds) {
+            qb.andWhere('product.id IN (:...withoutVariantsProductIds)', {
+                withoutVariantsProductIds: productIds,
+            });
         }
-        const product = await this.connection.getRepository(ctx, Product).findOne({
-            loadEagerRelations: false,
-            relations: findOptionsArrayToObject<Product>(productRelations),
-            relationLoadStrategy: 'query',
-            where: { id: Equal(productId) },
-        });
-        return product ?? undefined;
+        if (storeId != null) {
+            // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+            qb.andWhere(
+                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                    qb,
+                    Product,
+                    'product',
+                    storeId,
+                    'member',
+                ),
+            );
+        }
+        const ids = (await qb.getRawMany<{ id: ID }>()).map(row => row.id);
+        return ids.length ? this.loadProducts(ctx, ids) : [];
     }
 
-    private async saveVariants(ctx: MutableRequestContext, variants: ProductVariant[]) {
-        const items: SearchIndexItem[] = [];
+    private async loadProducts(ctx: MutableRequestContext, productIds: ID[]): Promise<Product[]> {
+        const products: Product[] = [];
+        for (const ids of chunk(productIds, ID_CHUNK_SIZE)) {
+            products.push(
+                ...(await this.connection.getRepository(ctx, Product).find({
+                    loadEagerRelations: false,
+                    relations: findOptionsArrayToObject<Product>(productRelations),
+                    relationLoadStrategy: 'query',
+                    where: { id: In(ids) },
+                })),
+            );
+        }
+        return products;
+    }
 
-        await this.removeSyntheticVariants(ctx, variants);
-        const productMap = new Map<ID, Product>();
-        // A variant is indexed in the Channels of the Stores of which it is a member, with or without
-        // a Listing. It is indexed as enabled there only if it is enabled globally and listed in the
-        // Store (see isEnabledInChannel), and its Product is enabled and listed in the Store.
-        const channelsOf = await this.channelAssignmentService.getChannelsOfMembers(
+    /**
+     * The Stores in which each variant is indexed, keyed by variant id: those of which it is a member,
+     * with or without a Listing, and those in which a Seller has an `APPROVED` Listing of it. A
+     * Seller sells in a Store through its Listing alone, also a variant the shop does not list.
+     */
+    private async getIndexedStoreIds(ctx: MutableRequestContext, variantIds: ID[]) {
+        const storeIdsOf = await this.channelAssignmentService.getStoreIdsOfMembers(
             ctx,
             ProductVariant,
-            variants.map(v => v.id),
-            { defaultTaxZone: true },
+            variantIds,
         );
-        const { listedProducts, listedVariants, listedCollections } = await this.getListedInStores(
-            ctx,
-            variants,
-            channelsOf,
-        );
+        const sellerListings = await this.connection.getRepository(ctx, Listing).find({
+            select: { productVariantId: true, storeId: true },
+            where: {
+                productVariantId: In(variantIds),
+                sellerId: Not(IsNull()),
+                status: ListingStatus.APPROVED,
+            },
+        });
+        for (const { productVariantId, storeId } of sellerListings) {
+            const key = String(productVariantId);
+            storeIdsOf.set(key, unique([...(storeIdsOf.get(key) ?? []), String(storeId)]));
+        }
+        return storeIdsOf;
+    }
 
-        // TODO(v4-channels P7-2): the indexer loop re-scopes the ctx to each channel of a variant; it will iterate the Stores and their Markets.
-        const originalChannel = ctx.channel;
-        const originalScope = { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
-        // The scope of each Channel, looked up once rather than per variant, language and currency
-        const channelScopes = new Map<string, RequestContextScope>();
-        await this.preloadPrices(ctx, variants, channelsOf, channelScopes);
-        for (const variant of variants) {
-            ctx.setChannel(originalChannel, originalScope);
-            const variantChannels = channelsOf.get(String(variant.id)) ?? [];
-            if (!variantChannels.length) {
-                continue;
-            }
-            let product = productMap.get(variant.productId);
-            if (!product) {
-                // The Product is loaded in the Stores which the rows are written for, not in the
-                // Store of the context: a job's ids can name variants which that Store doesn't have.
-                product = await this.getProductInChannelQueryBuilder(
-                    ctx,
-                    variant.productId,
-                    ...variantChannels,
-                );
+    /**
+     * The Products and variants which each Store lists, keyed by Store id. A Product is listed when
+     * it is offered there (see `StoreCatalogCondition`): by the shop, or by a Seller's `APPROVED`
+     * Listing of one of its variants, so that the Sellers' offers are on sale where the shop does
+     * not sell the Product. The shop's own offer still needs its variant's Listing.
+     */
+    private async getListedInStores(
+        ctx: MutableRequestContext,
+        productIds: ID[],
+        variantIds: ID[],
+        storeIds: string[],
+    ): Promise<ListedInStores> {
+        const listed = await Promise.all(
+            storeIds.map(storeId =>
+                Promise.all([
+                    this.channelAssignmentService.getIdsListedInStore(
+                        ctx,
+                        Product,
+                        productIds,
+                        storeId,
+                        'offered',
+                    ),
+                    this.channelAssignmentService.getIdsListedInStore(
+                        ctx,
+                        ProductVariant,
+                        variantIds,
+                        storeId,
+                    ),
+                ]),
+            ),
+        );
+        return {
+            listedProducts: new Map(storeIds.map((id, i) => [id, listed[i][0]])),
+            listedVariants: new Map(storeIds.map((id, i) => [id, listed[i][1]])),
+        };
+    }
+
+    /**
+     * Writes the rows of the variants: with `text`, their text once per language and their
+     * FacetValues and Collections; with `prices`, a price row for each Market of each Store of which
+     * they are a member, narrowed to the given Stores and Markets.
+     */
+    private async saveVariants(ctx: MutableRequestContext, variants: ProductVariant[], write: IndexWrite) {
+        if (!variants.length) {
+            return;
+        }
+        const productIds = unique(variants.map(v => v.productId));
+        const products = new Map(
+            (await this.loadProducts(ctx, productIds)).map(product => [String(product.id), product]),
+        );
+        const rows: IndexRows = { items: [], facets: [], collections: [], prices: [] };
+        if (write.text) {
+            for (const variant of variants) {
+                const product = products.get(String(variant.productId));
                 if (!product) {
                     throw new Error('Product not found for variant!');
                 }
-                productMap.set(variant.productId, product);
+                this.addTextRows(rows, product, variant);
             }
-            const channelIds = variantChannels.map(x => x.id);
-            for (const channel of variantChannels) {
-                // Each Channel's rows are written in its own languages, whichever Store the context has
-                // TODO(v4-channels P7-1): the indexed languages come from each Channel; they will come from the Markets of its Store.
-                for (const languageCode of unique(channel.availableLanguageCodes)) {
-                    const productTranslation = this.getTranslation(product, languageCode);
-                    const variantTranslation = this.getTranslation(variant, languageCode);
-                    for (const market of await this.marketsToIndex(ctx, channel, channelScopes)) {
-                        const currencyCode = market.currencyCode;
-                        await this.setChannel(ctx, channel, channelScopes, market);
-                        // Collection slugs are unique per channel, so only record the
-                        // collections that belong to the channel of this index row.
-                        const channelCollections = variant.collections.filter(c =>
-                            listedCollections.get(String(channel.id))?.has(String(c.id)),
-                        );
-                        const collectionTranslations = channelCollections.map(c =>
-                            this.getTranslation(c, languageCode),
-                        );
+        }
+        if (write.prices) {
+            const storeIdsOf = await this.getIndexedStoreIds(
+                ctx,
+                variants.map(v => v.id),
+            );
+            const only = write.prices.storeIds?.map(String);
+            const storeIds = unique([...storeIdsOf.values()].flat()).filter(id => !only || only.includes(id));
+            const listed = await this.getListedInStores(
+                ctx,
+                productIds,
+                variants.map(v => v.id),
+                storeIds,
+            );
+            await this.forEachMarket(
+                ctx,
+                storeIds,
+                async (storeId, market) => {
+                    const members = variants.filter(v => storeIdsOf.get(String(v.id))?.includes(storeId));
+                    rows.prices.push(
+                        ...(await this.getPriceRows(ctx, storeId, market, members, products, listed)),
+                    );
+                },
+                write.prices.marketIds,
+            );
+        }
 
-                        // TODO(v4-channels P7-2): also index the default offer's price (the buy box); the index has the shop's own price.
-                        await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
-                        // The row is read by this Store's shop, which does not see an Asset owned
-                        // by another Store
-                        const productAsset = this.visibleInStore(product.featuredAsset, ctx.store?.id);
-                        const variantAsset = this.visibleInStore(variant.featuredAsset, ctx.store?.id);
-                        const item = new SearchIndexItem({
-                            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys them by Store. Likely ctx.storeId.
-                            channelId: ctx.channelId,
-                            languageCode,
-                            currencyCode,
-                            productVariantId: variant.id,
-                            // A row with no price in its currency is disabled (see enabled), so 0 is never shown
-                            price: variant.price ?? 0,
-                            priceWithTax: variant.priceWithTax ?? 0,
-                            sku: variant.sku,
-                            enabled:
-                                product.enabled &&
-                                !!listedProducts.get(String(channel.id))?.has(String(product.id)) &&
-                                isEnabledInChannel(
-                                    variant.enabled,
-                                    !!listedVariants.get(String(channel.id))?.has(String(variant.id)),
-                                ) &&
-                                // A price in another currency of the Channel does not price this row
-                                variant.listPrice != null,
-                            slug: productTranslation?.slug ?? '',
-                            productId: product.id,
-                            productName: this.constrainIndexedText(productTranslation?.name ?? ''),
-                            description: this.constrainIndexedText(productTranslation?.description ?? ''),
-                            productVariantName: this.constrainIndexedText(variantTranslation?.name ?? ''),
-                            productAssetId: productAsset ? productAsset.id : null,
-                            productPreviewFocalPoint: productAsset ? productAsset.focalPoint : null,
-                            productVariantPreviewFocalPoint: variantAsset ? variantAsset.focalPoint : null,
-                            productVariantAssetId: variantAsset ? variantAsset.id : null,
-                            productPreview: productAsset ? productAsset.preview : '',
-                            productVariantPreview: variantAsset ? variantAsset.preview : '',
-                            channelIds: channelIds.map(x => x.toString()),
-                            facetIds: this.getFacetIds(variant, product),
-                            facetValueIds: this.getFacetValueIds(variant, product),
-                            collectionIds: channelCollections.map(c => c.id.toString()),
-                            collectionSlugs:
-                                collectionTranslations.map(c => c?.slug).filter(notNullOrUndefined) ?? [],
-                        });
-                        if (this.options.indexStockStatus) {
-                            item.inStock =
-                                0 < (await this.productVariantService.getSaleableStockLevel(ctx, variant));
-                            const productInStock = await this.requestContextCache.get(
-                                ctx,
-                                // TODO(v4-channels P7-1): the index has one row per Channel, so it holds the stock of the context's Market and SalesChannel only.
-                                `productVariantsStock-${variant.productId}-${ctx.channelId}-${String(ctx.market?.id)}-${String(ctx.salesChannel?.id)}`,
-                                () =>
-                                    this.connection
-                                        .getRepository(ctx, ProductVariant)
-                                        .find({
-                                            loadEagerRelations: false,
-                                            where: {
-                                                productId: variant.productId,
-                                                deletedAt: IsNull(),
-                                            },
-                                        })
-                                        .then(_variants =>
-                                            Promise.all(
-                                                _variants.map(v =>
-                                                    this.productVariantService.getSaleableStockLevel(ctx, v),
-                                                ),
-                                            ),
-                                        )
-                                        .then(stockLevels => stockLevels.some(stockLevel => 0 < stockLevel)),
-                            );
-                            item.productInStock = productInStock;
+        await this.queue.push(() =>
+            this.writeRows(ctx, rows, write, {
+                productVariantIds: variants.map(v => v.id),
+                productIds,
+            }),
+        );
+    }
+
+    /**
+     * A Product without variants gets one row per language with a `productVariantId` of 0, and a
+     * disabled price row without price in each Market of its Stores, so that the Admin API finds it.
+     */
+    private async saveSyntheticVariant(ctx: MutableRequestContext, product: Product) {
+        const rows: IndexRows = { items: [], facets: [], collections: [], prices: [] };
+        this.addTextRows(rows, product, undefined);
+        const storeIds = (
+            await this.channelAssignmentService.getStoreIdsOfMembers(ctx, Product, [product.id])
+        ).get(String(product.id));
+        await this.forEachMarket(ctx, storeIds ?? [], async (storeId, market) => {
+            rows.prices.push(
+                new SearchPrice({
+                    marketId: market.id,
+                    productId: product.id,
+                    productVariantId: SYNTHETIC_VARIANT_ID,
+                    storeId,
+                    enabled: false,
+                    currencyCode: market.currencyCode,
+                    price: null,
+                    priceWithTax: null,
+                    minPrice: null,
+                    maxPrice: null,
+                    minPriceWithTax: null,
+                    maxPriceWithTax: null,
+                    sellerId: null,
+                    inStock: false,
+                }),
+            );
+        });
+        await this.queue.push(() =>
+            this.writeRows(
+                ctx,
+                rows,
+                { text: true, prices: {} },
+                { productIds: [product.id], synthetic: true },
+            ),
+        );
+    }
+
+    /**
+     * Calls `fn` for each Market of each Store, with the context switched to the Store, its
+     * SalesChannel and the Market. The context is switched back afterwards. A Market without an
+     * active tax zone is skipped with a warning, as its prices cannot be resolved.
+     */
+    private async forEachMarket(
+        ctx: MutableRequestContext,
+        storeIds: string[],
+        fn: (storeId: string, market: Market) => Promise<void>,
+        marketIds?: ID[],
+    ) {
+        const originalChannel = ctx.channel;
+        const originalScope = { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
+        try {
+            for (const storeId of storeIds) {
+                // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+                const channel = await this.loadChannel(ctx, storeId);
+                const scope = await this.scopeOfChannel(ctx, channel);
+                const markets = (await this.channelService.getStoreMarkets(ctx, storeId)).filter(
+                    market => !marketIds || marketIds.some(id => idsAreEqual(id, market.id)),
+                );
+                for (const market of markets) {
+                    ctx.setChannel(channel, { ...scope, market });
+                    try {
+                        await fn(storeId, market);
+                    } catch (e) {
+                        // One Market which cannot be priced does not stop the others
+                        if (!(e instanceof InternalServerError) || e.message !== 'error.no-active-tax-zone') {
+                            throw e;
                         }
-                        items.push(item);
+                        Logger.warn(
+                            `Market ${market.code} (${String(market.id)}) has no active tax zone, so its search index prices are not updated`,
+                            workerLoggerCtx,
+                        );
                     }
                 }
             }
-        }
-        ctx.setChannel(originalChannel, originalScope);
-
-        await this.queue.push(() => this.upsertSearchIndexItems(ctx, items));
-    }
-
-    /**
-     * If a Product has no variants, we create a synthetic variant for the purposes
-     * of making that product visible via the search query.
-     */
-    private async saveSyntheticVariant(ctx: RequestContext, product: Product) {
-        const productTranslation = this.getTranslation(product, ctx.languageCode);
-        const productAsset = this.visibleInStore(product.featuredAsset, ctx.store?.id);
-        const item = new SearchIndexItem({
-            // TODO(v4-channels P7-1): SearchIndexItem rows are keyed by channelId; the normalised index keys them by Store. Likely ctx.storeId.
-            channelId: ctx.channelId,
-            currencyCode: ctx.currencyCode,
-            languageCode: ctx.languageCode,
-            productVariantId: 0,
-            price: 0,
-            priceWithTax: 0,
-            sku: '',
-            enabled: false,
-            slug: productTranslation.slug,
-            productId: product.id,
-            productName: this.constrainIndexedText(productTranslation.name),
-            description: this.constrainIndexedText(productTranslation.description),
-            productVariantName: this.constrainIndexedText(productTranslation.name),
-            productAssetId: productAsset?.id ?? null,
-            productPreviewFocalPoint: productAsset?.focalPoint ?? null,
-            productVariantPreviewFocalPoint: null,
-            productVariantAssetId: null,
-            productPreview: productAsset?.preview ?? '',
-            productVariantPreview: '',
-            // TODO(v4-channels P7-1): channelIds lists the channels the item is available in; the normalised index replaces it with the item's Store assignments.
-            channelIds: [ctx.channelId.toString()],
-            facetIds: product.facetValues?.map(fv => fv.facet.id.toString()) ?? [],
-            facetValueIds: product.facetValues?.map(fv => fv.id.toString()) ?? [],
-            collectionIds: [],
-            collectionSlugs: [],
-        });
-        await this.queue.push(() => this.upsertSearchIndexItems(ctx, [item]));
-    }
-
-    /**
-     * Persists the given items with an atomic upsert on the composite primary key, so that
-     * concurrent index writes (e.g. a reindex racing an update job in another worker process,
-     * or synthetic variant-less product rows, which all share `productVariantId: 0`) converge
-     * on the latest state rather than throwing a duplicate-key error, as the non-atomic
-     * check-then-insert of `save()` does.
-     * See https://github.com/vendurehq/vendure/issues/4805
-     */
-    private async upsertSearchIndexItems(ctx: RequestContext, items: SearchIndexItem[]) {
-        // The primary key is derived from the entity metadata because it is dynamic:
-        // the `indexCurrencyCode` option adds `currencyCode` as a fourth primary column.
-        const primaryKeyProperties = this.connection.rawConnection
-            .getMetadata(SearchIndexItem)
-            .primaryColumns.map(column => column.propertyName);
-        const dedupedItems = dedupeSearchIndexItems(items, primaryKeyProperties);
-        const repository = this.connection.getRepository(ctx, SearchIndexItem);
-        // A SearchIndexItem row binds ~24 parameters, so 500 rows per statement stays
-        // safely within the bound-parameter limits of all supported drivers (the lowest
-        // being sqlite's 32766).
-        const chunkSize = 500;
-        for (let i = 0; i < dedupedItems.length; i += chunkSize) {
-            await repository.upsert(dedupedItems.slice(i, i + chunkSize), primaryKeyProperties);
+        } finally {
+            ctx.setChannel(originalChannel, originalScope);
         }
     }
 
-    /**
-     * Removes any synthetic variants for the given product
-     */
-    private async removeSyntheticVariants(ctx: RequestContext, variants: ProductVariant[]) {
-        const prodIds = unique(variants.map(v => v.productId));
-        for (const productId of prodIds) {
-            await this.queue.push(() =>
-                this.connection.getRepository(ctx, SearchIndexItem).delete({
-                    productId,
-                    sku: '',
-                    price: 0,
+    private async scopeOfChannel(ctx: MutableRequestContext, channel: Channel): Promise<RequestContextScope> {
+        // Each row belongs to the Channel's Store, also when the job runs in a global context
+        // without one
+        const channelCtx = await this.requestContextService.forChannel(ctx, channel, { withStore: true });
+        return { store: channelCtx.store, market: channelCtx.market, salesChannel: channelCtx.salesChannel };
+    }
+
+    private addTextRows(rows: IndexRows, product: Product, variant: ProductVariant | undefined) {
+        const productVariantId = variant?.id ?? SYNTHETIC_VARIANT_ID;
+        // Every language of a translation, and the default language, which is the fallback of a
+        // language without one
+        const languageCodes = unique([
+            ...product.translations.map(t => t.languageCode),
+            ...(variant?.translations.map(t => t.languageCode) ?? []),
+            this.configService.defaultLanguageCode,
+        ]);
+        const productAsset = product.featuredAsset as Asset | undefined;
+        const variantAsset = variant?.featuredAsset;
+        for (const languageCode of languageCodes) {
+            const productTranslation = this.getTranslation(product, languageCode);
+            const variantTranslation = variant ? this.getTranslation(variant, languageCode) : undefined;
+            rows.items.push(
+                new SearchItem({
+                    productId: product.id,
+                    productVariantId,
+                    languageCode,
+                    ownerStoreId: product.ownerStoreId ?? null,
+                    ownerSellerId: product.ownerSellerId ?? null,
+                    enabled: variant ? product.enabled && variant.enabled : false,
+                    sku: variant?.sku ?? '',
+                    slug: productTranslation?.slug ?? '',
+                    productName: this.constrainIndexedText(productTranslation?.name ?? ''),
+                    description: this.constrainIndexedText(productTranslation?.description ?? ''),
+                    productVariantName: this.constrainIndexedText(
+                        variant ? (variantTranslation?.name ?? '') : (productTranslation?.name ?? ''),
+                    ),
+                    productAssetId: productAsset?.id ?? null,
+                    productAssetOwnerStoreId: productAsset?.ownerStoreId ?? null,
+                    productAssetOwnerSellerId: productAsset?.ownerSellerId ?? null,
+                    productPreview: productAsset?.preview ?? '',
+                    productPreviewFocalPoint: productAsset?.focalPoint ?? null,
+                    productVariantAssetId: variantAsset?.id ?? null,
+                    productVariantAssetOwnerStoreId: variantAsset?.ownerStoreId ?? null,
+                    productVariantAssetOwnerSellerId: variantAsset?.ownerSellerId ?? null,
+                    productVariantPreview: variantAsset?.preview ?? '',
+                    productVariantPreviewFocalPoint: variantAsset?.focalPoint ?? null,
                 }),
             );
+        }
+        const facetValues: FacetValue[] = [...(variant?.facetValues ?? []), ...(product.facetValues ?? [])];
+        for (const facetValue of facetValues) {
+            rows.facets.push(
+                new SearchItemFacet({
+                    productId: product.id,
+                    productVariantId,
+                    facetValueId: facetValue.id,
+                    facetId: facetValue.facet?.id ?? facetValue.facetId,
+                }),
+            );
+        }
+        for (const collection of variant?.collections ?? []) {
+            rows.collections.push(
+                new SearchItemCollection({
+                    productId: product.id,
+                    productVariantId,
+                    collectionId: collection.id,
+                }),
+            );
+        }
+    }
+
+    /**
+     * The price rows of the variants in the Market of the context. The price is the buy box: the
+     * default offer, which the configured OfferSelectionStrategy selects with no buyer among the
+     * shop's offer, if the Store sells the variant itself, and the offers of the Sellers with an
+     * `APPROVED` Listing. Tax is that of the Market's default tax zone, as for any price without
+     * an Order.
+     */
+    private async getPriceRows(
+        ctx: MutableRequestContext,
+        storeId: string,
+        market: Market,
+        variants: ProductVariant[],
+        products: Map<string, Product>,
+        { listedProducts, listedVariants }: ListedInStores,
+    ): Promise<SearchPrice[]> {
+        if (!variants.length) {
+            return [];
+        }
+        await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
+        const excluded = await this.getExcludedInMarket(ctx, variants);
+        const { offerSelectionStrategy } = this.configService.catalogOptions;
+        return Promise.all(
+            variants.map(async variant => {
+                const product = products.get(String(variant.productId)) as Product;
+                const productListed = !!listedProducts.get(storeId)?.has(String(product.id));
+                const shopSells =
+                    product.enabled &&
+                    productListed &&
+                    isEnabledInChannel(variant.enabled, listedVariants.get(storeId)?.has(String(variant.id)));
+                const { shop, sellers } = await this.getOffers(ctx, variant);
+                const offers = shopSells ? [shop, ...sellers] : sellers;
+                // A variant which no offer sells, such as a disabled one, keeps the shop's price, as
+                // the Admin API shows it
+                const buyBox = sellers.length
+                    ? await offerSelectionStrategy.selectOffer(ctx, variant, offers)
+                    : shopSells
+                      ? shop
+                      : undefined;
+                const shown = buyBox ?? (offers.length ? undefined : shop);
+                const priced = offers.filter(offer => offer.price != null && offer.priceWithTax != null);
+                const isExcluded = excluded.has(String(variant.id));
+                const enabled = productListed && (shopSells || 0 < sellers.length) && !isExcluded;
+                return new SearchPrice({
+                    marketId: market.id,
+                    productId: variant.productId,
+                    productVariantId: variant.id,
+                    storeId,
+                    enabled,
+                    currencyCode: market.currencyCode,
+                    price: shown?.price ?? null,
+                    priceWithTax: shown?.priceWithTax ?? null,
+                    minPrice: minOf(priced.map(o => o.price as number)),
+                    maxPrice: maxOf(priced.map(o => o.price as number)),
+                    minPriceWithTax: minOf(priced.map(o => o.priceWithTax as number)),
+                    maxPriceWithTax: maxOf(priced.map(o => o.priceWithTax as number)),
+                    sellerId: shown?.sellerId ?? null,
+                    inStock: 0 < (shown ?? shop).saleableStock,
+                    // Without a buy box, no offer has a price which can be bought
+                    notPurchasableReason: enabled
+                        ? buyBox
+                            ? (buyBox.purchasable.reason ?? null)
+                            : 'PRICE_MISSING'
+                        : isExcluded
+                          ? 'MARKET_EXCLUDED'
+                          : 'NOT_LISTED',
+                });
+            }),
+        );
+    }
+
+    /**
+     * The offers of the variant in the Market of the context, without buyer: the shop's, whether or
+     * not the Store sells the variant itself, and those of the Sellers with an `APPROVED` Listing in
+     * the Store.
+     */
+    private async getOffers(
+        ctx: MutableRequestContext,
+        variant: ProductVariant,
+    ): Promise<{ shop: ProductVariantOffer; sellers: ProductVariantOffer[] }> {
+        const catalogOffers = await this.productPriceApplicator.getCatalogOffers(ctx, variant);
+        await this.productPriceApplicator.applyChannelPriceAndTax(variant, ctx);
+        const shop = this.toOffer(
+            variant,
+            null,
+            null,
+            await this.productVariantService.getSaleableStockLevel(ctx, variant),
+        );
+        const sellers: ProductVariantOffer[] = [];
+        for (const { sellerId, listingId } of catalogOffers?.sellers.values() ?? []) {
+            const offerVariant = await this.productPriceApplicator.copyWithOfferPrice(ctx, variant, sellerId);
+            const stock = await this.productVariantService.getSaleableStockLevel(ctx, offerVariant, {
+                sellerId,
+            });
+            sellers.push(this.toOffer(offerVariant, sellerId, listingId, stock));
+        }
+        return { shop, sellers };
+    }
+
+    private toOffer(
+        variant: ProductVariant,
+        sellerId: ID | null,
+        listingId: ID | null,
+        saleableStock: number,
+    ): ProductVariantOffer {
+        const price = variant.listPrice == null ? null : variant.price;
+        const priceWithTax = variant.listPrice == null ? null : variant.priceWithTax;
+        const reason = price == null ? 'PRICE_MISSING' : saleableStock <= 0 ? 'OUT_OF_STOCK' : undefined;
+        return {
+            sellerId,
+            listingId,
+            price,
+            priceWithTax,
+            saleableStock,
+            purchasable: reason ? { isPurchasable: false, reason } : { isPurchasable: true },
+        };
+    }
+
+    /** The ids of the variants which the Market of the context excludes, or whose Product it excludes */
+    private async getExcludedInMarket(
+        ctx: MutableRequestContext,
+        variants: ProductVariant[],
+    ): Promise<Set<string>> {
+        const repository = this.connection.getRepository(ctx, ProductVariant);
+        const gates = await findCatalogGates(repository.manager, ctx);
+        if (gates.marketId == null) {
+            return new Set();
+        }
+        const qb = repository
+            .createQueryBuilder('variant')
+            .select('variant.id', 'id')
+            .where('variant.id IN (:...excludedVariantIds)', { excludedVariantIds: variants.map(v => v.id) });
+        const condition = catalogGateFailsCondition(qb, gates, 'variant', 'MARKET_EXCLUDED');
+        if (!condition) {
+            return new Set();
+        }
+        const rows = await qb.andWhere(condition).getRawMany<{ id: ID }>();
+        return new Set(rows.map(row => String(row.id)));
+    }
+
+    /**
+     * Writes the rows, and deletes the rows of the same variants which this write did not stamp:
+     * with `text`, languages without a translation any more; with `prices`, Markets and Stores which
+     * no longer have the variant, within the Stores and Markets of the write. Upserts let concurrent
+     * writes, such as a reindex racing an update job in another worker, converge on the latest state
+     * rather than throw a duplicate-key error.
+     * See https://github.com/vendurehq/vendure/issues/4805
+     */
+    private async writeRows(
+        ctx: MutableRequestContext,
+        rows: IndexRows,
+        write: IndexWrite,
+        scope: { productVariantIds?: ID[]; productIds: ID[]; synthetic?: boolean },
+    ) {
+        const items = dedupeByKey(rows.items, ['productId', 'productVariantId', 'languageCode']);
+        const facets = dedupeByKey(rows.facets, ['productId', 'productVariantId', 'facetValueId']);
+        const collections = dedupeByKey(rows.collections, ['productId', 'productVariantId', 'collectionId']);
+        const prices = dedupeByKey(rows.prices, ['marketId', 'productId', 'productVariantId']);
+        // Stamped here, in the write queue, so that the writes are stamped in the order they run and
+        // a sweep deletes only the rows written before its run started
+        const indexedAt = new Date();
+        for (const row of [...items, ...prices]) {
+            row.indexedAt = indexedAt;
+        }
+        const keys = scope.synthetic
+            ? chunk(scope.productIds, ID_CHUNK_SIZE).map(ids => ({
+                  productId: In(ids),
+                  productVariantId: SYNTHETIC_VARIANT_ID,
+              }))
+            : chunk(scope.productVariantIds ?? [], ID_CHUNK_SIZE).map(ids => ({ productVariantId: In(ids) }));
+        const priceScope: FindOptionsWhere<SearchPrice> = write.prices?.marketIds
+            ? { marketId: In(write.prices.marketIds) }
+            : write.prices?.storeIds
+              ? { storeId: In(write.prices.storeIds) }
+              : {};
+
+        if (write.text) {
+            await this.upsert(ctx, SearchItem, items, ['productId', 'productVariantId', 'languageCode']);
+            await this.updateTextVectors(ctx, keys);
+        }
+        if (write.prices) {
+            await this.upsert(ctx, SearchPrice, prices, ['marketId', 'productId', 'productVariantId']);
+        }
+        for (const key of keys) {
+            if (write.text) {
+                await this.connection
+                    .getRepository(ctx, SearchItem)
+                    .delete({ ...key, indexedAt: LessThan(indexedAt) });
+                await this.connection.getRepository(ctx, SearchItemFacet).delete(key);
+                await this.connection.getRepository(ctx, SearchItemCollection).delete(key);
+            }
+            if (write.prices) {
+                await this.connection
+                    .getRepository(ctx, SearchPrice)
+                    .delete({ ...key, ...priceScope, indexedAt: LessThan(indexedAt) });
+            }
+        }
+        if (write.text && !scope.synthetic && scope.productIds.length) {
+            // A Product which gets its first variant loses the rows it had without variants
+            for (const ids of chunk(scope.productIds, ID_CHUNK_SIZE)) {
+                await this.deleteRows(ctx, { productId: In(ids), productVariantId: SYNTHETIC_VARIANT_ID });
+            }
+        }
+        if (write.text) {
+            await this.insertIgnore(ctx, SearchItemFacet, facets);
+            await this.insertIgnore(ctx, SearchItemCollection, collections);
+        }
+    }
+
+    private async upsert<T extends ObjectLiteral>(
+        ctx: MutableRequestContext,
+        entity: new () => T,
+        rows: T[],
+        conflictPaths: string[],
+    ) {
+        const repository = this.connection.getRepository(ctx, entity);
+        for (const part of chunk(rows, UPSERT_CHUNK_SIZE)) {
+            await repository.upsert(part, conflictPaths);
+        }
+    }
+
+    /**
+     * Inserts the rows of a child table, skipping a row which a concurrent write has inserted.
+     */
+    private async insertIgnore<T extends ObjectLiteral>(
+        ctx: MutableRequestContext,
+        entity: new () => T,
+        rows: T[],
+    ) {
+        for (const part of chunk(rows, UPSERT_CHUNK_SIZE)) {
+            await this.connection
+                .getRepository(ctx, entity)
+                .createQueryBuilder()
+                .insert()
+                .values(part)
+                .orIgnore()
+                .execute();
+        }
+    }
+
+    /**
+     * On Postgres, the text is searched through the `tsv` column, weighted as SKU, Product name,
+     * variant name and description.
+     */
+    private async updateTextVectors(ctx: MutableRequestContext, keys: Array<FindOptionsWhere<SearchItem>>) {
+        if (!this.isPostgres()) {
+            return;
+        }
+        const e = (name: string) => this.escape(name);
+        for (const key of keys) {
+            const qb = this.connection
+                .getRepository(ctx, SearchItem)
+                .createQueryBuilder()
+                .update()
+                .set({
+                    tsv: () =>
+                        `setweight(to_tsvector(${e('sku')}), 'A') || setweight(to_tsvector(${e('productName')}), 'B') || ` +
+                        `setweight(to_tsvector(${e('productVariantName')}), 'C') || setweight(to_tsvector(${e('description')}), 'D')`,
+                } as any)
+                .where(key);
+            await qb.execute();
+        }
+    }
+
+    /** Deletes the rows of all four tables which match the condition */
+    private async deleteRows(ctx: MutableRequestContext, where: FindOptionsWhere<SearchItem>) {
+        await this.connection.getRepository(ctx, SearchItem).delete(where);
+        await this.connection.getRepository(ctx, SearchPrice).delete(where);
+        await this.connection.getRepository(ctx, SearchItemFacet).delete(where);
+        await this.connection.getRepository(ctx, SearchItemCollection).delete(where);
+    }
+
+    /**
+     * Deletes the rows of a reindex's scope which it did not write: in a Store, its price rows;
+     * in a global context, all rows, and the FacetValue and Collection rows of text rows which are
+     * gone.
+     */
+    private async sweep(ctx: MutableRequestContext, runStart: Date, storeId?: ID) {
+        const stale = LessThan(runStart);
+        if (storeId != null) {
+            await this.connection.getRepository(ctx, SearchPrice).delete({ storeId, indexedAt: stale });
+            return;
+        }
+        await this.connection.getRepository(ctx, SearchItem).delete({ indexedAt: stale });
+        await this.connection.getRepository(ctx, SearchPrice).delete({ indexedAt: stale });
+        for (const entity of [SearchItemFacet, SearchItemCollection]) {
+            await this.connection
+                .getRepository(ctx, entity)
+                .createQueryBuilder('child')
+                .delete()
+                .where(
+                    new Brackets(qb =>
+                        qb.where(
+                            `NOT EXISTS (SELECT 1 FROM ${this.tableName(SearchItem)} si WHERE si.${this.escape(
+                                'productId',
+                            )} = ${this.tableName(entity)}.${this.escape('productId')} AND si.${this.escape(
+                                'productVariantId',
+                            )} = ${this.tableName(entity)}.${this.escape('productVariantId')})`,
+                        ),
+                    ),
+                )
+                .execute();
         }
     }
 
     private getTranslation<T extends Translatable>(
         translatable: T,
         languageCode: LanguageCode,
-    ): Translation<T> {
+    ): Translation<T> | undefined {
         return (translatable.translations.find(t => t.languageCode === languageCode) ||
             translatable.translations.find(t => t.languageCode === this.configService.defaultLanguageCode) ||
-            translatable.translations[0]) as unknown as Translation<T>;
+            translatable.translations[0]) as unknown as Translation<T> | undefined;
     }
 
-    private getFacetIds(variant: ProductVariant, product: Product): string[] {
-        const facetIds = (fv: FacetValue) => fv.facet.id.toString();
-        const variantFacetIds = variant.facetValues.map(facetIds);
-        const productFacetIds = product.facetValues.map(facetIds);
-        return unique([...variantFacetIds, ...productFacetIds]);
+    private tableName(entity: new () => any): string {
+        return this.escape(this.connection.rawConnection.getMetadata(entity).tableName);
     }
 
-    private getFacetValueIds(variant: ProductVariant, product: Product): string[] {
-        const facetValueIds = (fv: FacetValue) => fv.id.toString();
-        const variantFacetValueIds = variant.facetValues.map(facetValueIds);
-        const productFacetValueIds = product.facetValues.map(facetValueIds);
-        return unique([...variantFacetValueIds, ...productFacetValueIds]);
+    private escape(name: string): string {
+        return this.connection.rawConnection.driver.escape(name);
     }
 
-    /**
-     * Remove items from the search index
-     */
-    private async removeSearchIndexItems(
-        ctx: RequestContext,
-        variantIds: ID[],
-        channelIds: ID[],
-        ...languageCodes: LanguageCode[]
-    ) {
-        const keys: Array<Partial<SearchIndexItem>> = [];
-        for (const productVariantId of variantIds) {
-            for (const channelId of channelIds) {
-                if (languageCodes.length > 0) {
-                    for (const languageCode of languageCodes) {
-                        keys.push({
-                            productVariantId,
-                            channelId,
-                            languageCode,
-                        });
-                    }
-                } else {
-                    keys.push({
-                        productVariantId,
-                        channelId,
-                    });
-                }
-            }
-        }
-        await this.queue.push(() => this.connection.getRepository(ctx, SearchIndexItem).delete(keys as any));
+    private isPostgres(): boolean {
+        const { type } = this.connection.rawConnection.options;
+        return type === 'postgres' || type === 'aurora-postgres' || type === 'cockroachdb';
     }
 
     /**
@@ -888,11 +1062,22 @@ export class IndexerController {
      * https://github.com/vendurehq/vendure/issues/745
      */
     private constrainIndexedText(text: string): string {
-        const { type } = this.connection.rawConnection.options;
-        const isPostgresLike = type === 'postgres' || type === 'aurora-postgres' || type === 'cockroachdb';
-        if (isPostgresLike) {
-            return truncateToUtf8Bytes(text, POSTGRES_MAX_INDEXED_TEXT_BYTES);
-        }
-        return text;
+        return this.isPostgres() ? truncateToUtf8Bytes(text, POSTGRES_MAX_INDEXED_TEXT_BYTES) : text;
     }
+}
+
+function chunk<T>(values: T[], size: number): T[][] {
+    const chunks: T[][] = [];
+    for (let i = 0; i < values.length; i += size) {
+        chunks.push(values.slice(i, i + size));
+    }
+    return chunks;
+}
+
+function minOf(values: number[]): number | null {
+    return values.length ? Math.min(...values) : null;
+}
+
+function maxOf(values: number[]): number | null {
+    return values.length ? Math.max(...values) : null;
 }

@@ -34,6 +34,7 @@ enum HistoryEntryType {
     ORDER_CUSTOMER_UPDATED
     ORDER_CURRENCY_UPDATED
     ORDER_SALES_CHANNEL_UPDATED
+    ORDER_PLACED_ON_BEHALF
 }
 
 type HistoryEntryList implements PaginatedList {

@@ -2,7 +2,7 @@
 title: "AuthOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="517" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="521" packageName="@vendure/core" />
 
 The AuthOptions define how authentication and authorization is managed.
 
@@ -30,6 +30,7 @@ interface AuthOptions {
     entityAccessControlStrategy?: EntityAccessControlStrategy;
     customerStoreLinkStrategy?: CustomerStoreLinkStrategy;
     disableLastLoginUpdate?: boolean;
+    customerImpersonation?: CustomerImpersonationOptions;
 }
 ```
 
@@ -210,6 +211,12 @@ Customer is created in the Store. The default strategy always links.
 When set to `true`, the `User.lastLogin` field is not updated when a user logs in.
 Each login otherwise writes to the `user` table, which can become a bottleneck for
 storefronts that authenticate on a large proportion of requests.
+### customerImpersonation
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/customer-impersonation-options#customerimpersonationoptions'>CustomerImpersonationOptions</a>`}  since="4.0.0"  />
+
+Configures how administrators log in to the storefront as a Customer. See
+[CustomerImpersonationOptions](/reference/typescript-api/auth/customer-impersonation-options#customerimpersonationoptions).
 
 
 </div>

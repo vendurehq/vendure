@@ -1,0 +1,87 @@
+---
+title: "StoreListingService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/store-listing.service.ts" sourceLine="86" packageName="@vendure/core" since="4.0.0" />
+
+Reads and sets where Products, ProductVariants, Collections and StockLocations are listed, by
+Store id. It lists the Stores the active administrator reads the catalog of, and works over the
+same writes as the Channel assignment mutations, such as
+`ProductService.assignProductsToChannel()`, so the permission checks, events and side effects
+are the same.
+
+The reads take one query per kind of row for a page of Stores, whatever the number of Stores.
+
+```ts title="Signature"
+class StoreListingService {
+    constructor(connection: TransactionalConnection, configService: ConfigService, roleService: RoleService, channelAssignmentService: ChannelAssignmentService, productService: ProductService, productVariantService: ProductVariantService, collectionService: CollectionService, stockLocationService: StockLocationService)
+    findStoresInScope(ctx: RequestContext, options: StoreListingListOptions = {}) => Promise<PaginatedList<Store>>;
+    getProductStoreListings(ctx: RequestContext, productId: ID, options?: StoreListingListOptions) => Promise<PaginatedList<ProductStoreListing>>;
+    getProductVariantStoreListings(ctx: RequestContext, productVariantId: ID, options?: StoreListingListOptions) => Promise<PaginatedList<ProductVariantStoreListing>>;
+    setProductsStoreListing(ctx: RequestContext, input: SetProductsStoreListingInput) => Promise<ProductStoreListing[]>;
+    setProductVariantsStoreListing(ctx: RequestContext, input: SetProductVariantsStoreListingInput) => Promise<ProductVariantStoreListing[]>;
+    setCollectionsStoreListing(ctx: RequestContext, input: SetCollectionsStoreListingInput) => Promise<Array<Translated<Collection>>>;
+    assignStockLocationsToStores(ctx: RequestContext, input: StockLocationsToStoresInput) => Promise<StockLocation[]>;
+    removeStockLocationsFromStores(ctx: RequestContext, input: StockLocationsToStoresInput) => Promise<StockLocation[]>;
+}
+```
+
+<div className="members-wrapper">
+
+### findStoresInScope
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: StoreListingListOptions = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/store#store'>Store</a>>>`}   />
+
+A page of the Stores which the active administrator reads the catalog of, sorted by code: every
+Store in a global context for a global role assignment, the Stores of their Store role
+assignments otherwise. A Store context, and a Seller context in a Store, read only that Store.
+A Seller context without a Store reads the Stores in which its Seller has a Listing, in any
+status.
+### getProductStoreListings
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: StoreListingListOptions) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/services/product-store-listing#productstorelisting'>ProductStoreListing</a>>>`}   />
+
+The listing of the Product in each Store of a page of `StoreListingService.findStoresInScope`.
+### getProductVariantStoreListings
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: StoreListingListOptions) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/services/product-variant-store-listing#productvariantstorelisting'>ProductVariantStoreListing</a>>>`}   />
+
+The shop's listing of the ProductVariant in each Store of a page of
+`StoreListingService.findStoresInScope`, with the Sellers' Listings there.
+### setProductsStoreListing
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SetProductsStoreListingInput) => Promise<<a href='/reference/typescript-api/services/product-store-listing#productstorelisting'>ProductStoreListing</a>[]>`}   />
+
+Lists, pauses or unlists the Products in each of the Stores. A Product which is not in a Store
+is assigned to it, with its variants, by `ProductService.assignProductsToChannel()`. One which
+is in it is put on or off sale by its row there, which the Store gets if it lists it without
+one. Unlisting removes it with `ProductService.removeProductsFromChannel()`. Returns the
+listings of the Products in the Stores afterwards.
+### setProductVariantsStoreListing
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SetProductVariantsStoreListingInput) => Promise<<a href='/reference/typescript-api/services/product-variant-store-listing#productvariantstorelisting'>ProductVariantStoreListing</a>[]>`}   />
+
+Lists, pauses or unlists the shop's Listing of the ProductVariants in each of the Stores, as
+`StoreListingService.setProductsStoreListing` does for Products. Returns the listings of
+the variants in the Stores afterwards.
+### setCollectionsStoreListing
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SetCollectionsStoreListingInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>>`}   />
+
+Lists the Collections in each of the Stores, with `CollectionService.assignCollectionsToChannel()`,
+or unlists them with `CollectionService.removeCollectionsFromChannel()`.
+### assignStockLocationsToStores
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: StockLocationsToStoresInput) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}   />
+
+Assigns the StockLocations to each of the Stores, with
+`StockLocationService.assignStockLocationsToChannel()`.
+### removeStockLocationsFromStores
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: StockLocationsToStoresInput) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}   />
+
+Removes the StockLocations from each of the Stores, with
+`StockLocationService.removeStockLocationsFromChannel()`.
+
+
+</div>

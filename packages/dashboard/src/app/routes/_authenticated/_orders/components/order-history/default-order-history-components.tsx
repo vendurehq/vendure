@@ -4,6 +4,8 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { Trans } from '@lingui/react/macro';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
+import { OrderHistoryOrderDetail } from './order-history-types.js';
+
 export function OrderStateTransitionComponent(props: Readonly<HistoryEntryProps>) {
     const { entry } = props;
     if (entry.data.from === 'Created') return null;
@@ -110,8 +112,10 @@ export function OrderCustomerUpdatedComponent(props: Readonly<HistoryEntryProps>
     );
 }
 
-export function OrderCancellationComponent(props: Readonly<HistoryEntryProps>) {
-    const { entry } = props;
+export function OrderCancellationComponent(
+    props: Readonly<HistoryEntryProps & { orderLines?: NonNullable<OrderHistoryOrderDetail>['lines'] }>,
+) {
+    const { entry, orderLines } = props;
     const { getTranslatedRefundReason } = useDynamicTranslations();
 
     const lines = entry.data.lines as Array<{ orderLineId: string; quantity: number }> | undefined;
@@ -138,6 +142,15 @@ export function OrderCancellationComponent(props: Readonly<HistoryEntryProps>) {
                         <Trans>{totalQuantity} item(s) refunded</Trans>
                     </p>
                 )}
+                {orderLines && lines && lines.length > 0 && (
+                    <ul data-testid="order-cancellation-lines">
+                        {lines.map(({ orderLineId, quantity }) => (
+                            <li key={orderLineId}>
+                                {getCancelledLineName(orderLines, orderLineId)} × {quantity}
+                            </li>
+                        ))}
+                    </ul>
+                )}
                 {shippingCancelled && (
                     <p>
                         <Trans>Shipping refunded</Trans>
@@ -156,4 +169,19 @@ export function OrderCancellationComponent(props: Readonly<HistoryEntryProps>) {
             </div>
         </HistoryEntry>
     );
+}
+
+/**
+ * The name of a line of a cancellation. A line of a kit is named with its kit, for example
+ * "Battery (Camera kit)".
+ */
+function getCancelledLineName(
+    orderLines: NonNullable<OrderHistoryOrderDetail>['lines'],
+    orderLineId: string,
+) {
+    const line = orderLines.find(l => l.id === orderLineId);
+    if (!line) {
+        return orderLineId;
+    }
+    return line.group ? `${line.productVariant.name} (${line.group.name})` : line.productVariant.name;
 }

@@ -5,7 +5,7 @@ import { getChannelsDocument } from '../../graphql/shared-definitions';
 import { registerSellerDocument } from '../../graphql/shop-definitions';
 
 import { assignPaymentMethodsDocument, getPaymentMethodsDocument } from './fixture-definitions';
-import { catalogAdmin, orderAdmin } from './permissions';
+import { catalogAndOrderReader, orderAdmin } from './permissions';
 import { DEFAULT, FixtureDefinition } from './types';
 
 /**
@@ -67,7 +67,7 @@ export const multivendor: FixtureDefinition = {
         { name: 'operator', permissions: orderAdmin, channels: [DEFAULT] },
         { name: 'alice-support', permissions: orderAdmin, channels: ['alices-wares'] },
     ],
-    apiKeys: [{ name: 'integration', permissions: catalogAdmin, channels: ['alices-wares'] }],
+    apiKeys: [{ name: 'integration', permissions: catalogAndOrderReader, channels: ['alices-wares'] }],
     customers: [{ emailAddress: 'ann@example.com', channel: DEFAULT }],
     collections: [{ name: 'featured', channels: [DEFAULT] }],
     promotions: [{ name: 'welcome', channels: [DEFAULT] }],

@@ -35,6 +35,10 @@ msgstr "Velg varer"
 msgid "View changes"
 msgstr "Vis endringer"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
+msgid "Failed to create the price list"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Tracking code"
 msgstr "Sporingskode"
@@ -72,6 +76,11 @@ msgstr "Nytt passord"
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "New role"
 msgstr "Ny rolle"
+
+#. placeholder {0}: row.pendingSellerListings
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "{0} pending"
+msgstr ""
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Apartment, suite, etc."
@@ -122,6 +131,14 @@ msgstr "Bruker ekstern autentiseringsstrategi: {strategy}"
 msgid "Select a reason..."
 msgstr "Velg en grunn..."
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Implicit"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+msgid "Search Sellers..."
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 5"
 msgstr "Overskrift 5"
@@ -131,6 +148,11 @@ msgstr "Overskrift 5"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Failed to add payment"
 msgstr "Kunne ikke legge til betaling"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "New store"
+msgstr ""
 
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
@@ -145,6 +167,10 @@ msgstr "Kunne ikke oppdatere globale innstillinger"
 msgid "Successfully fulfilled order"
 msgstr "Bestilling oppfylt"
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Failed to update listing status"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Inherit from variant"
 msgstr ""
@@ -154,11 +180,15 @@ msgstr ""
 msgid "Are you sure you want to delete {0} {entityName}?"
 msgstr "Er du sikker på at du vil slette {0} {entityName}?"
 
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Add store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Global utsolgt-terskel"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Manage Languages"
 msgstr "Administrer språk"
@@ -177,6 +207,10 @@ msgstr "Slettet"
 #~ msgid "Remove from current channel"
 #~ msgstr "Fjern fra gjeldende kanal"
 
+#: src/lib/hooks/use-owner-column.tsx
+msgid "Any Seller"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Deleted {selectionLength} assets"
 msgstr "Slettet {selectionLength} ressurser"
@@ -189,13 +223,14 @@ msgstr "Skattesats oppdatert"
 msgid "Enter custom reason..."
 msgstr "Skriv inn egendefinert grunn..."
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Type"
 msgstr "Type"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "The default currency is chosen from this list."
-msgstr ""
+#~ msgid "The default currency is chosen from this list."
+#~ msgstr ""
 
 #. placeholder {0}: asset.name
 #. placeholder {0}: entityName.toLowerCase()
@@ -219,6 +254,10 @@ msgstr "Legg til flere ({0} valgt)"
 #~ msgid "View values"
 #~ msgstr "Vis verdier"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Default price"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Delete row"
 msgstr "Slett rad"
@@ -228,10 +267,14 @@ msgstr "Slett rad"
 msgid "Conditions"
 msgstr "Betingelser"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgctxt "current channel"
 msgid "Current"
 msgstr "Gjeldende"
+
+#: src/app/routes/_authenticated/_stores/stores.tsx
+msgid "New Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "No fulfillments"
@@ -244,14 +287,15 @@ msgstr "Ingen oppfyllelser"
 msgid "{0, plural, one {Failed to delete {1} stock location: {messages}} other {Failed to delete {2} stock locations: {messages}}}"
 msgstr "{0, plural, one {Kunne ikke slette {1} lagerplassering: {messages}} other {Kunne ikke slette {2} lagerplasseringer: {messages}}}"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 msgid "Shared"
 msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
-msgstr "Når dette er aktivert, vil prisene som er angitt i produktkatalogen inkludere mva for standard skattesone."
+#~ msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
+#~ msgstr "Når dette er aktivert, vil prisene som er angitt i produktkatalogen inkludere mva for standard skattesone."
 
 #: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create variants for your product"
@@ -271,7 +315,7 @@ msgstr "Utkastbestilling fullført"
 msgid "Auto refresh: {0}"
 msgstr "Auto-oppdatering: {0}"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Out of stock threshold"
 msgstr ""
 
@@ -303,9 +347,11 @@ msgstr "Filstørrelse"
 #~ msgid "Healthchecks"
 #~ msgstr "Helsesjekker"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
 msgstr "Selgere"
 
@@ -314,6 +360,14 @@ msgstr "Selgere"
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-option-list.tsx
 msgid "Options"
 msgstr "Alternativer"
+
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
+msgid "Listing created"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "When enabled, this variant is available in every Store where it is listed"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Loading top products…"
@@ -327,10 +381,13 @@ msgstr "Gå til dashbordet"
 msgid "{fulfilled, plural, one {Successfully cancelled {fulfilled} job} other {Successfully cancelled {fulfilled} jobs}}"
 msgstr "{fulfilled, plural, one {{fulfilled} jobb ble avbrutt} other {{fulfilled} jobber ble avbrutt}}"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Seller"
 msgstr "Selger"
 
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "SKU:"
 msgstr "Varenr.:"
@@ -340,8 +397,8 @@ msgid "Add payment"
 msgstr "Legg til betaling"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "When enabled, this variant is available in the shop of every channel where it is not hidden"
-msgstr ""
+#~ msgid "When enabled, this variant is available in the shop of every channel where it is not hidden"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Expand"
@@ -361,6 +418,10 @@ msgstr "Test denne fraktmetoden ved å simulere en bestilling for å se om den e
 msgid "Stock Locations"
 msgstr "Lagerlokasjoner"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+msgid "Select Sellers"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Fulfillment handler"
@@ -375,6 +436,10 @@ msgstr "Oppfyllelsesbehandler"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 msgid "Orders"
 msgstr "Bestillinger"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Priority"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #~ msgid "Select roles"
@@ -405,6 +470,12 @@ msgstr ""
 #~ msgid "All resources are up and running"
 #~ msgstr "Alle ressurser er oppe og kjører"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Product variant"
+msgstr ""
+
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -420,6 +491,8 @@ msgstr ""
 msgid "Failed to create administrator"
 msgstr "Kunne ikke opprette administrator"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -469,6 +542,10 @@ msgstr "Kundegruppe oppdatert"
 msgid "Custom fields changed"
 msgstr "Egendefinerte felt endret"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Other currencies"
+msgstr ""
+
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully created stock location"
 msgstr "Lagerlokasjon opprettet"
@@ -477,10 +554,16 @@ msgstr "Lagerlokasjon opprettet"
 msgid "Hide for now"
 msgstr ""
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Shoppers can buy the variant in this Store."
+msgstr ""
+
 #: src/app/routes/_authenticated/index.tsx
 msgid "No widgets to add"
 msgstr "Ingen widgeter å legge til"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
@@ -507,6 +590,10 @@ msgstr "Ukjent feil"
 msgid "Uploading image..."
 msgstr "Laster opp bilde..."
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "List"
+msgstr ""
+
 #. placeholder {0}: fulfillment.lines.reduce((acc, line) => acc + line.quantity, 0)
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "View fulfilled items ({0})"
@@ -532,6 +619,11 @@ msgstr "Kunde opprettet"
 msgid "More"
 msgstr "Mer"
 
+#: src/lib/hooks/use-owner-column.tsx
+#: src/lib/hooks/use-owner-column.tsx
+msgid "Global"
+msgstr ""
+
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
 msgid "Last 7 days"
@@ -539,8 +631,8 @@ msgstr "Siste 7 dager"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Failed to create channel"
-msgstr "Kunne ikke opprette kanal"
+#~ msgid "Failed to create channel"
+#~ msgstr "Kunne ikke opprette kanal"
 
 #: src/lib/components/layout/dev-mode-indicator.tsx
 #: src/lib/components/layout/nav-user.tsx
@@ -551,9 +643,18 @@ msgstr "Utviklermodus"
 msgid "New Role"
 msgstr "Ny rolle"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Percentage off"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
 msgid "Failed to delete assets: {message}"
 msgstr "Kunne ikke slette ressurser: {message}"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "List variants in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Return to stock"
@@ -563,6 +664,7 @@ msgstr "Returner til lager"
 msgid "Visibility"
 msgstr "Synlighet"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product variants"
@@ -578,6 +680,10 @@ msgstr "Ny kundegruppe"
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Create \"{0}\""
 msgstr "Opprett \"{0}\""
+
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "removed"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -596,13 +702,15 @@ msgstr "Velg foretrukket visningsspråk og lokale innstillinger"
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-msgid "Successfully removed {successCount} option groups from channel"
-msgstr "{successCount} opsjonsgrupper ble fjernet fra kanalen"
+#~ msgid "Successfully removed {successCount} option groups from channel"
+#~ msgstr "{successCount} opsjonsgrupper ble fjernet fra kanalen"
 
-#. placeholder {0}: entry.scope.storeId
-#. placeholder {0}: owner.storeId
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Successfully updated sales channel"
+msgstr ""
+
+#. placeholder {0}: scope.storeId
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Store {0}"
 msgstr ""
 
@@ -625,6 +733,12 @@ msgstr "Skattesats"
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{fulfilled, plural, one {{0}} other {{1}}}"
 #~ msgstr ""
+
+#. placeholder {0}: roleLabel(groupToRemove)
+#. placeholder {1}: groupToRemove.assignments.length
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove {0} from {1} scopes?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft isn't ready to be completed"
@@ -680,10 +794,18 @@ msgstr "Vi kunne ikke laste lagernivåene"
 msgid "City"
 msgstr "By"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/lib/components/shared/owner-label.tsx
+#: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "All Stores"
+msgstr ""
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Default market"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
@@ -701,9 +823,12 @@ msgstr "Administratorer"
 msgid "Go to next page"
 msgstr "Gå til neste side"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+msgid "Target id"
 msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
@@ -722,13 +847,10 @@ msgstr "Kodeblokk"
 msgid "Search options..."
 msgstr "Søk i alternativer..."
 
-#. placeholder {0}: succeeded.length
-#. placeholder {1}: succeeded.length
-#. placeholder {2}: succeeded.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
@@ -736,7 +858,11 @@ msgid "Order Count"
 msgstr "Antall bestillinger"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "You must first select an available currency to set a default currency"
+#~ msgid "You must first select an available currency to set a default currency"
+#~ msgstr ""
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove from Stores…"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -748,13 +874,31 @@ msgstr "Oppfylte varer"
 msgid "Successfully updated order"
 msgstr "Bestilling oppdatert"
 
+#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
+msgid "Effective permissions at"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Inherit filters"
 msgstr "Arv filtre"
 
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "You don't have permission to view market settings"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Best sellers from the most recent {ORDER_SAMPLE_SIZE} orders in {currencyCode} for the selected period"
 msgstr "Bestselgere fra de siste {ORDER_SAMPLE_SIZE} bestillingene i {currencyCode} for den valgte perioden"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Price on request"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+msgid "New price list"
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Manage global saved views that are visible to all users"
@@ -766,7 +910,7 @@ msgid "Search payment methods..."
 msgstr "Søk betalingsmetoder..."
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 msgid "No matches"
 msgstr ""
 
@@ -795,17 +939,30 @@ msgid "Profile picture"
 msgstr ""
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
-msgid "Successfully removed {selectionLength} {entityType} from channel"
-msgstr "Fjernet {selectionLength} {entityType} fra kanal"
+#~ msgid "Successfully removed {selectionLength} {entityType} from channel"
+#~ msgstr "Fjernet {selectionLength} {entityType} fra kanal"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Everyone. A base or shared list is for every buyer."
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Add option value"
 msgstr "Legg til opsjonsverdi"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The price strategy gives no price for the buyer."
+msgstr ""
+
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Global Settings"
 msgstr "Globale innstillinger"
+
+#. placeholder {0}: page + 1
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Page {0} of {totalPages} ({totalItems, plural, one {# store} other {# stores}})"
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is after"
@@ -825,6 +982,10 @@ msgstr "Rediger fasettverdier"
 msgid "Adding..."
 msgstr "Legger til..."
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to resume {count, plural, one {# selected variant} other {# selected variants}} in."
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Move Collections"
@@ -838,6 +999,10 @@ msgstr "Flytt samlinger"
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Roles"
 msgstr "Roller"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Assortment list"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "This cancels every item in the order and releases the allocated stock. No payment is refunded or cancelled."
@@ -867,6 +1032,10 @@ msgstr "Oppfyllelse endret"
 msgid "Are you sure you want to delete {selectionLength} assets?"
 msgstr "Er du sikker på at du vil slette {selectionLength} ressurser?"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
+msgstr ""
+
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in"
 msgstr "Logg inn"
@@ -876,8 +1045,8 @@ msgid "List view"
 msgstr "Listevisning"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "When enabled, this variant is available in the shop"
-msgstr ""
+#~ msgid "When enabled, this variant is available in the shop"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
 msgid "Test Order"
@@ -899,17 +1068,25 @@ msgstr ""
 msgid "Allocated refund amounts must equal refund total"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "None means all of the Store's stock locations."
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Run Test"
 msgstr "Kjør test"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Whether the Store sells every global product and collection, or only those listed in it."
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Tax rate: {taxRate}%"
 #~ msgstr "Skattesats: {taxRate}%"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "{totalCount} channels"
-msgstr ""
+#~ msgid "{totalCount} channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Please add products and complete the shipping address to run the test."
@@ -917,6 +1094,10 @@ msgstr "Vennligst legg til produkter og fullfør leveringsadressen for å kjøre
 
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copy for agent"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+msgid "Pick a customer"
 msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
@@ -931,13 +1112,25 @@ msgstr "useWidgetConfig må brukes innenfor en widget på Innsikt-siden"
 msgid "Select address"
 msgstr "Velg adresse"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Together with the Market's. None means all of the Store's stock locations."
+msgstr ""
+
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Payment eligibility checker"
 msgstr "Betalingsberettigelsessjekker"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default tax zone"
 msgstr "Standard skattesone"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Sales channels"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Clear formatting"
@@ -946,6 +1139,15 @@ msgstr "Fjern formatering"
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Order draft is ready to be completed"
 msgstr "Ordreutkastet er klart til å fullføres"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_markets/markets.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Markets"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/shared/multi-select.tsx
@@ -956,6 +1158,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata"
 msgstr "Metadata"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Retry"
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -973,12 +1179,12 @@ msgid "New facet value"
 msgstr "Ny fasettverdi"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Choose the shared marker color used for this channel."
-msgstr ""
+#~ msgid "Choose the shared marker color used for this channel."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Successfully updated channel"
-msgstr "Kanal oppdatert"
+#~ msgid "Successfully updated channel"
+#~ msgstr "Kanal oppdatert"
 
 #. placeholder {0}: lines.length
 #. placeholder {0}: summary.count
@@ -995,9 +1201,13 @@ msgstr "Vis mindre"
 msgid "Short date"
 msgstr "Kort dato"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to pause {count, plural, one {# selected variant} other {# selected variants}} in."
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Available currencies"
-msgstr "Tilgjengelige valutaer"
+#~ msgid "Available currencies"
+#~ msgstr "Tilgjengelige valutaer"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
@@ -1038,10 +1248,15 @@ msgstr "Bekreft navigering"
 msgid "Complete draft"
 msgstr "Fullfør utkast"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Could not filter by purchasable status"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "{refundedAmount} was refunded in {refundCount} refund(s), but \"{failedTargetLabel}\" failed: {failureReason}. Check the order's payments before trying again."
 msgstr ""
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
@@ -1053,6 +1268,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -1117,10 +1333,34 @@ msgstr "Dimensjoner"
 msgid "Show password"
 msgstr "Vis passord"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove stock locations from Stores"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Defaults to the default pool."
+msgstr ""
+
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "No listings"
+msgstr ""
+
 #. placeholder {0}: formatCurrency(refund.totalRefundableAmount, order.currencyCode)
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "(max: {0})"
 msgstr "(maks: {0})"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Unlist variants from Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Unlisted # variant from selected Stores} other {Unlisted # variants from selected Stores}}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Open storefront"
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -1131,11 +1371,21 @@ msgstr "Firma"
 msgid "Add column after"
 msgstr "Legg til kolonne etter"
 
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approved"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Actions"
 msgstr "Handlinger"
 
@@ -1156,10 +1406,10 @@ msgid "Setting a password here verifies the account immediately. Left empty, the
 msgstr ""
 
 #: src/lib/hooks/use-channel-availability-option.tsx
-msgid "Same as in <0/>"
-msgstr ""
+#~ msgid "Same as in <0/>"
+#~ msgstr ""
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/content-language-menu.tsx
 msgid "Content:"
 msgstr "Innhold:"
 
@@ -1181,17 +1431,31 @@ msgstr "Kunne ikke fullføre bestillingsutkastet: {0}"
 msgid "Failed to create collection"
 msgstr "Kunne ikke opprette samling"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Listed # product in selected Stores} other {Listed # products in selected Stores}}"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-pagination.tsx
 msgid "Go to first page"
 msgstr "Gå til første side"
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign to Stores…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "Kunne ikke opprette produkt"
 
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Successfully created market"
+msgstr ""
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
 msgid "Customer"
 msgstr "Kunde"
 
@@ -1200,8 +1464,8 @@ msgid "Metadata returned by the payment handler."
 msgstr "Metadata returnert av betalingsbehandleren."
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Hide it in {channel} without affecting other channels."
-msgstr ""
+#~ msgid "Hide it in {channel} without affecting other channels."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -1216,6 +1480,10 @@ msgstr "Siden ble ikke funnet"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Error loading order history: {0}"
 msgstr "Feil ved lasting av bestillingshistorikk: {0}"
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Filter stores..."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Shipping address set for order"
@@ -1248,6 +1516,10 @@ msgstr "Lokalitet"
 msgid "Scheduled Tasks"
 msgstr "Planlagte oppgaver"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "{count, plural, one {Approved # pending seller listing} other {Approved # pending seller listings}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Enter transaction ID"
 msgstr "Skriv inn transaksjons-ID"
@@ -1274,8 +1546,8 @@ msgid "Successfully added payment to order"
 msgstr "Betaling lagt til bestilling"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Sets the stock level at which a variant is considered to be out of stock in this channel. Using a negative value enables backorder support. Product variants can override this."
-msgstr ""
+#~ msgid "Sets the stock level at which a variant is considered to be out of stock in this channel. Using a negative value enables backorder support. Product variants can override this."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address set for order"
@@ -1297,6 +1569,14 @@ msgstr "Kunne ikke oppdatere sone"
 #: src/lib/components/login/login-form.tsx
 msgid "Password"
 msgstr "Passord"
+
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This is a shared role. It can be assigned in every Store and for every Seller."
+msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+msgid "Failed to create customer pool"
+msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
@@ -1329,6 +1609,10 @@ msgstr "Tillatelser"
 msgid "Shipping address changed"
 msgstr "Leveringsadresse endret"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The Market of requests which name none. One of the allowed markets."
+msgstr ""
+
 #: src/lib/components/data-table/data-table-column-header.tsx
 msgid "Sort by {display}"
 msgstr "Sorter etter {display}"
@@ -1354,9 +1638,17 @@ msgstr "Denne måneden"
 msgid "Undo"
 msgstr "Angre"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide collections in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 msgid "Failed to create facet"
 msgstr "Kunne ikke opprette fasett"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to cancel order items"
@@ -1395,9 +1687,18 @@ msgstr "Tabellinnstillinger"
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "Utforsk Platform & Cloud"
 
+#. placeholder {0}: group.quantity
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "{maxKits} of {0} kits available to fulfill"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Every 5 seconds"
 msgstr "Hvert 5. sekund"
+
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully created collection"
@@ -1405,10 +1706,13 @@ msgstr "Samling opprettet"
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Price"
 msgstr "Pris"
@@ -1422,10 +1726,15 @@ msgstr "Utkastbestilling"
 msgid "Enter your email address and we will send you a link to reset your password"
 msgstr "Skriv inn e-postadressen din, så sender vi deg en lenke for å tilbakestille passordet ditt"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Appearance"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-targets-input.tsx
+msgid "Add target"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Scope"
@@ -1433,6 +1742,10 @@ msgstr "Omfang"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "Applies to <0/> only. Each channel has its own value."
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Offer a product variant in a Store. New listings start as pending until the Store approves them."
 msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
@@ -1456,9 +1769,28 @@ msgstr "Fjernet fra gruppe"
 msgid "Not placed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Price lists"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Width"
 msgstr "Bredde"
+
+#: src/lib/components/shared/base-data-owner-notice.tsx
+msgid "a global admin"
+msgstr ""
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select Variants"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
+msgid "Only roles you can grant are shown."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "No payment or refund required"
@@ -1495,6 +1827,18 @@ msgstr "Kunne ikke oppdatere kampanje"
 msgid "Images"
 msgstr "Bilder"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Choose the shared marker color used for this Store."
+msgstr ""
+
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Listed"
+msgstr ""
+
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+msgid "Saved the changes"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "API Keys"
@@ -1513,9 +1857,19 @@ msgstr "{0, plural, one {Er du sikker på at du vil fjerne # land fra denne sone
 msgid "Edit asset"
 msgstr "Rediger ressurs"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Prices include tax"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
 msgstr "Avbryt betaling"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Search and select products from the catalog"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
@@ -1527,15 +1881,18 @@ msgstr "Jobbkø"
 msgid "Assets"
 msgstr "Ressurser"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not in this sales channel"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Email address"
 msgstr "E-postadresse"
 
-#. placeholder {0}: items.length
 #: src/lib/components/shared/channel-selector.tsx
-msgid "Select all ({0})"
-msgstr ""
+#~ msgid "Select all ({0})"
+#~ msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1547,6 +1904,10 @@ msgstr "Kunne ikke fjerne kupongkoden fra bestillingen: {0}"
 msgid "Regenerate slug from source field"
 msgstr "Regenerer slug fra kildefelt"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "Failed to load listings"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from global settings"
 #~ msgstr "Arv fra globale innstillinger"
@@ -1555,6 +1916,7 @@ msgstr "Regenerer slug fra kildefelt"
 msgid "Search facets..."
 msgstr "Søk etter fasetter..."
 
+#: src/app/common/settings-store/store-picker.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
@@ -1572,6 +1934,10 @@ msgstr "Angi en leveringsadresse og velg en fraktmetode"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Off"
 msgstr "Av"
+
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+msgid "Failed to update customer pool"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from right"
@@ -1607,15 +1973,15 @@ msgstr "Gjenstående:"
 msgid "No duplicator found with code \"{duplicatorCode}\" for {entityName}s"
 msgstr "Ingen duplikator funnet med kode \"{duplicatorCode}\" for {entityName}"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Prices include tax for default tax zone"
 msgstr "Priser inkluderer mva for standard skattesone"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 #: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
 msgid "This field is required"
@@ -1624,6 +1990,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Total refund:"
 msgstr "Total refusjon:"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Open the Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
@@ -1639,8 +2010,8 @@ msgid "No items selected"
 msgstr "Ingen varer valgt"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "1 channel"
-msgstr ""
+#~ msgid "1 channel"
+#~ msgstr ""
 
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -1676,6 +2047,7 @@ msgid "Payment Methods"
 msgstr "Betalingsmetoder"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Stock"
 msgstr "Lager"
 
@@ -1708,6 +2080,11 @@ msgstr "Ingen kunder funnet"
 msgid "Payment state updated successfully"
 msgstr "Betalingstilstand oppdatert"
 
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to approve pending listings: {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Create new"
 msgstr "Opprett ny"
@@ -1730,8 +2107,8 @@ msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Can
 msgstr "{cancellableCount, plural, one {Avbryt {cancellableCount} jobb} other {Avbryt {cancellableCount} jobber}}"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
-msgid "{buttonText}"
-msgstr "{buttonText}"
+#~ msgid "{buttonText}"
+#~ msgstr "{buttonText}"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Item added to order"
@@ -1761,10 +2138,14 @@ msgstr "{productCount, plural, one {Denne opsjonsgruppen brukes av ett annet pro
 msgid "My Saved Views"
 msgstr "Mine lagrede visninger"
 
+#: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
+msgid "New Customer Pool"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "New channel"
-msgstr "Ny kanal"
+#~ msgid "New channel"
+#~ msgstr "Ny kanal"
 
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Failed to create seller"
@@ -1802,8 +2183,8 @@ msgid "Items"
 msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Channel Languages"
-msgstr "Kanalspråk"
+#~ msgid "Channel Languages"
+#~ msgstr "Kanalspråk"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
@@ -1822,22 +2203,31 @@ msgstr "Velg kunde"
 msgid "Order transitioned"
 msgstr "Bestilling endret"
 
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+msgid "When enabled, a product is available in every Store where it is listed"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "Dette produktet har eksisterende varianter, men ingen opsjonsgrupper definert. Du må legge til opsjonsgrupper før du oppretter nye varianter."
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select products"
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is before"
 msgstr "er før"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/components/tax-country-select.tsx
+#: src/app/common/tax-country-select.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Tax country"
 msgstr ""
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This is a shared role. It can be assigned on every channel."
-msgstr ""
+#~ msgid "This is a shared role. It can be assigned on every channel."
+#~ msgstr ""
 
 #. placeholder {0}: collision.name
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
@@ -1880,8 +2270,8 @@ msgid "We couldn't load these metrics"
 msgstr "Vi kunne ikke laste disse metrikkene"
 
 #: src/lib/components/shared/channel-selector.tsx
-msgid "Select a channel"
-msgstr "Velg en kanal"
+#~ msgid "Select a channel"
+#~ msgstr "Velg en kanal"
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Display language"
@@ -1904,14 +2294,18 @@ msgstr "Oppfyllelsesdetaljer"
 msgid "Discard remaining stock"
 msgstr "Forkast gjenværende beholdning"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Unlist"
+msgstr ""
+
 #: src/lib/components/data-input/datetime-input.tsx
 #~ msgid "Now"
 #~ msgstr "Nå"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Channels"
-msgstr "Kanaler"
+#~ msgid "Channels"
+#~ msgstr "Kanaler"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View converted to global successfully"
@@ -1968,6 +2362,7 @@ msgstr "Bruk som standard fakturaadresse"
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
@@ -1986,6 +2381,7 @@ msgstr "Deaktiver"
 msgid "Collections"
 msgstr "Samlinger"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Add variant"
 msgstr "Legg til variant"
@@ -2007,6 +2403,11 @@ msgstr "Laster metrikker…"
 msgid "Customer account verified"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist from Store…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Read"
 msgstr ""
@@ -2020,6 +2421,10 @@ msgstr ""
 msgid "Failed to rename view"
 msgstr "Kunne ikke gi nytt navn til visning"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Countries and stock"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Available"
 msgstr "Tilgjengelig"
@@ -2032,6 +2437,14 @@ msgstr "Normal"
 msgid "Filters"
 msgstr "Filtre"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Price with tax"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Select variant"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "selected collection"
 #~ msgstr "valgt samling"
@@ -2040,6 +2453,11 @@ msgstr "Filtre"
 #: src/lib/framework/defaults.ts
 msgid "Customer Groups"
 msgstr "Kundegrupper"
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Customer pools"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2059,6 +2477,10 @@ msgstr "Eksempel på formatering"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New option"
 msgstr "Ny opsjon"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Allowed markets"
+msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Usage limit"
@@ -2089,18 +2511,16 @@ msgstr "Opprettet"
 
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-option.tsx
-msgid "Hidden"
-msgstr ""
+#~ msgid "Hidden"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Loading addresses..."
 msgstr "Laster adresser..."
 
-#. placeholder {0}: roleLabel(group.role)
-#. placeholder {1}: entryLabel(channel)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove {0} on {1}"
-msgstr ""
+#~ msgid "Remove {0} on {1}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Select a target collection to move {0} to."
@@ -2136,6 +2556,11 @@ msgstr "Søk etter skattesatser..."
 msgid "New product option"
 msgstr "Ny produktopsjon"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Every Market"
+msgstr ""
+
 #. placeholder {0}: conflict.name
 #. placeholder {1}: conflict.sku
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2146,18 +2571,29 @@ msgstr ""
 msgid "Go to last page"
 msgstr "Gå til siste side"
 
+#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Only the listed items"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert {row} by {col} table"
 msgstr "Sett inn {row} x {col}-tabell"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+msgid "Search price lists..."
+msgstr ""
+
 #: src/app/common/duplicate-entity-dialog.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -2176,20 +2612,38 @@ msgstr "Sett inn {row} x {col}-tabell"
 #: src/lib/components/shared/asset/asset-focal-point-editor.tsx
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/confirmation-dialog.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 #: src/lib/components/shared/customer-selector.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Cancel"
 msgstr "Avbryt"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Resume variants in Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove from all scopes"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "The search index could not be queried. Retry or clear the purchasable filter."
+msgstr ""
 
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to update order custom fields: {0}"
 msgstr "Kunne ikke oppdatere egendefinerte felter for bestillingen: {0}"
+
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Previous"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
@@ -2200,16 +2654,18 @@ msgstr "Produktvariant opprettet"
 msgid "Refund from this method"
 msgstr "Refusjon fra denne metoden"
 
-#. placeholder {0}: roleLabel(roleToRemove.role)
-#. placeholder {1}: roleToRemove.channels.length
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove {0} from {1} channels?"
-msgstr ""
+#~ msgid "Remove {0} from {1} channels?"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Postal Code"
 msgstr "Postnummer"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Out of stock"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "Add product options first"
@@ -2219,6 +2675,12 @@ msgstr "Postnummer"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "New tax category"
 msgstr "Ny skattekategori"
+
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
+msgid "Listings"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Add option"
@@ -2259,10 +2721,11 @@ msgstr "Ingen endringer gjort"
 #~ msgstr ""
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Enabled, but hidden in {channelName}"
-msgstr ""
+#~ msgid "Enabled, but hidden in {channelName}"
+#~ msgstr ""
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default shipping zone"
 msgstr "Standard fraktsone"
 
@@ -2299,6 +2762,10 @@ msgstr "Skattekategorier"
 msgid "Private collections are not visible in the shop"
 msgstr "Private samlinger er ikke synlige i butikken"
 
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "All global items"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
 msgid "Pricing problems"
 msgstr ""
@@ -2308,8 +2775,12 @@ msgid "Create customer"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "When enabled, a product is available in the shop"
-msgstr "Når aktivert, er et produkt tilgjengelig i butikken"
+#~ msgid "When enabled, a product is available in the shop"
+#~ msgstr "Når aktivert, er et produkt tilgjengelig i butikken"
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Enter store ID"
+msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled task could not be executed"
@@ -2321,6 +2792,10 @@ msgstr "Planlagt oppgave kunne ikke utføres"
 msgid "Customer Groups"
 msgstr "Kundegrupper"
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Listing approved"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
@@ -2328,8 +2803,6 @@ msgstr "Kundegrupper"
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/layout/nav-user.tsx
-#: src/lib/components/shared/channel-availability.tsx
-#: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Disabled"
 msgstr "Deaktivert"
 
@@ -2337,6 +2810,10 @@ msgstr "Deaktivert"
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "New promotion"
 msgstr "Ny kampanje"
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide in Store"
+msgstr ""
 
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "Default Shipping Address"
@@ -2366,8 +2843,8 @@ msgid "Send reset link"
 msgstr "Send tilbakestillingslenke"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "You don't have permission to view channel settings"
-msgstr "Du har ikke tillatelse til å se kanalinnstillinger"
+#~ msgid "You don't have permission to view channel settings"
+#~ msgstr "Du har ikke tillatelse til å se kanalinnstillinger"
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -2378,7 +2855,8 @@ msgstr "Siste 30 dager"
 msgid "No facet values"
 msgstr "Ingen fasettverdier"
 
-#: src/app/routes/_authenticated/_channels/components/tax-country-select.tsx
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+#: src/app/common/tax-country-select.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "None"
 msgstr ""
@@ -2396,12 +2874,17 @@ msgid "Failed to update tax category"
 msgstr "Kunne ikke oppdatere skattekategori"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role is owned by the channel <0/> and can only be assigned there."
-msgstr ""
+#~ msgid "This role is owned by the channel <0/> and can only be assigned there."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund settled successfully"
 msgstr "Refusjon gjennomført"
+
+#: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "All except the listed items"
+msgstr ""
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -2412,27 +2895,31 @@ msgstr "{0, plural, =1 {Velg en målsamling å flytte denne samlingen til.} othe
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
@@ -2447,6 +2934,11 @@ msgstr "Overskrift 2"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order placed"
 msgstr "Bestilling lagt inn"
+
+#. placeholder {0}: purchasableFilter.cap
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Showing the first {0} matching variants"
+msgstr ""
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Successfully updated profile"
@@ -2471,8 +2963,13 @@ msgstr ""
 msgid "Filter role assignments"
 msgstr ""
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The country whose tax rate the entered prices include, normally your own. It should be in the default tax zone."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Edit"
 msgstr "Rediger"
@@ -2494,6 +2991,11 @@ msgstr "Notat lagt til"
 msgid "Select quantities to fulfill and configure the fulfillment handler"
 msgstr "Velg antall å oppfylle og konfigurer oppfyllelsesbehandleren"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+msgid "Sales channel"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address unset for order"
 msgstr "Fakturaadresse fjernet fra bestilling"
@@ -2508,6 +3010,7 @@ msgstr "Starter"
 msgid "Duplicate"
 msgstr "Dupliser"
 
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
@@ -2518,27 +3021,41 @@ msgstr "Ingen resultater"
 msgid "Column settings"
 msgstr "Kolonneinnstillinger"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Save price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "{count, plural, one {Failed to delete {count} stock location} other {Failed to delete {count} stock locations}}"
 msgstr "{count, plural, one {Kunne ikke slette {count} lagerplassering} other {Kunne ikke slette {count} lagerplasseringer}}"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist products from Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Code"
 msgstr "Kode"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "When tracked, stock levels are adjusted as products are sold in this channel. Product variants and individual stock levels can override this."
-msgstr ""
+#~ msgid "When tracked, stock levels are adjusted as products are sold in this channel. Product variants and individual stock levels can override this."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to remove option groups"
@@ -2548,6 +3065,10 @@ msgstr "Kunne ikke fjerne opsjonsgruppene"
 msgid "Order delivered"
 msgstr "Bestilling levert"
 
+#: src/app/routes/_authenticated/_markets/markets.tsx
+msgid "Search markets..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Transfer to {name}"
 msgstr "Overfør til {name}"
@@ -2556,21 +3077,34 @@ msgstr "Overfør til {name}"
 msgid "Remaining stock"
 msgstr "Gjenværende beholdning"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume products in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Remove from zone"
 msgstr "Fjern fra sone"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Select from globally available languages for this channel"
-msgstr "Velg fra globalt tilgjengelige språk for denne kanalen"
+#~ msgid "Select from globally available languages for this channel"
+#~ msgstr "Velg fra globalt tilgjengelige språk for denne kanalen"
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload timed out"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Are you sure you want to delete this address?"
 msgstr "Er du sikker på at du vil slette denne adressen?"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "When tracked, stock levels are adjusted as products are sold in this Store. Product variants and individual stock levels can override this."
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to assign option group"
@@ -2583,6 +3117,10 @@ msgstr "Kunne ikke oppdatere ressurs"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
 msgstr "Lagerlokasjon oppdatert"
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-duplicate-price-list.ts
+msgid "Created a copy of the price list"
+msgstr ""
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 msgid "Confirm Action"
@@ -2620,6 +3158,10 @@ msgstr "Kunne ikke utvide spørringsdokument"
 msgid "Failed to update note"
 msgstr "Kunne ikke oppdatere notat"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund shipping"
 msgstr "Refunder frakt"
@@ -2655,9 +3197,13 @@ msgstr "Ressurs oppdatert"
 msgid "Theme"
 msgstr "Tema"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "You must select at least one available currency"
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The active Market excludes the variant or its product."
 msgstr ""
+
+#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#~ msgid "You must select at least one available currency"
+#~ msgstr ""
 
 #. placeholder {0}: value.totalItems
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
@@ -2678,7 +3224,6 @@ msgstr "Velg et språk"
 msgid "Log out"
 msgstr "Logg ut"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr ""
@@ -2857,6 +3402,16 @@ msgstr "Oppfyllelsesbehandlerkode"
 #: src/i18n/common-strings.ts
 msgid "fieldName.fulfillmentLines"
 msgstr "Oppfyllelseslinjer"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.group"
+msgstr "Sett"
+
+#. js-lingui-explicit-id
+#: src/i18n/common-strings.ts
+msgid "fieldName.groupQuantity"
+msgstr "Enheter per sett"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -3126,6 +3681,10 @@ msgstr "Samlinger flyttet vellykket"
 msgid "Change selection"
 msgstr "Endre utvalg"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Failed to end impersonation sessions"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-status-badge.tsx
 msgid "Registered"
 msgstr "Registrert"
@@ -3155,12 +3714,21 @@ msgstr "Side {0} av {1}"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "Remove from all channels"
-msgstr ""
+#~ msgid "Remove from all channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Rate"
 msgstr "Sats"
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Failed to load Store listings."
+msgstr ""
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Select from globally available languages for this market"
+msgstr ""
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Replace"
@@ -3178,6 +3746,11 @@ msgstr "Bla gjennom fasetter"
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "{0} items"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+msgid "New customer pool"
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
@@ -3235,6 +3808,10 @@ msgstr "Søk etter opsjonsgrupper..."
 msgid "Modify order"
 msgstr "Endre bestilling"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Paused # variant in selected Stores} other {Paused # variants in selected Stores}}"
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Selected Items"
 msgstr "Valgte varer"
@@ -3246,6 +3823,10 @@ msgstr "Verdier"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Customer set for order"
 msgstr "Kunde satt for bestilling"
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Failed to delete the price"
+msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
@@ -3260,6 +3841,7 @@ msgstr "Fasetter"
 msgid "{count, plural, one {Are you sure you want to remove {count} customer from this group?} other {Are you sure you want to remove {count} customers from this group?}}"
 msgstr "{count, plural, one {Er du sikker på at du vil fjerne {count} kunde fra denne gruppen?} other {Er du sikker på at du vil fjerne {count} kunder fra denne gruppen?}}"
 
+#: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 msgid "Search countries..."
 msgstr "Søk etter land..."
@@ -3282,6 +3864,10 @@ msgstr "Gjenoppbygging av søkeindeks kunne ikke startes"
 msgid "Shipping Address"
 msgstr "Leveringsadresse"
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Listing resumed"
+msgstr ""
+
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "New zone"
@@ -3297,16 +3883,25 @@ msgstr "Ny API-nøkkel"
 msgid "Delete column"
 msgstr "Slett kolonne"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Edit price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Assign existing"
 msgstr "Tilordne eksisterende"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Assortment"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 msgid "Generate variants"
 msgstr "Generer varianter"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
 msgstr ""
@@ -3325,11 +3920,18 @@ msgstr "Dette er kundene i kundegruppen <0>{customerGroupName}</0>."
 msgid "Manage global views"
 msgstr "Administrer globale visninger"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/layout/channel-switcher.tsx
-#: src/lib/components/shared/channel-availability.tsx
+#: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
 #: src/lib/components/shared/channel-code-label.tsx
+#: src/lib/components/shared/owner-label.tsx
+#: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+#: src/lib/hooks/use-owner-column.tsx
+#: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
 msgid "Default channel"
 msgstr "Standardkanal"
 
@@ -3345,10 +3947,8 @@ msgstr "Kunne ikke opprette fasettverdi"
 msgid "="
 msgstr "="
 
-#. placeholder {0}: entry.scope.sellerId
-#. placeholder {0}: owner.sellerId
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/app/routes/_authenticated/_roles/components/role-owner-label.tsx
+#. placeholder {0}: scope.sellerId
+#: src/lib/hooks/use-scope-labels.ts
 msgid "Seller {0}"
 msgstr ""
 
@@ -3368,10 +3968,18 @@ msgstr "Kupongkode"
 msgid "Customer verified"
 msgstr "Kunde verifisert"
 
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+msgid "Add sales channel"
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
 msgid "Global Settings"
 msgstr "Globale innstillinger"
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Market Languages"
+msgstr ""
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Forgot your password?"
@@ -3393,9 +4001,13 @@ msgstr "Ny skattekategori"
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "Ingen lagerlokasjoner tilgjengelig på gjeldende kanal"
 
+#: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
+msgid "Placed by {administratorName} on behalf of {customerName}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Successfully created channel"
-msgstr "Kanal opprettet"
+#~ msgid "Successfully created channel"
+#~ msgstr "Kanal opprettet"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Successfully updated customer"
@@ -3414,8 +4026,8 @@ msgid "Delete View"
 msgstr "Slett visning"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
-msgstr ""
+#~ msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Add a new address to the customer."
@@ -3433,17 +4045,31 @@ msgstr ""
 msgid "Edit the selected image properties"
 msgstr "Rediger egenskapene for det valgte bildet"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Exclusions"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Applied view \"{viewName}\""
 msgstr "Brukte visning \"{viewName}\""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-targets-input.tsx
+msgid "Remove target"
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-msgid "Successfully removed {successCount} facets from channel"
-msgstr "Fjernet {successCount} fasetter fra kanal"
+#~ msgid "Successfully removed {successCount} facets from channel"
+#~ msgstr "Fjernet {successCount} fasetter fra kanal"
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
+
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "Loading stores..."
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "New Product"
@@ -3525,8 +4151,8 @@ msgid "Order cancelled"
 msgstr "Bestilling kansellert"
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Available in {channelName}"
-msgstr ""
+#~ msgid "Available in {channelName}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
@@ -3542,10 +4168,9 @@ msgstr "Topprodukter"
 msgid "All types"
 msgstr "Alle typer"
 
-#. placeholder {0}: entityIds.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Select channels to assign {0} {entityType} to"
-msgstr ""
+#~ msgid "Select channels to assign {0} {entityType} to"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collapse"
@@ -3563,22 +4188,35 @@ msgstr "Kunne ikke oppdatere produkt"
 msgid "Add collection filter"
 msgstr "Legg til samlingsfilter"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Resumed # product in selected Stores} other {Resumed # products in selected Stores}}"
+msgstr ""
+
 #. placeholder {0}: adjustedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adjusting {0} lines"
 msgstr "Justerer {0} linjer"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "New market"
+msgstr ""
+
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Add facet values"
 msgstr "Legg til fasettverdier"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The sales channel offers only these products and variants."
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "after"
 msgstr "etter"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Channel"
-msgstr "Kanal"
+#~ msgid "Channel"
+#~ msgstr "Kanal"
 
 #: src/lib/components/shared/copyable-text.tsx
 msgid "Copy"
@@ -3605,8 +4243,8 @@ msgid "New customer"
 msgstr "Ny kunde"
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Visible in this channel"
-msgstr ""
+#~ msgid "Visible in this channel"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -3645,6 +4283,10 @@ msgstr "Oppretter..."
 msgid "Are you sure you want to delete this global view? This action cannot be undone and will affect all users."
 msgstr "Er du sikker på at du vil slette denne globale visningen? Denne handlingen kan ikke angres og vil påvirke alle brukere."
 
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Remove {label}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
 msgstr "Tving fjerning av alternativgruppe"
@@ -3679,8 +4321,16 @@ msgstr "Kunne ikke fjerne kunde fra gruppe"
 msgid "{0, plural, one {Found # eligible shipping method} other {Found # eligible shipping methods}}"
 msgstr "{0, plural, one {Fant # kvalifisert fraktmetode} other {Fant # kvalifiserte fraktmetoder}}"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant has a price in this Store, but not in the currency of the active Market."
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed (HTTP {detail})"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Failed to save the price"
 msgstr ""
 
 #: src/lib/components/layout/nav-user.tsx
@@ -3704,6 +4354,10 @@ msgstr ""
 msgid "Select an option"
 msgstr "Velg en opsjon"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Remove from Stores"
+msgstr ""
+
 #. placeholder {0}: asset.name
 #. placeholder {0}: row.original.name
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -3720,6 +4374,11 @@ msgstr "Kopier til personlig"
 msgid "Refund total exceeds maximum refundable amount of {0}"
 msgstr "Total refusjon overstiger maksimalt refunderbart beløp på {0}"
 
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Next"
+msgstr ""
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
 msgstr "Slett global visning"
@@ -3727,23 +4386,27 @@ msgstr "Slett global visning"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
@@ -3758,6 +4421,11 @@ msgstr "Hvert 30. sekund"
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "New country"
 msgstr "Nytt land"
+
+#: src/lib/components/shared/purchasable-status.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Not listed"
+msgstr ""
 
 #. placeholder {0}: entry.data.from
 #. placeholder {1}: entry.data.to
@@ -3818,14 +4486,37 @@ msgstr "I går"
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Er du sikker på at du vil fjerne {0} {1} fra denne sonen?"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product listed in Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "{count, plural, one {Assigned # stock location to selected Stores} other {Assigned # stock locations to selected Stores}}"
+msgstr ""
+
+#: src/lib/components/shared/base-data-owner-notice.tsx
+msgid "Read-only here: only {ownerLabel} can edit this base data."
+msgstr ""
+
 #. placeholder {0}: addedSurcharges.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Adding {0} surcharge(s)"
 msgstr "Legger til {0} tillegg"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+msgid "Customer group"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Link href"
 #~ msgstr "Lenke-href"
+
+#. placeholder {0}: entry.percentage
+#. placeholder {0}: row.original.percentage
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "{0}% off"
+msgstr ""
 
 #: src/lib/utils/get-locale-fallback-placeholder.ts
 msgid "Fallback: {value}"
@@ -3845,6 +4536,10 @@ msgstr "Overstyr"
 msgid "+{hiddenCount} more"
 msgstr ""
 
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Failed to update store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Transaction ID is required"
 #~ msgstr "Transaksjons-ID er påkrevd"
@@ -3852,6 +4547,16 @@ msgstr ""
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "matches regex"
 msgstr "samsvarer med regex"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+msgid "Pick a sales channel"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Pause"
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Global view renamed successfully"
@@ -3879,6 +4584,10 @@ msgstr "Punktliste"
 msgid "Apply filter"
 msgstr "Bruk filter"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "None means every Market of the currency."
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Result"
 msgstr "Siste resultat"
@@ -3886,6 +4595,15 @@ msgstr "Siste resultat"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Added to group"
 msgstr "Lagt til gruppe"
+
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+msgid "Add market"
+msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Impersonation sessions"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -3910,6 +4628,10 @@ msgctxt "theme"
 msgid "Dark"
 msgstr "Mørk"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as {customerName}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-test-result-wrapper.tsx
 msgid "Test Results"
 msgstr "Testresultater"
@@ -3917,6 +4639,11 @@ msgstr "Testresultater"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Ordered list"
 msgstr "Nummerert liste"
+
+#. placeholder {0}: error.message
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Failed to update kit: {0}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Add customer"
@@ -3927,7 +4654,9 @@ msgstr "Legg til kunde"
 msgid "Save Changes"
 msgstr "Lagre endringer"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search products..."
 msgstr "Søk etter produkter..."
 
@@ -3959,8 +4688,6 @@ msgstr "Velg verdi"
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/state-transition-control.tsx
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "{0}"
 msgstr "{0}"
 
@@ -3981,9 +4708,13 @@ msgstr "Refusjon"
 msgid "Modify"
 msgstr "Endre"
 
-#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
-msgid "Effective permissions on"
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to resume {count, plural, one {# selected product} other {# selected products}} in."
 msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
+#~ msgid "Effective permissions on"
+#~ msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "No global languages configured"
@@ -4006,6 +4737,10 @@ msgstr "Spor"
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Create variant"
 msgstr "Opprett variant"
+
+#: src/lib/components/shared/pick-a-store-prompt.tsx
+msgid "Pick a Store to see prices"
+msgstr ""
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-sheet.tsx
 msgid "Facet values for {facetName}"
@@ -4040,6 +4775,10 @@ msgstr "Veksle overskriftskolonne"
 msgid "New Promotion"
 msgstr "Ny kampanje"
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Started"
+msgstr ""
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Request a new link"
 msgstr "Be om en ny lenke"
@@ -4057,8 +4796,8 @@ msgid "Failed to upload image"
 msgstr "Kunne ikke laste opp bildet"
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
-msgstr ""
+#~ msgid "This role will be owned by the channel <0/> and can only be assigned there. Create it on the default channel to share it across channels."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "No assets match these filters"
@@ -4067,6 +4806,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option value name"
 msgstr "Opsjonsverdinavn"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Global catalog"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -4081,6 +4825,10 @@ msgstr "Er standard skattekategori"
 msgid "Slug is set"
 msgstr "Slug er satt"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Excluded in this Market"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Failed to update focal point"
 msgstr "Kunne ikke oppdatere fokuspunkt"
@@ -4093,13 +4841,17 @@ msgstr "Sone oppdatert"
 msgid "State/Province"
 msgstr "Stat/Fylke"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign to Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 msgid "Failed to update option group"
 msgstr "Kunne ikke oppdatere opsjonsgruppen"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Channel defaults"
-msgstr "Kanalstandarder"
+#~ msgid "Channel defaults"
+#~ msgstr "Kanalstandarder"
 
 #: src/app/routes/_authenticated/_tax-categories/tax-categories_.$id.tsx
 msgid "Failed to create tax category"
@@ -4165,6 +4917,14 @@ msgstr "Velg visningsspråk"
 msgid "Select Payment Handler"
 msgstr "Velg betalingshåndterer"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approve pending"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Pause variants in Store"
+msgstr ""
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Password reset links are only valid for a limited time. Request a new one to reset your password."
 msgstr "Lenker for tilbakestilling av passord er bare gyldige i en begrenset periode. Be om en ny for å tilbakestille passordet ditt."
@@ -4211,6 +4971,10 @@ msgstr "Produktvarianter"
 msgid "Manage Global Views"
 msgstr "Administrer globale visninger"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to unlist {count, plural, one {# selected variant} other {# selected variants}} from."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Processing..."
 msgstr "Behandler..."
@@ -4230,6 +4994,10 @@ msgstr "Velg datoperiode"
 msgid "Product"
 msgstr "Produkt"
 
+#: src/app/routes/_authenticated/_stores/components/store-default-market.tsx
+msgid "Currency, tax and languages are set on the Market."
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Rotate API Key"
 msgstr "Roter API-nøkkel"
@@ -4239,6 +5007,10 @@ msgstr "Roter API-nøkkel"
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Insert table"
 msgstr "Sett inn tabell"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to pause {count, plural, one {# selected product} other {# selected products}} in."
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Category"
@@ -4253,8 +5025,8 @@ msgid "Needed only for a customer who has no password yet, since that account ca
 msgstr ""
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Assign"
-msgstr "Tildel"
+#~ msgid "Assign"
+#~ msgstr "Tildel"
 
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 msgid "Charges"
@@ -4277,8 +5049,8 @@ msgid "Failed to update profile picture"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
-msgid "Only roles you hold are shown."
-msgstr ""
+#~ msgid "Only roles you hold are shown."
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
@@ -4299,6 +5071,10 @@ msgstr "Fraktmetode oppdatert"
 msgid "Re-applying the promotions to the modified order would change its discounts. Choose which discounts the order should have."
 msgstr ""
 
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be shared, so it can be assigned in every Store and for every Seller."
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to update product variant"
 msgstr "Kunne ikke oppdatere produktvariant"
@@ -4306,6 +5082,10 @@ msgstr "Kunne ikke oppdatere produktvariant"
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Drag to reorder"
 msgstr "Dra for å endre rekkefølge"
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant or its product is not enabled in this Store, or has no price here."
+msgstr ""
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
@@ -4327,15 +5107,29 @@ msgstr "Søk i fasetverdier..."
 msgid "Note"
 msgstr "Notat"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "New sales channel"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Bold"
 msgstr "Fet"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "The SuperAdmin role can only be assigned for all Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Available languages"
 msgstr "Tilgjengelige språk"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Expires"
+msgstr ""
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 3"
@@ -4344,6 +5138,14 @@ msgstr ""
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "{saleable} in stock"
 msgstr "{saleable} på lager"
+
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+msgid "Seller {id}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "The base list of its owner in its currency. It holds the variants' base prices and can't be deleted."
+msgstr ""
 
 #. placeholder {0}: Math.min(remaining, CHILDREN_PAGE_SIZE)
 #: src/app/routes/_authenticated/_collections/collections.tsx
@@ -4354,11 +5156,19 @@ msgstr "Last {0} flere ({remaining} gjenstår)"
 msgid "Not found"
 msgstr "Ikke funnet"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to unlist {count, plural, one {# selected product} other {# selected products}} from."
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Facet values"
 msgstr "Fasettverdier"
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "The settings of the Market which is created with the Store."
+msgstr ""
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "Failed to reorder items"
@@ -4423,6 +5233,15 @@ msgstr ""
 msgid "Select a country"
 msgstr "Velg et land"
 
+#: src/lib/components/layout/market-picker.tsx
+#: src/lib/components/layout/market-picker.tsx
+msgid "Market"
+msgstr ""
+
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+msgid "Page {page} of {totalPages} ({totalItems} total)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to update shipping method"
 msgstr "Kunne ikke oppdatere fraktmetode"
@@ -4441,6 +5260,12 @@ msgstr "Fraktmetoder"
 #~ msgid "Select an address"
 #~ msgstr "Velg en adresse"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Select one or more Stores to remove {count, plural, one {# selected stock location} other {# selected stock locations}} from."
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
@@ -4460,6 +5285,10 @@ msgstr "Sett fokuspunkt"
 msgid "end"
 msgstr "slutt"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
+msgstr ""
+
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "Velg en valuta"
@@ -4478,7 +5307,7 @@ msgstr "Siste kunder-widget"
 msgid "Latest Orders Widget"
 msgstr "Siste bestillinger-widget"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Failed to remove role"
 msgstr ""
 
@@ -4489,6 +5318,10 @@ msgstr "Laster lagernivåer…"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-sheet.tsx
 msgid "Collection contents for {collectionName}"
 msgstr "Samlingens innhold for {collectionName}"
+
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Failed to update market"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Shipping method changed"
@@ -4528,16 +5361,17 @@ msgstr "Ingen sjekkere funnet"
 msgid "Settle payment"
 msgstr "Gjennomfør betaling"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-#: src/lib/components/layout/channel-switcher.tsx
-msgid "Channels"
-msgstr "Kanaler"
+#~ msgid "Channels"
+#~ msgstr "Kanaler"
+
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "{shownCount} of {totalCount} scopes"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Shipping refunded"
@@ -4564,8 +5398,17 @@ msgstr "Ny lagerlokasjon"
 msgid "Select item"
 msgstr "Velg vare"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The products and variants of the Store's catalog which are not sold in this Market."
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-msgid "{shownCount} of {totalCount} channels"
+#~ msgid "{shownCount} of {totalCount} channels"
+#~ msgstr ""
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Listings"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -4573,13 +5416,17 @@ msgstr ""
 msgid "New product"
 msgstr "Nytt produkt"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Failed for: {failedCodes}"
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+msgid "The list could not be loaded"
 msgstr ""
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "Failed for: {failedCodes}"
+#~ msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
-msgstr ""
+#~ msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Manage Tags"
@@ -4597,7 +5444,7 @@ msgstr "Legg til handling"
 #~ msgid "Assign options to existing variant"
 #~ msgstr "Tildel opsjoner til eksisterende variant"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role removed"
 msgstr ""
 
@@ -4609,6 +5456,10 @@ msgstr "Dupliser {0}"
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 msgid "Remove from group"
 msgstr "Fjern fra gruppe"
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Pick a variant"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -4631,16 +5482,37 @@ msgstr "Velg dato og klokkeslett"
 msgid "Keep the discounts the order was paid with"
 msgstr ""
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Price missing"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Add price"
+msgstr ""
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This field is invalid"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Percentage off the base price"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
+#: src/lib/hooks/use-owner-column.tsx
+#: src/lib/hooks/use-owner-column.tsx
 msgid "Owner"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Use the channel's out-of-stock threshold"
+msgstr ""
+
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The variant tracks its inventory and has no saleable stock."
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
@@ -4681,16 +5553,24 @@ msgstr "Tilordnet"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Availability"
-msgstr ""
+#~ msgid "Availability"
+#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 1"
 msgstr "Overskrift 1"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not visible to buyer"
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Select Available Languages"
 msgstr "Velg tilgjengelige språk"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Change selected products"
+msgstr ""
 
 #. placeholder {0}: addedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -4709,8 +5589,12 @@ msgstr "Mva totalt"
 msgid "Draft order status"
 msgstr "Utkast til ordrestatus"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-table.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search variants..."
 msgstr "Søk etter varianter..."
 
@@ -4739,6 +5623,11 @@ msgstr "Fasettverdi opprettet"
 msgid "Marketing"
 msgstr "Markedsføring"
 
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Markets"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Existing address"
 msgstr ""
@@ -4746,6 +5635,12 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Draft order deleted"
 msgstr "Utkastbestilling slettet"
+
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
+msgid "Customer pools"
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "greater than"
@@ -4760,9 +5655,13 @@ msgstr "Metrikk-widget"
 msgid "Search currencies..."
 msgstr "Søk valutaer..."
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Pick a Store to see whether the variant can be bought"
+msgstr ""
+
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
-msgid "Remove from channel"
-msgstr "Fjern fra kanal"
+#~ msgid "Remove from channel"
+#~ msgstr "Fjern fra kanal"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
@@ -4782,6 +5681,10 @@ msgstr "Kunne ikke oppdatere selger"
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "Successfully created country"
 msgstr "Land opprettet"
+
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Successfully created sales channel"
+msgstr ""
 
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
@@ -4813,16 +5716,29 @@ msgstr "{0} varianter"
 msgid "Failed to settle payment"
 msgstr "Kunne ikke gjennomføre betaling"
 
-#. placeholder {0}: failed.length
-#. placeholder {1}: failed.length
-#. placeholder {2}: failed.length
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
-msgstr ""
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No billing address"
 msgstr "Ingen fakturaadresse"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "Search sales channels..."
+msgstr ""
+
+#: src/app/common/relation-multi-selectors.tsx
+msgid "Select stock locations"
+msgstr ""
+
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers..."
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "An API key cannot hold the SuperAdmin role"
+msgstr ""
 
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
@@ -4835,6 +5751,10 @@ msgstr "{0, plural, one {Kunne ikke slette {1} lagerplassering} other {Kunne ikk
 #~ msgid "Facet"
 #~ msgstr "Fasett"
 
+#: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
+msgid "Duplicate in another currency"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Unsaved view"
 msgstr "Ulagret visning"
@@ -4844,8 +5764,8 @@ msgstr "Ulagret visning"
 #~ msgstr ""
 
 #: src/lib/components/shared/assigned-channels.tsx
-msgid "Cannot remove from active channel"
-msgstr "Kan ikke fjerne fra aktiv kanal"
+#~ msgid "Cannot remove from active channel"
+#~ msgstr "Kan ikke fjerne fra aktiv kanal"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
@@ -4856,9 +5776,26 @@ msgstr "Ikke angitt"
 msgid "Force remove"
 msgstr "Tving fjerning"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Higher priorities win when several lists apply."
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Successfully updated store"
+msgstr ""
+
+#. placeholder {0}: adjustedKits.length
+#: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
+msgid "Adjusting {0} kit(s)"
+msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Paused # product in selected Stores} other {Paused # products in selected Stores}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_channels/channels.tsx
-msgid "New Channel"
-msgstr "Ny kanal"
+#~ msgid "New Channel"
+#~ msgstr "Ny kanal"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Group Name"
@@ -4881,6 +5818,19 @@ msgstr "OG"
 msgid "Failed to create customer group"
 msgstr "Kunne ikke opprette kundegruppe"
 
+#: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to create role"
 msgstr "Kunne ikke opprette rolle"
@@ -4897,10 +5847,15 @@ msgstr "Produktnavn"
 msgid "Hidden — you do not have permission to view this value"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Scopes"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment state updated successfully"
 msgstr "Oppfyllelsestilstand oppdatert"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
@@ -4929,6 +5884,17 @@ msgstr ""
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
 msgstr "API-nøkkelen ble rotert"
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+#: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Stores"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group"
@@ -4967,6 +5933,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
 msgstr "Betaling kansellert"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Select one or more Stores to list {count, plural, one {# selected product} other {# selected products}} in."
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Global view duplicated successfully"
@@ -5032,6 +6002,10 @@ msgstr "Lagre adresse"
 msgid "Make Global"
 msgstr "Gjør global"
 
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select Products"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Select next state"
 msgstr "Velg neste tilstand"
@@ -5082,8 +6056,8 @@ msgid "Stock level"
 msgstr "Lagernivå"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
-msgid "Visibility in the new channels"
-msgstr ""
+#~ msgid "Visibility in the new channels"
+#~ msgstr ""
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Add item"
@@ -5105,6 +6079,10 @@ msgstr "Laster forhåndsvisning..."
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Back to search"
 msgstr "Tilbake til søk"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Filtering by purchasable status requires a search plugin to be configured on the server."
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
@@ -5134,6 +6112,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Countries"
 msgstr "Land"
@@ -5165,10 +6144,19 @@ msgstr "{0, plural, one {# egenskap} other {# egenskaper}}"
 #~ msgid "Edit Layout"
 #~ msgstr "Rediger layout"
 
+#: src/app/routes/_authenticated/_price-lists/price-lists.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Base"
+msgstr ""
+
 #: src/lib/components/shared/assign-to-channel-bulk-action.tsx
 #: src/lib/components/shared/assigned-channels.tsx
-msgid "Assign to channel"
-msgstr "Tildel til kanal"
+#~ msgid "Assign to channel"
+#~ msgstr "Tildel til kanal"
+
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
+msgid "No Store uses this customer pool."
+msgstr ""
 
 #: src/lib/components/date-range-picker.tsx
 msgctxt "date-range"
@@ -5217,6 +6205,10 @@ msgstr "Laster kunder…"
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #~ msgid "Filter by tags"
 #~ msgstr "Filtrer etter tagger"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product paused in Store"
+msgstr ""
 
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in to access the admin dashboard"
@@ -5267,12 +6259,16 @@ msgid "Password updated"
 msgstr "Passord oppdatert"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
-msgid "Visible"
-msgstr ""
+#~ msgid "Visible"
+#~ msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "does not contain"
 msgstr "inneholder ikke"
+
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Successfully created store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #~ msgid "Option Group"
@@ -5346,9 +6342,19 @@ msgstr "Egendefinerte felt"
 msgid "Select or create {0}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List in Store…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-process-dialog.tsx
 msgid "All possible order states and their transitions. The current state is highlighted."
 msgstr "Alle mulige ordretilstander og deres overganger. Gjeldende tilstand er uthevet."
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+msgid "Kits"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -5425,12 +6431,25 @@ msgstr "Betaling gjennomført"
 msgid "orderState.Shipped"
 msgstr "Sendt"
 
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Seller listing status updated"
+msgstr ""
+
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role will be owned by <0/> and can only be assigned there."
+msgstr ""
+
 #: src/lib/components/shared/form-error-summary.tsx
 msgid "This cannot be saved until the following are fixed:"
 msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix these before this channel can take orders."
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
+msgid "Updated the price list"
 msgstr ""
 
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
@@ -5441,6 +6460,8 @@ msgstr ""
 msgid "Entity Information"
 msgstr "Enhetsinformasjon"
 
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Default"
 msgstr "Standard"
@@ -5467,19 +6488,35 @@ msgstr "Ant."
 msgid "Inline code"
 msgstr "Innebygd kode"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
+msgid "Failed to update the price list"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Tags"
 msgstr "Tagger"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+msgid "Prices"
+msgstr ""
+
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Super Admin"
 msgstr "Superadministrator"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-bulk-actions.tsx
+msgid "price lists"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Some resources are down"
 #~ msgstr "Noen ressurser er nede"
+
+#: src/app/common/relation-multi-selectors.tsx
+msgid "Select countries"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/resizable-image.tsx
 msgid "Resize image from left"
@@ -5507,6 +6544,14 @@ msgstr "Denne lenken er ugyldig eller har utløpt"
 #~ msgid "Insert link"
 #~ msgstr "Sett inn lenke"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
+msgid "Created the price list"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Base price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "If enabled, the filters will be inherited from the parent collection and combined with the filters set on this collection."
 msgstr "Hvis aktivert, vil filtrene arves fra overordnet samling og kombineres med filtrene satt på denne samlingen."
@@ -5514,6 +6559,11 @@ msgstr "Hvis aktivert, vil filtrene arves fra overordnet samling og kombineres m
 #: src/lib/components/shared/zone-selector.tsx
 msgid "Select a zone"
 msgstr "Velg en sone"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume in Store…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Applies to"
@@ -5591,8 +6641,14 @@ msgid "Failed to create zone"
 msgstr "Kunne ikke opprette sone"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Stock levels"
 msgstr "Lagernivåer"
+
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
+msgid "Only the first {MAX_STORES} Stores were checked."
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to update API key"
@@ -5625,8 +6681,8 @@ msgid "Height"
 msgstr "Høyde"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Assign {entityType} to channels"
-msgstr ""
+#~ msgid "Assign {entityType} to channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "A refund of {formattedDiff} is required. Select payment amounts and enter a note to proceed."
@@ -5666,9 +6722,13 @@ msgstr ""
 msgid "Payment failed"
 msgstr "Betaling mislyktes"
 
-#: src/lib/components/layout/channel-switcher.tsx
-msgid "Add channel"
-msgstr "Legg til kanal"
+#: src/lib/components/layout/scope-switcher.tsx
+#~ msgid "Add channel"
+#~ msgstr "Legg til kanal"
+
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Failed to create sales channel"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "Failed to update product option group"
@@ -5678,11 +6738,10 @@ msgstr "Legg til kanal"
 msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
 msgstr "Denne kunden vil tilhøre kundebasen til standardkanalen. For å opprette en kunde for en annen nettbutikk må du først bytte til den kanalen."
 
-#: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/channel-selector.tsx
-msgid "Search channels..."
-msgstr "Søk kanaler..."
+#~ msgid "Search channels..."
+#~ msgstr "Søk kanaler..."
 
 #: src/lib/components/shared/customer-group-selector.tsx
 msgid "Add customer groups"
@@ -5726,12 +6785,17 @@ msgid "Select Payment Eligibility Checker"
 msgstr "Velg kvalifiseringssjekker for betaling"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Select one or more channels"
-msgstr ""
+#~ msgid "Select one or more channels"
+#~ msgstr ""
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select operator"
 msgstr "Velg operator"
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Price lists"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -5752,6 +6816,10 @@ msgstr "Kampanjer"
 msgid "Neutral"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-targets.ts
+msgid "Everyone"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "Failed to create product option"
 msgstr "Kunne ikke opprette produktalternativ"
@@ -5759,6 +6827,10 @@ msgstr "Kunne ikke opprette produktalternativ"
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Old email:"
 msgstr "Gammel e-post:"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Resumed # variant in selected Stores} other {Resumed # variants in selected Stores}}"
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Save a view as \"Global\" to make it available to all users."
@@ -5794,6 +6866,10 @@ msgstr "Roter nøkkel"
 #~ msgid "Failed to create product variants"
 #~ msgstr "Kunne ikke opprette produktvarianter"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The assortment of the sales channel does not offer the variant."
+msgstr ""
+
 #: src/lib/components/ui/password-input.tsx
 msgid "Hide password"
 msgstr "Skjul passord"
@@ -5828,10 +6904,25 @@ msgstr ""
 msgid "Italic"
 msgstr "Kursiv"
 
+#: src/lib/components/layout/scope-switcher.tsx
+msgid "Search Stores and Sellers"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Kupongkoder fjernet"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+#: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Currency"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
 msgid "Clear filter"
 msgstr "Tøm filter"
@@ -5843,6 +6934,10 @@ msgstr "Regioner"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Drop files here to upload"
 msgstr "Slipp filer her for å laste opp"
+
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+msgid "Failed to save the changes"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "View payment metadata"
@@ -5884,9 +6979,17 @@ msgstr "Ingen globale visninger er opprettet ennå."
 msgid "Failed to update role"
 msgstr "Kunne ikke oppdatere rolle"
 
+#: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
+msgid "Currency of the copy"
+msgstr ""
+
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
 msgstr "Dette er den eneste gangen den fullstendige API-nøkkelen vil vises. Kopier eller last den ned nå — den kan ikke hentes frem igjen senere."
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Percentage adjustment"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Successfully updated collection"
@@ -5898,6 +7001,14 @@ msgstr "Betalingsmetode oppdatert"
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Changes save immediately."
+msgstr ""
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant unlisted from Store"
+msgstr ""
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Change selected variants"
 msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
@@ -5912,9 +7023,15 @@ msgstr "Visning slettet"
 msgid "OR"
 msgstr "ELLER"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "You must select a default currency from the list of available currencies"
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to update seller listing: {0}"
 msgstr ""
+
+#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#~ msgid "You must select a default currency from the list of available currencies"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Manage tags"
@@ -5943,6 +7060,11 @@ msgstr "Kupongkode fjernet fra bestilling"
 msgid "Never"
 msgstr "Aldri"
 
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "New listing"
+msgstr ""
+
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
 msgstr "Kunne ikke oppdatere fasettverdi"
@@ -5959,10 +7081,18 @@ msgstr "Bestilling oppfylt"
 msgid "Loading selected items..."
 msgstr "Laster valgte elementer..."
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant paused in Store"
+msgstr ""
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set billing address for order: {0}"
 msgstr "Kunne ikke angi fakturaadresse for bestillingen: {0}"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Set the getStorefrontUrl function in the customer impersonation options of the auth options."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No shipping address"
@@ -5995,8 +7125,8 @@ msgid "Query extension mismatch: "
 msgstr "Uoverensstemmelse i spørringsutvidelse:"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels..."
-msgstr ""
+#~ msgid "Filter channels..."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "public"
@@ -6020,6 +7150,14 @@ msgstr "Flytt"
 msgid "Edit or delete existing tags"
 msgstr "Rediger eller slett eksisterende tagger"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "List collections in Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+msgid "Select Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "Denne fraktmetodens berettigelsesbetingelser er ikke oppfylt for gjeldende bestilling og leveringsadresse."
@@ -6032,6 +7170,15 @@ msgstr "Legg til kupongkode"
 msgid "Coupon code set for order"
 msgstr "Kupongkode satt for bestilling"
 
+#. placeholder {0}: ids.length
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "Ended {0} impersonation sessions"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Sets the stock level at which a variant is considered to be out of stock in this Store. Using a negative value enables backorder support. Product variants can override this."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
 msgid "Custom Fields"
 msgstr "Egendefinerte felt"
@@ -6039,6 +7186,10 @@ msgstr "Egendefinerte felt"
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 msgid "New Shipping Method"
 msgstr "Ny fraktmetode"
+
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+msgid "Successfully updated customer pool"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Delete stock locations"
@@ -6154,9 +7305,17 @@ msgstr "Fjern widget"
 msgid "Payment metadata"
 msgstr "Betalingsmetadata"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Select one or more Stores to assign {count, plural, one {# selected stock location} other {# selected stock locations}} to."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Cancel modification"
 msgstr "Avbryt endring"
+
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Search and select product variants from the catalog"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Same window"
@@ -6204,6 +7363,10 @@ msgstr "mindre enn eller lik"
 msgid "Customer group members for {customerGroupName}"
 msgstr "Kundegruppemedlemmer for {customerGroupName}"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "{count, plural, one {Listed # variant in selected Stores} other {Listed # variants in selected Stores}}"
+msgstr ""
+
 #. placeholder {0}: e instanceof Error ? e.message : String(e)
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set address for order: {0}"
@@ -6214,6 +7377,10 @@ msgstr "Kunne ikke angi adresse for bestillingen: {0}"
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "State"
 msgstr "Tilstand"
+
+#: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
+msgid "Create listing"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -6249,12 +7416,13 @@ msgid "State / Province"
 msgstr "Stat / Fylke"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Filter channels"
-msgstr ""
+#~ msgid "Filter channels"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -6266,10 +7434,12 @@ msgstr ""
 #: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/layout/nav-user.tsx
-#: src/lib/components/shared/channel-availability.tsx
-#: src/lib/hooks/use-channel-availability-list.tsx
 msgid "Enabled"
 msgstr "Aktivert"
+
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "The role belongs to another Store or Seller"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Items per page"
@@ -6295,6 +7465,14 @@ msgstr ""
 msgid "Filter by {columnId}"
 msgstr "Filtrer etter {columnId}"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Select one or more Stores to hide {count, plural, one {# selected collection} other {# selected collections}} from."
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
+msgid "Every Store and every Seller, including those created later."
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "ID"
 msgstr "ID"
@@ -6303,6 +7481,14 @@ msgstr "ID"
 #: src/lib/components/shared/error-page.tsx
 msgid "Access denied"
 msgstr "Ingen tilgang"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "No storefront URL is configured"
+msgstr ""
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The code of a Store's default market is the Store's code."
+msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
 msgid "Alerts"
@@ -6317,8 +7503,8 @@ msgid "Preview changes"
 msgstr "Forhåndsvis endringer"
 
 #: src/lib/components/shared/assigned-channels.tsx
-msgid "Failed to remove {entityType} from channel"
-msgstr "Kunne ikke fjerne {entityType} fra kanalen"
+#~ msgid "Failed to remove {entityType} from channel"
+#~ msgstr "Kunne ikke fjerne {entityType} fra kanalen"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Variant deleted successfully"
@@ -6333,6 +7519,16 @@ msgstr "Variant slettet"
 msgid "Sales"
 msgstr "Salg"
 
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Sales channels"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
 msgstr "Velg en målsamling"
@@ -6346,6 +7542,11 @@ msgstr "Dine siste bestillinger"
 msgid "Scheduled Tasks"
 msgstr "Planlagte oppgaver"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Failed to log in as customer"
+msgstr ""
+
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
 msgstr ""
@@ -6354,7 +7555,13 @@ msgstr ""
 msgid "Are you sure you want to delete this item? This action cannot be undone."
 msgstr "Er du sikker på at du vil slette denne varen? Denne handlingen kan ikke angres."
 
+#: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
+#: src/app/routes/_authenticated/_stores/components/customer-pool-selector.tsx
+msgid "Search customer pools..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Variants"
 msgstr "Varianter"
 
@@ -6390,6 +7597,10 @@ msgstr "Fraktmetoder"
 msgid "({maxRefundable} refundable)"
 msgstr "({maxRefundable} refunderbart)"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Prices in other price lists"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Identifier"
 msgstr "Identifikator"
@@ -6414,6 +7625,10 @@ msgstr "Pris og mva"
 msgid "We couldn't load the top products"
 msgstr "Vi kunne ikke laste topproduktene"
 
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "The buyer cannot see the variant or its product."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
 msgid "Order not found"
 msgstr "Bestilling ikke funnet"
@@ -6426,9 +7641,17 @@ msgstr "!="
 msgid "Error"
 msgstr "Feil"
 
+#: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
+msgid "Failed to update sales channel"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order modified"
 msgstr "Bestilling endret"
+
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
+msgid "Add product"
+msgstr ""
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Reset your password"
@@ -6448,10 +7671,13 @@ msgstr "Tilbakestilling av passord forespurt"
 #~ msgid "e.g. Small"
 #~ msgstr "f.eks. Liten"
 
-#. placeholder {0}: selection.length
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
-msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
-msgstr "Er du sikker på at du vil fjerne {0} {entityType} fra gjeldende kanal?"
+#~ msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
+#~ msgstr "Er du sikker på at du vil fjerne {0} {entityType} fra gjeldende kanal?"
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Price list"
+msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Add tags..."
@@ -6484,6 +7710,11 @@ msgstr "Søk språk..."
 msgid "Stock Locations"
 msgstr "Lagerlokasjoner"
 
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Failed to update variant"
@@ -6505,6 +7736,10 @@ msgstr "Antall: {0}"
 msgid "Contents"
 msgstr "Innhold"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels.tsx
+msgid "New Sales Channel"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Failed to cancel {rejected} jobs"
 #~ msgstr ""
@@ -6522,6 +7757,10 @@ msgstr "Kunne ikke konvertere global visning til personlig visning"
 msgid "The result of the job"
 msgstr "Resultatet av jobben"
 
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "The sales channel offers everything the Store sells except these."
+msgstr ""
+
 #. placeholder {0}: formatCurrency(outstandingAmount, currencyCode)
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment ({0})"
@@ -6537,12 +7776,18 @@ msgstr "System"
 msgid "Variant name"
 msgstr "Variantnavn"
 
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
 msgid "Remove"
 msgstr "Fjern"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Resume in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts would change"
@@ -6591,6 +7836,10 @@ msgstr "Kunne ikke fjerne kunder fra gruppen"
 #~ msgid "Failed to upload {0} assets"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
+msgid "Failed to create listing"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "We couldn't load the latest customers"
 msgstr "Vi kunne ikke laste de siste kundene"
@@ -6598,6 +7847,11 @@ msgstr "Vi kunne ikke laste de siste kundene"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Failed to load global settings"
 msgstr "Kunne ikke laste globale innstillinger"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Stock locations"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select items to refund and optionally return to stock"
@@ -6654,6 +7908,10 @@ msgstr "Gjenoppbygging av søkeindeks startet"
 msgid "Collection position updated"
 msgstr "Samlingsposisjon oppdatert"
 
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "The countries the Market sells into. None means every country."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Option group name"
 #~ msgstr "Opsjonsgruppens navn"
@@ -6679,6 +7937,10 @@ msgstr "Bruker innebygd autentiseringsstrategi"
 msgid "Exists"
 msgstr "Finnes"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Log in as customer"
+msgstr ""
+
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Please wait"
@@ -6687,6 +7949,17 @@ msgstr "Vennligst vent"
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to channel"
 #~ msgstr "Kunne ikke tilordne {entityIdsLength} {entityType} til kanal"
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+msgid "Select one or more Stores to list {count, plural, one {# selected variant} other {# selected variants}} in."
+msgstr ""
+
+#. placeholder {0}: error.message
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+#: src/lib/hooks/use-store-listings.ts
+msgid "Failed to update Store listing: {0}"
+msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Default Language"
@@ -6697,13 +7970,32 @@ msgstr "Standardspråk"
 msgid "Top Products Widget"
 msgstr "Topprodukter-widget"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Token"
 msgstr "Token"
+
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "End session"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 msgid "Fulfilling..."
 msgstr "Oppfyller..."
+
+#: src/app/routes/_authenticated/_customer-pools/hooks/use-customer-pool-detail.ts
+msgid "Successfully created customer pool"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-targets-input.tsx
+msgid "Target type"
+msgstr ""
+
+#. placeholder {0}: row.groupQuantity
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+msgid "{0} per kit"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
@@ -6713,7 +8005,7 @@ msgstr "Søk etter samlinger..."
 msgid "Add option group to product"
 msgstr "Legg til opsjonsgruppe til produkt"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Failed to assign role"
 msgstr ""
 
@@ -6726,7 +8018,7 @@ msgstr "Forhåndsvisning av {0}"
 msgid "Successfully updated seller"
 msgstr "Selger oppdatert"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
 msgid "Assign role"
 msgstr ""
 
@@ -6751,10 +8043,20 @@ msgstr "Jeg har lagret denne API-nøkkelen"
 msgid "Configure available languages for your store and channels"
 msgstr "Konfigurer tilgjengelige språk for butikken og kanalene dine"
 
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "({maxKits} refundable)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Cancel order"
+msgstr ""
+
+#: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "Search stores..."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
@@ -6797,6 +8099,12 @@ msgstr "Klikk \"Kjør test\" for å teste denne fraktmetoden."
 msgid "Gross price"
 msgstr ""
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "None picked"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Successfully updated administrator"
 msgstr "Administrator oppdatert"
@@ -6821,14 +8129,18 @@ msgstr "Oppfyllelse #{0} fra {1} til {2}"
 msgid "Failed to delete global view"
 msgstr "Kunne ikke slette global visning"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Default language"
 msgstr "Standardspråk"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
-#: src/lib/hooks/use-channel-availability-list.tsx
-#: src/lib/hooks/use-channel-availability-list.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
 msgid "Status"
 msgstr "Status"
 
@@ -6844,6 +8156,17 @@ msgstr "Ingen alternativer funnet"
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload assets"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Pending"
+msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause products in Store"
 msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
@@ -6869,9 +8192,17 @@ msgstr "Ny fraktmetode"
 msgid "Every 10 seconds"
 msgstr "Hvert 10. sekund"
 
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Seller listings"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "Low Stock"
 msgstr "Lav lagerbeholdning"
+
+#: src/app/routes/_authenticated/_markets/markets.tsx
+msgid "New Market"
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/price-display.tsx
 msgid "ex. tax:"
@@ -6885,9 +8216,22 @@ msgstr "ekskl. mva:"
 msgid "Successfully added option value"
 msgstr "Opsjonsverdi lagt til"
 
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Purchasable"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "top level"
 #~ msgstr "toppnivå"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Taken off the base price of every variant without a price in this list."
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collection moved to new parent"
@@ -6910,9 +8254,16 @@ msgstr "Gå over til valgt tilstand"
 msgid "An additional payment of {formattedDiff} will be required."
 msgstr "En ekstra betaling på {formattedDiff} vil være nødvendig."
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Track inventory by default"
 msgstr "Spor lager som standard"
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
+#: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Paused"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "{selected} of {total} selected"
@@ -6992,6 +8343,16 @@ msgstr "Fornavn"
 msgid "Add item to order"
 msgstr "Legg til vare i bestillingen"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "{count, plural, one {Unlisted # product from selected Stores} other {Unlisted # products from selected Stores}}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Resume"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "contains"
 msgstr "inneholder"
@@ -7054,6 +8415,11 @@ msgstr "Antall"
 msgid "Tax category"
 msgstr "Skattekategori"
 
+#. placeholder {0}: entries.length
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Showing {0} of {totalItems} prices."
+msgstr ""
+
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/layout/nav-user.tsx
@@ -7102,8 +8468,8 @@ msgid "Customer groups"
 msgstr "Kundegrupper"
 
 #: src/lib/components/shared/assigned-channels.tsx
-msgid "Successfully removed {entityType} from channel"
-msgstr "{entityType} ble fjernet fra kanalen"
+#~ msgid "Successfully removed {entityType} from channel"
+#~ msgstr "{entityType} ble fjernet fra kanalen"
 
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
@@ -7145,7 +8511,8 @@ msgstr "Legg til land"
 msgid "Create your first promotion"
 msgstr "Opprett din første kampanje"
 
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Defaults to the default language."
 msgstr ""
 
@@ -7153,11 +8520,24 @@ msgstr ""
 msgid "Remove item"
 msgstr "Fjern vare"
 
+#: src/lib/hooks/use-store-listings.ts
+msgid "Product unlisted from Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "As the Market sets"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Video"
 msgstr "Video"
+
+#. placeholder {0}: purchasableFilter.totalMatching
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "{0} variants match this purchasable filter. Use the search box to narrow the results."
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "less than"
@@ -7179,6 +8559,10 @@ msgstr ""
 #~ msgid "An unknown error occurred"
 #~ msgstr "En ukjent feil oppstod"
 
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Could not load search results"
+msgstr ""
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Metrics"
 msgstr "Beregninger"
@@ -7191,9 +8575,17 @@ msgstr "Språk"
 #~ msgid "1 item"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_listings/listings.tsx
+msgid "My listings"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "New Collection"
 msgstr "Ny samling"
+
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Failed to create market"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Refund and cancel order"
@@ -7206,6 +8598,15 @@ msgstr "Velg ressurser"
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update verified"
 msgstr "E-postoppdatering verifisert"
+
+#: src/app/routes/_authenticated/_markets/markets_.$id.tsx
+msgid "Tax and zones"
+msgstr ""
+
+#. placeholder {0}: roleLabel(group)
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "Remove {0} at {label}"
+msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is between"
@@ -7236,6 +8637,10 @@ msgstr "Nye registreringer i den valgte perioden"
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "Tildelte {entityIdsLength} {entityType} til kanal"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "Opens the storefront in a new tab, logged in as this customer. You can place orders for the customer, but you cannot change their password or email address. The session ends after a time limit, when you log out in the storefront, or when it is ended in the impersonation sessions list."
+msgstr ""
+
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Global Languages"
 msgstr "Globale språk"
@@ -7261,15 +8666,15 @@ msgstr "Kilde"
 msgid "No actions available"
 msgstr "Ingen tilgjengelige handlinger"
 
-#: src/lib/components/layout/channel-switcher.tsx
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Failed to update channel"
-msgstr "Kunne ikke oppdatere kanal"
+#~ msgid "Failed to update channel"
+#~ msgstr "Kunne ikke oppdatere kanal"
 
 #: src/lib/components/shared/custom-fields-form.tsx
 msgid "General"
@@ -7288,10 +8693,21 @@ msgstr "Legg til ny adresse"
 msgid "Successfully updated facet"
 msgstr "Fasett oppdatert"
 
+#: src/app/routes/_authenticated/_product-variants/hooks/use-purchasable-variant-filter.ts
+#: src/lib/components/shared/purchasable-status.tsx
+msgid "Not purchasable"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 #: src/lib/components/shared/rich-text-editor/selection-bubble-menu.tsx
 msgid "Strikethrough"
 msgstr "Gjennomstreking"
+
+#: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
+#: src/app/routes/_authenticated/_orders/components/order-kit-rows.tsx
+#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
+msgid "Kit"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #~ msgid "Uploaded {0} assets"
@@ -7307,6 +8723,14 @@ msgstr "Prøv å velge et annet datointervall."
 msgid "Successfully created zone"
 msgstr "Sone opprettet"
 
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+msgid "{totalCount} scopes"
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+msgid "Store {id}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Value"
 msgstr "Verdi"
@@ -7316,8 +8740,8 @@ msgid "Customer updated"
 msgstr "Kunde oppdatert"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
-msgid "Price conversion factor"
-msgstr "Priskonverteringsfaktor"
+#~ msgid "Price conversion factor"
+#~ msgstr "Priskonverteringsfaktor"
 
 #: src/app/routes/_authenticated/_orders/orders_.$aggregateOrderId_.seller-orders.$sellerOrderId.tsx
 msgid "Seller order"
@@ -7330,6 +8754,10 @@ msgstr "Ny fasett"
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 5"
+msgstr ""
+
+#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
+msgid "This role is owned by <0/> and can only be assigned there."
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
@@ -7348,8 +8776,8 @@ msgid "No tags found"
 msgstr "Ingen tagger funnet"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "Default currency"
-msgstr "Standardvaluta"
+#~ msgid "Default currency"
+#~ msgstr "Standardvaluta"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "No payment or refund is required for these changes."
@@ -7360,8 +8788,8 @@ msgid "All possible variant combinations already exist."
 msgstr "Alle mulige variantkombinasjoner finnes allerede."
 
 #: src/lib/hooks/use-channel-availability-list.tsx
-msgid "Hidden in this channel"
-msgstr ""
+#~ msgid "Hidden in this channel"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
@@ -7428,6 +8856,10 @@ msgstr "Bruk som standard leveringsadresse"
 msgid "Edit slug manually"
 msgstr "Rediger slug manuelt"
 
+#: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
+msgid "Kit updated"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "Add filters to preview the collection contents."
 msgstr "Legg til filtre for å forhåndsvise samlingens innhold."
@@ -7448,6 +8880,16 @@ msgstr "er mindre enn"
 msgid "Recalculate tax, replacing the tax that was paid"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Unlist from Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "Pause in Store…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refund ID"
 msgstr "Refusjons-ID"
@@ -7456,12 +8898,13 @@ msgstr "Refusjons-ID"
 msgid "Order custom fields updated"
 msgstr "Egendefinerte ordrefelt oppdatert"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Customer pool"
 msgstr ""
 
@@ -7474,13 +8917,21 @@ msgstr "Søk etter oppføringer..."
 msgid "Calculator"
 msgstr "Kalkulator"
 
+#: src/app/routes/_authenticated/_price-lists/components/duplicate-price-list-in-currency.tsx
+msgid "The owner has no Markets in another currency."
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "The token of the Store's default sales channel."
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
-msgid "Failed to remove option group from channel: {message}"
-msgstr "Kunne ikke fjerne opsjonsgruppen fra kanalen: {message}"
+#~ msgid "Failed to remove option group from channel: {message}"
+#~ msgstr "Kunne ikke fjerne opsjonsgruppen fra kanalen: {message}"
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Disabled in every channel. This setting applies once it is enabled."
-msgstr ""
+#~ msgid "Disabled in every channel. This setting applies once it is enabled."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "View job data"
@@ -7491,7 +8942,6 @@ msgid "Move to the top level"
 msgstr "Flytt til toppnivå"
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
-#: src/lib/components/shared/channel-selector.tsx
 msgid "Clear"
 msgstr "Tøm"
 
@@ -7499,6 +8949,7 @@ msgstr "Tøm"
 msgid "Orders Summary"
 msgstr "Bestillingsoversikt"
 
+#: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Search stock locations..."
 msgstr "Søk etter lagerlokasjoner..."
@@ -7526,6 +8977,11 @@ msgstr "Fortsett"
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "Promotions"
 msgstr "Kampanjer"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
+msgid "Pick a Store to see stock"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Error message"
@@ -7565,8 +9021,15 @@ msgid "Edit Address"
 msgstr "Rediger adresse"
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
-msgid "Failed to remove facet from channel: {message}"
-msgstr "Kunne ikke fjerne fasett fra kanal: {message}"
+#~ msgid "Failed to remove facet from channel: {message}"
+#~ msgstr "Kunne ikke fjerne fasett fra kanal: {message}"
+
+#. placeholder {0}: row.variants.listed
+#. placeholder {1}: row.variants.paused
+#. placeholder {2}: row.variants.notListed
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "{0} listed, {1} paused, {2} not listed"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
@@ -7584,8 +9047,16 @@ msgstr "Ny selger"
 msgid "Search tax categories..."
 msgstr "Søk etter skattekategorier..."
 
+#: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
+msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/stores_.$id.tsx
+msgid "Listed items only"
 msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
@@ -7601,16 +9072,28 @@ msgid "There was a problem loading your latest orders."
 msgstr "Det oppstod et problem med å laste de siste bestillingene dine."
 
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
-msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
-msgstr ""
+#~ msgid "This role will be shared: it is created on the default channel, so it can be assigned on every channel."
+#~ msgstr ""
 
 #: src/lib/components/shared/stock-level-label.tsx
 msgid "Stock allocated"
 msgstr "Lager allokert"
 
+#: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
+msgid "Successfully updated market"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
+msgid "Failed to create store"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "greater than or equal"
 msgstr "større enn eller lik"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+msgid "Pick a Store to see purchasable status"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
@@ -7618,6 +9101,10 @@ msgstr "Setter lagernivået der denne varianten anses som utsolgt. Bruk av en ne
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Keep original discounts"
+msgstr ""
+
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Hide in Store…"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
@@ -7638,6 +9125,10 @@ msgstr "Lagrer..."
 msgid "View result"
 msgstr "Vis resultat"
 
+#: src/app/routes/_authenticated/_price-lists/hooks/use-duplicate-price-list.ts
+msgid "Failed to copy the price list"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
 msgid "Rows per page"
@@ -7649,8 +9140,8 @@ msgid "Amounts drawn from payment {label} exceed its refundable amount of {0}"
 msgstr ""
 
 #: src/lib/components/shared/channel-availability.tsx
-msgid "Disabled in every channel"
-msgstr ""
+#~ msgid "Disabled in every channel"
+#~ msgstr ""
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Browse and select one or more assets"
@@ -7664,6 +9155,10 @@ msgstr "Laster samlinger..."
 msgid "Successfully updated facet value"
 msgstr "Fasettverdi oppdatert"
 
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+msgid "Select variants"
+msgstr ""
+
 #: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
@@ -7673,13 +9168,17 @@ msgstr "Legg til ressurs"
 #~ msgid "Save changes"
 #~ msgstr "Lagre endringer"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+msgid "Assign stock locations to Stores"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 msgid "Customer added to group"
 msgstr "Kunde lagt til gruppe"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "The country whose tax rate the entered prices include, normally your own. When it is set, prices that include tax are split into net and tax at this country's rate. It should be in the default tax zone."
-msgstr ""
+#~ msgid "The country whose tax rate the entered prices include, normally your own. When it is set, prices that include tax are split into net and tax at this country's rate. It should be in the default tax zone."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.$id.tsx
 msgid "Seller orders"
@@ -7693,6 +9192,12 @@ msgstr "Kunne ikke legge til opsjonsverdi"
 msgid "Add option value to {groupName}"
 msgstr "Legg til opsjonsverdi til {groupName}"
 
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+msgid "No stores found."
+msgstr ""
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to unset shipping address for order: {0}"
@@ -7702,6 +9207,11 @@ msgstr "Kunne ikke fjerne leveringsadressen for bestillingen: {0}"
 msgid "Search orders..."
 msgstr "Søk etter bestillinger..."
 
+#: src/lib/hooks/use-set-listing-status.ts
+msgid "Listing paused"
+msgstr ""
+
+#: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7734,33 +9244,62 @@ msgstr "Ny e-post:"
 msgid "Failed to update payment method"
 msgstr "Kunne ikke oppdatere betalingsmetode"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List in Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Deleted the price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Available:"
 msgstr "Tilgjengelig:"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Changing it empties the list of products and variants below."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Created at"
 msgstr "Opprettet"
 
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+msgid "List products in Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Failed to create product variant"
 msgstr "Kunne ikke opprette produktvariant"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "For"
+msgstr ""
 
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table.tsx
 msgid "Search..."
 msgstr "Søk..."
 
-#. placeholder {0}: formatLanguageName(contentLanguage)
 #: src/lib/components/layout/channel-switcher.tsx
-msgid "Language: {0}"
-msgstr "Språk: {0}"
+#~ msgid "Language: {0}"
+#~ msgstr "Språk: {0}"
+
+#: src/app/routes/_authenticated/_roles/components/role-owner-picker.tsx
+msgid "A Seller"
+msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "You don't have permission to view global language settings"
 msgstr "Du har ikke tillatelse til å se globale språkinnstillinger"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "None means every Market of the Store."
+msgstr ""
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 msgid "Successfully created tax rate"
@@ -7774,26 +9313,40 @@ msgstr "Skattesats opprettet"
 msgid "Remove option group {name}"
 msgstr "Fjern alternativgruppen {name}"
 
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "Minimum quantity"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 6"
 msgstr "Overskrift 6"
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Valid from"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Added coupon codes"
 msgstr "Kupongkoder lagt til"
 
 #: src/lib/components/layout/channel-switcher.tsx
-msgctxt "active language"
-msgid "Active"
-msgstr "Aktiv"
+#~ msgctxt "active language"
+#~ msgid "Active"
+#~ msgstr "Aktiv"
 
 #: src/app/routes/_authenticated/_orders/components/order-tax-summary.tsx
 msgid "Tax base"
 msgstr "Skattegrunnlag"
 
+#: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
+#: src/lib/components/layout/scope-switcher.tsx
+#: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Load more"
 msgstr "Last mer"
 
@@ -7804,6 +9357,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
+msgid "Saved the price"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Refund settled"
@@ -7837,6 +9394,18 @@ msgstr "Betaling gjennomført"
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
+msgid "This variant has no prices in any price list."
+msgstr ""
+
+#: src/app/routes/_authenticated/_customer-pools/components/global-scope-only.tsx
+msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
+msgstr ""
+
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+msgid "Search Stores..."
+msgstr ""
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Available Conditions"
@@ -7878,20 +9447,18 @@ msgstr ""
 msgid "Add payment to order"
 msgstr "Legg til betaling til bestilling"
 
-#: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
-#: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
-#: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
-#: src/lib/components/data-input/product-multi-selector-input.tsx
-#: src/lib/components/data-input/relation-selector.tsx
-#: src/lib/components/shared/country-selector.tsx
-#: src/lib/components/shared/customer-group-selector.tsx
-#: src/lib/components/shared/customer-selector.tsx
-#: src/lib/components/shared/facet-value-selector.tsx
-#~ msgid "Loading..."
-#~ msgstr "Laster..."
+#: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+msgid "Loading..."
+msgstr "Laster..."
 
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
+msgstr ""
+
+#: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+msgid "Approve"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -7899,8 +9466,8 @@ msgid "Create variants for the option combinations that don't exist yet. Combina
 msgstr "Opprett varianter for alternativkombinasjonene som ikke finnes ennå. Kombinasjoner som allerede finnes vises for kontekst og kan ikke redigeres."
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-msgid "The token is used to specify the channel when making API requests."
-msgstr "Token brukes til å spesifisere kanalen ved API-forespørsler."
+#~ msgid "The token is used to specify the channel when making API requests."
+#~ msgstr "Token brukes til å spesifisere kanalen ved API-forespørsler."
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "No addresses found"
@@ -7930,6 +9497,15 @@ msgstr "Utsolgt-terskel"
 #~ msgid "Successfully removed product from channel"
 #~ msgstr "Produkt fjernet fra kanal"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "{count, plural, one {Hid # collection from selected Stores} other {Hid # collections from selected Stores}}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
+msgid "Fixed price"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Failed to update value"
 msgstr "Kunne ikke oppdatere verdi"
@@ -7937,6 +9513,10 @@ msgstr "Kunne ikke oppdatere verdi"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "Kunne ikke opprette API-nøkkelen"
+
+#: src/lib/hooks/use-store-listings.ts
+msgid "Variant listed in Store"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
@@ -7962,6 +9542,10 @@ msgstr "Kunne ikke legge til kunde i gruppe"
 #~ msgid "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/grant-refusal-message.tsx
+msgid "You do not hold every permission of the role here"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Manage variants"
@@ -7982,6 +9566,10 @@ msgstr "Kunde registrert"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Remaining"
+msgstr ""
+
+#: src/app/routes/_authenticated/_stores/components/customer-pool-selector.tsx
+msgid "Select customer pool"
 msgstr ""
 
 #. js-lingui-explicit-id
@@ -8011,7 +9599,6 @@ msgstr "Opsjon"
 msgid "Order process"
 msgstr "Ordreprosess"
 
-#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "No roles assigned"
 msgstr ""
@@ -8032,8 +9619,10 @@ msgstr ""
 msgid "Private"
 msgstr "Privat"
 
+#: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
+#: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Variant"
 msgstr "Variant"
 
@@ -8048,3 +9637,11 @@ msgstr "API-nøkkelen ble oppdatert"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "These languages will be available for all channels to use"
 msgstr "Disse språkene vil være tilgjengelige for alle kanaler å bruke"
+
+#: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
+msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
+msgstr ""
+
+#: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
+msgid "Valid until"
+msgstr ""

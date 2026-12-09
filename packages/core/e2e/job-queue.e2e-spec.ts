@@ -1,5 +1,5 @@
 import { CurrencyCode, JobState } from '@vendure/common/lib/generated-types';
-import { DefaultJobQueuePlugin, mergeConfig } from '@vendure/core';
+import { ConfigService, DefaultJobQueuePlugin, mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -80,7 +80,7 @@ describe('JobQueue', () => {
     let testJobId: string;
 
     it('creates and starts running a job', async () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job`;
         await adminClient.fetch(restControllerUrl);
 
         await sleep(300);
@@ -124,7 +124,7 @@ describe('JobQueue', () => {
 
     it('cancels a running job', async () => {
         PluginWithJobQueue.jobHasDoneWork = false;
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job`;
         await adminClient.fetch(restControllerUrl);
 
         await sleep(300);
@@ -151,7 +151,7 @@ describe('JobQueue', () => {
     });
 
     it('subscribe to result of job', async () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job/subscribe`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job/subscribe`;
         const result = await adminClient.fetch(restControllerUrl);
 
         expect(await result.text()).toBe('42!');
@@ -160,7 +160,7 @@ describe('JobQueue', () => {
     });
 
     it('subscribable that times out', async () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job/subscribe-timeout`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job/subscribe-timeout`;
         const result = await adminClient.fetch(restControllerUrl);
 
         expect(result.status).toBe(200);
@@ -181,7 +181,7 @@ describe('JobQueue', () => {
 
     async function runCtxJob(route: 'ctx' | 'ctx-old-shape') {
         const response = await adminClient.fetch(
-            `http://localhost:${activeConfig.apiOptions.port}/run-job/${route}`,
+            `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job/${route}`,
         );
         return JSON.parse(await response.text());
     }
@@ -241,7 +241,7 @@ describe('JobQueue', () => {
 
     // https://github.com/vendure-ecommerce/vendure/issues/4112
     it('updates() should emit multiple times until job completes', async () => {
-        const restControllerUrl = `http://localhost:${activeConfig.apiOptions.port}/run-job/subscribe-all-updates`;
+        const restControllerUrl = `http://localhost:${server.app.get(ConfigService).apiOptions.port}/run-job/subscribe-all-updates`;
         const response = await adminClient.fetch(restControllerUrl);
         const result = JSON.parse(await response.text());
 

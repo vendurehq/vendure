@@ -9,6 +9,7 @@ import type { RequestContext } from '../api/common/request-context';
 import type { TransactionIsolationLevel } from '../api/decorators/transaction.decorator';
 import { Middleware } from '../common';
 import { PermissionDefinition } from '../common/permission-definition';
+import type { Customer } from '../entity/customer/customer.entity';
 import type { Order } from '../entity/order/order.entity';
 import { JobBufferStorageStrategy } from '../job-queue/job-buffer/job-buffer-storage-strategy';
 import { StoreCatalogMigrationOptions } from '../migration-utils/v4_0_stores_catalog';
@@ -21,18 +22,21 @@ import { AssetNamingStrategy } from './asset-naming-strategy/asset-naming-strate
 import { AssetPreviewStrategy } from './asset-preview-strategy/asset-preview-strategy';
 import { AssetStorageStrategy } from './asset-storage-strategy/asset-storage-strategy';
 import { AuthenticationStrategy } from './auth/authentication-strategy';
+import { CustomerImpersonationStrategy } from './auth/customer-impersonation-strategy';
 import { CustomerStoreLinkStrategy } from './auth/customer-store-link-strategy';
 import { EntityAccessControlStrategy } from './auth/entity-access-control-strategy';
 import { PasswordHashingStrategy } from './auth/password-hashing-strategy';
 import { PasswordValidationStrategy } from './auth/password-validation-strategy';
 import { VerificationTokenStrategy } from './auth/verification-token-strategy';
 import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
+import { BuyerVisibilityStrategy } from './catalog/buyer-visibility-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
 import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
 import { StockDisplayStrategy } from './catalog/stock-display-strategy';
 import { StockLocationStrategy } from './catalog/stock-location-strategy';
+import { VariantComponentStrategy } from './catalog/variant-component-strategy';
 import { CustomFields } from './custom-field/custom-field-types';
 import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
@@ -731,6 +735,69 @@ export interface AuthOptions {
      * @since 3.8.0
      */
     disableLastLoginUpdate?: boolean;
+    /**
+     * @description
+     * Configures how administrators log in to the storefront as a Customer. See
+     * {@link CustomerImpersonationOptions}.
+     *
+     * @since 4.0.0
+     */
+    customerImpersonation?: CustomerImpersonationOptions;
+}
+
+/**
+ * @description
+ * Options for logging in to the storefront as a Customer ("impersonation").
+ *
+ * An administrator with the `ImpersonateCustomer` permission calls the
+ * `createCustomerImpersonationCode` mutation of the Admin API. It returns a one-time code, valid
+ * for 60 seconds, and the storefront URL built by `getStorefrontUrl`. The storefront exchanges
+ * the code for a session with the `startImpersonationSession` mutation of the Shop API.
+ *
+ * @docsCategory auth
+ * @since 4.0.0
+ */
+export interface CustomerImpersonationOptions {
+    /**
+     * @description
+     * The time after which an impersonation session ends. It counts from the start of the
+     * session and is not extended by activity.
+     *
+     * If passed as a number should represent milliseconds and if passed as a string describes a
+     * time span per [zeit/ms](https://github.com/zeit/ms.js). Eg: `60`, `'2 days'`, `'10h'`, `'7d'`
+     *
+     * @default '30m'
+     */
+    sessionDuration?: string | number;
+    /**
+     * @description
+     * Returns the URL of the storefront page which exchanges the code for a session. The
+     * Dashboard opens this URL in a new tab. Without this function, the
+     * `createCustomerImpersonationCode` mutation returns no URL and the Dashboard tells the
+     * administrator that logging in as a Customer is not configured.
+     *
+     * The code is a credential until it is used or expires. Put it in the URL fragment, or let
+     * the storefront page redirect to a URL without the code at once, so that it does not stay
+     * in browser history, server logs or `Referer` headers.
+     *
+     * @example
+     * ```ts
+     * getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+     * ```
+     *
+     * @default undefined
+     */
+    getStorefrontUrl?: (
+        ctx: RequestContext,
+        input: { code: string; customer: Customer; expiresAt: Date },
+    ) => string | undefined | Promise<string | undefined>;
+    /**
+     * @description
+     * Decides whether an administrator may log in as a given Customer.
+     *
+     * @default DefaultCustomerImpersonationStrategy
+     */
+    impersonationStrategy?: CustomerImpersonationStrategy;
 }
 
 /**
@@ -1036,6 +1103,17 @@ export interface CatalogOptions {
     buyerTargetStrategies?: BuyerTargetStrategy[];
     /**
      * @description
+     * The strategies that decide which ProductVariants each buyer may see, for example the buyer
+     * catalogs of a B2B catalogs plugin. With none, every buyer sees every variant that the Listing,
+     * Market and SalesChannel allow. With several, a variant is visible only when every strategy
+     * allows it. A plugin pushes its own onto this array. See {@link BuyerVisibilityStrategy}.
+     *
+     * @since 4.0.0
+     * @default []
+     */
+    buyerVisibilityStrategies?: BuyerVisibilityStrategy[];
+    /**
+     * @description
      * Defines the strategy used for calculating the price of ProductVariants based
      * on the Channel settings and active tax Zone.
      *
@@ -1074,6 +1152,15 @@ export interface CatalogOptions {
      * @default DefaultStockDisplayStrategy
      */
     stockDisplayStrategy?: StockDisplayStrategy;
+    /**
+     * @description
+     * Defines the components of a ProductVariant, which make it a kit (a bundle) of other
+     * ProductVariants. See {@link VariantComponentStrategy}.
+     *
+     * @default DefaultVariantComponentStrategy
+     * @since 4.0.0
+     */
+    variantComponentStrategy?: VariantComponentStrategy;
     /**
      * @description
      * Defines the strategy used to determine which StockLocation should be used when performing

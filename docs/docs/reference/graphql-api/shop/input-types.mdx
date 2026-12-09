@@ -940,6 +940,24 @@ input PaymentInput {
 }`}
 </GraphQLDoc>
 
+<a name="pricerangeinput"></a>
+
+## PriceRangeInput
+
+<GraphQLDoc
+  type="input"
+  typeName="PriceRangeInput"
+  typeLinks={{
+    Money: '/reference/graphql-api/shop/object-types#money',
+  }}
+>
+{`"""A range of prices, both inclusive. Since 4.0.0"""
+input PriceRangeInput {
+  min: Money!
+  max: Money!
+}`}
+</GraphQLDoc>
+
 <a name="productfilterparameter"></a>
 
 ## ProductFilterParameter
@@ -1161,6 +1179,7 @@ input PaymentInput {
     Boolean: '/reference/graphql-api/shop/object-types#boolean',
     Int: '/reference/graphql-api/shop/object-types#int',
     SearchResultSortParameter: '/reference/graphql-api/shop/input-types#searchresultsortparameter',
+    PriceRangeInput: '/reference/graphql-api/shop/input-types#pricerangeinput',
   }}
 >
 {`input SearchInput {
@@ -1174,6 +1193,12 @@ input PaymentInput {
   take: Int
   skip: Int
   sort: SearchResultSortParameter
+  """Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0"""
+  priceRange: PriceRangeInput
+  """Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0"""
+  priceRangeWithTax: PriceRangeInput
+  """Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0"""
+  purchasable: Boolean
 }`}
 </GraphQLDoc>
 

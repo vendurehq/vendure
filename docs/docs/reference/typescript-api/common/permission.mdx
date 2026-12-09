@@ -2,7 +2,7 @@
 title: "Permission"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/common/src/generated-types.ts" sourceLine="5851" packageName="@vendure/common" />
+<GenerationInfo sourceFile="packages/common/src/generated-types.ts" sourceLine="6144" packageName="@vendure/common" />
 
 Permissions for administrators and customers. Used to control access to
 GraphQL resolvers via the [Allow](/reference/typescript-api/request/allow-decorator#allow) decorator.
@@ -94,6 +94,7 @@ enum Permission {
     DeleteTaxCategory = 'DeleteTaxCategory'
     DeleteTaxRate = 'DeleteTaxRate'
     DeleteZone = 'DeleteZone'
+    ImpersonateCustomer = 'ImpersonateCustomer'
     Owner = 'Owner'
     Public = 'Public'
     ReadAdministrator = 'ReadAdministrator'

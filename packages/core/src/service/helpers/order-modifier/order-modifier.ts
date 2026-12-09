@@ -12,6 +12,7 @@ import {
 import { omit } from '@vendure/common/lib/omit';
 import { ID } from '@vendure/common/lib/shared-types';
 import { getGraphQlInputName, summate } from '@vendure/common/lib/shared-utils';
+import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
@@ -54,6 +55,7 @@ import {
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
+import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { CancellationLine } from '../../../entity/order-line-reference/cancellation-line.entity';
 import { FulfillmentLine } from '../../../entity/order-line-reference/fulfillment-line.entity';
 import { OrderModificationLine } from '../../../entity/order-line-reference/order-modification-line.entity';
@@ -98,11 +100,12 @@ import {
 import { TranslatorService } from '../translator/translator.service';
 import { couponCodesMatch } from '../utils/coupon-codes-match';
 import { changesCouponCodes } from '../utils/modify-order-changes';
+import { getOrderLinePriceEntries, withOtherLinesOfGroups } from '../utils/order-line-price-entries';
 import { getOrdersFromLines, isSameSeller, orderLinesAreAllCancelled } from '../utils/order-utils';
 import { getStoreIdOfRead } from '../utils/owner-scope';
 import { patchEntity } from '../utils/patch-entity';
 import { saveSurchargePrices } from '../utils/save-surcharge-prices';
-import { OrderLinePriceEntry, setOrderLinePrices } from '../utils/set-order-line-price';
+import { setOrderLinePrices } from '../utils/set-order-line-price';
 
 /**
  * @description
@@ -130,6 +133,18 @@ export interface SetShippingMethodsResult {
 export interface StrategyLineShortfall {
     pricingKey: string;
     requested: number;
+    quantity: number;
+}
+
+/**
+ * @description
+ * A component of a kit, with its ProductVariant and the units of it in one unit of the kit.
+ *
+ * @docsCategory service-helpers
+ * @since 4.0.0
+ */
+export interface KitComponent {
+    variant: ProductVariant;
     quantity: number;
 }
 
@@ -224,7 +239,8 @@ export class OrderModifier {
      * @description
      * Given a ProductVariant ID and optional custom fields, this method will return an existing OrderLine that
      * matches, or `undefined` if no match is found. A line that the {@link OrderPricingStrategy} owns,
-     * one with a `pricingKey`, never matches, so the customer's units don't go into it. A line of
+     * one with a `pricingKey`, never matches, so the customer's units don't go into it. A line of an
+     * {@link OrderLineGroup} never matches either: it is a component of a kit. A line of
      * another offer doesn't match either: the `sellerId` of the line must be the given one, which is
      * `null` for the shop's own offer.
      *
@@ -240,6 +256,7 @@ export class OrderModifier {
         for (const line of order.lines) {
             const match =
                 line.pricingKey == null &&
+                line.groupId == null &&
                 idsAreEqual(line.productVariantId, productVariantId) &&
                 isSameSeller(line.sellerId, sellerId) &&
                 (await this.customFieldsAreEqual(ctx, line, customFields, line.customFields));
@@ -291,6 +308,21 @@ export class OrderModifier {
         const variant = productVariant
             ? await this.productVariantService.applyOfferPriceAndTax(productVariant, ctx, sellerId, order)
             : await this.getProductVariantOrThrow(ctx, productVariantId, order, sellerId);
+        return this.createOrderLine(ctx, order, variant, customFields, sellerId);
+    }
+
+    /**
+     * Creates a line with quantity 0 for the priced variant, adds it to the Order and publishes its
+     * `created` event. `groupFields` make it a component line of an {@link OrderLineGroup}.
+     */
+    private async createOrderLine(
+        ctx: RequestContext,
+        order: Order,
+        variant: ProductVariant,
+        customFields: { [key: string]: any } | undefined,
+        sellerId: ID | null,
+        groupFields?: Pick<OrderLine, 'group' | 'groupId' | 'groupQuantity'>,
+    ): Promise<OrderLine> {
         const featuredAssetId = variant.featuredAssetId ?? variant.product.featuredAssetId;
         const orderLine = await this.connection.getRepository(ctx, OrderLine).save(
             new OrderLine({
@@ -309,7 +341,9 @@ export class OrderModifier {
                 quantity: 0,
                 sellerId,
                 customerCanRemove: true,
-                customerCanChangeQuantity: true,
+                // The quantity of a component line follows the quantity of its kit
+                customerCanChangeQuantity: groupFields == null,
+                ...groupFields,
             }),
         );
         order.lines.push(orderLine);
@@ -319,9 +353,229 @@ export class OrderModifier {
 
     /**
      * @description
+     * The {@link OrderLineGroup} of the kit with the given custom fields and Seller, or `undefined`.
+     * Its `lines` are the objects in `order.lines`.
+     *
+     * @since 4.0.0
+     */
+    async getExistingOrderLineGroup(
+        ctx: RequestContext,
+        order: Order,
+        kitVariantId: ID,
+        customFields?: { [key: string]: any },
+        sellerId: ID | null = null,
+    ): Promise<OrderLineGroup | undefined> {
+        const candidateIds = unique(
+            order.lines
+                .filter(line => line.groupId != null && isSameSeller(line.sellerId, sellerId))
+                .map(line => line.groupId as ID),
+        );
+        if (!candidateIds.length) {
+            return;
+        }
+        const groups = await this.connection.getRepository(ctx, OrderLineGroup).find({
+            where: { id: In(candidateIds), productVariantId: kitVariantId },
+            order: { id: 'ASC' },
+        });
+        for (const group of groups) {
+            group.lines = this.linesOfGroup(order, group.id);
+            const [firstLine] = group.lines;
+            if (await this.customFieldsAreEqual(ctx, firstLine, customFields, firstLine.customFields)) {
+                return group;
+            }
+        }
+    }
+
+    /**
+     * @description
+     * The {@link OrderLineGroup} of the Order with the given id. Its `lines` are the objects in
+     * `order.lines`.
+     *
+     * @since 4.0.0
+     */
+    async getOrderLineGroupOrThrow(ctx: RequestContext, order: Order, groupId: ID): Promise<OrderLineGroup> {
+        const group = await this.connection
+            .getRepository(ctx, OrderLineGroup)
+            .findOne({ where: { id: groupId, orderId: order.id } });
+        if (!group) {
+            throw new EntityNotFoundError('OrderLineGroup', groupId);
+        }
+        group.lines = this.linesOfGroup(order, group.id);
+        return group;
+    }
+
+    /**
+     * @description
+     * The components of a kit which is not in the Order yet, each with its ProductVariant priced
+     * for the offer of the given Seller. Throws an `EntityNotFoundError` for a component which the
+     * Order cannot contain.
+     *
+     * @since 4.0.0
+     */
+    async getKitComponents(
+        ctx: RequestContext,
+        order: Order,
+        kit: ProductVariant,
+        sellerId: ID | null,
+    ): Promise<KitComponent[]> {
+        const components = await this.stockLevelService.getVariantComponents(ctx, kit);
+        const result: KitComponent[] = [];
+        for (const component of components) {
+            result.push({
+                variant: await this.getProductVariantOrThrow(
+                    ctx,
+                    component.productVariantId,
+                    order,
+                    sellerId,
+                ),
+                quantity: component.quantity,
+            });
+        }
+        return result;
+    }
+
+    /**
+     * @description
+     * The components of a kit in the Order, as they were when its group was created.
+     *
+     * @since 4.0.0
+     */
+    getGroupComponents(group: OrderLineGroup): KitComponent[] {
+        return group.lines.map(line => ({ variant: line.productVariant, quantity: line.groupQuantity ?? 1 }));
+    }
+
+    /**
+     * @description
+     * The units of the kit, at most `quantity`, which the saleable stock of its components allows
+     * in the Order. The lines in `groupLines` (the lines of the kit's group, if there is one) do
+     * not count as other lines of a component. `stockCtx` is as for
+     * {@link OrderModifier.constrainQuantityToSaleable}.
+     *
+     * @since 4.0.0
+     */
+    async constrainKitQuantityToSaleable(
+        stockCtx: RequestContext,
+        order: Order,
+        components: KitComponent[],
+        quantity: number,
+        sellerId: ID | null,
+        groupLines: OrderLine[] = [],
+        options?: StockLevelReadOptions,
+    ): Promise<number> {
+        let result = quantity;
+        for (const { variant, quantity: perKit } of components) {
+            const inOtherLines = summate(
+                order.lines.filter(
+                    line =>
+                        !groupLines.includes(line) &&
+                        idsAreEqual(line.productVariantId, variant.id) &&
+                        isSameSeller(line.sellerId, sellerId),
+                ),
+                'quantity',
+            );
+            const saleable = await this.productVariantService.getSaleableStockLevel(stockCtx, variant, {
+                ...options,
+                sellerId,
+                orderId: order.id,
+            });
+            result = Math.min(result, Math.floor((saleable - inOtherLines) / perKit));
+        }
+        return Math.max(result, 0);
+    }
+
+    /**
+     * @description
+     * Creates an {@link OrderLineGroup} for the kit with quantity 0, and one OrderLine for each of
+     * its components. The lines take the custom fields and the Seller of the kit.
+     *
+     * @since 4.0.0
+     */
+    async createOrderLineGroup(
+        ctx: RequestContext,
+        order: Order,
+        kit: ProductVariant,
+        components: KitComponent[],
+        customFields: { [key: string]: any } | undefined,
+        sellerId: ID | null,
+    ): Promise<OrderLineGroup> {
+        const translated = await this.connection.getRepository(ctx, ProductVariant).findOne({
+            where: { id: kit.id },
+            relations: { translations: true },
+        });
+        const featuredAssetId = kit.featuredAssetId ?? kit.product.featuredAssetId;
+        const group = await this.connection.getRepository(ctx, OrderLineGroup).save(
+            new OrderLineGroup({
+                order: { id: order.id },
+                productVariant: { id: kit.id },
+                sellerId,
+                quantity: 0,
+                name: translated ? this.translator.translate(translated, ctx).name : '',
+                sku: kit.sku,
+                featuredAsset: featuredAssetId ? { id: featuredAssetId } : null,
+            }),
+        );
+        group.lines = [];
+        for (const component of components) {
+            group.lines.push(
+                await this.createOrderLine(ctx, order, component.variant, customFields, sellerId, {
+                    group,
+                    groupId: group.id,
+                    groupQuantity: component.quantity,
+                }),
+            );
+        }
+        return group;
+    }
+
+    /**
+     * @description
+     * Sets the units of the kit of the group, and changes the quantity of each of its lines by the
+     * same number of kits. Returns the lines.
+     *
+     * @since 4.0.0
+     */
+    async setOrderLineGroupQuantity(
+        ctx: RequestContext,
+        order: Order,
+        group: OrderLineGroup,
+        quantity: number,
+    ): Promise<OrderLine[]> {
+        const change = quantity - group.quantity;
+        group.quantity = quantity;
+        await this.connection.getRepository(ctx, OrderLineGroup).update(group.id, { quantity });
+        for (const line of group.lines) {
+            const lineQuantity = Math.max(line.quantity + change * (line.groupQuantity ?? 1), 0);
+            await this.updateOrderLineQuantity(ctx, line, lineQuantity, order);
+        }
+        return group.lines;
+    }
+
+    /**
+     * @description
+     * Deletes the {@link OrderLineGroup}s of the given removed lines which have no line left in the
+     * Order.
+     *
+     * @since 4.0.0
+     */
+    async deleteEmptyOrderLineGroups(ctx: RequestContext, order: Order, removedLines: OrderLine[]) {
+        const emptyGroupIds = unique(
+            removedLines.filter(line => line.groupId != null).map(line => line.groupId as ID),
+        ).filter(groupId => !this.linesOfGroup(order, groupId).length);
+        if (emptyGroupIds.length) {
+            await this.connection.getRepository(ctx, OrderLineGroup).delete({ id: In(emptyGroupIds) });
+        }
+    }
+
+    private linesOfGroup(order: Order, groupId: ID): OrderLine[] {
+        return order.lines.filter(line => line.groupId != null && idsAreEqual(line.groupId, groupId));
+    }
+
+    /**
+     * @description
      * The part of the line changes that {@link OrderPricingStrategy}.afterPricing returned that would
      * change the Order (`changes` is `undefined` when nothing would change). A refused `pricingKey`
-     * is never added. A line with `customerCanChangeQuantity` keeps its quantity once it is there.
+     * is never added, and neither is a line of a kit (see {@link VariantComponentStrategy}), with a
+     * warning. A line with `customerCanChangeQuantity` keeps its quantity once it is there.
      * Each quantity is limited to the saleable stock of its ProductVariant and to the
      * `orderLineItemsLimit` and `orderItemsLimit`, with a warning when a line gets fewer units.
      * The lines that get fewer units than asked for (or, on a line the customer may change, than
@@ -344,6 +598,14 @@ export class OrderModifier {
         const shortfalls: StrategyLineShortfall[] = [];
         for (const add of changes?.addLines ?? []) {
             if (refusedPricingKeys.includes(add.pricingKey)) {
+                continue;
+            }
+            if (await this.stockLevelService.isKit(ctx, add.productVariantId)) {
+                // A strategy's line is one OrderLine, so it cannot be a kit with a line per component
+                Logger.warn(
+                    `Order ${order.code}: the line "${add.pricingKey}" is not added, because its ProductVariant is a kit`,
+                    'OrderPricing',
+                );
                 continue;
             }
             const existing = lineFor(add.pricingKey);
@@ -809,6 +1071,28 @@ export class OrderModifier {
         if (this.noChangesSpecified(input)) {
             return new NoChangesSpecifiedError();
         }
+        // The units of a kit change the quantity of each line of its group by the same number of
+        // kits. A line of a group is not adjusted by itself.
+        for (const { orderLineId } of input.adjustOrderLines ?? []) {
+            if (order.lines.find(line => idsAreEqual(line.id, orderLineId))?.groupId != null) {
+                throw new UserInputError('error.order-modification-cannot-adjust-group-line', {
+                    id: orderLineId,
+                });
+            }
+        }
+        const adjustedGroups: Array<{ group: OrderLineGroup; quantity: number }> = [];
+        const groupRows: OrderLineInput[] = [];
+        for (const { orderLineGroupId, quantity } of input.adjustOrderLineGroups ?? []) {
+            const group = await this.getOrderLineGroupOrThrow(ctx, order, orderLineGroupId);
+            adjustedGroups.push({ group, quantity });
+            for (const line of group.lines) {
+                const change = (quantity - group.quantity) * (line.groupQuantity ?? 1);
+                groupRows.push({ orderLineId: line.id, quantity: Math.max(line.quantity + change, 0) });
+            }
+        }
+        if (groupRows.length) {
+            input = { ...input, adjustOrderLines: [...(input.adjustOrderLines ?? []), ...groupRows] };
+        }
         const { orderItemsLimit, promotionFreezeStrategy } = this.configService.orderOptions;
         // Decided on the Order as it was paid for, before anything below changes it
         const freezePromotions = await promotionFreezeStrategy.shouldFreezePromotions(ctx, order, input);
@@ -878,6 +1162,61 @@ export class OrderModifier {
 
             const customFields = (row as any).customFields || {};
             const sellerId = row.sellerId ?? null;
+            if (await this.stockLevelService.isKit(ctx, productVariantId)) {
+                const group = await this.getExistingOrderLineGroup(
+                    ctx,
+                    order,
+                    productVariantId,
+                    customFields,
+                    sellerId,
+                );
+                const kit = await this.getProductVariantOrThrow(ctx, productVariantId, order, sellerId);
+                const components = group
+                    ? this.getGroupComponents(group)
+                    : await this.getKitComponents(ctx, order, kit, sellerId);
+                // See the comment on the stock check of a line below. The allocated units of the
+                // Order are not saleable already, so no line counts as another line.
+                const kitQuantity = await this.constrainKitQuantityToSaleable(
+                    stockCtx,
+                    order,
+                    components,
+                    quantity,
+                    sellerId,
+                    order.lines,
+                    { lockStockLevels: true },
+                );
+                const units = kitQuantity * summate(components, 'quantity');
+                if (orderItemsLimit < currentItemsCount + units) {
+                    return new OrderLimitError({ maxItems: orderItemsLimit });
+                } else {
+                    currentItemsCount += units;
+                }
+                if (kitQuantity < quantity) {
+                    return new InsufficientStockError({ quantityAvailable: kitQuantity, order });
+                }
+                const kitGroup =
+                    group ??
+                    (await this.createOrderLineGroup(ctx, order, kit, components, customFields, sellerId));
+                const initialQuantities = new Map(kitGroup.lines.map(line => [line, line.quantity]));
+                for (const kitLine of await this.setOrderLineGroupQuantity(
+                    ctx,
+                    order,
+                    kitGroup,
+                    kitGroup.quantity + quantity,
+                )) {
+                    updatedOrderLineIds.push(kitLine.id);
+                    const kitModificationLine = await this.connection
+                        .getRepository(ctx, OrderModificationLine)
+                        .save(
+                            new OrderModificationLine({
+                                orderLine: kitLine,
+                                quantity: kitLine.quantity - (initialQuantities.get(kitLine) ?? 0),
+                            }),
+                        );
+                    modification.lines.push(kitModificationLine);
+                }
+                continue;
+            }
             const orderLine = await this.getOrCreateOrderLine(
                 ctx,
                 order,
@@ -1018,6 +1357,10 @@ export class OrderModifier {
                 updatedOrderLineIds.push(orderLine.id);
             }
         }
+        for (const { group, quantity } of adjustedGroups) {
+            group.quantity = quantity;
+            await this.connection.getRepository(ctx, OrderLineGroup).update(group.id, { quantity });
+        }
 
         const newSurcharges: Surcharge[] = [];
         for (const surchargeInput of input.surcharges ?? []) {
@@ -1152,20 +1495,14 @@ export class OrderModifier {
         // was placed with, even when an address change moves the tax Zone or country. They are only
         // taxed again.
         const { orderItemPriceCalculationStrategy } = this.configService.orderOptions;
-        const entries: OrderLinePriceEntry[] = [];
-        for (const orderLine of updatedOrderLines) {
-            const variant = await this.productVariantService.applyOfferPriceAndTax(
-                orderLine.productVariant,
-                ctx,
-                orderLine.sellerId ?? null,
-                order,
-            );
-            entries.push({
-                line: orderLine,
-                variant,
-                isNewLine: !existingOrderLineIds.has(String(orderLine.id)),
-            });
-        }
+        const entries = await getOrderLinePriceEntries(
+            ctx,
+            this.connection,
+            withOtherLinesOfGroups(order, updatedOrderLines),
+            (variant, sellerId) =>
+                this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId ?? null, order),
+            line => !existingOrderLineIds.has(String(line.id)),
+        );
         await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
             currencyChanged: ctx.currencyCode !== order.currencyCode,
         });
@@ -1423,6 +1760,7 @@ export class OrderModifier {
     private noChangesSpecified(input: ModifyOrderInput): boolean {
         const noChanges =
             !input.adjustOrderLines?.length &&
+            !input.adjustOrderLineGroups?.length &&
             !input.addItems?.length &&
             !input.surcharges?.length &&
             !input.updateShippingAddress &&

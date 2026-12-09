@@ -36,10 +36,10 @@ test.describe('Issue 4730 — list-page column filter with empty search', () => 
         const dialog = page.locator('[role="dialog"]');
         await expect(dialog).toBeVisible();
         await dialog.getByPlaceholder('Enter filter value...').fill('OSS-536-NOMATCH-TOKEN');
-        await dialog.getByRole('button', { name: 'Apply filter' }).click();
-
-        // Wait for the refetch
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            dialog.getByRole('button', { name: 'Apply filter' }).click(),
+        ]);
 
         // Before the fix this would still show `initialCount` rows because the
         // empty-search `contains: ''` clauses (OR'd in via filterOperator)

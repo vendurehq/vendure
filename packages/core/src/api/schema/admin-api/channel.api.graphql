@@ -57,6 +57,8 @@ input CreateChannelInput {
         )
     "The CustomerPool of the Channel's Store. Defaults to the default pool. Only available in a global context. Since 4.0.0"
     customerPoolId: ID
+    "Which global Products and Collections the Channel's Store sells. Defaults to SELECTED. Since 4.0.0"
+    globalCatalog: StoreGlobalCatalog
 }
 
 input UpdateChannelInput {

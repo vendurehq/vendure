@@ -11,7 +11,7 @@ import {
     OrderPlacedEvent,
     RequestContextService,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -24,7 +24,6 @@ import {
     addCustomersToGroupDocument,
     createAddressDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCustomerDocument,
     createCustomerGroupDocument,
     createRoleDocument,
@@ -72,19 +71,17 @@ describe('Customers linked to Stores', () => {
     let customerGroupId: string;
     let createdCustomerId: string;
 
-    async function createChannel(code: string, token: string) {
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+    async function addStore(code: string, token: string) {
+        const { storeId } = await createStore(adminClient, {
+            code,
+            token,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        return (channel as { id: string }).id;
+        return storeId;
     }
 
     async function asAdmin(credentials: { emailAddress: string; password: string } | 'superadmin') {
@@ -123,8 +120,8 @@ describe('Customers linked to Stores', () => {
         });
         [firstCustomer, secondCustomer, thirdCustomer] = customers.items;
 
-        const secondChannelId = await createChannel('second-channel', SECOND_CHANNEL_TOKEN);
-        await createChannel('third-channel', THIRD_CHANNEL_TOKEN);
+        const secondChannelId = await addStore('second-channel', SECOND_CHANNEL_TOKEN);
+        await addStore('third-channel', THIRD_CHANNEL_TOKEN);
 
         const { createCustomerGroup } = await adminClient.query(createCustomerGroupDocument, {
             input: { name: 'TestGroup' },

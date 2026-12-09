@@ -27,6 +27,7 @@ import { forwardRef, useImperativeHandle, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
 import { useRefundOrder } from '../hooks/use-refund-order.js';
+import { getAvailableKitUnits, getOrderTableRows } from '../utils/order-line-groups.js';
 import { Order } from '../utils/order-types.js';
 import {
     getMaxRefundableQuantity,
@@ -34,7 +35,7 @@ import {
     getShippingLineLabel,
     lineCanBeRefunded,
 } from '../utils/order-utils.js';
-import { RefundTarget } from '../utils/refund-utils.js';
+import { getKitLineSelections, RefundTarget } from '../utils/refund-utils.js';
 
 function RefundTargetRow({
     target,
@@ -191,6 +192,171 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
             setOpen(false);
         };
 
+        const renderLineRow = (line: Order['lines'][number], isKitLine: boolean) => {
+            const canRefund = lineCanBeRefunded(order, line);
+            const maxRefundable = getMaxRefundableQuantity(order, line);
+            const refundableQuantity = getRefundableQuantity(line);
+            const selection = refund.lineSelections[line.id];
+
+            if (!canRefund) return null;
+
+            return (
+                <tr
+                    key={line.id}
+                    className="border-t"
+                    data-testid={isKitLine ? 'refund-kit-line' : undefined}
+                >
+                    <td className="p-2">
+                        <VendureImage
+                            asset={line.featuredAsset}
+                            preset="tiny"
+                            className="w-10 h-10 object-cover"
+                        />
+                    </td>
+                    <td className={isKitLine ? 'p-2 ps-8' : 'p-2'}>
+                        <div className={isKitLine ? 'text-muted-foreground' : 'font-medium'}>
+                            {line.productVariant.name}
+                        </div>
+                        <div className="text-muted-foreground text-xs">
+                            <Trans>SKU:</Trans> {line.productVariant.sku}
+                        </div>
+                    </td>
+                    <td className="p-2 text-right">
+                        {formatCurrency(line.proratedUnitPriceWithTax, order.currencyCode)}
+                    </td>
+                    <td className="p-2 text-center">
+                        {refundableQuantity}
+                        {maxRefundable < refundableQuantity && (
+                            <div className="text-xs text-muted-foreground">
+                                <Trans>({maxRefundable} refundable)</Trans>
+                            </div>
+                        )}
+                    </td>
+                    {isKitLine ? (
+                        <>
+                            <td className="p-2 text-center text-muted-foreground">
+                                {selection?.quantity || 0}
+                            </td>
+                            <td className="p-2" />
+                        </>
+                    ) : (
+                        <>
+                            <td className="p-2 text-center">
+                                <Input
+                                    type="number"
+                                    min={0}
+                                    max={maxRefundable}
+                                    value={selection?.quantity || ''}
+                                    placeholder="0"
+                                    data-testid="refund-quantity"
+                                    onChange={e => {
+                                        const value = Math.min(
+                                            Math.max(0, Number.parseInt(e.target.value, 10) || 0),
+                                            maxRefundable,
+                                        );
+                                        refund.onRefundQuantityChange(line.id, value);
+                                    }}
+                                    className="w-20 text-right"
+                                />
+                            </td>
+                            <td className="p-2 text-center">
+                                <div className="flex items-center justify-center">
+                                    <Checkbox
+                                        checked={selection?.cancel ?? false}
+                                        disabled={!selection?.quantity}
+                                        onCheckedChange={checked => refund.onCancelChange(line.id, !!checked)}
+                                    />
+                                </div>
+                            </td>
+                        </>
+                    )}
+                </tr>
+            );
+        };
+
+        // A kit is refunded and cancelled by whole kits: its quantity sets the quantity of each of
+        // its lines.
+        const renderKitRow = (group: Order['lineGroups'][number], lines: Array<Order['lines'][number]>) => {
+            if (!lines.some(line => lineCanBeRefunded(order, line))) {
+                return null;
+            }
+            const maxRefundable = (line: Order['lines'][number]) => getMaxRefundableQuantity(order, line);
+            const maxKits = getAvailableKitUnits(lines, maxRefundable);
+            const selectedKits = getAvailableKitUnits(
+                lines,
+                line => refund.lineSelections[line.id]?.quantity ?? 0,
+            );
+            const cancel = lines.every(line => refund.lineSelections[line.id]?.cancel);
+            return (
+                <tr key={`kit-${group.id}`} className="border-t" data-testid="refund-kit">
+                    <td className="p-2">
+                        <VendureImage
+                            asset={group.featuredAsset}
+                            preset="tiny"
+                            className="w-10 h-10 object-cover"
+                        />
+                    </td>
+                    <td className="p-2">
+                        <div className="font-medium">
+                            {group.name}{' '}
+                            <span className="text-muted-foreground font-normal">
+                                (<Trans>Kit</Trans>)
+                            </span>
+                        </div>
+                        <div className="text-muted-foreground text-xs">
+                            <Trans>SKU:</Trans> {group.sku}
+                        </div>
+                    </td>
+                    <td className="p-2 text-right">
+                        {formatCurrency(group.unitPriceWithTax, order.currencyCode)}
+                    </td>
+                    <td className="p-2 text-center">
+                        {group.quantity}
+                        {maxKits < group.quantity && (
+                            <div className="text-xs text-muted-foreground">
+                                <Trans>({maxKits} refundable)</Trans>
+                            </div>
+                        )}
+                    </td>
+                    <td className="p-2 text-center">
+                        <Input
+                            type="number"
+                            min={0}
+                            max={maxKits}
+                            value={selectedKits || ''}
+                            placeholder="0"
+                            data-testid="refund-kit-quantity"
+                            onChange={e => {
+                                const kits = Math.min(
+                                    Math.max(0, Number.parseInt(e.target.value, 10) || 0),
+                                    maxKits,
+                                );
+                                // Like a line, a kit is cancelled by default when it is first selected
+                                const cancelKits = selectedKits === 0 ? true : cancel;
+                                refund.onLineSelectionsChange(
+                                    getKitLineSelections(lines, kits, cancelKits, maxRefundable),
+                                );
+                            }}
+                            className="w-20 text-right"
+                        />
+                    </td>
+                    <td className="p-2 text-center">
+                        <div className="flex items-center justify-center">
+                            <Checkbox
+                                checked={selectedKits > 0 && cancel}
+                                disabled={!selectedKits}
+                                onCheckedChange={checked =>
+                                    refund.onLineSelectionsChange(
+                                        getKitLineSelections(lines, selectedKits, !!checked, maxRefundable),
+                                    )
+                                }
+                            />
+                        </div>
+                    </td>
+                </tr>
+            );
+        };
+
         const remaining = refund.refundTotal - refund.amountToRefundTotal;
 
         const renderTargetRows = (type: RefundTarget['type']) =>
@@ -254,76 +420,11 @@ export const RefundOrderDialog = forwardRef<RefundOrderDialogRef, RefundOrderDia
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {order.lines.map(line => {
-                                            const canRefund = lineCanBeRefunded(order, line);
-                                            const maxRefundable = getMaxRefundableQuantity(order, line);
-                                            const refundableQuantity = getRefundableQuantity(line);
-                                            const selection = refund.lineSelections[line.id];
-
-                                            if (!canRefund) return null;
-
-                                            return (
-                                                <tr key={line.id} className="border-t">
-                                                    <td className="p-2">
-                                                        <VendureImage
-                                                            asset={line.featuredAsset}
-                                                            preset="tiny"
-                                                            className="w-10 h-10 object-cover"
-                                                        />
-                                                    </td>
-                                                    <td className="p-2">
-                                                        <div className="font-medium">
-                                                            {line.productVariant.name}
-                                                        </div>
-                                                        <div className="text-muted-foreground text-xs">
-                                                            <Trans>SKU:</Trans> {line.productVariant.sku}
-                                                        </div>
-                                                    </td>
-                                                    <td className="p-2 text-right">
-                                                        {formatCurrency(
-                                                            line.proratedUnitPriceWithTax,
-                                                            order.currencyCode,
-                                                        )}
-                                                    </td>
-                                                    <td className="p-2 text-center">
-                                                        {refundableQuantity}
-                                                        {maxRefundable < refundableQuantity && (
-                                                            <div className="text-xs text-muted-foreground">
-                                                                <Trans>({maxRefundable} refundable)</Trans>
-                                                            </div>
-                                                        )}
-                                                    </td>
-                                                    <td className="p-2 text-center">
-                                                        <Input
-                                                            type="number"
-                                                            min={0}
-                                                            max={maxRefundable}
-                                                            value={selection?.quantity || ''}
-                                                            placeholder="0"
-                                                            data-testid="refund-quantity"
-                                                            onChange={e => {
-                                                                const value = Math.min(
-                                                                    Math.max(0, Number.parseInt(e.target.value, 10) || 0),
-                                                                    maxRefundable,
-                                                                );
-                                                                refund.onRefundQuantityChange(line.id, value);
-                                                            }}
-                                                            className="w-20 text-right"
-                                                        />
-                                                    </td>
-                                                    <td className="p-2 text-center">
-                                                        <div className="flex items-center justify-center">
-                                                            <Checkbox
-                                                                checked={selection?.cancel ?? false}
-                                                                disabled={!selection?.quantity}
-                                                                onCheckedChange={checked =>
-                                                                    refund.onCancelChange(line.id, !!checked)
-                                                                }
-                                                            />
-                                                        </div>
-                                                    </td>
-                                                </tr>
-                                            );
+                                        {getOrderTableRows(order.lines, order.lineGroups).map(row => {
+                                            if (row.type === 'kit') {
+                                                return renderKitRow(row.group, row.lines);
+                                            }
+                                            return renderLineRow(row.line, row.type === 'kit-line');
                                         })}
                                     </tbody>
                                 </table>

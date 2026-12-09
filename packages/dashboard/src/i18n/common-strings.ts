@@ -82,6 +82,8 @@ const commonI18nString = {
         /* i18n*/ 'fieldName.firstName',
         /* i18n*/ 'fieldName.fulfillmentHandlerCode',
         /* i18n*/ 'fieldName.fulfillmentLines',
+        /* i18n*/ 'fieldName.group',
+        /* i18n*/ 'fieldName.groupQuantity',
         /* i18n*/ 'fieldName.id',
         /* i18n*/ 'fieldName.isDefault',
         /* i18n*/ 'fieldName.isPrivate',

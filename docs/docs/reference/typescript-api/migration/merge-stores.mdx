@@ -1,0 +1,428 @@
+---
+title: "MergeStores"
+generated: true
+---
+## mergeStores
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="257" packageName="@vendure/core" since="4.0.0" />
+
+Merges several Stores into the Markets or SalesChannels of one target Store, in one transaction:
+the source Stores' Markets or SalesChannels, Orders, customers, role assignments, catalog rows,
+price lists, promotions, methods, settings and every row they own, also those of plugin entities,
+move to the target. The source Stores are then removed. See the
+[upgrade guide](/developer-guide/migrating-from-v3/database-migration#merging-stores) for
+what moves where.
+
+It throws, and writes nothing, when a blocker of [previewStoreMerge](/reference/typescript-api/migration/merge-stores#previewstoremerge) applies, and when
+`expectedPreview` is given and the merge differs from it, as when the data changed since a person
+agreed to the preview.
+
+Restart the servers and workers afterwards, and rebuild the search index.
+
+*Example*
+
+```ts
+const preview = await previewStoreMerge(queryRunner, { target: 'de', sources: ['at', 'ch'], mode: 'markets' });
+// ...show the preview...
+await mergeStores(queryRunner, { target: 'de', sources: ['at', 'ch'], mode: 'markets', expectedPreview: preview });
+```
+
+```ts title="Signature"
+function mergeStores(queryRunner: QueryRunner, options: StoreMergeOptions & { expectedPreview?: StoreMergePreview }): Promise<StoreMergePreview>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/merge-stores#storemergeoptions'>StoreMergeOptions</a> &#38; { expectedPreview?: <a href='/reference/typescript-api/migration/merge-stores#storemergepreview'>StoreMergePreview</a> }`} />
+
+## previewStoreMergeOfDatabase
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="396" packageName="@vendure/core" since="4.0.0" />
+
+Runs [previewStoreMerge](/reference/typescript-api/migration/merge-stores#previewstoremerge) against the database of the config, as `vendure store merge`
+does without `--apply`. It changes nothing.
+
+```ts title="Signature"
+function previewStoreMergeOfDatabase(userConfig: Partial<VendureConfig>, options: StoreMergeOptions): Promise<StoreMergePreview>
+```
+Parameters
+
+### userConfig
+
+<MemberInfo kind="parameter" type={`Partial<<a href='/reference/typescript-api/configuration/vendure-config#vendureconfig'>VendureConfig</a>>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/merge-stores#storemergeoptions'>StoreMergeOptions</a>`} />
+
+## mergeStoresOfDatabase
+
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="412" packageName="@vendure/core" since="4.0.0" />
+
+Runs [mergeStores](/reference/typescript-api/migration/merge-stores#mergestores) against the database of the config, as `vendure store merge --apply`
+does.
+
+```ts title="Signature"
+function mergeStoresOfDatabase(userConfig: Partial<VendureConfig>, options: StoreMergeOptions & { expectedPreview?: StoreMergePreview }): Promise<StoreMergePreview>
+```
+Parameters
+
+### userConfig
+
+<MemberInfo kind="parameter" type={`Partial<<a href='/reference/typescript-api/configuration/vendure-config#vendureconfig'>VendureConfig</a>>`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/merge-stores#storemergeoptions'>StoreMergeOptions</a> &#38; { expectedPreview?: <a href='/reference/typescript-api/migration/merge-stores#storemergepreview'>StoreMergePreview</a> }`} />
+
+## StoreMergeMode
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+What [mergeStores](/reference/typescript-api/migration/merge-stores#mergestores) turns the source Stores into:
+
+- `markets`: their Markets move to the target Store, each with its currency, countries and tax
+  settings. Use it for a Store per country or region of one brand.
+- `salesChannels`: their SalesChannels move to the target Store, and each of their Markets is
+  folded into the target's Market of the same currency. Use it for a Store per touchpoint, such as
+  a web shop and an app with the same products and prices.
+
+```ts title="Signature"
+type StoreMergeMode = 'markets' | 'salesChannels'
+```
+## StoreMergeOptions
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
+
+Options of [previewStoreMerge](/reference/typescript-api/migration/merge-stores#previewstoremerge) and [mergeStores](/reference/typescript-api/migration/merge-stores#mergestores).
+
+```ts title="Signature"
+interface StoreMergeOptions {
+    target: string;
+    sources: string[];
+    mode: StoreMergeMode;
+}
+```
+
+<div className="members-wrapper">
+
+### target
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### sources
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### mode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/merge-stores#storemergemode'>StoreMergeMode</a>`}   />
+
+
+
+
+</div>
+## StoreMergeBlocker
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+
+A reason why the Stores can't be merged. Nothing is written while there is one.
+
+```ts title="Signature"
+interface StoreMergeBlocker {
+    code: string;
+    message: string;
+}
+```
+
+<div className="members-wrapper">
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### message
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## StoreMergePreview
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
+
+What [previewStoreMerge](/reference/typescript-api/migration/merge-stores#previewstoremerge) found, and [mergeStores](/reference/typescript-api/migration/merge-stores#mergestores) did. A preview is the merge itself,
+run in a transaction which is rolled back, so its counts are those the merge writes.
+
+```ts title="Signature"
+interface StoreMergePreview {
+    mode: StoreMergeMode;
+    target: string;
+    sources: string[];
+    applied: boolean;
+    blocking: StoreMergeBlocker[];
+    roleAssignments: {
+        moved: number;
+        duplicates: number;
+        widened: Array<{ user: string; role: string; from: string }>;
+    };
+    markets: Array<{
+        code: string;
+        from: string;
+        currencyCode: string;
+        movedAs?: string;
+        mergedInto?: string;
+    }>;
+    salesChannels: Array<{
+        code: string;
+        token: string;
+        from: string;
+        movedAs?: string;
+        defaultMarket: string | null;
+        allowedMarkets?: string[];
+    }>;
+    catalog: {
+        globalCatalog: string;
+        /**
+         * The ProductStore, CollectionStore and Listing rows which moved, those dropped because the
+         * target had one, and those written or changed to list the union of the merged catalogs.
+         */
+        rows: { moved: number; duplicates: number; written: number; changed: number };
+        /** The exclusion rows written, so that each Market or SalesChannel offers what its Store offered. */
+        exclusions: {
+            marketProducts: number;
+            marketVariants: number;
+            salesChannelProducts: number;
+            salesChannelVariants: number;
+        };
+        /** Collections which only some of the merged Stores listed. A Collection has no Market gate, so the merged Store lists them everywhere. */
+        widenedCollections: string[];
+    };
+    priceLists: Array<{
+        code: string;
+        from: string;
+        currencyCode: string;
+        /**
+         * - `base`: the target's base list for its currency.
+         * - `market-limited`: no longer a base list, limited to `markets` with priority 1, because
+         *   the target has a base list in the currency.
+         * - `limited-to-markets`: a list which applied in every Market of its Store, now limited to
+         *   those Markets.
+         * - `disabled`: a list in a currency which its Store had no Market for, so it applied
+         *   nowhere. It is disabled, so it does not start to apply in the merged Markets.
+         * - `entries-merged`: a base list whose prices the target's base list of the currency took.
+         * - `widened`: salesChannels mode, a list other than a base list. A price list cannot be
+         *   limited to SalesChannels, so it now applies in every SalesChannel of the merged Store.
+         * - `moved`: any other list.
+         */
+        action:
+            | 'base'
+            | 'market-limited'
+            | 'limited-to-markets'
+            | 'disabled'
+            | 'entries-merged'
+            | 'widened'
+            | 'moved';
+        movedAs?: string;
+        markets?: string[];
+        /** For `entries-merged`: the entries the target's list took. The others were equal. */
+        entries?: number;
+    }>;
+    promotions: Array<{
+        name: string;
+        couponCode: string | null;
+        stores: string[];
+        /** The duplicates which were soft-deleted. */
+        removed: number;
+        /**
+         * The Orders which used a duplicate, and now count as using the kept Promotion: its usage
+         * limits count them, so a used single-use coupon stays used.
+         */
+        usagesMoved?: number;
+        /** The SalesChannels which a `sales_channel` condition now limits the Promotion to. */
+        limitedToSalesChannels?: string[];
+    }>;
+    shippingMethods: Array<{
+        code: string;
+        from: string;
+        /**
+         * - `removed-duplicate`: the same code and configuration as the kept method; soft-deleted.
+         * - `renamed`: the same code as another method, another configuration; renamed to `movedAs`.
+         * - `widened`: a method which not every merged Store had. A shipping method cannot be
+         *   limited to Markets or SalesChannels, so it is now offered wherever the merged Store sells.
+         * - `moved`: a source's method which every merged Store had.
+         */
+        action: 'moved' | 'removed-duplicate' | 'renamed' | 'widened';
+        movedAs?: string;
+        /** For `renamed`: whether it is widened as well. */
+        widened?: boolean;
+    }>;
+    paymentMethods: Array<{
+        code: string;
+        from: string;
+        /**
+         * - `removed-duplicate`: the same code (and configuration) as the kept method; deleted. The
+         *   rows which referenced it by id, such as those of plugin tables, now reference the kept one.
+         * - `limited-to-markets`: markets mode, the kept method is limited to the Markets where a
+         *   method of its code was offered.
+         * - `widened`: salesChannels mode, a method which not every merged Store had. A payment method
+         *   cannot be limited to SalesChannels, so it is now offered in every SalesChannel.
+         * - `moved`: a source's method, offered as before.
+         */
+        action: 'moved' | 'removed-duplicate' | 'limited-to-markets' | 'widened';
+        markets?: string[];
+        /** For `removed-duplicate`: the rows of other tables which referenced it, re-pointed to the kept method. */
+        referencesMoved?: number;
+    }>;
+    stockLocations: Array<{ market?: string; salesChannel?: string; locations: string[] }>;
+    customers: { moved: number; duplicates: number };
+    orders: Record<string, number>;
+    settings: { moved: number; conflicts: Array<{ key: string; scope: string }> };
+    storeSettingDifferences: Array<{ store: string; field: string; value: unknown; target: unknown }>;
+    rowsChanged: Record<string, number>;
+    removedStores: string[];
+    notes: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### mode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/merge-stores#storemergemode'>StoreMergeMode</a>`}   />
+
+
+### target
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### sources
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### applied
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### blocking
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/merge-stores#storemergeblocker'>StoreMergeBlocker</a>[]`}   />
+
+
+### roleAssignments
+
+<MemberInfo kind="property" type={`{         moved: number;         duplicates: number;         widened: Array<{ user: string; role: string; from: string }>;     }`}   />
+
+
+### markets
+
+<MemberInfo kind="property" type={`Array<{         code: string;         from: string;         currencyCode: string;         movedAs?: string;         mergedInto?: string;     }>`}   />
+
+
+### salesChannels
+
+<MemberInfo kind="property" type={`Array<{         code: string;         token: string;         from: string;         movedAs?: string;         defaultMarket: string | null;         allowedMarkets?: string[];     }>`}   />
+
+
+### catalog
+
+<MemberInfo kind="property" type={`{         globalCatalog: string;         /**          * The <a href='/reference/typescript-api/entities/product-store#productstore'>ProductStore</a>, <a href='/reference/typescript-api/entities/collection-store#collectionstore'>CollectionStore</a> and <a href='/reference/typescript-api/entities/listing#listing'>Listing</a> rows which moved, those dropped because the          * target had one, and those written or changed to list the union of the merged catalogs.          */         rows: { moved: number; duplicates: number; written: number; changed: number };         /** The exclusion rows written, so that each <a href='/reference/typescript-api/entities/market#market'>Market</a> or <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> offers what its <a href='/reference/typescript-api/entities/store#store'>Store</a> offered. */         exclusions: {             marketProducts: number;             marketVariants: number;             salesChannelProducts: number;             salesChannelVariants: number;         };         /** Collections which only some of the merged Stores listed. A <a href='/reference/typescript-api/entities/collection#collection'>Collection</a> has no <a href='/reference/typescript-api/entities/market#market'>Market</a> gate, so the merged <a href='/reference/typescript-api/entities/store#store'>Store</a> lists them everywhere. */         widenedCollections: string[];     }`}   />
+
+
+### priceLists
+
+<MemberInfo kind="property" type={`Array<{         code: string;         from: string;         currencyCode: string;         /**          * - \`base\`: the target's base list for its currency.          * - \`market-limited\`: no longer a base list, limited to \`markets\` with priority 1, because          *   the target has a base list in the currency.          * - \`limited-to-markets\`: a list which applied in every <a href='/reference/typescript-api/entities/market#market'>Market</a> of its <a href='/reference/typescript-api/entities/store#store'>Store</a>, now limited to          *   those Markets.          * - \`disabled\`: a list in a currency which its <a href='/reference/typescript-api/entities/store#store'>Store</a> had no <a href='/reference/typescript-api/entities/market#market'>Market</a> for, so it applied          *   nowhere. It is disabled, so it does not start to apply in the merged Markets.          * - \`entries-merged\`: a base list whose prices the target's base list of the currency took.          * - \`widened\`: salesChannels mode, a list other than a base list. A price list cannot be          *   limited to SalesChannels, so it now applies in every <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> of the merged <a href='/reference/typescript-api/entities/store#store'>Store</a>.          * - \`moved\`: any other list.          */         action:             | 'base'             | 'market-limited'             | 'limited-to-markets'             | 'disabled'             | 'entries-merged'             | 'widened'             | 'moved';         movedAs?: string;         markets?: string[];         /** For \`entries-merged\`: the entries the target's list took. The others were equal. */         entries?: number;     }>`}   />
+
+
+### promotions
+
+<MemberInfo kind="property" type={`Array<{         name: string;         couponCode: string | null;         stores: string[];         /** The duplicates which were soft-deleted. */         removed: number;         /**          * The Orders which used a duplicate, and now count as using the kept <a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a>: its usage          * limits count them, so a used single-use coupon stays used.          */         usagesMoved?: number;         /** The SalesChannels which a \`sales_channel\` condition now limits the <a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a> to. */         limitedToSalesChannels?: string[];     }>`}   />
+
+
+### shippingMethods
+
+<MemberInfo kind="property" type={`Array<{         code: string;         from: string;         /**          * - \`removed-duplicate\`: the same code and configuration as the kept method; soft-deleted.          * - \`renamed\`: the same code as another method, another configuration; renamed to \`movedAs\`.          * - \`widened\`: a method which not every merged <a href='/reference/typescript-api/entities/store#store'>Store</a> had. A shipping method cannot be          *   limited to Markets or SalesChannels, so it is now offered wherever the merged <a href='/reference/typescript-api/entities/store#store'>Store</a> sells.          * - \`moved\`: a source's method which every merged <a href='/reference/typescript-api/entities/store#store'>Store</a> had.          */         action: 'moved' | 'removed-duplicate' | 'renamed' | 'widened';         movedAs?: string;         /** For \`renamed\`: whether it is widened as well. */         widened?: boolean;     }>`}   />
+
+
+### paymentMethods
+
+<MemberInfo kind="property" type={`Array<{         code: string;         from: string;         /**          * - \`removed-duplicate\`: the same code (and configuration) as the kept method; deleted. The          *   rows which referenced it by id, such as those of plugin tables, now reference the kept one.          * - \`limited-to-markets\`: markets mode, the kept method is limited to the Markets where a          *   method of its code was offered.          * - \`widened\`: salesChannels mode, a method which not every merged <a href='/reference/typescript-api/entities/store#store'>Store</a> had. A payment method          *   cannot be limited to SalesChannels, so it is now offered in every <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>.          * - \`moved\`: a source's method, offered as before.          */         action: 'moved' | 'removed-duplicate' | 'limited-to-markets' | 'widened';         markets?: string[];         /** For \`removed-duplicate\`: the rows of other tables which referenced it, re-pointed to the kept method. */         referencesMoved?: number;     }>`}   />
+
+
+### stockLocations
+
+<MemberInfo kind="property" type={`Array<{ market?: string; salesChannel?: string; locations: string[] }>`}   />
+
+
+### customers
+
+<MemberInfo kind="property" type={`{ moved: number; duplicates: number }`}   />
+
+
+### orders
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+### settings
+
+<MemberInfo kind="property" type={`{ moved: number; conflicts: Array<{ key: string; scope: string }> }`}   />
+
+
+### storeSettingDifferences
+
+<MemberInfo kind="property" type={`Array<{ store: string; field: string; value: unknown; target: unknown }>`}   />
+
+
+### rowsChanged
+
+<MemberInfo kind="property" type={`Record<string, number>`}   />
+
+
+### removedStores
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### notes
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## previewStoreMerge
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="218" packageName="@vendure/core" since="4.0.0" />
+
+Shows what [mergeStores](/reference/typescript-api/migration/merge-stores#mergestores) would do, without changing anything: it runs the merge in a
+transaction, or a savepoint of the runner's transaction, and rolls it back. Its `blocking` list
+says why the Stores can't be merged.
+
+```ts title="Signature"
+function previewStoreMerge(queryRunner: QueryRunner, options: StoreMergeOptions): Promise<StoreMergePreview>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/merge-stores#storemergeoptions'>StoreMergeOptions</a>`} />
+

@@ -28,6 +28,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
     async onApplicationBootstrap() {
         this.validateRefundDestinations();
         this.validateBuyerTargetStrategies();
+        this.validateBuyerVisibilityStrategies();
         assertNoOrderTaxCalculationStrategy(this.configService.taxOptions);
         await this.initInjectableStrategies();
         await this.initConfigurableOperations();
@@ -146,6 +147,27 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
         }
     }
 
+    private validateBuyerVisibilityStrategies() {
+        const seen = new Set<string>();
+        for (const { code } of this.configService.catalogOptions.buyerVisibilityStrategies ?? []) {
+            if (!/^[\w-]{1,64}$/.test(code) || seen.has(code)) {
+                throw new VendureStartupError({
+                    code: CORE_STARTUP_ERROR_CODES.invalidBuyerVisibilityCode,
+                    message:
+                        `Invalid BuyerVisibilityStrategy code "${code}". A code must be unique, and at most ` +
+                        '64 letters, digits, "-" or "_".',
+                    fix: [
+                        {
+                            description:
+                                'Give each strategy in catalogOptions.buyerVisibilityStrategies a valid, unique code',
+                        },
+                    ],
+                });
+            }
+            seen.add(code);
+        }
+    }
+
     private validateRefundDestinations() {
         const refundDestinations = this.configService.paymentOptions.refundDestinations ?? [];
         const seen = new Set<string>();
@@ -225,7 +247,9 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             productVariantBuyerPriceStrategy,
             offerSelectionStrategy,
             buyerTargetStrategies,
+            buyerVisibilityStrategies,
             stockDisplayStrategy,
+            variantComponentStrategy,
             stockLocationStrategy,
         } = this.configService.catalogOptions;
         const {
@@ -239,6 +263,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             shopApiKeyStrategy,
             entityAccessControlStrategy,
             customerStoreLinkStrategy,
+            customerImpersonation,
         } = this.configService.authOptions;
         const { taxZoneStrategy, taxLineCalculationStrategy } =
             this.configService.taxOptions;
@@ -298,6 +323,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             productVariantBuyerPriceStrategy,
             offerSelectionStrategy,
             ...(buyerTargetStrategies ?? []),
+            ...(buyerVisibilityStrategies ?? []),
             orderItemPriceCalculationStrategy,
             orderPricingStrategy,
             ...orderProcess,
@@ -306,6 +332,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             stockAllocationStrategy,
             stockReservationStrategy,
             stockDisplayStrategy,
+            variantComponentStrategy,
             ...errorHandlers,
             assetImportStrategy,
             changedPriceHandlingStrategy,
@@ -331,6 +358,9 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             shopApiKeyStrategy,
             entityAccessControlStrategy,
             customerStoreLinkStrategy,
+            ...(customerImpersonation.impersonationStrategy
+                ? [customerImpersonation.impersonationStrategy]
+                : []),
             orderPlacedStrategy,
             moneyStrategy,
             slugStrategy,

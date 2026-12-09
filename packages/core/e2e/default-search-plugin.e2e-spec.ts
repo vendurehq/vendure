@@ -20,6 +20,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -43,7 +44,6 @@ import {
     addOptionGroupToProductDocument,
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
-    createChannelDocument,
     createCollectionDocument,
     createFacetDocument,
     createProductDocument,
@@ -85,8 +85,8 @@ type SearchProductsShopQueryVariablesExt = {
 describe('Default search plugin', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
-            // Used without `init()`, so that the default options (indexStockStatus and
-            // indexCurrencyCode on) are what is tested.
+            // Used without `init()`, so that the default options (indexStockStatus on) are what
+            // is tested.
             plugins: [DefaultSearchPlugin, DefaultJobQueuePlugin],
         }),
     );
@@ -951,14 +951,14 @@ describe('Default search plugin', () => {
     describe('reindex job from the default Channel', () => {
         it('runs with the full rows of the default Channel Store', async () => {
             await awaitRunningJobs(adminClient);
-            // The indexer reads the Channels of the variants with the job's context before it
-            // switches the context to each of those Channels
+            // The indexer reads the Stores of the variants with the job's context before it
+            // switches the context to each of those Stores
             const channelAssignmentService = server.app.get(ChannelAssignmentService);
             const seen: Array<Record<string, unknown>> = [];
-            const getChannelsOfMembers =
-                channelAssignmentService.getChannelsOfMembers.bind(channelAssignmentService);
+            const getStoreIdsOfMembers =
+                channelAssignmentService.getStoreIdsOfMembers.bind(channelAssignmentService);
             const spy = vi
-                .spyOn(channelAssignmentService, 'getChannelsOfMembers')
+                .spyOn(channelAssignmentService, 'getStoreIdsOfMembers')
                 .mockImplementation((ctx: any, ...args: any[]) => {
                     seen.push({
                         isGlobal: ctx.isGlobal,
@@ -966,7 +966,7 @@ describe('Default search plugin', () => {
                         poolCode: ctx.pool?.code,
                         salesChannelToken: ctx.salesChannel?.token,
                     });
-                    return (getChannelsOfMembers as any)(ctx, ...args);
+                    return (getStoreIdsOfMembers as any)(ctx, ...args);
                 });
             try {
                 adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
@@ -1265,7 +1265,7 @@ describe('Default search plugin', () => {
                         productId,
                         optionGroupId: createProductOptionGroup.id,
                     });
-                    // Create the variants in two calls, so that each update-variants job
+                    // Create the variants in two calls, so that each update-scope job
                     // holds fewer than 50 variants and the initial index is complete.
                     const half = variantCount / 2;
                     for (const options of [
@@ -1801,25 +1801,20 @@ describe('Default search plugin', () => {
 
         describe('channel handling', () => {
             const SECOND_CHANNEL_TOKEN = 'second-channel-token';
-            let secondChannel: FragmentOf<typeof channelFragment>;
+            let secondChannel: { id: string; token: string };
 
             beforeAll(async () => {
-                const { createChannel } = await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'second-channel',
-                        token: SECOND_CHANNEL_TOKEN,
-                        defaultLanguageCode: LanguageCode.en,
-                        availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.zh],
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultTaxZoneId: 'T_1',
-                        defaultShippingZoneId: 'T_1',
-                    },
+                const { storeId, token } = await createStore(adminClient, {
+                    code: 'second-channel',
+                    token: SECOND_CHANNEL_TOKEN,
+                    defaultLanguageCode: LanguageCode.en,
+                    availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.zh],
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultTaxZoneId: 'T_1',
+                    defaultShippingZoneId: 'T_1',
                 });
-                const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> =
-                    createErrorResultGuard(input => !!input && !('errorCode' in input));
-                channelGuard.assertSuccess(createChannel);
-                secondChannel = createChannel;
+                secondChannel = { id: storeId, token };
             });
 
             it('assign product to channel', async () => {
@@ -2218,7 +2213,6 @@ describe('Default search plugin', () => {
                         'Cruiser Skateboard',
                         'Curvy Monitor',
                         'Football',
-                        'Gaming PC',
                         'Instant Camera',
                         'Laptop en', // fallback language en
                         'Orchid',
@@ -2232,6 +2226,11 @@ describe('Default search plugin', () => {
                         'Tent',
                         'Tripod',
                         'USB Cable',
+                        // Gaming PC was renamed in en only
+                        'xyz',
+                        // Products without variants have no price, so they are sorted last
+                        'Bread pudding',
+                        'Rice pudding',
                     ];
 
                     expect(search.items.map(i => i.productName)).toEqual(productNames);
@@ -2247,14 +2246,11 @@ describe('Default search plugin', () => {
                         'Cruiser Skateboard',
                         'Curvy Monitor',
                         'Football',
-                        'Gaming PC',
                         'Instant Camera',
                         'Laptop de', // language de
                         'Orchid',
-                        // T_4 was indexed before the default Channel had de, and each Channel's
-                        // rows are written in its own languages, so this falls back to en until
-                        // T_4 is indexed again, like the other Products in the list
-                        'product en',
+                        // Every language of a translation is indexed, whatever the Store's languages
+                        'product de',
                         'Road Bike',
                         'Running Shoe',
                         'Skipping Rope',
@@ -2264,6 +2260,11 @@ describe('Default search plugin', () => {
                         'Tent',
                         'Tripod',
                         'USB Cable',
+                        // Gaming PC was renamed in en only
+                        'xyz',
+                        // Products without variants have no price, so they are sorted last
+                        'Bread pudding',
+                        'Rice pudding',
                     ];
 
                     expect(search.items.map(i => i.productName)).toEqual(productNames);
@@ -2279,7 +2280,6 @@ describe('Default search plugin', () => {
                         'Cruiser Skateboard',
                         'Curvy Monitor',
                         'Football',
-                        'Gaming PC',
                         'Instant Camera',
                         'Laptop zh', // language zh
                         'Orchid',
@@ -2293,6 +2293,11 @@ describe('Default search plugin', () => {
                         'Tent',
                         'Tripod',
                         'USB Cable',
+                        // Gaming PC was renamed in en only
+                        'xyz',
+                        // Products without variants have no price, so they are sorted last
+                        'Bread pudding',
+                        'Rice pudding',
                     ];
 
                     expect(search.items.map(i => i.productName)).toEqual(productNames);
@@ -2347,23 +2352,17 @@ describe('Default search plugin', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
 
-            // Create a second channel for testing stock isolation
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'stock-test-channel',
-                    token: STOCK_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultTaxZoneId: 'T_2',
-                    defaultShippingZoneId: 'T_1',
-                },
+            // Create a second Store for testing stock isolation
+            const { storeId } = await createStore(adminClient, {
+                code: 'stock-test-channel',
+                token: STOCK_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultTaxZoneId: 'T_2',
+                defaultShippingZoneId: 'T_1',
             });
-            const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
-                input => !!input && !('errorCode' in input),
-            );
-            channelGuard.assertSuccess(createChannel);
-            stockTestChannelId = createChannel.id;
+            stockTestChannelId = storeId;
 
             // Create a product with a variant that has stock in the default channel
             const { createProduct } = await adminClient.query(createProductDocument, {

@@ -3,7 +3,9 @@ import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure
 import { ROLE_EDITOR_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import { Role, TransactionalConnection } from '@vendure/core';
 import {
+    CreatedStore,
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -20,7 +22,6 @@ import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignRolesToUserDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     deleteAdministratorDocument,
     deleteChannelDocument,
@@ -39,7 +40,7 @@ describe('Role resolver', () => {
 
     let createdRole: FragmentOf<typeof roleFragment>;
     let defaultRoles: Array<FragmentOf<typeof roleFragment>>;
-    let secondChannel: ChannelFragment;
+    let secondChannel: CreatedStore;
     let limitedAdmin: FragmentOf<typeof administratorFragment>;
     let adminManagerRole: ResultOf<typeof createRoleDocument>['createRole'];
     let orderReaderRole: ResultOf<typeof createRoleDocument>['createRole'];
@@ -352,19 +353,15 @@ describe('Role resolver', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
 
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'second-channel',
-                    token: 'second-channel-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            secondChannel = await createStore(adminClient, {
+                code: 'second-channel',
+                token: 'second-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            channelGuard.assertSuccess(createChannel);
-            secondChannel = createChannel;
 
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
@@ -389,8 +386,8 @@ describe('Role resolver', () => {
                     lastName: 'admin manager',
                     emailAddress: 'channel2@test.com',
                     roleAssignments: [
-                        { roleId: createRole.id, scope: storeScope(secondChannel.id) },
-                        { roleId: roleEditorRole.id, scope: storeScope(secondChannel.id) },
+                        { roleId: createRole.id, scope: storeScope(secondChannel.storeId) },
+                        { roleId: roleEditorRole.id, scope: storeScope(secondChannel.storeId) },
                     ],
                     password: 'test',
                 },
@@ -665,7 +662,7 @@ describe('Role resolver', () => {
                     password: 'test',
                     roleAssignments: [
                         { roleId: globalCustomerRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
-                        { roleId: globalCustomerRole.id, scope: storeScope(secondChannel.id) },
+                        { roleId: globalCustomerRole.id, scope: storeScope(secondChannel.storeId) },
                     ],
                 },
             });
@@ -714,7 +711,9 @@ describe('Role resolver', () => {
                     lastName: 'RoleEditor',
                     emailAddress: 'no-role-editor@test.com',
                     password: 'test',
-                    roleAssignments: [{ roleId: adminManagerRole.id, scope: storeScope(secondChannel.id) }],
+                    roleAssignments: [
+                        { roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) },
+                    ],
                 },
             });
 
@@ -777,7 +776,7 @@ describe('Role resolver', () => {
                     password: 'test',
                     roleAssignments: [
                         { roleId: createRole.id, scope: globalScope },
-                        { roleId: roleEditorRole.id, scope: storeScope(secondChannel.id) },
+                        { roleId: roleEditorRole.id, scope: storeScope(secondChannel.storeId) },
                     ],
                 },
             });
@@ -862,9 +861,9 @@ describe('Role resolver', () => {
                     password: 'test',
                     roleAssignments: [
                         { roleId: spanningRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
-                        { roleId: spanningRole.id, scope: storeScope(secondChannel.id) },
+                        { roleId: spanningRole.id, scope: storeScope(secondChannel.storeId) },
                         { roleId: unheldSpanningRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
-                        { roleId: unheldSpanningRole.id, scope: storeScope(secondChannel.id) },
+                        { roleId: unheldSpanningRole.id, scope: storeScope(secondChannel.storeId) },
                     ],
                 },
             });
@@ -882,7 +881,7 @@ describe('Role resolver', () => {
                         emailAddress: 'spanning-grantee@test.com',
                         password: 'test',
                         roleAssignments: [
-                            { roleId: adminManagerRole.id, scope: storeScope(secondChannel.id) },
+                            { roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) },
                         ],
                     },
                 },
@@ -905,12 +904,12 @@ describe('Role resolver', () => {
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: grantee.user.id,
-                    assignments: [{ roleId: spanningRole.id, scope: storeScope(secondChannel.id) }],
+                    assignments: [{ roleId: spanningRole.id, scope: storeScope(secondChannel.storeId) }],
                 },
             });
             expect(
                 assignRolesToUser.roleAssignments.some(
-                    a => a.roleId === spanningRole.id && a.scope.storeId === secondChannel.id,
+                    a => a.roleId === spanningRole.id && a.scope.storeId === secondChannel.storeId,
                 ),
             ).toBe(true);
         });
@@ -954,25 +953,21 @@ describe('Role resolver', () => {
     // assigned at every scope; one created in another Channel's context is owned by that
     // Channel's Store and may be assigned there only.
     describe('role ownership', () => {
-        let ownedChannel: ChannelFragment;
+        let ownedChannel: CreatedStore;
         let ownedRole: ResultOf<typeof createRoleDocument>['createRole'];
 
         beforeAll(async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'owned-channel',
-                    token: 'owned-channel-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            ownedChannel = await createStore(adminClient, {
+                code: 'owned-channel',
+                token: 'owned-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            channelGuard.assertSuccess(createChannel);
-            ownedChannel = createChannel;
         });
 
         it('a Role created in the default Channel context is global', async () => {
@@ -995,7 +990,7 @@ describe('Role resolver', () => {
             });
             ownedRole = createRole;
             const { role } = await adminClient.query(getRoleOwnerDocument, { id: ownedRole.id });
-            expect(role?.owner).toEqual({ kind: 'STORE', storeId: ownedChannel.id, sellerId: null });
+            expect(role?.owner).toEqual({ kind: 'STORE', storeId: ownedChannel.storeId, sellerId: null });
         });
 
         it(
@@ -1004,7 +999,7 @@ describe('Role resolver', () => {
                 await adminClient.query(assignRolesToUserDocument, {
                     input: {
                         userId: limitedAdmin.user.id,
-                        assignments: [{ roleId: ownedRole.id, scope: storeScope(secondChannel.id) }],
+                        assignments: [{ roleId: ownedRole.id, scope: storeScope(secondChannel.storeId) }],
                     },
                 });
             }, 'Active user does not have sufficient permissions'),
@@ -1026,12 +1021,12 @@ describe('Role resolver', () => {
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: limitedAdmin.user.id,
-                    assignments: [{ roleId: ownedRole.id, scope: storeScope(ownedChannel.id) }],
+                    assignments: [{ roleId: ownedRole.id, scope: storeScope(ownedChannel.storeId) }],
                 },
             });
             expect(
                 assignRolesToUser.roleAssignments.filter(a => a.roleId === ownedRole.id).map(a => a.scope),
-            ).toEqual([{ kind: 'STORE', storeId: ownedChannel.id, sellerId: null }]);
+            ).toEqual([{ kind: 'STORE', storeId: ownedChannel.storeId, sellerId: null }]);
         });
 
         it('a global Role can be assigned in any Store and globally', async () => {
@@ -1039,7 +1034,7 @@ describe('Role resolver', () => {
                 input: {
                     userId: limitedAdmin.user.id,
                     assignments: [
-                        { roleId: orderReaderRole.id, scope: storeScope(ownedChannel.id) },
+                        { roleId: orderReaderRole.id, scope: storeScope(ownedChannel.storeId) },
                         { roleId: orderReaderRole.id, scope: globalScope },
                     ],
                 },
@@ -1054,7 +1049,9 @@ describe('Role resolver', () => {
 
         it('deleting a Channel deletes the Roles its Store owns and the assignments in its Store', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: ownedChannel.id });
+            const { deleteChannel } = await adminClient.query(deleteChannelDocument, {
+                id: ownedChannel.storeId,
+            });
             expect(deleteChannel.result).toBe(DeletionResult.DELETED);
 
             const { role } = await adminClient.query(getRoleOwnerDocument, { id: ownedRole.id });
@@ -1066,7 +1063,7 @@ describe('Role resolver', () => {
             expect(global?.id).toBe(adminManagerRole.id);
             // the assignments in the deleted Store are gone, the global one stays
             const assignments = await getAssignmentScopes(limitedAdmin.id);
-            expect(assignments.filter(a => a.endsWith(`@STORE:${ownedChannel.id}`))).toEqual([]);
+            expect(assignments.filter(a => a.endsWith(`@STORE:${ownedChannel.storeId}`))).toEqual([]);
             expect(assignments).toContain('second-channel-order-manager@GLOBAL');
 
             await adminClient.query(removeRolesFromUserDocument, {
@@ -1081,25 +1078,21 @@ describe('Role resolver', () => {
     // A permission tagged global only grants nothing in a Store, so a Role owned by a Store may
     // not hold it. A global Role may, and an assignment of it in a Store grants the rest.
     describe('permission scope tags', () => {
-        let tagChannel: ChannelFragment;
+        let tagChannel: CreatedStore;
         let storeRole: ResultOf<typeof createRoleDocument>['createRole'];
 
         beforeAll(async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'tag-channel',
-                    token: 'tag-channel-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            tagChannel = await createStore(adminClient, {
+                code: 'tag-channel',
+                token: 'tag-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            channelGuard.assertSuccess(createChannel);
-            tagChannel = createChannel;
             adminClient.setChannelToken(tagChannel.token);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'tag-store-role', description: '', permissions: [Permission.ReadOrder] },
@@ -1125,7 +1118,7 @@ describe('Role resolver', () => {
             )) {
                 await adminClient.query(deleteRoleDocument, { id: role.id });
             }
-            await adminClient.query(deleteChannelDocument, { id: tagChannel.id });
+            await adminClient.query(deleteChannelDocument, { id: tagChannel.storeId });
         });
 
         it(
@@ -1217,23 +1210,21 @@ describe('Role resolver', () => {
                     lastName: 'Creator',
                     emailAddress: 'channel-creator@test.com',
                     password: 'test',
-                    roleAssignments: [{ roleId: channelCreator.id, scope: storeScope(tagChannel.id) }],
+                    roleAssignments: [{ roleId: channelCreator.id, scope: storeScope(tagChannel.storeId) }],
                 },
             });
             adminClient.setChannelToken(tagChannel.token);
             await adminClient.asUserWithCredentials('channel-creator@test.com', 'test');
 
             await assertThrowsWithMessage(async () => {
-                await adminClient.query(createChannelDocument, {
-                    input: {
-                        code: 'created-by-store-admin',
-                        token: 'created-by-store-admin-token',
-                        defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
-                        pricesIncludeTax: true,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
+                await createStore(adminClient, {
+                    code: 'created-by-store-admin',
+                    token: 'created-by-store-admin-token',
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.GBP,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
                 });
             }, 'You are not currently authorized to perform this action')();
 
@@ -1264,47 +1255,71 @@ describe('Role resolver', () => {
                 await adminClient.asUserWithCredentials(emailAddress, 'test');
             }
 
-            it('a global CreateStore holder can create a Channel', async () => {
+            const createStoreMutationDocument = graphql(`
+                mutation CreateStoreForRolePermissionTest($input: CreateStoreInput!) {
+                    createStore(input: $input) {
+                        id
+                        code
+                    }
+                }
+            `);
+
+            it('a global CreateStore holder can create a Store', async () => {
                 await loginAsGlobalHolder(Permission.CreateStore, 'creator');
-                const { createChannel } = await adminClient.query(createChannelDocument, {
+                const { createStore: created } = await adminClient.query(createStoreMutationDocument, {
                     input: {
                         code: 'created-by-create-store',
                         token: 'created-by-create-store-token',
                         defaultLanguageCode: LanguageCode.en,
-                        defaultCurrencyCode: CurrencyCode.GBP,
+                        currencyCode: CurrencyCode.GBP,
                         pricesIncludeTax: true,
                         defaultShippingZoneId: 'T_1',
                         defaultTaxZoneId: 'T_1',
                     },
                 });
-                channelGuard.assertSuccess(createChannel);
-                expect(createChannel.code).toBe('created-by-create-store');
-                createdChannelId = createChannel.id;
+                expect(created.code).toBe('created-by-create-store');
+                createdChannelId = created.id;
             });
 
-            it('a global UpdateStore holder can update a Channel', async () => {
+            const updateStoreMutationDocument = graphql(`
+                mutation UpdateStoreForRolePermissionTest($input: UpdateStoreInput!) {
+                    updateStore(input: $input) {
+                        id
+                        outOfStockThreshold
+                    }
+                }
+            `);
+
+            const deleteStoreMutationDocument = graphql(`
+                mutation DeleteStoreForRolePermissionTest($id: ID!) {
+                    deleteStore(id: $id) {
+                        result
+                    }
+                }
+            `);
+
+            it('a global UpdateStore holder can update a Store', async () => {
                 await loginAsGlobalHolder(Permission.UpdateStore, 'updater');
-                const { updateChannel } = await adminClient.query(updateChannelDocument, {
-                    input: { id: createdChannelId, pricesIncludeTax: false },
+                const { updateStore } = await adminClient.query(updateStoreMutationDocument, {
+                    input: { id: createdChannelId, outOfStockThreshold: 5 },
                 });
-                channelGuard.assertSuccess(updateChannel);
-                expect(updateChannel.pricesIncludeTax).toBe(false);
+                expect(updateStore.outOfStockThreshold).toBe(5);
             });
 
-            it('a global DeleteStore holder can delete a Channel', async () => {
+            it('a global DeleteStore holder can delete a Store', async () => {
                 await loginAsGlobalHolder(Permission.DeleteStore, 'deleter');
-                const { deleteChannel } = await adminClient.query(deleteChannelDocument, {
+                const { deleteStore } = await adminClient.query(deleteStoreMutationDocument, {
                     id: createdChannelId,
                 });
-                expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+                expect(deleteStore.result).toBe(DeletionResult.DELETED);
             });
 
             it(
-                'a CreateStore holder cannot update a Channel',
+                'a CreateStore holder cannot update a Store',
                 assertThrowsWithMessage(async () => {
                     await loginAsGlobalHolder(Permission.CreateStore, 'creator-two');
-                    await adminClient.query(updateChannelDocument, {
-                        input: { id: tagChannel.id, pricesIncludeTax: false },
+                    await adminClient.query(updateStoreMutationDocument, {
+                        input: { id: tagChannel.storeId, outOfStockThreshold: 5 },
                     });
                 }, 'You are not currently authorized to perform this action'),
             );
@@ -1336,7 +1351,7 @@ describe('Role resolver', () => {
                     emailAddress: 'hiddenholder@test.com',
                     password: 'test',
                     roleAssignments: [
-                        { roleId: hiddenRole.createRole.id, scope: storeScope(secondChannel.id) },
+                        { roleId: hiddenRole.createRole.id, scope: storeScope(secondChannel.storeId) },
                     ],
                 },
             });

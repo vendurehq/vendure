@@ -11,6 +11,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     type ErrorResultGuard,
@@ -27,7 +28,6 @@ import {
     testFailingPaymentMethod,
 } from './fixtures/test-payment-methods';
 import { graphql, ResultOf } from './graphql/graphql-admin';
-import { createChannelDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument, addPaymentDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
@@ -591,16 +591,14 @@ describe('Refund destinations', () => {
         });
 
         it('does not return refund destinations for an Order in another Channel', async () => {
-            await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'refund-destination-second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            await createStore(adminClient, {
+                code: 'refund-destination-second-channel',
+                token: SECOND_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
 

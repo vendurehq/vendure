@@ -5,12 +5,12 @@ import {
     AssetService,
     ChannelAssignmentService,
     ChannelEnabledChecker,
-    ChannelService,
     CollectionService,
     ConfigArgService,
     ConfigService,
     CountryService,
     CustomerGroupService,
+    CustomerImpersonationService,
     CustomerService,
     EventBus,
     FulfillmentService,
@@ -30,6 +30,7 @@ import {
     StockLocationService,
     StockReservationService,
     StoreReadinessService,
+    StoreService,
     TaxCategoryService,
     TaxRateService,
     TransactionalConnection,
@@ -56,9 +57,13 @@ import { McpToolSerializerService } from './serializer.service';
 import { shopToolProviders } from './shop';
 import { metadataFor } from './spec-helpers';
 
-const shopToolNames = shopToolProviders.map(provider => metadataFor(provider).name).sort();
+const shopToolNames = shopToolProviders.map(provider => metadataFor(provider).name).sort((a, b) =>
+    a.localeCompare(b),
+);
 
-const adminToolNames = adminToolProviders.map(provider => metadataFor(provider).name).sort();
+const adminToolNames = adminToolProviders.map(provider => metadataFor(provider).name).sort((a, b) =>
+    a.localeCompare(b),
+);
 
 describe('built-in registry discovery', () => {
     async function bootRegistry() {
@@ -75,12 +80,13 @@ describe('built-in registry discovery', () => {
                 McpCustomFieldInputService,
                 { provide: ActiveOrderService, useValue: {} },
                 { provide: AssetService, useValue: {} },
-                { provide: ChannelService, useValue: {} },
+                { provide: StoreService, useValue: {} },
                 { provide: ChannelEnabledChecker, useValue: {} },
                 { provide: ChannelAssignmentService, useValue: {} },
                 { provide: CollectionService, useValue: {} },
                 { provide: ConfigService, useValue: { authOptions: { customPermissions: [] } } },
                 { provide: CustomerGroupService, useValue: {} },
+                { provide: CustomerImpersonationService, useValue: {} },
                 { provide: CustomerService, useValue: {} },
                 { provide: EventBus, useValue: {} },
                 { provide: FulfillmentService, useValue: {} },

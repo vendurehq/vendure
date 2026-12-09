@@ -32,6 +32,11 @@ export const TRANSACTION_ISOLATION_LEVEL_KEY = 'vendureTransactionIsolationLevel
  */
 export const CONFIGURABLE_OPERATION_TRANSLATOR = Symbol('CONFIGURABLE_OPERATION_TRANSLATOR');
 export const REQUEST_CONTEXT_KEY = 'vendureRequestContext';
+/**
+ * The `authenticationStrategy` of an impersonation session. It is not the name of an
+ * {@link AuthenticationStrategy}: an impersonation session is created by exchanging a one-time code.
+ */
+export const IMPERSONATION_AUTH_STRATEGY_NAME = 'impersonation';
 export const REQUEST_CONTEXT_MAP_KEY = 'vendureRequestContextMap';
 // The scopes of the default permissions. A tag limits only Store and Seller role assignments.
 // Data which every Store shares, and the lifecycle of Stores, Sellers and Channels
@@ -101,6 +106,14 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
         name: 'UpdatePoolCustomers',
         description:
             'Grants permission to change the email address of a Customer who is also linked to another Store of the pool',
+        assignable: true,
+        internal: false,
+        scopes: GLOBAL_STORE,
+    }),
+    new PermissionDefinition({
+        name: 'ImpersonateCustomer',
+        description:
+            'Grants permission to log in to the storefront as a Customer, and to list and end those sessions',
         assignable: true,
         internal: false,
         scopes: GLOBAL_STORE,
@@ -210,6 +223,8 @@ export const CacheKey = {
     ProductChannelsLoader: 'ProductAdminEntityResolver.channelsLoader',
     ProductEnabledInChannelLoader: 'ProductAdminEntityResolver.enabledInChannelLoader',
     ProductVariantChannelsLoader: 'ProductVariantAdminEntityResolver.channelsLoader',
+    ProductStoreIdsLoader: 'ProductAdminEntityResolver.storeIdsLoader',
+    ProductVariantStoreIdsLoader: 'ProductVariantAdminEntityResolver.storeIdsLoader',
     ProductVariantEnabledInChannelLoader: 'ProductVariantAdminEntityResolver.enabledInChannelLoader',
     VariantPricedInStoreLoader: (storeId: ID) => `ChannelEnabledChecker.pricedLoader:${storeId}`,
     CatalogGates: 'ChannelEnabledChecker.catalogGates',

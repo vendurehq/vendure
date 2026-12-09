@@ -71,6 +71,31 @@ const listingsDocument = graphql(`
     }
 `);
 
+const orderSellersDocument = graphql(`
+    query MultivendorOrderSellers($id: ID!, $sellerId: String!) {
+        order(id: $id) {
+            seller {
+                id
+            }
+            sellerOrders {
+                seller {
+                    id
+                    name
+                }
+            }
+        }
+        orders(options: { filter: { sellerId: { eq: $sellerId } } }) {
+            items {
+                aggregateOrderId
+                seller {
+                    id
+                    name
+                }
+            }
+        }
+    }
+`);
+
 // registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
 const sellerInput = (input: object) => input as never;
 
@@ -234,6 +259,21 @@ describe('Multi-vendor orders', () => {
             [order?.storeId, order?.marketId, alicesWares.sellerId],
         ]);
         expect(order?.lines.map(l => l.sellerId)).toEqual([bobsParts.sellerId, alicesWares.sellerId]);
+    });
+
+    it('names the Seller of each seller Order, and of a seller Order in a list', async () => {
+        const { order, orders } = await adminClient.query(orderSellersDocument, {
+            id: orderId,
+            sellerId: alicesWares.sellerId,
+        });
+        expect(order?.seller).toBeNull();
+        expect(order?.sellerOrders?.map(o => o.seller)).toEqual([
+            { id: bobsParts.sellerId, name: "Bob's Parts" },
+            { id: alicesWares.sellerId, name: "Alice's Wares" },
+        ]);
+        expect(orders.items).toEqual([
+            { aggregateOrderId: orderId, seller: { id: alicesWares.sellerId, name: "Alice's Wares" } },
+        ]);
     });
 
     it('order lines get split', async () => {

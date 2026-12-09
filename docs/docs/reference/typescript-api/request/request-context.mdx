@@ -81,6 +81,7 @@ class RequestContext {
     requireCurrencyCode() => CurrencyCode;
     session: CachedSession | DeserializedCachedSession | undefined
     activeUserId: ID | undefined
+    impersonatingAdministratorId: ID | undefined
     authorizedAsOwnerOnly: boolean
     translate(key: string, variables?: { [k: string]: any }) => string;
     setReplicationMode(mode: ReplicationMode) => void;
@@ -434,6 +435,12 @@ deliberately not serialized. The class cannot tell the two apart statically, so 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | undefined`}   />
 
 
+### impersonatingAdministratorId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | undefined`}  since="4.0.0"  />
+
+The id of the [Administrator](/reference/typescript-api/entities/administrator#administrator) who logged in to the storefront as the active User, if
+the session is an impersonation session. `activeUserId` is then the User of the Customer.
 ### authorizedAsOwnerOnly
 
 <MemberInfo kind="property" type={`boolean`}   />

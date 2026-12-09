@@ -191,6 +191,18 @@ input SearchInput {
     take: Int
     skip: Int
     sort: SearchResultSortParameter
+    "Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0"
+    priceRange: PriceRangeInput
+    "Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0"
+    priceRangeWithTax: PriceRangeInput
+    "Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0"
+    purchasable: Boolean
+}
+
+"A range of prices, both inclusive. Since 4.0.0"
+input PriceRangeInput {
+    min: Money!
+    max: Money!
 }
 
 input SearchResultSortParameter {

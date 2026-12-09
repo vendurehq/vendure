@@ -12,7 +12,12 @@ import {
     type StockReservationStrategy,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
+import {
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+    SimpleGraphQLClient,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -23,11 +28,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
-import {
-    adminTransitionToStateDocument,
-    createChannelDocument,
-    updateProductVariantsDocument,
-} from './graphql/shared-definitions';
+import { adminTransitionToStateDocument, updateProductVariantsDocument } from './graphql/shared-definitions';
 import { transitionToStateDocument } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
@@ -269,7 +270,8 @@ describe('Stock reservations', () => {
         },
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);
-    const shopApiUrl = `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
+    const shopApiUrl = () =>
+        `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
 
     beforeAll(async () => {
         await server.init({
@@ -590,16 +592,14 @@ describe('Stock reservations', () => {
             await setVariantStock('T_1', 5);
             await addItem(await customerClient(CUSTOMER_A), 'T_1', 2);
             const [reservation] = (await getVariant('T_1')).stockReservations;
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'other-channel',
-                    token: 'other-channel-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code: 'other-channel',
+                token: 'other-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
 
             // The Store is selected by its Channel token, then by the Store header, which takes its id
@@ -610,7 +610,7 @@ describe('Stock reservations', () => {
                 });
                 expect(releaseStockReservation.result).toBe('NOT_DELETED');
                 adminClient.setChannelToken(null);
-                adminClient.setStoreHeader((createChannel as { id: string }).id);
+                adminClient.setStoreHeader(storeId);
                 const byHeader = await adminClient.query(releaseReservationDocument, { id: reservation.id });
                 expect(byHeader.releaseStockReservation.result).toBe('NOT_DELETED');
             } finally {

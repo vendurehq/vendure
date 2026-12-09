@@ -2,6 +2,8 @@ import { Injectable } from '@nestjs/common';
 import { OrderType } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import { ID } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
+import { In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { lineQuoteOf } from '../../../common/order-pricing/price-arithmetic';
@@ -10,6 +12,7 @@ import { ConfigService } from '../../../config/config.service';
 import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -97,6 +100,7 @@ export class OrderSplitter {
                 }),
             );
 
+            await this.duplicateOrderLineGroups(ctx, sellerOrder, partialOrder.lines, lines);
             // OrderService prices a seller Order as a split run, in the Store and Market of the
             // Order, with the discounts copied from the aggregate Order: see its `priceAndSave()`.
             await this.orderService.repriceOrder(ctx, sellerOrder, {
@@ -144,6 +148,44 @@ export class OrderSplitter {
         return channels;
     }
 
+    /**
+     * Gives the seller Order a copy of each {@link OrderLineGroup} of the lines it copies, and puts
+     * each copy of a line in the copy of its group. `copies` are in the order of `lines`.
+     */
+    private async duplicateOrderLineGroups(
+        ctx: RequestContext,
+        sellerOrder: Order,
+        lines: OrderLine[],
+        copies: OrderLine[],
+    ) {
+        const groupIds = unique(lines.filter(line => line.groupId != null).map(line => String(line.groupId)));
+        for (const groupId of groupIds) {
+            const group = await this.connection
+                .getRepository(ctx, OrderLineGroup)
+                .findOneOrFail({ where: { id: groupId } });
+            const groupCopy = await this.connection.getRepository(ctx, OrderLineGroup).save(
+                new OrderLineGroup({
+                    ...pick(group, [
+                        'productVariantId',
+                        'sellerId',
+                        'quantity',
+                        'name',
+                        'sku',
+                        'featuredAssetId',
+                    ]),
+                    orderId: sellerOrder.id,
+                }),
+            );
+            const lineCopies = copies.filter((_, i) => idsAreEqual(lines[i].groupId as ID, groupId));
+            for (const copy of lineCopies) {
+                copy.groupId = groupCopy.id;
+            }
+            await this.connection
+                .getRepository(ctx, OrderLine)
+                .update({ id: In(lineCopies.map(copy => copy.id)) }, { groupId: groupCopy.id });
+        }
+    }
+
     private async duplicateOrderLine(ctx: RequestContext, line: OrderLine): Promise<OrderLine> {
         const newLine = await this.connection.getRepository(ctx, OrderLine).save(
             new OrderLine({
@@ -165,6 +207,7 @@ export class OrderSplitter {
                     'adjustments',
                     'taxLines',
                     'orderPlacedQuantity',
+                    'groupQuantity',
                 ]),
             }),
         );

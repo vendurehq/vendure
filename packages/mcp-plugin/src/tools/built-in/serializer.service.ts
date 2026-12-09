@@ -10,7 +10,6 @@ import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constant
 import {
     Address,
     Asset,
-    Channel,
     Collection,
     ConfigArgService,
     ConfigDefType,
@@ -24,24 +23,32 @@ import {
     FulfillmentLine,
     GraphQLErrorResult,
     ID,
+    idsAreEqual,
     isGraphQlErrorResult,
     Order,
+    OrderLine,
+    OrderLineGroup,
     Payment,
     PaymentMethod,
     Product,
     ProductOptionGroup,
     ProductVariant,
     Refund,
+    RequestContext,
     Role,
+    SalesChannel,
     ShippingMethod,
     StockLevel,
     StockLocation,
     StockReservation,
+    Store,
     TaxCategory,
     TaxRate,
+    TransactionalConnection,
     Zone,
 } from '@vendure/core';
 import { toDecimalString } from '@vendure/mcp-sdk';
+import { In } from 'typeorm';
 
 import { redactArgValue, secretConfigArgsOf } from '../../config-arg-secrets';
 
@@ -56,6 +63,7 @@ export class McpToolSerializerService {
     constructor(
         private readonly configService: ConfigService,
         private readonly configArgService: ConfigArgService,
+        private readonly connection: TransactionalConnection,
     ) {}
 
     // Tool results carry the raw whole-number amount as well as this formatted string, so a
@@ -181,11 +189,11 @@ export class McpToolSerializerService {
         };
     }
 
-    channel(channel: Channel) {
+    store(store: Store, defaultSalesChannel?: SalesChannel | null) {
         return {
-            id: channel.id,
-            code: channel.code,
-            token: channel.token,
+            id: store.id,
+            code: store.code,
+            token: (defaultSalesChannel ?? store.defaultSalesChannel)?.token ?? null,
         };
     }
 
@@ -325,8 +333,32 @@ export class McpToolSerializerService {
         };
     }
 
-    order(order: Order | undefined | null) {
+    async order(ctx: RequestContext, order: Order | undefined | null) {
         if (!order) return null;
+        const [serialized] = await this.orders(ctx, [order]);
+        return serialized;
+    }
+
+    // The kits (OrderLineGroups) are loaded in one query for all the orders, and only for orders
+    // which have lines of a kit.
+    async orders(ctx: RequestContext, orders: Order[]) {
+        const orderIds = orders
+            .filter(order => order.lines?.some(line => line.groupId != null))
+            .map(order => order.id);
+        const groups = orderIds.length
+            ? await this.connection
+                  .getRepository(ctx, OrderLineGroup)
+                  .find({ where: { orderId: In(orderIds) }, order: { id: 'ASC' } })
+            : [];
+        return orders.map(order =>
+            this.serializeOrder(
+                order,
+                groups.filter(group => idsAreEqual(group.orderId, order.id)),
+            ),
+        );
+    }
+
+    private serializeOrder(order: Order, groups: OrderLineGroup[]) {
         return {
             id: order.id,
             code: order.code,
@@ -365,7 +397,23 @@ export class McpToolSerializerService {
                               sku: line.productVariant.sku,
                           }
                         : null,
+                    // The kit which the line is a component of. Change its quantity with the
+                    // group id, not the line id.
+                    group: this.lineGroup(line, groups),
                 })) ?? [],
+            lineGroups: groups.map(group => {
+                const lines = (order.lines ?? []).filter(line => idsAreEqual(line.groupId, group.id));
+                const linePriceWithTax = lines.reduce((sum, line) => sum + line.linePriceWithTax, 0);
+                return {
+                    id: group.id,
+                    name: group.name,
+                    sku: group.sku,
+                    quantity: group.quantity,
+                    linePriceWithTax,
+                    linePriceWithTaxDecimal: this.decimal(linePriceWithTax),
+                    lineIds: lines.map(line => line.id),
+                };
+            }),
             payments: order.payments ? order.payments.map(payment => this.payment(payment)) : undefined,
             // Left out by the cart tools, since an open cart has no shipments to report.
             fulfillments: order.fulfillments
@@ -402,14 +450,19 @@ export class McpToolSerializerService {
         };
     }
 
+    private lineGroup(line: OrderLine, groups: OrderLineGroup[]) {
+        const group = line.groupId != null && groups.find(g => idsAreEqual(g.id, line.groupId));
+        return group ? { id: group.id, name: group.name, sku: group.sku, quantity: group.quantity } : null;
+    }
+
     // Errors are returned directly so the registry can report them as failed tool calls.
-    orderOrError(result: Order | GraphQLErrorResult) {
+    async orderOrError(ctx: RequestContext, result: Order | GraphQLErrorResult) {
         if (!isGraphQlErrorResult(result)) {
-            return { order: this.order(result) };
+            return { order: await this.order(ctx, result) };
         }
         const errorResult: Record<string, unknown> = { ...result };
         if (errorResult.order instanceof Order) {
-            errorResult.order = this.order(errorResult.order);
+            errorResult.order = await this.order(ctx, errorResult.order);
         }
         return errorResult;
     }
@@ -463,33 +516,53 @@ export class McpToolSerializerService {
     }
 
     /**
-     * A channel with its store settings. `channel()` stays small because `list_channels` and
-     * `set_active_channel` only need the code and the token.
+     * A store with its inventory settings, default market and default sales channel. `store()` stays
+     * small because `list_stores` and `set_active_store` only need the id, code and token.
      */
-    channelDetails(channel: Channel) {
+    async storeDetails(ctx: RequestContext, store: Store) {
+        const hydrated = await this.connection.getRepository(ctx, Store).findOne({
+            where: { id: store.id },
+            relations: {
+                defaultMarket: {
+                    defaultTaxZone: true,
+                    defaultShippingZone: true,
+                },
+                defaultSalesChannel: true,
+            },
+        });
+        const target = hydrated ?? store;
+        const market = target.defaultMarket;
+        const salesChannel = target.defaultSalesChannel;
         return {
-            ...this.channel(channel),
-            defaultLanguageCode: channel.defaultLanguageCode,
-            availableLanguageCodes: channel.availableLanguageCodes,
-            defaultCurrencyCode: channel.defaultCurrencyCode,
-            availableCurrencyCodes: channel.availableCurrencyCodes,
-            pricesIncludeTax: channel.pricesIncludeTax,
-            taxCountryCode: channel.taxCountryCode ?? null,
-            defaultTaxZone: channel.defaultTaxZone ? this.zoneReference(channel.defaultTaxZone) : null,
-            defaultShippingZone: channel.defaultShippingZone
-                ? this.zoneReference(channel.defaultShippingZone)
+            ...this.store(target, salesChannel),
+            poolId: target.poolId,
+            globalCatalog: target.globalCatalog,
+            defaultLanguageCode: target.defaultLanguageCode,
+            trackInventory: target.trackInventory,
+            outOfStockThreshold: target.outOfStockThreshold,
+            defaultMarket: market
+                ? {
+                      id: market.id,
+                      code: market.code,
+                      currencyCode: market.currencyCode,
+                      defaultLanguageCode: market.defaultLanguageCode,
+                      availableLanguageCodes: market.availableLanguageCodes,
+                      pricesIncludeTax: market.pricesIncludeTax,
+                      taxCountryCode: market.taxCountryCode ?? null,
+                      defaultTaxZone: market.defaultTaxZone ? this.zoneReference(market.defaultTaxZone) : null,
+                      defaultShippingZone: market.defaultShippingZone
+                          ? this.zoneReference(market.defaultShippingZone)
+                          : null,
+                  }
                 : null,
-            trackInventory: channel.trackInventory,
-            outOfStockThreshold: channel.outOfStockThreshold,
+            defaultSalesChannel: salesChannel
+                ? {
+                      id: salesChannel.id,
+                      code: salesChannel.code,
+                      token: salesChannel.token,
+                  }
+                : null,
         };
-    }
-
-    // Errors are returned directly so the registry can report them as failed tool calls.
-    channelOrError(result: Channel | GraphQLErrorResult) {
-        if (!isGraphQlErrorResult(result)) {
-            return { channel: this.channelDetails(result) };
-        }
-        return { ...result };
     }
 
     private zoneReference(zone: Zone) {

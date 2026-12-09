@@ -111,7 +111,7 @@ export interface StockLocationStrategy extends InjectableStrategy {
      *   and relations may not be loaded; load them yourself if your rule needs them.
      * - `stockLevel` has its columns but no relations (`stockLocation` is not loaded; use
      *   `stockLevel.stockLocationId`).
-     * - `ctx.channel` is the Channel whose rules apply: for anything to do with an Order, the
+     * - `ctx.store` is the Store whose rules apply: for anything to do with an Order, the
      *   Order's own Channel, even when an Administrator acts from another Channel.
      *
      * @since 4.0.0

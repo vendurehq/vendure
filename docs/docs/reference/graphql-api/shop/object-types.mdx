@@ -5,6 +5,26 @@ generated: true
 
 
 
+<a name="activeimpersonation"></a>
+
+## ActiveImpersonation
+
+<GraphQLDoc
+  type="type"
+  typeName="ActiveImpersonation"
+  typeLinks={{
+    String: '/reference/graphql-api/shop/object-types#string',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+  }}
+>
+{`type ActiveImpersonation {
+  """The first and last name of the Administrator who is logged in as the Customer"""
+  administratorName: String!
+  """The time at which the session ends"""
+  expiresAt: DateTime!
+}`}
+</GraphQLDoc>
+
 <a name="activeorderresult"></a>
 
 ## ActiveOrderResult
@@ -345,6 +365,31 @@ type BuyerPrice {
   price: Money!
   """The price of a single unit, including tax"""
   priceWithTax: Money!
+}`}
+</GraphQLDoc>
+
+<a name="buyervisibility"></a>
+
+## BuyerVisibility
+
+<GraphQLDoc
+  type="type"
+  typeName="BuyerVisibility"
+  typeLinks={{
+    String: '/reference/graphql-api/shop/object-types#string',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+  }}
+>
+{`"""What the active buyer may see of the catalog."""
+type BuyerVisibility {
+  """
+  A digest of what the buyer may see. Every buyer who sees the same catalog gets the same hash,
+  and every buyer who may see the whole catalog (a guest, for example) gets one shared hash. It
+  changes when what the buyer may see changes.
+  """
+  hash: String!
+  """Whether the buyer sees only part of the catalog"""
+  restricted: Boolean!
 }`}
 </GraphQLDoc>
 
@@ -1695,6 +1740,28 @@ type InvalidCredentialsError {
 }`}
 </GraphQLDoc>
 
+<a name="invalidimpersonationcodeerror"></a>
+
+## InvalidImpersonationCodeError
+
+<GraphQLDoc
+  type="type"
+  typeName="InvalidImpersonationCodeError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/shop/enums#errorcode',
+    String: '/reference/graphql-api/shop/object-types#string',
+  }}
+>
+{`"""
+Returned by \`startImpersonationSession\` when the code is unknown, has already been used, has expired,
+or was created for another Channel.
+"""
+type InvalidImpersonationCodeError {
+  errorCode: ErrorCode!
+  message: String!
+}`}
+</GraphQLDoc>
+
 <a name="json"></a>
 
 ## JSON
@@ -1938,8 +2005,8 @@ type NotVerifiedError {
     Seller: '/reference/graphql-api/shop/object-types#seller',
     Money: '/reference/graphql-api/shop/object-types#money',
     String: '/reference/graphql-api/shop/object-types#string',
-    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
     BuyerPrice: '/reference/graphql-api/shop/object-types#buyerprice',
+    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
   }}
 >
 {`"""
@@ -1958,9 +2025,9 @@ type Offer {
   priceWithTax: Money
   """The stock level of the offer's stock locations, as the StockDisplayStrategy gives it"""
   stockLevel: String!
-  purchasable: PurchasableStatus!
   """The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API"""
   buyerPrice: BuyerPrice
+  purchasable: PurchasableStatus!
 }`}
 </GraphQLDoc>
 
@@ -1980,6 +2047,7 @@ type Offer {
     Customer: '/reference/graphql-api/shop/object-types#customer',
     OrderAddress: '/reference/graphql-api/shop/object-types#orderaddress',
     OrderLine: '/reference/graphql-api/shop/object-types#orderline',
+    OrderLineGroup: '/reference/graphql-api/shop/object-types#orderlinegroup',
     Surcharge: '/reference/graphql-api/shop/object-types#surcharge',
     Discount: '/reference/graphql-api/shop/object-types#discount',
     Promotion: '/reference/graphql-api/shop/object-types#promotion',
@@ -2017,6 +2085,8 @@ type Offer {
   shippingAddress: OrderAddress
   billingAddress: OrderAddress
   lines: [OrderLine!]!
+  """The kits on the Order. Their components are in \`lines\`. Since 4.0.0"""
+  lineGroups: [OrderLineGroup!]!
   """
   Surcharges are arbitrary modifications to the Order total which are neither
   ProductVariants nor discounts resulting from applied Promotions. For example,
@@ -2165,6 +2235,7 @@ type OrderLimitError {
     NotPurchasableReason: '/reference/graphql-api/shop/enums#notpurchasablereason',
     String: '/reference/graphql-api/shop/object-types#string',
     Boolean: '/reference/graphql-api/shop/object-types#boolean',
+    OrderLineGroup: '/reference/graphql-api/shop/object-types#orderlinegroup',
     JSON: '/reference/graphql-api/shop/object-types#json',
   }}
 >
@@ -2261,6 +2332,10 @@ type OrderLimitError {
   customer added.
   """
   customerCanChangeQuantity: Boolean!
+  """The kit which the line is a component of, or null for a line which is not part of a kit. Since 4.0.0"""
+  group: OrderLineGroup
+  """For a line of a kit, the units of the component which one unit of the kit contains. Since 4.0.0"""
+  groupQuantity: Int
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -2287,6 +2362,55 @@ type OrderLineChangeNotAllowedError {
   errorCode: ErrorCode!
   message: String!
   orderLineId: ID!
+}`}
+</GraphQLDoc>
+
+<a name="orderlinegroup"></a>
+
+## OrderLineGroup
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderLineGroup"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    ProductVariant: '/reference/graphql-api/shop/object-types#productvariant',
+    String: '/reference/graphql-api/shop/object-types#string',
+    Asset: '/reference/graphql-api/shop/object-types#asset',
+    Int: '/reference/graphql-api/shop/object-types#int',
+    Money: '/reference/graphql-api/shop/object-types#money',
+    OrderLine: '/reference/graphql-api/shop/object-types#orderline',
+  }}
+>
+{`"""
+A kit on an Order. Each component of the kit is one OrderLine of the group. The name, sku and
+featuredAsset are copies of the kit, as it was when the group was created. The prices are the sums
+of the lines. Since 4.0.0
+"""
+type OrderLineGroup {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  productVariant: ProductVariant!
+  name: String!
+  sku: String!
+  featuredAsset: Asset
+  """The units of the kit"""
+  quantity: Int!
+  """The Seller whose offer the kit is, or null for the shop's own offer"""
+  sellerId: ID
+  """The price of one kit, excluding tax and discounts: the unit prices of the lines, each times its \`groupQuantity\`"""
+  unitPrice: Money!
+  """The price of one kit, including tax but excluding discounts"""
+  unitPriceWithTax: Money!
+  linePrice: Money!
+  linePriceWithTax: Money!
+  discountedLinePrice: Money!
+  discountedLinePriceWithTax: Money!
+  proratedLinePrice: Money!
+  proratedLinePriceWithTax: Money!
+  lines: [OrderLine!]!
 }`}
 </GraphQLDoc>
 
@@ -2920,13 +3044,13 @@ type PriceRange {
     Asset: '/reference/graphql-api/shop/object-types#asset',
     Money: '/reference/graphql-api/shop/object-types#money',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
-    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
     Offer: '/reference/graphql-api/shop/object-types#offer',
     TaxRate: '/reference/graphql-api/shop/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/shop/object-types#taxcategory',
     ProductOption: '/reference/graphql-api/shop/object-types#productoption',
     FacetValue: '/reference/graphql-api/shop/object-types#facetvalue',
     ProductVariantTranslation: '/reference/graphql-api/shop/object-types#productvarianttranslation',
+    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
     JSON: '/reference/graphql-api/shop/object-types#json',
   }}
 >
@@ -2956,11 +3080,6 @@ type PriceRange {
   """
   priceWithTax: Money
   """
-  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
-  status of the shop's own offer, as for \`price\`. Since 4.0.0
-  """
-  purchasable: PurchasableStatus!
-  """
   The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
   sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
   """
@@ -2979,6 +3098,11 @@ type PriceRange {
   options: [ProductOption!]!
   facetValues: [FacetValue!]!
   translations: [ProductVariantTranslation!]!
+  """
+  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+  status of the shop's own offer, as for \`price\`. Since 4.0.0
+  """
+  purchasable: PurchasableStatus!
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -3535,6 +3659,7 @@ type PurchasableStatus {
     Int: '/reference/graphql-api/shop/object-types#int',
     FacetValueResult: '/reference/graphql-api/shop/object-types#facetvalueresult',
     CollectionResult: '/reference/graphql-api/shop/object-types#collectionresult',
+    SearchResponsePriceData: '/reference/graphql-api/shop/object-types#searchresponsepricedata',
   }}
 >
 {`type SearchResponse {
@@ -3542,6 +3667,29 @@ type PurchasableStatus {
   totalItems: Int!
   facetValues: [FacetValueResult!]!
   collections: [CollectionResult!]!
+  """The prices of the results. Since 4.0.0"""
+  prices: SearchResponsePriceData!
+}`}
+</GraphQLDoc>
+
+<a name="searchresponsepricedata"></a>
+
+## SearchResponsePriceData
+
+<GraphQLDoc
+  type="type"
+  typeName="SearchResponsePriceData"
+  typeLinks={{
+    PriceRange: '/reference/graphql-api/shop/object-types#pricerange',
+  }}
+>
+{`"""
+The lowest and highest price of the results, after every filter. Results without a price are left
+out, and a range is null when no result has a price. Since 4.0.0
+"""
+type SearchResponsePriceData {
+  range: PriceRange
+  rangeWithTax: PriceRange
 }`}
 </GraphQLDoc>
 
@@ -3559,6 +3707,8 @@ type PurchasableStatus {
     SearchResultPrice: '/reference/graphql-api/shop/object-types#searchresultprice',
     CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
     Float: '/reference/graphql-api/shop/object-types#float',
+    PurchasableStatus: '/reference/graphql-api/shop/object-types#purchasablestatus',
+    PriceRange: '/reference/graphql-api/shop/object-types#pricerange',
   }}
 >
 {`type SearchResult {
@@ -3570,9 +3720,12 @@ type PurchasableStatus {
   productVariantId: ID!
   productVariantName: String!
   productVariantAsset: SearchResultAsset
-  price: SearchResultPrice!
-  priceWithTax: SearchResultPrice!
-  currencyCode: CurrencyCode!
+  """The price in the Market of the request, or null without one: see SearchResultPrice"""
+  price: SearchResultPrice
+  """The price with tax in the Market of the request, or null without one: see SearchResultPrice"""
+  priceWithTax: SearchResultPrice
+  """The currency of the Market of the request, or null when the request has no Market"""
+  currencyCode: CurrencyCode
   description: String!
   facetIds: [ID!]!
   facetValueIds: [ID!]!
@@ -3580,6 +3733,18 @@ type PurchasableStatus {
   collectionIds: [ID!]!
   """A relevance score for the result. Differs between database implementations"""
   score: Float!
+  """
+  Whether the result can be bought in the Market of the request: its default offer is on sale there,
+  has a price and has stock. A grouped result can be bought when one of its variants can. Since 4.0.0
+  """
+  purchasable: PurchasableStatus!
+  """
+  The lowest and highest price of all offers of the result with a price in the Market: the shop's and
+  those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+  """
+  offerPriceRange: PriceRange
+  """As offerPriceRange, with tax. Since 4.0.0"""
+  offerPriceRangeWithTax: PriceRange
 }`}
 </GraphQLDoc>
 
@@ -3615,7 +3780,11 @@ type PurchasableStatus {
     SinglePrice: '/reference/graphql-api/shop/object-types#singleprice',
   }}
 >
-{`"""The price of a search result product, either as a range or as a single price"""
+{`"""
+The price of a search result product, either as a range or as a single price. It is the price of
+the default offer (the buy box) in the Market of the request. A variant without a price in the
+Market has a null price, and is sorted after the variants with a price.
+"""
 union SearchResultPrice = PriceRange | SinglePrice`}
 </GraphQLDoc>
 
@@ -3936,6 +4105,21 @@ type ShippingOptionQuote {
 type SinglePrice {
   value: Money!
 }`}
+</GraphQLDoc>
+
+<a name="startimpersonationsessionresult"></a>
+
+## StartImpersonationSessionResult
+
+<GraphQLDoc
+  type="union"
+  typeName="StartImpersonationSessionResult"
+  typeLinks={{
+    CurrentUser: '/reference/graphql-api/shop/object-types#currentuser',
+    InvalidImpersonationCodeError: '/reference/graphql-api/shop/object-types#invalidimpersonationcodeerror',
+  }}
+>
+{`union StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError`}
 </GraphQLDoc>
 
 <a name="string"></a>

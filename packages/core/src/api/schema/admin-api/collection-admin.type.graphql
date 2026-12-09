@@ -1,4 +1,8 @@
 type Collection implements Node {
     isPrivate: Boolean!
     inheritFilters: Boolean!
+    """
+    The owner of the Collection, who may edit it. Since 4.0.0
+    """
+    owner: Owner
 }

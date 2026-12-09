@@ -53,6 +53,9 @@ interface EntityIdMigrationSuiteOptions {
     entityPrefix?: string;
 }
 
+/** The tables of the DefaultSearchPlugin index */
+const SEARCH_INDEX_TABLES = ['search_item', 'search_item_facet', 'search_item_collection', 'search_price'];
+
 /** The options for `server.init()` of {@link entityIdMigrationSuite}. */
 export const entityIdMigrationInitOptions = {
     initialData,
@@ -110,7 +113,7 @@ export function entityIdMigrationSuite(
     let validOrderId: string | number;
     let validTaxZoneId: string | number;
     let orphanedOrderId: string | number;
-    let searchIndexCount: number;
+    let searchIndexCounts: number[];
     let testItems: EntityIdTestItem[];
 
     const count = async (name: string, where = '1 = 1') =>
@@ -224,7 +227,7 @@ export function entityIdMigrationSuite(
             }
             [validOrderId, orphanedOrderId] = orderIds;
             validTaxZoneId = await orderTaxZoneId(validOrderId);
-            searchIndexCount = await count('search_index_item');
+            searchIndexCounts = await Promise.all(SEARCH_INDEX_TABLES.map(name => count(name)));
             // Two rows with the same `code`: dropping `productVariantId` from the primary key without
             // dropping the column would make them duplicates.
             const [v1, v2] = variantIds;
@@ -266,7 +269,7 @@ export function entityIdMigrationSuite(
                 );
             expect(sql).toMatch(foreignKey('taxZoneId', 'zone'));
             // The search index keeps varchar ids, so it is not part of the migration
-            expect(sql).not.toContain('search_index_item');
+            expect(SEARCH_INDEX_TABLES.filter(name => sql.includes(esc(table(name))))).toEqual([]);
             if (isUuid && rawConnection.options.type === 'postgres') {
                 expect(typesChange).toBe(true);
             }
@@ -311,7 +314,9 @@ export function entityIdMigrationSuite(
             });
             const after = await rawConnection.driver.createSchemaBuilder().log();
             expect(after.upQueries.map(q => q.query)).toEqual([]);
-            expect(await count('search_index_item')).toBe(searchIndexCount);
+            expect(await Promise.all(SEARCH_INDEX_TABLES.map(name => count(name)))).toEqual(
+                searchIndexCounts,
+            );
             expect(await loadTestItems()).toEqual(testItems);
         });
 

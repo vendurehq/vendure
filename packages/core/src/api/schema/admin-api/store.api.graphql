@@ -1,0 +1,109 @@
+type Query {
+    """
+    Lists the Stores the active administrator holds any permission in: every Store for an
+    administrator with a global role assignment. A Seller assignment covers no Store. Since 4.0.0
+    """
+    stores(options: StoreListOptions): StoreList!
+    "A Store the active administrator holds any permission in. Since 4.0.0"
+    store(id: ID!): Store
+    """
+    The scope of the request: global, or a Store with its Market and SalesChannel, and the Seller
+    of a Seller context. It follows the Store, Seller and Market headers of the request. Since 4.0.0
+    """
+    activeScope: ActiveScope!
+}
+
+type Mutation {
+    """
+    Create a Store with its default Market and its default SalesChannel. Only available in a global
+    context. Since 4.0.0
+    """
+    createStore(input: CreateStoreInput!): Store!
+    """
+    Update a Store. The other settings of its default Market and SalesChannel are updated with
+    updateMarket and updateSalesChannel. Since 4.0.0
+    """
+    updateStore(input: UpdateStoreInput!): Store!
+    """
+    Delete a Store with its Markets and SalesChannels. A Store which still owns entities, or the
+    first Store of the install, can't be deleted. Only available in a global context. Since 4.0.0
+    """
+    deleteStore(id: ID!): DeletionResponse!
+}
+
+extend type Store {
+    "The CustomerPool which the Store's customers come from"
+    pool: CustomerPool!
+    "Which globally owned products and collections the Store sells"
+    globalCatalog: StoreGlobalCatalog!
+    "The SalesChannel of admin requests in the Store"
+    defaultSalesChannel: SalesChannel!
+    markets(options: MarketListOptions): MarketList!
+    "Needs the ReadSettings or ReadSalesChannel permission"
+    salesChannels(options: SalesChannelListOptions): SalesChannelList!
+}
+
+type StoreList implements PaginatedList {
+    items: [Store!]!
+    totalItems: Int!
+}
+
+input StoreListOptions
+
+"""
+The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
+request names one. While Channel exists, a context in the default Store is global, so a global
+scope also has the default Store, its default Market and its default SalesChannel.
+
+@since 4.0.0
+"""
+type ActiveScope {
+    "True when the request is in no Store and no Seller"
+    isGlobal: Boolean!
+    store: Store
+    "The Market of the request: the one its Market header names, or the Store's default"
+    market: Market
+    "The SalesChannel of the request: the Store's default SalesChannel in the Admin API"
+    salesChannel: SalesChannel
+    seller: Seller
+}
+
+input CreateStoreInput {
+    "Also the code of the Store's default Market and SalesChannel"
+    code: String!
+    "The token of the Store's default SalesChannel"
+    token: String!
+    defaultLanguageCode: LanguageCode!
+    "The currency of the Store's default Market"
+    currencyCode: CurrencyCode!
+    "The languages of the Store's default Market. Defaults to the default language"
+    availableLanguageCodes: [LanguageCode!]
+    pricesIncludeTax: Boolean!
+    defaultTaxZoneId: ID!
+    defaultShippingZoneId: ID!
+    "The code of the country whose tax rate the default Market's tax-inclusive prices include"
+    taxCountryCode: String
+    "Defaults to the default CustomerPool"
+    poolId: ID
+    "Defaults to SELECTED"
+    globalCatalog: StoreGlobalCatalog
+    "Defaults to true"
+    trackInventory: Boolean
+    "Defaults to 0"
+    outOfStockThreshold: Int
+}
+
+input UpdateStoreInput {
+    id: ID!
+    "Also the code of the Store's default Market and SalesChannel"
+    code: String
+    "The token of the Store's default SalesChannel"
+    token: String
+    "Also the default language of the Store's default Market"
+    defaultLanguageCode: LanguageCode
+    "Only available in a global context"
+    poolId: ID
+    globalCatalog: StoreGlobalCatalog
+    trackInventory: Boolean
+    outOfStockThreshold: Int
+}

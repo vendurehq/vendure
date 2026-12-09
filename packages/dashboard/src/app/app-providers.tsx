@@ -1,12 +1,12 @@
+import { CustomProviders } from '@/vdb/framework/extension-api/custom-providers.js';
 import { AlertsProvider } from '@/vdb/providers/alerts-provider.js';
 import { AuthProvider } from '@/vdb/providers/auth.js';
-import { ChannelProvider } from '@/vdb/providers/channel-provider.js';
 import { FormatBridge } from '@/vdb/providers/format-bridge.js';
 import { I18nProvider } from '@/vdb/providers/i18n-provider.js';
+import { ScopeProvider } from '@/vdb/providers/scope-provider.js';
 import { ServerConfigProvider } from '@/vdb/providers/server-config.js';
 import { ThemeProvider } from '@/vdb/providers/theme-provider.js';
 import { UserSettingsProvider } from '@/vdb/providers/user-settings.js';
-import { CustomProviders } from '@/vdb/framework/extension-api/custom-providers.js';
 import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import React from 'react';
 
@@ -35,13 +35,11 @@ export function AppProviders({ children }: { children: React.ReactNode }) {
                         <AuthProvider>
                             <ServerConfigProvider>
                                 <FormatBridge>
-                                    <ChannelProvider>
+                                    <ScopeProvider>
                                         <AlertsProvider>
-                                            <CustomProviders location={'app'}>
-                                                {children}
-                                            </CustomProviders>
+                                            <CustomProviders location={'app'}>{children}</CustomProviders>
                                         </AlertsProvider>
-                                    </ChannelProvider>
+                                    </ScopeProvider>
                                 </FormatBridge>
                             </ServerConfigProvider>
                         </AuthProvider>

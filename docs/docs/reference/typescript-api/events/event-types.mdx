@@ -171,6 +171,28 @@ class BootstrappedEvent extends VendureEvent {
 
 
 </div>
+## BuyerVisibilityChangeEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/buyer-visibility-change-event.ts" sourceLine="17" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when `BuyerVisibilityService.invalidate()` clears cached buyer visibility:
+for some Customers, for a Store, or for everyone when neither is given. Vendure calls it when a
+Customer's groups or Store links change, and a plugin that implements a [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)calls it when its own data changes.
+
+```ts title="Signature"
+class BuyerVisibilityChangeEvent extends VendureEvent {
+    constructor(ctx: RequestContext, customerIds: ID[] | undefined, storeId: ID | undefined)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## ChangeChannelEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/change-channel-event.ts" sourceLine="21" packageName="@vendure/core" since="1.4" />
@@ -399,6 +421,66 @@ class CustomerGroupEvent extends VendureEntityEvent<CustomerGroup, CustomerGroup
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`CustomerGroup`](/reference/typescript-api/entities/customer-group#customergroup)`, CustomerGroupInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## CustomerImpersonationEventInput
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/customer-impersonation-event.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+
+The ids which a [CustomerImpersonationEvent](/reference/typescript-api/events/event-types#customerimpersonationevent) carries.
+
+```ts title="Signature"
+interface CustomerImpersonationEventInput {
+    sessionId: ID;
+    administratorId: ID;
+    customerId: ID;
+}
+```
+
+<div className="members-wrapper">
+
+### sessionId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The id of the impersonation session.
+### administratorId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The id of the Administrator who logged in as the Customer.
+### customerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The id of the Customer.
+
+
+</div>
+## CustomerImpersonationEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/customer-impersonation-event.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when an Administrator logs in to the storefront as a Customer (`started`),
+and when that session ends (`ended`). The `reason` of an `ended` event is:
+
+- `logout`: the storefront called the `logout` mutation in the session.
+- `ended-by-administrator`: an administrator called the `endCustomerImpersonationSession` mutation.
+- `expired`: the session reached its time limit and the clean-sessions job removed it. The
+  event is fired when the job runs, so it can come later than the end of the session.
+
+```ts title="Signature"
+class CustomerImpersonationEvent extends VendureEvent {
+    constructor(ctx: RequestContext, type: 'started' | 'ended', input: CustomerImpersonationEventInput, reason?: 'logout' | 'ended-by-administrator' | 'expired')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
 
 
 
@@ -1565,6 +1647,33 @@ Store, alongside the deprecated [ChangeChannelEvent](/reference/typescript-api/e
 ```ts title="Signature"
 class StoreAssignmentEvent<T extends VendureEntity = VendureEntity> extends VendureEvent {
     constructor(ctx: RequestContext, entity: T, entityType: Type<T>, storeIds: ID[], type: 'assigned' | 'removed')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## StoreGlobalCatalogEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-global-catalog-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when the `globalCatalog` setting of a [Store](/reference/typescript-api/entities/store#store) changes. The setting
+decides which global Products the Store lists without a row of its own: all of them (`ALL`), or
+only those it has a row for (`SELECTED`). So the change can list or unlist every global Product
+in the Store at once, and no [ListingEvent](/reference/typescript-api/events/event-types#listingevent) or [ProductStoreEvent](/reference/typescript-api/events/event-types#productstoreevent) is fired for
+them. Search plugins subscribe to it to reindex the Store.
+
+It is only fired when the value actually changes. `store` holds the new value, and `previous`
+the old one.
+
+```ts title="Signature"
+class StoreGlobalCatalogEvent extends VendureEvent {
+    constructor(ctx: RequestContext, store: Store, previous: StoreGlobalCatalog)
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)

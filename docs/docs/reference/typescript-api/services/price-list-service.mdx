@@ -2,7 +2,7 @@
 title: "PriceListService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="57" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="58" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [PriceList](/reference/typescript-api/entities/price-list#pricelist) and [PriceListEntry](/reference/typescript-api/entities/price-list-entry#pricelistentry) entities.
 
@@ -19,6 +19,8 @@ class PriceListService {
     getTargets(ctx: RequestContext, list: PriceList) => Promise<PriceListTarget[]>;
     getEntryVariant(ctx: RequestContext, entry: PriceListEntry) => Promise<ProductVariant | undefined>;
     findEntries(ctx: RequestContext, priceListId: ID, options?: ListQueryOptions<PriceListEntry>, relations?: RelationPaths<PriceListEntry>) => Promise<PaginatedList<PriceListEntry>>;
+    findEntriesOfVariant(ctx: RequestContext, productVariantId: ID, options?: ListQueryOptions<PriceListEntry>) => Promise<PaginatedList<PriceListEntry>>;
+    getEntryPriceList(ctx: RequestContext, entry: PriceListEntry) => Promise<PriceList | undefined>;
     create(ctx: RequestContext, input: CreatePriceListInput) => Promise<PriceList>;
     update(ctx: RequestContext, input: UpdatePriceListInput) => Promise<PriceList>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
@@ -64,6 +66,18 @@ unless it is already loaded.
 
 Returns the entries of a list that the context can read. Their ProductVariants are loaded in
 one batch.
+### findEntriesOfVariant
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>>>`}  since="4.0.0"  />
+
+Returns the entries of a ProductVariant in every list that the context can read, with their
+lists, so that the variant's prices can be compared across currencies and Markets. Without a
+sort, the entries of base lists come first, then by currency, priority and minimum quantity.
+### getEntryPriceList
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entry: <a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>) => Promise<<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a> | undefined>`}  since="4.0.0"  />
+
+Returns the list of the entry, unless it is already loaded.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreatePriceListInput) => Promise<<a href='/reference/typescript-api/entities/price-list#pricelist'>PriceList</a>>`}   />

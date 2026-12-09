@@ -6,6 +6,8 @@ import {
 import {
     ChannelAssignmentService,
     ChannelService,
+    Collection,
+    CollectionModificationEvent,
     CollectionService,
     CollectionStore,
     DefaultJobQueuePlugin,
@@ -21,12 +23,13 @@ import {
     RequestContextService,
     Store,
     StoreGlobalCatalog,
+    StoreGlobalCatalogEvent,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -38,7 +41,6 @@ import {
     assignCollectionsToChannelDocument,
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
-    createChannelDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -227,18 +229,16 @@ describe('Store globalCatalog', () => {
     }
 
     async function createChannel(code: string) {
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token: code,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId } = await createStore(adminClient, {
+            code,
+            token: code,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        return (channel as { id: string }).id;
+        return storeId;
     }
 
     async function deleteDefaultStoreRow(productId: number) {
@@ -784,6 +784,45 @@ describe('Store globalCatalog', () => {
             });
         }
 
+        /**
+         * Publishes, in one tick, the CollectionModificationEvent of each Collection with the
+         * variants of its Product, in the context of the given Channel (none for a global one), as
+         * one filters job does for its Collections. The job publishes each Collection's event once
+         * its filters have run, so how far apart they come depends on the database. On a slow
+         * database they can fall into two windows and so two jobs, which is fine, as each job still
+         * writes the right rows. Publishing them together makes the batch, which is what this tests,
+         * independent of that. Returns the search index jobs they caused.
+         */
+        function indexJobsOfOneBatch(
+            changes: Array<{ token?: string; collectionId: string; productId: string }>,
+        ) {
+            return indexJobsOf(async () => {
+                const contexts = server.app.get(RequestContextService);
+                const events = await Promise.all(
+                    changes.map(async change => {
+                        const ctx = await contexts.create(
+                            change.token
+                                ? { apiType: 'admin', channelOrToken: change.token }
+                                : { apiType: 'admin', isGlobal: true },
+                        );
+                        const collection = await repository(Collection).findOneByOrFail({
+                            id: numericId(change.collectionId),
+                        });
+                        const variants = await repository(ProductVariant).find({
+                            where: { productId: numericId(change.productId) },
+                        });
+                        return new CollectionModificationEvent(
+                            ctx,
+                            collection,
+                            variants.map(v => v.id),
+                        );
+                    }),
+                );
+                const eventBus = server.app.get(EventBus);
+                await Promise.all(events.map(event => eventBus.publish(event)));
+            });
+        }
+
         /** Returns the search index jobs which the change caused. */
         async function indexJobsOf(change: () => Promise<unknown>) {
             await awaitRunningJobs(adminClient, 30_000);
@@ -851,6 +890,7 @@ describe('Store globalCatalog', () => {
         // those of a global Collection in a global context. The search plugin indexes the batch
         // with the first event's context, here the SELECTED Store's, which doesn't list the global
         // Collection's Product. The indexer still writes each variant's rows in its own Stores.
+        // The events are published as the job does, but in one tick (see indexJobsOfOneBatch).
         it("indexes a Store's and a global Collection of one job in a batch", async () => {
             // Product T_8 is in the SELECTED Store (see the membership rules above)
             const storeCollectionId = await createCollection('selected-store', 'own-collection', 'T_8');
@@ -862,9 +902,12 @@ describe('Store globalCatalog', () => {
             expect(numericId(storeCollectionId)).toBeLessThan(numericId(globalCollectionId));
 
             // The Store's Collection first
-            expect(await indexJobsOfOneFiltersJob([storeCollectionId, globalCollectionId])).toEqual([
-                ['update-variants-by-id', 'COMPLETED', null],
-            ]);
+            expect(
+                await indexJobsOfOneBatch([
+                    { token: 'selected-store', collectionId: storeCollectionId, productId: 'T_8' },
+                    { collectionId: globalCollectionId, productId: 'T_2' },
+                ]),
+            ).toEqual([['update-scope', 'COMPLETED', null]]);
             expect(await searchCollectionProductIds(globalCollectionId)).toEqual(['T_2']);
             asChannel('selected-store');
             expect(await searchCollectionProductIds(storeCollectionId)).toEqual(['T_8']);
@@ -877,7 +920,7 @@ describe('Store globalCatalog', () => {
             const ownAndOtherId = await createCollection('selected-store', 'own-and-other', 'T_8', 'T_2');
 
             expect(await indexJobsOfOneFiltersJob([ownAndOtherId])).toEqual([
-                ['update-variants-by-id', 'COMPLETED', null],
+                ['update-scope', 'COMPLETED', null],
             ]);
             asChannel('selected-store');
             expect(await searchCollectionProductIds(ownAndOtherId)).toEqual(['T_8']);
@@ -904,12 +947,12 @@ describe('Store globalCatalog', () => {
                         },
                     }),
                 ),
-            ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
+            ).toEqual([['update-scope', 'COMPLETED', null]]);
             expect(await searchCollectionProductIds(ownAndOtherId)).toEqual(['T_8']);
 
             expect(
                 await indexJobsOf(() => adminClient.query(deleteCollectionDocument, { id: ownAndOtherId })),
-            ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
+            ).toEqual([['update-scope', 'COMPLETED', null]]);
             expect(await searchCollectionProductIds(ownAndOtherId)).toEqual([]);
         });
 
@@ -963,7 +1006,7 @@ describe('Store globalCatalog', () => {
             });
 
             expect(await indexJobsOfOneFiltersJob([globalCollectionId])).toEqual([
-                ['update-variants-by-id', 'COMPLETED', null],
+                ['update-scope', 'COMPLETED', null],
             ]);
             asChannel('selected-store');
             expect(await searchCollectionProductIds(globalCollectionId)).toEqual([product.id]);
@@ -991,7 +1034,7 @@ describe('Store globalCatalog', () => {
                         },
                     }),
                 ),
-            ).toEqual([['update-variants-by-id', 'COMPLETED', null]]);
+            ).toEqual([['update-scope', 'COMPLETED', null]]);
             asChannel('all-store');
             expect(await searchIndexedProductIds({ collectionSlug: 'edited-in-a-store' })).toEqual(['T_2']);
         });
@@ -1019,6 +1062,56 @@ describe('Store globalCatalog', () => {
             expect(
                 await searchIndexedProductIds({ collectionId: globalCollectionId }, LanguageCode.de),
             ).toEqual(['T_2']);
+        });
+    });
+
+    // The change lists or unlists every global Product at once, with no ProductStoreEvent
+    describe('changing globalCatalog', () => {
+        let switchChannelId: string;
+        const events: StoreGlobalCatalogEvent[] = [];
+
+        beforeAll(async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            switchChannelId = await createChannel('switch-store');
+            server.app
+                .get(EventBus)
+                .ofType(StoreGlobalCatalogEvent)
+                .subscribe(event => events.push(event));
+        });
+
+        async function setGlobalCatalog(globalCatalog: StoreGlobalCatalogInput) {
+            events.length = 0;
+            await adminClient.query(setGlobalCatalogDocument, { id: switchChannelId, globalCatalog });
+        }
+
+        it('to ALL publishes the change and reindexes the Store, so its global Products are found', async () => {
+            asChannel('switch-store');
+            expect(await searchProductIds('laptop')).not.toContain('T_1');
+            await setGlobalCatalog(StoreGlobalCatalogInput.ALL);
+            await vi.waitFor(() => expect(events.length).toBe(1));
+            expect(String(events[0].store.id)).toBe(switchChannelId.replace(/^T_/, ''));
+            expect(events[0].store.globalCatalog).toBe(StoreGlobalCatalog.ALL);
+            expect(events[0].previous).toBe(StoreGlobalCatalog.SELECTED);
+            // The plugin adds the reindex job after the event, so awaitRunningJobs may run before it exists
+            await vi.waitFor(async () => expect(await searchProductIds('laptop')).toContain('T_1'), {
+                timeout: 10_000,
+            });
+        });
+
+        it('to the same value publishes nothing', async () => {
+            await setGlobalCatalog(StoreGlobalCatalogInput.ALL);
+            await new Promise(resolve => setTimeout(resolve, 100));
+            expect(events).toEqual([]);
+        });
+
+        it('back to SELECTED takes them out of its search', async () => {
+            asChannel('switch-store');
+            await setGlobalCatalog(StoreGlobalCatalogInput.SELECTED);
+            await vi.waitFor(() => expect(events.length).toBe(1));
+            expect(events[0].previous).toBe(StoreGlobalCatalog.ALL);
+            await vi.waitFor(async () => expect(await searchProductIds('laptop')).not.toContain('T_1'), {
+                timeout: 10_000,
+            });
         });
     });
 });

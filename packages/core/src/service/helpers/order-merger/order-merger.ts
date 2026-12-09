@@ -8,6 +8,7 @@ import { ConfigService } from '../../../config/config.service';
 import { MergedOrderLine } from '../../../config/order/order-merge-strategy';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 
 export type OrderWithNoLines = Order & { lines: undefined };
 export type OrderWithEmptyLines = Order & { lines: ArrayLike<OrderLine> & { length: 0 } };
@@ -42,6 +43,10 @@ export class OrderMerger {
      * The lines that the {@link OrderPricingStrategy} owns (those with a `pricingKey`) are left out of
      * the merge: the guest's are dropped, and the existing Order's are kept as they are. The next
      * pricing run of the merged Order adds, changes or removes them through `afterPricing`.
+     *
+     * Each {@link OrderLineGroup} in `order.lineGroups` goes to the {@link OrderMergeStrategy} as one
+     * line of its kit, with the units of the kit and the id of its first line. A line to insert is
+     * then a kit to add, and a line to modify or delete is the group of that line.
      */
     async merge(ctx: RequestContext, guestOrder?: Order, existingOrder?: Order): Promise<MergeResult> {
         if (guestOrder && !this.orderEmpty(guestOrder) && existingOrder && !this.orderEmpty(existingOrder)) {
@@ -144,7 +149,7 @@ export class OrderMerger {
 
 /**
  * A copy of the Order with only the customer's own lines, without the lines that the
- * OrderPricingStrategy owns.
+ * OrderPricingStrategy owns. The lines of each OrderLineGroup are one line of its kit.
  */
 function withCustomerLines(order: Order): Order {
     // Copies the own properties as they are: assigning them would hit the Order's getters.
@@ -152,6 +157,22 @@ function withCustomerLines(order: Order): Order {
         Object.getPrototypeOf(order),
         Object.getOwnPropertyDescriptors(order),
     ) as Order;
-    copy.lines = order.lines.filter(line => line.pricingKey == null);
+    copy.lines = [];
+    for (const line of order.lines.filter(l => l.pricingKey == null)) {
+        if (line.groupId == null) {
+            copy.lines.push(line);
+            continue;
+        }
+        const group = order.lineGroups?.find(g => idsAreEqual(g.id, line.groupId));
+        const groupIsThere = copy.lines.some(l => l.groupId != null && idsAreEqual(l.groupId, line.groupId));
+        if (group && !groupIsThere) {
+            const kitLine = new OrderLine(line);
+            kitLine.productVariant =
+                group.productVariant ?? new ProductVariant({ id: group.productVariantId });
+            kitLine.productVariantId = group.productVariantId;
+            kitLine.quantity = group.quantity;
+            copy.lines.push(kitLine);
+        }
+    }
     return copy;
 }

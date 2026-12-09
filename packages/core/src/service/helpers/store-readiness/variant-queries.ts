@@ -7,7 +7,10 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { restrictToChannel } from '../channel-assignment/store-catalog-membership';
+import {
+    restrictToChannel,
+    variantOfferedInStoreCondition,
+} from '../channel-assignment/store-catalog-membership';
 import { storePriceListCondition } from '../price-list/store-price-lists';
 
 /**
@@ -63,13 +66,25 @@ export function joinPriceInCurrency(
     );
 }
 
-/** The number of variants assigned to the Channel, leaving out deleted ones. */
-export function countChannelVariants(
+/**
+ * The number of variants which the search index has a row for in each Market of the Store: those
+ * offered in the Store, leaving out deleted variants and the variants of deleted Products, as the
+ * indexer does.
+ */
+export function countIndexedVariants(
     ctx: RequestContext,
     connection: TransactionalConnection,
-    channelId: ID,
+    storeId: ID,
 ): Promise<number> {
-    return variantsInChannel(ctx, connection, channelId).andWhere('variant.deletedAt IS NULL').getCount();
+    const qb = connection
+        .getRepository(ctx, ProductVariant)
+        .createQueryBuilder('variant')
+        .innerJoin('variant.product', 'product');
+    return qb
+        .where('variant.deletedAt IS NULL')
+        .andWhere('product.deletedAt IS NULL')
+        .andWhere(variantOfferedInStoreCondition(qb, 'variant', storeId))
+        .getCount();
 }
 
 /** The IDs of the tax categories that the Channel's variants use. */

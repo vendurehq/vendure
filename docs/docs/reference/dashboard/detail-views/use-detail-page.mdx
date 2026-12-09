@@ -4,7 +4,7 @@ generated: true
 ---
 ## useDetailPage
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="319" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="327" packageName="@vendure/dashboard" since="3.3.0" />
 
 **Status: Developer Preview**
 
@@ -102,6 +102,7 @@ interface DetailPageOptions<T extends TypedDocumentNode<any, any>, C extends Typ
         (params: Record<string, string>) => WithLooseCustomFields<Partial<VariablesOf<C>[VarNameCreate]>>
     >;
     transformCreateInput?: (input: VariablesOf<C>[VarNameCreate]) => VariablesOf<C>[VarNameCreate];
+    createRequestHeaders?: () => HeadersInit | undefined;
     transformCreateVariables?: (variables: VariablesOf<C>) => VariablesOf<C>;
     transformUpdateInput?: (input: VariablesOf<U>[VarNameUpdate]) => VariablesOf<U>[VarNameUpdate];
     extendSchema?: (schema: ZodObject<any>) => ZodTypeAny;
@@ -176,6 +177,12 @@ setValuesForCreate: params => ({ companyId: params.companyId }),
 <MemberInfo kind="property" type={`(input: VariablesOf<C>[VarNameCreate]) => VariablesOf<C>[VarNameCreate]`}   />
 
 
+### createRequestHeaders
+
+<MemberInfo kind="property" type={`() => HeadersInit | undefined`}  since="4.0.0"  />
+
+Request headers for the create mutation, for example the scope headers of the Store or
+Seller which is to own the new entity. Without them, it is sent in the active scope.
 ### transformCreateVariables
 
 <MemberInfo kind="property" type={`(variables: VariablesOf<C>) => VariablesOf<C>`}  since="3.8.0"  />
@@ -243,7 +250,7 @@ The function to call when the update is successful.
 </div>
 ## UseDetailPageResult
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="237" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/use-detail-page.ts" sourceLine="245" packageName="@vendure/dashboard" since="3.3.0" />
 
 
 

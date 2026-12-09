@@ -153,7 +153,7 @@ function AssetDetailPage() {
                 <Trans>Edit asset</Trans>
             </PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="save-button" requiresPermission={['UpdateChannel']}>
+                <ActionBarItem itemId="save-button" requiresPermission={['UpdateCatalog', 'UpdateAsset']}>
                     <Button type="submit" disabled={!form.formState.isDirty || isPending}>
                         <Trans>Update</Trans>
                     </Button>

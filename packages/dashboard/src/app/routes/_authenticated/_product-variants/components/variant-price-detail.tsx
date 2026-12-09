@@ -2,7 +2,7 @@ import { Money } from '@/vdb/components/data-display/money.js';
 import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect, useState } from 'react';
@@ -27,7 +27,7 @@ const taxRatesDocument = graphql(`
 interface VariantPriceDetailProps {
     priceIncludesTax: boolean;
     price: number | undefined;
-    currencyCode: string;
+    currencyCode: string | undefined;
     taxCategoryId: string | undefined;
 }
 
@@ -37,7 +37,7 @@ export function VariantPriceDetail({
     currencyCode,
     taxCategoryId,
 }: VariantPriceDetailProps) {
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const [taxRate, setTaxRate] = useState(0);
     const [grossPrice, setGrossPrice] = useState(0);
 
@@ -47,12 +47,13 @@ export function VariantPriceDetail({
         queryFn: () => api.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
     });
 
+    const defaultTaxZone = market?.defaultTaxZone?.id ?? store?.defaultMarket?.defaultTaxZone?.id;
+
     useEffect(() => {
-        if (!taxRatesData?.taxRates.items || !activeChannel) {
+        if (!taxRatesData?.taxRates.items) {
             return;
         }
 
-        const defaultTaxZone = activeChannel.defaultTaxZone?.id;
         if (!defaultTaxZone) {
             setTaxRate(0);
             return;
@@ -68,7 +69,7 @@ export function VariantPriceDetail({
         }
 
         setTaxRate(applicableRate.value);
-    }, [taxRatesData, activeChannel, taxCategoryId]);
+    }, [taxRatesData, defaultTaxZone, taxCategoryId]);
 
     useEffect(() => {
         if (priceIncludesTax) {

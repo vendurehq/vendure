@@ -5,6 +5,28 @@ generated: true
 
 
 
+<a name="activebuyervisibility"></a>
+
+## activeBuyerVisibility
+
+<GraphQLDoc
+  type="query"
+  typeName="activeBuyerVisibility"
+  typeLinks={{
+    BuyerVisibility: '/reference/graphql-api/shop/object-types#buyervisibility',
+  }}
+>
+{`"""
+What the active buyer may see of the catalog. A response cache that keys on the Store, Market
+and SalesChannel can add the hash, so that buyers who see different catalogs get different
+cached responses. The response of this query is that of the session: do not serve it from a
+shared cache.
+"""
+type Query {
+  activeBuyerVisibility: BuyerVisibility!
+}`}
+</GraphQLDoc>
+
 <a name="activechannel"></a>
 
 ## activeChannel
@@ -36,6 +58,26 @@ type Query {
 {`"""The active Customer"""
 type Query {
   activeCustomer: Customer
+}`}
+</GraphQLDoc>
+
+<a name="activeimpersonation"></a>
+
+## activeImpersonation
+
+<GraphQLDoc
+  type="query"
+  typeName="activeImpersonation"
+  typeLinks={{
+    ActiveImpersonation: '/reference/graphql-api/shop/object-types#activeimpersonation',
+  }}
+>
+{`"""
+Returns the Administrator and the time limit if an Administrator is logged in as the Customer
+in the current session. Null for every other session.
+"""
+type Query {
+  activeImpersonation: ActiveImpersonation
 }`}
 </GraphQLDoc>
 

@@ -1,5 +1,6 @@
 import { LS_KEY_USER_SETTINGS, SETTINGS_STORE_KEY_USER_SETTINGS } from '@/vdb/constants.js';
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
+import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { ColumnFiltersState } from '@tanstack/react-table';
 import React, { createContext, useEffect, useRef, useState } from 'react';
@@ -36,7 +37,14 @@ export interface UserSettings {
     theme: Theme;
     displayUiExtensionPoints: boolean;
     mainNavExpanded: boolean;
-    activeChannelId: string;
+    /**
+     * @description
+     * The scope the user last worked in, which the Dashboard returns to. Replaces
+     * `activeChannelId`.
+     *
+     * @since 4.0.0
+     */
+    activeScope?: DashboardScope;
     devMode: boolean;
     hasSeenOnboarding: boolean;
     tableSettings?: Record<string, TableSettings>;
@@ -66,7 +74,6 @@ const defaultSettings: UserSettings = {
     theme: 'system',
     displayUiExtensionPoints: false,
     mainNavExpanded: true,
-    activeChannelId: '',
     devMode: false,
     hasSeenOnboarding: false,
     tableSettings: {},
@@ -102,7 +109,13 @@ export interface UserSettingsContextType {
     setTheme: (theme: Theme) => void;
     setDisplayUiExtensionPoints: (display: boolean) => void;
     setMainNavExpanded: (expanded: boolean) => void;
-    setActiveChannelId: (channelId: string) => void;
+    /**
+     * @description
+     * Saves the scope the user works in. The {@link ScopeProvider} calls it.
+     *
+     * @since 4.0.0
+     */
+    setActiveScope: (scope: DashboardScope) => void;
     setDevMode: (devMode: boolean) => void;
     setHasSeenOnboarding: (hasSeen: boolean) => void;
     setTableSettings: <K extends keyof TableSettings>(
@@ -314,7 +327,7 @@ export const UserSettingsProvider: React.FC<UserSettingsProviderProps> = ({ quer
         setTheme: theme => updateSetting('theme', theme),
         setDisplayUiExtensionPoints: display => updateSetting('displayUiExtensionPoints', display),
         setMainNavExpanded: expanded => updateSetting('mainNavExpanded', expanded),
-        setActiveChannelId: channelId => updateSetting('activeChannelId', channelId),
+        setActiveScope: scope => updateSetting('activeScope', scope),
         setDevMode: devMode => updateSetting('devMode', devMode),
         setHasSeenOnboarding: hasSeen => updateSetting('hasSeenOnboarding', hasSeen),
         setTableSettings: (tableId, key, value) => {

@@ -76,7 +76,9 @@ export function OrderHistory({
         } else if (entry.type === 'ORDER_CUSTOMER_UPDATED') {
             return <OrderCustomerUpdatedComponent {...props} />;
         } else if (entry.type === 'ORDER_CANCELLATION') {
-            return <OrderCancellationComponent {...props} />;
+            return <OrderCancellationComponent {...props} orderLines={order?.lines} />;
+        } else if (entry.type === 'ORDER_PLACED_ON_BEHALF') {
+            return <HistoryEntry {...props} />;
         }
         return (
             <HistoryEntry {...props}>

@@ -1,8 +1,21 @@
 type Query {
     "The active Channel"
     activeChannel: Channel!
+    "The active Store. Since 4.0.0"
+    activeStore: Store!
+    "The active Market. Since 4.0.0"
+    activeMarket: Market!
+    "The active SalesChannel. Since 4.0.0"
+    activeSalesChannel: SalesChannel!
     "The active Customer"
     activeCustomer: Customer
+    """
+    What the active buyer may see of the catalog. A response cache that keys on the Store, Market
+    and SalesChannel can add the hash, so that buyers who see different catalogs get different
+    cached responses. The response of this query is that of the session: do not serve it from a
+    shared cache.
+    """
+    activeBuyerVisibility: BuyerVisibility!
     """
     The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
     state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
@@ -25,6 +38,11 @@ type Query {
     facet(id: ID!): Facet
     "Returns information about the current authenticated User"
     me: CurrentUser
+    """
+    Returns the Administrator and the time limit if an Administrator is logged in as the Customer
+    in the current session. Null for every other session.
+    """
+    activeImpersonation: ActiveImpersonation
     "Returns the possible next states that the activeOrder can transition to"
     nextOrderStates: [String!]!
     """
@@ -80,6 +98,20 @@ type Query {
     activeShippingMethods: [PublicShippingMethod]!
 }
 
+"""
+What the active buyer may see of the catalog.
+"""
+type BuyerVisibility {
+    """
+    A digest of what the buyer may see. Every buyer who sees the same catalog gets the same hash,
+    and every buyer who may see the whole catalog (a guest, for example) gets one shared hash. It
+    changes when what the buyer may see changes.
+    """
+    hash: String!
+    "Whether the buyer sees only part of the catalog"
+    restricted: Boolean!
+}
+
 type PublicPaymentMethod {
     id: ID!
     code: String!
@@ -104,12 +136,14 @@ type Mutation {
     addItemToOrder(productVariantId: ID!, quantity: Int!, sellerId: ID): UpdateOrderItemsResult!
     "Adds mutliple items to the Order. Returns a list of errors for each item that failed to add. It will still add successful items."
     addItemsToOrder(inputs: [AddItemInput!]!): UpdateMultipleOrderItemsResult!
-    "Remove an OrderLine from the Order"
+    "Remove an OrderLine from the Order. A line of a kit removes the whole OrderLineGroup."
     removeOrderLine(orderLineId: ID!): RemoveOrderItemsResult!
     "Remove all OrderLines from the Order, except the ones the customer may not remove (see `OrderLine.customerCanRemove`)"
     removeAllOrderLines: RemoveOrderItemsResult!
     "Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available."
     adjustOrderLine(orderLineId: ID!, quantity: Int!): UpdateOrderItemsResult!
+    "Sets the quantity of a kit: each line of the OrderLineGroup changes with it. A quantity of 0 removes the group. Since 4.0.0"
+    adjustOrderLineGroup(orderLineGroupId: ID!, quantity: Int!): UpdateOrderItemsResult!
     "Applies the given coupon code to the active Order"
     applyCouponCode(couponCode: String!): ApplyCouponCodeResult!
     "Removes the given coupon code from the active Order"
@@ -160,8 +194,17 @@ type Mutation {
     login(username: String!, password: String!, rememberMe: Boolean): NativeAuthenticationResult!
     "Authenticates the user using a named authentication strategy"
     authenticate(input: AuthenticationInput!, rememberMe: Boolean): AuthenticationResult!
-    "End the current authenticated session"
+    """
+    End the current authenticated session. In an impersonation session, only that session ends:
+    the other sessions of the Customer stay logged in.
+    """
     logout: Success!
+    """
+    Exchanges a one-time code from the `createCustomerImpersonationCode` mutation of the Admin API
+    for a session in which an Administrator is logged in as the Customer. The code can be used once.
+    In the session, the Customer's password and email address cannot be changed.
+    """
+    startImpersonationSession(code: String!): StartImpersonationSessionResult!
     """
     Register a Customer account with the given credentials. There are four possible registration flows:
 
@@ -348,6 +391,14 @@ union NativeAuthenticationResult =
     | NotVerifiedError
     | NativeAuthStrategyError
 union AuthenticationResult = CurrentUser | InvalidCredentialsError | NotVerifiedError
+union StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError
+
+type ActiveImpersonation {
+    "The first and last name of the Administrator who is logged in as the Customer"
+    administratorName: String!
+    "The time at which the session ends"
+    expiresAt: DateTime!
+}
 union ActiveOrderResult = Order | NoActiveOrderError | OrderModificationError
 union RemoveCouponCodeResult = Order | OrderModificationError
 
@@ -376,6 +427,18 @@ input AddItemInput {
     quantity: Int!
     "The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
     sellerId: ID
+}
+
+extend type ProductVariant {
+    """
+    Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+    status of the shop's own offer, as for `price`. Since 4.0.0
+    """
+    purchasable: PurchasableStatus!
+}
+
+extend type Offer {
+    purchasable: PurchasableStatus!
 }
 
 """

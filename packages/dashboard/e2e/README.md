@@ -12,9 +12,11 @@ CI=true npx playwright test --config e2e/playwright.config.ts --reporter=list
 CI=true npx playwright test --config e2e/playwright.config.ts e2e/tests/components/form-inputs.spec.ts --reporter=list
 ```
 
-The ports come from the e2e slot of the checkout (see `e2e-common/e2e-slot.js`), so the e2e tests
-of several checkouts, such as git worktrees, can run at the same time. `VITE_TEST_PORT` still sets
-the Vite port, but a fixed value makes two checkouts clash.
+The ports come from the e2e slot that the run leases (see `e2e-common/e2e-slot.js`), so the e2e
+tests of several checkouts, such as git worktrees, can run at the same time. The run holds the slot
+until Playwright exits, so `--ui` holds it the whole time. `VITE_TEST_PORT` still sets the Vite
+port, and only then does Playwright reuse a server that already runs on it, but a fixed value makes
+two runs clash.
 
 ## How it works
 

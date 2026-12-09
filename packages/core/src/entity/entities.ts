@@ -26,6 +26,7 @@ import { CollectionAsset } from './collection/collection-asset.entity';
 import { CollectionTranslation } from './collection/collection-translation.entity';
 import { Collection } from './collection/collection.entity';
 import { CustomerGroup } from './customer-group/customer-group.entity';
+import { CustomerImpersonationCode } from './customer-impersonation-code/customer-impersonation-code.entity';
 import { CustomerPool } from './customer-pool/customer-pool.entity';
 import { CustomerStore } from './customer-store/customer-store.entity';
 import { Customer } from './customer/customer.entity';
@@ -40,6 +41,7 @@ import { HistoryEntry } from './history-entry/history-entry.entity';
 import { OrderHistoryEntry } from './history-entry/order-history-entry.entity';
 import { Listing } from './listing/listing.entity';
 import { Market } from './market/market.entity';
+import { OrderLineGroup } from './order-line-group/order-line-group.entity';
 import { CancellationLine } from './order-line-reference/cancellation-line.entity';
 import { FulfillmentLine } from './order-line-reference/fulfillment-line.entity';
 import { OrderLineReference } from './order-line-reference/order-line-reference.entity';
@@ -123,6 +125,7 @@ export const coreEntitiesMap = {
     CollectionTranslation,
     Country,
     Customer,
+    CustomerImpersonationCode,
     CustomerGroup,
     CustomerPool,
     CustomerStore,
@@ -143,6 +146,7 @@ export const coreEntitiesMap = {
     Order,
     OrderHistoryEntry,
     OrderLine,
+    OrderLineGroup,
     OrderLineReference,
     OrderModification,
     Payment,

@@ -435,6 +435,7 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
   "de": {
     "admins": [
       "dach",
+      "de-catalog",
     ],
     "apiKeyAssignments": [],
     "apiKeys": [],
@@ -485,6 +486,7 @@ exports[`v3 multi-channel fixtures > 'regions' > has the expected data in each c
     "seller": "Default Seller",
     "settings": [
       "fixture.tableFilters {"admin":"dach"}",
+      "fixture.tableFilters {"admin":"de-catalog"}",
       "fixture.tableFilters {"channel":"de"}",
       "fixture.theme "de-theme"",
     ],

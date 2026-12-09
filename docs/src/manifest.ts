@@ -56,6 +56,11 @@ const manifestInput: DocsPackageManifestInput = {
                             slug: 'order-pricing',
                             file: file('docs/guides/core-concepts/pricing/order-pricing.mdx'),
                         },
+                        {
+                            title: 'Buyer Visibility',
+                            slug: 'buyer-visibility',
+                            file: file('docs/guides/core-concepts/pricing/buyer-visibility.mdx'),
+                        },
                     ],
                 },
                 {
@@ -269,6 +274,11 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/developer-guide/api-keys/index.mdx'),
                 },
                 {
+                    title: 'Customer Impersonation',
+                    slug: 'customer-impersonation',
+                    file: file('docs/guides/developer-guide/customer-impersonation/index.mdx'),
+                },
+                {
                     title: 'Strategies & Configurable Operations',
                     slug: 'strategies-configurable-operations',
                     file: file('docs/guides/developer-guide/strategies-configurable-operations/index.mdx'),
@@ -318,6 +328,11 @@ const manifestInput: DocsPackageManifestInput = {
                             title: 'Role Assignments',
                             slug: 'role-assignments',
                             file: file('docs/guides/developer-guide/migrating-from-v3/role-assignments.mdx'),
+                        },
+                        {
+                            title: 'Channels',
+                            slug: 'channels',
+                            file: file('docs/guides/developer-guide/migrating-from-v3/channels.mdx'),
                         },
                     ],
                 },

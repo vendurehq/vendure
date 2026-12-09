@@ -32,12 +32,12 @@ import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-lo
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
-import { Plus } from 'lucide-react';
+import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { CustomerAddressCard } from './components/customer-address-card.js';
@@ -51,6 +51,7 @@ import {
     addCustomerToGroupDocument,
     createCustomerAddressDocument,
     createCustomerDocument,
+    createCustomerImpersonationCodeDocument,
     customerDetailDocument,
     removeCustomerFromGroupDocument,
     requestCustomerPasswordResetDocument,
@@ -89,11 +90,11 @@ function CustomerDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const hasSeveralCustomerPools = (useServerConfig()?.customerPoolCount ?? 1) > 1;
-    const { activeChannel } = useChannel();
-    // With several customer pools, a Customer belongs to the pool of the Channel it is created on.
-    // Creating one on the default Channel is rarely what is meant.
+    const { store } = useScope();
+    // With several customer pools, a Customer belongs to the pool of the Store it is created in.
+    // Creating one in the default Store is rarely what is meant.
     const creatingInDefaultCustomerBase =
-        creatingNewEntity && hasSeveralCustomerPools && activeChannel?.code === DEFAULT_CHANNEL_CODE;
+        creatingNewEntity && hasSeveralCustomerPools && store?.code === DEFAULT_CHANNEL_CODE;
     const { t } = useLingui();
     const queryClient = useQueryClient();
     const [newAddressOpen, setNewAddressOpen] = useState(false);
@@ -201,6 +202,11 @@ function CustomerDetailPage() {
                                 })
                             }
                         />
+                    </ActionBarItem>
+                )}
+                {entity?.user && (
+                    <ActionBarItem itemId="log-in-as-button" requiresPermission={['ImpersonateCustomer']}>
+                        <LogInAsCustomerDialog customerId={entity.id} customerName={customerName} />
                     </ActionBarItem>
                 )}
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateCustomer']}>
@@ -511,6 +517,87 @@ function ResetPasswordDialog({ customerId, onSent }: { customerId: string; onSen
                         onClick={() => requestPasswordReset({ id: customerId })}
                     >
                         <Trans>Send reset link</Trans>
+                    </Button>
+                </DialogFooter>
+            </DialogContent>
+        </Dialog>
+    );
+}
+
+/**
+ * Opens the storefront in a new tab, logged in as the Customer. The tab is opened before the
+ * one-time code is created, because a browser blocks a tab that is not opened in the click
+ * handler. The storefront URL contains the code, so the tab does not get a reference to the
+ * Dashboard (`opener`).
+ */
+function LogInAsCustomerDialog({ customerId, customerName }: { customerId: string; customerName: string }) {
+    const { t } = useLingui();
+    const [open, setOpen] = useState(false);
+    const { mutateAsync: createCode, isPending } = useMutation({
+        mutationFn: api.mutate(createCustomerImpersonationCodeDocument),
+    });
+
+    async function logIn() {
+        const tab = window.open('', '_blank');
+        if (tab) {
+            tab.opener = null;
+        }
+        try {
+            const { createCustomerImpersonationCode: result } = await createCode({ customerId });
+            if (result.__typename !== 'CustomerImpersonationCode') {
+                tab?.close();
+                toast.error(t`Failed to log in as customer`, {
+                    description: 'message' in result ? result.message : undefined,
+                });
+                return;
+            }
+            if (!result.storefrontUrl) {
+                tab?.close();
+                toast.error(t`No storefront URL is configured`, {
+                    description: t`Set the getStorefrontUrl function in the customer impersonation options of the auth options.`,
+                });
+                return;
+            }
+            if (tab) {
+                tab.location.href = result.storefrontUrl;
+            } else {
+                window.open(result.storefrontUrl, '_blank', 'noopener');
+            }
+            setOpen(false);
+        } catch (err) {
+            tab?.close();
+            toast.error(t`Failed to log in as customer`, {
+                description: err instanceof Error ? err.message : t`Unknown error`,
+            });
+        }
+    }
+
+    return (
+        <Dialog open={open} onOpenChange={setOpen}>
+            <DialogTrigger render={<Button type="button" variant="secondary" />}>
+                <LogIn className="w-4 h-4" />
+                <Trans>Log in as customer</Trans>
+            </DialogTrigger>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>
+                        <Trans>Log in as {customerName}</Trans>
+                    </DialogTitle>
+                    <DialogDescription>
+                        <Trans>
+                            Opens the storefront in a new tab, logged in as this customer. You can place
+                            orders for the customer, but you cannot change their password or email address.
+                            The session ends after a time limit, when you log out in the storefront, or when
+                            it is ended in the impersonation sessions list.
+                        </Trans>
+                    </DialogDescription>
+                </DialogHeader>
+                <DialogFooter>
+                    <DialogClose render={<Button type="button" variant="secondary" />}>
+                        <Trans>Cancel</Trans>
+                    </DialogClose>
+                    <Button type="button" disabled={isPending} onClick={() => void logIn()}>
+                        <Trans>Open storefront</Trans>
                     </Button>
                 </DialogFooter>
             </DialogContent>

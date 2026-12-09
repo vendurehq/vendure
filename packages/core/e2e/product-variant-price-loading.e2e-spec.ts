@@ -14,6 +14,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -28,7 +29,6 @@ import { graphql as graphqlAdmin, ResultOf } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
-    createChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     getProductWithVariantsDocument,
@@ -148,18 +148,15 @@ describe('ProductVariant price loading', () => {
         await adminClient.asSuperAdmin();
         await awaitRunningJobs(adminClient, 10_000, 1000);
 
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code: 'second-channel',
-                token: SECOND_CHANNEL_TOKEN,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: false,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const secondStore = await createStore(adminClient, {
+            code: 'second-channel',
+            token: SECOND_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        productGuard.assertSuccess(createChannel);
 
         const { product: defaultChannelProduct } = await adminClient.query(getProductWithVariantsDocument, {
             id: 'T_1',
@@ -169,7 +166,7 @@ describe('ProductVariant price loading', () => {
 
         await adminClient.query(assignProductToChannelDocument, {
             input: {
-                channelId: createChannel.id,
+                channelId: secondStore.storeId,
                 productIds: [product.id],
                 priceFactor: PRICE_FACTOR,
             },

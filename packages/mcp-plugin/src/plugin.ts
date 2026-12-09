@@ -131,9 +131,16 @@ import { McpPluginOptions } from './types';
     dashboard: '../src/dashboard/index.tsx',
     configuration: config => {
         // Defaults to the API server's own address; correct for local development only, since
-        // a production server is required to set an explicit public issuer.
-        if (McpPlugin.options.oauth && !McpPlugin.options.oauth.issuer) {
-            McpPlugin.options.oauth.issuer = `http://localhost:${config.apiOptions.port}`;
+        // a production server is required to set an explicit public issuer. The default reads the
+        // port each time, because a server on port 0 only knows its port after it listens. A
+        // getter marks the default, so the next boot replaces it with one for its own config.
+        const oauth = McpPlugin.options.oauth;
+        if (oauth && (!oauth.issuer || Object.getOwnPropertyDescriptor(oauth, 'issuer')?.get)) {
+            Object.defineProperty(oauth, 'issuer', {
+                get: () => `http://localhost:${config.apiOptions.port}`,
+                enumerable: true,
+                configurable: true,
+            });
         }
         McpPlugin.activateLocalTrust(config);
         config.authOptions.customPermissions.push(mcpServerPermission);

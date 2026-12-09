@@ -6,6 +6,8 @@ import { RequestContext } from '../../api/common/request-context';
 import { UnpurchasableOrderLinesError } from '../../common/error/errors';
 import { idsAreEqual } from '../../common/utils';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Administrator } from '../../entity/administrator/administrator.entity';
+import { Customer } from '../../entity/customer/customer.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { OrderModification } from '../../entity/order-modification/order-modification.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -564,6 +566,9 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         }),
                     );
                     await eventBus.publish(new OrderPlacedEvent(fromState, toState, ctx, order));
+                    if (ctx.impersonatingAdministratorId != null) {
+                        await createPlacedOnBehalfEntry(ctx, order, ctx.impersonatingAdministratorId);
+                    }
                     await orderSplitter.createSellerOrders(ctx, order);
                 }
             }
@@ -599,6 +604,36 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             });
         },
     };
+
+    /**
+     * Records that an Administrator placed the Order in a session in which they were logged in as
+     * the Customer. The entry is not public, so the Customer does not see the Administrator's name.
+     */
+    async function createPlacedOnBehalfEntry(ctx: RequestContext, order: Order, administratorId: ID) {
+        const administrator = await connection
+            .getRepository(ctx, Administrator)
+            .findOne({ where: { id: administratorId } });
+        const customer =
+            order.customerId != null
+                ? await connection.getRepository(ctx, Customer).findOne({ where: { id: order.customerId } })
+                : null;
+        await historyService.createHistoryEntryForOrder(
+            {
+                orderId: order.id,
+                type: HistoryEntryType.ORDER_PLACED_ON_BEHALF,
+                ctx,
+                data: {
+                    administratorId,
+                    administratorName: administrator
+                        ? `${administrator.firstName} ${administrator.lastName}`.trim()
+                        : '',
+                    customerId: customer?.id ?? null,
+                    customerName: customer ? `${customer.firstName} ${customer.lastName}`.trim() : '',
+                },
+            },
+            false,
+        );
+    }
 
     async function findOrderWithFulfillments(ctx: RequestContext, id: ID): Promise<Order> {
         return await connection.getEntityOrThrow(ctx, Order, id, {

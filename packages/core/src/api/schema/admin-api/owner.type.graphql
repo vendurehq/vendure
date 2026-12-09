@@ -38,3 +38,54 @@ input OwnerInput {
     "Required when `kind` is `SELLER`"
     sellerId: ID
 }
+
+# The owner filters of the lists of Owned entities. ProductFilterParameter and
+# ProductVariantFilterParameter declare their own in product.api.graphql.
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global Collection"
+input CollectionFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global Facet"
+input FacetFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global Asset"
+input AssetFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global ProductOptionGroup"
+input ProductOptionGroupFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global Promotion"
+input PromotionFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global ShippingMethod"
+input ShippingMethodFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global PaymentMethod"
+input PaymentMethodFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global StockLocation"
+input StockLocationFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}

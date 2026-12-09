@@ -152,6 +152,23 @@ export type CachedSession = {
      * @since 3.8.0
      */
     apiType?: ApiType;
+    /**
+     * @description
+     * The id of the {@link Administrator} who logged in as the session's User, if the session is
+     * an impersonation session.
+     *
+     * @since 4.0.0
+     */
+    impersonatingAdministratorId?: ID;
+    /**
+     * @description
+     * The id of the {@link Store} to which an impersonation session is bound. Not set for other
+     * sessions, and for an impersonation session which is valid in every Store of the
+     * Customer's pool.
+     *
+     * @since 4.0.0
+     */
+    impersonationStoreId?: ID;
 };
 
 /**

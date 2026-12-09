@@ -9,13 +9,23 @@ This page lists the v4 changes that break plugins, custom code and Admin API cli
 
 ## Codemods
 
-| Codemod                                       | Change                                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| Codemod | Change |
+| --- | --- |
 | `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod) |
+| `npx vendure codemod channels [path]` | [Channels](/developer-guide/migrating-from-v3/channels#update-your-plugin-code): the `ctx.channel` and `ctx.channelId` reads whose target is clear, the permission checks that took a Channel id, the `channelId` option of the `ListQueryBuilder` for Products and Collections, and each `ChannelAware` entity, rewritten to the shape named in `vendure-v4-entities.json` in the project root. A first run writes that file, with a `null` shape for each entity: fill in `StoreAware`, `StoreRecord`, `Owned`, `PoolScoped` or `Child`, then run it again. See [Plugin entities scoped to Stores](#plugin-entities-scoped-to-stores). |
 
 A codemod makes the edits that have one right answer. Where the replacement depends on what your code is meant to do, it adds a `// TODO(vendure-v4):` comment naming the replacement instead.
 
-**Done when:** each codemod has run, and `rg "TODO\(vendure-v4\)"` lists only comments you still have to work through.
+`npx vendure codemod channels` adds a comment to:
+
+- each `ctx.channel` or `ctx.channelId` read whose target it can't tell, such as `ctx.channel.code`, `ctx.channel.token`, `ctx.channel.customFields`, `ctx.channel.availableCurrencyCodes`, the whole Channel passed to a function, and a comparison with `DEFAULT_CHANNEL_CODE`. The comment says why, and names the likely replacement: see [Replacing `ctx.channel`](/developer-guide/migrating-from-v3/channels#replacing-ctxchannel);
+- each `ChannelAware` entity without a shape in `vendure-v4-entities.json`, and each rewritten entity, with the helper that migrates its data;
+- the Channel events (`ChannelEvent`, `ProductChannelEvent`, `ProductVariantChannelEvent`, `ChangeChannelEvent`, `AssetChannelEvent`, `ChannelStockSettingsEvent` and `ChannelTaxCountryEvent`), and the `channel` and `userAndChannel` scopes of the settings store;
+- a permission target that may be a Seller's id rather than a Store's, `CurrentUser.channels` in code and in GraphQL documents, `SplitOrderContents.channelId`, `OrderSellerStrategy.setOrderLineSellerChannel()`, the `roles` of `ExternalAuthenticationService.createAdministratorAndUser()`, and each class that implements `SessionCacheStrategy`.
+
+A comment written by an earlier version, with a `// TODO(v4-channels):` prefix, counts as already there. Search for both prefixes.
+
+**Done when:** each codemod has run, and `rg "TODO\((vendure-v4|v4-channels)"` lists only comments you still have to work through.
 
 ## Finding code to update
 
@@ -45,8 +55,10 @@ rg -n "productVariantPrices|ProductVariantPrice(Selection|Update|Calculation)Str
 | `roleIds` in Admin API calls                                                                                                     | Works on the active Channel only. Move multi-channel clients to `assignRolesToUser`. See [Admin API](/developer-guide/migrating-from-v3/role-assignments#admin-api). |
 | Anything matched by the three searches before the last                                                                           | See [Removed deprecated APIs](#removed-deprecated-apis).                                                                                                             |
 | `useExperimentalBundle`, `tanstackRouterPluginOptions`, imports from `@/vdb/` or `@/graphql/`                                    | See [The Dashboard is served from its pre-built bundle](#the-dashboard-is-served-from-its-pre-built-bundle).                                                         |
+| `useChannel`, `ChannelProvider`, `activeChannelId`, `setActiveChannelId`, `channelTokenKey` in Dashboard code | See [The Dashboard works in a Store or Seller scope](#the-dashboard-works-in-a-store-or-seller-scope). |
+| The `channel-list` or `channel-detail` page ids, the `channels` nav item id, links to `/channels` | See [Store, Market, SalesChannel and CustomerPool pages](#store-market-saleschannel-and-customerpool-pages). |
 | `productVariantPrices`, `ProductVariantPrice` strategies or events, `syncPricesAcrossChannels`, `product_variant_price`          | See [ProductVariant prices are PriceList entries](#productvariant-prices-are-pricelist-entries).                                                                     |
-| Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal` | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected). |
+| Order totals, tax strategies, writes to `listPrice` or adjustments, `subTotal`                                                   | Run the searches in [How to tell if you're affected](/developer-guide/migrating-from-v3/order-pricing#how-to-tell-if-youre-affected).                                |
 
 **Done when:** every match is updated, and `npx tsc --noEmit` passes.
 
@@ -247,7 +259,7 @@ A Store sells into Markets, and each Market has one currency, a default language
 - **`TaxZoneStrategy.determineTaxZone(ctx, zones, market, order?)` takes the Market in place of the Channel**, and so does the optional `determineTaxCountryCode(ctx, market, zone, order)`. `defaultTaxCountryCode()` and `TaxRateService.findIncludedTaxRate(ctx, market, taxCategory)` take a Market too. `findIncludedTaxRate()` returns `undefined` when the Market has no default tax Zone.
 - **`MarketTaxSettingsEvent` replaces `ChannelTaxCountryEvent`.** It is published when the tax country, `pricesIncludeTax` or default tax Zone of a Market changes, with the changed settings and their previous values. A change on the Channel publishes it for the Channel's own Market.
 - **Changing a Channel's `availableCurrencyCodes`** creates a Market for each new currency and deletes the Market of each removed one. Removing a currency whose Market has Orders, or is the default Market of a SalesChannel, fails with `error.market-currency-in-use`.
-- **The `DefaultSearchPlugin` indexes the prices of the Channel's own Market**, and with `indexCurrencyCode`, those of the first Market in each other currency of the Store.
+- **The `DefaultSearchPlugin` indexes the prices of every Market of the Store** (see [The search index is keyed by Store and Market](#the-search-index-is-keyed-by-store-and-market)).
 
 ## Orders belong to a Store, Market and SalesChannel
 
@@ -286,6 +298,14 @@ In v3 an `OrderSellerStrategy` decided the seller of each line, after the line w
 - **`TaxZoneStrategy.determineTaxZone()` and `determineTaxCountryCode()` get an optional last argument, `origin`**, a `TaxOrigin`, for the lines of a Seller and the prices of a Seller's offers. The built-in strategies ignore it, so a Seller's lines are taxed as before. A Seller's lines are taxed at the rates of the Zone and country the strategy returns for them, which are not stored on the Order. So on a placed Order, when one line of a Seller changes, every line of that Seller is taxed again at the current rates. With tax-inclusive prices, a change of a Seller's origin taxes the Seller's cart lines at the new rates without converting their prices between gross and net. A Seller's shipping lines are still taxed at the rate of their ShippingMethod's calculator, not from the Seller's origin. `ProductPriceApplicator.calculateResolvedPrice()` takes an optional `sellerId`, so that a Seller's buyer price uses that origin too. See [A Seller's tax origin](/core-concepts/taxes/#a-sellers-tax-origin).
 
 Search your code for `sellerChannel`, `setOrderLineSellerChannel` and `SplitOrderContents`. The data of existing orders is migrated by `prepareOrderLineSellers` and `migrateOrderLineSellers` (see [Data-migration helpers](/developer-guide/migrating-from-v3/database-migration#data-migration-helpers)).
+
+## Kits in Orders
+
+A ProductVariant can be a kit which is made of other ProductVariants. A kit in an Order is an `OrderLineGroup`, with one OrderLine for each component. See [Bundles and kits](/core-concepts/stock-control/#bundles-and-kits). Nothing changes until you configure a `VariantComponentStrategy`.
+
+- **The database schema changes.** The generated v4 migration adds the `order_line_group` table and the nullable `groupId` and `groupQuantity` columns of `order_line`. No data migration is needed.
+- **`Order.lineGroups`, `OrderLine.group` and `OrderLine.groupQuantity` are new fields** of the Shop and Admin APIs. The new mutations are `adjustOrderLineGroup` in the Shop API and `adjustDraftOrderLineGroup` in the Admin API. `ModifyOrderInput` has the new `adjustOrderLineGroups` field.
+- **Plugins which read `order.lines` see the component lines of a kit.** A line with a `groupId` is changed with its group, not by itself.
 
 ## Promotions and shipping methods of Sellers
 
@@ -378,6 +398,15 @@ A StockLocation is owned by one Store and can be assigned to others. The locatio
 - **`ChannelStockSettingsEvent` is replaced by `StoreStockSettingsEvent`**, which carries the `store`.
 - **`resolveOutOfStockThreshold()` takes the Store, and `resolveTrackInventory()` takes `store`** in place of `channel`.
 
+## Customer impersonation
+
+Administrators with the new `ImpersonateCustomer` permission can log in to the storefront as a Customer. See [Customer impersonation](/developer-guide/customer-impersonation). The permission can be held globally or in a Store. A session is bound to the Store in which the administrator created the code.
+
+- **The database schema changes.** The generated v4 migration adds the `customer_impersonation_code` table and the nullable `impersonatingAdministratorId` and `impersonationStoreId` columns of `authenticated_session`. No data migration is needed.
+- **A custom `SessionCacheStrategy` must keep `impersonatingAdministratorId` and `impersonationStoreId`.** `CachedSession` has these new optional fields. A strategy which stores only some fields of the session must store them too. If it does not, an impersonation session acts as a normal session of the Customer: the password and email address mutations are no longer refused in it, and it is accepted in every Store of the Customer's pool.
+- **Plugins with Shop API operations that change credentials or delete the account** should refuse them when `ctx.impersonatingAdministratorId` is set, as the built-in password and email address mutations do.
+- **`HistoryEntryType` has the new `ORDER_PLACED_ON_BEHALF` value.** Update clients which handle every value of the enum.
+
 ## Payment methods are Store-owned
 
 A PaymentMethod belongs to one Store, and only that Store offers it.
@@ -402,8 +431,13 @@ For a v3 `ChannelAware` entity, the data migration is:
 
 | Shape | What happens to the v3 Channel assignments |
 | --- | --- |
+| `StoreAware` | [`migrateStoreAwareEntity`](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity) copies each Channel assignment to the Channel's Store, the default Channel's included. An assignment to a Channel without a Store is reported. |
+| Store record | [`migrateStoreRecordEntity`](/reference/typescript-api/migration/plugin-entity-migrations#migratestorerecordentity) gives each row the Store of its one Channel other than the default Channel, or the default Store when that is its only Channel. A row in several other Channels, in none, or in a Channel without a Store is reported, not guessed. Add the `storeId` column nullable in the generated migration, and make it NOT NULL once nothing is reported. |
+| `Owned` | [`migrateOwnedEntity`](/reference/typescript-api/migration/plugin-entity-migrations#migrateownedentity) applies the catalog's rule: a row in exactly one Channel other than the default Channel is owned by that Channel's Store, and every other row stays global. |
 | Pool root | [`migratePoolScopedEntity`](/reference/typescript-api/migration/migrate-pool-scoped-entity) gives each row the pool of its Channels' Stores and, with a `linkEntity`, links it to those Stores. A row whose Channels are on several pools is reported, not split. |
 | Child | Nothing to move: drop the `channels` relation. The row follows its parent. |
+
+`migrateChannelsFromV3()` calls the helper of each entity's shape in `vendure-v4-entities.json`, after it converts the [Seller channels](/developer-guide/migrating-from-v3/database-migration#seller-channels). `migrateStoreAwareEntity` does not copy assignments to a pure Seller's Channel, and reports a row which was only in pure Sellers' Channels as `pureSellerChannelOnly`. `migrateStoreRecordEntity` gives a pure Seller's records the Store its SalesChannel moved to. `migrateOwnedEntity` gives a row of any Seller's Channel to that Seller. If an entity's `channels` relation had `@JoinTable({ name })`, give its entry as `{ "shape": "StoreAware", "channelJoinTable": "<name>" }`: while the v3 tables exist, a mapped entity without its join table is an error.
 
 ```ts
 @Entity()
@@ -434,7 +468,7 @@ A Store's `globalCatalog` setting decides which global Products and Collections 
 - **`SELECTED`:** the Store sells those assigned to it, which have a `ProductStore` or `CollectionStore` row there, as Channels did in v3. A Store of an upgraded database starts with `SELECTED`, and so does each new Store.
 - **`ALL`:** the Store sells every global Product and Collection, also without a row. The first Store of a new install has `ALL`.
 - **Off sale:** in either case, a row with `enabled: false` takes a Product off sale in the Store, or hides a Collection there. The Admin API still lists it, and the Shop API and search leave it out. A Product shows `enabledInChannel: false`.
-- **Setting it:** the `globalCatalog` field of `UpdateChannelInput` sets it on the Channel's Store, for example `updateChannel(input: { id: "2", globalCatalog: ALL })`, and the Admin API `Channel.globalCatalog` field shows it. Changing it publishes no `ProductStoreEvent` or `CollectionStoreEvent`, and doesn't update the search index. After changing it, run a search reindex with the `reindex` mutation.
+- **Setting it:** the `globalCatalog` field of `UpdateChannelInput` sets it on the Channel's Store, for example `updateChannel(input: { id: "2", globalCatalog: ALL })`, and the Admin API `Channel.globalCatalog` field shows it. Changing it publishes no `ProductStoreEvent` or `CollectionStoreEvent`. It publishes a `StoreGlobalCatalogEvent`, and the `DefaultSearchPlugin` reindexes the Store.
 - **A Store's own Products and Collections** are in it, with or without a row.
 - **Variants follow their Product.** An `ALL` Store also lists the variants of a global Product, without a `Listing` row. A `SELECTED` Store lists a global variant only with a `Listing` row. Each Store lists the variants of the Products it owns. Wherever a variant is listed, it is only on sale once it has a price in the Channel. See [ProductVariant Listings](#productvariant-listings).
 
@@ -458,12 +492,44 @@ A ProductVariant is no longer assigned to Channels through a join table. A `List
 - **`ProductVariantChannel` is replaced by `Listing`**, and the variant's Store-scoped custom field values (`scope: 'store'`) move to `Listing.customFields`.
 - **`enabledInChannel` reads the Listing.** The Admin API `ProductVariant.enabledInChannel` field is `true` when the variant is listed in the Store: its Listing there is `APPROVED`, or it is listed without a row. Setting `enabledInChannel: false` writes `PAUSED`, and `true` writes `APPROVED`. The `enabledInChannel` list filter of variants uses the same rule.
 - **Removing a variant from an `ALL` Store pauses it.** The Store lists it without a row, so `removeProductVariantsFromChannel` writes a `PAUSED` Listing there instead of deleting one, and keeps its price there. Assigning it again sets the Listing to `APPROVED`. In a `SELECTED` Store, removing it deletes the Listing, as before.
-- **A variant needs a price in the Channel to be sold.** The Shop API, the order item checks and search leave out a listed variant without a price that the price lists resolve to in the Channel and the active currency.
+- **A variant needs a price in the Channel to be sold.** The Shop API and the order item checks leave out a listed variant without a price that the price lists resolve to in the Channel and the active currency. The `search` query returns it last, with a `null` price (see [The search index is keyed by Store and Market](#the-search-index-is-keyed-by-store-and-market)).
 - **`ProductVariantChannelEvent` is replaced by `ListingEvent`.** It carries the `productVariant`, the `store`, the `seller` (`null` for the shop's own Listing) and `status` (a `ListingStatusChange`, `{ before, after }`), the Listing status before and after the change. It is published when a variant is assigned to a Store or removed from one, and when `enabledInChannel` changes. Creating a variant publishes it with `variantCreated: true`, only for the Stores in which the variant gets a Listing row: the active Store, the default Store, and the other Stores and the owner Store of its Product. The `ALL` Stores which list a new global variant without a row get none; the `ProductVariantEvent` of type `created` covers them. `after` is `null` when the Listing is deleted, and `before` is `null` when it is created. A variant that is listed without a row has the status `APPROVED`. As with `ProductStoreEvent`, `event.store.id` is the id that `event.channelId` was while Channels exist.
 - **`ChangeChannelEvent`, `findOneInChannel()`, `findInChannel()`, `assignToChannels()` and `removeFromChannels()`** take a `StoreListed` entity: a `ChannelAware` entity or a `ProductVariant`, which is not `ChannelAware` any more.
 - **The TypeORM subscriber data** of a variant create or update carries the `storeId` of the change, as well as the `channelId`.
 
 Search your code for `ProductVariantChannel`, `ProductVariantChannelEvent` and `variant.channels`. `npx vendure codemod channels` flags each use of `ProductVariantChannelEvent` with a comment.
+
+## The search index is keyed by Store and Market
+
+The `DefaultSearchPlugin` replaces its `search_index_item` table, which had a row per variant, language and Channel (and currency), with four tables:
+
+- `search_item`: the text of a variant, one row per language. A global product in many Stores has one row per language, so a change to its name writes those rows only.
+- `search_item_facet` and `search_item_collection`: the FacetValues and the Collections of each variant.
+- `search_price`: one row per Market and variant, for every Market of every Store which has the variant. It holds the price of the default offer (the buy box, which the `OfferSelectionStrategy` selects without a buyer), the lowest and highest price of all its offers, whether it is on sale in the Market (listed, not paused, not excluded by the Market), and its stock status.
+
+The index is rebuilt, not migrated. The tables hold only data derived from your catalog, so in the generated migration drop `search_index_item`, and run a full `reindex` once after deploying. Until then, the search returns nothing, the `DefaultSearchPlugin` logs a warning on each startup, and the store check reports each Market's index as missing. A full reindex no longer empties the index first: it overwrites the rows and then deletes the ones it did not write, so the search keeps working while it runs.
+
+On Postgres, `search_item` has a `tsv` column, which the indexer writes. On start, the `PostgresSearchStrategy` creates the `btree_gin` extension and a GIN index on the owner Store and `tsv`, so that a Store which owns its catalogue searches only its own rows. If the database user may not create the extension, it creates the index on `tsv` alone and logs a warning. The entity metadata registers the index without synchronizing it, so synchronize and generated migrations leave it in place. On MySQL and MariaDB, the FULLTEXT index can't be narrowed to a Store, so with many Stores which share no products, use Postgres or an external search engine. On SQLite, a search reads the index rows of every Store in the language, so the same advice applies there.
+
+- **`SearchResult.price`, `priceWithTax` and `currencyCode` are nullable**, a breaking change for typed storefronts. They are the price of the default offer in the Market of the request. A listed variant without a price in the Market is returned after the variants with one, with a `null` price. A search without a Market, such as one in a Seller context or in a global context of an installation with several Stores, has no prices and no currency. The `inStock` field is nullable for the same reason.
+- **The languages of the index** are those of the product's and the variant's translations, plus the default language of the config, whatever the languages of each Channel. A language without a translation falls back to the default language, as before.
+- **A Seller context** finds the Seller's own products.
+- **A grouped result** is in stock when one of its matching variants is. `inStock: false` with `groupByProduct: true` finds the products with no matching variant in stock.
+- **The Admin API `SearchResult.channelIds` field is deprecated.** Use `storeIds`, the Stores which have the result. While Channels exist, both return the same ids.
+- **The `indexCurrencyCode` option is removed.** A price row's Market fixes its currency, so each Market of a Store returns its own prices.
+- **A `collectionSlug` filter** finds the Collection with the slug in the Store of the request before the search runs. The index no longer holds Collection slugs.
+- **`SearchStrategy` has one method**, `search(ctx, input, { enabledOnly, include })`, which returns the page, the total and the FacetValue and Collection counts of a search, so that a strategy can compute them in one statement. It replaces `getSearchResults()`, `getTotalCount()`, `getFacetValueIds()` and `getCollectionIds()`. The built-in strategies extend the new `SqlSearchStrategy`. `getFieldsToSelect()`, `fieldsToSelect`, `applyLanguageConstraints()`, `createFacetIdCountMap()` and `createCollectionIdCountMap()` are removed, and `mapToSearchResult()` takes the RequestContext.
+- **The index updates per Store and Market.** A change writes only the rows it affects: the text rows of a renamed product, or the price rows of the Markets a price list reaches. Price list, Listing, Market and tax rate changes now update the index too. A variant with an approved Seller Listing in a Store is indexed there, even when the shop does not list it. A Market without an active tax zone gets no price rows, and the indexer logs a warning.
+- **The search index job types have changed.** One `update-scope` job replaces `update-product`, `update-variants`, `update-variants-by-id`, `delete-product`, `delete-variant` and the jobs that assigned products and variants to Channels. A job of an old type that is still in the `update-search-index` queue after the upgrade is skipped with a warning. Let the queue drain before you upgrade, or run a full `reindex` after deploying, which you need to do anyway.
+- **`SearchIndexItem` is replaced** by `SearchItem`, `SearchItemFacet`, `SearchItemCollection` and `SearchPrice`. Code which reads `search_index_item` directly must read these instead.
+
+### Search by SalesChannel, purchasable and price
+
+- **A Shop API search returns only the assortment of the request's SalesChannel.** An `ONLY` SalesChannel finds the products and variants it names, and an `ALL_EXCEPT` one leaves them out. The total and the FacetValue and Collection counts agree with it. The Admin API search is not narrowed.
+- **New Shop and Admin API fields.** `SearchInput.priceRange` and `priceRangeWithTax` filter on the price of the default offer, and leave out variants without a price. `SearchInput.purchasable` keeps the results which can be bought, or those which cannot. `SearchResult.purchasable` (a `PurchasableStatus`, as on `ProductVariant`) is true when the default offer is on sale in the Market, has a price and has stock; a grouped result is purchasable when one of its variants is. `SearchResult.offerPriceRange` and `offerPriceRangeWithTax` span the prices of all offers of the variant, the shop's and the Sellers'. `SearchResponse.prices` has the `range` and `rangeWithTax` of the results with a price. These fields are part of the core schema, so a search plugin which added fields of the same name (for example `priceRange`, `PriceRangeInput` or `SearchResponse.prices`) must remove its own definitions, and can extend `SearchResponsePriceData` with more fields.
+- **`search_price` has a `notPurchasableReason` column**, and `inStock` always holds the stock of the default offer. The `indexStockStatus` option now only adds the `inStock` field and filter to the API. Rebuild the index after upgrading.
+- **`SearchStrategy.search()`** gets `include.prices` and returns `prices`, and an optional `visibility`, the buyer visibility of the search, which the built-in strategies don't apply yet.
+- **Check a custom search plugin or `SearchStrategy` with the contract suite** of `@vendure/testing`, and name its engine check. See [The search plugin contract](/core-concepts/search/#the-search-plugin-contract).
 
 ## Collection filters run once, in their owner's context
 
@@ -527,17 +593,9 @@ Requests sent as `application/json` are unaffected. `@vendure/dashboard` and `@v
 
 If a client cannot send either header, name a header it already sends, for example `csrfPrevention: { requestHeaders: ['x-my-client-header', 'apollo-require-preflight'] }`. Setting `csrfPrevention: false` restores the v3 behaviour, and Vendure logs a warning at startup. See [CSRF prevention](/developer-guide/security/#csrf-prevention).
 
-### DefaultSearchPlugin indexes stock status and currency
+### DefaultSearchPlugin indexes stock status
 
-`indexStockStatus` and `indexCurrencyCode` now default to `true`, also when the plugin is used without `init()`. The `search` query gets the `inStock` field and filter, and returns prices in the currency of the request in Channels with more than one currency.
-
-This changes the `search_index_item` table: it gets the `inStock` and `productInStock` columns, and `currencyCode` joins its primary key. The search index only holds data derived from your catalog, so in the generated migration, empty the table before the new columns are added (`DELETE FROM search_index_item`), and run a full reindex after deploying.
-
-To keep the v3 table and behaviour:
-
-```ts
-DefaultSearchPlugin.init({ indexStockStatus: false, indexCurrencyCode: false });
-```
+`indexStockStatus` now defaults to `true`, also when the plugin is used without `init()`. The `search` query gets the `inStock` field and filter. Set `DefaultSearchPlugin.init({ indexStockStatus: false })` to leave them out.
 
 ### DefaultJobQueuePlugin buffers jobs in the database
 
@@ -596,6 +654,25 @@ orderOptions: {
 - Import everything from `@vendure/dashboard`. Imports from the `@/vdb/*` and `@/graphql/*` aliases are deprecated. They still resolve, but now to `@vendure/dashboard`, and log a warning. An import of something that `@vendure/dashboard` does not export fails with a "missing export" error. The aliases will be removed in v5.
 - Remove the `@/vdb/*` path from your `tsconfig.json`. `@vendure/dashboard` now ships type declarations, so TypeScript no longer reads the Dashboard's source.
 - The package no longer ships the Dashboard's TypeScript source. Code that reads files from `node_modules/@vendure/dashboard/src` must import from `@vendure/dashboard` instead.
+
+## The Dashboard works in a Store or Seller scope
+
+The Dashboard keeps an active scope (all Stores, one Store, or one Seller, with a Market of the Store) and sends it with every Admin API request in the Store, Seller and Market headers (`apiOptions.storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey`, which the `DashboardPlugin` reads from your config). It no longer sends the `vendure-token` Channel token.
+
+- Read the scope with `useScope()`: `scope`, `store`, `market`, `seller`, `setScope()` and `setMarket()`. Read prices, currencies and languages from `market`.
+- `useChannel()` and `ChannelProvider` are deprecated and kept until Channel is removed. `activeChannel` is the Channel of the active Store, with the currency, tax and language fields of the active Market. A Seller scope has no `activeChannel`. `channels` holds the Stores loaded so far, and `setActiveChannel(id)` sets a Store scope.
+- `usePermissions().hasPermissions()` checks the active scope: the global permissions in an all-Stores scope, and the Store's or Seller's permissions too in a Store or Seller scope.
+- `UserSettings.activeChannelId` and `setActiveChannelId()` are replaced by `activeScope` and `setActiveScope()`. A saved `activeChannelId` is read once as a Store scope.
+- The `channelTokenKey` option of the Dashboard plugin's `api` options is not read any more. Set `storeHeaderKey`, `sellerHeaderKey` and `marketCodeKey` there only if the Dashboard reaches the server under other header names.
+
+## Store, Market, SalesChannel and CustomerPool pages
+
+The Dashboard's Channel pages are replaced by four Settings pages: Stores (`/stores`), Markets (`/markets`), Sales channels (`/sales-channels`) and Customer pools (`/customer-pools`).
+
+- `/channels` redirects to `/stores`, and `/channels/<id>` to `/stores/<id>`, because a Store has the id of its Channel.
+- The `channel-list` and `channel-detail` page ids are gone. Extensions that add page blocks, action bar items or columns there use `store-list` and `store-detail`, or `market-*`, `sales-channel-*` and `customer-pool-*`. Currency, languages, tax and zones are on the Market page.
+- The `channels` navigation item id is gone. The new ids are `stores`, `markets`, `sales-channels` and `customer-pools` (`BUILT_IN_NAV_ITEM_IDS.Stores`, `Markets`, `SalesChannels` and `CustomerPools`).
+- The store readiness findings about default zones and the tax country link to `/markets`.
 
 ## CLI login API
 

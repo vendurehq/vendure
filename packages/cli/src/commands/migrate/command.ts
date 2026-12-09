@@ -20,6 +20,12 @@ export const migrateCommandDef: CliCommandDefinition = {
             required: false,
         },
         {
+            long: '--channels',
+            description:
+                'Preview the data migration of v3 Channels, without changing anything. Same as `vendure migrate channels`',
+            required: false,
+        },
+        {
             short: '-o',
             long: '--output-dir <path>',
             description: 'Output directory for generated migrations',

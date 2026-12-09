@@ -18,6 +18,7 @@ import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { isGraphQlErrorResult } from '../../common/error/error-result';
 import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
+import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -34,6 +35,7 @@ import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settin
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { removeMarketsFromPriceLists } from '../helpers/store-mirror/base-price-lists';
+import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     addCatalogLinks,
     CatalogLinkPair,
@@ -110,6 +112,7 @@ export class MarketService {
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
+        private translator: TranslatorService,
     ) {}
 
     /**
@@ -124,11 +127,28 @@ export class MarketService {
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
         const id = await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
+        return this.findAllOfStore(ctx, id, options, relations);
+    }
+
+    /**
+     * @description
+     * Returns the Markets of the given Store. Unlike findAll(), it does not check that the context
+     * can read the Store's rows, so the caller checks that the active user covers the Store, as the
+     * Store type's fields do.
+     *
+     * @since 4.0.0
+     */
+    findAllOfStore(
+        ctx: RequestContext,
+        storeId: ID,
+        options?: ListQueryOptions<Market>,
+        relations?: RelationPaths<Market>,
+    ): Promise<PaginatedList<Market>> {
         return this.listQueryBuilder
             .build(Market, options, {
                 ctx,
                 relations: relations ?? ['defaultTaxZone', 'defaultShippingZone'],
-                where: { storeId: id },
+                where: { storeId },
             })
             .getManyAndCount()
             .then(([items, totalItems]) => ({ items, totalItems }));
@@ -162,16 +182,16 @@ export class MarketService {
      * @description
      * Returns the countries the Market sells into. None means every country.
      */
-    async getCountries(ctx: RequestContext, market: Market): Promise<Country[]> {
-        if (market.countries) {
-            return market.countries;
+    async getCountries(ctx: RequestContext, market: Market): Promise<Array<Translated<Country>>> {
+        let countries = market.countries;
+        if (!countries) {
+            const loaded = await this.connection.getRepository(ctx, Market).findOne({
+                where: { id: market.id },
+                relations: { countries: { translations: true } },
+            });
+            countries = loaded?.countries ?? [];
         }
-        return this.connection
-            .getRepository(ctx, Market)
-            .createQueryBuilder()
-            .relation(Market, 'countries')
-            .of(market.id)
-            .loadMany<Country>();
+        return countries.map(country => this.translator.translate(country, ctx));
     }
 
     /**

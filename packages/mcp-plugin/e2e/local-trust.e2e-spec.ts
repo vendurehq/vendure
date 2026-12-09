@@ -1,4 +1,5 @@
 import { LATEST_PROTOCOL_VERSION } from '@modelcontextprotocol/server';
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { LOCAL_TRUST_SECRET_ENV_VAR } from '@vendure/common/lib/local-trust';
 import {
     AuthenticatedSession,
@@ -8,7 +9,7 @@ import {
     TransactionalConnection,
     User,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -49,9 +50,9 @@ describe('Local trust on a dev server the CLI started', () => {
     };
     const config = mergeConfig(testConfig(), { plugins: [McpPlugin.init(options)] });
     const { server, adminClient } = createTestEnvironment(config);
-    const port = config.apiOptions.port;
-    const baseUrl = `http://localhost:${port}`;
-    const adminApiUrl = `${baseUrl}/${config.apiOptions.adminApiPath}`;
+    let port: number;
+    let baseUrl: string;
+    let adminApiUrl: string;
     const project = createLocalTrustProject({ secret: SECRET });
     const asLocal = { token: SECRET };
 
@@ -64,6 +65,9 @@ describe('Local trust on a dev server the CLI started', () => {
             projectDir: project.projectDir,
             secret: SECRET,
         });
+        port = config.apiOptions.port;
+        baseUrl = `http://localhost:${port}`;
+        adminApiUrl = `${baseUrl}/${config.apiOptions.adminApiPath}`;
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
         const { identifier } = server.app.get(ConfigService).authOptions.superadminCredentials;
@@ -109,7 +113,7 @@ describe('Local trust on a dev server the CLI started', () => {
             const listed = await postMcp(baseUrl, 'admin', rpc('tools/list'), asLocal);
             expect(listed.status).toBe(200);
             const names = toolNames(listed);
-            expect(names).toEqual(expect.arrayContaining(['cancel_order', 'list_channels', 'list_orders']));
+            expect(names).toEqual(expect.arrayContaining(['cancel_order', 'list_stores', 'list_orders']));
             expect(names).not.toContain('search_tools');
             expect(names).not.toContain('execute_tool');
         });
@@ -118,7 +122,10 @@ describe('Local trust on a dev server the CLI started', () => {
             const listed = await postMcp(baseUrl, 'admin', rpc('tools/list'), {
                 token: await oauthAccessToken(),
             });
-            expect(toolNames(listed).sort()).toEqual(['execute_tool', 'search_tools']);
+            expect(toolNames(listed).sort((a, b) => a.localeCompare(b))).toEqual([
+                'execute_tool',
+                'search_tools',
+            ]);
         });
 
         it('advertises no output schema for a destructive tool', async () => {
@@ -131,7 +138,7 @@ describe('Local trust on a dev server the CLI started', () => {
         });
 
         it('calls a tool directly by name', async () => {
-            const result = await postMcp(baseUrl, 'admin', callTool('list_channels'), asLocal);
+            const result = await postMcp(baseUrl, 'admin', callTool('list_stores'), asLocal);
             expect(result.body.result.isError).toBeUndefined();
             expect(result.body.result.structuredContent.items.length).toBeGreaterThan(0);
         });
@@ -294,14 +301,14 @@ describe('Local trust on a dev server the CLI started', () => {
         });
     });
 
-    describe('set_active_channel', () => {
+    describe('set_active_store', () => {
         it('returns the channel token for the caller to send, and keeps no state on the server', async () => {
-            const channels = await postMcp(baseUrl, 'admin', callTool('list_channels'), asLocal);
-            const channel = channels.body.result.structuredContent.items[0];
+            const stores = await postMcp(baseUrl, 'admin', callTool('list_stores'), asLocal);
+            const store = stores.body.result.structuredContent.items[0];
             const preview = await postMcp(
                 baseUrl,
                 'admin',
-                callTool('set_active_channel', { channelToken: channel.token }, 1),
+                callTool('set_active_store', { token: store.token }, 1),
                 asLocal,
             );
             expect(preview.body.result.structuredContent.preview).toContain(
@@ -312,59 +319,43 @@ describe('Local trust on a dev server the CLI started', () => {
                 baseUrl,
                 'admin',
                 withConsent(
-                    callTool('set_active_channel', { channelToken: channel.token }, 2),
+                    callTool('set_active_store', { token: store.token }, 2),
                     consentDigestOf(preview) ?? '',
                 ),
                 asLocal,
             );
             expect(switched.body.result.isError).toBeUndefined();
             expect(switched.body.result.structuredContent).toEqual({
-                channel: { id: channel.id, code: channel.code, token: channel.token },
-                channelToken: channel.token,
-                channelTokenHeader: 'vendure-token',
+                store: { id: store.id, code: store.code, token: store.token },
+                channelToken: store.token,
+                channelTokenHeader: 'vendure-sales-channel-token',
             });
         });
 
-        it('acts on the channel the channel token header names, for that call only', async () => {
-            const created = await adminClient.query(
-                gql`
-                    mutation CreateChannel($input: CreateChannelInput!) {
-                        createChannel(input: $input) {
-                            ... on Channel {
-                                id
-                                token
-                            }
-                        }
-                    }
-                `,
-                {
-                    input: {
-                        code: 'local-trust-second',
-                        token: 'local-trust-second-token',
-                        defaultLanguageCode: 'en',
-                        defaultCurrencyCode: 'USD',
-                        pricesIncludeTax: false,
-                        defaultShippingZoneId: 'T_1',
-                        defaultTaxZoneId: 'T_1',
-                    },
-                },
-            );
-            const secondChannelId = getIdStrategy(server.app.get(ConfigService)).decodeId(
-                created.createChannel.id,
-            );
+        it('acts on the store the channel token header names, for that call only', async () => {
+            const created = await createStore(adminClient, {
+                code: 'local-trust-second',
+                token: 'local-trust-second-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            const secondChannelId = getIdStrategy(server.app.get(ConfigService)).decodeId(created.storeId);
             const repository = server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(McpToolCallLog);
             const channelOfLastCall = async () =>
                 (await repository.find({ order: { id: 'DESC' }, take: 1 }))[0].channelId;
 
-            await postMcp(baseUrl, 'admin', callTool('list_channels', {}, 1), {
+            await postMcp(baseUrl, 'admin', callTool('list_stores', {}, 1), {
                 ...asLocal,
-                headers: { [config.apiOptions.channelTokenKey]: created.createChannel.token },
+                headers: { [config.apiOptions.channelTokenKey]: created.token },
             });
             expect(String(await channelOfLastCall())).toBe(String(secondChannelId));
 
-            await postMcp(baseUrl, 'admin', callTool('list_channels', {}, 2), asLocal);
+            await postMcp(baseUrl, 'admin', callTool('list_stores', {}, 2), asLocal);
             expect(String(await channelOfLastCall())).not.toBe(String(secondChannelId));
         });
 
@@ -372,7 +363,7 @@ describe('Local trust on a dev server the CLI started', () => {
         // message (packages/cli/src/command-host/mcp/admin-proxy.ts), so a reword must change both.
         // With one channel, core falls back to it for any token; the test above adds a second.
         it('refuses an unknown channel token with a 400 that names the sales channel', async () => {
-            const refused = await postMcp(baseUrl, 'admin', callTool('list_channels'), {
+            const refused = await postMcp(baseUrl, 'admin', callTool('list_stores'), {
                 ...asLocal,
                 headers: { 'vendure-token': 'no-such-channel-token' },
             });
@@ -383,11 +374,11 @@ describe('Local trust on a dev server the CLI started', () => {
 
     describe('the tool-call log', () => {
         it('records a local-trust call as the local agent, with no grant and no secret', async () => {
-            await postMcp(baseUrl, 'admin', callTool('list_channels', {}, 77), asLocal);
+            await postMcp(baseUrl, 'admin', callTool('list_stores', {}, 77), asLocal);
             const rows = await server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(McpToolCallLog)
-                .find({ where: { toolName: 'list_channels', actorType: 'local' } });
+                .find({ where: { toolName: 'list_stores', actorType: 'local' } });
             expect(rows.length).toBeGreaterThan(0);
             for (const row of rows) {
                 expect(row.grantId).toBeNull();

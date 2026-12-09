@@ -9,6 +9,7 @@ import {
     RotateCcw,
     SquarePen,
     Truck,
+    UserCog,
     UserX,
 } from 'lucide-react';
 
@@ -42,6 +43,8 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
                 return <Edit3 className="h-4 w-4" />;
             case 'ORDER_CUSTOMER_UPDATED':
                 return <UserX className="h-4 w-4" />;
+            case 'ORDER_PLACED_ON_BEHALF':
+                return <UserCog className="h-4 w-4" />;
             case 'ORDER_CANCELLATION': {
                 const lines = entry.data.lines as
                     | Array<{ orderLineId: string; quantity: number }>
@@ -108,6 +111,14 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
                 return <Trans>Customer updated</Trans>;
             case 'ORDER_SALES_CHANNEL_UPDATED':
                 return <Trans>Sales channel changed</Trans>;
+            case 'ORDER_PLACED_ON_BEHALF': {
+                const { administratorName, customerName } = entry.data;
+                return (
+                    <Trans>
+                        Placed by {administratorName} on behalf of {customerName}
+                    </Trans>
+                );
+            }
             case 'ORDER_CANCELLATION': {
                 const lines = entry.data.lines as
                     | Array<{ orderLineId: string; quantity: number }>
@@ -153,6 +164,11 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
     };
 
     const getActorName = (entry: HistoryEntryItem) => {
+        // The order is placed in the storefront session of the Customer, so the entry has no
+        // administrator. The administrator who was logged in as the Customer is in the data.
+        if (entry.type === 'ORDER_PLACED_ON_BEHALF') {
+            return entry.data.administratorName;
+        }
         if (entry.administrator) {
             return `${entry.administrator.firstName} ${entry.administrator.lastName}`;
         } else if (order?.customer) {
@@ -179,6 +195,7 @@ export function orderHistoryUtils(order: OrderHistoryOrderDetail) {
             case 'ORDER_NOTE':
             case 'ORDER_MODIFIED':
             case 'ORDER_CUSTOMER_UPDATED':
+            case 'ORDER_PLACED_ON_BEHALF':
             case 'ORDER_CANCELLATION':
                 return true;
             default:

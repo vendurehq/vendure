@@ -24,6 +24,7 @@ import {
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { In, IsNull, Not } from 'typeorm';
+import { expect } from 'vitest';
 
 import { initialData } from '../../../../../e2e-common/e2e-initial-data';
 import {
@@ -54,8 +55,8 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from '../../graphql/shop-definitions';
-import { listSellerOffers } from '../../utils/seller-offers';
 import { storeScope } from '../../utils/role-scope';
+import { listSellerOffers } from '../../utils/seller-offers';
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
@@ -81,8 +82,8 @@ const zonedCountries = [
  *
  * The caller must call `server.destroy()`.
  *
- * @param config the result of `testConfig()` of the calling spec file. Its port is unique per
- * spec file, so it is also part of the database name.
+ * @param config the result of `testConfig()` of the calling spec file. The database name contains
+ * the name of the spec file, and the database initializer puts the prefix of the e2e slot in front.
  */
 export async function loadFixture(
     fixture: FixtureDefinition,
@@ -106,12 +107,11 @@ export async function loadFixture(
         initialData: { ...initialData, countries: [...initialData.countries, ...zonedCountries] },
         productsCsvPath: path.join(__dirname, 'products.csv'),
         customerCount: 0,
-        databaseName: `fixture_${config.apiOptions.port}_${fixture.name}`,
+        databaseName: `fixture_${path.basename(expect.getState().testPath ?? '', '.e2e-spec.ts')}_${fixture.name}`,
     });
     try {
         await assignCatalogToDefaultStore(env.server.app.get(TransactionalConnection));
-        const channels = await buildFixture(fixture, env);
-        return { ...env, channels };
+        return { ...env, ...(await buildFixture(fixture, env)) };
     } catch (e) {
         await env.server.destroy();
         throw e;
@@ -163,7 +163,8 @@ const zoneCountry: Record<string, string> = { Europe: 'AT', Germany: 'DE', Switz
 async function buildFixture(
     fixture: FixtureDefinition,
     { server, adminClient, shopClient }: Pick<LoadedFixture, 'server' | 'adminClient' | 'shopClient'>,
-): Promise<LoadedFixture['channels']> {
+): Promise<Pick<LoadedFixture, 'channels' | 'apiKeys'>> {
+    const apiKeys: LoadedFixture['apiKeys'] = {};
     const channels: LoadedFixture['channels'] = {
         [DEFAULT]: { id: 'T_1', token: E2E_DEFAULT_CHANNEL_TOKEN },
     };
@@ -324,7 +325,7 @@ async function buildFixture(
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: { code: name, description: name, permissions },
         });
-        await onChannel(codes[0], () =>
+        const { createApiKey } = await onChannel(codes[0], () =>
             adminClient.query(createFixtureApiKeyDocument, {
                 input: {
                     roleAssignments: codes.map(code => ({
@@ -335,6 +336,7 @@ async function buildFixture(
                 },
             }),
         );
+        apiKeys[name] = createApiKey.apiKey;
     }
 
     // A channel-scoped and a user-and-channel-scoped settings entry in every Channel
@@ -545,7 +547,7 @@ async function buildFixture(
     shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     await rewindSellersToV3(server.app.get(TransactionalConnection));
 
-    return channels;
+    return { channels, apiKeys };
 }
 
 /**

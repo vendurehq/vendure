@@ -51,9 +51,9 @@ export class McpCatalogQueryService {
             .andWhere('variant.productId IN (:...productIds)', { productIds })
             .orderBy('variant.id', 'ASC');
         if (options.includeDisabled) {
-            this.channelAssignmentService.restrictToChannel(query, ProductVariant, 'variant', ctx.channelId);
+            this.channelAssignmentService.restrictToChannel(query, ProductVariant, 'variant', ctx.storeId);
         } else {
-            // Also restricts the query to the active Channel
+            // Also restricts the query to the active Store
             this.channelEnabledChecker.applyToQuery(ctx, query, ProductVariant);
         }
         const variants = await this.withChannelPrice(ctx, await query.getMany());
@@ -96,7 +96,7 @@ export class McpCatalogQueryService {
         const [products, totalItems] = await this.listQueryBuilder
             .build(Product, options, {
                 relations: ['featuredAsset'],
-                channelId: ctx.channelId,
+                storeId: ctx.storeId,
                 where,
                 ctx,
             })
@@ -118,7 +118,7 @@ export class McpCatalogQueryService {
                 mcpCollectionId: collectionId,
             })
             .where('mcpVariant.deletedAt IS NULL');
-        // Also restricts the subquery to the active Channel
+        // Also restricts the subquery to the active Store
         this.channelEnabledChecker.applyToQuery(ctx, subQuery, ProductVariant);
         return Raw(alias => `${alias} IN (${subQuery.getQuery()})`, subQuery.getParameters());
     }

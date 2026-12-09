@@ -29,6 +29,7 @@ import { EntityId } from '../entity-id.decorator';
 import { Fulfillment } from '../fulfillment/fulfillment.entity';
 import { Market } from '../market/market.entity';
 import { Money } from '../money.decorator';
+import { OrderLineGroup } from '../order-line-group/order-line-group.entity';
 import { OrderLine } from '../order-line/order-line.entity';
 import { OrderModification } from '../order-modification/order-modification.entity';
 import { Payment } from '../payment/payment.entity';
@@ -206,6 +207,15 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
 
     @OneToMany(type => OrderLine, line => line.order)
     lines: OrderLine[];
+
+    /**
+     * @description
+     * The kits on the Order (see {@link VariantComponentStrategy}). Their components are in `lines`.
+     *
+     * @since 4.0.0
+     */
+    @OneToMany(type => OrderLineGroup, group => group.order)
+    lineGroups: OrderLineGroup[];
 
     /**
      * @description

@@ -26,6 +26,7 @@ import { DefaultAssetNamingStrategy } from './asset-naming-strategy/default-asse
 import { NoAssetPreviewStrategy } from './asset-preview-strategy/no-asset-preview-strategy';
 import { NoAssetStorageStrategy } from './asset-storage-strategy/no-asset-storage-strategy';
 import { BcryptPasswordHashingStrategy } from './auth/bcrypt-password-hashing-strategy';
+import { DefaultCustomerImpersonationStrategy } from './auth/default-customer-impersonation-strategy';
 import { DefaultCustomerStoreLinkStrategy } from './auth/default-customer-store-link-strategy';
 import { DefaultEntityAccessControlStrategy } from './auth/default-entity-access-control-strategy';
 import { DefaultPasswordValidationStrategy } from './auth/default-password-validation-strategy';
@@ -37,6 +38,7 @@ import { DefaultOfferSelectionStrategy } from './catalog/default-offer-selection
 import { DefaultProductVariantBuyerPriceStrategy } from './catalog/default-product-variant-buyer-price-strategy';
 import { DefaultProductVariantPriceCalculationStrategy } from './catalog/default-product-variant-price-calculation-strategy';
 import { DefaultStockDisplayStrategy } from './catalog/default-stock-display-strategy';
+import { DefaultVariantComponentStrategy } from './catalog/default-variant-component-strategy';
 import { MultiChannelStockLocationStrategy } from './catalog/multi-channel-stock-location-strategy';
 import { AutoIncrementIdStrategy } from './entity/auto-increment-id-strategy';
 import { DefaultMoneyStrategy } from './entity/default-money-strategy';
@@ -146,14 +148,20 @@ export const defaultConfig: RuntimeVendureConfig = {
         verificationTokenStrategy: new DefaultVerificationTokenStrategy(),
         entityAccessControlStrategy: new DefaultEntityAccessControlStrategy(),
         customerStoreLinkStrategy: new DefaultCustomerStoreLinkStrategy(),
+        customerImpersonation: {
+            sessionDuration: '30m',
+            impersonationStrategy: new DefaultCustomerImpersonationStrategy(),
+        },
     },
     catalogOptions: {
         collectionFilters: defaultCollectionFilters,
         buyerTargetStrategies: defaultBuyerTargetStrategies,
+        buyerVisibilityStrategies: [],
         productVariantPriceCalculationStrategy: new DefaultProductVariantPriceCalculationStrategy(),
         productVariantBuyerPriceStrategy: new DefaultProductVariantBuyerPriceStrategy(),
         offerSelectionStrategy: new DefaultOfferSelectionStrategy(),
         stockDisplayStrategy: new DefaultStockDisplayStrategy(),
+        variantComponentStrategy: new DefaultVariantComponentStrategy(),
         storeCatalogMigration: { allStores: 'detect' },
         stockLocationStrategy: new MultiChannelStockLocationStrategy(),
     },

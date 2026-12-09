@@ -8,7 +8,7 @@ import {
     ShippingMethod,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -119,30 +119,17 @@ describe('Promotion and ShippingMethod owners', () => {
     let defaultPromotionId: string;
     let defaultMethodId: string;
 
-    async function createChannel(code: string, token: string): Promise<string> {
-        const result = await adminClient.query(
-            gql`
-                mutation ($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            },
-        );
-        return result.createChannel.id;
+    async function addStore(code: string, token: string): Promise<string> {
+        const { storeId } = await createStore(adminClient, {
+            code,
+            token,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+        });
+        return storeId;
     }
 
     async function channelIdsOf(entity: typeof Promotion | typeof ShippingMethod, id: string) {
@@ -166,15 +153,17 @@ describe('Promotion and ShippingMethod owners', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
-        defaultStoreId = activeChannel.id;
-        storeBId = await createChannel('owner-b', STORE_B_TOKEN);
+        defaultStoreId = activeScope.store.id;
+        storeBId = await addStore('owner-b', STORE_B_TOKEN);
         const { createSeller } = await adminClient.query(gql`
             mutation {
                 createSeller(input: { name: "Acme" }) {
@@ -369,7 +358,7 @@ describe('Promotion and ShippingMethod owners', () => {
 
     it('deletes a Channel whose Store owns only deleted rows', async () => {
         asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-        const channelId = await createChannel('owner-c', STORE_C_TOKEN);
+        const channelId = await addStore('owner-c', STORE_C_TOKEN);
         asSuperAdminIn(STORE_C_TOKEN);
         const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
             input: promotionInput('gone'),

@@ -1,19 +1,16 @@
-import {
-    hasAllowedPermissionInStore,
-    PermissionScopeKind,
-    PermissionScopesByName,
-} from '@/vdb/utils/permissions-in-store.js';
-import { useCallback, useMemo } from 'react';
+import { hasAllowedPermissionInScope } from '@/vdb/utils/permissions-in-store.js';
+import { useCallback } from 'react';
 
 import { useAuth } from './use-auth.js';
-import { useChannel } from './use-channel.js';
-import { useServerConfig } from './use-server-config.js';
+import { usePermissionScopesByName } from './use-permission-scopes-by-name.js';
+import { useScope } from './use-scope.js';
 
 /**
  * @description
  * Returns a `hasPermissions` function that can be used to determine whether the active user
- * has one of the given permissions on the active channel: through a global role assignment, or one
- * in the Store of the active channel.
+ * has one of the given permissions in the active scope (see {@link useScope}): through a global
+ * role assignment, or one in the Store of a Store scope, or for the Seller of a Seller scope. A
+ * global scope checks only the global role assignments.
  *
  * The list is read as the server reads the permissions of an operation. An aggregate permission
  * such as `UpdateSettings`, listed together with specific permissions, counts in the Store only if
@@ -24,7 +21,7 @@ import { useServerConfig } from './use-server-config.js';
  * ```tsx
  * const { hasPermissions } = usePermissions();
  *
- * const canReadChannel = hasPermissions(['ReadChannel']);
+ * const canReadStore = hasPermissions(['ReadStore']);
  * ```
  *
  * @docsCategory hooks
@@ -34,23 +31,21 @@ import { useServerConfig } from './use-server-config.js';
  */
 export function usePermissions() {
     const { scopes } = useAuth();
-    const { activeChannel } = useChannel();
-    const serverPermissions = useServerConfig()?.permissions;
-    const scopesByName: PermissionScopesByName = useMemo(
-        () =>
-            new Map((serverPermissions ?? []).map(p => [p.name, p.scopes as readonly PermissionScopeKind[]])),
-        [serverPermissions],
-    );
+    const { scope } = useScope();
+    const scopesByName = usePermissionScopesByName();
+    const kind = scope?.kind;
+    const storeId = scope?.storeId;
+    const sellerId = scope?.sellerId;
 
     const hasPermissions = useCallback(
         (permissions: string[]) => {
             if (permissions.length === 0) {
                 return true;
             }
-            // Use the selected channel instead of settings.activeChannelId
-            return hasAllowedPermissionInStore(scopes, activeChannel?.id, permissions, scopesByName);
+            const checkScope = kind ? { kind, storeId, sellerId } : undefined;
+            return hasAllowedPermissionInScope(scopes, checkScope, permissions, scopesByName);
         },
-        [scopes, activeChannel?.id, scopesByName],
+        [scopes, kind, storeId, sellerId, scopesByName],
     );
 
     return { hasPermissions };

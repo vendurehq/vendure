@@ -1,9 +1,12 @@
 import { type Page, type Response, expect, test } from '@playwright/test';
 
 import { VENDURE_PORT } from '../../constants.js';
+import { E2E_KIT } from '../../fixtures/kit-strategy.js';
 import { PRICING_TEST_SKUS } from '../../fixtures/pricing-test-skus.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup, expectPopupClosed } from '../../utils/base-ui-popups.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // Orders use a multi-step draft flow rather than a single CRUD form.
@@ -146,9 +149,11 @@ test.describe('Orders', () => {
         // The list shows recent customers until the search results arrive, so pick by name.
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
-        await haydenOption.first().click();
         // Wait for the set-customer mutation to complete and re-render
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            haydenOption.first().click(),
+        ]);
 
         // Step 3: Add a product variant — ProductVariantSelector uses Command/Popover
         // The button has role="combobox" but no aria-label, so we match by role + text content
@@ -157,9 +162,11 @@ test.describe('Orders', () => {
         await addItemButton.click();
         await page.getByPlaceholder('Add item to order...').fill('laptop');
         await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
-        await page.getByRole('option').first().click();
         // Wait for add-line mutation — the combobox should close
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            page.getByRole('option').first().click(),
+        ]);
 
         // Step 4: Set shipping address — CustomerAddressSelector uses Popover with Card elements
         // There are two "Select address" buttons (shipping + billing); target the first one
@@ -167,10 +174,11 @@ test.describe('Orders', () => {
             .getByRole('button', { name: /Select address/i })
             .first()
             .click();
-        // Address cards are plain divs in the popover — click the first one
-        await page.locator('[data-slot="popover-content"]').locator('[data-slot="card"]').first().click();
-        // Wait for set-address mutation
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        // Address cards are plain divs in the popover — click the first one and wait for set-address mutation
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            page.locator('[data-slot="popover-content"]').locator('[data-slot="card"]').first().click(),
+        ]);
 
         // Step 5: Select a shipping method — inline cards (not a popover)
         // Shipping methods appear after address is set; wait for them
@@ -178,9 +186,11 @@ test.describe('Orders', () => {
         const shippingLabel = page.getByText('Standard Shipping', { exact: true });
         await shippingLabel.scrollIntoViewIfNeeded();
         await expect(shippingLabel).toBeVisible({ timeout: 5_000 });
-        await shippingLabel.click();
         // Wait for set-shipping-method mutation
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            shippingLabel.click(),
+        ]);
 
         // Step 6: Complete the draft order
         const completeDraftButton = page.getByRole('button', { name: /Complete draft/i });
@@ -709,10 +719,11 @@ test.describe('Orders', () => {
         await customerPopover.getByLabel('First name').fill('Inline');
         await customerPopover.getByLabel('Last name').fill('Customer');
         await customerPopover.getByLabel('Email address').fill(email);
-        await customerPopover.getByRole('button', { name: /Create customer/i }).click();
-
         // The mutation runs and the customer becomes set on the order
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            customerPopover.getByRole('button', { name: /Create customer/i }).click(),
+        ]);
         await expect(page.getByRole('button', { name: /Inline Customer/i })).toBeVisible({
             timeout: 10_000,
         });
@@ -738,8 +749,10 @@ test.describe('Orders', () => {
         await customerPopover.getByPlaceholder('Search customers...').fill('hayden');
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
-        await haydenOption.first().click();
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            haydenOption.first().click(),
+        ]);
 
         // Open the shipping address selector and switch to the "New address" tab
         await page
@@ -760,10 +773,11 @@ test.describe('Orders', () => {
         // Country is a Select — open and pick the first available country
         await popover.getByRole('combobox').click();
         await page.getByRole('option').first().click();
-        await popover.getByRole('button', { name: /Okay/i }).click();
-
         // The new address is applied to the order
-        await page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200);
+        await Promise.all([
+            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
+            popover.getByRole('button', { name: /Okay/i }).click(),
+        ]);
         await expect(page.getByText('99 Inline Road')).toBeVisible({ timeout: 10_000 });
     });
 
@@ -1040,7 +1054,9 @@ test.describe('Orders', () => {
             );
 
             await page.goto(`/orders/${orderId}/modify`);
-            await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
+            await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({
+                timeout: 10_000,
+            });
             const quantityInput = page.getByTestId('order-line-quantity').first();
             await quantityInput.fill('2');
             await quantityInput.press('Enter');
@@ -1310,6 +1326,102 @@ test.describe('Orders', () => {
         } finally {
             await deleteDraftOrder(client, orderId);
         }
+    });
+
+    test.describe('Kits', () => {
+        // A kit is an OrderLineGroup with one OrderLine for each component. The order tables show
+        // the kit as a header row with its components below it.
+        test('should show a kit as a group and set the number of kits on a draft order', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createDraftOrderWithVariant(client, E2E_KIT.sku);
+
+            await page.goto(`/orders/draft/${orderId}`);
+            const kitRow = page.getByTestId('order-kit-row');
+            await expect(kitRow).toContainText(E2E_KIT.name, { timeout: 10_000 });
+            const kitLines = page.getByTestId('order-kit-line');
+            await expect(kitLines).toHaveCount(2);
+            await expect(kitLines.filter({ hasText: 'USB Cable' })).toContainText('2 per kit');
+            // The components of a kit change only with the kit: the only quantity input is the kit's
+            const kitQuantity = page.getByTestId('order-kit-quantity').getByTestId('order-line-quantity');
+            await expect(page.getByTestId('order-line-quantity')).toHaveCount(1);
+            await expect(kitQuantity).toHaveCount(1);
+
+            const adjustResponse = page.waitForResponse(
+                resp => resp.request().postData()?.includes('mutation AdjustDraftOrderLineGroup(') ?? false,
+            );
+            await kitQuantity.fill('2');
+            await kitQuantity.press('Enter');
+            const body = await (await adjustResponse).json();
+            expect(body.errors).toBeUndefined();
+            expect(body.data.adjustDraftOrderLineGroup.__typename).toBe('Order');
+
+            const { order } = await client.gql(
+                `query ($id: ID!) {
+                    order(id: $id) { lineGroups { quantity } lines { quantity productVariant { sku } } }
+                }`,
+                { id: orderId },
+            );
+            expect(order.lineGroups).toEqual([{ quantity: 2 }]);
+            const quantityBySku = Object.fromEntries(
+                order.lines.map((l: { quantity: number; productVariant: { sku: string } }) => [
+                    l.productVariant.sku,
+                    l.quantity,
+                ]),
+            );
+            expect(quantityBySku).toEqual(
+                Object.fromEntries(E2E_KIT.components.map(c => [c.sku, 2 * c.quantity])),
+            );
+
+            await deleteDraftOrder(client, orderId);
+        });
+
+        test('should fulfill and cancel a kit by the number of kits', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidKitOrder(client);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByTestId('order-kit-row')).toContainText(E2E_KIT.name, { timeout: 10_000 });
+            // The order table has no SKU column, so the kit row shows the SKU
+            await expect(page.getByTestId('order-kit-row')).toContainText(E2E_KIT.sku);
+            await expect(page.getByTestId('order-kit-line')).toHaveCount(2);
+
+            // Fulfill: the kit input fills the quantity of each component
+            await page.getByRole('button', { name: /Fulfill order/i }).click();
+            const fulfillDialog = page.locator('[role="dialog"]');
+            await expect(fulfillDialog.getByTestId('fulfill-kit-quantity')).toHaveValue('1');
+            await expect(fulfillDialog).toContainText('1 of 1 kits available to fulfill');
+            await fulfillDialog.getByRole('button', { name: 'Cancel' }).click();
+            await expect(fulfillDialog).toBeHidden();
+
+            // Refund and cancel one kit
+            await openRefundDialog(page);
+            const dialog = page.locator('[role="dialog"]');
+            await expect(dialog).toBeVisible({ timeout: 5_000 });
+            await dialog.getByTestId('refund-kit-quantity').fill('1');
+            await dialog.getByRole('combobox').click();
+            await page.getByRole('option').first().click();
+            await dialog.getByRole('button', { name: /Refund/i }).last().click();
+            await expect(dialog).toBeHidden({ timeout: 10_000 });
+
+            const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { quantity } } }`, {
+                id: orderId,
+            });
+            expect(order.lines.map((l: { quantity: number }) => l.quantity)).toEqual([0, 0]);
+
+            // The history names each cancelled component with its kit
+            await page.reload();
+            const cancelledLines = page.getByTestId('order-cancellation-lines');
+            await expect(cancelledLines).toContainText(`USB Cable (${E2E_KIT.name}) × 2`, {
+                timeout: 10_000,
+            });
+            await expect(cancelledLines).toContainText(`Camera Lens (${E2E_KIT.name}) × 1`);
+        });
     });
 
     test.describe('Order lifecycle', () => {
@@ -1846,7 +1958,11 @@ test.describe('Orders', () => {
             await dialog.getByRole('combobox').click();
             await page.getByRole('option').first().click();
 
-            await dialog.getByTestId(/^refund-target-payment-/).getByRole('checkbox').first().uncheck();
+            await dialog
+                .getByTestId(/^refund-target-payment-/)
+                .getByRole('checkbox')
+                .first()
+                .uncheck();
             await storeCreditRow.getByRole('checkbox').first().check();
 
             const expiryInput = dialog.getByTestId('store-credit-expiry-input');
@@ -1989,7 +2105,10 @@ test.describe('Orders', () => {
                 .getByTestId('refund-target-amount')
                 .fill(remainingAmount);
 
-            await dialog.getByRole('button', { name: /Refund/i }).last().click();
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
 
             const toast = page
                 .locator('[data-sonner-toast]')
@@ -2164,6 +2283,108 @@ test.describe('Orders', () => {
             await expect(menu.getByRole('menuitem', { name: /^Cancel order$/i })).toHaveCount(0);
         });
     });
+
+    test.describe('Seller orders', () => {
+        test('a two-seller order shows two seller orders named by Seller, opens the seller order page, and filters by Seller on the order list', async ({
+            browser,
+            page,
+        }) => {
+            const fixtures = await ScopeFixtures.open(browser);
+            const client = new VendureAdminClient(page);
+            await client.login();
+            try {
+                const acmeSellerId = await fixtures.createSeller('Acme Goods');
+                const boltSellerId = await fixtures.createSeller('Bolt Supplies');
+
+                const aggregateOrderId = await createPaidOrder(client);
+                const acmeOrderId = await createPaidOrder(client);
+                const boltOrderId = await createPaidOrder(client);
+
+                for (const [orderId, sellerId] of [
+                    [acmeOrderId, acmeSellerId],
+                    [boltOrderId, boltSellerId],
+                ] as const) {
+                    await client.gql(
+                        `mutation ($orderId: ID!, $aggregateOrderId: ID!, $sellerId: ID!) {
+                            e2eLinkSellerOrder(
+                                orderId: $orderId
+                                aggregateOrderId: $aggregateOrderId
+                                sellerId: $sellerId
+                            ) { id }
+                        }`,
+                        { orderId, aggregateOrderId, sellerId },
+                    );
+                }
+
+                const { order: acmeOrder } = await client.gql(
+                    `query ($id: ID!) { order(id: $id) { code } }`,
+                    {
+                        id: acmeOrderId,
+                    },
+                );
+                const { order: boltOrder } = await client.gql(
+                    `query ($id: ID!) { order(id: $id) { code } }`,
+                    {
+                        id: boltOrderId,
+                    },
+                );
+
+                await test.step('Aggregate order detail shows both seller orders named by Seller', async () => {
+                    await page.goto(`/orders/${aggregateOrderId}`);
+                    await expect(page.getByText('Seller orders')).toBeVisible({ timeout: 15_000 });
+                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                    await expect(page.getByText('Bolt Supplies')).toBeVisible();
+                    await expect(page.getByRole('button', { name: acmeOrder.code })).toBeVisible();
+                    await expect(page.getByRole('button', { name: boltOrder.code })).toBeVisible();
+
+                    await saveScreenshot(page, 'b3-seller-orders-card');
+                });
+
+                await test.step('Seller order page opens with the Seller badge', async () => {
+                    await page.getByRole('button', { name: acmeOrder.code }).click();
+                    await expect(page).toHaveURL(
+                        new RegExp(`/orders/${aggregateOrderId}/seller-orders/${acmeOrderId}`),
+                        { timeout: 15_000 },
+                    );
+                    await expect(page.getByText('Seller order', { exact: true })).toBeVisible({
+                        timeout: 15_000,
+                    });
+                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                });
+
+                await test.step('Orders list shows the Seller column and filters by Seller', async () => {
+                    const lp = new BaseListPage(page, {
+                        path: '/orders',
+                        title: 'Orders',
+                        newButtonLabel: 'Draft order',
+                        newButtonRole: 'button',
+                    });
+                    await lp.goto();
+                    await lp.expectLoaded();
+
+                    await expect(
+                        lp.dataTable.locator('thead th').filter({ hasText: /^Seller$/ }),
+                    ).toBeVisible();
+                    const acmeRow = lp.getRows().filter({ hasText: acmeOrder.code });
+                    const boltRow = lp.getRows().filter({ hasText: boltOrder.code });
+                    await expect(acmeRow).toContainText('Acme Goods');
+                    await expect(boltRow).toContainText('Bolt Supplies');
+
+                    await saveScreenshot(page, 'b3-order-list-seller-column');
+
+                    await lp.openAddFilterMenu();
+                    await page.getByRole('menuitem', { name: /^Seller$/i }).click();
+                    await page.getByRole('option', { name: 'Acme Goods' }).click();
+                    await page.keyboard.press('Escape');
+
+                    await expect(acmeRow).toBeVisible({ timeout: 15_000 });
+                    await expect(boltRow).toBeHidden({ timeout: 15_000 });
+                });
+            } finally {
+                await fixtures.cleanUp();
+            }
+        });
+    });
 });
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -2318,17 +2539,38 @@ async function createDraftOrderWithVariant(
     return orderId;
 }
 
+/**
+ * Creates a paid order with one `E2E_KIT` and returns its id.
+ */
+async function createPaidKitOrder(client: VendureAdminClient): Promise<string> {
+    await ensureTestPaymentMethod(client);
+    const orderId = await createDraftOrderWithVariant(client, E2E_KIT.sku, { complete: true });
+    await client.gql(
+        `mutation ($orderId: ID!) {
+            transitionOrderToState(id: $orderId, state: "ArrangingPayment") {
+                ... on Order { id } ... on OrderStateTransitionError { errorCode message transitionError }
+            }
+        }`,
+        { orderId },
+    );
+    await client.gql(
+        `mutation ($orderId: ID!) {
+            addManualPaymentToOrder(input: {
+                orderId: $orderId, method: "test-payment", transactionId: "e2e-kit-tx-${orderId}", metadata: {}
+            }) { ... on Order { id } ... on ErrorResult { errorCode message } }
+        }`,
+        { orderId },
+    );
+    return orderId;
+}
+
 async function deleteDraftOrder(client: VendureAdminClient, orderId: string) {
     await client.gql(`mutation ($orderId: ID!) { deleteDraftOrder(orderId: $orderId) { result } }`, {
         orderId,
     });
 }
 
-/**
- * Creates a payment method (idempotent), builds an order via the
- * Admin API, and returns the order ID.
- */
-async function createNewOrder(client: VendureAdminClient) {
+async function ensureTestPaymentMethod(client: VendureAdminClient) {
     // Ensure `test-payment` exists. Filter by code rather than checking for an empty
     // list: `payment-methods.spec.ts` creates its own method, and specs run in parallel,
     // so an unfiltered list can be non-empty without `test-payment` in it.
@@ -2350,6 +2592,14 @@ async function createNewOrder(client: VendureAdminClient) {
             }
         `);
     }
+}
+
+/**
+ * Creates a payment method (idempotent), builds an order via the
+ * Admin API, and returns the order ID.
+ */
+async function createNewOrder(client: VendureAdminClient) {
+    await ensureTestPaymentMethod(client);
 
     const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
     const orderId: string = createDraftOrder.id;
