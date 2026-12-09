@@ -206,7 +206,7 @@ function ModifyOrder() {
         if (!transitionError) {
             onSuccess();
         } else {
-            selectNextState({ onSuccess });
+            selectNextState({ onSuccess, initialError: transitionError });
         }
     };
 
@@ -225,7 +225,7 @@ function ModifyOrder() {
                 setPreviewOpen(false);
                 await navigate({ to: `/orders/$id`, params: { id: entity?.id } });
             } else {
-                selectNextState({ onSuccess });
+                selectNextState({ onSuccess, initialError: transitionError });
             }
         }
     };

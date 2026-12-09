@@ -11,6 +11,13 @@ const mocks = vi.hoisted(() => ({
     orderTableProps: undefined as any,
     surchargeFormProps: undefined as any,
     summaryProps: undefined as any,
+    previewDialogProps: undefined as any,
+    buttons: [] as any[],
+    transition: {
+        transitionToPreModifyingState: vi.fn(),
+        transitionToState: vi.fn(),
+        selectNextState: vi.fn(),
+    },
 }));
 
 vi.mock('@tanstack/react-router', async importOriginal => ({
@@ -41,16 +48,23 @@ vi.mock('@/vdb/framework/layout-engine/page-layout.js', () => {
     const Slot = ({ children }: any) => children;
     return {
         Page: Slot,
-        PageActionBar: () => null,
+        PageActionBar: Slot,
         PageBlock: Slot,
         PageLayout: Slot,
         PageTitle: () => null,
     };
 });
-vi.mock('@/vdb/framework/layout-engine/action-bar-item-wrapper.js', () => ({ ActionBarItem: () => null }));
+vi.mock('@/vdb/framework/layout-engine/action-bar-item-wrapper.js', () => ({
+    ActionBarItem: ({ children }: any) => children,
+}));
 vi.mock('@/vdb/hooks/use-custom-field-config.js', () => ({ useCustomFieldConfig: () => [] }));
 vi.mock('@/vdb/components/shared/error-page.js', () => ({ ErrorPage: () => null }));
-vi.mock('@/vdb/components/ui/button.js', () => ({ Button: () => null }));
+vi.mock('@/vdb/components/ui/button.js', () => ({
+    Button: (props: object) => {
+        mocks.buttons.push(props);
+        return null;
+    },
+}));
 vi.mock('@/vdb/components/ui/state-views.js', () => ({ EmptyState: () => null }));
 vi.mock('./components/edit-order-table.js', () => ({
     EditOrderTable: (props: object) => {
@@ -67,7 +81,10 @@ vi.mock('./components/add-surcharge-form.js', () => ({
 vi.mock('./components/customer-address-selector.js', () => ({ CustomerAddressSelector: () => null }));
 vi.mock('./components/order-address.js', () => ({ OrderAddress: () => null }));
 vi.mock('./components/order-modification-preview-dialog.js', () => ({
-    OrderModificationPreviewDialog: () => null,
+    OrderModificationPreviewDialog: (props: object) => {
+        mocks.previewDialogProps = props;
+        return null;
+    },
 }));
 vi.mock('./components/order-modification-summary.js', () => ({
     OrderModificationSummary: (props: object) => {
@@ -77,7 +94,7 @@ vi.mock('./components/order-modification-summary.js', () => ({
 }));
 vi.mock('./components/use-transition-order-to-state.js', () => ({
     ManuallySelectNextState: () => null,
-    useTransitionOrderToState: () => ({}),
+    useTransitionOrderToState: () => mocks.transition,
 }));
 vi.mock('./utils/order-detail-loaders.js', () => ({ loadModifyingOrder: vi.fn() }));
 vi.mock('./utils/order-utils.js', () => ({ computePendingOrder: (order: unknown) => order }));
@@ -110,6 +127,8 @@ describe('ModifyOrderPage', () => {
         // The app-wide default from app-providers.tsx
         queryClient = new QueryClient({ defaultOptions: { queries: { placeholderData: keepPreviousData } } });
         root = createRoot(document.createElement('div'));
+        mocks.buttons = [];
+        vi.clearAllMocks();
     });
 
     afterEach(() => {
@@ -148,5 +167,33 @@ describe('ModifyOrderPage', () => {
         await renderOrder('B');
         expect(mocks.summaryProps.modifyOrderInput.orderId).toBe('B');
         expect(mocks.summaryProps.modifyOrderInput.surcharges).toEqual([]);
+    });
+
+    // OSS-1815
+    it('opens the state dialog with the error when cancelling the modification fails', async () => {
+        mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
+        mocks.transition.transitionToPreModifyingState.mockResolvedValue('Failed to fetch');
+        await renderOrder('A');
+
+        const cancelButton = mocks.buttons.find(props => props.variant === 'secondary');
+        await act(() => cancelButton.onClick());
+
+        expect(mocks.transition.selectNextState).toHaveBeenCalledWith(
+            expect.objectContaining({ initialError: 'Failed to fetch' }),
+        );
+    });
+
+    // OSS-1815
+    it('opens the state dialog with the error when submitting the modification fails', async () => {
+        mocks.query.mockResolvedValue({ eligibleShippingMethodsForDraftOrder: [] });
+        mocks.transition.transitionToState.mockResolvedValue('Failed to fetch');
+        await renderOrder('A');
+
+        await act(() => mocks.previewDialogProps.onResolve(100));
+
+        expect(mocks.transition.transitionToState).toHaveBeenCalledWith('ArrangingAdditionalPayment');
+        expect(mocks.transition.selectNextState).toHaveBeenCalledWith(
+            expect.objectContaining({ initialError: 'Failed to fetch' }),
+        );
     });
 });

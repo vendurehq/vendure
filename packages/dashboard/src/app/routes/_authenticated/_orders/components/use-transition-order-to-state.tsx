@@ -18,13 +18,23 @@ import { useState } from 'react';
 import { orderHistoryDocument, transitionOrderToStateDocument } from '../orders.graphql.js';
 
 /**
+ * The message of a failed request, or `fallback` when the error has no message, so the
+ * user always sees that the request failed.
+ */
+function getRequestErrorMessage(error: unknown, fallback: string) {
+    return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/**
  * Returns the state the order was in before it entered 'Modifying'.
  * @param orderId The order ID
  */
 export function useTransitionOrderToState(orderId: string | undefined) {
     const { t } = useLingui();
     const [selectStateOpen, setSelectStateOpen] = useState(false);
-    const [onSuccessFn, setOnSuccessFn] = useState<() => void>(() => {});
+    const [dialogOptions, setDialogOptions] = useState<
+        Pick<ManuallySelectNextStateProps, 'onSuccess' | 'initialError'>
+    >({});
     const { data, isLoading, error } = useQuery({
         queryKey: ['orderPreModifyingState', orderId],
         queryFn: async () => {
@@ -48,12 +58,16 @@ export function useTransitionOrderToState(orderId: string | undefined) {
 
     const transitionToState = async (state: string) => {
         if (orderId) {
-            const { transitionOrderToState } = await transitionOrderToStateMutation.mutateAsync({
-                id: orderId,
-                state,
-            });
-            if (transitionOrderToState?.__typename === 'OrderStateTransitionError') {
-                return transitionOrderToState.transitionError;
+            try {
+                const { transitionOrderToState } = await transitionOrderToStateMutation.mutateAsync({
+                    id: orderId,
+                    state,
+                });
+                if (transitionOrderToState?.__typename === 'OrderStateTransitionError') {
+                    return transitionOrderToState.transitionError;
+                }
+            } catch (error) {
+                return getRequestErrorMessage(error, t`Failed to transition order to state`);
             }
         }
         return undefined;
@@ -77,13 +91,11 @@ export function useTransitionOrderToState(orderId: string | undefined) {
             orderId,
             open: selectStateOpen,
             onOpenChange: setSelectStateOpen,
-            onSuccess: onSuccessFn,
+            ...dialogOptions,
         },
-        selectNextState: ({ onSuccess }: { onSuccess?: () => void | Promise<void> }) => {
+        selectNextState: (options: typeof dialogOptions) => {
+            setDialogOptions(options);
             setSelectStateOpen(true);
-            if (onSuccess) {
-                setOnSuccessFn(() => onSuccess);
-            }
         },
     };
 }
@@ -94,6 +106,7 @@ interface ManuallySelectNextStateProps {
     onOpenChange: (open: boolean) => void;
     onSuccess?: () => void;
     availableStates: string[];
+    initialError?: string;
 }
 
 /**
@@ -123,10 +136,11 @@ function NextStateForm({
     onOpenChange,
     onSuccess,
     availableStates,
+    initialError,
 }: Readonly<Omit<ManuallySelectNextStateProps, 'open' | 'orderId'> & { orderId: string }>) {
     const { t } = useLingui();
     const [selectedState, setSelectedState] = useState<string | null>(null);
-    const [transitionError, setTransitionError] = useState<string | undefined>(undefined);
+    const [transitionError, setTransitionError] = useState(initialError);
     const manuallyTransition = useMutation({
         mutationFn: api.mutate(transitionOrderToStateDocument),
         onSuccess: (result: ResultOf<typeof transitionOrderToStateDocument>) => {
@@ -139,14 +153,14 @@ function NextStateForm({
             }
         },
         onError: error => {
-            setTransitionError(error.message);
+            setTransitionError(getRequestErrorMessage(error, t`Failed to transition order to state`));
         },
     });
     const onTransitionClick = () => {
         if (!selectedState) {
             return;
         }
-        manuallyTransition.mutateAsync({
+        manuallyTransition.mutate({
             id: orderId,
             state: selectedState,
         });
