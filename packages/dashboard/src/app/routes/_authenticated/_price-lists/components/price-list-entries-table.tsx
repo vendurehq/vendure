@@ -52,7 +52,7 @@ export function PriceListEntriesTable({
                 actions={
                     canEdit ? (
                         <Button type="button" variant="outline" onClick={() => openDialog()}>
-                            <PlusIcon className="size-4" />
+                            <PlusIcon />
                             <Trans>Add price</Trans>
                         </Button>
                     ) : undefined
