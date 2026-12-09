@@ -19,6 +19,7 @@ import {
     StoreListingStatus,
 } from '@/vdb/utils/store-listings.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import type { ReactNode } from 'react';
 
 function StoreListingStatusBadge({
     status,
@@ -115,6 +116,28 @@ function StoreListingsToolbar({
     );
 }
 
+function StoreListingsStateView({
+    state,
+    children,
+}: Readonly<{ state: { isLoading: boolean; isError: boolean; items: unknown[] }; children: ReactNode }>) {
+    if (state.isLoading) {
+        return <LoadingState variant="spinner" label={<Trans>Loading stores...</Trans>} />;
+    }
+    if (state.isError) {
+        return (
+            <ErrorState
+                size="sm"
+                title={<Trans>Failed to load Store listings.</Trans>}
+                data-testid="store-listings-error"
+            />
+        );
+    }
+    if (state.items.length === 0) {
+        return <EmptyState size="sm" title={<Trans>No stores found.</Trans>} />;
+    }
+    return children;
+}
+
 function StoreListingsPagination({
     page,
     totalPages,
@@ -203,17 +226,7 @@ export function ProductStoreListingsBlock({
                 searchTerm={state.searchTerm}
                 onSearchChange={state.setSearchTerm}
             />
-            {state.isLoading ? (
-                <LoadingState variant="spinner" label={<Trans>Loading stores...</Trans>} />
-            ) : state.isError ? (
-                <ErrorState
-                    size="sm"
-                    title={<Trans>Failed to load Store listings.</Trans>}
-                    data-testid="store-listings-error"
-                />
-            ) : state.items.length === 0 ? (
-                <EmptyState size="sm" title={<Trans>No stores found.</Trans>} />
-            ) : (
+            <StoreListingsStateView state={state}>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -288,7 +301,7 @@ export function ProductStoreListingsBlock({
                         ))}
                     </TableBody>
                 </Table>
-            )}
+            </StoreListingsStateView>
             <StoreListingsPagination
                 page={state.page}
                 totalPages={state.totalPages}
@@ -340,17 +353,7 @@ export function ProductVariantStoreListingsBlock({
                 searchTerm={state.searchTerm}
                 onSearchChange={state.setSearchTerm}
             />
-            {state.isLoading ? (
-                <LoadingState variant="spinner" label={<Trans>Loading stores...</Trans>} />
-            ) : state.isError ? (
-                <ErrorState
-                    size="sm"
-                    title={<Trans>Failed to load Store listings.</Trans>}
-                    data-testid="store-listings-error"
-                />
-            ) : state.items.length === 0 ? (
-                <EmptyState size="sm" title={<Trans>No stores found.</Trans>} />
-            ) : (
+            <StoreListingsStateView state={state}>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -467,7 +470,7 @@ export function ProductVariantStoreListingsBlock({
                         ))}
                     </TableBody>
                 </Table>
-            )}
+            </StoreListingsStateView>
             <StoreListingsPagination
                 page={state.page}
                 totalPages={state.totalPages}
