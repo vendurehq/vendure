@@ -7,6 +7,13 @@ export interface PossibleTypesResultData {
 }
 const result: PossibleTypesResultData = {
     possibleTypes: {
+        AcceptAdministratorInviteResult: [
+            'AdministratorInviteTokenExpiredError',
+            'AdministratorInviteTokenInvalidError',
+            'CurrentUser',
+            'NativeAuthStrategyError',
+            'PasswordValidationError',
+        ],
         AddFulfillmentToOrderResult: [
             'CreateFulfillmentError',
             'EmptyOrderLineSelectionError',
@@ -17,6 +24,11 @@ const result: PossibleTypesResultData = {
             'ItemsAlreadyFulfilledError',
         ],
         AddManualPaymentToOrderResult: ['ManualPaymentStateError', 'Order'],
+        AdministratorInviteResult: [
+            'AdministratorInviteTokenExpiredError',
+            'AdministratorInviteTokenInvalidError',
+            'InvitedAdministrator',
+        ],
         ApplyCouponCodeResult: [
             'CouponCodeExpiredError',
             'CouponCodeInvalidError',
@@ -63,6 +75,8 @@ const result: PossibleTypesResultData = {
         ],
         DuplicateEntityResult: ['DuplicateEntityError', 'DuplicateEntitySuccess'],
         ErrorResult: [
+            'AdministratorInviteTokenExpiredError',
+            'AdministratorInviteTokenInvalidError',
             'AlreadyRefundedError',
             'CancelActiveOrderError',
             'CancelPaymentError',

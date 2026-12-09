@@ -72,6 +72,12 @@ export class GlobalSettingsResolver {
             permittedAssetTypes: this.configService.assetOptions.permittedFileTypes,
             permissions,
             moneyStrategyPrecision: getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
+            adminAuthenticationStrategies: this.configService.authOptions.adminAuthenticationStrategy.map(
+                strategy => ({
+                    name: strategy.name,
+                    canInviteAdministrators: typeof strategy.inviteAdministrator === 'function',
+                }),
+            ),
         };
     }
 

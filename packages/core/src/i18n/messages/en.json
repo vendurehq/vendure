@@ -1,6 +1,8 @@
 {
   "error": {
     "active-user-does-not-have-sufficient-permissions": "Active user does not have sufficient permissions",
+    "administrator-has-no-pending-invite": "This administrator has no pending invite",
+    "administrator-invite-requires-email-address": "An administrator can only be invited with an email address",
     "available-currency-codes-must-include-default": "availableCurrencyCodes must include the defaultCurrencyCode ({ defaultCurrencyCode })",
     "cannot-delete-role": "The role \"{ roleCode }\" cannot be deleted",
     "cannot-delete-sole-superadmin": "The sole SuperAdmin cannot be deleted",
@@ -25,6 +27,7 @@
     "default-channel-not-found": "Default channel not found",
     "entity-has-no-translation-in-language": "Translatable entity \"{ entityName }\" has not been translated into the requested language ({ languageCode })",
     "entity-with-id-not-found": "No { entityName } with the id \"{ id }\" could be found",
+    "no-authentication-strategy-can-invite-administrators": "A password is required, because none of the configured admin authentication strategies can invite administrators",
     "items-cannot-be-removed-from-default-channel": "Items cannot be removed from the default Channel",
     "facetfilterinput-invalid-input": "A FacetValueFilterInput object may not specify the 'and' and 'or' fields simultaneously",
     "field-invalid-datetime-range-max": "The custom field \"{ name }\" value [{ value }] is greater than the maximum [{ max }]",
@@ -68,6 +71,8 @@
     "unverified-external-email-conflict": "Cannot link an unverified external authentication method to an existing account with the same email address"
   },
   "errorResult": {
+    "ADMINISTRATOR_INVITE_TOKEN_EXPIRED_ERROR": "This invite has expired. Ask the administrator who invited you to send a new one.",
+    "ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR": "This invite is not valid. It may have been used, resent or revoked.",
     "ALREADY_LOGGED_IN_ERROR": "Cannot set a Customer for the Order when already logged in",
     "ALREADY_REFUNDED_ERROR": "Cannot refund an OrderItem which has already been refunded",
     "CANCEL_ACTIVE_ORDER_ERROR": "Cannot cancel OrderLines from an Order in the \"{ orderState }\" state",

@@ -1,5 +1,10 @@
 type Query {
     me: CurrentUser
+    """
+    Looks up the invite with the given token, so that the page which accepts it can show who it is
+    for. Looking it up does not use the token up: only `acceptAdministratorInvite` does.
+    """
+    administratorInvite(token: String!): AdministratorInviteResult!
 }
 
 type Mutation {
@@ -25,6 +30,11 @@ type Mutation {
     signed in.
     """
     resetPassword(token: String!, password: String!): ResetPasswordResult!
+    """
+    Accepts an Administrator invite with the token from the invite email, and sets the
+    Administrator's password. Upon success, the Administrator is signed in. The token works once.
+    """
+    acceptAdministratorInvite(token: String!, password: String!): AcceptAdministratorInviteResult!
 }
 
 # Populated at run-time
@@ -46,6 +56,31 @@ expired according to the `verificationTokenDuration` setting in the AuthOptions.
 type PasswordResetTokenExpiredError implements ErrorResult {
     errorCode: ErrorCode!
     message: String!
+}
+
+"""
+Returned if the token of an Administrator invite does not match a pending invite. The invite may
+have been accepted, resent or revoked.
+"""
+type AdministratorInviteTokenInvalidError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+}
+
+"""
+Returned if the token of an Administrator invite is valid, but has expired according to the
+`verificationTokenDuration` setting in the AuthOptions.
+"""
+type AdministratorInviteTokenExpiredError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+}
+
+"The Administrator a pending invite is for."
+type InvitedAdministrator {
+    emailAddress: String!
+    firstName: String!
+    lastName: String!
 }
 
 # The three password error types below are also declared in the shop API, in
@@ -78,5 +113,15 @@ union ResetPasswordResult =
     | CurrentUser
     | PasswordResetTokenInvalidError
     | PasswordResetTokenExpiredError
+    | PasswordValidationError
+    | NativeAuthStrategyError
+union AdministratorInviteResult =
+    | InvitedAdministrator
+    | AdministratorInviteTokenInvalidError
+    | AdministratorInviteTokenExpiredError
+union AcceptAdministratorInviteResult =
+    | CurrentUser
+    | AdministratorInviteTokenInvalidError
+    | AdministratorInviteTokenExpiredError
     | PasswordValidationError
     | NativeAuthStrategyError

@@ -20,6 +20,8 @@ export type Scalars = {
   Upload: { input: any; output: any; }
 };
 
+export type AcceptAdministratorInviteResult = AdministratorInviteTokenExpiredError | AdministratorInviteTokenInvalidError | CurrentUser | NativeAuthStrategyError | PasswordValidationError;
+
 export type AddFulfillmentToOrderResult = CreateFulfillmentError | EmptyOrderLineSelectionError | Fulfillment | FulfillmentStateTransitionError | InsufficientStockOnHandError | InvalidFulfillmentHandlerError | ItemsAlreadyFulfilledError;
 
 export type AddItemInput = {
@@ -85,6 +87,14 @@ export enum AdjustmentType {
   PROMOTION = 'PROMOTION'
 }
 
+/** An AuthenticationStrategy configured for the Admin API. */
+export type AdminAuthenticationStrategy = {
+  __typename?: 'AdminAuthenticationStrategy';
+  /** Whether the strategy implements `inviteAdministrator`, so that Administrators can be created without a password. */
+  canInviteAdministrators: Scalars['Boolean']['output'];
+  name: Scalars['String']['output'];
+};
+
 export type Administrator = Node & {
   __typename?: 'Administrator';
   avatar?: Maybe<Asset>;
@@ -93,6 +103,8 @@ export type Administrator = Node & {
   emailAddress: Scalars['String']['output'];
   firstName: Scalars['String']['output'];
   id: Scalars['ID']['output'];
+  /** The pending invite, or null once the Administrator has accepted it or if they were created with a password. */
+  invite?: Maybe<AdministratorInvite>;
   lastName: Scalars['String']['output'];
   updatedAt: Scalars['DateTime']['output'];
   user: User;
@@ -107,6 +119,46 @@ export type AdministratorFilterParameter = {
   id?: InputMaybe<IdOperators>;
   lastName?: InputMaybe<StringOperators>;
   updatedAt?: InputMaybe<DateOperators>;
+};
+
+export type AdministratorInvite = {
+  __typename?: 'AdministratorInvite';
+  /** When the latest invite link stops working, based on the `verificationTokenDuration` auth option. */
+  expiresAt: Scalars['DateTime']['output'];
+  /** When the latest invite was sent. */
+  invitedAt: Scalars['DateTime']['output'];
+  /** The Administrator who sent the latest invite, or null if they are deleted or not visible to the active user. */
+  invitedBy?: Maybe<Administrator>;
+  status: AdministratorInviteStatus;
+};
+
+export type AdministratorInviteResult = AdministratorInviteTokenExpiredError | AdministratorInviteTokenInvalidError | InvitedAdministrator;
+
+export enum AdministratorInviteStatus {
+  /** The invite link has expired. Resend the invite to send a new one. */
+  EXPIRED = 'EXPIRED',
+  /** The invite link still works. */
+  PENDING = 'PENDING'
+}
+
+/**
+ * Returned if the token of an Administrator invite is valid, but has expired according to the
+ * `verificationTokenDuration` setting in the AuthOptions.
+ */
+export type AdministratorInviteTokenExpiredError = ErrorResult & {
+  __typename?: 'AdministratorInviteTokenExpiredError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+};
+
+/**
+ * Returned if the token of an Administrator invite does not match a pending invite. The invite may
+ * have been accepted, resent or revoked.
+ */
+export type AdministratorInviteTokenInvalidError = ErrorResult & {
+  __typename?: 'AdministratorInviteTokenInvalidError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
 };
 
 export type AdministratorList = PaginatedList & {
@@ -868,7 +920,8 @@ export type CreateAdministratorInput = {
   emailAddress: Scalars['String']['input'];
   firstName: Scalars['String']['input'];
   lastName: Scalars['String']['input'];
-  password: Scalars['String']['input'];
+  /** Leave out to invite the Administrator instead of setting their password. */
+  password?: InputMaybe<Scalars['String']['input']>;
   roleIds: Array<Scalars['ID']['input']>;
 };
 
@@ -1826,6 +1879,8 @@ export type EntityDuplicatorDefinition = {
 };
 
 export enum ErrorCode {
+  ADMINISTRATOR_INVITE_TOKEN_EXPIRED_ERROR = 'ADMINISTRATOR_INVITE_TOKEN_EXPIRED_ERROR',
+  ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR = 'ADMINISTRATOR_INVITE_TOKEN_INVALID_ERROR',
   ALREADY_REFUNDED_ERROR = 'ALREADY_REFUNDED_ERROR',
   CANCEL_ACTIVE_ORDER_ERROR = 'CANCEL_ACTIVE_ORDER_ERROR',
   CANCEL_PAYMENT_ERROR = 'CANCEL_PAYMENT_ERROR',
@@ -2335,6 +2390,14 @@ export type InvalidFulfillmentHandlerError = ErrorResult & {
   __typename?: 'InvalidFulfillmentHandlerError';
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
+};
+
+/** The Administrator a pending invite is for. */
+export type InvitedAdministrator = {
+  __typename?: 'InvitedAdministrator';
+  emailAddress: Scalars['String']['output'];
+  firstName: Scalars['String']['output'];
+  lastName: Scalars['String']['output'];
 };
 
 /** Returned if the specified items are already part of a Fulfillment */
@@ -2936,6 +2999,11 @@ export type MultipleOrderError = ErrorResult & {
 
 export type Mutation = {
   __typename?: 'Mutation';
+  /**
+   * Accepts an Administrator invite with the token from the invite email, and sets the
+   * Administrator's password. Upon success, the Administrator is signed in. The token works once.
+   */
+  acceptAdministratorInvite: AcceptAdministratorInviteResult;
   /** Add Customers to a CustomerGroup */
   addCustomersToGroup: CustomerGroup;
   addFulfillmentToOrder: AddFulfillmentToOrderResult;
@@ -2988,7 +3056,13 @@ export type Mutation = {
   cancelJob: Job;
   cancelOrder: CancelOrderResult;
   cancelPayment: CancelPaymentResult;
-  /** Create a new Administrator */
+  /**
+   * Create a new Administrator.
+   *
+   * Without a `password`, the Administrator is invited instead: the first configured admin
+   * AuthenticationStrategy which can invite them does so. With the NativeAuthenticationStrategy,
+   * that means an `AdministratorInvitedEvent` whose token the EmailPlugin sends as an invite link.
+   */
   createAdministrator: Administrator;
   /**
    * Generates a new API-Key and attaches it to an Administrator.
@@ -3224,11 +3298,21 @@ export type Mutation = {
   requestPasswordReset?: Maybe<RequestPasswordResetResult>;
   requestStarted: Scalars['Int']['output'];
   /**
+   * Sends an invited Administrator a new invite. The link in the previous invite stops working.
+   * Fails if the Administrator has already accepted their invite or was created with a password.
+   */
+  resendAdministratorInvite: Administrator;
+  /**
    * Resets an Administrator's password based on the provided token, which is obtained via the email
    * sent as a result of the `requestPasswordReset` mutation. Upon success, the Administrator will be
    * signed in.
    */
   resetPassword: ResetPasswordResult;
+  /**
+   * Deletes an Administrator who has not yet accepted their invite. Fails if the Administrator
+   * has accepted it or was created with a password, so that it cannot delete an active Administrator.
+   */
+  revokeAdministratorInvite: DeletionResponse;
   /**
    * Replaces the old with a new API-Key.
    * This is a convenience method to invalidate an API-Key without
@@ -3350,6 +3434,12 @@ export type Mutation = {
    * stored on. Both throw.
    */
   verifyCustomerAccount: VerifyCustomerAccountResult;
+};
+
+
+export type MutationAcceptAdministratorInviteArgs = {
+  password: Scalars['String']['input'];
+  token: Scalars['String']['input'];
 };
 
 
@@ -4004,9 +4094,19 @@ export type MutationRequestPasswordResetArgs = {
 };
 
 
+export type MutationResendAdministratorInviteArgs = {
+  administratorId: Scalars['ID']['input'];
+};
+
+
 export type MutationResetPasswordArgs = {
   password: Scalars['String']['input'];
   token: Scalars['String']['input'];
+};
+
+
+export type MutationRevokeAdministratorInviteArgs = {
+  administratorId: Scalars['ID']['input'];
 };
 
 
@@ -5701,6 +5801,11 @@ export type Query = {
   activeAdministrator?: Maybe<Administrator>;
   activeChannel: Channel;
   administrator?: Maybe<Administrator>;
+  /**
+   * Looks up the invite with the given token, so that the page which accepts it can show who it is
+   * for. Looking it up does not use the token up: only `acceptAdministratorInvite` does.
+   */
+  administratorInvite: AdministratorInviteResult;
   administrators: AdministratorList;
   apiKey?: Maybe<ApiKey>;
   apiKeys: ApiKeyList;
@@ -5816,6 +5921,11 @@ export type Query = {
 
 export type QueryAdministratorArgs = {
   id: Scalars['ID']['input'];
+};
+
+
+export type QueryAdministratorInviteArgs = {
+  token: Scalars['String']['input'];
 };
 
 
@@ -6660,6 +6770,8 @@ export type SellerTranslationInput = {
 
 export type ServerConfig = {
   __typename?: 'ServerConfig';
+  /** The AuthenticationStrategies configured for the Admin API, in the order of the `adminAuthenticationStrategy` auth option. */
+  adminAuthenticationStrategies: Array<AdminAuthenticationStrategy>;
   /**
    * This field is deprecated in v2.2 in favor of the entityCustomFields field,
    * which allows custom fields to be defined on user-supplies entities.
@@ -9585,6 +9697,10 @@ export type ConfigurableOperationFragment = { __typename?: 'ConfigurableOperatio
 
 export type ConfigurableOperationDefFragment = { __typename?: 'ConfigurableOperationDefinition', code: string, description: string, args: Array<{ __typename?: 'ConfigArgDefinition', name: string, type: string, required: boolean, defaultValue?: any | null, list: boolean, ui?: any | null, label?: string | null, description?: string | null }> };
 
+type ErrorResult_AdministratorInviteTokenExpiredError_Fragment = { __typename?: 'AdministratorInviteTokenExpiredError', errorCode: ErrorCode, message: string };
+
+type ErrorResult_AdministratorInviteTokenInvalidError_Fragment = { __typename?: 'AdministratorInviteTokenInvalidError', errorCode: ErrorCode, message: string };
+
 type ErrorResult_AlreadyRefundedError_Fragment = { __typename?: 'AlreadyRefundedError', errorCode: ErrorCode, message: string };
 
 type ErrorResult_CancelActiveOrderError_Fragment = { __typename?: 'CancelActiveOrderError', errorCode: ErrorCode, message: string };
@@ -9692,6 +9808,8 @@ type ErrorResult_RefundStateTransitionError_Fragment = { __typename?: 'RefundSta
 type ErrorResult_SettlePaymentError_Fragment = { __typename?: 'SettlePaymentError', errorCode: ErrorCode, message: string };
 
 export type ErrorResultFragment =
+  | ErrorResult_AdministratorInviteTokenExpiredError_Fragment
+  | ErrorResult_AdministratorInviteTokenInvalidError_Fragment
   | ErrorResult_AlreadyRefundedError_Fragment
   | ErrorResult_CancelActiveOrderError_Fragment
   | ErrorResult_CancelPaymentError_Fragment

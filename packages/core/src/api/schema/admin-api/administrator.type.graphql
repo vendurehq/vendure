@@ -7,6 +7,25 @@ type Administrator implements Node {
     emailAddress: String!
     avatar: Asset
     user: User!
+    "The pending invite, or null once the Administrator has accepted it or if they were created with a password."
+    invite: AdministratorInvite
+}
+
+enum AdministratorInviteStatus {
+    "The invite link still works."
+    PENDING
+    "The invite link has expired. Resend the invite to send a new one."
+    EXPIRED
+}
+
+type AdministratorInvite {
+    status: AdministratorInviteStatus!
+    "When the latest invite was sent."
+    invitedAt: DateTime!
+    "When the latest invite link stops working, based on the `verificationTokenDuration` auth option."
+    expiresAt: DateTime!
+    "The Administrator who sent the latest invite, or null if they are deleted or not visible to the active user."
+    invitedBy: Administrator
 }
 
 type AdministratorList implements PaginatedList {
