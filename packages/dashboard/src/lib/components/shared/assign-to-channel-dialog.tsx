@@ -138,8 +138,9 @@ export function AssignToChannelDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
-                // Keep the bulk menu's typeahead out of the search field. Let Escape reach
-                // Base UI's dismiss listener when the channel list is closed.
+                // Keep the bulk menu's typeahead out of the search field. Stopping the React
+                // event also stops the native one, so Base UI's document Escape listener would
+                // never run. Let Escape through: the combobox closes an open list first.
                 onKeyDown={event => {
                     if (event.key !== 'Escape') event.stopPropagation();
                 }}
