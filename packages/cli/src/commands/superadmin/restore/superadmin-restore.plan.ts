@@ -3,13 +3,14 @@ import { CommandContext, CommandPlan, ErrorResult, isErrorResult } from '@vendur
 import { describeConfigSource } from '../../../shared/load-project-config.js';
 import { describeDatabase } from '../../migrate/migration-project.js';
 
-import { openAdminProject } from './superadmin-restore.project.js';
+import { openAdminProject, openProjectCore } from './superadmin-restore.project.js';
 import { RestoreSuperadminInput } from './superadmin-restore.schema.js';
 
 /**
  * Names what the run would change: the administrator, the config and its database. The consent's
  * digest covers all three, so a consent given for one administrator or database never applies to
- * another.
+ * another. A project whose `@vendure/core` cannot restore SuperAdmin access fails here, before
+ * anyone is asked for consent.
  */
 export async function plan(
     input: RestoreSuperadminInput,
@@ -18,6 +19,10 @@ export async function plan(
     const project = await openAdminProject(input.config, ctx);
     if (isErrorResult(project)) {
         return project;
+    }
+    const core = openProjectCore(ctx);
+    if (isErrorResult(core)) {
+        return core;
     }
     return {
         preview: {

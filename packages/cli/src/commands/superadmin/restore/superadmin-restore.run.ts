@@ -1,13 +1,12 @@
 import { CommandContext, CommandRunResult, fail, isErrorResult } from '@vendure/common/lib/command';
 import { randomBytes } from 'node:crypto';
 
-import { requireProjectCore, withCoreRunningInCli } from '../../../shared/project-core.js';
+import { withCoreRunningInCli } from '../../../shared/project-core.js';
 
-import { coreUnsupported, passwordInvalid, restoreFailed } from './superadmin-restore.errors.js';
-import { openAdminProject } from './superadmin-restore.project.js';
+import { passwordInvalid, restoreFailed } from './superadmin-restore.errors.js';
+import { openAdminProject, openProjectCore, ProjectCore } from './superadmin-restore.project.js';
 import { RestoreSuperadminInput, RestoreSuperadminOutput } from './superadmin-restore.schema.js';
 
-type ProjectCore = ReturnType<typeof requireProjectCore>;
 type ProjectApp = Awaited<ReturnType<ProjectCore['bootstrapWorker']>>['app'];
 
 /**
@@ -22,9 +21,9 @@ export async function run(
     if (isErrorResult(project)) {
         return project;
     }
-    const core = requireProjectCore(ctx.cwd);
-    if (typeof core.AdministratorService?.prototype?.restoreSuperAdminAccess !== 'function') {
-        return fail(coreUnsupported, { version: core.VENDURE_VERSION ?? 'unknown' });
+    const core = openProjectCore(ctx);
+    if (isErrorResult(core)) {
+        return core;
     }
     const generated = input.password === undefined;
     const password = input.password ?? generatePassword();
