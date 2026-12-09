@@ -20,6 +20,7 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
+import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { ClockIcon, MailIcon } from 'lucide-react';
@@ -105,9 +106,14 @@ function AdministratorDetailPage() {
             if (creatingNewEntity && 'invite' in data && data.invite) {
                 const emailAddress = data.emailAddress;
                 const days = Math.round((new Date(data.invite.expiresAt).getTime() - Date.now()) / DAY_MS);
-                toast.success(t`Invite sent to ${emailAddress}`, {
-                    description: days >= 1 ? t`The link expires in ${days} days.` : undefined,
-                });
+                const expiresIn =
+                    days >= 1
+                        ? plural(days, {
+                              one: 'The link expires in # day.',
+                              other: 'The link expires in # days.',
+                          })
+                        : undefined;
+                toast.success(t`Invite sent to ${emailAddress}`, { description: expiresIn });
                 resetForm();
                 // The invite is saved, so there are no unsaved changes to warn about.
                 await navigate({ to: '/administrators', ignoreBlocker: true });

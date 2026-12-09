@@ -136,6 +136,10 @@ msgstr "Заголовок 5"
 msgid "Failed to add payment"
 msgstr "Не удалось добавить платёж"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
+msgstr ""
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
 msgstr "Обновлено"
@@ -4242,8 +4246,8 @@ msgid "This option group is in use by existing variants. Force removing it may a
 msgstr "Эта группа опций используется существующими вариантами. Принудительное удаление может повлиять на эти варианты. Вы уверены?"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "The link expires in {days} days."
-msgstr ""
+#~ msgid "The link expires in {days} days."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"

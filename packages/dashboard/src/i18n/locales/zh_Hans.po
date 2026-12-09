@@ -136,6 +136,10 @@ msgstr "标题 5"
 msgid "Failed to add payment"
 msgstr "添加支付失败"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
+msgstr ""
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
 msgstr "已更新"
@@ -4242,8 +4246,8 @@ msgid "This option group is in use by existing variants. Force removing it may a
 msgstr "此选项组正被现有变体使用。强制移除可能会影响这些变体。您确定吗？"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "The link expires in {days} days."
-msgstr ""
+#~ msgid "The link expires in {days} days."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"

@@ -136,6 +136,10 @@ msgstr "제목 5"
 msgid "Failed to add payment"
 msgstr "결제 추가 실패"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
+msgstr ""
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
 msgstr "업데이트 일시"
@@ -4220,8 +4224,8 @@ msgid "This option group is in use by existing variants. Force removing it may a
 msgstr "이 옵션 그룹은 기존 변형에서 사용 중입니다. 강제로 제거하면 해당 변형에 영향을 줄 수 있습니다. 계속하시겠습니까?"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "The link expires in {days} days."
-msgstr ""
+#~ msgid "The link expires in {days} days."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"

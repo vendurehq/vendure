@@ -136,6 +136,10 @@ msgstr "Naslov 5"
 msgid "Failed to add payment"
 msgstr "Dodavanje plaćanja nije uspjelo"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "{days, plural, one {The link expires in # day.} other {The link expires in # days.}}"
+msgstr ""
+
 #: src/lib/framework/layout-engine/page-layout.tsx
 msgid "Updated"
 msgstr "Ažurirano"
@@ -4242,8 +4246,8 @@ msgid "This option group is in use by existing variants. Force removing it may a
 msgstr "Ova grupa opcija koristi se u postojećim varijantama. Prisilno uklanjanje može utjecati na te varijante. Jeste li sigurni?"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "The link expires in {days} days."
-msgstr ""
+#~ msgid "The link expires in {days} days."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
