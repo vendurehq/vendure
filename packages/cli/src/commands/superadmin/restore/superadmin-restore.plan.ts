@@ -23,7 +23,7 @@ export async function plan(
         preview: {
             action:
                 'Give the administrator SuperAdmin access and a new password, and end its sessions. ' +
-                'The administrator is created if no user has the identifier, and restored if it was deleted',
+                'A new administrator is created if none has the identifier, and a deleted one is restored',
             identifier: input.identifier,
             config: 'resolvedBy' in project ? describeConfigSource(project) : project.configPath,
             database: describeDatabase(project.config),

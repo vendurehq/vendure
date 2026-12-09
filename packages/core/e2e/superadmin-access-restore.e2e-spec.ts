@@ -1,5 +1,6 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import {
+    Administrator,
     AdministratorService,
     EventBus,
     idsAreEqual,
@@ -8,6 +9,8 @@ import {
     RoleAssignmentService,
     RoleService,
     SuperAdminAccessRestoredEvent,
+    TransactionalConnection,
+    User,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
@@ -27,7 +30,7 @@ import {
 
 // OSS-1879 — AdministratorService.restoreSuperAdminAccess, which `vendure superadmin restore` calls
 describe('AdministratorService.restoreSuperAdminAccess', () => {
-    const { server, adminClient } = createTestEnvironment(testConfig());
+    const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
 
     let ctx: RequestContext;
     let administratorService: AdministratorService;
@@ -53,6 +56,9 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
         subscription.unsubscribe();
         await server.destroy();
     });
+
+    // The API encodes entity ids (T_1); the service and the repository use the stored ones.
+    const storedId = (id: string) => id.replace('T_', '');
 
     async function canLogIn(identifier: string, password: string): Promise<boolean> {
         const { login } = await adminClient.query(attemptLoginDocument, { username: identifier, password });
@@ -159,7 +165,7 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
         expect(await canLogIn('short-password@example.com', 'ab')).toBe(false);
     });
 
-    it('refuses the identifier of a customer, and writes nothing', async () => {
+    it('creates an administrator when only a customer has the identifier, and leaves the customer alone', async () => {
         await adminClient.asSuperAdmin();
         await adminClient.query(createCustomerDocument, {
             input: { emailAddress: 'customer@example.com', firstName: 'A', lastName: 'Customer' },
@@ -171,8 +177,63 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
             password: 'new-password',
         });
 
-        expect(result).toEqual({ result: 'not-an-administrator' });
-        expect(await canLogIn('customer@example.com', 'new-password')).toBe(false);
+        if (result.result !== 'restored') {
+            throw new Error(`Expected restored, got ${result.result}`);
+        }
+        expect(result).toMatchObject({ created: true, undeleted: false, roleAssigned: true });
+        expect(await holdsSuperAdminRole(result.administrator.user.id)).toBe(true);
+        expect(await canLogIn('customer@example.com', 'new-password')).toBe(true);
+        const { login } = await shopClient.query(attemptLoginDocument, {
+            username: 'customer@example.com',
+            password: 'customer-password',
+        });
+        expect('identifier' in login).toBe(true);
+    });
+
+    it('restores the live administrator, not a deleted one with the same identifier', async () => {
+        const deleted = await createLockedOutAdministrator('reused@example.com', ['1']);
+        await adminClient.asSuperAdmin();
+        await adminClient.query(deleteAdministratorDocument, { id: deleted.id });
+        const live = await createLockedOutAdministrator('reused@example.com', []);
+
+        const result = await administratorService.restoreSuperAdminAccess(ctx, {
+            identifier: 'reused@example.com',
+            password: 'new-password',
+        });
+
+        if (result.result !== 'restored') {
+            throw new Error(`Expected restored, got ${result.result}`);
+        }
+        expect(result).toMatchObject({ created: false, undeleted: false, roleAssigned: true });
+        expect(idsAreEqual(result.administrator.id, storedId(live.id))).toBe(true);
+        const stillDeleted = await server.app
+            .get(TransactionalConnection)
+            .getRepository(ctx, Administrator)
+            .findOneOrFail({ where: { id: storedId(deleted.id) } });
+        expect(stillDeleted.deletedAt).not.toBeNull();
+        expect(await canLogIn('reused@example.com', 'new-password')).toBe(true);
+    });
+
+    it('finds an administrator whose identifier is stored in mixed case', async () => {
+        const administrator = await createLockedOutAdministrator('mixed-case@example.com', []);
+        const connection = server.app.get(TransactionalConnection);
+        const { user } = await connection
+            .getRepository(ctx, Administrator)
+            .findOneOrFail({ where: { id: storedId(administrator.id) }, relations: { user: true } });
+        await connection
+            .getRepository(ctx, User)
+            .update({ id: user.id }, { identifier: 'Mixed-Case@Example.com' });
+
+        const result = await administratorService.restoreSuperAdminAccess(ctx, {
+            identifier: 'mixed-case@example.com',
+            password: 'new-password',
+        });
+
+        if (result.result !== 'restored') {
+            throw new Error(`Expected restored, got ${result.result}`);
+        }
+        expect(result).toMatchObject({ created: false, roleAssigned: true });
+        expect(idsAreEqual(result.administrator.id, storedId(administrator.id))).toBe(true);
     });
 
     it('publishes a SuperAdminAccessRestoredEvent for each restore', () => {
@@ -182,6 +243,9 @@ describe('AdministratorService.restoreSuperAdminAccess', () => {
             ['has-role@example.com', false],
             ['logged-in@example.com', false],
             ['deleted@example.com', false],
+            ['customer@example.com', true],
+            ['reused@example.com', false],
+            ['mixed-case@example.com', false],
         ]);
     });
 });

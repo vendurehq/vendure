@@ -5,7 +5,6 @@ import { configResolverFailed } from '../../../shared/config-resolver.errors.js'
 import {
     configUnreadable,
     coreUnsupported,
-    notAnAdministrator,
     passwordInvalid,
     restoreFailed,
 } from './superadmin-restore.errors.js';
@@ -22,7 +21,7 @@ export const superadminRestoreDefinition = defineCommand({
     consents: {
         restoreSuperadmin:
             'Give the administrator SuperAdmin access and a new password, and end its sessions. ' +
-            'Creates the administrator if no user has the identifier.',
+            'Creates a new administrator if none has the identifier.',
     },
     schemas: () => import('./superadmin-restore.schema.js'),
     cli: {
@@ -30,14 +29,7 @@ export const superadminRestoreDefinition = defineCommand({
         fields: { password: { prompt: true, secret: true } },
     },
     secretOutputs: ['generatedPassword'],
-    errors: [
-        configUnreadable,
-        configResolverFailed,
-        coreUnsupported,
-        passwordInvalid,
-        notAnAdministrator,
-        restoreFailed,
-    ],
+    errors: [configUnreadable, configResolverFailed, coreUnsupported, passwordInvalid, restoreFailed],
     examples: [
         'vendure superadmin restore superadmin',
         'vendure superadmin restore ops@example.com',

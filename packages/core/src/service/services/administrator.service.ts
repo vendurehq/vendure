@@ -21,7 +21,7 @@ import {
     PasswordValidationError,
 } from '../../common/error/generated-graphql-admin-errors';
 import { ListQueryOptions } from '../../common/types/common-types';
-import { assertFound, idsAreEqual, normalizeEmailAddress } from '../../common/utils';
+import { assertFound, idsAreEqual, isEmailAddressLike, normalizeEmailAddress } from '../../common/utils';
 import { API_KEY_AUTH_STRATEGY_NAME, ConfigService, Logger } from '../../config';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -41,7 +41,7 @@ import { RequestContextService } from '../helpers/request-context/request-contex
 import { StoredMediaUpload } from '../helpers/stored-media/stored-media.service';
 import { checkSuperadminCredentials } from '../helpers/utils/check-superadmin-credentials';
 import { patchEntity } from '../helpers/utils/patch-entity';
-import { GLOBAL_SCOPE } from '../helpers/utils/role-assignment-scope';
+import { GLOBAL_SCOPE, RoleAssignmentPair } from '../helpers/utils/role-assignment-scope';
 
 import { AssetService } from './asset.service';
 import { ChannelService } from './channel.service';
@@ -70,8 +70,6 @@ export interface RestoreSuperAdminAccessInput {
  *
  * - `restored`: the Administrator can log in with the new password and holds the SuperAdmin Role.
  * - `invalid-password`: the `passwordValidationStrategy` rejected the password. Nothing was written.
- * - `not-an-administrator`: a User has the identifier, but it belongs to a Customer or an API key,
- *   not to an Administrator. Nothing was written.
  *
  * @docsCategory services
  * @docsPage AdministratorService
@@ -81,15 +79,14 @@ export type RestoreSuperAdminAccessResult =
     | {
           result: 'restored';
           administrator: Administrator;
-          /** True when no User had the identifier, so a new Administrator was created. */
+          /** True when no Administrator had the identifier, so a new one was created. */
           created: boolean;
           /** True when the Administrator had been deleted, and was restored. */
           undeleted: boolean;
           /** True when the User did not hold the SuperAdmin Role globally, and was given it. */
           roleAssigned: boolean;
       }
-    | { result: 'invalid-password'; message: string }
-    | { result: 'not-an-administrator' };
+    | { result: 'invalid-password'; message: string };
 
 /**
  * @description
@@ -512,8 +509,8 @@ export class AdministratorService {
     /**
      * @description
      * Gives back SuperAdmin access when no Administrator who could grant it can log in. It finds
-     * the Administrator whose User has the given identifier, or creates one when no User has it.
-     * Then it:
+     * the Administrator whose User has the given identifier, deleted ones included, or creates one
+     * when no Administrator has it. A Customer with the same identifier is left alone. Then it:
      *
      * - restores the Administrator and its User if they were deleted,
      * - sets the password of the User's native login, adding a native login if the User has none,
@@ -547,43 +544,22 @@ export class AdministratorService {
         const outcome = await this.connection.withTransaction(ctx, async txCtx => {
             const superAdminRole = await this.roleService.getSuperAdminRole(txCtx);
             const superAdminPair = { roleId: superAdminRole.id, scope: GLOBAL_SCOPE };
-            const user = await this.connection.getRepository(txCtx, User).findOne({
-                where: { identifier },
-                relations: { authenticationMethods: true },
-            });
-            if (!user) {
-                const newAdministrator = new Administrator({
-                    emailAddress: identifier,
-                    firstName: 'Super',
-                    lastName: 'Admin',
-                });
-                newAdministrator.user = await this.userService.createAdminUser(
-                    txCtx,
-                    identifier,
-                    input.password,
-                );
-                const createdAdministrator = await this.connection
-                    .getRepository(txCtx, Administrator)
-                    .save(newAdministrator);
-                await this.roleAssignmentService.createAssignments(txCtx, createdAdministrator.user.id, [
-                    superAdminPair,
-                ]);
+            const administrator = await this.findAdministratorByIdentifier(txCtx, identifier);
+            if (!administrator) {
                 return {
                     result: 'restored',
-                    administrator: createdAdministrator,
+                    administrator: await this.createSuperAdministrator(
+                        txCtx,
+                        identifier,
+                        input.password,
+                        superAdminPair,
+                    ),
                     created: true,
                     undeleted: false,
                     roleAssigned: true,
                 } as const;
             }
-            // Deleted Administrators are included: restoring one is part of the recovery.
-            const administrator = await this.connection.getRepository(txCtx, Administrator).findOne({
-                where: { user: { id: user.id } },
-                relations: { user: true },
-            });
-            if (!administrator) {
-                return { result: 'not-an-administrator' } as const;
-            }
+            const user = administrator.user;
             const undeleted = administrator.deletedAt != null || user.deletedAt != null;
             if (administrator.deletedAt != null) {
                 await this.connection
@@ -727,69 +703,99 @@ export class AdministratorService {
 
         checkSuperadminCredentials(superadminCredentials);
 
-        const superAdminUser = await this.connection.rawConnection.getRepository(User).findOne({
-            where: {
-                identifier: superadminCredentials.identifier,
-            },
-        });
-
         const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
         const superAdminRole = await this.roleService.getSuperAdminRole();
         // The SuperAdmin Role is held globally: one row, from which the RolePermissionResolver
         // derives every permission in every Store at check time.
         const superAdminPair = { roleId: superAdminRole.id, scope: GLOBAL_SCOPE };
 
-        if (!superAdminUser) {
-            const administrator = new Administrator({
-                emailAddress: superadminCredentials.identifier,
-                firstName: 'Super',
-                lastName: 'Admin',
-            });
-            administrator.user = await this.userService.createAdminUser(
+        const superAdministrator = await this.findAdministratorByIdentifier(
+            ctx,
+            superadminCredentials.identifier,
+        );
+        if (!superAdministrator) {
+            await this.createSuperAdministrator(
                 ctx,
                 superadminCredentials.identifier,
                 superadminCredentials.password,
+                superAdminPair,
             );
-            await this.connection.getRepository(ctx, Administrator).save(administrator);
-            await this.roleAssignmentService.createAssignments(ctx, administrator.user.id, [superAdminPair]);
-        } else {
-            const superAdministrator = await this.connection.rawConnection
-                .getRepository(Administrator)
-                .findOne({
-                    where: {
-                        user: {
-                            id: superAdminUser.id,
-                        },
-                    },
-                });
-            const wasDeleted = superAdministrator?.deletedAt != null || superAdminUser.deletedAt != null;
-            if (!superAdministrator) {
-                const administrator = new Administrator({
-                    emailAddress: superadminCredentials.identifier,
-                    firstName: 'Super',
-                    lastName: 'Admin',
-                });
-                const createdAdministrator = await this.connection.rawConnection
-                    .getRepository(Administrator)
-                    .save(administrator);
-                createdAdministrator.user = superAdminUser;
-                await this.connection.rawConnection.getRepository(Administrator).save(createdAdministrator);
-            } else if (superAdministrator.deletedAt != null) {
-                superAdministrator.deletedAt = null;
-                await this.connection.rawConnection.getRepository(Administrator).save(superAdministrator);
-            }
-
-            if (superAdminUser.deletedAt != null) {
-                superAdminUser.deletedAt = null;
-                await this.connection.rawConnection.getRepository(User).save(superAdminUser);
-            }
-
-            // Soft-deleting an Administrator removes its RoleAssignments, so a restored
-            // superadmin would come back holding no Role. A live superadmin whose SuperAdmin
-            // Role was revoked keeps that revocation.
-            if (wasDeleted) {
-                await this.roleAssignmentService.createAssignments(ctx, superAdminUser.id, [superAdminPair]);
-            }
+            return;
         }
+        const superAdminUser = superAdministrator.user;
+        const wasDeleted = superAdministrator.deletedAt != null || superAdminUser.deletedAt != null;
+        if (superAdministrator.deletedAt != null) {
+            await this.connection
+                .getRepository(ctx, Administrator)
+                .update({ id: superAdministrator.id }, { deletedAt: null });
+        }
+        if (superAdminUser.deletedAt != null) {
+            await this.connection
+                .getRepository(ctx, User)
+                .update({ id: superAdminUser.id }, { deletedAt: null });
+        }
+        // Soft-deleting an Administrator removes its RoleAssignments, so a restored
+        // superadmin would come back holding no Role. A live superadmin whose SuperAdmin
+        // Role was revoked keeps that revocation.
+        if (wasDeleted) {
+            await this.roleAssignmentService.createAssignments(ctx, superAdminUser.id, [superAdminPair]);
+        }
+    }
+
+    /**
+     * Finds the Administrator whose User has the identifier, matched as login matches it: email
+     * addresses case-insensitively, other identifiers exactly. Deleted Administrators are included.
+     *
+     * The lookup starts from the Administrator because a Customer can share the identifier: Customer
+     * identifiers are only unique within a pool. Soft deletion can also leave several Administrators
+     * with one identifier. Then the live one wins, or else the one deleted last.
+     */
+    private async findAdministratorByIdentifier(
+        ctx: RequestContext,
+        identifier: string,
+    ): Promise<Administrator | undefined> {
+        const qb = this.connection
+            .getRepository(ctx, Administrator)
+            .createQueryBuilder('administrator')
+            .innerJoinAndSelect('administrator.user', 'user')
+            .leftJoinAndSelect('user.authenticationMethods', 'authenticationMethods');
+        if (isEmailAddressLike(identifier)) {
+            qb.where('LOWER(user.identifier) = :identifier', {
+                identifier: normalizeEmailAddress(identifier),
+            });
+        } else {
+            qb.where('user.identifier = :identifier', { identifier });
+        }
+        const administrators = await qb.getMany();
+        const live = administrators.find(administrator => administrator.deletedAt == null);
+        if (live) {
+            return live;
+        }
+        return administrators.sort((a, b) => Number(b.deletedAt) - Number(a.deletedAt))[0];
+    }
+
+    /**
+     * Creates an Administrator named "Super Admin" with a native login, and assigns its User the
+     * SuperAdmin Role globally.
+     */
+    private async createSuperAdministrator(
+        ctx: RequestContext,
+        identifier: string,
+        password: string,
+        superAdminPair: RoleAssignmentPair,
+    ): Promise<Administrator> {
+        const administrator = new Administrator({
+            emailAddress: identifier,
+            firstName: 'Super',
+            lastName: 'Admin',
+        });
+        administrator.user = await this.userService.createAdminUser(ctx, identifier, password);
+        const createdAdministrator = await this.connection
+            .getRepository(ctx, Administrator)
+            .save(administrator);
+        await this.roleAssignmentService.createAssignments(ctx, createdAdministrator.user.id, [
+            superAdminPair,
+        ]);
+        return createdAdministrator;
     }
 }

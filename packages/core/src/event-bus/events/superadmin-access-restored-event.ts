@@ -18,7 +18,7 @@ export class SuperAdminAccessRestoredEvent extends VendureEvent {
     constructor(
         public ctx: RequestContext,
         public administrator: Administrator,
-        /** True when no User had the identifier, so a new Administrator was created. */
+        /** True when no Administrator had the identifier, so a new one was created. */
         public created: boolean,
     ) {
         super();

@@ -3,12 +3,7 @@ import { randomBytes } from 'node:crypto';
 
 import { requireProjectCore, withCoreRunningInCli } from '../../../shared/project-core.js';
 
-import {
-    coreUnsupported,
-    notAnAdministrator,
-    passwordInvalid,
-    restoreFailed,
-} from './superadmin-restore.errors.js';
+import { coreUnsupported, passwordInvalid, restoreFailed } from './superadmin-restore.errors.js';
 import { openAdminProject } from './superadmin-restore.project.js';
 import { RestoreSuperadminInput, RestoreSuperadminOutput } from './superadmin-restore.schema.js';
 
@@ -52,8 +47,6 @@ export async function run(
             switch (result.result) {
                 case 'invalid-password':
                     return fail(passwordInvalid, { message: result.message });
-                case 'not-an-administrator':
-                    return fail(notAnAdministrator, { identifier: input.identifier });
                 case 'restored':
                     return {
                         identifier: result.administrator.emailAddress,

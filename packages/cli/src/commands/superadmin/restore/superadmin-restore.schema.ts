@@ -6,7 +6,7 @@ export const input = z.object({
         .min(1)
         .describe(
             'The identifier the administrator logs in with, usually an email address. ' +
-                'A new administrator is created when no user has it',
+                'A new administrator is created when none has it',
         ),
     password: z.string().min(1).optional().describe('The new password. Without it, a password is generated'),
     config: z.string().optional().describe('The path to a custom Vendure config file'),

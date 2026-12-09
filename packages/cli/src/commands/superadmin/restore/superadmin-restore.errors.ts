@@ -20,13 +20,6 @@ export const passwordInvalid = defineError<{ message: string }>({
     message: ({ message }) => `The password was rejected by the password validation strategy: ${message}`,
 });
 
-export const notAnAdministrator = defineError<{ identifier: string }>({
-    code: 'superadmin.not-an-administrator',
-    exit: 1,
-    message: ({ identifier }) =>
-        `The user "${identifier}" is not an administrator. It belongs to a customer or an API key, so it was not changed.`,
-});
-
 export const restoreFailed = defineError<{ message: string }>({
     code: 'superadmin.restore-failed',
     exit: 1,
