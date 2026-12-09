@@ -1957,7 +1957,7 @@ msgstr "Jami pul qaytarish:"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "You cannot disable your own account"
-msgstr ""
+msgstr "O'z hisobingizni o'chirib qo'ya olmaysiz"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -9408,7 +9408,7 @@ msgstr "Telefon raqami"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr ""
+msgstr "O'chirilgan administrator tizimga kira olmaydi. U yaratgan API kalitlari ishlashda davom etadi."
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

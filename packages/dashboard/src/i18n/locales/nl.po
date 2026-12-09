@@ -1997,7 +1997,7 @@ msgstr "Totale terugbetaling:"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "You cannot disable your own account"
-msgstr ""
+msgstr "U kunt uw eigen account niet uitschakelen"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -9611,7 +9611,7 @@ msgstr "Telefoonnummer"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr ""
+msgstr "Een uitgeschakelde beheerder kan niet inloggen. API Keys die deze heeft aangemaakt, blijven werken."
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

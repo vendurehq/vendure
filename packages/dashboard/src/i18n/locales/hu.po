@@ -1993,7 +1993,7 @@ msgstr "Visszatérítés összesen:"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "You cannot disable your own account"
-msgstr ""
+msgstr "Saját fiókját nem tilthatja le"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -9599,7 +9599,7 @@ msgstr "Telefonszám"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr ""
+msgstr "A letiltott adminisztrátor nem tud bejelentkezni. Az általa létrehozott API Keys továbbra is működnek."
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

@@ -1993,7 +1993,7 @@ msgstr "Ukupan povrat:"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "You cannot disable your own account"
-msgstr ""
+msgstr "Ne možete onemogućiti vlastiti račun"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -9616,7 +9616,7 @@ msgstr "Telefonski broj"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr ""
+msgstr "Onemogućeni administrator ne može se prijaviti. API ključevi koje je stvorio i dalje rade."
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

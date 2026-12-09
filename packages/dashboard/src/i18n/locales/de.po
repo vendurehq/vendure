@@ -1993,7 +1993,7 @@ msgstr "Gesamtrückerstattung:"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "You cannot disable your own account"
-msgstr ""
+msgstr "Sie können Ihr eigenes Konto nicht deaktivieren"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -9616,7 +9616,7 @@ msgstr "Telefonnummer"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr ""
+msgstr "Ein deaktivierter Administrator kann sich nicht anmelden. Von ihm erstellte API Keys funktionieren weiterhin."
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

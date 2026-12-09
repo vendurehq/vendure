@@ -1993,7 +1993,7 @@ msgstr "कुल रिफन्ड:"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "You cannot disable your own account"
-msgstr ""
+msgstr "तपाईं आफ्नै खाता असक्षम गर्न सक्नुहुन्न"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -9616,7 +9616,7 @@ msgstr "फोन नम्बर"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr ""
+msgstr "असक्षम गरिएको प्रशासकले लग इन गर्न सक्दैन। उनले सिर्जना गरेका API Keys ले काम गरिरहन्छन्।"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

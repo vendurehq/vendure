@@ -1993,7 +1993,7 @@ msgstr "Toplam iade:"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "You cannot disable your own account"
-msgstr ""
+msgstr "Kendi hesabınızı devre dışı bırakamazsınız"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -9616,7 +9616,7 @@ msgstr "Telefon numarası"
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr ""
+msgstr "Devre dışı bırakılan bir yönetici oturum açamaz. Oluşturduğu API anahtarları çalışmaya devam eder."
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
