@@ -5,6 +5,8 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { getScopeKey } from '@/vdb/utils/scope.js';
 import { useLingui } from '@lingui/react/macro';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate, useSearch } from '@tanstack/react-router';
+import type { ColumnFiltersState } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo } from 'react';
 import { searchPurchasableVariantIdsDocument } from '../product-variants.graphql.js';
 import {
@@ -20,6 +22,10 @@ import {
     removePurchasableColumnFilter,
     stripPurchasableFilter,
 } from '../utils/purchasable-filter.js';
+
+function hasPurchasableFilter(columnFilters: ColumnFiltersState | undefined) {
+    return !!columnFilters?.some(f => f.id === PURCHASABLE_FILTER_ID);
+}
 
 const hiddenColumn: ColumnDefWithMetaDependencies<any> = {
     header: '',
@@ -67,6 +73,8 @@ export function usePurchasableVariantFilter(pageId: string, searchTerm = '') {
     const { scope, store, market, isLoading: isScopeLoading } = useScope();
     const { settings, setTableSettings } = useUserSettings();
     const queryClient = useQueryClient();
+    const navigate = useNavigate();
+    const urlFilters = useSearch({ strict: false, select: search => search.filters });
 
     // `SqlSearchStrategy` only evaluates `purchasable` when `hasPrices` is true:
     // Store scope with a resolved Market (never Global or Seller contexts).
@@ -78,19 +86,49 @@ export function usePurchasableVariantFilter(pageId: string, searchTerm = '') {
     const scopeKey = getScopeKey(scope);
     const normalizedTerm = searchTerm.trim();
 
-    const columnFilters = settings.tableSettings?.[pageId]?.columnFilters;
-    const hasStaleFilter = !!columnFilters?.some(f => f.id === PURCHASABLE_FILTER_ID);
+    // The list page reads its filters from the URL first, then from the stored table settings
+    const settingsFilters = settings.tableSettings?.[pageId]?.columnFilters;
+    const columnFilters = Array.isArray(urlFilters) ? (urlFilters as ColumnFiltersState) : settingsFilters;
+    const settingsHavePurchasable = hasPurchasableFilter(settingsFilters);
+    const urlHasPurchasable =
+        Array.isArray(urlFilters) && hasPurchasableFilter(urlFilters as ColumnFiltersState);
     const rawSelection = getPurchasableFilterSelection(columnFilters);
     const isWaitingForScope = isScopeLoading && isStoreScope && rawSelection !== undefined;
     const purchasableSelection = isScopeLoading || isUnavailable ? undefined : rawSelection;
 
-    // Strip stale purchasableFilter from persisted table settings when switching into a scope
-    // where purchasable filtering is unavailable (never while scope metadata is still loading).
+    const removeFromSettings = useCallback(() => {
+        setTableSettings(pageId, 'columnFilters', removePurchasableColumnFilter(settingsFilters));
+    }, [pageId, settingsFilters, setTableSettings]);
+
+    const removeFromUrl = useCallback(
+        (replace: boolean) => {
+            void navigate({
+                to: '.',
+                replace,
+                search: (prev: Record<string, unknown>) =>
+                    ({
+                        ...prev,
+                        filters: removePurchasableColumnFilter(prev.filters as ColumnFiltersState),
+                    }) as never,
+            });
+        },
+        [navigate],
+    );
+
+    // Strip stale purchasableFilter from the persisted table settings and from the URL when
+    // switching into a scope where purchasable filtering is unavailable (never while scope
+    // metadata is still loading).
     useEffect(() => {
-        if (isUnavailable && hasStaleFilter) {
-            setTableSettings(pageId, 'columnFilters', removePurchasableColumnFilter(columnFilters));
+        if (isUnavailable && settingsHavePurchasable) {
+            removeFromSettings();
         }
-    }, [isUnavailable, hasStaleFilter, pageId, columnFilters, setTableSettings]);
+    }, [isUnavailable, settingsHavePurchasable, removeFromSettings]);
+
+    useEffect(() => {
+        if (isUnavailable && urlHasPurchasable) {
+            removeFromUrl(true);
+        }
+    }, [isUnavailable, urlHasPurchasable, removeFromUrl]);
 
     const isSearchActive = !isScopeLoading && !isUnavailable && purchasableSelection !== undefined;
 
@@ -114,8 +152,11 @@ export function usePurchasableVariantFilter(pageId: string, searchTerm = '') {
     }, [queryClient]);
 
     const clearFilter = useCallback(() => {
-        setTableSettings(pageId, 'columnFilters', removePurchasableColumnFilter(columnFilters));
-    }, [pageId, columnFilters, setTableSettings]);
+        removeFromSettings();
+        if (urlHasPurchasable) {
+            removeFromUrl(false);
+        }
+    }, [removeFromSettings, removeFromUrl, urlHasPurchasable]);
 
     const retrySearch = useCallback(() => {
         void refetch();
@@ -154,7 +195,7 @@ export function usePurchasableVariantFilter(pageId: string, searchTerm = '') {
             invalidate,
             clearFilter,
             retrySearch,
-            transformVariables: <V,>(variables: V): V => {
+            transformVariables: <V>(variables: V): V => {
                 if (!isSearchActive) {
                     return stripPurchasableFilter(variables);
                 }
