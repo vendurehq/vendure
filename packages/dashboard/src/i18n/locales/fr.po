@@ -867,7 +867,7 @@ msgstr "Sélectionner une adresse"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Payment eligibility checker"
-msgstr "Vérification de l'éligibilité du mode de paiement"
+msgstr "Vérification de l'éligibilité de la méthode de paiement"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 msgid "Default tax zone"
@@ -2032,7 +2032,7 @@ msgstr "Variante de produit créée avec succès"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
-msgstr "Remboursement via ce moyen de paiement"
+msgstr "Remboursement via cette méthode de paiement"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
@@ -4537,7 +4537,7 @@ msgstr "Échec de la création du rôle"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Payment methods"
-msgstr "Moyens de paiement"
+msgstr "Méthodes de paiement"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product name"
@@ -5198,7 +5198,7 @@ msgstr "Erreur"
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "paymentState.Failed"
-msgstr "Échec"
+msgstr "Échoué"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5320,7 +5320,7 @@ msgstr "Aucune adresse"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully created payment method"
-msgstr "Mode de paiement créé avec succès"
+msgstr "Méthode de paiement créée avec succès"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Customer information updated"
@@ -5508,7 +5508,7 @@ msgstr "Collection mise à jour avec succès"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 msgid "Successfully updated payment method"
-msgstr "Mode de paiement mis à jour avec succès"
+msgstr "Méthode de paiement mise à jour avec succès"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View deleted successfully"
