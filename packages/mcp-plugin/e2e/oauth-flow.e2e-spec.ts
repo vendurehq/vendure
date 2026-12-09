@@ -564,7 +564,7 @@ describe('McpPlugin OAuth end-to-end flow', () => {
         await adminClient.asUserWithCredentials('disabled-mcp@test.com', 'test');
         const { access_token } = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         // Switching the shared client's user invalidated the session behind the suite-wide
