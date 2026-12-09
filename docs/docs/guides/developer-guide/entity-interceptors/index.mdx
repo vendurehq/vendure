@@ -155,6 +155,18 @@ A write which turns TypeORM's listeners off, with `save(entity, { listeners: fal
 
 Vendure core makes its own bulk updates and deletes of entity rows through these repositories, apart from the ones listed under [known gaps](#known-gaps). Its e2e tests fail when a test runs one which skips the interceptors, or a write outside the transaction of its request, and the write is not in that list. Writes of join tables are not entity rows, and interceptors do not see them, as [Changes which only touch a many-to-many or one-to-many relation](#changes-which-only-touch-a-many-to-many-or-one-to-many-relation) describes.
 
+## Performance
+
+Without an interceptor in `entityInterceptors`, Vendure runs none of the interceptor code, and writes cost what they cost without the feature.
+
+With interceptors, what a write costs depends on how it is made:
+
+- `save()`, `remove()` and `insert()` of an entity which an interceptor lists cost only the time of its hooks. TypeORM loads the row for `save()` anyway.
+- A bulk write of an entity which an interceptor lists, with `update()`, `delete()`, `increment()` and the other methods under [Bulk writes](#bulk-writes), costs one more SELECT, which loads every row the write matches.
+- A write of an entity which no interceptor lists costs nothing more.
+
+So list only the entities you need. Vendure core writes some of its own entities with bulk writes in every cart change, such as `StockReservation` and `StockLevel`, which hold the stock that orders reserve and allocate. An interceptor which lists `VendureEntity`, or another parent class of these entities, also runs for them, and adds SELECTs to every cart change and checkout. The larger the cart, the more rows these SELECTs load. List the entities your rule is about, such as `Customer` or `Product`, rather than a parent class.
+
 ## Which hook to use
 
 | To do this                                                                                       | Use                                                                              | Configured in                      |
