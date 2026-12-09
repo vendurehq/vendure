@@ -24,6 +24,7 @@ import { runMigrationDefinition } from '../commands/migrate/run-migration/run-mi
 import { seedDefinition } from '../commands/seed/seed.command.js';
 import { storeCheckDefinition } from '../commands/store/check/store-check.command.js';
 import { storeMergeDefinition } from '../commands/store/merge/store-merge.command.js';
+import { superadminRestoreDefinition } from '../commands/superadmin/restore/superadmin-restore.command.js';
 
 /**
  * The commands of `@vendure/cli` that are declared with `defineCommand`. The manifest build
@@ -54,4 +55,5 @@ export const coreCommandDefinitions: CommandDefinition[] = [
     seedDefinition,
     storeCheckDefinition,
     storeMergeDefinition,
+    superadminRestoreDefinition,
 ];
