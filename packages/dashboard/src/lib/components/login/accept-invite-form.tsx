@@ -145,11 +145,12 @@ export function AcceptInviteForm({ className, token, onSuccess, ...props }: Acce
             )}
             <Card className="w-full">
                 <CardContent>
-                    {isLoading ? (
+                    {isLoading && (
                         <div className="flex justify-center py-6">
                             <Loader2 className="animate-spin text-muted-foreground" />
                         </div>
-                    ) : showTokenError ? (
+                    )}
+                    {!isLoading && showTokenError && (
                         <div className="flex flex-col items-center text-center gap-6">
                             <div className="flex flex-col items-center text-center gap-1">
                                 <h1 className="text-2xl font-semibold tracking-tight">
@@ -166,7 +167,8 @@ export function AcceptInviteForm({ className, token, onSuccess, ...props }: Acce
                                 <Trans>Back to sign in</Trans>
                             </Button>
                         </div>
-                    ) : (
+                    )}
+                    {!isLoading && !showTokenError && (
                         <Form {...form}>
                             <form
                                 className="flex flex-col items-center gap-6"

@@ -42,7 +42,7 @@ class AdminInviteMailboxResolver {
     },
 })
 export class AdminInviteMailboxPlugin implements OnApplicationBootstrap {
-    constructor(private eventBus: EventBus) {}
+    constructor(private readonly eventBus: EventBus) {}
 
     onApplicationBootstrap() {
         this.eventBus.ofType(AdministratorInvitedEvent).subscribe(event => {

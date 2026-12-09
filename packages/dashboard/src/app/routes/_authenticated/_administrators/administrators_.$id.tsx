@@ -56,19 +56,44 @@ export const Route = createFileRoute('/_authenticated/_administrators/administra
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
+/**
+ * The sign-in method in effect: only the options the configured strategies support can be.
+ */
+function getEffectiveSignInMethod(
+    chosen: SignInMethod,
+    canInvite: boolean,
+    canSetPassword: boolean,
+): SignInMethod {
+    if (!canInvite) {
+        return 'password';
+    }
+    if (!canSetPassword) {
+        return 'invite';
+    }
+    return chosen;
+}
+
+function SubmitButtonLabel({
+    inviting,
+    creatingNewEntity,
+}: Readonly<{ inviting: boolean; creatingNewEntity: boolean }>) {
+    if (inviting) {
+        return <Trans>Send invite</Trans>;
+    }
+    if (creatingNewEntity) {
+        return <Trans>Create</Trans>;
+    }
+    return <Trans>Update</Trans>;
+}
+
 function AdministratorDetailPage() {
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
     const { canInvite, canSetPassword } = useAdministratorSignInOptions();
-    const [chosenSignInMethod, setSignInMethod] = useState<SignInMethod>('invite');
-    // Only the options the configured strategies support can be in effect.
-    const signInMethod: SignInMethod = !canInvite
-        ? 'password'
-        : !canSetPassword
-          ? 'invite'
-          : chosenSignInMethod;
+    const [chosenSignInMethod, setChosenSignInMethod] = useState<SignInMethod>('invite');
+    const signInMethod = getEffectiveSignInMethod(chosenSignInMethod, canInvite, canSetPassword);
     const [confirmPassword, setConfirmPassword] = useState('');
     const inviting = creatingNewEntity && signInMethod === 'invite';
     // Read at submit time, so that the input reflects the option selected then.
@@ -161,13 +186,7 @@ function AdministratorDetailPage() {
                         }
                     >
                         {inviting && <MailIcon />}
-                        {inviting ? (
-                            <Trans>Send invite</Trans>
-                        ) : creatingNewEntity ? (
-                            <Trans>Create</Trans>
-                        ) : (
-                            <Trans>Update</Trans>
-                        )}
+                        <SubmitButtonLabel inviting={inviting} creatingNewEntity={creatingNewEntity} />
                     </Button>
                 </ActionBarItem>
             </PageActionBar>
@@ -206,7 +225,7 @@ function AdministratorDetailPage() {
                             <Separator className="my-6" />
                             <SignInMethodChoice
                                 value={signInMethod}
-                                onChange={setSignInMethod}
+                                onChange={setChosenSignInMethod}
                                 canInvite={canInvite}
                                 canSetPassword={canSetPassword}
                             />

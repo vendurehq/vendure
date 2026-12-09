@@ -1,3 +1,4 @@
+import { DataTableCellComponent } from '@/vdb/components/data-table/types.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { RoleCodeLabel } from '@/vdb/components/shared/role-code-label.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
@@ -13,6 +14,7 @@ import { administratorListDocument } from './administrators.graphql.js';
 import { DeleteAdministratorsBulkAction } from './components/administrator-bulk-actions.js';
 import {
     AdministratorInviteActions,
+    AdministratorInviteValue,
     AdministratorStatusBadge,
     useAdministratorSignInOptions,
 } from './components/administrator-invite.js';
@@ -22,16 +24,33 @@ export const Route = createFileRoute('/_authenticated/_administrators/administra
     loader: () => ({ breadcrumb: () => <Trans>Administrators</Trans> }),
 });
 
-function InviteActionsCell({ administratorId }: Readonly<{ administratorId: string }>) {
+type AdministratorInviteRow = { id: string; invite?: AdministratorInviteValue | null };
+
+function StatusHeader() {
+    return <Trans>Status</Trans>;
+}
+
+function EmptyHeader() {
+    return null;
+}
+
+const StatusCell: DataTableCellComponent<AdministratorInviteRow> = ({ row }) => (
+    <AdministratorStatusBadge invite={row.original.invite} />
+);
+
+const InviteActionsCell: DataTableCellComponent<AdministratorInviteRow> = ({ row }) => {
     const { refetchPaginatedList } = usePaginatedList();
+    if (!row.original.invite) {
+        return null;
+    }
     return (
         <AdministratorInviteActions
-            administratorId={administratorId}
+            administratorId={row.original.id}
             onResent={refetchPaginatedList}
             onRevoked={refetchPaginatedList}
         />
     );
-}
+};
 
 function AdministratorListPage() {
     const { t } = useLingui();
@@ -85,14 +104,13 @@ function AdministratorListPage() {
                 },
                 status: {
                     meta: { dependencies: ['invite'] },
-                    header: () => <Trans>Status</Trans>,
-                    cell: ({ row }) => <AdministratorStatusBadge invite={row.original.invite} />,
+                    header: StatusHeader,
+                    cell: StatusCell,
                 },
                 inviteActions: {
                     meta: { dependencies: ['id', 'invite'] },
-                    header: () => null,
-                    cell: ({ row }) =>
-                        row.original.invite ? <InviteActionsCell administratorId={row.original.id} /> : null,
+                    header: EmptyHeader,
+                    cell: InviteActionsCell,
                 },
             }}
             customizeColumns={{
