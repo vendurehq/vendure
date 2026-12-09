@@ -8955,6 +8955,10 @@ msgstr "Очистити"
 msgid "Orders Summary"
 msgstr "Підсумок замовлень"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in. API keys they created keep working."
+msgstr "Вимкнений адміністратор не може увійти. Створені ним API Keys продовжують працювати."
+
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Search stock locations..."
@@ -9613,10 +9617,6 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Phone number"
 msgstr "Номер телефону"
-
-#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr "Вимкнений адміністратор не може увійти. Створені ним API Keys продовжують працювати."
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

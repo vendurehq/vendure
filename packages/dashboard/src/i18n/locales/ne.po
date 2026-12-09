@@ -8955,6 +8955,10 @@ msgstr "खाली गर्नुहोस्"
 msgid "Orders Summary"
 msgstr "अर्डर सारांश"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in. API keys they created keep working."
+msgstr "असक्षम गरिएको प्रशासकले लग इन गर्न सक्दैन। उनले सिर्जना गरेका API Keys ले काम गरिरहन्छन्।"
+
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Search stock locations..."
@@ -9613,10 +9617,6 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Phone number"
 msgstr "फोन नम्बर"
-
-#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr "असक्षम गरिएको प्रशासकले लग इन गर्न सक्दैन। उनले सिर्जना गरेका API Keys ले काम गरिरहन्छन्।"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

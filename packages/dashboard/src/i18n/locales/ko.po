@@ -8879,6 +8879,10 @@ msgstr "지우기"
 msgid "Orders Summary"
 msgstr "주문 요약"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in. API keys they created keep working."
+msgstr "비활성화된 관리자는 로그인할 수 없습니다. 해당 관리자가 만든 API 키는 계속 작동합니다."
+
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Search stock locations..."
@@ -9533,10 +9537,6 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Phone number"
 msgstr "전화번호"
-
-#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr "비활성화된 관리자는 로그인할 수 없습니다. 해당 관리자가 만든 API 키는 계속 작동합니다."
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

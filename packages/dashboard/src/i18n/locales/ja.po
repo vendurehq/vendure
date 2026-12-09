@@ -8955,6 +8955,10 @@ msgstr "クリア"
 msgid "Orders Summary"
 msgstr "注文サマリー"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in. API keys they created keep working."
+msgstr "無効な管理者はログインできません。その管理者が作成した API Key は引き続き機能します。"
+
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Search stock locations..."
@@ -9613,10 +9617,6 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Phone number"
 msgstr "電話番号"
-
-#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr "無効な管理者はログインできません。その管理者が作成した API Key は引き続き機能します。"
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"

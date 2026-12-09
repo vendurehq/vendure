@@ -8955,6 +8955,10 @@ msgstr "Tøm"
 msgid "Orders Summary"
 msgstr "Bestillingsoversikt"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in. API keys they created keep working."
+msgstr "En deaktivert administrator kan ikke logge inn. API-nøkler de har opprettet, fortsetter å fungere."
+
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Search stock locations..."
@@ -9613,10 +9617,6 @@ msgstr ""
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Phone number"
 msgstr "Telefonnummer"
-
-#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-msgid "A disabled administrator cannot log in. API keys they created keep working."
-msgstr "En deaktivert administrator kan ikke logge inn. API-nøkler de har opprettet, fortsetter å fungere."
 
 #: src/app/routes/_authenticated/_orders/components/cancel-order-dialog.tsx
 msgid "Keep order"
