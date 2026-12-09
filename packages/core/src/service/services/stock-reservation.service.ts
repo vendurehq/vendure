@@ -117,7 +117,6 @@ export interface StockToReserve {
  */
 interface WantedReservation extends StockToReserve {
     orderLineId: ID;
-    expiresAt: Date;
     existing?: StockReservation;
 }
 
@@ -249,7 +248,11 @@ export class StockReservationService {
         productVariantId: ID,
     ): Promise<StockReservation[]> {
         return this.connection.getRepository(ctx, StockReservation).find({
-            where: { productVariantId, expiresAt: MoreThan(new Date()), ...this.sellerRowsWhere(ctx) },
+            where: {
+                productVariantId,
+                expiresAt: MoreThan(new Date()),
+                ...this.sellerRowsWhere(ctx),
+            },
             order: { expiresAt: 'ASC', id: 'ASC' },
         });
     }
@@ -326,10 +329,14 @@ export class StockReservationService {
             return;
         }
         const stockCtx = ctx.isGlobal ? await this.requestContextService.forOrder(ctx, order.id) : ctx;
+        const expiresAt = await this.getReservationExpiry(stockCtx, order);
+        if (!expiresAt) {
+            await this.releaseOrderReservations(ctx, order.id);
+            return;
+        }
         const wanted = await this.getWantedReservations(stockCtx, order);
-        const existing = await this.connection
-            .getRepository(ctx, StockReservation)
-            .find({ where: { orderId: order.id } });
+        const repository = this.connection.getRepository(ctx, StockReservation);
+        const existing = await repository.find({ where: { orderId: order.id } });
         const key = (orderLineId: ID | null | undefined, productVariantId: ID) =>
             `${orderLineId}:${productVariantId}`;
         const existingByKey = new Map(existing.map(row => [key(row.orderLineId, row.productVariantId), row]));
@@ -337,12 +344,7 @@ export class StockReservationService {
             want.existing = existingByKey.get(key(want.orderLineId, want.productVariantId));
             existingByKey.delete(key(want.orderLineId, want.productVariantId));
         }
-        const unwanted = [...existingByKey.values()];
-        if (unwanted.length) {
-            await this.connection
-                .getRepository(ctx, StockReservation)
-                .delete({ id: In(unwanted.map(row => row.id)) });
-        }
+        const released = [...existingByKey.values()].map(row => row.id);
         const now = new Date();
         const needsCheck = (want: WantedReservation) =>
             !want.existing || want.existing.expiresAt <= now || want.quantity > want.existing.quantity;
@@ -353,6 +355,9 @@ export class StockReservationService {
             order.id,
             wanted.filter(want => checkedVariantIds.some(id => idsAreEqual(id, want.productVariantId))),
         );
+        const refreshed: ID[] = [];
+        const resized: Array<{ id: ID; quantity: number }> = [];
+        const created: StockReservation[] = [];
         for (const want of [...wanted].sort((a, b) => Number(needsCheck(a)) - Number(needsCheck(b)))) {
             const offerKey = this.offerKey(want.productVariantId, want.sellerId);
             const remaining = remainingByOffer.get(offerKey);
@@ -361,7 +366,38 @@ export class StockReservationService {
                 quantity = Math.max(0, Math.min(quantity, remaining));
                 remainingByOffer.set(offerKey, remaining - quantity);
             }
-            await this.saveReservation(ctx, order.id, want, quantity);
+            if (!want.existing) {
+                if (quantity > 0) {
+                    created.push(
+                        new StockReservation({
+                            productVariantId: want.productVariantId,
+                            sellerId: want.sellerId,
+                            orderId: order.id,
+                            orderLineId: want.orderLineId,
+                            quantity,
+                            expiresAt,
+                        }),
+                    );
+                }
+            } else if (quantity <= 0) {
+                released.push(want.existing.id);
+            } else if (quantity === want.existing.quantity) {
+                refreshed.push(want.existing.id);
+            } else {
+                resized.push({ id: want.existing.id, quantity });
+            }
+        }
+        if (released.length) {
+            await repository.delete({ id: In(released) });
+        }
+        if (refreshed.length) {
+            await repository.update({ id: In(refreshed) }, { expiresAt });
+        }
+        for (const { id, quantity } of resized) {
+            await repository.update(id, { quantity, expiresAt });
+        }
+        if (created.length) {
+            await repository.save(created);
         }
     }
 
@@ -499,7 +535,10 @@ export class StockReservationService {
     async release(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const reservation = await this.findOne(ctx, id);
         if (!reservation) {
-            return { result: DeletionResult.NOT_DELETED, message: `No StockReservation with the id ${id}` };
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: `No StockReservation with the id ${id}`,
+            };
         }
         await this.connection.getRepository(ctx, StockReservation).delete({ id: reservation.id });
         return { result: DeletionResult.DELETED };
@@ -556,26 +595,32 @@ export class StockReservationService {
         );
     }
 
-    private async getWantedReservations(ctx: RequestContext, order: Order): Promise<WantedReservation[]> {
-        const { stockReservationStrategy } = this.configService.orderOptions;
+    private async getReservationExpiry(ctx: RequestContext, order: Order): Promise<Date | undefined> {
         if (order.customerId && order.customer === undefined) {
             order.customer =
                 (await this.connection.getRepository(ctx, Customer).findOne({
                     where: { id: order.customerId },
                 })) ?? undefined;
         }
+        return this.configService.orderOptions.stockReservationStrategy.getReservationExpiry(ctx, order);
+    }
+
+    private async getWantedReservations(ctx: RequestContext, order: Order): Promise<WantedReservation[]> {
+        const { stockReservationStrategy } = this.configService.orderOptions;
         const wanted: WantedReservation[] = [];
         for (const line of order.lines) {
             if (line.quantity <= 0) {
                 continue;
             }
-            const reservation = await stockReservationStrategy.getReservation(ctx, order, line);
-            const quantity = Math.min(reservation?.quantity ?? 0, line.quantity);
-            if (!reservation || quantity <= 0) {
+            const quantity = Math.min(
+                await stockReservationStrategy.getReservedQuantity(ctx, order, line),
+                line.quantity,
+            );
+            if (quantity <= 0) {
                 continue;
             }
             for (const stock of this.getStockToReserve(line, quantity)) {
-                wanted.push({ ...stock, orderLineId: line.id, expiresAt: reservation.expiresAt });
+                wanted.push({ ...stock, orderLineId: line.id });
             }
         }
         if (!wanted.length) {
@@ -621,35 +666,6 @@ export class StockReservationService {
             }
         }
         return remaining;
-    }
-
-    private async saveReservation(
-        ctx: RequestContext,
-        orderId: ID,
-        want: WantedReservation,
-        quantity: number,
-    ): Promise<void> {
-        const repository = this.connection.getRepository(ctx, StockReservation);
-        if (quantity <= 0) {
-            if (want.existing) {
-                await repository.delete({ id: want.existing.id });
-            }
-            return;
-        }
-        if (want.existing) {
-            await repository.update(want.existing.id, { quantity, expiresAt: want.expiresAt });
-            return;
-        }
-        await repository.save(
-            new StockReservation({
-                productVariantId: want.productVariantId,
-                sellerId: want.sellerId,
-                orderId,
-                orderLineId: want.orderLineId,
-                quantity,
-                expiresAt: want.expiresAt,
-            }),
-        );
     }
 
     private getReservedQuantityLoader(

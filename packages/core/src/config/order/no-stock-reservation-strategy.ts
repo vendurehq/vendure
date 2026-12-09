@@ -22,7 +22,11 @@ import { StockReservationStrategy } from './stock-reservation-strategy';
  * @since 4.0.0
  */
 export class NoStockReservationStrategy implements StockReservationStrategy {
-    getReservation(): undefined {
+    getReservationExpiry(): undefined {
         return undefined;
+    }
+
+    getReservedQuantity(): number {
+        return 0;
     }
 }

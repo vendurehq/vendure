@@ -3697,12 +3697,6 @@
                   "lastModified": "2026-12-02T16:19:34Z"
                 },
                 {
-                  "title": "OrderLineStockReservation",
-                  "slug": "order-line-stock-reservation",
-                  "file": "docs/reference/typescript-api/orders/order-line-stock-reservation.mdx",
-                  "lastModified": "2026-12-07T08:14:29Z"
-                },
-                {
                   "title": "OrderMergeStrategy",
                   "slug": "order-merge-strategy",
                   "file": "docs/reference/typescript-api/orders/order-merge-strategy.mdx",

@@ -4,7 +4,7 @@ import { RequestContext } from '../../api/common/request-context';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 
-import { OrderLineStockReservation, StockReservationStrategy } from './stock-reservation-strategy';
+import { StockReservationStrategy } from './stock-reservation-strategy';
 
 /**
  * @description
@@ -82,12 +82,13 @@ export class CartHoldStockReservationStrategy implements StockReservationStrateg
         this.maxReservedQuantityPerOrderLine = options.maxReservedQuantityPerOrderLine ?? Infinity;
     }
 
-    getReservation(ctx: RequestContext, order: Order, orderLine: OrderLine): OrderLineStockReservation {
+    getReservationExpiry(ctx: RequestContext, order: Order): Date {
         const holdTimeMs = order.customer?.user ? this.customerHoldTimeMs : this.guestHoldTimeMs;
-        return {
-            quantity: Math.min(orderLine.quantity, this.maxReservedQuantityPerOrderLine),
-            expiresAt: new Date(Date.now() + holdTimeMs),
-        };
+        return new Date(Date.now() + holdTimeMs);
+    }
+
+    getReservedQuantity(ctx: RequestContext, order: Order, orderLine: OrderLine): number {
+        return Math.min(orderLine.quantity, this.maxReservedQuantityPerOrderLine);
     }
 }
 
