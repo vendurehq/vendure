@@ -24,6 +24,27 @@ export type MemoryBucket = '<256MB' | '256-512MB' | '512MB-1GB' | '1-2GB' | '2-4
 export type MacroRegion = 'eu' | 'na' | 'apac' | 'latam' | 'mea';
 
 /**
+ * Vendor of the machine that runs Vendure, read from local DMI data.
+ * `other` covers bare metal, on-premises hypervisors and vendors not on the list.
+ */
+export type HostingVendor =
+    | 'aws'
+    | 'gcp'
+    | 'azure'
+    | 'hetzner'
+    | 'digitalocean'
+    | 'ovh'
+    | 'scaleway'
+    | 'linode'
+    | 'vultr'
+    | 'upcloud'
+    | 'exoscale'
+    | 'oracle'
+    | 'alibaba'
+    | 'tencent'
+    | 'other';
+
+/**
  * Shortest cadence across custom scheduled tasks, used to evaluate worker
  * scale-to-zero eligibility.
  */
@@ -235,7 +256,17 @@ export interface TelemetryCloudReadiness {
     /** Detected search engine architecture */
     searchEngine?: 'database' | 'elasticsearch' | 'typesense' | 'meilisearch' | 'custom' | 'none';
     /** Detected email transport category */
-    emailTransport?: 'managed' | 'smtp' | 'ses' | 'sendmail' | 'file' | 'custom-sender' | 'dev-mode' | 'testing' | 'custom' | 'none';
+    emailTransport?:
+        | 'managed'
+        | 'smtp'
+        | 'ses'
+        | 'sendmail'
+        | 'file'
+        | 'custom-sender'
+        | 'dev-mode'
+        | 'testing'
+        | 'custom'
+        | 'none';
     /** Active admin UI / dashboard stack */
     dashboardStack?: 'v4-dashboard' | 'legacy-admin-ui' | 'none';
     /** Count of customer-defined scheduled tasks (excluding Vendure's built-in defaults) */
@@ -274,6 +305,14 @@ export interface TelemetryDeployment {
     cloudProvider?: string;
     /** Coarse macro-region (`eu`, `na`, `apac`, `latam`, `mea`) */
     macroRegion?: MacroRegion;
+    /**
+     * Vendor of the machine, from local DMI data (Linux only). Catches plain VMs
+     * and Kubernetes nodes that set none of the platform environment variables
+     * `cloudProvider` relies on.
+     */
+    hostingVendor?: HostingVendor;
+    /** Whether the process runs in a Kubernetes pod */
+    kubernetes?: boolean;
     workerMode?: 'integrated' | 'separate';
     serverless?: boolean;
     /** Present only when running on Vendure Cloud */

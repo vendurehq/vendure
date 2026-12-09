@@ -7,10 +7,12 @@ import { StrategyLayer } from '../../config/strategy-layer/strategy-layer';
 import { InMemoryJobQueueStrategy } from '../../job-queue/in-memory-job-queue-strategy';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ProcessContext } from '../../process-context/process-context';
+import { detectHostingVendor } from '../helpers/hosting-vendor.helper';
 
 import { CLOUD_PROVIDERS, DeploymentCollector, SERVERLESS_ENV_VARS } from './deployment.collector';
 
 vi.mock('fs');
+vi.mock('../helpers/hosting-vendor.helper', () => ({ detectHostingVendor: vi.fn() }));
 describe('DeploymentCollector', () => {
     let collector: DeploymentCollector;
     let mockProcessContext: Record<string, any>;
@@ -234,6 +236,26 @@ describe('DeploymentCollector', () => {
             expect(result.cloudProvider).toBe('aws');
             expect(result.macroRegion).toBe('apac');
             expect(result.vendureCloudDurableExecution).toBeUndefined();
+        });
+    });
+
+    describe('hosting vendor and kubernetes', () => {
+        it('adds the hosting vendor from DMI data', () => {
+            vi.mocked(detectHostingVendor).mockReturnValue('hetzner');
+
+            expect(collector.collect().hostingVendor).toBe('hetzner');
+        });
+
+        it('leaves the hosting vendor out when DMI data is unavailable', () => {
+            vi.mocked(detectHostingVendor).mockReturnValue(undefined);
+
+            expect(collector.collect()).not.toHaveProperty('hostingVendor');
+        });
+
+        it('reports kubernetes from KUBERNETES_SERVICE_HOST', () => {
+            expect(collector.collect().kubernetes).toBe(false);
+            process.env.KUBERNETES_SERVICE_HOST = '10.0.0.1';
+            expect(collector.collect().kubernetes).toBe(true);
         });
     });
 

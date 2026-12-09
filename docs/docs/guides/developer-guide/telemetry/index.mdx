@@ -119,11 +119,16 @@ Heartbeat events include the number of Shop API requests, Admin API requests and
 
 ### Deployment Information
 
-- Whether the server is running in a container (Docker, Kubernetes)
+- Whether the server is running in a container (Docker, Kubernetes), and whether it runs in a Kubernetes pod
 - Cloud provider detection (Vendure Cloud, AWS, GCP, Azure, Vercel, Railway, Render, Fly, Heroku, DigitalOcean, Northflank)
+- Hosting vendor of the machine, on Linux only. It is read from the local DMI files in `/sys/class/dmi/id` and matched against a fixed list (AWS, GCP, Azure, Hetzner, DigitalOcean, OVH, Scaleway, Linode, Vultr, UpCloud, Exoscale, Oracle, Alibaba, Tencent). Any other machine is reported as `other`. The raw DMI values are never sent, and no network request is made
 - Macro-region (`eu`, `na`, `apac`, `latam` or `mea`), derived from the cloud region environment variable or, if none is set, from the continent of the time zone. The exact region, country and city are never sent
 - Whether running in a serverless environment
 - Worker mode (integrated or separate)
+
+#### Hosting Network
+
+The telemetry endpoint looks up which network the IP address of each request belongs to (for example Hetzner, OVH or AWS) and stores only that network name. The IP address itself is not stored. This identifies the hosting provider for servers that the local checks above cannot recognise, such as bare metal or colocation.
 
 ### Configuration
 
@@ -148,7 +153,7 @@ For single-strategy configuration fields, telemetry records the **config path** 
 
 The following data is explicitly **not** collected:
 
-- Hostnames, IP addresses, or domain names
+- Hostnames, IP addresses, or domain names (the endpoint uses the IP address of a request only to look up its [hosting network](#hosting-network), and does not store it)
 - Customer data, or the contents of any order
 - Revenue, GMV, order values, transaction amounts, decline rates or refund rates
 - Custom plugin names or custom payment handler codes (only counts)

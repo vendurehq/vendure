@@ -6,6 +6,7 @@ import { getBaseStrategy } from '../../config/strategy-layer/compose-strategy';
 import { InMemoryJobQueueStrategy } from '../../job-queue/in-memory-job-queue-strategy';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ProcessContext } from '../../process-context/process-context';
+import { detectHostingVendor } from '../helpers/hosting-vendor.helper';
 import { detectMacroRegion } from '../helpers/region.helper';
 import { TelemetryDeployment } from '../telemetry.types';
 
@@ -60,9 +61,14 @@ export class DeploymentCollector {
             cloudProvider,
             workerMode: this.getWorkerMode(),
             serverless: this.isServerless(),
+            kubernetes: Boolean(process.env.KUBERNETES_SERVICE_HOST),
         };
         if (macroRegion) {
             deployment.macroRegion = macroRegion;
+        }
+        const hostingVendor = detectHostingVendor();
+        if (hostingVendor) {
+            deployment.hostingVendor = hostingVendor;
         }
         if (cloudProvider === 'vendure-cloud') {
             deployment.vendureCloudDurableExecution = process.env.VC_DURABLE_EXECUTION_ADMITTED === 'true';
