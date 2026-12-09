@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import {
     CreateAdministratorInput,
     DeletionResult,
@@ -32,6 +33,7 @@ import { EventBus } from '../../event-bus';
 import { AdministratorEvent } from '../../event-bus/events/administrator-event';
 import { AdministratorPasswordResetEvent } from '../../event-bus/events/administrator-password-reset-event';
 import { PasswordResetVerifiedEvent } from '../../event-bus/events/password-reset-verified-event';
+import { SuperAdminAccessRestoredEvent } from '../../event-bus/events/superadmin-access-restored-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { PasswordCipher } from '../helpers/password-cipher/password-cipher';
@@ -46,6 +48,48 @@ import { ChannelService } from './channel.service';
 import { RoleAssignmentService } from './role-assignment.service';
 import { RoleService } from './role.service';
 import { UserService } from './user.service';
+
+/**
+ * @description
+ * The input of {@link AdministratorService.restoreSuperAdminAccess}.
+ *
+ * @docsCategory services
+ * @docsPage AdministratorService
+ * @since 4.0.0
+ */
+export interface RestoreSuperAdminAccessInput {
+    /** The identifier the Administrator logs in with, usually an email address. */
+    identifier: string;
+    /** The new password. It must pass the configured `passwordValidationStrategy`. */
+    password: string;
+}
+
+/**
+ * @description
+ * What {@link AdministratorService.restoreSuperAdminAccess} returns.
+ *
+ * - `restored`: the Administrator can log in with the new password and holds the SuperAdmin Role.
+ * - `invalid-password`: the `passwordValidationStrategy` rejected the password. Nothing was written.
+ * - `not-an-administrator`: a User has the identifier, but it belongs to a Customer or an API key,
+ *   not to an Administrator. Nothing was written.
+ *
+ * @docsCategory services
+ * @docsPage AdministratorService
+ * @since 4.0.0
+ */
+export type RestoreSuperAdminAccessResult =
+    | {
+          result: 'restored';
+          administrator: Administrator;
+          /** True when no User had the identifier, so a new Administrator was created. */
+          created: boolean;
+          /** True when the Administrator had been deleted, and was restored. */
+          undeleted: boolean;
+          /** True when the User did not hold the SuperAdmin Role globally, and was given it. */
+          roleAssigned: boolean;
+      }
+    | { result: 'invalid-password'; message: string }
+    | { result: 'not-an-administrator' };
 
 /**
  * @description
@@ -69,6 +113,7 @@ export class AdministratorService {
         private assetService: AssetService,
         private eventBus: EventBus,
         private requestContextService: RequestContextService,
+        private moduleRef: ModuleRef,
     ) {}
 
     /**
@@ -462,6 +507,129 @@ export class AdministratorService {
         }
         await this.eventBus.publish(new PasswordResetVerifiedEvent(ctx, result));
         return result;
+    }
+
+    /**
+     * @description
+     * Gives back SuperAdmin access when no Administrator who could grant it can log in. It finds
+     * the Administrator whose User has the given identifier, or creates one when no User has it.
+     * Then it:
+     *
+     * - restores the Administrator and its User if they were deleted,
+     * - sets the password of the User's native login, adding a native login if the User has none,
+     *   and invalidates any pending password reset,
+     * - ends every session of the User, and
+     * - assigns the User the SuperAdmin Role, unless it already holds it.
+     *
+     * Everything is written in one transaction. Afterwards it publishes a
+     * {@link SuperAdminAccessRestoredEvent}, so that a recovery can be recorded.
+     *
+     * It performs no authorization. It is for the `vendure superadmin restore` command,
+     * whose caller already has the server and its database. Never call it to serve an API request.
+     *
+     * @since 4.0.0
+     */
+    async restoreSuperAdminAccess(
+        ctx: RequestContext,
+        input: RestoreSuperAdminAccessInput,
+    ): Promise<RestoreSuperAdminAccessResult> {
+        const validation = await this.configService.authOptions.passwordValidationStrategy.validate(
+            ctx,
+            input.password,
+        );
+        if (validation !== true) {
+            return {
+                result: 'invalid-password',
+                message: typeof validation === 'string' ? validation : 'Password is invalid',
+            };
+        }
+        const identifier = normalizeEmailAddress(input.identifier);
+        const outcome = await this.connection.withTransaction(ctx, async txCtx => {
+            const superAdminRole = await this.roleService.getSuperAdminRole(txCtx);
+            const superAdminPair = { roleId: superAdminRole.id, scope: GLOBAL_SCOPE };
+            const user = await this.connection.getRepository(txCtx, User).findOne({
+                where: { identifier },
+                relations: { authenticationMethods: true },
+            });
+            if (!user) {
+                const newAdministrator = new Administrator({
+                    emailAddress: identifier,
+                    firstName: 'Super',
+                    lastName: 'Admin',
+                });
+                newAdministrator.user = await this.userService.createAdminUser(
+                    txCtx,
+                    identifier,
+                    input.password,
+                );
+                const createdAdministrator = await this.connection
+                    .getRepository(txCtx, Administrator)
+                    .save(newAdministrator);
+                await this.roleAssignmentService.createAssignments(txCtx, createdAdministrator.user.id, [
+                    superAdminPair,
+                ]);
+                return {
+                    result: 'restored',
+                    administrator: createdAdministrator,
+                    created: true,
+                    undeleted: false,
+                    roleAssigned: true,
+                } as const;
+            }
+            // Deleted Administrators are included: restoring one is part of the recovery.
+            const administrator = await this.connection.getRepository(txCtx, Administrator).findOne({
+                where: { user: { id: user.id } },
+                relations: { user: true },
+            });
+            if (!administrator) {
+                return { result: 'not-an-administrator' } as const;
+            }
+            const undeleted = administrator.deletedAt != null || user.deletedAt != null;
+            if (administrator.deletedAt != null) {
+                await this.connection
+                    .getRepository(txCtx, Administrator)
+                    .update({ id: administrator.id }, { deletedAt: null });
+                administrator.deletedAt = null;
+            }
+            await this.connection
+                .getRepository(txCtx, User)
+                .update({ id: user.id }, { deletedAt: null, verified: true });
+
+            const passwordHash = await this.passwordCipher.hash(input.password);
+            const nativeAuthMethod = user.getNativeAuthenticationMethod(false);
+            if (nativeAuthMethod) {
+                await this.connection
+                    .getRepository(txCtx, NativeAuthenticationMethod)
+                    .update(
+                        { id: nativeAuthMethod.id },
+                        { passwordHash, passwordResetToken: null, verificationToken: null },
+                    );
+            } else {
+                await this.connection
+                    .getRepository(txCtx, NativeAuthenticationMethod)
+                    .save(new NativeAuthenticationMethod({ identifier, passwordHash, user }));
+            }
+            // Dynamic import to avoid the circular dependency of SessionService
+            await this.moduleRef
+                .get((await import('./session.service.js')).SessionService)
+                .deleteSessionsByUser(txCtx, user);
+
+            const assignments = await this.roleAssignmentService.getAssignmentsForUser(txCtx, user.id);
+            // The SuperAdmin Role can only be assigned globally, so any row of it is the global one.
+            const roleAssigned = !assignments.some(assignment =>
+                idsAreEqual(assignment.roleId, superAdminRole.id),
+            );
+            if (roleAssigned) {
+                await this.roleAssignmentService.createAssignments(txCtx, user.id, [superAdminPair]);
+            }
+            return { result: 'restored', administrator, created: false, undeleted, roleAssigned } as const;
+        });
+        if (outcome.result === 'restored') {
+            await this.eventBus.publish(
+                new SuperAdminAccessRestoredEvent(ctx, outcome.administrator, outcome.created),
+            );
+        }
+        return outcome;
     }
 
     /**
