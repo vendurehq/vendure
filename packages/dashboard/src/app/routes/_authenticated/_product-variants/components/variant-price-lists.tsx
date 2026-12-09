@@ -87,7 +87,6 @@ export function VariantPriceLists({ productVariantId }: Readonly<VariantPriceLis
                                         <Button
                                             variant="ghost"
                                             className="min-w-0 shrink"
-                                            title={entry.priceList.name}
                                             render={
                                                 <Link
                                                     to="/price-lists/$id"
