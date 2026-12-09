@@ -113,6 +113,30 @@ describe('Dashboard order metrics', () => {
         ]);
     });
 
+    // #6215 - midnight DST gaps must not move later days to 01:00.
+    it.each(['05', '06', '07'])(
+        'counts Santiago early orders for ranges starting September %s',
+        async day => {
+            const repo = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
+            const channel = await server.app.get(ChannelService).getDefaultChannel();
+            const orders = await repo.save([
+                createOrder('santiago-early-' + day, channel, new Date('2026-09-07T03:30:00Z'), 1200, 0),
+            ]);
+            try {
+                const result = await metricsService.getMetrics(ctx, {
+                    startDate: `2026-09-${day}T12:00:00Z`,
+                    endDate: '2026-09-08T02:59:59Z',
+                    timeZone: 'America/Santiago',
+                    types: [DashboardMetricType.OrderCount, DashboardMetricType.OrderTotal],
+                });
+                expect(result[0].entries.at(-1)).toEqual({ label: '2026-09-07T03:00:00.000Z', value: 1 });
+                expect(result[1].entries.at(-1)).toEqual({ label: '2026-09-07T03:00:00.000Z', value: 1200 });
+            } finally {
+                await repo.delete(orders.map(order => ({ id: order.id })));
+            }
+        },
+    );
+
     // #6215 - aggregate real orders on both sides of DST and local midnight.
     it.each([
         ['America/New_York', '2030-03-10T05:00:00Z', '2030-03-11T04:00:00Z'],

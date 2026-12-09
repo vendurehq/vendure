@@ -52,6 +52,26 @@ describe('Dashboard MetricsService', () => {
         }
     });
 
+    it.each(['2026-09-05', '2026-09-06', '2026-09-07'])(
+        'uses calendar midnights after Santiago DST starting %s',
+        async start => {
+            queryBuilder.getRawMany.mockResolvedValue([]);
+            const service = new MetricsService(connection as unknown as TransactionalConnection);
+            await service.getMetrics(ctx, {
+                startDate: `${start}T12:00:00-03:00`,
+                endDate: '2026-09-08T12:00:00-03:00',
+                timeZone: 'America/Santiago',
+                types: [DashboardMetricType.OrderCount],
+            });
+            const parameters = queryBuilder.setParameters.mock.calls[0][0];
+            const index = Object.keys(parameters)
+                .find(key => parameters[key] === '2026-09-07')!
+                .replace('dayKey', '');
+            expect(parameters[`dayStart${index}`].toISOString()).toBe('2026-09-07T03:00:00.000Z');
+            expect(parameters[`dayEnd${index}`].toISOString()).toBe('2026-09-08T03:00:00.000Z');
+        },
+    );
+
     it('calculates all metrics from database aggregates containing more than 1000 orders', async () => {
         const date = new Date('2026-07-15T12:00:00.000Z');
         const dateKey = format(startOfDay(date), 'yyyy-MM-dd');
@@ -92,9 +112,7 @@ describe('Dashboard MetricsService', () => {
             'COALESCE(ROUND(AVG(order.subTotalWithTax + order.shippingWithTax)), 0)',
             'averageOrderValue',
         );
-        expect(queryBuilder.groupBy).toHaveBeenCalledWith(
-            `TO_CHAR(order.orderPlacedAt, 'YYYY-MM-DD')`,
-        );
+        expect(queryBuilder.groupBy).toHaveBeenCalledWith(`TO_CHAR(order.orderPlacedAt, 'YYYY-MM-DD')`);
         expect(queryBuilder.getRawMany).toHaveBeenCalledOnce();
     });
 

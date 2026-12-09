@@ -104,7 +104,7 @@ export class MetricsService {
         if (startDate instanceof TZDate && nrOfDays > 90) {
             const result = new Map<string, MetricData>();
             for (let offset = 0; offset < nrOfDays; offset += 90) {
-                const chunkStart = addDays(startDate, offset);
+                const chunkStart = startOfDay(addDays(startDate, offset));
                 const chunkEnd = offset + 90 < nrOfDays ? endOfDay(addDays(startDate, offset + 89)) : endDate;
                 const chunk = await this.loadData(ctx, chunkStart, chunkEnd);
                 chunk.forEach((value, key) => result.set(key, value));
@@ -114,7 +114,9 @@ export class MetricsService {
 
         // Use explicit UTC boundaries for each local day, including DST transitions.
         // CASE keeps the aggregation portable across all supported databases.
-        const boundaries = Array.from({ length: nrOfDays }, (_, i) => addDays(startDate, i));
+        const boundaries = Array.from({ length: nrOfDays }, (_, i) =>
+            startDate instanceof TZDate ? startOfDay(addDays(startDate, i)) : addDays(startDate, i),
+        );
         const parameters: Record<string, any> = {};
         const dateColumn = orderRepo.metadata.findColumnWithPropertyName('orderPlacedAt')!;
         const databaseDate = (date: Date) =>
@@ -124,7 +126,7 @@ export class MetricsService {
                 ? `CASE ${boundaries
                       .map((date, i) => {
                           parameters[`dayStart${i}`] = databaseDate(date);
-                          parameters[`dayEnd${i}`] = databaseDate(addDays(date, 1));
+                          parameters[`dayEnd${i}`] = databaseDate(startOfDay(addDays(date, 1)));
                           parameters[`dayKey${i}`] = format(date, 'yyyy-MM-dd');
                           return `WHEN order.orderPlacedAt >= :dayStart${i} AND order.orderPlacedAt < :dayEnd${i} THEN :dayKey${i}`;
                       })
@@ -167,7 +169,8 @@ export class MetricsService {
 
         // Create a map entry for each day in the range
         for (let i = 0; i < nrOfDays; i++) {
-            const currentDate = addDays(startDate, i);
+            const currentDate =
+                startDate instanceof TZDate ? startOfDay(addDays(startDate, i)) : addDays(startDate, i);
             const dateKey = format(currentDate, 'yyyy-MM-dd');
 
             const data = metricsByDate.get(dateKey);
