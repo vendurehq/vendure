@@ -382,7 +382,9 @@ export class StockReservationService {
             } else if (quantity === want.existing.quantity) {
                 refreshed.push(want.existing.id);
             } else {
-                idsByNewQuantity.set(quantity, [...(idsByNewQuantity.get(quantity) ?? []), want.existing.id]);
+                const ids = idsByNewQuantity.get(quantity) ?? [];
+                ids.push(want.existing.id);
+                idsByNewQuantity.set(quantity, ids);
             }
         }
         if (released.length) {
