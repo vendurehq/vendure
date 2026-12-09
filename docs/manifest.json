@@ -567,7 +567,7 @@
               "title": "Customizing Login Page",
               "slug": "customizing-login-page",
               "file": "docs/guides/extending-the-dashboard/customizing-pages/customizing-login-page.mdx",
-              "lastModified": "2026-02-12T16:47:03+01:00"
+              "lastModified": "2026-12-06T15:43:14+01:00"
             },
             {
               "title": "Page Blocks",
@@ -3254,7 +3254,7 @@
                   "title": "OrderService",
                   "slug": "order-service",
                   "file": "docs/reference/typescript-api/services/order-service.mdx",
-                  "lastModified": "2026-11-17T15:01:49Z"
+                  "lastModified": "2026-12-05T09:40:14Z"
                 },
                 {
                   "title": "OrderTestingService",
@@ -3332,7 +3332,7 @@
                   "title": "SessionService",
                   "slug": "session-service",
                   "file": "docs/reference/typescript-api/services/session-service.mdx",
-                  "lastModified": "2026-11-25T11:01:32Z"
+                  "lastModified": "2026-12-07T09:55:12Z"
                 },
                 {
                   "title": "SettingsStoreService",
@@ -3404,7 +3404,7 @@
                   "title": "UserService",
                   "slug": "user-service",
                   "file": "docs/reference/typescript-api/services/user-service.mdx",
-                  "lastModified": "2026-09-10T13:34:01Z"
+                  "lastModified": "2026-12-07T09:55:12Z"
                 },
                 {
                   "title": "ZoneService",
@@ -3979,7 +3979,7 @@
                   "title": "BullMQJobQueueStrategy",
                   "slug": "bull-mqjob-queue-strategy",
                   "file": "docs/reference/core-plugins/job-queue-plugin/bull-mqjob-queue-strategy.mdx",
-                  "lastModified": "2026-10-15T13:00:14Z"
+                  "lastModified": "2026-12-02T20:30:39Z"
                 },
                 {
                   "title": "BullMQPluginOptions",
@@ -4125,9 +4125,29 @@
                 }
               ],
               "lastModified": "2026-10-19T08:14:21+02:00"
+            },
+            {
+              "title": "V4UpgradePlugin",
+              "slug": "v4-upgrade-plugin",
+              "file": "docs/reference/core-plugins/v4-upgrade-plugin/index.mdx",
+              "children": [
+                {
+                  "title": "Layouts",
+                  "slug": "layouts",
+                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/layouts.mdx",
+                  "lastModified": "2026-12-02T09:38:28+01:00"
+                },
+                {
+                  "title": "V4UpgradePluginOptions",
+                  "slug": "v4upgrade-plugin-options",
+                  "file": "docs/reference/core-plugins/v4-upgrade-plugin/v4upgrade-plugin-options.mdx",
+                  "lastModified": "2026-12-02T09:38:28+01:00"
+                }
+              ],
+              "lastModified": "2026-12-02T09:38:28+01:00"
             }
           ],
-          "lastModified": "2026-09-29T10:57:44+02:00"
+          "lastModified": "2026-12-02T09:38:28+01:00"
         },
         {
           "title": "MCP SDK",
@@ -4881,19 +4901,19 @@
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
                   "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
-                  "lastModified": "2026-09-29T13:43:24Z"
+                  "lastModified": "2026-12-01T13:53:39Z"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-11-17T14:25:16Z"
+                  "lastModified": "2026-12-01T13:53:39Z"
                 },
                 {
                   "title": "PageTitle",
                   "slug": "page-title",
                   "file": "docs/reference/dashboard/page-layout/page-title.mdx",
-                  "lastModified": "2026-09-29T13:43:24Z"
+                  "lastModified": "2026-12-01T13:53:39Z"
                 },
                 {
                   "title": "UsePageBlock",
@@ -4902,7 +4922,7 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 }
               ],
-              "lastModified": "2026-09-29T13:43:24Z"
+              "lastModified": "2026-12-01T13:53:39Z"
             },
             {
               "title": "Vite Plugin",

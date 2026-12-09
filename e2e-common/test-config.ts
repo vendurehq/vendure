@@ -61,6 +61,7 @@ function getBasePort(): number {
         cli: 3240,
         'harden-plugin': 3260,
         'mcp-plugin': 3270,
+        'v4-upgrade-plugin': 3280,
     };
     return offsets[packageName] ?? 3250;
 }

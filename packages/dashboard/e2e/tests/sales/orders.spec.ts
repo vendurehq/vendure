@@ -1261,9 +1261,12 @@ test.describe('Orders', () => {
                 .getByRole('button', { name: /Refund/i })
                 .last()
                 .click();
+            // The test payment handler has no `createRefund`, so the Refund stays in the 'Pending' state.
             await expect(
-                page.locator('[data-sonner-toast]').filter({ hasText: 'Refund processed successfully' }),
-            ).toBeVisible({ timeout: 10_000 });
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Refund pending' }),
+            ).toBeVisible({
+                timeout: 10_000,
+            });
             await expect(dialog).toBeHidden();
             await orderRefetched;
 
@@ -1694,6 +1697,63 @@ test.describe('Orders', () => {
             expect(refunds[0].destination).toBeNull();
         });
 
+        // #5803 — Refund & Cancel must not cancel the order items when the refund fails
+        test('should not cancel the order items when the refund fails', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidOrder(client);
+            const linesBefore = await getOrderLineQuantities(client, orderId);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByRole('button', { name: /Fulfill order/i })).toBeVisible({
+                timeout: 10_000,
+            });
+
+            const dialog = await allocateWholeRefundToDestination(page, 'failing-voucher');
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
+
+            await expect(
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Voucher service unavailable' }),
+            ).toBeVisible({ timeout: 10_000 });
+
+            expect(await getOrderLineQuantities(client, orderId)).toEqual(linesBefore);
+        });
+
+        // #5803 — a refund declined by the payment provider is not a success, and cancels nothing
+        test('should report a declined refund and not cancel the order items', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidOrder(client);
+            const linesBefore = await getOrderLineQuantities(client, orderId);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByRole('button', { name: /Fulfill order/i })).toBeVisible({
+                timeout: 10_000,
+            });
+
+            const dialog = await allocateWholeRefundToDestination(page, 'declining-voucher');
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
+
+            await expect(
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Voucher refund declined' }),
+            ).toBeVisible({ timeout: 10_000 });
+            await expect(
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Refund processed successfully' }),
+            ).toHaveCount(0);
+
+            expect(await getOrderLineQuantities(client, orderId)).toEqual(linesBefore);
+        });
+
         // #4563 — refund with manual total override
         test('should allow manual refund total override', async ({ page }) => {
             test.setTimeout(60_000);
@@ -1827,6 +1887,25 @@ test.describe('Orders', () => {
             await expect(page.getByTestId('order-state-control')).toContainText(/Cancelled/i, {
                 timeout: 10_000,
             });
+        });
+
+        // #6037 — "Refund & Cancel" must open the refund dialog on a mobile viewport
+        test('should open the refund dialog from the action bar menu on a mobile viewport', async ({
+            page,
+        }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidOrder(client);
+
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto(`/orders/${orderId}`);
+            await openRefundDialog(page);
+
+            const dialog = page.getByRole('dialog');
+            await expect(dialog).toBeVisible({ timeout: 5_000 });
+            await expect(dialog.getByTestId('refund-quantity').first()).toBeVisible();
         });
 
         test('should offer refund and cancel rather than cancel when a payment is settled', async ({
@@ -2306,6 +2385,37 @@ async function cancelOrderFromActionBar(page: Page) {
  */
 function isOrderDetailResponse(response: Response) {
     return response.request().postData()?.includes('query GetOrder(') ?? false;
+}
+
+async function getOrderLineQuantities(client: VendureAdminClient, orderId: string) {
+    const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { id quantity } } }`, {
+        id: orderId,
+    });
+    return order.lines as Array<{ id: string; quantity: number }>;
+}
+
+/**
+ * Opens the refund dialog, refunds one unit of the first line with "cancel" left checked, and moves
+ * the whole refund from the original payment to the given destination.
+ */
+async function allocateWholeRefundToDestination(page: Page, destinationCode: string) {
+    await openRefundDialog(page);
+    const dialog = page.locator('[role="dialog"]');
+    await expect(dialog).toBeVisible({ timeout: 5_000 });
+
+    await dialog.getByTestId('refund-quantity').first().fill('1');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option').first().click();
+
+    const paymentRow = dialog.getByTestId(/^refund-target-payment-/);
+    const fullAmount = await paymentRow.getByTestId('refund-target-amount').inputValue();
+    await paymentRow.getByRole('checkbox').uncheck();
+    await dialog
+        .getByTestId(`refund-target-${destinationCode}`)
+        .getByTestId('refund-target-amount')
+        .fill(fullAmount);
+    await expect(dialog.getByText(/Allocated refund amounts must equal refund total/i)).toHaveCount(0);
+    return dialog;
 }
 
 /**

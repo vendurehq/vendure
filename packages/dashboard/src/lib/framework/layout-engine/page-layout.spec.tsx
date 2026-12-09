@@ -407,6 +407,51 @@ describe('PageLayout', () => {
         expect(markup).toContain('[--primary:var(--secondary)]');
     });
 
+    // #6036 — plugin actions must remain reachable alongside the primary action on mobile.
+    it('keeps extension buttons in their configured order on mobile', () => {
+        registerActionBarItem('before', { itemId: 'save-button', order: 'before' });
+        registerActionBarItem('after', { itemId: 'save-button', order: 'after' });
+
+        const markup = renderActionBar(
+            [
+                <ActionBarItem key="secondary" itemId="secondary">
+                    <button data-testid="action-bar-secondary">Secondary</button>
+                </ActionBarItem>,
+                <ActionBarItem key="save" itemId="save-button">
+                    <button data-testid="action-bar-save-button">Save</button>
+                </ActionBarItem>,
+                <button key="plain" data-testid="action-bar-plain">
+                    Plain action
+                </button>,
+            ],
+            { isDesktop: false },
+        );
+
+        expect(getRenderedActionBarIds(markup)).toEqual(['before', 'save-button', 'after']);
+    });
+
+    // #6036 — pages with only extension actions must retain every button on mobile.
+    it('keeps all extension buttons on mobile when there are no inline actions', () => {
+        registerActionBarItem('first');
+        registerActionBarItem('second');
+
+        expect(getRenderedActionBarIds(renderActionBar(null, { isDesktop: false }))).toEqual([
+            'first',
+            'second',
+        ]);
+    });
+
+    // #6036 — replacing the primary action must not hide other extension buttons.
+    it('keeps replacement and additional extension buttons on mobile', () => {
+        registerActionBarItem('replacement', { itemId: 'save-button', order: 'replace' });
+        registerActionBarItem('extra', { itemId: 'replacement', order: 'after' });
+
+        expect(getRenderedActionBarIds(renderActionBar(undefined, { isDesktop: false }))).toEqual([
+            'replacement',
+            'extra',
+        ]);
+    });
+
     it('does not demote extension items when the page provides no actions', () => {
         registerActionBarItem('ext-item');
 
@@ -422,5 +467,47 @@ describe('PageLayout', () => {
 
         expect(getRenderedActionBarIds(markup)).toEqual(['replacement']);
         expect(markup).not.toContain('[--primary:var(--secondary)]');
+    });
+
+    // #6036 — a plugin button on a page with a primary action must still render on mobile
+    it('renders an extension action bar item next to the primary action on mobile', () => {
+        registerActionBarItem('send-order');
+
+        const desktopIds = getRenderedActionBarIds(renderActionBar(undefined, { isDesktop: true }));
+        const mobileIds = getRenderedActionBarIds(renderActionBar(undefined, { isDesktop: false }));
+
+        expect(mobileIds).toEqual(expect.arrayContaining(['save-button', 'send-order']));
+        expect(mobileIds).toEqual(desktopIds);
+    });
+
+    // #6036 — on a page with no inline actions, every plugin button must render on mobile
+    it('renders every extension action bar item on mobile when the page has no inline actions', () => {
+        registerActionBarItem('generate-image');
+        registerActionBarItem('export-assets');
+
+        const markup = renderActionBar(null, { isDesktop: false });
+
+        expect(getRenderedActionBarIds(markup)).toEqual(['generate-image', 'export-assets']);
+    });
+
+    // #6036 — core's secondary inline actions stay hidden on mobile
+    it('hides secondary inline actions on mobile while keeping the primary action', () => {
+        const markup = renderActionBar(
+            [
+                <ActionBarItem key="secondary" itemId="secondary">
+                    <button type="button" data-testid="action-bar-secondary">
+                        Secondary
+                    </button>
+                </ActionBarItem>,
+                <ActionBarItem key="save" itemId="save-button">
+                    <button type="button" data-testid="action-bar-save-button">
+                        Save
+                    </button>
+                </ActionBarItem>,
+            ],
+            { isDesktop: false },
+        );
+
+        expect(getRenderedActionBarIds(markup)).toEqual(['save-button']);
     });
 });

@@ -229,6 +229,17 @@ const modifyOrderForTestDocument = adminGraphql(`
     }
 `);
 
+const getOrderWithModificationQuantitiesDocument = adminGraphql(`
+    query GetOrderWithModificationQuantities($id: ID!) {
+        order(id: $id) {
+            lines { id quantity }
+            modifications {
+                lines { orderLineId quantity }
+            }
+        }
+    }
+`);
+
 // The shared OrderWithLines fragment omits the per-line discounts read by the Admin dashboard.
 const getOrderWithLineDiscountsDocument = adminGraphql(`
     query GetOrderWithLineDiscounts($id: ID!) {
@@ -993,6 +1004,33 @@ describe('Order modification', () => {
             ]);
 
             await assertModifiedOrderIsPersisted(modifyOrder);
+        });
+
+        // #6283 — adding to an existing line records the amount added.
+        it('records the quantity added to an existing OrderLine', async () => {
+            const order = await createOrderAndTransitionToModifyingState([
+                { productVariantId: 'T_1', quantity: 2 },
+            ]);
+            const { modifyOrder } = await adminClient.query(modifyOrderDocument, {
+                input: {
+                    dryRun: false,
+                    orderId: order.id,
+                    addItems: [{ productVariantId: 'T_1', quantity: 1 }],
+                },
+            });
+            orderWithModificationsGuard.assertSuccess(modifyOrder);
+
+            const { order: persistedOrder } = await adminClient.query(
+                getOrderWithModificationQuantitiesDocument,
+                {
+                    id: order.id,
+                },
+            );
+            const [line] = order.lines;
+            expect(persistedOrder!.lines).toHaveLength(1);
+            expect(persistedOrder!.lines[0]).toMatchObject({ id: line.id, quantity: 3 });
+            expect(persistedOrder!.modifications).toHaveLength(1);
+            expect(persistedOrder!.modifications[0].lines).toEqual([{ orderLineId: line.id, quantity: 1 }]);
         });
 
         it('adjustOrderLines up', async () => {

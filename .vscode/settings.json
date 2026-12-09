@@ -13,6 +13,7 @@
         "job-queue-plugin",
         "testing",
         "ui-devkit",
+        "v4-upgrade-plugin",
         "repo",
         "dashboard"
     ],
