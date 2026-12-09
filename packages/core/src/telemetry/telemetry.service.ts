@@ -13,7 +13,6 @@ import { InstallationIdCollector } from './collectors/installation-id.collector'
 import { PluginCollector } from './collectors/plugin.collector';
 import { SystemInfoCollector } from './collectors/system-info.collector';
 import { isTelemetryDisabled } from './helpers/is-telemetry-disabled.helper';
-import { isConsoleLinkedProject, isPaymentVolumeTelemetryDisabled } from './helpers/payment-volume.helper';
 import {
     KnownPsp,
     SendReason,
@@ -50,8 +49,8 @@ const HEARTBEAT_MAX_JITTER_MS = 60 * 60 * 1000;
  * including indexed 30-day order lifecycle counts, internationalization and
  * allowlisted currency breadth, deployment/cloud detection (including Vendure
  * Cloud and coarse macro-region), cloud readiness signals, privacy-safe payment
- * capability and allowlisted PSP signals (an annualised payment volume range,
- * never exact GMV, AOV, or decline/refund rates), lightweight 24-hour API/job activity buckets, and a configuration
+ * capability and allowlisted PSP signals (never GMV, AOV, or decline/refund
+ * rates), lightweight 24-hour API/job activity buckets, and a configuration
  * summary reduced to booleans, enums and strategy/customization indicators.
  * See the Telemetry guide for the full, authoritative list.
  *
@@ -59,8 +58,7 @@ const HEARTBEAT_MAX_JITTER_MS = 60 * 60 * 1000;
  * - Installation ID is a random UUID, not derived from any system information
  * - Custom plugin names and custom payment handler names are NOT collected (only counts)
  * - Entity and activity counts use ranges, not exact numbers (except capped small config tables)
- * - Payment volume is only sent as a wide range, never for Console-linked projects, and has its own opt-out
- * - No PII (no hostnames, IPs, user data), no exact revenue/GMV/AOV, secrets, credentials or file paths
+ * - No PII (no hostnames, IPs, user data), no revenue/GMV/AOV, secrets, credentials or file paths
  * - Custom strategy class names are never sent (only the config paths that were customized)
  * - All failures are silently ignored
  *
@@ -177,8 +175,6 @@ export class TelemetryService implements OnApplicationBootstrap, OnApplicationSh
         const databaseInfo = await this.databaseCollector.collect({
             includeOrderMetrics: isHeartbeat,
             includePaymentMetrics: isHeartbeat,
-            includePaymentVolume:
-                isHeartbeat && !isPaymentVolumeTelemetryDisabled() && !isConsoleLinkedProject(),
             includeStorageMetrics: isHeartbeat,
         });
 

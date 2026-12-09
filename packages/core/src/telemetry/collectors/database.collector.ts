@@ -12,7 +12,6 @@ import {
 } from 'typeorm';
 
 import { ConfigService } from '../../config/config.service';
-import { getMoneyPrecision } from '../../config/entity/money-strategy';
 import { getDatabaseType as getConfiguredDatabaseType } from '../../connection/database-type';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Asset } from '../../entity/asset/asset.entity';
@@ -23,7 +22,6 @@ import { Order } from '../../entity/order/order.entity';
 import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
 import { Payment } from '../../entity/payment/payment.entity';
 import { Refund } from '../../entity/refund/refund.entity';
-import { SettledVolumeRow, toAnnualizedVolumeBucket } from '../helpers/payment-volume.helper';
 import { normalizePspCode } from '../helpers/psp-normalizer.helper';
 import {
     capSmallCount,
@@ -33,7 +31,6 @@ import {
 } from '../helpers/range-bucket.helper';
 import {
     NormalizedPsp,
-    PaymentVolumeBucket,
     RangeBucket,
     SizeBucket,
     SupportedDatabaseType,
@@ -76,11 +73,6 @@ export interface DatabaseCollectionOptions {
      * indexed joins on Order.orderPlacedAt. Heartbeat-only.
      */
     includePaymentMetrics?: boolean;
-    /**
-     * Annualised settled payment volume range. Heartbeat-only, and only for
-     * installations that are not linked to Vendure Console and have not opted out.
-     */
-    includePaymentVolume?: boolean;
     /**
      * Database storage and asset size totals. Heartbeat-only.
      */
@@ -151,9 +143,7 @@ export class DatabaseCollector {
         );
 
         const payments =
-            options.includePaymentMetrics === true
-                ? await this.collectPaymentMetrics(options.includePaymentVolume === true)
-                : undefined;
+            options.includePaymentMetrics === true ? await this.collectPaymentMetrics() : undefined;
 
         return {
             databaseType,
@@ -392,13 +382,9 @@ export class DatabaseCollector {
      * column (and indexed foreign keys `Payment.orderId` / `Refund.paymentId`).
      * Each query fails independently, so one failure only drops its own fields.
      *
-     * Never sends exact monetary totals, GMV, AOV, or decline/refund rates. With
-     * `includeVolume`, the settled volume is summed in the database and only a
-     * wide annualised EUR range leaves the server.
+     * Deliberately NEVER queries monetary totals, GMV, AOV, or decline/refund rates.
      */
-    private async collectPaymentMetrics(
-        includeVolume: boolean,
-    ): Promise<TelemetryPaymentMetrics | undefined> {
+    private async collectPaymentMetrics(): Promise<TelemetryPaymentMetrics | undefined> {
         const rawConnection = this.getInitializedConnection();
         if (!rawConnection) {
             return undefined;
@@ -416,37 +402,7 @@ export class DatabaseCollector {
                 this.queryDistinctTaxCountries(rawConnection, since),
             ),
             ...(await safely(() => this.queryRefundUsage(rawConnection, since))),
-            annualizedVolumeEurBucket: includeVolume
-                ? await safely(() => this.queryAnnualizedVolume(rawConnection, since))
-                : undefined,
         });
-    }
-
-    /**
-     * Sums settled payment amounts per order currency for the last 30 days and
-     * converts the totals to an annualised EUR range.
-     */
-    private async queryAnnualizedVolume(
-        rawConnection: DataSource,
-        since: Date,
-    ): Promise<PaymentVolumeBucket | undefined> {
-        const repo = rawConnection.getRepository(Payment);
-        if (typeof repo?.createQueryBuilder !== 'function') {
-            return undefined;
-        }
-        const rows = await repo
-            .createQueryBuilder('p')
-            .innerJoin('p.order', 'o')
-            .select('o.currencyCode', 'currencyCode')
-            .addSelect('COALESCE(SUM(p.amount), 0)', 'total')
-            .where('o.orderPlacedAt >= :since', { since })
-            .andWhere('p.state = :state', { state: 'Settled' })
-            .groupBy('o.currencyCode')
-            .getRawMany<SettledVolumeRow>();
-        return toAnnualizedVolumeBucket(
-            rows,
-            getMoneyPrecision(this.configService.entityOptions.moneyStrategy),
-        );
     }
 
     private async queryPaymentMethods(
