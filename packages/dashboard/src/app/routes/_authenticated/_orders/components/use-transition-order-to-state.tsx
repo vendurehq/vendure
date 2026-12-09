@@ -18,6 +18,14 @@ import { useState } from 'react';
 import { orderHistoryDocument, transitionOrderToStateDocument } from '../orders.graphql.js';
 
 /**
+ * The message of a failed request, or `fallback` when the error has no message, so the
+ * user always sees that the request failed.
+ */
+function getRequestErrorMessage(error: unknown, fallback: string) {
+    return error instanceof Error && error.message ? error.message : fallback;
+}
+
+/**
  * Returns the state the order was in before it entered 'Modifying'.
  * @param orderId The order ID
  */
@@ -59,9 +67,7 @@ export function useTransitionOrderToState(orderId: string | undefined) {
                     return transitionOrderToState.transitionError;
                 }
             } catch (error) {
-                return error instanceof Error && error.message
-                    ? error.message
-                    : t`Failed to transition order to state`;
+                return getRequestErrorMessage(error, t`Failed to transition order to state`);
             }
         }
         return undefined;
@@ -147,7 +153,7 @@ function NextStateForm({
             }
         },
         onError: error => {
-            setTransitionError(error.message);
+            setTransitionError(getRequestErrorMessage(error, t`Failed to transition order to state`));
         },
     });
     const onTransitionClick = () => {

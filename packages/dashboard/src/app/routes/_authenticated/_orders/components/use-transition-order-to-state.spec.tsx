@@ -226,4 +226,16 @@ describe('a failed transition request', () => {
         expect(dialog()?.textContent).toContain('Connection lost');
         expect(unhandled).toEqual([]);
     });
+
+    it('shows a fallback message for a failed request with no message', async () => {
+        await renderPage();
+        await click('[data-testid="open"]');
+        await pickState('PaymentSettled');
+        mocks.transition.mockRejectedValueOnce(new Error(''));
+
+        await click('button', 'Transition to selected state');
+        await act(() => new Promise(resolve => setTimeout(resolve, 20)));
+
+        expect(dialog()?.textContent).toContain('Failed to transition order to state');
+    });
 });
