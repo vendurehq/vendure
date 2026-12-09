@@ -4,7 +4,6 @@ import {
 } from '@vendure/common/lib/generated-shop-types';
 import {
     AuthenticationResult as AdminAuthenticationResult,
-    CurrentUser,
     MutationAuthenticateArgs,
     MutationLoginArgs,
     Success,
@@ -30,6 +29,7 @@ import { extractSessionToken } from '../../common/extract-session-token';
 import { ApiType } from '../../common/get-api-type';
 import { RequestContext } from '../../common/request-context';
 import { setSessionToken } from '../../common/set-session-token';
+import { CurrentUserWithScopes } from '../entity/current-user-entity.resolver';
 
 export class BaseAuthResolver {
     constructor(
@@ -50,7 +50,9 @@ export class BaseAuthResolver {
         ctx: RequestContext,
         req: Request,
         res: Response,
-    ): Promise<AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError> {
+    ): Promise<
+        AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError | CurrentUserWithScopes
+    > {
         return await this.authenticateAndCreateSession(
             ctx,
             {
@@ -113,7 +115,9 @@ export class BaseAuthResolver {
         args: MutationAuthenticateArgs,
         req: Request,
         res: Response,
-    ): Promise<AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError> {
+    ): Promise<
+        AdminAuthenticationResult | ShopAuthenticationResult | NotVerifiedError | CurrentUserWithScopes
+    > {
         // Every field of AuthenticationInput is optional, so `{}` and `{ <strategy>: null }` pass validation.
         const [method, data] = Object.entries(args.input)[0] ?? [];
         if (!method || data == null) {
@@ -156,19 +160,22 @@ export class BaseAuthResolver {
     }
 
     /**
-     * Exposes a subset of the User properties which we want to expose to the public API.
-     * `channels` lists every Channel the user holds permissions on, so a SuperAdmin's
-     * global permissions are expanded across all Channels here. They are read within the
-     * request's transaction, so that a Customer created by this request (e.g. on a first login
-     * through an external authentication strategy) is listed on its Channels.
+     * Exposes a subset of the User properties which we want to expose to the public API. The
+     * permissions are read within the request's transaction, so that a Customer created by this
+     * request (e.g. on a first login through an external authentication strategy) is listed in its
+     * Stores. The deprecated `channels` field is resolved by the `CurrentUserEntityResolver`.
      */
-    protected async publiclyAccessibleUser(ctx: RequestContext, user: User): Promise<CurrentUser> {
+    protected async publiclyAccessibleUser(ctx: RequestContext, user: User): Promise<CurrentUserWithScopes> {
         const resolved = await this.rolePermissionResolver.resolvePermissions(user.id, ctx);
-        const channels = await this.rolePermissionResolver.expandGlobalPermissions(resolved, ctx);
+        // Without `channels`, which its field resolver adds when a query selects it
         return {
             id: user.id,
             identifier: user.identifier,
-            channels,
+            scopes: {
+                global: resolved.globalPermissions,
+                stores: resolved.storePermissions,
+                sellers: resolved.sellerPermissions,
+            },
         };
     }
 }

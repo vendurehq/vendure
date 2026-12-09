@@ -12,8 +12,9 @@ import { PlaceOrderTool } from './place-order.tool';
 const serializer = {
     // Only reached for a Vendure error result now: the tool serializes a successful order itself so
     // that it can tag the answer with a status.
-    orderOrError: (result: unknown) => ({ passedThrough: result }),
-    order: (order: unknown) => order,
+    orderOrError: (_ctx: unknown, result: unknown) => Promise.resolve({ passedThrough: result }),
+    order: (_ctx: unknown, order: unknown) => Promise.resolve(order),
+    decimal: (value: number) => (value / 100).toFixed(2),
 } as any;
 
 /**
@@ -114,6 +115,106 @@ describe('PlaceOrderTool', () => {
             tool.execute({ activeUserId: 42 } as any, { paymentMethodCode: 'standard-payment' }),
         ).rejects.toBeInstanceOf(UserInputError);
         expect(withTransaction).not.toHaveBeenCalled();
+    });
+
+    // OSS-1828: the move checks the coupons and prices the Order the customer pays
+    it('moves the cart back and charges nothing when the move raises the total', async () => {
+        const transitionToState = vi
+            .fn()
+            .mockResolvedValueOnce({
+                id: 1,
+                state: 'ArrangingPayment',
+                couponCodes: [],
+                totalWithTax: 2000,
+                currencyCode: 'USD',
+            })
+            .mockResolvedValueOnce({ id: 1, state: 'AddingItems' });
+        const addPaymentToOrder = vi.fn();
+        const orderService = {
+            findOne: () =>
+                Promise.resolve({
+                    ...orderStub({ state: 'AddingItems' }),
+                    couponCodes: ['LIMITED'],
+                    totalWithTax: 1000,
+                }),
+            transitionToState,
+            addPaymentToOrder,
+        } as any;
+        const tool = placeOrderTool(activeOrderReturning(1), orderService);
+
+        const result: any = await tool.execute({} as any, { paymentMethodCode: 'standard-payment' });
+
+        expect(addPaymentToOrder).not.toHaveBeenCalled();
+        expect(transitionToState).toHaveBeenLastCalledWith(expect.anything(), 1, 'AddingItems');
+        expect(result).toMatchObject({
+            errorCode: 'PRICE_CHANGED_AT_CHECKOUT_ERROR',
+            removedCouponCodes: ['LIMITED'],
+            previousTotalWithTax: 1000,
+            newTotalWithTax: 2000,
+        });
+    });
+
+    it('charges nothing when the move raises the total without removing a coupon', async () => {
+        const transitionToState = vi
+            .fn()
+            .mockResolvedValueOnce({
+                id: 1,
+                state: 'ArrangingPayment',
+                couponCodes: [],
+                totalWithTax: 1500,
+                currencyCode: 'USD',
+            })
+            .mockResolvedValueOnce({ id: 1, state: 'AddingItems' });
+        const addPaymentToOrder = vi.fn();
+        const orderService = {
+            findOne: () =>
+                Promise.resolve({
+                    ...orderStub({ state: 'AddingItems' }),
+                    couponCodes: [],
+                    totalWithTax: 1000,
+                }),
+            transitionToState,
+            addPaymentToOrder,
+        } as any;
+        const tool = placeOrderTool(activeOrderReturning(1), orderService);
+
+        const result: any = await tool.execute({} as any, { paymentMethodCode: 'standard-payment' });
+
+        expect(addPaymentToOrder).not.toHaveBeenCalled();
+        expect(result).toMatchObject({
+            errorCode: 'PRICE_CHANGED_AT_CHECKOUT_ERROR',
+            removedCouponCodes: [],
+            message: expect.stringContaining('Checkout raised the total from 10.00 to 15.00 USD.'),
+        });
+    });
+
+    it('names a removed coupon that did not change the total', async () => {
+        const transitionToState = vi
+            .fn()
+            .mockResolvedValueOnce({
+                id: 1,
+                state: 'ArrangingPayment',
+                couponCodes: [],
+                totalWithTax: 1000,
+                currencyCode: 'USD',
+            })
+            .mockResolvedValueOnce({ id: 1, state: 'AddingItems' });
+        const orderService = {
+            findOne: () =>
+                Promise.resolve({
+                    ...orderStub({ state: 'AddingItems' }),
+                    couponCodes: ['NOOP'],
+                    totalWithTax: 1000,
+                }),
+            transitionToState,
+            addPaymentToOrder: vi.fn(),
+        } as any;
+        const tool = placeOrderTool(activeOrderReturning(1), orderService);
+
+        const result: any = await tool.execute({} as any, { paymentMethodCode: 'standard-payment' });
+
+        expect(result.message).toContain('At checkout, the coupon code(s) NOOP can no longer be used.');
+        expect(result.message).not.toContain('raised');
     });
 
     it('moves a cart to ArrangingPayment before adding payment', async () => {

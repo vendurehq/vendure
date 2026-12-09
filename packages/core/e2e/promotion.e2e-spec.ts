@@ -15,7 +15,9 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import {
+    CreatedStore,
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     type ErrorResultGuard,
@@ -23,7 +25,7 @@ import {
 import gql from 'graphql-tag';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { channelFragment, promotionFragment } from './graphql/fragments-admin';
+import type { promotionFragment } from './graphql/fragments-admin';
 import type { FragmentOf, ResultOf } from './graphql/graphql-admin';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
@@ -32,7 +34,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import {
     assignPromotionsToChannelDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createPromotionDocument,
     createRoleDocument,
     deletePromotionDocument,
@@ -43,6 +44,7 @@ import {
     updatePromotionDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 type PromotionFragment = FragmentOf<typeof promotionFragment>;
 type PromotionListItem = ResultOf<typeof getPromotionListDocument>['promotions']['items'][number];
@@ -85,10 +87,6 @@ describe('Promotion resolver', () => {
     const promotionQueryGuard: ErrorResultGuard<
         NonNullable<ResultOf<typeof getPromotionDocument>['promotion']>
     > = createErrorResultGuard(input => !!input.id);
-
-    const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
-        input => !!input.token,
-    );
 
     beforeAll(async () => {
         await server.init({
@@ -361,21 +359,17 @@ describe('Promotion resolver', () => {
 
     describe('channels', () => {
         const SECOND_CHANNEL_TOKEN = 'SECOND_CHANNEL_TOKEN';
-        let secondChannel: FragmentOf<typeof channelFragment>;
+        let secondStore: CreatedStore;
         beforeAll(async () => {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    pricesIncludeTax: true,
-                    defaultCurrencyCode: CurrencyCode.EUR,
-                    defaultTaxZoneId: 'T_1',
-                    defaultShippingZoneId: 'T_2',
-                },
+            secondStore = await createStore(adminClient, {
+                code: 'second-channel',
+                token: SECOND_CHANNEL_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                pricesIncludeTax: true,
+                currencyCode: CurrencyCode.EUR,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_2',
             });
-            channelGuard.assertSuccess(createChannel);
-            secondChannel = createChannel;
         });
 
         it('does not list Promotions not in active channel', async () => {
@@ -399,7 +393,7 @@ describe('Promotion resolver', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { assignPromotionsToChannel } = await adminClient.query(assignPromotionsToChannelDocument, {
                 input: {
-                    channelId: secondChannel.id,
+                    channelId: secondStore.storeId,
                     promotionIds: [promotion.id],
                 },
             });
@@ -423,7 +417,7 @@ describe('Promotion resolver', () => {
                 removePromotionsFromChannelDocument,
                 {
                     input: {
-                        channelId: secondChannel.id,
+                        channelId: secondStore.storeId,
                         promotionIds: [promotion.id],
                     },
                 },
@@ -483,7 +477,7 @@ describe('Promotion resolver', () => {
                 // reach it below, rather than being stopped by the visibility filter.
                 await adminClient.query(assignPromotionsToChannelDocument, {
                     input: {
-                        channelId: secondChannel.id,
+                        channelId: secondStore.storeId,
                         promotionIds: [promotion.id],
                     },
                 });
@@ -501,10 +495,7 @@ describe('Promotion resolver', () => {
                         lastName: 'Admin',
                         emailAddress: RESTRICTED_ADMIN_EMAIL,
                         password: RESTRICTED_ADMIN_PASSWORD,
-                        roleAssignments: [secondChannel.id].map(channelId => ({
-                            roleId: createRole.id,
-                            channelId,
-                        })),
+                        roleAssignments: [{ roleId: createRole.id, scope: storeScope(secondStore.storeId) }],
                     },
                 });
                 adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
@@ -516,7 +507,7 @@ describe('Promotion resolver', () => {
                 adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await adminClient.query(removePromotionsFromChannelDocument, {
                     input: {
-                        channelId: secondChannel.id,
+                        channelId: secondStore.storeId,
                         promotionIds: [promotion.id],
                     },
                 });
@@ -528,7 +519,7 @@ describe('Promotion resolver', () => {
                     assignPromotionsToChannelDocument,
                     {
                         input: {
-                            channelId: secondChannel.id,
+                            channelId: secondStore.storeId,
                             promotionIds: [promotion.id],
                         },
                     },

@@ -228,7 +228,7 @@ export const getServerConfigDocument = graphql(
                 availableLanguages
                 serverConfig {
                     moneyStrategyPrecision
-                    customerIdentityIsGlobal
+                    customerPoolCount
                     orderProcess {
                         name
                         to
@@ -238,6 +238,7 @@ export const getServerConfigDocument = graphql(
                         name
                         description
                         assignable
+                        scopes
                     }
                     entityCustomFields {
                         entityName
@@ -259,10 +260,9 @@ export interface ServerConfig {
     availableLanguages: string[];
     moneyStrategyPrecision: QueryResult['moneyStrategyPrecision'];
     /**
-     * Whether every Channel shares one customer base. When `false`, an IdentityScopeStrategy gives
-     * Channels separate customer bases.
+     * The number of CustomerPools. With more than one, Stores have separate customer bases.
      */
-    customerIdentityIsGlobal: boolean;
+    customerPoolCount: number;
     orderProcess: QueryResult['orderProcess'];
     permittedAssetTypes: QueryResult['permittedAssetTypes'];
     permissions: QueryResult['permissions'];
@@ -294,8 +294,7 @@ export const ServerConfigProvider = ({ children }: { children: React.ReactNode }
                 ? {
                       availableLanguages: data.globalSettings.availableLanguages ?? [],
                       moneyStrategyPrecision: data.globalSettings.serverConfig.moneyStrategyPrecision ?? 2,
-                      customerIdentityIsGlobal:
-                          data.globalSettings.serverConfig.customerIdentityIsGlobal ?? true,
+                      customerPoolCount: data.globalSettings.serverConfig.customerPoolCount ?? 1,
                       orderProcess: data.globalSettings.serverConfig.orderProcess ?? [],
                       permittedAssetTypes: data.globalSettings.serverConfig.permittedAssetTypes ?? [],
                       permissions: data.globalSettings.serverConfig.permissions ?? [],

@@ -4,6 +4,7 @@ import Redis, { RedisOptions } from 'ioredis';
 import { firstValueFrom, Subject } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { withE2eSlot } from '../../../e2e-common/e2e-slot';
 import { BullMQJobQueueStrategy } from '../src/bullmq/bullmq-job-queue-strategy';
 import { BULLMQ_PLUGIN_OPTIONS } from '../src/bullmq/constants';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';
@@ -11,12 +12,12 @@ import { RedisHealthIndicator } from '../src/bullmq/redis-health-indicator';
 
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
-const PREFIX_A = 'cancel-e2e-a';
-const PREFIX_B = 'cancel-e2e-b';
-const PREFIX_C = 'cancel-e2e-c';
-const PREFIX_D = 'cancel-e2e-d';
-const PREFIX_E = 'cancel-e2e-e';
-const PREFIX_F = 'cancel-e2e-f';
+const PREFIX_A = withE2eSlot('cancel-e2e-a');
+const PREFIX_B = withE2eSlot('cancel-e2e-b');
+const PREFIX_C = withE2eSlot('cancel-e2e-c');
+const PREFIX_D = withE2eSlot('cancel-e2e-d');
+const PREFIX_E = withE2eSlot('cancel-e2e-e');
+const PREFIX_F = withE2eSlot('cancel-e2e-f');
 const QUEUE = 'cancel-test';
 
 async function createStrategy(prefix: string, connectionOptions: RedisOptions = {}) {

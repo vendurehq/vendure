@@ -19,8 +19,10 @@ const config = mergeConfig(testConfig(), {
     },
 });
 
-const ADMIN_URL = `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
-const SHOP_URL = `http://localhost:${config.apiOptions.port}/${config.apiOptions.shopApiPath ?? 'shop-api'}`;
+const ADMIN_URL = () =>
+    `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
+const SHOP_URL = () =>
+    `http://localhost:${config.apiOptions.port}/${config.apiOptions.shopApiPath ?? 'shop-api'}`;
 
 const LOGIN_MUTATION =
     `mutation { login(username: "${SUPER_ADMIN_USER_IDENTIFIER}", password: "${SUPER_ADMIN_USER_PASSWORD}") ` +
@@ -32,7 +34,7 @@ interface GraphQlResponseBody {
 }
 
 function post(contentType: string, body: string, extraHeaders: Record<string, string> = {}) {
-    return fetch(ADMIN_URL, {
+    return fetch(ADMIN_URL(), {
         method: 'POST',
         // A cross-site HTML form POST arrives as a top-level navigation, so the only thing that
         // marks it out from a legitimate call is the content type.
@@ -116,14 +118,14 @@ describe('apiOptions.csrfPrevention', () => {
     it('rejects a GET query that sends no content-type', async () => {
         // Apollo treats a bare GET as something a browser could have sent without a preflight, so
         // storefronts which use GET for cacheable queries have to send the header too.
-        const res = await fetch(`${ADMIN_URL}?query=${encodeURIComponent('{ me { id } }')}`);
+        const res = await fetch(`${ADMIN_URL()}?query=${encodeURIComponent('{ me { id } }')}`);
 
         expect(res.status).toBe(400);
         expect(await res.text()).toContain('Cross-Site Request Forgery');
     });
 
     it('allows a GET query when the client sends Apollo-Require-Preflight', async () => {
-        const res = await fetch(`${ADMIN_URL}?query=${encodeURIComponent('{ me { id } }')}`, {
+        const res = await fetch(`${ADMIN_URL()}?query=${encodeURIComponent('{ me { id } }')}`, {
             headers: { 'apollo-require-preflight': 'true' },
         });
 
@@ -149,7 +151,7 @@ describe('apiOptions.csrfPrevention', () => {
     });
 
     it('does not approve a CORS preflight from another origin, by default', async () => {
-        const res = await fetch(ADMIN_URL, {
+        const res = await fetch(ADMIN_URL(), {
             method: 'OPTIONS',
             headers: {
                 origin: 'https://evil.example.com',
@@ -177,9 +179,9 @@ describe('apiOptions.csrfPrevention', () => {
         for (const [apiName, url] of [
             ['admin', ADMIN_URL],
             ['shop', SHOP_URL],
-        ]) {
+        ] as const) {
             it(`omits the stack trace from a request with an empty body (${apiName} API)`, async () => {
-                const res = await fetch(url, {
+                const res = await fetch(url(), {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
                     body: '',
@@ -194,7 +196,7 @@ describe('apiOptions.csrfPrevention', () => {
 
             it(`omits the stack trace from a resolver error (${apiName} API)`, async () => {
                 // An anonymous `me` query is rejected by the auth guard during execution.
-                const res = await fetch(url, {
+                const res = await fetch(url(), {
                     method: 'POST',
                     headers: { 'content-type': 'application/json' },
                     body: JSON.stringify({ query: '{ me { id } }' }),
@@ -211,13 +213,12 @@ describe('apiOptions.csrfPrevention', () => {
 
 describe('apiOptions.csrfPrevention with custom request headers', () => {
     // The default is `true`, so this also checks that mergeConfig replaces it with the object.
-    const { server } = createTestEnvironment(
-        mergeConfig(config, {
-            apiOptions: {
-                csrfPrevention: { requestHeaders: ['x-my-client-header'] },
-            },
-        }),
-    );
+    const customConfig = mergeConfig(config, {
+        apiOptions: {
+            csrfPrevention: { requestHeaders: ['x-my-client-header'] },
+        },
+    });
+    const { server } = createTestEnvironment(customConfig);
 
     beforeAll(async () => {
         await server.init({
@@ -225,6 +226,8 @@ describe('apiOptions.csrfPrevention with custom request headers', () => {
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
             customerCount: 1,
         });
+        // post() sends to the port in `config`.
+        config.apiOptions.port = customConfig.apiOptions.port;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -283,9 +286,9 @@ describe('apiOptions.includeStackInErrors, by default with NODE_ENV unset', () =
     for (const [apiName, url] of [
         ['admin', ADMIN_URL],
         ['shop', SHOP_URL],
-    ]) {
+    ] as const) {
         it(`omits the stack from a resolver error (${apiName} API)`, async () => {
-            const error = await getResolverError(url);
+            const error = await getResolverError(url());
 
             expect(error.extensions.code).toBe('FORBIDDEN');
             expect(error.extensions.stack).toBeUndefined();

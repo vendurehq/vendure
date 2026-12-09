@@ -375,7 +375,7 @@ mutation AddPaymentToOrder($input: PaymentInput!) {
 </Tabs>
 
 :::info
-If the order has a coupon code applied whose usage limit was exhausted by a concurrent checkout (or whose promotion was disabled or whose eligibility conditions are no longer met) and removing it would increase the customer's total, `addPaymentToOrder` returns a [`CouponRemovedDuringCheckoutError`](/reference/graphql-api/shop/object-types#couponremovedduringcheckouterror) rather than charging the customer the new (higher) total. The error includes `removedCouponCodes`, `previousTotalWithTax`, `newTotalWithTax`, and `currencyCode` so your storefront can present the customer with a clear choice to continue at the new price or abandon the checkout.
+The customer pays exactly the price of the order when it moved to `ArrangingPayment`. The coupon codes are checked on that move: a coupon whose usage limit another checkout reached first, or whose promotion was disabled, is removed, and the order returned by `transitionOrderToState` shows the new total. In `ArrangingPayment`, changing the coupon codes, the addresses or the customer returns an `OrderModificationError`. To change them, transition the order back to `AddingItems` first.
 :::
 
 Other payment integrations have specific setup instructions you must follow:

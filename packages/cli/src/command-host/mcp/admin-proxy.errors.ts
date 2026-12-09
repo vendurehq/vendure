@@ -52,9 +52,9 @@ export const adminToolsErrors = {
             `The active channel was refused, so it was cleared and later calls use the default channel: ${message}`,
         fix: () => [
             {
-                path: ['admin', 'list_channels'],
+                path: ['admin', 'list_stores'],
                 input: {},
-                description: 'List the channels and their tokens, then call admin_set_active_channel again',
+                description: 'List the stores and their tokens, then call admin_set_active_store again',
             },
         ],
     }),

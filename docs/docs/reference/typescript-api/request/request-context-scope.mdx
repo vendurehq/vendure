@@ -1,0 +1,41 @@
+---
+title: "RequestContextScope"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="172" packageName="@vendure/core" since="4.0.0" />
+
+The Store, Market and SalesChannel a [RequestContext](/reference/typescript-api/request/request-context#requestcontext) is scoped to. Each one is optional:
+a global context has none of them, and a Store admin context has no SalesChannel.
+
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, each Channel is mirrored
+into one Store, one Market and one SalesChannel with the Channel's own id, and a context's scope
+is the mirror of its Channel.
+
+```ts title="Signature"
+interface RequestContextScope {
+    store?: Store;
+    market?: Market;
+    salesChannel?: SalesChannel;
+}
+```
+
+<div className="members-wrapper">
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}   />
+
+
+### market
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a>`}   />
+
+
+### salesChannel
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>`}   />
+
+
+
+
+</div>

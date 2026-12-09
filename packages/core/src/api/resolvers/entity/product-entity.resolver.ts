@@ -1,13 +1,12 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { ProductVariantListOptions } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { PaginatedList } from '@vendure/common/lib/shared-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
+import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+import { CacheKey } from '../../../common/constants';
 import { Translated } from '../../../common/types/locale-types';
-import { idsAreEqual } from '../../../common/utils';
 import { Asset } from '../../../entity/asset/asset.entity';
-import { ProductChannel } from '../../../entity/channel-assignment/channel-assignment.entities';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
@@ -16,6 +15,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
+import { readableOrUndefined, toOwnerResult } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { FacetValueService } from '../../../service/services/facet-value.service';
@@ -28,6 +28,12 @@ import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
+
+import {
+    resolveChannelsOfMember,
+    resolveEnabledInStore,
+    resolveStoreIdsOfMember,
+} from './store-membership-fields';
 
 @Resolver('Product')
 export class ProductEntityResolver {
@@ -67,6 +73,9 @@ export class ProductEntityResolver {
         @Parent() product: Product,
         @Relations({ entity: ProductVariant, omit: ['assets'] }) relations: RelationPaths<ProductVariant>,
     ): Promise<Array<Translated<ProductVariant>>> {
+        if (ctx.apiType === 'shop') {
+            return this.productVariantService.loadVariantsByProductId(ctx, product.id, relations);
+        }
         const { items: variants } = await this.productVariantService.getVariantsByProductId(
             ctx,
             product.id,
@@ -103,6 +112,7 @@ export class ProductEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() product: Product,
     ): Promise<Array<Translated<ProductOptionGroup>>> {
+        // TODO(v4-channels P8-1): in the Shop API, the options of variants the buyer may not see are still listed.
         return this.productOptionGroupService.getOptionGroupsByProductId(ctx, product.id);
     }
 
@@ -132,7 +142,8 @@ export class ProductEntityResolver {
     @ResolveField()
     async featuredAsset(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Asset | undefined> {
         if (product.featuredAsset !== undefined) {
-            return product.featuredAsset;
+            // A featured Asset owned by another Store is not shown, as in getFeaturedAsset()
+            return readableOrUndefined(ctx, product.featuredAsset);
         }
         return this.assetService.getFeaturedAsset(ctx, product);
     }
@@ -148,26 +159,47 @@ export class ProductAdminEntityResolver {
     constructor(
         private productService: ProductService,
         private channelAssignmentService: ChannelAssignmentService,
+        private requestContextCache: RequestContextCacheService,
     ) {}
 
-    /**
-     * The per-channel `enabled` value in the active Channel, from the ProductChannel row. `false` if
-     * it is not assigned to the active Channel.
-     */
     @ResolveField()
-    async enabledInChannel(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<boolean> {
-        const assignment = await this.channelAssignmentService.getAssignment<ProductChannel>(
+    enabledInChannel(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<boolean> {
+        return resolveEnabledInStore(
             ctx,
+            this.requestContextCache,
+            this.channelAssignmentService,
             Product,
+            CacheKey.ProductEnabledInChannelLoader,
             product,
         );
-        return assignment?.enabled ?? false;
     }
 
     @ResolveField()
-    async channels(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Channel[]> {
-        const isDefaultChannel = ctx.channel.code === DEFAULT_CHANNEL_CODE;
-        const channels = product.channels || (await this.productService.getProductChannels(ctx, product.id));
-        return channels.filter(channel => (isDefaultChannel ? true : idsAreEqual(channel.id, ctx.channelId)));
+    storeIds(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<ID[]> {
+        return resolveStoreIdsOfMember(
+            ctx,
+            this.requestContextCache,
+            this.channelAssignmentService,
+            Product,
+            CacheKey.ProductStoreIdsLoader,
+            product.id,
+        );
+    }
+
+    @ResolveField()
+    channels(@Ctx() ctx: RequestContext, @Parent() product: Product): Promise<Channel[]> {
+        return resolveChannelsOfMember(
+            ctx,
+            this.requestContextCache,
+            this.channelAssignmentService,
+            Product,
+            CacheKey.ProductChannelsLoader,
+            product.id,
+        );
+    }
+
+    @ResolveField()
+    owner(@Parent() product: Product) {
+        return toOwnerResult(product);
     }
 }

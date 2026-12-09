@@ -4,7 +4,7 @@ import { act } from 'react';
 import { createRoot } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { PermissionsTableGrid } from './permissions-table-grid.js';
+import { PermissionsTableGrid, withPermissionsAppliedAt } from './permissions-table-grid.js';
 
 (globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -19,8 +19,20 @@ vi.mock('@/vdb/hooks/use-grouped-permissions.js', () => ({
                     name: 'CreateProduct',
                     description: 'Grants permission to create Product',
                     assignable: true,
+                    scopes: ['GLOBAL'],
                 },
-                { name: 'ReadProduct', description: 'Grants permission to read Product', assignable: true },
+                {
+                    name: 'ReadProduct',
+                    description: 'Grants permission to read Product',
+                    assignable: true,
+                    scopes: ['GLOBAL', 'STORE'],
+                },
+                {
+                    name: 'UpdateProduct',
+                    description: 'Grants permission to update Product',
+                    assignable: true,
+                    scopes: ['GLOBAL', 'STORE'],
+                },
             ],
         },
         {
@@ -76,6 +88,31 @@ describe('PermissionsTableGrid', () => {
         });
     }
 
+    it('drops a permission the role holds but is not offered when another is toggled', async () => {
+        const onChange = vi.fn();
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={productionI18n({})}>
+                    <PermissionsTableGrid
+                        value={['CreateProduct', 'ReadProduct']}
+                        onChange={onChange}
+                        ownerKind="STORE"
+                    />
+                </I18nProvider>,
+            );
+        });
+        // CreateProduct is global-only, so a Store role is not offered it
+        expect(container.querySelector('[id$="-CreateProduct"]')).toBeNull();
+
+        const update = container.querySelector<HTMLElement>('[id$="-UpdateProduct"]');
+        expect(update).not.toBeNull();
+        await act(async () => {
+            update?.click();
+        });
+
+        expect(onChange).toHaveBeenCalledWith(['ReadProduct', 'UpdateProduct']);
+    });
+
     function uncompiledWarnings() {
         return warn.mock.calls.filter(([message]) => String(message).includes('Uncompiled message detected'));
     }
@@ -94,5 +131,34 @@ describe('PermissionsTableGrid', () => {
         expect(uncompiledWarnings()).toHaveLength(0);
         expect(container.textContent).toContain('Produkt');
         expect(container.textContent).toContain('Superadministrator');
+    });
+});
+
+describe('withPermissionsAppliedAt', () => {
+    const sections = [
+        {
+            id: 'a',
+            permissions: [
+                { name: 'CreateStore', scopes: ['GLOBAL'] },
+                { name: 'ReadStore', scopes: ['GLOBAL', 'STORE'] },
+            ],
+        },
+        { id: 'b', permissions: [{ name: 'ReadPoolCustomers', scopes: ['STORE'] }] },
+        { id: 'c', permissions: [{ name: 'Custom' }] },
+    ];
+
+    it('offers every permission to a global role', () => {
+        expect(withPermissionsAppliedAt(sections, 'GLOBAL')).toBe(sections);
+    });
+
+    it('offers a Store role the permissions which apply to a Store, and drops empty sections', () => {
+        const result = withPermissionsAppliedAt(sections, 'STORE');
+
+        expect(result.map(s => s.permissions.map(p => p.name))).toEqual([
+            ['ReadStore'],
+            ['ReadPoolCustomers'],
+            ['Custom'],
+        ]);
+        expect(withPermissionsAppliedAt(sections, 'SELLER').map(s => s.id)).toEqual(['c']);
     });
 });

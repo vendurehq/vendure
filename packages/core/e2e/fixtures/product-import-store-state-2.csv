@@ -1,0 +1,3 @@
+name,slug,description,assets,facets,optionGroups,optionValues,sku,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets
+Shared Kettle 2,shared-kettle,A better kettle,,brand:Steam,colour,Black,KETTLE-B,90,standard,5,false,,
+,,,,,,White,KETTLE-W,90,standard,5,false,,

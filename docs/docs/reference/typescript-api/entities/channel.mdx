@@ -2,7 +2,7 @@
 title: "Channel"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/channel/channel.entity.ts" sourceLine="40" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/channel/channel.entity.ts" sourceLine="38" packageName="@vendure/core" />
 
 A Channel represents a distinct sales channel and configures defaults for that
 channel.
@@ -61,11 +61,6 @@ class Channel extends VendureEntity {
         onUpdate: 'NO ACTION',
     })
     products: Product[];
-    @ManyToMany(type => ProductVariant, productVariant => productVariant.channels, {
-        onDelete: 'CASCADE',
-        onUpdate: 'NO ACTION',
-    })
-    productVariants: ProductVariant[];
     @ManyToMany(type => FacetValue, facetValue => facetValue.channels, {
         onDelete: 'CASCADE',
         onUpdate: 'NO ACTION',
@@ -106,18 +101,11 @@ class Channel extends VendureEntity {
         onUpdate: 'NO ACTION',
     })
     shippingMethods: ShippingMethod[];
-    @ManyToMany(type => Customer, customer => customer.channels, {
-        onDelete: 'CASCADE',
-        onUpdate: 'NO ACTION',
-    })
-    customers: Customer[];
     @ManyToMany(type => StockLocation, stockLocation => stockLocation.channels, {
         onDelete: 'CASCADE',
         onUpdate: 'NO ACTION',
     })
     stockLocations: StockLocation[];
-    @ManyToMany(type => ApiKey, apiKey => apiKey.channels, { onDelete: 'CASCADE' })
-    apiKeys: ApiKey[];
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
@@ -146,7 +134,7 @@ GraphQL API requests.
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>`}   />
 
-
+The Seller of a v3 multivendor Channel.
 ### sellerId
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
@@ -225,11 +213,6 @@ Zone's zone rate is the included rate.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product#product'>Product</a>[]`}   />
 
 
-### productVariants
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>[]`}   />
-
-
 ### facetValues
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/facet-value#facetvalue'>FacetValue</a>[]`}   />
@@ -270,19 +253,9 @@ Zone's zone rate is the included rate.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>[]`}   />
 
 
-### customers
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer#customer'>Customer</a>[]`}   />
-
-
 ### stockLocations
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]`}   />
-
-
-### apiKeys
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/api-key#apikey'>ApiKey</a>[]`}   />
 
 
 

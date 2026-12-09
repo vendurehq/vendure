@@ -1,0 +1,35 @@
+---
+title: "ListedEntityIds"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/role-grants.ts" sourceLine="251" packageName="@vendure/dashboard" since="4.0.0" />
+
+The Stores or Sellers a scope picker lists for the Role: `'ALL'` when the active user's global
+permissions cover it, otherwise those where it can be granted (for an owned Role, its owner)
+and the user's own ones, so that those where it cannot be granted can show the reason.
+
+```ts title="Signature"
+function listedEntityIds(role: GrantableRole, kind: EntityScopeKind, scopes: UserScopes | undefined, scopesByName: PermissionScopesByName, options: GrantOptions = {}): 'ALL' | string[]
+```
+Parameters
+
+### role
+
+<MemberInfo kind="parameter" type={`GrantableRole`} />
+
+### kind
+
+<MemberInfo kind="parameter" type={`EntityScopeKind`} />
+
+### scopes
+
+<MemberInfo kind="parameter" type={`UserScopes | undefined`} />
+
+### scopesByName
+
+<MemberInfo kind="parameter" type={`PermissionScopesByName`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`GrantOptions`} />
+

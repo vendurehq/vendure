@@ -128,8 +128,10 @@ export const Playground: Story = {
                                         header: 'Price Range',
                                         accessorFn: row => {
                                             const variants = row.variants ?? [];
-                                            if (variants.length === 0) return null;
-                                            const prices = variants.map(v => v.price);
+                                            const prices = variants.flatMap(v =>
+                                                v.price == null ? [] : [v.price],
+                                            );
+                                            if (prices.length === 0) return null;
                                             const min = Math.min(...prices);
                                             const max = Math.max(...prices);
                                             return { min, max, currency: variants[0].currencyCode };

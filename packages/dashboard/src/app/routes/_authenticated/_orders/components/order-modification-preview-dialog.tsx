@@ -33,6 +33,7 @@ import {
     toModifyOrderInput,
 } from '../utils/order-utils.js';
 
+import { PricingProblemList } from './order-pricing-status.js';
 import { OrderTable } from './order-table.js';
 import { PromotionFreezeChoice, PromotionFreezeChoiceValue } from './promotion-freeze-choice.js';
 
@@ -135,11 +136,14 @@ export function OrderModificationPreviewDialog({
                 result && result.__typename !== 'Order'
                     ? result.message || t`Unknown error`
                     : mutation.error?.message || null,
+            // The lines and shipping lines the change could not price
+            problems: result?.__typename === 'OrderPricingEstimateError' ? result.problems : [],
         };
     };
     const reapplied = previewResult(previewMutation);
     const kept = previewResult(keptDiscountsPreviewMutation);
     const error = reapplied.error ?? kept.error;
+    const errorProblems = reapplied.error ? reapplied.problems : kept.problems;
     const loading = previewMutation.isPending || keptDiscountsPreviewMutation.isPending;
     const discountComparison =
         reapplied.order && kept.order ? compareModificationDiscounts(kept.order, reapplied.order) : [];
@@ -199,7 +203,10 @@ export function OrderModificationPreviewDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent size="full" className="max-h-[90vh] [--dialog-padding:--spacing(8)] overflow-hidden flex flex-col">
+            <DialogContent
+                size="full"
+                className="max-h-[90vh] [--dialog-padding:--spacing(8)] overflow-hidden flex flex-col"
+            >
                 <DialogHeader>
                     <DialogTitle>
                         <Trans>Preview order modifications</Trans>
@@ -209,12 +216,13 @@ export function OrderModificationPreviewDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 flex-1 overflow-y-auto">
-                    {loading && (
-                        <LoadingState variant="spinner" label={<Trans>Loading preview…</Trans>} />
-                    )}
+                    {loading && <LoadingState variant="spinner" label={<Trans>Loading preview…</Trans>} />}
                     {error && (
-                        <Alert tone="critical">
-                            <AlertDescription>{error}</AlertDescription>
+                        <Alert tone="critical" data-testid="order-modification-error">
+                            <AlertDescription>
+                                {error}
+                                <PricingProblemList order={orderSnapshot} problems={errorProblems} />
+                            </AlertDescription>
                         </Alert>
                     )}
                     {needsPromotionChoice && !loading && !error && kept.order && reapplied.order && (

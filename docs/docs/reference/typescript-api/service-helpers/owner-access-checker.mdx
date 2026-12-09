@@ -1,0 +1,98 @@
+---
+title: "OwnerAccessChecker"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/owner-access-checker/owner-access-checker.ts" sourceLine="41" packageName="@vendure/core" since="4.0.0" />
+
+Checks who may edit the base data of an [Owned](/reference/typescript-api/entities/interfaces#owned) entity, and which owner a new entity gets.
+
+A user may edit an entity owned by the Store of the context, and a global admin, a user who
+holds one of the given permissions through a global role assignment, may edit any entity. This
+holds in a global context too: a global entity, or one owned by another Store, needs a global
+admin there as well. A role assignment in the default Channel's Store, which a request to the
+default Channel checks its permissions in, does not make a global admin. A Seller context, also
+of a global admin, may edit and create only the entities of its Seller.
+
+A context with no active user is trusted server code, such as a job or a plugin, and is not
+checked: the API's permission guards check the users.
+
+```ts title="Signature"
+class OwnerAccessChecker {
+    constructor(connection: TransactionalConnection, roleService: RoleService, configService: ConfigService)
+    canEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<boolean>;
+    canEditOrUnmigrated(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<boolean>;
+    assertCanEdit(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<void>;
+    assertCanEditOrUnmigrated(ctx: RequestContext, entity: Owned, permissions: Permission[]) => Promise<void>;
+    getEditableOrThrow(ctx: RequestContext, entity: T, permissions: Permission[]) => Promise<T>;
+    assertCanUpdate(ctx: RequestContext, options: OwnedUpdateCheck) => Promise<void>;
+    resolveCreateOwner(ctx: RequestContext, input: OwnerInput | null | undefined, permissions: Permission[], options: ResolveCreateOwnerOptions = {}) => Promise<OwnerColumnValues>;
+    canCreateFor(ctx: RequestContext, owner: OwnerColumnValues, permissions: Permission[]) => Promise<boolean>;
+}
+```
+
+<div className="members-wrapper">
+
+### canEdit
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
+
+True if the base data of the entity may be edited in the context.
+### canEditOrUnmigrated
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
+
+As `OwnerAccessChecker.canEdit`, but true for an entity without an owner, for entity
+types which are never global: no owner means a v3 row which has not been migrated yet.
+### assertCanEdit
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<void>`}   />
+
+Throws a `ForbiddenError` unless the base data of the entity may be edited in the context.
+### assertCanEditOrUnmigrated
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: <a href='/reference/typescript-api/entities/interfaces#owned'>Owned</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<void>`}   />
+
+As `OwnerAccessChecker.assertCanEdit`, but allows an entity without an owner, as
+`OwnerAccessChecker.canEditOrUnmigrated` does.
+### getEditableOrThrow
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: T, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<T>`}   />
+
+Returns a loaded entity if the context may read and edit it. Throws an `EntityNotFoundError`
+if the context can't read it, and a `ForbiddenError` if it may not edit it.
+### assertCanUpdate
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: <a href='/reference/typescript-api/service-helpers/owned-update-check#ownedupdatecheck'>OwnedUpdateCheck</a>) => Promise<void>`}   />
+
+Throws a `ForbiddenError` if an update input changes base data which may not be edited in
+the context. Any other context may still set the per-Store values: the fields named in
+`storeFields`, and the entity's Store-scoped custom fields.
+
+A field is a change only if its value differs from the entity's current value, so a client
+which sends back every field of the entity, changed or not, is not refused. Fields which are
+`undefined` in the input are not changes, and the `id` field is ignored.
+### resolveCreateOwner
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: OwnerInput | null | undefined, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[], options: <a href='/reference/typescript-api/service-helpers/resolve-create-owner-options#resolvecreateowneroptions'>ResolveCreateOwnerOptions</a> = {}) => Promise<OwnerColumnValues>`}   />
+
+The owner columns of an entity created in the context. With no input, the owner comes from
+the context: the Seller in a Seller context, which needs an entity type a Seller may own,
+global in a global context, and the context's Store otherwise. Throws a
+`ForbiddenError` unless the entity may be created for that owner, see
+`OwnerAccessChecker.canCreateFor`: a global owner, the default in a global context,
+or another Store needs a global admin, and a Seller owner a context which acts for the Seller.
+
+`options.allowedKinds` names the owner kinds of the entity type. An entity type which is never
+global (see `STORE_OR_SELLER_OWNED`) defaults to the context's Store, also in a global
+context.
+### canCreateFor
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, owner: OwnerColumnValues, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
+
+True if an entity with the given owner may be created in the context: the Store of the
+context, or any owner for a global admin. So in a global context, whose own owner is global
+(see `resolveCreateOwner()`), a user needs to be a global admin. A Seller owner also needs a
+context which acts for the Seller, and in a global context a global admin.
+
+
+</div>

@@ -1,0 +1,61 @@
+---
+title: "CustomerImpersonationOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="759" packageName="@vendure/core" since="4.0.0" />
+
+Options for logging in to the storefront as a Customer ("impersonation").
+
+An administrator with the `ImpersonateCustomer` permission calls the
+`createCustomerImpersonationCode` mutation of the Admin API. It returns a one-time code, valid
+for 60 seconds, and the storefront URL built by `getStorefrontUrl`. The storefront exchanges
+the code for a session with the `startImpersonationSession` mutation of the Shop API.
+
+```ts title="Signature"
+interface CustomerImpersonationOptions {
+    sessionDuration?: string | number;
+    getStorefrontUrl?: (
+        ctx: RequestContext,
+        input: { code: string; customer: Customer; expiresAt: Date },
+    ) => string | undefined | Promise<string | undefined>;
+    impersonationStrategy?: CustomerImpersonationStrategy;
+}
+```
+
+<div className="members-wrapper">
+
+### sessionDuration
+
+<MemberInfo kind="property" type={`string | number`} default={`'30m'`}   />
+
+The time after which an impersonation session ends. It counts from the start of the
+session and is not extended by activity.
+
+If passed as a number should represent milliseconds and if passed as a string describes a
+time span per [zeit/ms](https://github.com/zeit/ms.js). Eg: `60`, `'2 days'`, `'10h'`, `'7d'`
+### getStorefrontUrl
+
+<MemberInfo kind="property" type={`(         ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>,         input: { code: string; customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>; expiresAt: Date },     ) => string | undefined | Promise<string | undefined>`} default={`undefined`}   />
+
+Returns the URL of the storefront page which exchanges the code for a session. The
+Dashboard opens this URL in a new tab. Without this function, the
+`createCustomerImpersonationCode` mutation returns no URL and the Dashboard tells the
+administrator that logging in as a Customer is not configured.
+
+The code is a credential until it is used or expires. Put it in the URL fragment, or let
+the storefront page redirect to a URL without the code at once, so that it does not stay
+in browser history, server logs or `Referer` headers.
+
+*Example*
+
+```ts
+getStorefrontUrl: (ctx, { code }) => `https://shop.example.com/impersonate#code=${code}`,
+```
+### impersonationStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstrategy'>CustomerImpersonationStrategy</a>`} default={`<a href='/reference/typescript-api/auth/customer-impersonation-strategy#defaultcustomerimpersonationstrategy'>DefaultCustomerImpersonationStrategy</a>`}   />
+
+Decides whether an administrator may log in as a given Customer.
+
+
+</div>

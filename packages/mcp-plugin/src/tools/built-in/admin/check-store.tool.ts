@@ -4,10 +4,10 @@ import { idSchema, MAX_ID_LIST_LENGTH, McpTool, McpToolHandler } from '@vendure/
 import { z } from 'zod';
 
 const checkStoreInput = z.strictObject({
-    channelIds: z
+    storeIds: z
         .array(idSchema)
         .max(MAX_ID_LIST_LENGTH)
-        .describe('Check only these channels. Leave out to check every channel you can read.')
+        .describe('Check only these stores. Leave out to check every store you can read.')
         .optional(),
 });
 
@@ -17,7 +17,7 @@ type CheckStoreInput = z.infer<typeof checkStoreInput>;
     name: 'check_store',
     toolset: 'admin',
     description:
-        'Check whether each channel can take an order, and list the setup gaps that stop it: missing tax rates, ' +
+        'Check whether each store can take an order, and list the setup gaps that stop it: missing tax rates, ' +
         'prices, shipping, payment or stock locations. Each finding has a code, and fixes given as admin tool calls. ' +
         'Fix paths name the tools as vendure mcp does, with an "admin_" prefix: on this server, call them without it. ' +
         'It changes nothing.',
@@ -27,7 +27,7 @@ type CheckStoreInput = z.infer<typeof checkStoreInput>;
         'why can customers not check out',
         'store setup checklist',
         'find configuration problems',
-        'can this channel take orders',
+        'can this store take orders',
     ],
     permissions: [Permission.ReadSettings],
     behavior: 'readonly',
@@ -38,6 +38,12 @@ export class CheckStoreTool implements McpToolHandler<CheckStoreInput> {
     constructor(private readonly storeReadinessService: StoreReadinessService) {}
 
     execute(ctx: RequestContext, input: CheckStoreInput) {
-        return this.storeReadinessService.check(ctx, { channelIds: input.channelIds });
+        const options = input.storeIds
+            ? { storeIds: input.storeIds, channelIds: input.storeIds }
+            : {};
+        return this.storeReadinessService.check(
+            ctx,
+            options as Parameters<StoreReadinessService['check']>[1],
+        );
     }
 }

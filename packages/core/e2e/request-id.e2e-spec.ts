@@ -1,5 +1,5 @@
 import { LogLine } from '@vendure/common/lib/log';
-import { DefaultJobQueuePlugin, DefaultLogger, LogLevel, mergeConfig } from '@vendure/core';
+import { ConfigService, DefaultJobQueuePlugin, DefaultLogger, LogLevel, mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -42,8 +42,8 @@ describe('Request IDs', () => {
             ],
         }),
     );
-    const baseUrl = `http://localhost:${activeConfig.apiOptions.port}`;
-    const adminApiUrl = `${baseUrl}/${activeConfig.apiOptions.adminApiPath}`;
+    const baseUrl = () => `http://localhost:${server.app.get(ConfigService).apiOptions.port}`;
+    const adminApiUrl = () => `${baseUrl()}/${activeConfig.apiOptions.adminApiPath}`;
     let stdOutSpy: MockInstance<typeof process.stdout.write>;
 
     beforeAll(async () => {
@@ -84,7 +84,7 @@ describe('Request IDs', () => {
     }
 
     function queryAdministrators(headers: Record<string, string> = {}) {
-        return fetch(adminApiUrl, {
+        return fetch(adminApiUrl(), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', ...headers },
             body: JSON.stringify({ query: '{ administrators { totalItems } }' }),
@@ -125,7 +125,7 @@ describe('Request IDs', () => {
     });
 
     it('writes the ID on the log line of a job which failed', async () => {
-        const response = await adminClient.fetch(`${baseUrl}/request-id-test/failing-job`, {
+        const response = await adminClient.fetch(`${baseUrl()}/request-id-test/failing-job`, {
             headers: { 'x-request-id': 'e2e-failing-job' },
         });
         const { jobId } = await response.json();
@@ -148,7 +148,7 @@ describe('Request IDs', () => {
 
         beforeAll(async () => {
             stdOutSpy.mockClear();
-            const response = await adminClient.fetch(`${baseUrl}/request-id-test`, {
+            const response = await adminClient.fetch(`${baseUrl()}/request-id-test`, {
                 headers: { 'x-request-id': 'e2e-with-job' },
             });
             const body = await response.json();

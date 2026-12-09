@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
-import { NoBuyerPriceError } from '../../common/error/errors';
+import { UnpurchasableVariantError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 import { PriceCalculationResult } from '../../common/types/common-types';
 import { Order } from '../../entity/order/order.entity';
@@ -73,6 +73,7 @@ async function calculate(
     };
     const buyerIdentityService = {
         forCustomer: (ctx: RequestContext, customerId: unknown) => ({
+            getCompany: () => Promise.resolve(undefined),
             getCustomerId: () => Promise.resolve(customerId),
         }),
     };
@@ -107,7 +108,16 @@ describe('DefaultOrderItemPriceCalculationStrategy', () => {
 
         expect(await result).toEqual({ price: 500, priceIncludesTax: false });
         expect(calls).toEqual([
-            { args: { quantity: 3, data: { unitCode: 'BOX' }, buyer: expect.any(Object) }, customerId: 42 },
+            {
+                args: {
+                    quantity: 3,
+                    data: { unitCode: 'BOX' },
+                    buyer: expect.any(Object),
+                    order: expect.any(Order),
+                    sellerId: null,
+                },
+                customerId: 42,
+            },
         ]);
         expect(calls[0].args.data).not.toBe(customFields);
     });
@@ -154,6 +164,6 @@ describe('DefaultOrderItemPriceCalculationStrategy', () => {
     it('throws when the buyer price strategy gives no price', async () => {
         const { result } = await calculate(false, {}, undefined);
 
-        await expect(result).rejects.toBeInstanceOf(NoBuyerPriceError);
+        await expect(result).rejects.toBeInstanceOf(UnpurchasableVariantError);
     });
 });

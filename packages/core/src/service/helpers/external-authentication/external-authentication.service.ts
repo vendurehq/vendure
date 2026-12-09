@@ -4,7 +4,11 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { EntityNotFoundError, UnverifiedExternalEmailError } from '../../../common/error/errors';
+import {
+    EntityNotFoundError,
+    UnverifiedExternalEmailError,
+    UserInputError,
+} from '../../../common/error/errors';
 import { isEmailAddressLike, normalizeEmailAddress } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Administrator } from '../../../entity/administrator/administrator.entity';
@@ -13,13 +17,15 @@ import { Customer } from '../../../entity/customer/customer.entity';
 import { Role } from '../../../entity/role/role.entity';
 import { User } from '../../../entity/user/user.entity';
 import { AdministratorService } from '../../services/administrator.service';
-import { ChannelService } from '../../services/channel.service';
 import { CustomerService } from '../../services/customer.service';
 import { HistoryService } from '../../services/history.service';
 import { RoleAssignmentService } from '../../services/role-assignment.service';
 import { RoleService } from '../../services/role.service';
-import { IdentityScopeService } from '../identity-scope/identity-scope.service';
+import { CustomerStoreLinkService } from '../customer-store-link/customer-store-link.service';
+import { joinLinkedToStore } from '../customer-store-link/customer-visibility';
 import { StoredMediaUpload } from '../stored-media/stored-media.service';
+import { getActivePoolId } from '../utils/pool-scope';
+import { getRoleOwnerScope, RoleAssignmentPair, RoleAssignmentScope } from '../utils/role-assignment-scope';
 
 /**
  * @description
@@ -36,9 +42,8 @@ export class ExternalAuthenticationService {
         private historyService: HistoryService,
         private customerService: CustomerService,
         private administratorService: AdministratorService,
-        private channelService: ChannelService,
+        private customerStoreLinkService: CustomerStoreLinkService,
         private roleService: RoleService,
-        private identityScopeService: IdentityScopeService,
     ) {}
 
     /**
@@ -46,10 +51,10 @@ export class ExternalAuthenticationService {
      * Looks up a User based on their identifier from an external authentication
      * provider, ensuring this User is associated with a Customer account.
      *
-     * The lookup is always limited to Customers in the identity scope of the active Channel (see
-     * {@link IdentityScopeStrategy}), because the same external identity can belong to a different
-     * Customer in each scope. By default the Customer must also be a member of the active Channel.
-     * Pass `false` as the `checkCurrentChannelOnly` argument to accept any Channel in the scope.
+     * The lookup is always limited to Customers in the {@link CustomerPool} of the active Store,
+     * because the same external identity can belong to a different Customer in each pool. By
+     * default the Customer must also be a member of the active Channel. Pass `false` as the
+     * `checkCurrentChannelOnly` argument to accept any Channel whose Store is in the pool.
      */
     async findCustomerUser(
         ctx: RequestContext,
@@ -57,14 +62,14 @@ export class ExternalAuthenticationService {
         externalIdentifier: string,
         checkCurrentChannelOnly = true,
     ): Promise<User | undefined> {
-        // The same external identity can be linked to a different customer User in each identity
-        // scope, so the lookup is limited to Users whose Customer is in the active scope.
-        const identityScope = await this.identityScopeService.getActiveScope(ctx);
+        // The same external identity can be linked to a different customer User in each pool, so
+        // the lookup is limited to Users whose Customer is in the active pool.
+        const poolId = await getActivePoolId(ctx, this.connection);
         const user = await this.findUserByExternalIdentity(ctx, strategy, externalIdentifier, qb =>
             qb
                 .innerJoin(Customer, 'customer', 'customer.userId = user.id')
                 .andWhere('customer.deletedAt IS NULL')
-                .andWhere('customer.identityScope = :identityScope', { identityScope }),
+                .andWhere('customer.poolId = :poolId', { poolId }),
         );
 
         if (user) {
@@ -176,22 +181,22 @@ export class ExternalAuthenticationService {
         const savedUser = await this.connection.getRepository(ctx, User).save(user);
 
         let customer: Customer;
-        // The existing Customer may be in another Channel. It is not assigned to the current Channel
-        // here: CustomerChannelAssignmentService does that on the next request, if the
-        // CustomerChannelAssignmentStrategy allows it.
+        // The existing Customer may be linked to another Store. It is not linked to the current Store
+        // here: CustomerStoreLinkService does that on the next request, if the
+        // CustomerStoreLinkStrategy allows it.
         const existingCustomer = await this.customerService.findOneByUserId(ctx, savedUser.id, false);
         if (existingCustomer) {
             customer = existingCustomer;
         } else {
             customer = new Customer({
                 emailAddress,
-                identityScope: await this.identityScopeService.getActiveScope(ctx),
+                poolId: await getActivePoolId(ctx, this.connection),
                 firstName: config.firstName,
                 lastName: config.lastName,
                 user: savedUser,
             });
-            await this.channelService.assignToCurrentChannel(customer, ctx);
             await this.connection.getRepository(ctx, Customer).save(customer);
+            await this.customerStoreLinkService.linkToStore(ctx, customer.id);
         }
 
         await this.historyService.createHistoryEntryForCustomer({
@@ -233,24 +238,30 @@ export class ExternalAuthenticationService {
             firstName?: string;
             lastName?: string;
             /**
-             * Roles to grant. A Role owned by a Channel other than the default one is granted on
-             * that Channel; a shared Role on the active Channel, which the client chooses with
-             * the vendure-token header. To name the Channel, use roleAssignments.
-             *
-             * @deprecated since 4.0.0, use roleAssignments
+             * Roles to grant at the scope of the request: globally in a request to the default
+             * Channel, otherwise in the Store of the active Channel, which the client chooses with
+             * the vendure-token header. A Role owned by a Store or Seller is granted at its owner,
+             * and the SuperAdmin Role always globally. To choose the scope, use roleAssignments.
              */
             roles?: Role[];
             /**
-             * The Roles to grant, each on the given Channel. The Role must be assignable there:
-             * a shared Role on any Channel, any other Role on its owner only.
+             * The Roles to grant, each at an explicit scope: globally (both ids null), in a Store
+             * (storeId) or for a Seller (sellerId). The Role must be assignable at that scope,
+             * or the call throws: a global Role at any scope, an owned Role at its owner only.
              *
              * @since 4.0.0
              */
-            roleAssignments?: Array<{ role: Role; channelId: ID }>;
+            roleAssignments?: Array<{ role: Role; scope: RoleAssignmentScope }>;
             /** An optional provider profile image to use as the Administrator avatar. */
             avatar?: Promise<StoredMediaUpload> | StoredMediaUpload;
         },
     ) {
+        // Checked before anything is written, so that a bad scope leaves no User behind
+        for (const { scope } of config.roleAssignments ?? []) {
+            if (scope.storeId != null && scope.sellerId != null) {
+                throw new UserInputError('error.role-assignment-scope-invalid', { kind: 'store and seller' });
+            }
+        }
         const newUser = new User({
             identifier: config.identifier,
             verified: true,
@@ -267,18 +278,24 @@ export class ExternalAuthenticationService {
         const savedUser = await this.connection.getRepository(ctx, User).save(newUser);
         // The strategy has already decided which Roles this User gets and there is no actor
         // whose grant rights could apply, so the write goes through the unauthorized
-        // primitive, which still enforces Role ownership. The active Channel comes from the
-        // client, so it is used only for shared Roles.
-        const pairs = [
-            ...(config.roleAssignments ?? []).map(({ role, channelId }) => ({ roleId: role.id, channelId })),
-        ];
-        for (const role of config.roles ?? []) {
-            const channelId =
-                role.channelId != null && !(await this.roleService.isSharedRole(ctx, role))
-                    ? role.channelId
-                    : ctx.channelId;
-            pairs.push({ roleId: role.id, channelId });
-        }
+        // primitive, which still enforces Role ownership.
+        const pairs: RoleAssignmentPair[] = (config.roleAssignments ?? []).map(({ role, scope }) => ({
+            roleId: role.id,
+            scope: { storeId: scope.storeId ?? null, sellerId: scope.sellerId ?? null },
+        }));
+        // A Role in `roles` is assigned as the `roleIds` inputs assign a global Role: at the
+        // request's scope, and the SuperAdmin Role globally. A Role owned by a Store or Seller
+        // is assigned there, the only scope it allows.
+        const roles = config.roles ?? [];
+        pairs.push(
+            ...(await this.roleAssignmentService.getDeprecatedInputPairs(
+                ctx,
+                roles.filter(role => this.roleService.isGlobalRole(role)).map(role => role.id),
+            )),
+            ...roles
+                .filter(role => !this.roleService.isGlobalRole(role))
+                .map(role => ({ roleId: role.id, scope: getRoleOwnerScope(role) })),
+        );
         await this.roleAssignmentService.createAssignments(ctx, savedUser.id, pairs);
 
         const administrator = await this.connection.getRepository(ctx, Administrator).save(
@@ -341,9 +358,9 @@ export class ExternalAuthenticationService {
      * Looks up any User, customer or administrator, by an external identity.
      *
      * @deprecated Use {@link ExternalAuthenticationService.findCustomerUser} or
-     * {@link ExternalAuthenticationService.findAdministratorUser}. With a non-global
-     * {@link IdentityScopeStrategy} one external identity can be linked to a different customer User
-     * in each identity scope, and this method returns any one of them.
+     * {@link ExternalAuthenticationService.findAdministratorUser}. With several
+     * {@link CustomerPool}s one external identity can be linked to a different customer User in
+     * each pool, and this method returns any one of them.
      */
     async findUser(
         ctx: RequestContext,
@@ -372,31 +389,28 @@ export class ExternalAuthenticationService {
     }
 
     private async findExistingCustomerUserByEmailAddress(ctx: RequestContext, emailAddress: string) {
-        // Prefer a Customer in the current Channel, as several Customers can have the same email
-        // address in different case. See #5559
+        // Both lookups are in the active pool. Prefer a Customer linked to the active Store, as
+        // several Customers can have the same email address in different case. See #5559
         return (
-            (await this.findCustomerUserByEmailAddress(ctx, emailAddress, ctx.channelId)) ??
+            (await this.findCustomerUserByEmailAddress(ctx, emailAddress, ctx.store?.id)) ??
             this.findCustomerUserByEmailAddress(ctx, emailAddress)
         );
     }
 
-    private async findCustomerUserByEmailAddress(ctx: RequestContext, emailAddress: string, channelId?: ID) {
+    private async findCustomerUserByEmailAddress(ctx: RequestContext, emailAddress: string, storeId?: ID) {
         const qb = this.connection
             .getRepository(ctx, Customer)
             .createQueryBuilder('customer')
             // A guest Customer has no User, so it must not hide a registered account.
             .innerJoinAndSelect('customer.user', 'user')
-            .leftJoin('customer.channels', 'channel')
             .leftJoinAndSelect('user.authenticationMethods', 'authMethod')
             .andWhere('user.deletedAt IS NULL')
-            .andWhere('customer.identityScope = :identityScope', {
-                identityScope: await this.identityScopeService.getActiveScope(ctx),
-            })
+            .andWhere('customer.poolId = :poolId', { poolId: await getActivePoolId(ctx, this.connection) })
             // Use the oldest of several matching Customers, so that the result does not depend
             // on the database.
             .orderBy('customer.createdAt', 'ASC');
-        if (channelId) {
-            qb.andWhere('channel.id = :channelId', { channelId });
+        if (storeId != null) {
+            joinLinkedToStore(qb, 'customer', storeId);
         }
         // The email address is already normalized. Compare case-insensitively, so that a Customer
         // whose email address was saved with capital letters is also found. See #5559
@@ -415,8 +429,8 @@ export class ExternalAuthenticationService {
      * provider. Creates the user if does not exist. Unlike `findCustomerUser` and `findAdministratorUser`,
      * this method does not enforce that the User is associated with an Administrator account.
      *
-     * Customer Users are never returned: with a non-global {@link IdentityScopeStrategy} one external
-     * identity can belong to a different customer User in each identity scope, and an Administrator
+     * Customer Users are never returned: with several {@link CustomerPool}s one external identity
+     * can belong to a different customer User in each pool, and an Administrator
      * attached to one of them would share its login. Use `findCustomerUser` and `createCustomerAndUser`
      * for customers.
      *

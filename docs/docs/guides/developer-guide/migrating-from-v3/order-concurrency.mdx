@@ -45,7 +45,7 @@ async myMutation(@Ctx() ctx: RequestContext) {
 }
 ```
 
-You can also change the default for every transaction with `entityOptions.transactionIsolationLevel`. Setting `'REPEATABLE READ'` there on MySQL or MariaDB brings the lost updates on Orders back.
+You can also change the default for every transaction with `entityOptions.transactionIsolationLevel`. Setting `'REPEATABLE READ'` there on MySQL or MariaDB brings the lost updates on Orders back. It also lets concurrent checkouts use a usage-limited coupon beyond its limit: the usage count on the move to `ArrangingPayment` reads a snapshot taken before the Promotion row is locked, so the checkouts don't see each other.
 
 **Done when:** you have checked the plugins which read the same data several times in one transaction.
 

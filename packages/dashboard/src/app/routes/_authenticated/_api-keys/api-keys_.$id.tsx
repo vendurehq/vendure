@@ -4,7 +4,7 @@ import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatab
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
-import { DEFAULT_CHANNEL_CODE, NEW_ENTITY_PATH } from '@/vdb/constants.js';
+import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     CustomFieldsPageBlock,
@@ -18,7 +18,6 @@ import {
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchanged-translations.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
@@ -26,11 +25,11 @@ import { VariablesOf } from 'gql.tada';
 import { useState } from 'react';
 import { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
-import {
-    completeRoleAssignmentPairs,
-    RoleAssignmentPair,
-} from '../_administrators/components/role-assignments-editor.js';
 import { RolesPageBlock } from '../_administrators/components/roles-page-block.js';
+import {
+    RoleAssignmentValue,
+    toRoleAssignmentInputs,
+} from '../_administrators/utils/role-assignment-scopes.js';
 import { apiKeyDetailDocument, createApiKeyDocument, updateApiKeyDocument } from './api-keys.graphql.js';
 import { ApiKeySecretDialog } from './components/api-key-secret-dialog.js';
 import { RotateApiKeyButton } from './components/rotate-api-key-button.js';
@@ -94,7 +93,9 @@ function ApiKeyDetailPage() {
         transformCreateInput: input => {
             const transformed = {
                 ...input,
-                roleAssignments: completeRoleAssignmentPairs(input.roleAssignments),
+                roleAssignments: toRoleAssignmentInputs(
+                    input.roleAssignments as unknown as RoleAssignmentValue[] | undefined,
+                ),
             };
             delete transformed.roleIds;
             return transformed;
@@ -136,14 +137,7 @@ function ApiKeyDetailPage() {
     // useDetailPage types the form on the update input, and roleAssignments is a creation
     // input only: once the API key exists, assignments are edited through their own
     // mutations (RolesPageBlock), not through updateApiKey.
-    const createForm = form as unknown as UseFormReturn<{ roleAssignments: RoleAssignmentPair[] }>;
-    // An API key belongs to the Channel it was created on and to the default Channel, and it is
-    // read here through one of them, so these two are always among its Channels. A key created on
-    // another Channel and read from the default Channel gets its grants there by switching to it.
-    const { activeChannel, channels } = useChannel();
-    const defaultChannelId = channels.find(channel => channel.code === DEFAULT_CHANNEL_CODE)?.id;
-    const apiKeyChannelIds = [activeChannel?.id, defaultChannelId].filter((id): id is string => !!id);
-
+    const createForm = form as unknown as UseFormReturn<{ roleAssignments: RoleAssignmentValue[] }>;
     const handleRotateSuccess = (newApiKey: string) => {
         setGeneratedApiKey(newApiKey);
         setGeneratedLookupId(entity?.lookupId);
@@ -187,7 +181,7 @@ function ApiKeyDetailPage() {
                     createForm={creatingNewEntity ? createForm : undefined}
                     user={entity?.user}
                     onChange={refreshEntity}
-                    apiKeyChannelIds={apiKeyChannelIds}
+                    forApiKey
                 />
                 <CustomFieldsPageBlock column="main" entityType="ApiKey" control={form.control} />
                 {!creatingNewEntity && entity && (

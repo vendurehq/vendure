@@ -1,9 +1,9 @@
 import { ConfigurableOperation } from '@vendure/common/lib/generated-types';
-import { DeepPartial } from '@vendure/common/lib/shared-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import type { RequestContext } from '../../api/common/request-context';
-import { ChannelAware } from '../../common/types/common-types';
+import { ChannelAware, Owned } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
@@ -13,6 +13,10 @@ import {
 } from '../channel-assignment/channel-custom-fields';
 import { Channel } from '../channel/channel.entity';
 import { CustomPaymentMethodFields } from '../custom-entity-fields';
+import { Market } from '../market/market.entity';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { Seller } from '../seller/seller.entity';
+import { Store } from '../store/store.entity';
 
 import { PaymentMethodTranslation } from './payment-method-translation.entity';
 
@@ -21,13 +25,26 @@ import { PaymentMethodTranslation } from './payment-method-translation.entity';
  * A PaymentMethod is created automatically according to the configured {@link PaymentMethodHandler}s defined
  * in the {@link PaymentOptions} config.
  *
+ * A PaymentMethod is owned by one Store, and only that Store offers it. It can be restricted to
+ * some of the Store's Markets. A `code` can be used by several Stores, each with its own method.
+ * A Seller does not own PaymentMethods.
+ *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
-export class PaymentMethod extends VendureEntity implements Translatable, ChannelAware, HasCustomFields {
+export class PaymentMethod
+    extends VendureEntity
+    implements Translatable, ChannelAware, HasCustomFields, Owned
+{
     constructor(input?: DeepPartial<PaymentMethod>) {
         super(input);
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     name: LocaleString;
 
@@ -49,12 +66,22 @@ export class PaymentMethod extends VendureEntity implements Translatable, Channe
     @JoinTable({ synchronize: false })
     channels: Channel[];
 
+    /**
+     * @description
+     * The Markets in which the method is offered. Empty means every Market of its Store.
+     *
+     * @since 4.0.0
+     */
+    @ManyToMany(type => Market)
+    @JoinTable()
+    markets: Market[];
+
     @Column(type => CustomPaymentMethodFields)
     customFields: CustomPaymentMethodFields;
 
     /**
      * @description
-     * Returns the values of the PaymentMethod's channel-scoped custom fields in a Channel, or `undefined` if
+     * Returns the values of the PaymentMethod's Store-scoped custom fields in a Channel, or `undefined` if
      * it is not assigned to that Channel. A PaymentMethod loaded with a RequestContext already has the
      * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.

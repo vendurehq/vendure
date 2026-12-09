@@ -6,18 +6,16 @@ import {
     SortOrder,
 } from '@vendure/common/lib/generated-types';
 import { SUPER_ADMIN_USER_IDENTIFIER } from '@vendure/common/lib/shared-constants';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql } from './graphql/graphql-admin';
+import { graphql } from './graphql/graphql-admin';
 import {
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     deleteAdministratorDocument,
     getActiveAdministratorDocument,
@@ -26,6 +24,7 @@ import {
     updateAdministratorDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 const assignRoleToAdministratorDocument = graphql(`
     mutation AssignRoleToAdministrator($administratorId: ID!, $roleId: ID!) {
@@ -68,30 +67,23 @@ describe('Administrator visibility', () => {
     let channelAId: string;
     let staffRoleId: string;
 
-    const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
-        input => !!input.defaultLanguageCode,
-    );
-
     async function createTestChannel(code: string, token: string) {
-        const { createChannel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId } = await createStore(adminClient, {
+            code,
+            token,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        channelGuard.assertSuccess(createChannel);
-        return createChannel.id;
+        return storeId;
     }
 
     async function createTestAdministrator(
         emailAddress: string,
         firstName: string,
-        roleAssignments: Array<{ roleId: string; channelId: string }>,
+        roleAssignments: Array<{ roleId: string; scope: ReturnType<typeof storeScope> }>,
     ) {
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
             input: { emailAddress, firstName, lastName: 'Test', password: 'test-password', roleAssignments },
@@ -150,27 +142,27 @@ describe('Administrator visibility', () => {
         staffRoleId = staffRole.id;
 
         channelAAdminId = await createTestAdministrator(channelAAdmin.emailAddress, 'Alice', [
-            { roleId: adminManagerRole.id, channelId: channelAId },
+            { roleId: adminManagerRole.id, scope: storeScope(channelAId) },
         ]);
         // The B-only counterpart of channelAAdmin.
         channelBAdminId = await createTestAdministrator(channelBAdmin.emailAddress, 'Bea', [
-            { roleId: adminManagerRole.id, channelId: channelBId },
+            { roleId: adminManagerRole.id, scope: storeScope(channelBId) },
         ]);
         bothChannelsAdminId = await createTestAdministrator(bothChannelsAdmin.emailAddress, 'Bob', [
-            { roleId: adminManagerRole.id, channelId: channelAId },
-            { roleId: adminManagerRole.id, channelId: channelBId },
+            { roleId: adminManagerRole.id, scope: storeScope(channelAId) },
+            { roleId: adminManagerRole.id, scope: storeScope(channelBId) },
         ]);
         channelAStaffId = await createTestAdministrator(channelAStaff.emailAddress, 'Carol', [
-            { roleId: staffRole.id, channelId: channelAId },
+            { roleId: staffRole.id, scope: storeScope(channelAId) },
         ]);
         channelBStaffId = await createTestAdministrator('channel-b-staff@test.com', 'Dave', [
-            { roleId: catalogRole.id, channelId: channelBId },
+            { roleId: catalogRole.id, scope: storeScope(channelBId) },
         ]);
         // Holds the same Role on both Channels, so one visible row and one hidden row for a
         // Channel A administrator.
         bothChannelsStaffId = await createTestAdministrator(bothChannelsStaff.emailAddress, 'Frank', [
-            { roleId: staffRole.id, channelId: channelAId },
-            { roleId: staffRole.id, channelId: channelBId },
+            { roleId: staffRole.id, scope: storeScope(channelAId) },
+            { roleId: staffRole.id, scope: storeScope(channelBId) },
         ]);
         // An Administrator with no RoleAssignments at all belongs to no Channel, so only an actor
         // holding ReadAdministrator on every Channel sees them. None of the actors below does.
@@ -300,7 +292,7 @@ describe('Administrator visibility', () => {
                     firstName: 'Grace',
                     lastName: 'CreatedA',
                     password: 'test-password',
-                    roleAssignments: [{ roleId: staffRoleId, channelId: channelAId }],
+                    roleAssignments: [{ roleId: staffRoleId, scope: storeScope(channelAId) }],
                 },
             });
 

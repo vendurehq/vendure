@@ -1,10 +1,23 @@
 type Product implements Node {
-    channels: [Channel!]!
+    """
+    The Channels of the Stores which have the Product, including a Store where only a Seller sells
+    one of its variants, through an approved Listing.
+    """
+    channels: [Channel!]! @deprecated(reason: "Use storeIds")
+    """
+    The ids of the Stores the Product is in, listed or paused: see productStoreListings. In a Store
+    context, only that Store, if the Product is in it. Since 4.0.0
+    """
+    storeIds: [ID!]!
     """
     Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
     also enabled globally (`enabled`).
     """
     enabledInChannel: Boolean!
+    """
+    The owner of the Product, who may edit its base data and its variants. Since 4.0.0
+    """
+    owner: Owner
 }
 
 type ProductVariantPrice {
@@ -36,11 +49,86 @@ type ProductVariant implements Node {
     The total allocated stock, counted in the same way as `stockOnHand`.
     """
     stockAllocated: Int!
+    """
+    The units which active stock reservations hold, of every offer of the ProductVariant: those of
+    the lines of active Orders, and the holds made by plugins. Since 4.0.0
+    """
+    stockReserved: Int!
+    "The active stock reservations, soonest to expire first. Since 4.0.0"
+    stockReservations: [StockReservation!]!
     outOfStockThreshold: Int!
     "When true, the `outOfStockThreshold` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"
     useGlobalOutOfStockThreshold: Boolean!
     prices: [ProductVariantPrice!]!
+    """
+    The entries of the ProductVariant in every PriceList the context can read, with their lists, so
+    its prices can be compared across currencies and Markets. Since 4.0.0
+    """
+    priceListEntries(options: PriceListEntryListOptions): PriceListEntryList!
     stockLevels: [StockLevel!]!
     stockMovements(options: StockMovementListOptions): StockMovementList!
-    channels: [Channel!]!
+    """
+    The Channels of the Stores which have the variant, including a Store where only a Seller sells
+    it, through an approved Listing.
+    """
+    channels: [Channel!]! @deprecated(reason: "Use storeIds")
+    """
+    The ids of the Stores in which the shop lists the variant, or has paused it: see
+    productVariantStoreListings. In a Store context, only that Store, if the variant is in it.
+    Since 4.0.0
+    """
+    storeIds: [ID!]!
+}
+
+"""
+Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper sees only that a
+variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
+"""
+enum NotPurchasableReason {
+    "The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel"
+    NOT_LISTED
+    "The Market of the request excludes the ProductVariant or its Product"
+    MARKET_EXCLUDED
+    "The assortment of the request's SalesChannel does not offer the ProductVariant"
+    NOT_IN_SALES_CHANNEL
+    "A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0"
+    NOT_VISIBLE_TO_BUYER
+    "The ProductVariant has a price in the active Channel, but not in the active currency"
+    PRICE_MISSING
+    "The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"
+    NO_BUYER_PRICE
+    "The ProductVariant tracks its inventory and has no saleable stock"
+    OUT_OF_STOCK
+}
+
+extend type PurchasableStatus {
+    """
+    More about the reason, from the BuyerVisibilityStrategy when the reason is NOT_VISIBLE_TO_BUYER
+    and a buyer is checked, for example which buyer catalogs were checked. Since 4.0.0
+    """
+    detail: String
+}
+
+extend type ProductVariant {
+    """
+    Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+    status of the shop's own offer, as for `price`. Buyer visibility is checked only with a `buyer`.
+    Since 4.0.0
+    """
+    purchasable(buyer: PurchasableBuyerInput): PurchasableStatus!
+}
+
+extend type Offer {
+    "Whether the offer can be bought. Buyer visibility is checked only with a `buyer`. Since 4.0.0"
+    purchasable(buyer: PurchasableBuyerInput): PurchasableStatus!
+}
+
+"The buyer to check `purchasable` for. Since 4.0.0"
+input PurchasableBuyerInput {
+    customerId: ID!
+    """
+    The Company the Customer buys for. Core has no Company, so it is passed to the strategies,
+    which must check that the Customer belongs to it
+    """
+    companyId: ID
 }

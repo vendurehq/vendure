@@ -355,9 +355,6 @@ describe('defineDashboardExtension - navSections', () => {
     it('stores a predicate attached by the function form of navSections', () => {
         const ctx = buildDashboardUserContext({
             administrator: undefined,
-            channels: undefined,
-            activeChannel: undefined,
-            customFields: undefined,
             hasPermissions: () => true,
         });
         defineDashboardExtension({ navSections: [{ id: 'reports', title: 'Reports' }] });

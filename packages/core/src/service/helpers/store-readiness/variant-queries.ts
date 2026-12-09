@@ -1,21 +1,89 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
+import { SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
+import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import {
+    restrictToChannel,
+    variantOfferedInStoreCondition,
+} from '../channel-assignment/store-catalog-membership';
+import { storePriceListCondition } from '../price-list/store-price-lists';
 
-/** The number of variants assigned to the Channel, leaving out deleted ones. */
-export function countChannelVariants(
+/**
+ * A query of the variants which the Store of the Channel lists, with or without a Listing, at the
+ * alias `variant`.
+ */
+// TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+export function variantsInChannel(
     ctx: RequestContext,
     connection: TransactionalConnection,
     channelId: ID,
+): SelectQueryBuilder<ProductVariant> {
+    const qb = connection.getRepository(ctx, ProductVariant).createQueryBuilder('variant');
+    restrictToChannel(qb, ProductVariant, 'variant', channelId);
+    return qb;
+}
+
+/**
+ * A subquery of the ids of the lists which can price the Store's variants in the currency: the
+ * enabled lists of the Store and the global lists, leaving out those which have ended.
+ */
+export function storeListsInCurrency(
+    qb: SelectQueryBuilder<ProductVariant>,
+    storeId: ID,
+    currencyCode: CurrencyCode,
+): string {
+    qb.setParameters({ priceCurrencyCode: currencyCode, priceListsNow: new Date() });
+    return qb
+        .subQuery()
+        .select('priceList.id')
+        .from(PriceList, 'priceList')
+        .where('priceList.currencyCode = :priceCurrencyCode')
+        .andWhere('(priceList.validUntil IS NULL OR priceList.validUntil > :priceListsNow)')
+        .andWhere(storePriceListCondition(qb, 'priceList', storeId))
+        .getQuery();
+}
+
+/**
+ * Joins, at the alias `price`, the variant's entries at quantity 1 in the lists of
+ * `storeListsInCurrency()`. This is looser than the resolver: such a list may not have started yet,
+ * or may be limited to other Markets or to particular buyers.
+ */
+export function joinPriceInCurrency(
+    qb: SelectQueryBuilder<ProductVariant>,
+    storeId: ID,
+    currencyCode: CurrencyCode,
+): SelectQueryBuilder<ProductVariant> {
+    return qb.innerJoin(
+        PriceListEntry,
+        'price',
+        `price.productVariantId = variant.id AND price.minQuantity = 1 ` +
+            `AND price.priceListId IN ${storeListsInCurrency(qb, storeId, currencyCode)}`,
+    );
+}
+
+/**
+ * The number of variants which the search index has a row for in each Market of the Store: those
+ * offered in the Store, leaving out deleted variants and the variants of deleted Products, as the
+ * indexer does.
+ */
+export function countIndexedVariants(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    storeId: ID,
 ): Promise<number> {
-    return connection
+    const qb = connection
         .getRepository(ctx, ProductVariant)
         .createQueryBuilder('variant')
-        .innerJoin('variant.channels', 'channel', 'channel.id = :channelId', { channelId })
+        .innerJoin('variant.product', 'product');
+    return qb
         .where('variant.deletedAt IS NULL')
+        .andWhere('product.deletedAt IS NULL')
+        .andWhere(variantOfferedInStoreCondition(qb, 'variant', storeId))
         .getCount();
 }
 
@@ -25,11 +93,8 @@ export async function findChannelTaxCategoryIds(
     connection: TransactionalConnection,
     channelId: ID,
 ): Promise<ID[]> {
-    const rows = await connection
-        .getRepository(ctx, ProductVariant)
-        .createQueryBuilder('variant')
-        .innerJoin('variant.channels', 'channel', 'channel.id = :channelId', { channelId })
-        .where('variant.deletedAt IS NULL')
+    const rows = await variantsInChannel(ctx, connection, channelId)
+        .andWhere('variant.deletedAt IS NULL')
         .select('DISTINCT variant.taxCategoryId', 'taxCategoryId')
         .getRawMany<{ taxCategoryId: ID }>();
     return rows.map(row => row.taxCategoryId).filter(id => id != null);
@@ -45,18 +110,13 @@ export async function findSampleVariant(
     channelId: ID,
     currencyCode: CurrencyCode,
 ): Promise<ProductVariant | undefined> {
-    const variant = await connection
-        .getRepository(ctx, ProductVariant)
-        .createQueryBuilder('variant')
-        .innerJoin('variant.channels', 'channel', 'channel.id = :channelId', { channelId })
-        .innerJoin('variant.product', 'product')
-        .innerJoin(
-            'variant.productVariantPrices',
-            'price',
-            'price.channelId = :channelId AND price.currencyCode = :currencyCode',
-            { channelId, currencyCode },
-        )
-        .where('variant.deletedAt IS NULL')
+    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
+    const variant = await joinPriceInCurrency(
+        variantsInChannel(ctx, connection, channelId).innerJoin('variant.product', 'product'),
+        channelId,
+        currencyCode,
+    )
+        .andWhere('variant.deletedAt IS NULL')
         .andWhere('variant.enabled = :enabled', { enabled: true })
         .andWhere('product.deletedAt IS NULL')
         .andWhere('product.enabled = :enabled', { enabled: true })

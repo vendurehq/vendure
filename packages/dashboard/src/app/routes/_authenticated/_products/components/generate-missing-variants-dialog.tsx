@@ -13,7 +13,6 @@ import {
 import { Form } from '@/vdb/components/ui/form.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
@@ -25,6 +24,7 @@ import { createProductVariantsDocument } from '../products.graphql.js';
 import { OptionGroup, partitionVariantCombinations } from '../utils/variant-combinations.js';
 import {
     buildCreateVariantInput,
+    useVariantGenerationDefaults,
     VariantGenerationFieldCells,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
@@ -106,7 +106,7 @@ function GenerateMissingVariantsForm({
     onSuccess: () => void;
 }>) {
     const { t } = useLingui();
-    const { activeChannel } = useChannel();
+    const { defaultLanguageCode, currencyCode } = useVariantGenerationDefaults();
 
     const { existing, missing } = useMemo(
         () =>
@@ -132,15 +132,13 @@ function GenerateMissingVariantsForm({
     });
 
     const handleCreate = form.handleSubmit(async formValues => {
-        if (!activeChannel?.defaultLanguageCode) return;
-
         const variantsToCreate = missing
             .filter(v => formValues.variants[v.id]?.enabled)
             .map(v =>
                 buildCreateVariantInput(formValues.variants[v.id], v, {
                     productId,
                     productName,
-                    languageCode: activeChannel.defaultLanguageCode,
+                    languageCode: defaultLanguageCode,
                 }),
             );
 
@@ -234,7 +232,7 @@ function GenerateMissingVariantsForm({
                                     <VariantGenerationFieldCells
                                         control={form.control}
                                         variantId={variant.id}
-                                        currency={activeChannel?.defaultCurrencyCode}
+                                        currency={currencyCode}
                                     />
                                 </TableRow>
                             ))}

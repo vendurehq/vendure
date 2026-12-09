@@ -8,10 +8,10 @@ Resolves whether inventory is tracked. The most specific explicit setting wins:
 
 1. `StockLevel.trackInventory` (per ProductVariant per StockLocation), unless `INHERIT`
 2. `ProductVariant.trackInventory`, unless `INHERIT`
-3. `Channel.trackInventory`
+3. `Store.trackInventory`
 
 `GlobalSettings.trackInventory` is no longer consulted from v4.0. Its value is copied to
-every Channel by the v4 migration.
+every Channel, and so to its Store, by the v4 migration.
 
 ```ts title="Signature"
 function resolveTrackInventory(inputs: TrackInventoryInputs): boolean

@@ -4,6 +4,56 @@ generated: true
 ---
 
 
+<a name="migrate-channels"></a>
+
+## vendure migrate channels
+
+Preview the data migration of v3 Channels to Stores, Markets and SalesChannels, without changing anything. The CustomerPools are those without the poolForChannel option of migrateChannelsFromV3().
+
+```bash
+vendure migrate channels [options]
+```
+
+- **Behavior:** `readonly`. Read-only. It changes nothing.
+- **Developer MCP tool:** `migrate_channels`
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `--config <config>` | string | The path to a custom Vendure config file. |
+| `--default-channel-assignments <default-channel-assignments>` | `"global"` or `"store"` | Where the role grants on the default Channel go, as you will pass it to migrateChannelsFromV3(): global (the default) or the default Store. |
+| `--seller <seller...>` | array of string | A Channel code to migrate as a pure Seller, whatever detection finds, as the sellerChannels option of migrateChannelsFromV3() sets it with 'seller'. Repeat the flag for more Channels. |
+| `--seller-and-store <seller-and-store...>` | array of string | A Channel code to migrate as a Seller which keeps its Store ('seller-and-store'). Repeatable. |
+| `--store <store...>` | array of string | A Channel code to migrate as a Store ('store'), even if detection finds a Seller. Repeatable. |
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `before` | object | What the v3 tables hold. A count is null when its table does not exist. |
+| `after` | object | What the migration writes. migrateChannelsFromV3() checks these counts. |
+| `channels` | array of object |  |
+| `sellerChannels` | array of object | What each Channel other than the default Channel becomes, and the signals it was detected from. |
+| `pools` | array of string |  |
+| `roleAssignments` | number or null | The role assignments written, before API keys are narrowed. |
+| `report` | object | The report of the detected Channel patterns and the items to review. |
+
+### Errors
+
+- `migrate.config-unreadable` (exit code 1)
+- `config.resolver-failed` (exit code 1)
+- `migrate.channels-preview-failed` (exit code 1)
+
+### Examples
+
+```bash
+vendure migrate channels
+vendure migrate channels --default-channel-assignments store
+vendure migrate channels --seller bobs-parts --seller carols-crafts --seller-and-store alices-wares --store wholesale
+vendure migrate channels --json
+```
+
 <a name="migrate-generate"></a>
 
 ## vendure migrate generate

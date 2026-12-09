@@ -2,7 +2,7 @@
 title: "Facet"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/facet/facet.entity.ts" sourceLine="30" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/facet/facet.entity.ts" sourceLine="34" packageName="@vendure/core" />
 
 A Facet is a class of properties which can be applied to a [Product](/reference/typescript-api/entities/product#product) or [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant).
 They are used to enable [faceted search](https://en.wikipedia.org/wiki/Faceted_search) whereby products
@@ -12,13 +12,19 @@ For example, there could be a Facet named "Brand" which has a number of [FacetVa
 the various brands of product, e.g. "Apple", "Samsung", "Dell", "HP" etc.
 
 ```ts title="Signature"
-class Facet extends VendureEntity implements Translatable, HasCustomFields, ChannelAware {
+class Facet extends VendureEntity implements Translatable, HasCustomFields, ChannelAware, Owned {
     constructor(input?: DeepPartial<Facet>)
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     name: LocaleString;
     @Column({ default: false })
     isPrivate: boolean;
-    @Column({ unique: true })
+    @Column()
     code: string;
+    @ScopeKeyColumn(['ownerStoreId', 'ownerSellerId'])
+    readonly ownerScopeKey: string;
     @OneToMany(type => FacetTranslation, translation => translation.base, { eager: true })
     translations: Array<Translation<Facet>>;
     @OneToMany(type => FacetValue, value => value.facet)
@@ -35,11 +41,31 @@ class Facet extends VendureEntity implements Translatable, HasCustomFields, Chan
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware)
+* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
 <div className="members-wrapper">
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
 
 ### name
 
@@ -56,6 +82,12 @@ class Facet extends VendureEntity implements Translatable, HasCustomFields, Chan
 <MemberInfo kind="property" type={`string`}   />
 
 
+### ownerScopeKey
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+The owner of the Facet as one key, so that the code is unique per owner: globally, and
+within each Store.
 ### translations
 
 <MemberInfo kind="property" type={`Array<Translation<<a href='/reference/typescript-api/entities/facet#facet'>Facet</a>>>`}   />
@@ -75,7 +107,7 @@ class Facet extends VendureEntity implements Translatable, HasCustomFields, Chan
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomFacetFields>) => Promise<Partial<CustomFacetFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the Facet's channel-scoped custom fields in a Channel, or `undefined` if
+Returns the values of the Facet's Store-scoped custom fields in a Channel, or `undefined` if
 it is not assigned to that Channel. A Facet loaded with a RequestContext already has the
 values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### channels

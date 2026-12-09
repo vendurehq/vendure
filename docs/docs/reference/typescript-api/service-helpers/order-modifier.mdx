@@ -2,7 +2,7 @@
 title: "OrderModifier"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/order-modifier/order-modifier.ts" sourceLine="122" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/order-modifier/order-modifier.ts" sourceLine="174" packageName="@vendure/core" />
 
 This helper is responsible for modifying the contents of an Order.
 
@@ -15,17 +15,25 @@ of these Order-related methods into a more clearly-delineated set of classes.
 
 ```ts title="Signature"
 class OrderModifier {
-    constructor(connection: TransactionalConnection, configService: ConfigService, orderPricingRunner: OrderPricingRunner, paymentService: PaymentService, countryService: CountryService, stockMovementService: StockMovementService, productVariantService: ProductVariantService, customFieldRelationService: CustomFieldRelationService, promotionService: PromotionService, eventBus: EventBus, shippingCalculator: ShippingCalculator, historyService: HistoryService, translator: TranslatorService, stockLevelService: StockLevelService, channelService: ChannelService, requestCache: RequestContextCacheService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, orderPricingRunner: OrderPricingRunner, paymentService: PaymentService, countryService: CountryService, stockMovementService: StockMovementService, productVariantService: ProductVariantService, customFieldRelationService: CustomFieldRelationService, promotionService: PromotionService, eventBus: EventBus, shippingCalculator: ShippingCalculator, historyService: HistoryService, translator: TranslatorService, stockLevelService: StockLevelService, channelService: ChannelService, requestCache: RequestContextCacheService, requestContextService: RequestContextService)
     constrainQuantityToSaleable(ctx: RequestContext, variant: ProductVariant, quantity: number, existingOrderLineQuantity:  = 0, quantityInOtherOrderLines:  = 0, options?: StockLevelReadOptions) => ;
-    getExistingOrderLine(ctx: RequestContext, order: Order, productVariantId: ID, customFields?: { [key: string]: any }) => Promise<OrderLine | undefined>;
-    getOrCreateOrderLine(ctx: RequestContext, order: Order, productVariantId: ID, customFields?: { [key: string]: any }) => ;
+    getExistingOrderLine(ctx: RequestContext, order: Order, productVariantId: ID, customFields?: { [key: string]: any }, sellerId: ID | null = null) => Promise<OrderLine | undefined>;
+    getOrCreateOrderLine(ctx: RequestContext, order: Order, productVariantId: ID, customFields?: { [key: string]: any }, sellerId: ID | null = null, productVariant?: ProductVariant) => ;
+    getExistingOrderLineGroup(ctx: RequestContext, order: Order, kitVariantId: ID, customFields?: { [key: string]: any }, sellerId: ID | null = null) => Promise<OrderLineGroup | undefined>;
+    getOrderLineGroupOrThrow(ctx: RequestContext, order: Order, groupId: ID) => Promise<OrderLineGroup>;
+    getKitComponents(ctx: RequestContext, order: Order, kit: ProductVariant, sellerId: ID | null) => Promise<KitComponent[]>;
+    getGroupComponents(group: OrderLineGroup) => KitComponent[];
+    constrainKitQuantityToSaleable(stockCtx: RequestContext, order: Order, components: KitComponent[], quantity: number, sellerId: ID | null, groupLines: OrderLine[] = [], options?: StockLevelReadOptions) => Promise<number>;
+    createOrderLineGroup(ctx: RequestContext, order: Order, kit: ProductVariant, components: KitComponent[], customFields: { [key: string]: any } | undefined, sellerId: ID | null) => Promise<OrderLineGroup>;
+    setOrderLineGroupQuantity(ctx: RequestContext, order: Order, group: OrderLineGroup, quantity: number) => Promise<OrderLine[]>;
+    deleteEmptyOrderLineGroups(ctx: RequestContext, order: Order, removedLines: OrderLine[]) => ;
     updateOrderLineQuantity(ctx: RequestContext, orderLine: OrderLine, quantity: number, order: Order) => Promise<OrderLine>;
-    cancelOrderByOrderLines(ctx: RequestContext, input: CancelOrderInput, lineInputs: OrderLineInput[]) => ;
-    modifyOrder(ctx: RequestContext, input: ModifyOrderInput, order: Order) => Promise<
+    cancelOrderByOrderLines(ctx: RequestContext, input: CancelOrderInput, lineInputs: OrderLineInput[], pricedCancellation?: OrderCancellationPricing) => ;
+    modifyOrder(requestCtx: RequestContext, input: ModifyOrderInput, order: Order) => Promise<
         | JustErrorResults<ModifyOrderResult>
         | { order: Order; modification: OrderModification; promotionsFrozen: boolean }
     >;
-    setShippingMethods(ctx: RequestContext, order: Order, shippingMethods: Array<ID | ShippingMethodSelectionInput>) => Promise<SetShippingMethodsResult | IneligibleShippingMethodError>;
+    setShippingMethods(requestCtx: RequestContext, order: Order, shippingMethods: Array<ID | ShippingMethodSelectionInput>) => Promise<SetShippingMethodsResult | IneligibleShippingMethodError>;
 }
 ```
 
@@ -50,16 +58,78 @@ transaction based on the result, so that the check and the allocation cannot be 
 with another transaction for the same ProductVariant. See `StockLevelService.getAvailableStock`.
 ### getExistingOrderLine
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }) => Promise<<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null = null) => Promise<<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a> | undefined>`}  since="4.0.0 - Added the `sellerId` parameter"  />
 
 Given a ProductVariant ID and optional custom fields, this method will return an existing OrderLine that
-matches, or `undefined` if no match is found.
+matches, or `undefined` if no match is found. A line that the [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy) owns,
+one with a `pricingKey`, never matches, so the customer's units don't go into it. A line of an
+[OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup) never matches either: it is a component of a kit. A line of
+another offer doesn't match either: the `sellerId` of the line must be the given one, which is
+`null` for the shop's own offer.
 ### getOrCreateOrderLine
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }) => `}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null = null, productVariant?: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>) => `}  since="4.0.0 - Added the `sellerId` and `productVariant` parameters"  />
 
 Returns the OrderLine containing the given [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant), taking into account any custom field values. If no existing
-OrderLine is found, a new OrderLine will be created.
+OrderLine is found, a new OrderLine will be created. A new line is of the offer of the given
+Seller, or of the shop's own offer when `sellerId` is `null`: the caller checks that the
+Seller has an approved Listing of the variant in the Store.
+
+A caller which has already loaded the ProductVariant, with its `product` and `taxCategory`
+relations, can pass it as `productVariant`, so that it is not loaded again. Its price is still
+applied, without a query when the object already carries its catalog price. The caller is
+then responsible for the checks that loading does: that the variant is not deleted and is in
+the Store of the context.
+### getExistingOrderLineGroup
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, kitVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, customFields?: { [key: string]: any }, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null = null) => Promise<<a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a> | undefined>`}  since="4.0.0"  />
+
+The [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup) of the kit with the given custom fields and Seller, or `undefined`.
+Its `lines` are the objects in `order.lines`.
+### getOrderLineGroupOrThrow
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, groupId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a>>`}  since="4.0.0"  />
+
+The [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup) of the Order with the given id. Its `lines` are the objects in
+`order.lines`.
+### getKitComponents
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, kit: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null) => Promise<<a href='/reference/typescript-api/service-helpers/kit-component#kitcomponent'>KitComponent</a>[]>`}  since="4.0.0"  />
+
+The components of a kit which is not in the Order yet, each with its ProductVariant priced
+for the offer of the given Seller. Throws an `EntityNotFoundError` for a component which the
+Order cannot contain.
+### getGroupComponents
+
+<MemberInfo kind="method" type={`(group: <a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a>) => <a href='/reference/typescript-api/service-helpers/kit-component#kitcomponent'>KitComponent</a>[]`}  since="4.0.0"  />
+
+The components of a kit in the Order, as they were when its group was created.
+### constrainKitQuantityToSaleable
+
+<MemberInfo kind="method" type={`(stockCtx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, components: <a href='/reference/typescript-api/service-helpers/kit-component#kitcomponent'>KitComponent</a>[], quantity: number, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null, groupLines: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[] = [], options?: <a href='/reference/typescript-api/services/stock-level-read-options#stocklevelreadoptions'>StockLevelReadOptions</a>) => Promise<number>`}  since="4.0.0"  />
+
+The units of the kit, at most `quantity`, which the saleable stock of its components allows
+in the Order. The lines in `groupLines` (the lines of the kit's group, if there is one) do
+not count as other lines of a component. `stockCtx` is as for
+`OrderModifier.constrainQuantityToSaleable`.
+### createOrderLineGroup
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, kit: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, components: <a href='/reference/typescript-api/service-helpers/kit-component#kitcomponent'>KitComponent</a>[], customFields: { [key: string]: any } | undefined, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a> | null) => Promise<<a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a>>`}  since="4.0.0"  />
+
+Creates an [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup) for the kit with quantity 0, and one OrderLine for each of
+its components. The lines take the custom fields and the Seller of the kit.
+### setOrderLineGroupQuantity
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, group: <a href='/reference/typescript-api/entities/order-line-group#orderlinegroup'>OrderLineGroup</a>, quantity: number) => Promise<<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[]>`}  since="4.0.0"  />
+
+Sets the units of the kit of the group, and changes the quantity of each of its lines by the
+same number of kits. Returns the lines.
+### deleteEmptyOrderLineGroups
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, removedLines: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>[]) => `}  since="4.0.0"  />
+
+Deletes the [OrderLineGroup](/reference/typescript-api/entities/order-line-group#orderlinegroup)s of the given removed lines which have no line left in the
+Order.
 ### updateOrderLineQuantity
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, quantity: number, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>>`}   />
@@ -69,17 +139,18 @@ Returns the actual quantity that the OrderLine was updated to (which may be less
 `quantity` argument if insufficient stock was available.
 ### cancelOrderByOrderLines
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CancelOrderInput, lineInputs: OrderLineInput[]) => `}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CancelOrderInput, lineInputs: OrderLineInput[], pricedCancellation?: OrderCancellationPricing) => `}   />
 
-
+Cancels the given units. `pricedCancellation` is the pricing of the same cancellation, when
+the caller has priced it already.
 ### modifyOrder
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: ModifyOrderInput, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<         | JustErrorResults<ModifyOrderResult>         | { order: <a href='/reference/typescript-api/entities/order#order'>Order</a>; modification: <a href='/reference/typescript-api/entities/order-modification#ordermodification'>OrderModification</a>; promotionsFrozen: boolean }     >`}   />
+<MemberInfo kind="method" type={`(requestCtx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: ModifyOrderInput, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<         | JustErrorResults<ModifyOrderResult>         | { order: <a href='/reference/typescript-api/entities/order#order'>Order</a>; modification: <a href='/reference/typescript-api/entities/order-modification#ordermodification'>OrderModification</a>; promotionsFrozen: boolean }     >`}   />
 
 
 ### setShippingMethods
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, shippingMethods: Array<<a href='/reference/typescript-api/common/id#id'>ID</a> | ShippingMethodSelectionInput>) => Promise<<a href='/reference/typescript-api/service-helpers/set-shipping-methods-result#setshippingmethodsresult'>SetShippingMethodsResult</a> | IneligibleShippingMethodError>`}  since="4.0.0 returns a {@link SetShippingMethodsResult} rather than the Order"  />
+<MemberInfo kind="method" type={`(requestCtx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, shippingMethods: Array<<a href='/reference/typescript-api/common/id#id'>ID</a> | ShippingMethodSelectionInput>) => Promise<<a href='/reference/typescript-api/service-helpers/set-shipping-methods-result#setshippingmethodsresult'>SetShippingMethodsResult</a> | IneligibleShippingMethodError>`}  since="4.0.0 returns a {@link SetShippingMethodsResult} rather than the Order"  />
 
 Sets the ShippingMethods of the Order and assigns its OrderLines to the resulting ShippingLines.
 Each selection may name one of the ShippingMethod's options by its `shippingOptionCode`.
@@ -88,6 +159,11 @@ The ShippingLines are not priced here: the next recalculation of the Order price
 option it names, or with the cheapest option when it names none. If the option is not offered,
 the recalculation falls back to another option or ShippingMethod. Pass the ShippingLines of the
 recalculated Order to the returned `selectionKept()` to find out whether that happened.
+
+A ShippingLine whose ShippingMethod or option changes loses its tax lines, and is saved
+without them. It is then taxed like a new ShippingLine: on a placed Order it no longer keeps
+the tax it was paid with. Code that changes `shippingMethodId` or `shippingOptionCode` without
+this method must clear the tax lines in the same way.
 
 
 </div>

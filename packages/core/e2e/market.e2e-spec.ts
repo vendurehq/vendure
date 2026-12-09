@@ -1,0 +1,1320 @@
+import { Query, Resolver } from '@nestjs/graphql';
+import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import {
+    Ctx,
+    EventBus,
+    MarketEvent,
+    mergeConfig,
+    Order,
+    PluginCommonModule,
+    RequestContext,
+    TransactionalConnection,
+    VendurePlugin,
+} from '@vendure/core';
+import {
+    createMarket,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
+import gql from 'graphql-tag';
+import path from 'path';
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
+
+import { initialData } from '../../../e2e-common/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+
+import { createCountryDocument, getTaxCategoryListDocument } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
+import {
+    createAdministratorDocument,
+    createCollectionDocument,
+    createRoleDocument,
+    createTaxRateDocument,
+    deleteChannelDocument,
+    getCountryListDocument,
+    getZonesDocument,
+    updateChannelDocument,
+    updateProductVariantsDocument,
+} from './graphql/shared-definitions';
+import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { awaitRunningJobs } from './utils/await-running-jobs';
+import { storeScope } from './utils/role-scope';
+
+async function expectRejects(operation: () => Promise<unknown>, message: string) {
+    await expect(operation()).rejects.toThrow(message);
+}
+
+/** Reports the Market and currency of the request's context. */
+@Resolver()
+class ActiveMarketResolver {
+    @Query()
+    activeMarketProbe(@Ctx() ctx: RequestContext) {
+        return { id: ctx.market?.id, code: ctx.market?.code, currencyCode: ctx.currencyCode };
+    }
+}
+
+const probeSchema = gql`
+    type ActiveMarketProbe {
+        id: ID
+        code: String
+        currencyCode: String
+    }
+    extend type Query {
+        activeMarketProbe: ActiveMarketProbe!
+    }
+`;
+
+@VendurePlugin({
+    imports: [PluginCommonModule],
+    shopApiExtensions: { schema: probeSchema, resolvers: [ActiveMarketResolver] },
+    adminApiExtensions: { schema: probeSchema, resolvers: [ActiveMarketResolver] },
+})
+class ActiveMarketProbePlugin {}
+
+const activeMarketDocument = gql`
+    query ActiveMarketProbe {
+        activeMarketProbe {
+            id
+            code
+            currencyCode
+        }
+    }
+`;
+
+const marketFragment = graphql(`
+    fragment MarketFields on Market {
+        id
+        storeId
+        code
+        isDefault
+        currencyCode
+        defaultLanguageCode
+        availableLanguageCodes
+        pricesIncludeTax
+        taxCountryCode
+        defaultTaxZone {
+            id
+        }
+        defaultShippingZone {
+            id
+        }
+        countries {
+            id
+            code
+        }
+    }
+`);
+
+const marketsDocument = graphql(
+    `
+        query Markets($storeId: ID, $options: MarketListOptions) {
+            markets(storeId: $storeId, options: $options) {
+                items {
+                    ...MarketFields
+                }
+                totalItems
+            }
+        }
+    `,
+    [marketFragment],
+);
+
+const marketDocument = graphql(
+    `
+        query Market($id: ID!) {
+            market(id: $id) {
+                ...MarketFields
+            }
+        }
+    `,
+    [marketFragment],
+);
+
+const createMarketDocument = graphql(
+    `
+        mutation CreateMarket($input: CreateMarketInput!) {
+            createMarket(input: $input) {
+                ...MarketFields
+            }
+        }
+    `,
+    [marketFragment],
+);
+
+const updateMarketDocument = graphql(
+    `
+        mutation UpdateMarket($input: UpdateMarketInput!) {
+            updateMarket(input: $input) {
+                ...MarketFields
+            }
+        }
+    `,
+    [marketFragment],
+);
+
+const getChannelDocument = graphql(`
+    query MarketChannel($id: ID!) {
+        channel(id: $id) {
+            id
+            code
+            pricesIncludeTax
+        }
+    }
+`);
+
+const getChannelCurrenciesDocument = graphql(`
+    query MarketChannelCurrencies($id: ID!) {
+        channel(id: $id) {
+            id
+            availableCurrencyCodes
+        }
+    }
+`);
+
+const deleteMarketDocument = graphql(`
+    mutation DeleteMarket($id: ID!) {
+        deleteMarket(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+const createZoneDocument = graphql(`
+    mutation CreateZoneForMarket($input: CreateZoneInput!) {
+        createZone(input: $input) {
+            id
+        }
+    }
+`);
+
+const deleteZoneDocument = graphql(`
+    mutation DeleteZoneOfMarket($id: ID!) {
+        deleteZone(id: $id) {
+            result
+            message
+        }
+    }
+`);
+
+const shopProductsDocument = gql`
+    query MarketProducts {
+        products(options: { take: 1 }) {
+            items {
+                id
+                variants {
+                    currencyCode
+                }
+            }
+        }
+    }
+`;
+
+const variantPriceDocument = gql`
+    query MarketVariantPrice {
+        product(id: "T_1") {
+            variants {
+                id
+                price
+                priceWithTax
+                currencyCode
+            }
+        }
+    }
+`;
+
+const addItemDocument = gql`
+    mutation MarketAddItem {
+        addItemToOrder(productVariantId: "T_1", quantity: 1) {
+            ... on Order {
+                id
+                currencyCode
+                lines {
+                    unitPrice
+                    unitPriceWithTax
+                }
+            }
+        }
+    }
+`;
+
+const orderScopeDocument = gql`
+    query MarketOrderScope($id: ID!) {
+        order(id: $id) {
+            currencyCode
+            storeId
+            salesChannelId
+            market {
+                id
+                code
+            }
+            lines {
+                quantity
+                unitPrice
+            }
+        }
+    }
+`;
+
+const activeOrderIdDocument = gql`
+    query MarketActiveOrderId {
+        activeOrder {
+            id
+        }
+    }
+`;
+
+const setShippingCountryDocument = gql`
+    mutation MarketShippingCountry($countryCode: String!) {
+        setOrderShippingAddress(input: { streetLine1: "1 Main Street", countryCode: $countryCode }) {
+            ... on Order {
+                shippingAddress {
+                    countryCode
+                }
+            }
+        }
+    }
+`;
+
+const setOrderMarketDocument = gql`
+    mutation MarketSetOrderMarket($marketCode: String!) {
+        setOrderMarket(marketCode: $marketCode) {
+            ... on Order {
+                currencyCode
+            }
+            ... on ShippingCountryNotInMarketError {
+                errorCode
+                countryCode
+                marketCode
+            }
+        }
+    }
+`;
+
+const removeAllOrderLinesDocument = gql`
+    mutation MarketRemoveAllOrderLines {
+        removeAllOrderLines {
+            ... on Order {
+                id
+            }
+        }
+    }
+`;
+
+const setDraftOrderMarketDocument = gql`
+    mutation MarketSetDraftOrderMarket($orderId: ID!, $marketId: ID!) {
+        setDraftOrderMarket(orderId: $orderId, marketId: $marketId) {
+            ... on Order {
+                currencyCode
+                lines {
+                    unitPrice
+                }
+            }
+        }
+    }
+`;
+
+const createDraftOrderDocument = gql`
+    mutation MarketCreateDraftOrder {
+        createDraftOrder {
+            id
+            currencyCode
+        }
+    }
+`;
+
+const addItemToDraftOrderDocument = gql`
+    mutation MarketAddItemToDraftOrder($orderId: ID!) {
+        addItemToDraftOrder(orderId: $orderId, input: { productVariantId: "T_1", quantity: 1 }) {
+            ... on Order {
+                currencyCode
+                lines {
+                    unitPrice
+                }
+            }
+        }
+    }
+`;
+
+/**
+ * A Store sells into Markets: regions with one currency each. Part of the v4 Channel redesign:
+ * while Channel exists, each Channel's Store has a default Market which mirrors the Channel, and
+ * further Markets are created with the Market API. Each Market has its own currency and tax settings.
+ */
+describe('Markets', () => {
+    const { server, adminClient, shopClient } = createTestEnvironment(
+        mergeConfig(testConfig(), { plugins: [ActiveMarketProbePlugin] }),
+    );
+    const storeAdmin = { emailAddress: 'market-admin@test.com', password: 'test-password' };
+
+    let countryIds: Record<string, string>;
+    let defaultStoreId: string;
+    let defaultMarketId: string;
+    let euStore: { storeId: string; token: string; defaultMarketId: string };
+    let atMarketId: string;
+
+    beforeAll(async () => {
+        await server.init({
+            initialData,
+            productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
+            customerCount: 1,
+        });
+        await adminClient.asSuperAdmin();
+        const { countries } = await adminClient.query(getCountryListDocument, {});
+        countryIds = Object.fromEntries(countries.items.map(c => [c.code, c.id]));
+        euStore = await createStore(adminClient, {
+            code: 'eu-store',
+            currencyCode: CurrencyCode.EUR,
+            pricesIncludeTax: true,
+        });
+    }, TEST_SETUP_TIMEOUT_MS);
+
+    afterAll(async () => {
+        await server.destroy();
+    });
+
+    // A failed test must not leave its Market header to the next one
+    afterEach(() => {
+        shopClient.setMarketCode(null);
+        adminClient.setMarketCode(null);
+    });
+
+    describe("a Store's default Market", () => {
+        it('is the Market of the Channel, with its id and settings', async () => {
+            const { markets } = await adminClient.query(marketsDocument, {});
+            expect(markets.totalItems).toBe(1);
+            const [market] = markets.items;
+            defaultStoreId = market.storeId;
+            defaultMarketId = market.id;
+            expect(market.isDefault).toBe(true);
+            expect(market.id).toBe(market.storeId);
+            expect(market.code).toBe('__default_channel__');
+            expect(market.currencyCode).toBe(CurrencyCode.USD);
+        });
+
+        it('is the default Market of a Store which createStore() made', async () => {
+            const { markets } = await adminClient.query(marketsDocument, { storeId: euStore.storeId });
+            expect(markets.items.map(m => [m.id, m.isDefault, m.currencyCode])).toEqual([
+                [euStore.defaultMarketId, true, CurrencyCode.EUR],
+            ]);
+        });
+
+        it('writes its settings to the Channel, which writes them to the Market', async () => {
+            const { updateMarket } = await adminClient.query(updateMarketDocument, {
+                input: { id: euStore.defaultMarketId, pricesIncludeTax: false, taxCountryCode: 'GB' },
+            });
+            expect(updateMarket.pricesIncludeTax).toBe(false);
+            expect(updateMarket.taxCountryCode).toBe('GB');
+            const { channel } = await adminClient.query(getChannelDocument, { id: euStore.storeId });
+            expect(channel?.pricesIncludeTax).toBe(false);
+        });
+
+        it("can't change its code, which is the Channel's", async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(updateMarketDocument, {
+                        input: { id: euStore.defaultMarketId, code: 'renamed' },
+                    }),
+                "The code of a Store's default Market is the code of its Channel",
+            );
+        });
+
+        it("can't be deleted", async () => {
+            const { deleteMarket } = await adminClient.query(deleteMarketDocument, {
+                id: euStore.defaultMarketId,
+            });
+            expect(deleteMarket.result).toBe(DeletionResult.NOT_DELETED);
+            expect(deleteMarket.message).toContain('is the default Market of its Store');
+        });
+    });
+
+    describe('CRUD in a global context', () => {
+        it('creates a Market in the given Store', async () => {
+            const { createMarket: market } = await adminClient.query(createMarketDocument, {
+                input: {
+                    storeId: euStore.storeId,
+                    code: 'at',
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: true,
+                    taxCountryCode: 'AT',
+                    defaultTaxZoneId: 'T_1',
+                    defaultShippingZoneId: 'T_1',
+                    countryIds: [countryIds.AT],
+                },
+            });
+            atMarketId = market.id;
+            expect(market).toEqual(
+                expect.objectContaining({
+                    storeId: euStore.storeId,
+                    code: 'at',
+                    isDefault: false,
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    availableLanguageCodes: [LanguageCode.en],
+                    taxCountryCode: 'AT',
+                    defaultTaxZone: { id: 'T_1' },
+                    countries: [{ id: countryIds.AT, code: 'AT' }],
+                }),
+            );
+        });
+
+        it('lists the Markets of the Store', async () => {
+            const { markets } = await adminClient.query(marketsDocument, {
+                storeId: euStore.storeId,
+                options: { sort: { code: 'ASC' } },
+            });
+            expect(markets.items.map(m => m.code)).toEqual(['at', 'eu-store']);
+        });
+
+        it('rejects a code which the Store already has', async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(createMarketDocument, {
+                        input: {
+                            storeId: euStore.storeId,
+                            code: 'at',
+                            currencyCode: CurrencyCode.EUR,
+                            defaultLanguageCode: LanguageCode.en,
+                            pricesIncludeTax: true,
+                        },
+                    }),
+                'The Store already has a Market with the code "at"',
+            );
+        });
+
+        it('allows the same code in another Store', async () => {
+            const market = await createMarket(adminClient, {
+                storeId: defaultStoreId,
+                code: 'at',
+                currencyCode: CurrencyCode.EUR,
+            });
+            const { deleteMarket } = await adminClient.query(deleteMarketDocument, { id: market.id });
+            expect(deleteMarket.result).toBe(DeletionResult.DELETED);
+        });
+
+        it('rejects an unknown tax country and a language which is not available', async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(updateMarketDocument, {
+                        input: { id: atMarketId, taxCountryCode: 'XX' },
+                    }),
+                'The taxCountryCode "XX" is not the code of a country',
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(updateMarketDocument, {
+                        input: { id: atMarketId, availableLanguageCodes: [LanguageCode.ja] },
+                    }),
+                'The language "ja" is not one of the available languages',
+            );
+        });
+
+        it('updates a Market which is not the default', async () => {
+            const { updateMarket } = await adminClient.query(updateMarketDocument, {
+                input: {
+                    id: atMarketId,
+                    code: 'austria',
+                    countryIds: [countryIds.AT, countryIds.GB],
+                    pricesIncludeTax: false,
+                },
+            });
+            expect(updateMarket.code).toBe('austria');
+            expect(updateMarket.pricesIncludeTax).toBe(false);
+            expect(updateMarket.countries.map(c => c.code).sort()).toEqual(['AT', 'GB']);
+            // The Channel keeps its own settings
+            const { channel } = await adminClient.query(getChannelDocument, { id: euStore.storeId });
+            expect(channel?.code).toBe('eu-store');
+            await adminClient.query(updateMarketDocument, { input: { id: atMarketId, code: 'at' } });
+        });
+
+        // The Channel's code is its Market's code, so it must be free among the Store's Markets
+        it('rejects a Channel code which another Market of its Store has', async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(updateChannelDocument, {
+                        input: { id: euStore.storeId, code: 'at' },
+                    }),
+                'The Store already has a Market with the code "at"',
+            );
+            const { channel } = await adminClient.query(getChannelDocument, { id: euStore.storeId });
+            expect(channel?.code).toBe('eu-store');
+        });
+
+        it("lists the default Channel's Store without a storeId", async () => {
+            const { markets } = await adminClient.query(marketsDocument, {});
+            expect(markets.items.map(m => m.id)).toEqual([defaultMarketId]);
+        });
+    });
+
+    describe('Market resolution', () => {
+        it("uses the Store's default Market without a Market header", async () => {
+            shopClient.setChannelToken(euStore.token);
+            const { activeMarketProbe } = await shopClient.query(activeMarketDocument);
+            expect(activeMarketProbe.id).toBe(euStore.defaultMarketId);
+        });
+
+        it('uses the Market which the header names', async () => {
+            shopClient.setChannelToken(euStore.token);
+            shopClient.setMarketCode('at');
+            const { activeMarketProbe } = await shopClient.query(activeMarketDocument);
+            expect(activeMarketProbe).toEqual({ id: atMarketId, code: 'at', currencyCode: CurrencyCode.EUR });
+            // Catalog queries work in the second Market (the new Store lists no products yet)
+            const { products } = await shopClient.query(shopProductsDocument);
+            expect(products.items).toEqual([]);
+            shopClient.setMarketCode(null);
+        });
+
+        it('rejects a code which names no Market of the Store', async () => {
+            shopClient.setChannelToken(euStore.token);
+            shopClient.setMarketCode('ch');
+            await expectRejects(
+                () => shopClient.query(activeMarketDocument),
+                'The Store "eu-store" has no Market with the code "ch"',
+            );
+            shopClient.setMarketCode(null);
+        });
+
+        it("rejects the code of another Store's Market", async () => {
+            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setMarketCode('at');
+            await expectRejects(
+                () => shopClient.query(activeMarketDocument),
+                'has no Market with the code "at"',
+            );
+            shopClient.setMarketCode(null);
+        });
+
+        it('uses the only Market of a Store without a header', async () => {
+            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { activeMarketProbe } = await shopClient.query(activeMarketDocument);
+            expect(activeMarketProbe.id).toBe(defaultMarketId);
+        });
+
+        it('resolves the Market of Admin API requests too', async () => {
+            adminClient.setChannelToken(euStore.token);
+            adminClient.setMarketCode('at');
+            const { activeMarketProbe } = await adminClient.query(activeMarketDocument);
+            expect(activeMarketProbe.id).toBe(atMarketId);
+            adminClient.setMarketCode(null);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+    });
+
+    describe('in a Store context', () => {
+        beforeAll(async () => {
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'market-manager',
+                    description: 'Manages Markets',
+                    permissions: [
+                        Permission.ReadMarket,
+                        Permission.CreateMarket,
+                        Permission.UpdateMarket,
+                        Permission.DeleteMarket,
+                    ],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: storeAdmin.emailAddress,
+                    firstName: 'Market',
+                    lastName: 'Admin',
+                    password: storeAdmin.password,
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(euStore.storeId) }],
+                },
+            });
+            await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
+            adminClient.setChannelToken(euStore.token);
+        });
+
+        afterAll(async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+        });
+
+        it("lists the Markets of the context's Store", async () => {
+            const { markets } = await adminClient.query(marketsDocument, {});
+            expect(markets.items.map(m => m.id).sort()).toEqual([atMarketId, euStore.defaultMarketId].sort());
+        });
+
+        it("can't read a Market of another Store", async () => {
+            const { market } = await adminClient.query(marketDocument, { id: defaultMarketId });
+            expect(market).toBeNull();
+            await expectRejects(
+                () => adminClient.query(marketsDocument, { storeId: defaultStoreId }),
+                'You are not currently authorized to perform this action',
+            );
+        });
+
+        it("creates, updates and deletes a Market in the context's Store", async () => {
+            const { createMarket: de } = await adminClient.query(createMarketDocument, {
+                input: {
+                    code: 'de',
+                    currencyCode: CurrencyCode.EUR,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: true,
+                    countryIds: [countryIds.GB],
+                },
+            });
+            expect(de.storeId).toBe(euStore.storeId);
+            const { updateMarket } = await adminClient.query(updateMarketDocument, {
+                input: { id: de.id, taxCountryCode: 'GB' },
+            });
+            expect(updateMarket.taxCountryCode).toBe('GB');
+            const { deleteMarket } = await adminClient.query(deleteMarketDocument, { id: de.id });
+            expect(deleteMarket.result).toBe(DeletionResult.DELETED);
+        });
+
+        it("can't create a Market in another Store", async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(createMarketDocument, {
+                        input: {
+                            storeId: defaultStoreId,
+                            code: 'other',
+                            currencyCode: CurrencyCode.EUR,
+                            defaultLanguageCode: LanguageCode.en,
+                            pricesIncludeTax: true,
+                        },
+                    }),
+                'You are not currently authorized to perform this action',
+            );
+        });
+
+        it("can't update or delete a Market of another Store", async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(updateMarketDocument, {
+                        input: { id: defaultMarketId, pricesIncludeTax: true },
+                    }),
+                'No Market with the id',
+            );
+            await expectRejects(
+                () => adminClient.query(deleteMarketDocument, { id: defaultMarketId }),
+                'No Market with the id',
+            );
+        });
+
+        it("needs UpdateChannel to change the Store's default Market", async () => {
+            await expectRejects(
+                () =>
+                    adminClient.query(updateMarketDocument, {
+                        input: { id: euStore.defaultMarketId, pricesIncludeTax: true },
+                    }),
+                'You are not currently authorized to perform this action',
+            );
+        });
+    });
+
+    describe('permissions', () => {
+        it('needs a Market or Settings permission', async () => {
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: { code: 'no-markets', description: 'No Markets', permissions: [Permission.ReadOrder] },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: 'no-markets@test.com',
+                    firstName: 'No',
+                    lastName: 'Markets',
+                    password: 'test-password',
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(euStore.storeId) }],
+                },
+            });
+            await adminClient.asUserWithCredentials('no-markets@test.com', 'test-password');
+            adminClient.setChannelToken(euStore.token);
+            try {
+                await expectRejects(
+                    () => adminClient.query(marketsDocument, {}),
+                    'You are not currently authorized to perform this action',
+                );
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.asSuperAdmin();
+            }
+        });
+    });
+
+    // One Store selling into Germany and Austria in EUR, and Switzerland in CHF
+    describe('prices, tax and currency per Market', () => {
+        const dachMarketIds: Record<string, string> = {};
+        let chOrderId: string;
+
+        beforeAll(async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const { zones } = await adminClient.query(getZonesDocument, {});
+            const europeId = zones.items.find(z => z.name === 'Europe')?.id as string;
+            const { taxCategories } = await adminClient.query(getTaxCategoryListDocument);
+            const standardId = taxCategories.items.find(c => c.name === 'Standard Tax')?.id as string;
+            for (const [code, name, rate] of [
+                ['DE', 'Germany', 19],
+                ['CH', 'Switzerland', 8.1],
+            ] as const) {
+                const { createCountry } = await adminClient.query(createCountryDocument, {
+                    input: { code, enabled: true, translations: [{ languageCode: LanguageCode.en, name }] },
+                });
+                countryIds[code] = createCountry.id;
+                await adminClient.query(createTaxRateDocument, {
+                    input: {
+                        name: `${name} standard`,
+                        enabled: true,
+                        value: rate,
+                        categoryId: standardId,
+                        regionId: createCountry.id,
+                    },
+                });
+            }
+            // Austria has no rate of its own: the Europe Zone's 20% applies
+            for (const [code, currencyCode] of [
+                ['DE', CurrencyCode.EUR],
+                ['AT', CurrencyCode.EUR],
+                ['CH', CurrencyCode.CHF],
+            ] as const) {
+                const market = await createMarket(adminClient, {
+                    code: code.toLowerCase(),
+                    currencyCode,
+                    taxCountryCode: code,
+                    defaultTaxZoneId: europeId,
+                    countryIds: [countryIds[code]],
+                });
+                dachMarketIds[market.code] = market.id;
+            }
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [
+                    {
+                        id: 'T_1',
+                        prices: [
+                            { currencyCode: CurrencyCode.EUR, price: 1000 },
+                            { currencyCode: CurrencyCode.CHF, price: 1100 },
+                        ],
+                    },
+                ],
+            });
+        });
+
+        it.each([
+            ['de', CurrencyCode.EUR, 1000, 1190],
+            ['at', CurrencyCode.EUR, 1000, 1200],
+            ['ch', CurrencyCode.CHF, 1100, 1189],
+        ])(
+            'prices in the currency and with the tax of the Market %s',
+            async (code, currencyCode, price, withTax) => {
+                shopClient.setMarketCode(code);
+                const { product } = await shopClient.query(variantPriceDocument);
+                expect(product.variants.find((v: { id: string }) => v.id === 'T_1')).toEqual({
+                    id: 'T_1',
+                    price,
+                    priceWithTax: withTax,
+                    currencyCode,
+                });
+            },
+        );
+
+        it("adds the Store's Market currencies to its Channel", async () => {
+            const { channel } = await adminClient.query(getChannelCurrenciesDocument, { id: 'T_1' });
+            expect(channel?.availableCurrencyCodes).toEqual(
+                expect.arrayContaining([CurrencyCode.USD, CurrencyCode.EUR, CurrencyCode.CHF]),
+            );
+        });
+
+        it('accepts a currency code in the query string only when it is the currency of the Market', async () => {
+            shopClient.setMarketCode('ch');
+            const { activeMarketProbe } = await shopClient.query(activeMarketDocument, undefined, {
+                currencyCode: 'CHF',
+            });
+            expect(activeMarketProbe.currencyCode).toBe(CurrencyCode.CHF);
+            await expectRejects(
+                () => shopClient.query(activeMarketDocument, undefined, { currencyCode: 'EUR' }),
+                'The currency "EUR" was requested, but the Market of the request uses "CHF"',
+            );
+        });
+
+        it('creates an Order in the currency of the Market, with its tax', async () => {
+            await shopClient.asAnonymousUser();
+            shopClient.setMarketCode('ch');
+            const { addItemToOrder } = await shopClient.query(addItemDocument);
+            expect(addItemToOrder).toEqual({
+                id: expect.any(String),
+                currencyCode: CurrencyCode.CHF,
+                lines: [{ unitPrice: 1100, unitPriceWithTax: 1189 }],
+            });
+        });
+
+        it('records the Store, Market and SalesChannel of the Order', async () => {
+            const { activeOrder } = await shopClient.query(activeOrderIdDocument);
+            chOrderId = activeOrder.id;
+            const { order } = await adminClient.query(orderScopeDocument, { id: chOrderId });
+            expect(order).toEqual(
+                expect.objectContaining({
+                    currencyCode: CurrencyCode.CHF,
+                    storeId: defaultStoreId,
+                    salesChannelId: defaultStoreId,
+                    market: { id: dachMarketIds.ch, code: 'ch' },
+                }),
+            );
+        });
+
+        it('keeps the Market of an Order with lines when a request names another Market', async () => {
+            shopClient.setMarketCode('de');
+            const { addItemToOrder } = await shopClient.query(addItemDocument);
+            expect(addItemToOrder).toEqual({
+                id: chOrderId,
+                currencyCode: CurrencyCode.CHF,
+                lines: [{ unitPrice: 1100, unitPriceWithTax: 1189 }],
+            });
+            const { order } = await adminClient.query(orderScopeDocument, { id: chOrderId });
+            expect(order.market.code).toBe('ch');
+            expect(order.lines).toEqual([{ quantity: 2, unitPrice: 1100 }]);
+        });
+
+        it('refuses a shipping address outside the countries of the Market of the Order', async () => {
+            // The request is in the German Market, but the Order is in the Swiss one
+            shopClient.setMarketCode('de');
+            await expectRejects(
+                () => shopClient.query(setShippingCountryDocument, { countryCode: 'DE' }),
+                'The Order can\'t be shipped to "DE": it is not a country of its Market "ch"',
+            );
+            const { setOrderShippingAddress } = await shopClient.query(setShippingCountryDocument, {
+                countryCode: 'CH',
+            });
+            expect(setOrderShippingAddress.shippingAddress.countryCode).toBe('CH');
+        });
+
+        it("doesn't move an Order to a Market which doesn't ship to its shipping address", async () => {
+            shopClient.setMarketCode('ch');
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, { marketCode: 'de' });
+            expect(setOrderMarket).toEqual({
+                errorCode: 'SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR',
+                countryCode: 'CH',
+                marketCode: 'de',
+            });
+            const { order } = await adminClient.query(orderScopeDocument, { id: chOrderId });
+            expect(order.market.code).toBe('ch');
+        });
+
+        it("leaves an empty Order in its Market when the request's Market doesn't ship to its address", async () => {
+            await shopClient.asAnonymousUser();
+            shopClient.setMarketCode('ch');
+            const { addItemToOrder } = await shopClient.query(addItemDocument);
+            await shopClient.query(setShippingCountryDocument, { countryCode: 'CH' });
+            await shopClient.query(removeAllOrderLinesDocument);
+
+            shopClient.setMarketCode('de');
+            const { addItemToOrder: added } = await shopClient.query(addItemDocument);
+            expect(added).toEqual({
+                id: addItemToOrder.id,
+                currencyCode: CurrencyCode.CHF,
+                lines: [{ unitPrice: 1100, unitPriceWithTax: 1189 }],
+            });
+        });
+
+        it('prices a draft Order in the Market it was created in', async () => {
+            adminClient.setMarketCode('ch');
+            const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
+            expect(createDraftOrder.currencyCode).toBe(CurrencyCode.CHF);
+            // A later request in the default Market
+            adminClient.setMarketCode(null);
+            const { addItemToDraftOrder } = await adminClient.query(addItemToDraftOrderDocument, {
+                orderId: createDraftOrder.id,
+            });
+            expect(addItemToDraftOrder).toEqual({
+                currencyCode: CurrencyCode.CHF,
+                lines: [{ unitPrice: 1100 }],
+            });
+
+            const { setDraftOrderMarket } = await adminClient.query(setDraftOrderMarketDocument, {
+                orderId: createDraftOrder.id,
+                marketId: dachMarketIds.de,
+            });
+            expect(setDraftOrderMarket).toEqual({
+                currencyCode: CurrencyCode.EUR,
+                lines: [{ unitPrice: 1000 }],
+            });
+            // Back, so that the EUR Markets have no Orders for the currency removal below
+            const { setDraftOrderMarket: back } = await adminClient.query(setDraftOrderMarketDocument, {
+                orderId: createDraftOrder.id,
+                marketId: dachMarketIds.ch,
+            });
+            expect(back.currencyCode).toBe(CurrencyCode.CHF);
+        });
+
+        // An Order is priced in its Market, in its own currency
+        it("can't delete a Market with Orders, or change its currency", async () => {
+            const { deleteMarket } = await adminClient.query(deleteMarketDocument, { id: dachMarketIds.ch });
+            expect(deleteMarket.result).toBe(DeletionResult.NOT_DELETED);
+            expect(deleteMarket.message).toContain(
+                'The Market "ch" can\'t be deleted, because it has Orders',
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(updateMarketDocument, {
+                        input: { id: dachMarketIds.ch, currencyCode: CurrencyCode.EUR },
+                    }),
+                'The currency of the Market "ch" can\'t change, because it has Orders',
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(updateChannelDocument, {
+                        input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] },
+                    }),
+                'The currency "CHF" can\'t be removed: its Market "ch"',
+            );
+        });
+
+        it('deletes the Markets of a currency removed from the Channel, and publishes their deletion', async () => {
+            const deleted: MarketEvent[] = [];
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(MarketEvent)
+                .subscribe(event => event.type === 'deleted' && deleted.push(event));
+            try {
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.CHF] },
+                });
+                const { markets } = await adminClient.query(marketsDocument, {});
+                expect(markets.items.map(m => m.code)).not.toEqual(expect.arrayContaining(['de']));
+                expect(markets.items.map(m => m.code)).not.toEqual(expect.arrayContaining(['at']));
+                await vi.waitFor(() =>
+                    expect(deleted.map(e => String(e.entity.id)).sort()).toEqual(
+                        [dachMarketIds.de, dachMarketIds.at].map(id => id.replace(/^T_/, '')).sort(),
+                    ),
+                );
+            } finally {
+                subscription.unsubscribe();
+            }
+        });
+    });
+
+    describe('product exclusions', () => {
+        const exclusionsDocument = graphql(`
+            mutation AddMarketExclusions($input: MarketExclusionsInput!) {
+                addMarketExclusions(input: $input) {
+                    id
+                    excludedProductIds
+                    excludedVariantIds
+                }
+            }
+        `);
+        const removeExclusionsDocument = graphql(`
+            mutation RemoveMarketExclusions($input: MarketExclusionsInput!) {
+                removeMarketExclusions(input: $input) {
+                    id
+                    excludedProductIds
+                    excludedVariantIds
+                }
+            }
+        `);
+        const adminPurchasableDocument = graphql(`
+            query ExcludedVariantPurchasable($id: ID!) {
+                productVariant(id: $id) {
+                    purchasable {
+                        isPurchasable
+                        reason
+                    }
+                }
+            }
+        `);
+        const shopProductDocument = gql`
+            query ShopProductInMarket {
+                product(id: "T_1") {
+                    variants {
+                        id
+                    }
+                }
+                products {
+                    totalItems
+                }
+            }
+        `;
+        let mxMarketId: string;
+
+        beforeAll(async () => {
+            const { market } = await adminClient.query(marketDocument, { id: defaultMarketId });
+            ({ id: mxMarketId } = await createMarket(adminClient, {
+                code: 'mx',
+                currencyCode: CurrencyCode.USD,
+                defaultTaxZoneId: market?.defaultTaxZone?.id,
+            }));
+        });
+
+        it('hide an excluded variant in the Market only', async () => {
+            const { addMarketExclusions } = await adminClient.query(exclusionsDocument, {
+                input: { marketId: mxMarketId, productVariantIds: ['T_2'] },
+            });
+            expect(addMarketExclusions.excludedVariantIds).toEqual(['T_2']);
+
+            shopClient.setMarketCode('mx');
+            const inMx = await shopClient.query(shopProductDocument);
+            expect(inMx.product.variants.map((v: { id: string }) => v.id)).toEqual(['T_1', 'T_3', 'T_4']);
+            shopClient.setMarketCode(null);
+            const elsewhere = await shopClient.query(shopProductDocument);
+            expect(elsewhere.product.variants.map((v: { id: string }) => v.id)).toEqual([
+                'T_1',
+                'T_2',
+                'T_3',
+                'T_4',
+            ]);
+        });
+
+        it('give the Admin reason MARKET_EXCLUDED, and UNAVAILABLE to a shopper', async () => {
+            adminClient.setMarketCode('mx');
+            const { productVariant } = await adminClient.query(adminPurchasableDocument, { id: 'T_2' });
+            expect(productVariant?.purchasable).toEqual({ isPurchasable: false, reason: 'MARKET_EXCLUDED' });
+
+            shopClient.setMarketCode('mx');
+            await shopClient.asAnonymousUser();
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_2',
+                quantity: 1,
+            });
+            expect(addItemToOrder).toMatchObject({
+                errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                reason: 'UNAVAILABLE',
+            });
+        });
+
+        it('hide the excluded variant among the variants of a Collection', async () => {
+            const { createCollection } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    translations: [
+                        { languageCode: LanguageCode.en, name: 'Laptops', slug: 'laptops', description: '' },
+                    ],
+                    filters: [
+                        {
+                            code: 'variant-id-filter',
+                            arguments: [
+                                { name: 'variantIds', value: '["T_1", "T_2", "T_3", "T_4"]' },
+                                { name: 'combineWithAnd', value: 'true' },
+                            ],
+                        },
+                    ],
+                },
+            });
+            await awaitRunningJobs(adminClient);
+            shopClient.setMarketCode('mx');
+            const { collection } = await shopClient.query(
+                gql`
+                    query CollectionVariantsInMarket($id: ID!) {
+                        collection(id: $id) {
+                            productVariants {
+                                items {
+                                    id
+                                }
+                                totalItems
+                            }
+                        }
+                    }
+                `,
+                { id: createCollection.id },
+            );
+            expect(collection.productVariants).toEqual({
+                items: [{ id: 'T_1' }, { id: 'T_3' }, { id: 'T_4' }],
+                totalItems: 3,
+            });
+        });
+
+        it('hide a Product whose only variants which the Market sells are disabled', async () => {
+            await adminClient.query(exclusionsDocument, {
+                input: { marketId: mxMarketId, productVariantIds: ['T_3', 'T_4'] },
+            });
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: 'T_1', enabled: false }],
+            });
+            try {
+                shopClient.setMarketCode('mx');
+                const result = await shopClient.query(shopProductDocument);
+                expect(result.product).toBeNull();
+                expect(result.products.totalItems).toBe(0);
+            } finally {
+                await adminClient.query(updateProductVariantsDocument, {
+                    input: [{ id: 'T_1', enabled: true }],
+                });
+                await adminClient.query(removeExclusionsDocument, {
+                    input: { marketId: mxMarketId, productVariantIds: ['T_3', 'T_4'] },
+                });
+            }
+        });
+
+        it('hide a Product whose variants are all excluded, with the Product itself', async () => {
+            await adminClient.query(exclusionsDocument, {
+                input: { marketId: mxMarketId, productIds: ['T_1'] },
+            });
+            shopClient.setMarketCode('mx');
+            const result = await shopClient.query(shopProductDocument);
+            expect(result.product).toBeNull();
+            expect(result.products.totalItems).toBe(0);
+        });
+
+        it('sell the variants again once the exclusions are removed', async () => {
+            const { removeMarketExclusions } = await adminClient.query(removeExclusionsDocument, {
+                input: { marketId: mxMarketId, productIds: ['T_1'], productVariantIds: ['T_2'] },
+            });
+            expect(removeMarketExclusions).toMatchObject({ excludedProductIds: [], excludedVariantIds: [] });
+            shopClient.setMarketCode('mx');
+            const result = await shopClient.query(shopProductDocument);
+            expect(result.product.variants).toHaveLength(4);
+            expect(result.products.totalItems).toBe(1);
+        });
+
+        it("refuse a Product which is not in the Store's catalog", async () => {
+            await expect(
+                adminClient.query(exclusionsDocument, {
+                    input: { marketId: mxMarketId, productIds: ['T_999'] },
+                }),
+            ).rejects.toThrow('No Product with the id');
+        });
+    });
+
+    describe('with other entities', () => {
+        it("can't delete a Zone which is a Market's default zone", async () => {
+            const { createZone } = await adminClient.query(createZoneDocument, {
+                input: { name: 'Alps', memberIds: [countryIds.AT] },
+            });
+            await adminClient.query(updateMarketDocument, {
+                input: { id: atMarketId, defaultShippingZoneId: createZone.id },
+            });
+            const { deleteZone } = await adminClient.query(deleteZoneDocument, { id: createZone.id });
+            expect(deleteZone.result).toBe(DeletionResult.NOT_DELETED);
+            expect(deleteZone.message).toContain('following Markets: at');
+        });
+
+        it('gives a Channel created after a further Market a Market of its own', async () => {
+            const later = await createStore(adminClient, {
+                code: 'later-store',
+                currencyCode: CurrencyCode.GBP,
+            });
+            const { markets } = await adminClient.query(marketsDocument, { storeId: later.storeId });
+            expect(markets.items.map(m => [m.id, m.code, m.isDefault])).toEqual([
+                [later.defaultMarketId, 'later-store', true],
+            ]);
+            shopClient.setChannelToken(later.token);
+            const { activeMarketProbe } = await shopClient.query(activeMarketDocument);
+            expect(activeMarketProbe).toEqual({
+                id: later.defaultMarketId,
+                code: 'later-store',
+                currencyCode: CurrencyCode.GBP,
+            });
+            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        it("moves the Orders of a Channel's own Market to the Market of their currency when the default currency changes", async () => {
+            const store = await createStore(adminClient, {
+                code: 'currency-store',
+                currencyCode: CurrencyCode.GBP,
+            });
+            adminClient.setChannelToken(store.token);
+            try {
+                const { createDraftOrder } = await adminClient.query(createDraftOrderDocument);
+                expect(createDraftOrder.currencyCode).toBe(CurrencyCode.GBP);
+
+                // Its Orders need a Market in their currency
+                await expectRejects(
+                    () =>
+                        adminClient.query(updateChannelDocument, {
+                            input: {
+                                id: store.storeId,
+                                defaultCurrencyCode: CurrencyCode.EUR,
+                                availableCurrencyCodes: [CurrencyCode.EUR],
+                            },
+                        }),
+                    'The currency "GBP" can\'t be removed: its Market "currency-store"',
+                );
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: store.storeId, defaultCurrencyCode: CurrencyCode.EUR },
+                });
+
+                const { order } = await adminClient.query(orderScopeDocument, { id: createDraftOrder.id });
+                expect(order.currencyCode).toBe(CurrencyCode.GBP);
+                expect(order.market.code).toBe('currency-store-gbp');
+                expect(order.market.id).not.toBe(store.defaultMarketId);
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+        });
+
+        // A search plugin re-prices a Market on these events
+        it("publishes the Markets which a change of a Channel's currencies creates or moves", async () => {
+            const store = await createStore(adminClient, {
+                code: 'currency-events-store',
+                currencyCode: CurrencyCode.GBP,
+            });
+            const events: MarketEvent[] = [];
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(MarketEvent)
+                .subscribe(event => events.push(event));
+            const summary = () =>
+                events.map(e => [e.type, e.entity.currencyCode, (e.input as any)?.currencyCode ?? null]);
+            try {
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: store.storeId, defaultCurrencyCode: CurrencyCode.EUR },
+                });
+                // The default Market moves to EUR, and a new Market keeps GBP
+                await vi.waitFor(() =>
+                    expect(summary()).toEqual(
+                        expect.arrayContaining([
+                            ['updated', CurrencyCode.EUR, CurrencyCode.EUR],
+                            ['created', CurrencyCode.GBP, null],
+                        ]),
+                    ),
+                );
+                expect(events.length).toBe(2);
+                expect(events.find(e => e.type === 'updated')?.entity.id.toString()).toBe(
+                    String(store.defaultMarketId).replace(/^T_/, ''),
+                );
+
+                events.length = 0;
+                await adminClient.query(updateChannelDocument, {
+                    input: {
+                        id: store.storeId,
+                        availableCurrencyCodes: [CurrencyCode.EUR, CurrencyCode.GBP, CurrencyCode.USD],
+                    },
+                });
+                await vi.waitFor(() => expect(summary()).toEqual([['created', CurrencyCode.USD, null]]));
+
+                // A change which writes the mirror but no Market publishes none
+                events.length = 0;
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: store.storeId, code: 'currency-events-store-2' },
+                });
+                await new Promise(resolve => setTimeout(resolve, 100));
+                expect(events).toEqual([]);
+            } finally {
+                subscription.unsubscribe();
+            }
+        });
+
+        it('refuses to delete a Channel whose Store has placed Orders, and deletes its draft Orders with it', async () => {
+            const store = await createStore(adminClient, {
+                code: 'orders-store',
+                currencyCode: CurrencyCode.GBP,
+            });
+            adminClient.setChannelToken(store.token);
+            const { createDraftOrder: placed } = await adminClient.query(createDraftOrderDocument);
+            const { createDraftOrder: draft } = await adminClient.query(createDraftOrderDocument);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const orders = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
+            await orders.update(placed.id.replace(/^T_/, ''), { orderPlacedAt: new Date() });
+
+            const { deleteChannel: refused } = await adminClient.query(deleteChannelDocument, {
+                id: store.storeId,
+            });
+            expect(refused.result).toBe(DeletionResult.NOT_DELETED);
+            expect(refused.message).toContain('its Store still has records in order');
+
+            await orders.update(placed.id.replace(/^T_/, ''), { orderPlacedAt: null as any });
+            const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: store.storeId });
+            expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            expect(await orders.countBy({ id: draft.id.replace(/^T_/, '') })).toBe(0);
+        });
+
+        it('deletes the further Markets of a Store with its Channel', async () => {
+            const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: euStore.storeId });
+            expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            const { market } = await adminClient.query(marketDocument, { id: atMarketId });
+            expect(market).toBeNull();
+        });
+    });
+});

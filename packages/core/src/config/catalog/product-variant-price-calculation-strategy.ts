@@ -1,7 +1,8 @@
+import { ID } from '@vendure/common/lib/shared-types';
+
 import { RequestContext } from '../../api/common/request-context';
 import { PriceCalculationResult } from '../../common/types/common-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { ProductVariantPrice } from '../../entity/product-variant/product-variant-price.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { TaxCategory } from '../../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
@@ -35,8 +36,27 @@ export interface ProductVariantPriceCalculationStrategy extends InjectableStrate
  * @docsPage ProductVariantPriceCalculationStrategy
  */
 export interface ProductVariantPriceCalculationArgs {
+    /**
+     * @description
+     * The price to calculate from: the catalog price that the {@link PriceList}s resolve to, or the
+     * buyer price of the {@link DefaultProductVariantBuyerPriceStrategy}.
+     */
     inputPrice: number;
-    productVariantPrice?: ProductVariantPrice;
+    /**
+     * @description
+     * Whether `inputPrice` includes tax: the `pricesIncludeTax` of the PriceList it comes from. When
+     * it is not passed, or the list has no setting, the setting of the active Channel applies.
+     *
+     * @since 4.0.0
+     */
+    inputPriceIncludesTax?: boolean;
+    /**
+     * @description
+     * The PriceList that `inputPrice` comes from. Replaces the `productVariantPrice` argument.
+     *
+     * @since 4.0.0
+     */
+    priceList?: { id: ID; code: string };
     productVariant: ProductVariant;
     taxCategory: TaxCategory;
     activeTaxZone: Zone;

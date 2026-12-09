@@ -264,6 +264,9 @@ export class SettingsStoreService implements OnModuleInit {
         const scope = fieldConfig.scope;
         if (!scope || scope === SettingsStoreScopes.global) return SettingsStoreScopeType.GLOBAL;
         if (scope === SettingsStoreScopes.user) return SettingsStoreScopeType.USER;
+        if (scope === SettingsStoreScopes.store) return SettingsStoreScopeType.STORE;
+        if (scope === SettingsStoreScopes.userAndStore) return SettingsStoreScopeType.USER_AND_STORE;
+        // TODO(v4-channels P11-2): remove legacy CHANNEL / USER_AND_CHANNEL branches after cutover.
         if (scope === SettingsStoreScopes.channel) return SettingsStoreScopeType.CHANNEL;
         if (scope === SettingsStoreScopes.userAndChannel) return SettingsStoreScopeType.USER_AND_CHANNEL;
         return SettingsStoreScopeType.CUSTOM;

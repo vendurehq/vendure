@@ -22,6 +22,7 @@ import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { fulfillmentHandlersDocument, fulfillOrderDocument } from '../orders.graphql.js';
+import { getAvailableKitUnits, getKitLineQuantities, getOrderTableRows } from '../utils/order-line-groups.js';
 import { Order } from '../utils/order-types.js';
 
 interface FulfillOrderDialogProps {
@@ -135,6 +136,103 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
         }));
     };
 
+    const renderLineRow = (line: Order['lines'][number], isKitLine: boolean) => {
+        const quantity = fulfillmentQuantities[line.id];
+        if (!quantity || quantity.max <= 0) return null;
+
+        return (
+            <div
+                key={line.id}
+                className={`flex items-center justify-between p-3 border rounded-md ${isKitLine ? 'ms-6' : ''}`}
+            >
+                <div className="flex-1">
+                    <div className="font-medium">{line.productVariant.name}</div>
+                    <div className="text-sm text-muted-foreground">SKU: {line.productVariant.sku}</div>
+                    <div className="text-sm text-muted-foreground">
+                        <Trans>
+                            {quantity.max} of {line.quantity} available to fulfill
+                        </Trans>
+                    </div>
+                </div>
+                <div className="flex items-center space-x-2">
+                    <Label htmlFor={`quantity-${line.id}`}>
+                        <Trans>Quantity</Trans>
+                    </Label>
+                    <Input
+                        id={`quantity-${line.id}`}
+                        type="number"
+                        min="0"
+                        max={quantity.max}
+                        value={quantity.fulfillCount}
+                        data-testid="fulfill-quantity"
+                        onChange={e => {
+                            const value = Number.parseInt(e.target.value) || 0;
+                            updateFulfillmentQuantity(line.id, value);
+                        }}
+                        className="w-20"
+                    />
+                </div>
+            </div>
+        );
+    };
+
+    // The header of a kit. Its quantity fills the quantity of each of its lines, so that whole
+    // kits are fulfilled. The lines can still be changed one by one.
+    const renderKitRow = (group: Order['lineGroups'][number], lines: Array<Order['lines'][number]>) => {
+        const maxKits = getAvailableKitUnits(lines, line => fulfillmentQuantities[line.id]?.max ?? 0);
+        if (!lines.some(line => (fulfillmentQuantities[line.id]?.max ?? 0) > 0)) {
+            return null;
+        }
+        const kits = getAvailableKitUnits(lines, line => fulfillmentQuantities[line.id]?.fulfillCount ?? 0);
+        return (
+            <div
+                key={`kit-${group.id}`}
+                className="flex items-center justify-between p-3 border rounded-md bg-muted/50"
+                data-testid="fulfill-kit"
+            >
+                <div className="flex-1">
+                    <div className="font-medium">
+                        {group.name}{' '}
+                        <span className="text-muted-foreground font-normal">
+                            (<Trans>Kit</Trans>)
+                        </span>
+                    </div>
+                    <div className="text-sm text-muted-foreground">SKU: {group.sku}</div>
+                    <div className="text-sm text-muted-foreground">
+                        <Trans>
+                            {maxKits} of {group.quantity} kits available to fulfill
+                        </Trans>
+                    </div>
+                </div>
+                <div className="flex items-center space-x-2">
+                    <Label htmlFor={`kit-quantity-${group.id}`}>
+                        <Trans>Kits</Trans>
+                    </Label>
+                    <Input
+                        id={`kit-quantity-${group.id}`}
+                        type="number"
+                        min="0"
+                        max={maxKits}
+                        value={kits}
+                        data-testid="fulfill-kit-quantity"
+                        onChange={e => {
+                            const value = Math.min(Number.parseInt(e.target.value) || 0, maxKits);
+                            const quantities = getKitLineQuantities(lines, value);
+                            setFulfillmentQuantities(prev => {
+                                const next = { ...prev };
+                                for (const line of lines) {
+                                    next[line.id] = { ...prev[line.id], fulfillCount: quantities[line.id] };
+                                }
+                                return next;
+                            });
+                        }}
+                        className="w-20"
+                    />
+                </div>
+            </div>
+        );
+    };
+
     const canSubmit = (): boolean => {
         const totalCount = Object.values(fulfillmentQuantities).reduce(
             (total, { fulfillCount }) => total + fulfillCount,
@@ -224,46 +322,11 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
                                 <div className="font-medium">
                                     <Trans>Order lines</Trans>
                                 </div>
-                                {order.lines.map(line => {
-                                    const quantity = fulfillmentQuantities[line.id];
-                                    if (!quantity || quantity.max <= 0) return null;
-
-                                    return (
-                                        <div
-                                            key={line.id}
-                                            className="flex items-center justify-between p-3 border rounded-md"
-                                        >
-                                            <div className="flex-1">
-                                                <div className="font-medium">{line.productVariant.name}</div>
-                                                <div className="text-sm text-muted-foreground">
-                                                    SKU: {line.productVariant.sku}
-                                                </div>
-                                                <div className="text-sm text-muted-foreground">
-                                                    <Trans>
-                                                        {quantity.max} of {line.quantity} available to fulfill
-                                                    </Trans>
-                                                </div>
-                                            </div>
-                                            <div className="flex items-center space-x-2">
-                                                <Label htmlFor={`quantity-${line.id}`}>
-                                                    <Trans>Quantity</Trans>
-                                                </Label>
-                                                <Input
-                                                    id={`quantity-${line.id}`}
-                                                    type="number"
-                                                    min="0"
-                                                    max={quantity.max}
-                                                    value={quantity.fulfillCount}
-                                                    data-testid="fulfill-quantity"
-                                                    onChange={e => {
-                                                        const value = Number.parseInt(e.target.value) || 0;
-                                                        updateFulfillmentQuantity(line.id, value);
-                                                    }}
-                                                    className="w-20"
-                                                />
-                                            </div>
-                                        </div>
-                                    );
+                                {getOrderTableRows(order.lines, order.lineGroups).map(row => {
+                                    if (row.type === 'kit') {
+                                        return renderKitRow(row.group, row.lines);
+                                    }
+                                    return renderLineRow(row.line, row.type === 'kit-line');
                                 })}
                             </div>
 

@@ -1,0 +1,18 @@
+---
+title: "StoreAssignmentEntityOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.ts" sourceLine="178" packageName="@vendure/core" since="4.0.0" />
+
+The options of [StoreAssignmentEntity](/reference/typescript-api/entities/store-assignment-entity#storeassignmententity). A junction table (the default storage) needs its
+`tableName`; an assignment entity with `storage: 'entity'` names its table with its own `@Entity()`.
+
+```ts title="Signature"
+type StoreAssignmentEntityOptions = | (Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope' | 'storage' | 'tableName'> & {
+          storage?: 'junction';
+          tableName: string;
+      })
+    | (Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope' | 'storage' | 'tableName'> & {
+          storage: 'entity';
+      })
+```

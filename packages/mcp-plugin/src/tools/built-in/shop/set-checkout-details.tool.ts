@@ -105,7 +105,7 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
         await this.customFieldInput.assertWritable(ctx, 'Address', input.billingAddress?.customFields);
         const cart = await this.activeOrder.findEditable(ctx);
         if (isGraphQlErrorResult(cart)) {
-            return this.serializer.orderOrError(cart);
+            return await this.serializer.orderOrError(ctx, cart);
         }
         return this.connection.withTransaction(ctx, async txCtx => {
             // The customer relation is loaded so that the answer can show who the cart belongs to.
@@ -122,22 +122,34 @@ export class SetCheckoutDetailsTool implements McpToolHandler<SetCheckoutDetails
             if (input.customer) {
                 const withCustomer = await this.setGuestCustomer(txCtx, before, input.customer);
                 if (isGraphQlErrorResult(withCustomer)) {
-                    return this.serializer.orderOrError(withCustomer);
+                    return await this.serializer.orderOrError(txCtx, withCustomer);
                 }
                 order = withCustomer;
             }
             if (input.shippingAddress) {
-                order = await this.orderService.setShippingAddress(txCtx, cart.id, input.shippingAddress);
+                const withAddress = await this.orderService.setShippingAddress(
+                    txCtx,
+                    cart.id,
+                    input.shippingAddress,
+                );
+                if (isGraphQlErrorResult(withAddress)) {
+                    return await this.serializer.orderOrError(txCtx, withAddress);
+                }
+                order = withAddress;
             }
             const billingAddress = input.billingSameAsShipping
                 ? asBillingAddress(input.shippingAddress ?? order?.shippingAddress)
                 : input.billingAddress;
             if (billingAddress) {
-                order = await this.orderService.setBillingAddress(txCtx, cart.id, billingAddress);
+                const withAddress = await this.orderService.setBillingAddress(txCtx, cart.id, billingAddress);
+                if (isGraphQlErrorResult(withAddress)) {
+                    return await this.serializer.orderOrError(txCtx, withAddress);
+                }
+                order = withAddress;
             }
 
             return {
-                order: this.serializer.order(order),
+                order: await this.serializer.order(txCtx, order),
                 ...this.shippingMethodChange(methodsBefore, order),
             };
         });

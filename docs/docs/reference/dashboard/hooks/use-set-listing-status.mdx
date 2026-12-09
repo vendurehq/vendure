@@ -1,0 +1,144 @@
+---
+title: "UseSetListingStatus"
+generated: true
+---
+## ListingStatusValue
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-set-listing-status.ts" sourceLine="19" packageName="@vendure/dashboard" since="4.0.0" />
+
+Status values of a Seller's Listing returned by the Admin API.
+
+```ts title="Signature"
+type ListingStatusValue = 'PENDING' | 'APPROVED' | 'PAUSED'
+```
+## ListingStatusAction
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-set-listing-status.ts" sourceLine="29" packageName="@vendure/dashboard" since="4.0.0" />
+
+Actions that change a Seller's Listing status via `setListingStatus`.
+
+```ts title="Signature"
+type ListingStatusAction = 'approve' | 'pause' | 'resume'
+```
+## ListingStatusTarget
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-set-listing-status.ts" sourceLine="39" packageName="@vendure/dashboard" since="4.0.0" />
+
+Minimal Listing fields needed to determine which status actions the active user may take.
+
+```ts title="Signature"
+interface ListingStatusTarget {
+    id: string;
+    status: ListingStatusValue | string;
+    storeId: string;
+    sellerId?: string | null;
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### status
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-set-listing-status#listingstatusvalue'>ListingStatusValue</a> | string`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+
+
+</div>
+## UseSetListingStatusOptions
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-set-listing-status.ts" sourceLine="54" packageName="@vendure/dashboard" since="4.0.0" />
+
+Options for [useSetListingStatus](/reference/dashboard/hooks/use-set-listing-status#usesetlistingstatus).
+
+```ts title="Signature"
+interface UseSetListingStatusOptions {
+    invalidateQueryKeys?: readonly QueryKey[];
+    silent?: boolean;
+    onSuccess?: (result: { id: string; status: ListingStatusValue }) => void;
+    onError?: (error: Error) => void;
+}
+```
+
+<div className="members-wrapper">
+
+### invalidateQueryKeys
+
+<MemberInfo kind="property" type={`readonly QueryKey[]`}   />
+
+
+### silent
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### onSuccess
+
+<MemberInfo kind="property" type={`(result: { id: string; status: <a href='/reference/dashboard/hooks/use-set-listing-status#listingstatusvalue'>ListingStatusValue</a> }) => void`}   />
+
+
+### onError
+
+<MemberInfo kind="property" type={`(error: Error) => void`}   />
+
+
+
+
+</div>
+## getAllowedListingActions
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-set-listing-status.ts" sourceLine="75" packageName="@vendure/dashboard" since="4.0.0" />
+
+Pure helper returning the status actions (`approve`, `pause`, `resume`) allowed for a Seller's
+Listing in the given scope and permissions. Shop-owned Listings (`sellerId == null`) cannot be
+changed via `setListingStatus` and return an empty array.
+
+```ts title="Signature"
+function getAllowedListingActions(listing: Pick<ListingStatusTarget, 'status' | 'storeId' | 'sellerId'>, scope: DashboardScope | undefined, hasPermissions: (permissions: string[]) => boolean): ListingStatusAction[]
+```
+Parameters
+
+### listing
+
+<MemberInfo kind="parameter" type={`Pick<<a href='/reference/dashboard/hooks/use-set-listing-status#listingstatustarget'>ListingStatusTarget</a>, 'status' | 'storeId' | 'sellerId'>`} />
+
+### scope
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a> | undefined`} />
+
+### hasPermissions
+
+<MemberInfo kind="parameter" type={`(permissions: string[]) => boolean`} />
+
+## useSetListingStatus
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-set-listing-status.ts" sourceLine="121" packageName="@vendure/dashboard" since="4.0.0" />
+
+Hook wrapping the `setListingStatus` mutation to approve, pause, and resume Seller Listings,
+along with scope- and permission-aware helpers for determining which actions are allowed on a
+given Listing.
+
+```ts title="Signature"
+function useSetListingStatus(options: UseSetListingStatusOptions = {}): void
+```
+Parameters
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/hooks/use-set-listing-status#usesetlistingstatusoptions'>UseSetListingStatusOptions</a>`} />
+

@@ -1,0 +1,69 @@
+---
+title: "CustomerPoolService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/customer-pool.service.ts" sourceLine="41" packageName="@vendure/core" since="4.0.0" />
+
+Contains methods relating to [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) entities.
+
+CustomerPools are shared by Stores, so the methods which list, create, change or delete pools
+throw a `ForbiddenError` unless the RequestContext is global (see `RequestContext.isGlobal`).
+
+```ts title="Signature"
+class CustomerPoolService {
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, cacheService: CacheService, requestContextCache: RequestContextCacheService)
+    findOneForPoolScoped(ctx: RequestContext, poolId: ID) => Promise<CustomerPool>;
+    count(ctx: RequestContext) => Promise<number>;
+    findAll(ctx: RequestContext, options?: ListQueryOptions<CustomerPool>) => Promise<PaginatedList<CustomerPool>>;
+    findOne(ctx: RequestContext, id: ID) => Promise<CustomerPool | undefined>;
+    create(ctx: RequestContext, input: CreateCustomerPoolInput) => Promise<CustomerPool>;
+    update(ctx: RequestContext, input: UpdateCustomerPoolInput) => Promise<CustomerPool>;
+    delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
+}
+```
+
+<div className="members-wrapper">
+
+### findOneForPoolScoped
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, poolId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a>>`}   />
+
+Returns the CustomerPool of a Customer, or of another pool-scoped entity, by the pool's id.
+Unlike `findOne()`, it does not need a global context: whoever can read the Customer can
+read its pool. Each pool is loaded once per request.
+### count
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<number>`}   />
+
+Returns the number of CustomerPools. With one pool, every Store shares one customer base.
+It needs no global context. The count is cached for a minute, and refreshed when a pool is
+created or deleted.
+### findAll
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a>>>`}   />
+
+Returns the CustomerPools.
+### findOne
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a> | undefined>`}   />
+
+Returns the CustomerPool with the given id, if there is one.
+### create
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateCustomerPoolInput) => Promise<<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a>>`}   />
+
+Creates a CustomerPool. The code is trimmed, and must be unique regardless of case.
+### update
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateCustomerPoolInput) => Promise<<a href='/reference/typescript-api/entities/customer-pool#customerpool'>CustomerPool</a>>`}   />
+
+Updates a CustomerPool. The code of the default pool cannot be changed, because Vendure
+finds the pool of a new Store by it.
+### delete
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
+
+Deletes a CustomerPool. The default pool, and a pool which a Store uses, are not deleted.
+
+
+</div>

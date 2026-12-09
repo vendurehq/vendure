@@ -1,0 +1,149 @@
+---
+title: "StockReservationService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-reservation.service.ts" sourceLine="144" packageName="@vendure/core" since="4.0.0" />
+
+Reads and writes [StockReservation](/reference/typescript-api/entities/stock-reservation#stockreservation)s, and works out the saleable stock of a
+[ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) with them.
+
+The reservations of the lines of an active Order follow the configured
+[StockReservationStrategy](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy). Plugins hold stock outside an Order with
+`StockReservationService.holdStock`, for example for an accepted quote.
+
+A new or larger reservation is only written under the write lock of the StockLevel rows of its
+ProductVariant (see `StockLevelService.lockStockLevelsForVariants`), after the saleable
+stock has been read under the same lock. Two transactions therefore cannot reserve the same last
+unit. A smaller reservation, or a release, only frees stock, and needs no lock.
+
+A reservation is active while its `expiresAt` is in the future. Every read compares it, so an
+expired reservation stops counting before the scheduled cleanup task deletes it.
+
+```ts title="Signature"
+class StockReservationService {
+    constructor(connection: TransactionalConnection, configService: ConfigService, stockLevelService: StockLevelService, requestCache: RequestContextCacheService, requestContextService: RequestContextService)
+    getSaleableStock(ctx: RequestContext, variant: ProductVariant, options?: StockLevelReadOptions) => Promise<number>;
+    getReservedQuantity(ctx: RequestContext, productVariantId: ID, options: ReservedQuantityOptions = {}) => Promise<number>;
+    getActiveReservationsForVariant(ctx: RequestContext, productVariantId: ID) => Promise<StockReservation[]>;
+    getActiveReservationsForOrderLine(ctx: RequestContext, orderLineId: ID) => Promise<StockReservation[]>;
+    getStockToReserve(orderLine: OrderLine, quantity: number) => StockToReserve[];
+    lockStockForOrderEdit(ctx: RequestContext, productVariantIds: ID[]) => Promise<void>;
+    updateOrderReservations(ctx: RequestContext, order: Order) => Promise<void>;
+    releaseOrderReservations(ctx: RequestContext, orderId: ID) => Promise<void>;
+    releaseOrderLineReservations(ctx: RequestContext, orderLineIds: ID[]) => Promise<void>;
+    holdStock(ctx: RequestContext, input: HoldStockInput) => Promise<HeldStock[]>;
+    releaseHold(ctx: RequestContext, holder: string) => Promise<void>;
+    release(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
+    findOne(ctx: RequestContext, id: ID) => Promise<StockReservation | undefined>;
+    deleteExpired(ctx: RequestContext, batchSize:  = 1000) => Promise<number>;
+}
+```
+
+<div className="members-wrapper">
+
+### getSaleableStock
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, variant: <a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>, options?: <a href='/reference/typescript-api/services/stock-level-read-options#stocklevelreadoptions'>StockLevelReadOptions</a>) => Promise<number>`}   />
+
+Returns the number of saleable units of the offer of the ProductVariant: its `stockOnHand`,
+less its `stockAllocated`, its `outOfStockThreshold` and the active reservations of the
+offer. The reservations of `options.orderId` do not count, so an Order does not compete with
+its own reservations. A ProductVariant which does not track inventory returns
+`Number.MAX_SAFE_INTEGER`.
+
+A kit (see [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy)) returns the lowest saleable stock of its
+components, each divided by the component quantity and rounded down. Components which do not
+track inventory are skipped.
+
+`ProductVariantService.getSaleableStockLevel()` returns the same figure.
+### getReservedQuantity
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: <a href='/reference/typescript-api/services/reserved-quantity-options#reservedquantityoptions'>ReservedQuantityOptions</a> = {}) => Promise<number>`}   />
+
+Returns the number of units of the ProductVariant which active reservations hold. The
+requests made in the same tick are batched into one query.
+### getActiveReservationsForVariant
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-reservation#stockreservation'>StockReservation</a>[]>`}   />
+
+Returns the active reservations of the ProductVariant, of every offer, soonest to expire
+first. In a Seller context, only those of its Seller.
+### getActiveReservationsForOrderLine
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderLineId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-reservation#stockreservation'>StockReservation</a>[]>`}   />
+
+Returns the active reservations of the OrderLine. The requests made in the same tick are
+batched into one query.
+### getStockToReserve
+
+<MemberInfo kind="method" type={`(orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, quantity: number) => <a href='/reference/typescript-api/services/stock-to-reserve#stocktoreserve'>StockToReserve</a>[]`}   />
+
+The stock which the given quantity of the OrderLine reserves: by default that quantity of the
+line's own ProductVariant, in the offer of the line. This is the one place which maps an
+OrderLine to the stock it reserves.
+### lockStockForOrderEdit
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productVariantIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}   />
+
+Takes the StockLevel locks which an edit of an active Order needs before its saleable stock
+check, when the configured [StockReservationStrategy](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy) reserves stock: the check and the
+reservation which follows it must happen under the same lock. Lock all the ProductVariants
+of the edit in one call, before the first check, to keep the shared lock order.
+### updateOrderReservations
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<void>`}   />
+
+Brings the reservations of the Order in line with its lines, as the configured
+[StockReservationStrategy](/reference/typescript-api/orders/stock-reservation-strategy#stockreservationstrategy) asks. Each reservation gets the expiry which the strategy
+returns now, so each call restarts the hold. A new reservation, a larger one, or one which
+had expired, is limited to the saleable stock, read under the StockLevel lock. An Order
+which is not active (a Draft, or a placed Order) and a seller Order reserve nothing.
+### releaseOrderReservations
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
+
+Releases every reservation of the Order.
+### releaseOrderLineReservations
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderLineIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}   />
+
+Releases the reservations of the given OrderLines.
+### holdStock
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/services/hold-stock-input#holdstockinput'>HoldStockInput</a>) => Promise<<a href='/reference/typescript-api/services/held-stock#heldstock'>HeldStock</a>[]>`}   />
+
+Holds stock outside an Order until `expiresAt`, for example for an accepted quote. An
+earlier hold with the same `holder` is replaced. Each line holds at most the saleable stock
+of its offer, read under the StockLevel lock: check `held` in the result.
+
+To turn a hold into an Order, release the hold with `StockReservationService.releaseHold`before the lines are added to the Order, in the same transaction. Otherwise the new Order
+competes with the hold for the same units.
+### releaseHold
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, holder: string) => Promise<void>`}   />
+
+Releases the hold with the given `holder`.
+### release
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
+
+Releases one reservation, whether it belongs to an OrderLine or to a hold. A released
+reservation of an active Order comes back when the cart changes next, if there is stock.
+The ProductVariant of the reservation must be in the active Store. In a Seller context, the
+reservation must be of its Seller.
+### findOne
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-reservation#stockreservation'>StockReservation</a> | undefined>`}   />
+
+Returns the reservation if its ProductVariant is in the active Store. In a Seller context,
+only a reservation of its Seller.
+### deleteExpired
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, batchSize:  = 1000) => Promise<number>`}   />
+
+Deletes up to `batchSize` expired reservations at a time, until none is left, and returns
+how many were deleted. Expired reservations do not count either way: this only keeps the
+table small.
+
+
+</div>

@@ -19,14 +19,24 @@ export type Scalars = {
   Upload: { input: any; output: any; }
 };
 
-export type ActiveOrderResult = NoActiveOrderError | Order;
+export type ActiveImpersonation = {
+  __typename?: 'ActiveImpersonation';
+  /** The first and last name of the Administrator who is logged in as the Customer */
+  administratorName: Scalars['String']['output'];
+  /** The time at which the session ends */
+  expiresAt: Scalars['DateTime']['output'];
+};
+
+export type ActiveOrderResult = NoActiveOrderError | Order | OrderModificationError;
 
 export type AddItemInput = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
+  /** The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0 */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
-export type AddPaymentToOrderResult = CouponRemovedDuringCheckoutError | IneligiblePaymentMethodError | NoActiveOrderError | Order | OrderPaymentStateError | OrderStateTransitionError | PaymentDeclinedError | PaymentFailedError;
+export type AddPaymentToOrderResult = IneligiblePaymentMethodError | NoActiveOrderError | Order | OrderPaymentStateError | OrderStateTransitionError | PaymentDeclinedError | PaymentFailedError;
 
 export type Address = Node & {
   __typename?: 'Address';
@@ -69,7 +79,7 @@ export type AlreadyLoggedInError = ErrorResult & {
   message: Scalars['String']['output'];
 };
 
-export type ApplyCouponCodeResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | Order;
+export type ApplyCouponCodeResult = CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | Order | OrderModificationError;
 
 export type Asset = Node & {
   __typename?: 'Asset';
@@ -183,6 +193,21 @@ export type BuyerPrice = {
 export type BuyerPriceInput = {
   productVariantId: Scalars['ID']['input'];
   quantity?: InputMaybe<Scalars['Int']['input']>;
+  /** The Seller whose offer the price is for. Omit it for the shop's own offer. Since 4.0.0 */
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
+};
+
+/** What the active buyer may see of the catalog. */
+export type BuyerVisibility = {
+  __typename?: 'BuyerVisibility';
+  /**
+   * A digest of what the buyer may see. Every buyer who sees the same catalog gets the same hash,
+   * and every buyer who may see the whole catalog (a guest, for example) gets one shared hash. It
+   * changes when what the buyer may see changes.
+   */
+  hash: Scalars['String']['output'];
+  /** Whether the buyer sees only part of the catalog */
+  restricted: Scalars['Boolean']['output'];
 };
 
 export type Channel = Node & {
@@ -200,6 +225,7 @@ export type Channel = Node & {
   /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
   outOfStockThreshold?: Maybe<Scalars['Int']['output']>;
   pricesIncludeTax: Scalars['Boolean']['output'];
+  /** @deprecated A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0 */
   seller?: Maybe<Seller>;
   /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
   taxCountryCode?: Maybe<Scalars['String']['output']>;
@@ -210,7 +236,7 @@ export type Channel = Node & {
 };
 
 /**
- * A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+ * A positive amount on an OrderLine that is not part of its price, such as a
  * deposit or an eco fee. It counts towards the prorated price of the line.
  */
 export type Charge = PriceAdjustment & {
@@ -426,26 +452,6 @@ export type CouponCodeLimitError = ErrorResult & {
   errorCode: ErrorCode;
   limit: Scalars['Int']['output'];
   message: Scalars['String']['output'];
-};
-
-/**
- * Returned by `addPaymentToOrder` when one or more coupon codes were removed
- * from the Order during payment-time revalidation and the removal would have
- * increased the amount the customer is charged. Refusing the payment in this
- * case prevents silently charging the customer more than they agreed to. The
- * most common trigger is a usage-limited coupon's slot being claimed by a
- * concurrent checkout, but the same protection applies when a coupon is
- * stripped because the order no longer meets the promotion's eligibility
- * conditions or because the promotion was disabled mid-checkout.
- */
-export type CouponRemovedDuringCheckoutError = ErrorResult & {
-  __typename?: 'CouponRemovedDuringCheckoutError';
-  currencyCode: CurrencyCode;
-  errorCode: ErrorCode;
-  message: Scalars['String']['output'];
-  newTotalWithTax: Scalars['Money']['output'];
-  previousTotalWithTax: Scalars['Money']['output'];
-  removedCouponCodes: Array<Scalars['String']['output']>;
 };
 
 /**
@@ -804,9 +810,15 @@ export enum CurrencyCode {
 
 export type CurrentUser = {
   __typename?: 'CurrentUser';
+  /**
+   * Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion.
+   * @deprecated Use scopes
+   */
   channels: Array<CurrentUserChannel>;
   id: Scalars['ID']['output'];
   identifier: Scalars['String']['output'];
+  /** The permissions the user holds globally, per Store and per Seller. */
+  scopes: CurrentUserScopes;
 };
 
 export type CurrentUserChannel = {
@@ -815,6 +827,29 @@ export type CurrentUserChannel = {
   id: Scalars['ID']['output'];
   permissions: Array<Permission>;
   token: Scalars['String']['output'];
+};
+
+/** The permissions of a user, grouped by the scope of the role assignments which grant them. */
+export type CurrentUserScopes = {
+  __typename?: 'CurrentUserScopes';
+  /** The permissions the user holds globally: in every Store and for every Seller, including those created later. */
+  global: Array<Permission>;
+  /** The permissions the user holds for single Sellers, in addition to the global ones. Only the permissions which apply for a Seller are listed. */
+  sellers: Array<CurrentUserSellerPermissions>;
+  /** The permissions the user holds in single Stores, in addition to the global ones. Only the permissions which apply in a Store are listed. */
+  stores: Array<CurrentUserStorePermissions>;
+};
+
+export type CurrentUserSellerPermissions = {
+  __typename?: 'CurrentUserSellerPermissions';
+  permissions: Array<Permission>;
+  sellerId: Scalars['ID']['output'];
+};
+
+export type CurrentUserStorePermissions = {
+  __typename?: 'CurrentUserStorePermissions';
+  permissions: Array<Permission>;
+  storeId: Scalars['ID']['output'];
 };
 
 export type CustomField = {
@@ -836,10 +871,10 @@ export type CustomField = {
 
 export type CustomFieldConfig = BooleanCustomFieldConfig | DateTimeCustomFieldConfig | FloatCustomFieldConfig | IntCustomFieldConfig | LocaleStringCustomFieldConfig | LocaleTextCustomFieldConfig | RelationCustomFieldConfig | StringCustomFieldConfig | StructCustomFieldConfig | TextCustomFieldConfig;
 
-/** Where the value of a custom field lives: one value for the entity, or a separate value per Channel. */
+/** Where the value of a custom field lives: one value for the entity, or a separate value per Store. */
 export enum CustomFieldScope {
-  channel = 'channel',
-  global = 'global'
+  global = 'global',
+  store = 'store'
 }
 
 export type Customer = Node & {
@@ -1016,7 +1051,6 @@ export enum ErrorCode {
   COUPON_CODE_EXPIRED_ERROR = 'COUPON_CODE_EXPIRED_ERROR',
   COUPON_CODE_INVALID_ERROR = 'COUPON_CODE_INVALID_ERROR',
   COUPON_CODE_LIMIT_ERROR = 'COUPON_CODE_LIMIT_ERROR',
-  COUPON_REMOVED_DURING_CHECKOUT_ERROR = 'COUPON_REMOVED_DURING_CHECKOUT_ERROR',
   EMAIL_ADDRESS_CONFLICT_ERROR = 'EMAIL_ADDRESS_CONFLICT_ERROR',
   GUEST_CHECKOUT_ERROR = 'GUEST_CHECKOUT_ERROR',
   IDENTIFIER_CHANGE_TOKEN_EXPIRED_ERROR = 'IDENTIFIER_CHANGE_TOKEN_EXPIRED_ERROR',
@@ -1025,6 +1059,7 @@ export enum ErrorCode {
   INELIGIBLE_SHIPPING_METHOD_ERROR = 'INELIGIBLE_SHIPPING_METHOD_ERROR',
   INSUFFICIENT_STOCK_ERROR = 'INSUFFICIENT_STOCK_ERROR',
   INVALID_CREDENTIALS_ERROR = 'INVALID_CREDENTIALS_ERROR',
+  INVALID_IMPERSONATION_CODE_ERROR = 'INVALID_IMPERSONATION_CODE_ERROR',
   MISSING_PASSWORD_ERROR = 'MISSING_PASSWORD_ERROR',
   NATIVE_AUTH_STRATEGY_ERROR = 'NATIVE_AUTH_STRATEGY_ERROR',
   NEGATIVE_QUANTITY_ERROR = 'NEGATIVE_QUANTITY_ERROR',
@@ -1032,6 +1067,8 @@ export enum ErrorCode {
   NO_ACTIVE_ORDER_ERROR = 'NO_ACTIVE_ORDER_ERROR',
   ORDER_INTERCEPTOR_ERROR = 'ORDER_INTERCEPTOR_ERROR',
   ORDER_LIMIT_ERROR = 'ORDER_LIMIT_ERROR',
+  ORDER_LINES_NOT_PURCHASABLE_ERROR = 'ORDER_LINES_NOT_PURCHASABLE_ERROR',
+  ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR = 'ORDER_LINE_CHANGE_NOT_ALLOWED_ERROR',
   ORDER_MODIFICATION_ERROR = 'ORDER_MODIFICATION_ERROR',
   ORDER_PAYMENT_STATE_ERROR = 'ORDER_PAYMENT_STATE_ERROR',
   ORDER_STATE_TRANSITION_ERROR = 'ORDER_STATE_TRANSITION_ERROR',
@@ -1041,7 +1078,9 @@ export enum ErrorCode {
   PASSWORD_VALIDATION_ERROR = 'PASSWORD_VALIDATION_ERROR',
   PAYMENT_DECLINED_ERROR = 'PAYMENT_DECLINED_ERROR',
   PAYMENT_FAILED_ERROR = 'PAYMENT_FAILED_ERROR',
+  SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR = 'SHIPPING_COUNTRY_NOT_IN_MARKET_ERROR',
   UNKNOWN_ERROR = 'UNKNOWN_ERROR',
+  VARIANT_NOT_PURCHASABLE_ERROR = 'VARIANT_NOT_PURCHASABLE_ERROR',
   VERIFICATION_TOKEN_EXPIRED_ERROR = 'VERIFICATION_TOKEN_EXPIRED_ERROR',
   VERIFICATION_TOKEN_INVALID_ERROR = 'VERIFICATION_TOKEN_INVALID_ERROR'
 }
@@ -1342,7 +1381,9 @@ export enum HistoryEntryType {
   ORDER_MODIFIED = 'ORDER_MODIFIED',
   ORDER_NOTE = 'ORDER_NOTE',
   ORDER_PAYMENT_TRANSITION = 'ORDER_PAYMENT_TRANSITION',
+  ORDER_PLACED_ON_BEHALF = 'ORDER_PLACED_ON_BEHALF',
   ORDER_REFUND_TRANSITION = 'ORDER_REFUND_TRANSITION',
+  ORDER_SALES_CHANNEL_UPDATED = 'ORDER_SALES_CHANNEL_UPDATED',
   ORDER_STATE_TRANSITION = 'ORDER_STATE_TRANSITION'
 }
 
@@ -1442,6 +1483,16 @@ export type IntStructFieldConfig = StructField & {
 export type InvalidCredentialsError = ErrorResult & {
   __typename?: 'InvalidCredentialsError';
   authenticationError: Scalars['String']['output'];
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+};
+
+/**
+ * Returned by `startImpersonationSession` when the code is unknown, has already been used, has expired,
+ * or was created for another Channel.
+ */
+export type InvalidImpersonationCodeError = ErrorResult & {
+  __typename?: 'InvalidImpersonationCodeError';
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
 };
@@ -1821,6 +1872,34 @@ export enum LogicalOperator {
   OR = 'OR'
 }
 
+/**
+ * A region which a Store sells into, with exactly one currency. See the Market entity.
+ *
+ * @since 4.0.0
+ */
+export type Market = Node & {
+  __typename?: 'Market';
+  availableLanguageCodes: Array<LanguageCode>;
+  /** Identifies the Market within its Store, for example in the Market header of a request */
+  code: Scalars['String']['output'];
+  /** The countries the Market sells into. Empty means every country */
+  countries: Array<Country>;
+  createdAt: Scalars['DateTime']['output'];
+  currencyCode: CurrencyCode;
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  defaultLanguageCode: LanguageCode;
+  defaultShippingZone?: Maybe<Zone>;
+  defaultTaxZone?: Maybe<Zone>;
+  id: Scalars['ID']['output'];
+  /** True for the Store's default Market, the Market of requests which name none */
+  isDefault: Scalars['Boolean']['output'];
+  pricesIncludeTax: Scalars['Boolean']['output'];
+  storeId: Scalars['ID']['output'];
+  /** The code of the country whose tax rate the Market's tax-inclusive prices include */
+  taxCountryCode?: Maybe<Scalars['String']['output']>;
+  updatedAt: Scalars['DateTime']['output'];
+};
+
 /** Returned when attempting to register or verify a customer account without a password, when one is required. */
 export type MissingPasswordError = ErrorResult & {
   __typename?: 'MissingPasswordError';
@@ -1830,7 +1909,10 @@ export type MissingPasswordError = ErrorResult & {
 
 export type Mutation = {
   __typename?: 'Mutation';
-  /** Adds an item to the Order. If custom fields are defined on the OrderLine entity, a third argument 'customFields' will be available. */
+  /**
+   * Adds an item to the Order. If custom fields are defined on the OrderLine entity, an argument 'customFields' will be available.
+   * `sellerId` buys the offer of that Seller, which needs its approved Listing of the variant in the Store; leave it out for the shop's own offer.
+   */
   addItemToOrder: UpdateOrderItemsResult;
   /** Adds mutliple items to the Order. Returns a list of errors for each item that failed to add. It will still add successful items. */
   addItemsToOrder: UpdateMultipleOrderItemsResult;
@@ -1838,6 +1920,8 @@ export type Mutation = {
   addPaymentToOrder: AddPaymentToOrderResult;
   /** Adjusts an OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available. */
   adjustOrderLine: UpdateOrderItemsResult;
+  /** Sets the quantity of a kit: each line of the OrderLineGroup changes with it. A quantity of 0 removes the group. Since 4.0.0 */
+  adjustOrderLineGroup: UpdateOrderItemsResult;
   /** Applies the given coupon code to the active Order */
   applyCouponCode: ApplyCouponCodeResult;
   /** Authenticates the user using a named authentication strategy */
@@ -1853,7 +1937,10 @@ export type Mutation = {
    * to 1 year.
    */
   login: NativeAuthenticationResult;
-  /** End the current authenticated session */
+  /**
+   * End the current authenticated session. In an impersonation session, only that session ends:
+   * the other sessions of the Customer stay logged in.
+   */
   logout: Success;
   /** Regenerate and send a verification token for a new Customer registration. Only applicable if `authOptions.requireVerification` is set to true. */
   refreshCustomerVerification: RefreshCustomerVerificationResult;
@@ -1887,11 +1974,11 @@ export type Mutation = {
    * earlier. A Customer with no User, such as one left by a guest checkout, is not an account and its details are still filled in.
    */
   registerCustomerAccount: RegisterCustomerAccountResult;
-  /** Remove all OrderLine from the Order */
+  /** Remove all OrderLines from the Order, except the ones the customer may not remove (see `OrderLine.customerCanRemove`) */
   removeAllOrderLines: RemoveOrderItemsResult;
   /** Removes the given coupon code from the active Order */
-  removeCouponCode?: Maybe<Order>;
-  /** Remove an OrderLine from the Order */
+  removeCouponCode: RemoveCouponCodeResult;
+  /** Remove an OrderLine from the Order. A line of a kit removes the whole OrderLineGroup. */
   removeOrderLine: RemoveOrderItemsResult;
   /** Requests a password reset email to be sent */
   requestPasswordReset?: Maybe<RequestPasswordResetResult>;
@@ -1904,14 +1991,20 @@ export type Mutation = {
   requestUpdateCustomerEmailAddress: RequestUpdateCustomerEmailAddressResult;
   /** Resets a Customer's password based on the provided token */
   resetPassword: ResetPasswordResult;
-  /** Sets the currency code for the active Order */
-  setCurrencyCodeForOrder: UpdateOrderItemsResult;
   /** Set the Customer for the Order. Required only if the Customer is not currently logged in */
   setCustomerForOrder: SetCustomerForOrderResult;
   /** Sets the billing address for the active Order */
   setOrderBillingAddress: ActiveOrderResult;
   /** Allows any custom fields to be set for the active Order */
   setOrderCustomFields: ActiveOrderResult;
+  /**
+   * Moves the active Order to another Market of the Store, given by its code, and prices every line
+   * there, in the Market's currency. An Order stays in its Market once it has lines, whichever Market
+   * later requests name, so this is the way to move it. If some lines can't be bought in the new
+   * Market, it returns an `OrderLinesNotPurchasableError` listing them and changes nothing, unless
+   * `removeUnpurchasable` is true, which removes them. Since 4.0.0
+   */
+  setOrderMarket: SetOrderMarketResult;
   /** Sets the shipping address for the active Order */
   setOrderShippingAddress: ActiveOrderResult;
   /**
@@ -1924,6 +2017,12 @@ export type Mutation = {
    * pass `shippingMethods` instead of `shippingMethodId`. Exactly one of the two must be given.
    */
   setOrderShippingMethod: SetOrderShippingMethodResult;
+  /**
+   * Exchanges a one-time code from the `createCustomerImpersonationCode` mutation of the Admin API
+   * for a session in which an Administrator is logged in as the Customer. The code can be used once.
+   * In the session, the Customer's password and email address cannot be changed.
+   */
+  startImpersonationSession: StartImpersonationSessionResult;
   /** Transitions an Order to a new state. Valid next states can be found by querying `nextOrderStates` */
   transitionOrderToState?: Maybe<TransitionOrderToStateResult>;
   /** Unsets the billing address for the active Order. Available since version 3.1.0 */
@@ -1956,6 +2055,7 @@ export type Mutation = {
 export type MutationAddItemToOrderArgs = {
   productVariantId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -1971,6 +2071,12 @@ export type MutationAddPaymentToOrderArgs = {
 
 export type MutationAdjustOrderLineArgs = {
   orderLineId: Scalars['ID']['input'];
+  quantity: Scalars['Int']['input'];
+};
+
+
+export type MutationAdjustOrderLineGroupArgs = {
+  orderLineGroupId: Scalars['ID']['input'];
   quantity: Scalars['Int']['input'];
 };
 
@@ -2040,11 +2146,6 @@ export type MutationResetPasswordArgs = {
 };
 
 
-export type MutationSetCurrencyCodeForOrderArgs = {
-  currencyCode: CurrencyCode;
-};
-
-
 export type MutationSetCustomerForOrderArgs = {
   input: CreateCustomerInput;
 };
@@ -2060,6 +2161,12 @@ export type MutationSetOrderCustomFieldsArgs = {
 };
 
 
+export type MutationSetOrderMarketArgs = {
+  marketCode: Scalars['String']['input'];
+  removeUnpurchasable?: InputMaybe<Scalars['Boolean']['input']>;
+};
+
+
 export type MutationSetOrderShippingAddressArgs = {
   input: CreateAddressInput;
 };
@@ -2068,6 +2175,11 @@ export type MutationSetOrderShippingAddressArgs = {
 export type MutationSetOrderShippingMethodArgs = {
   shippingMethodId?: InputMaybe<Array<Scalars['ID']['input']>>;
   shippingMethods?: InputMaybe<Array<ShippingMethodSelectionInput>>;
+};
+
+
+export type MutationStartImpersonationSessionArgs = {
+  code: Scalars['String']['input'];
 };
 
 
@@ -2137,6 +2249,16 @@ export type Node = {
   id: Scalars['ID']['output'];
 };
 
+/** Why a ProductVariant cannot be bought. Since 4.0.0 */
+export enum NotPurchasableReason {
+  /** The ProductVariant is out of stock */
+  OUT_OF_STOCK = 'OUT_OF_STOCK',
+  /** There is no price for this buyer: the price is on request */
+  PRICE_ON_REQUEST = 'PRICE_ON_REQUEST',
+  /** The ProductVariant cannot be bought in this shop, for example because it has no price */
+  UNAVAILABLE = 'UNAVAILABLE'
+}
+
 /**
  * Returned if `authOptions.requireVerification` is set to `true` (which is the default)
  * and an unverified user attempts to authenticate.
@@ -2168,12 +2290,34 @@ export type NumberRange = {
   start: Scalars['Float']['input'];
 };
 
+/**
+ * An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+ * an approved Listing. Since 4.0.0
+ */
+export type Offer = {
+  __typename?: 'Offer';
+  /** The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API */
+  buyerPrice?: Maybe<BuyerPrice>;
+  /** The Listing of the offer. Null for a shop offer which the Store lists without a Listing row */
+  listingId?: Maybe<Scalars['ID']['output']>;
+  /** The catalog price without tax. Null when the offer has no price in the active Market */
+  price?: Maybe<Scalars['Money']['output']>;
+  /** The catalog price with tax. Null when the offer has no price in the active Market */
+  priceWithTax?: Maybe<Scalars['Money']['output']>;
+  purchasable: PurchasableStatus;
+  seller?: Maybe<Seller>;
+  /** The Seller of the offer. Null for the shop's own offer */
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  /** The stock level of the offer's stock locations, as the StockDisplayStrategy gives it */
+  stockLevel: Scalars['String']['output'];
+};
+
 export type Order = Node & {
   __typename?: 'Order';
   /** An order is active as long as the payment process has not been completed */
   active: Scalars['Boolean']['output'];
   billingAddress?: Maybe<OrderAddress>;
-  /** The charges on the OrderLines and ShippingLines, such as deposits or eco fees */
+  /** The charges on the OrderLines, such as deposits or eco fees */
   charges: Array<Charge>;
   /** A unique code for the Order */
   code: Scalars['String']['output'];
@@ -2187,6 +2331,8 @@ export type Order = Node & {
   fulfillments?: Maybe<Array<Fulfillment>>;
   history: HistoryEntryList;
   id: Scalars['ID']['output'];
+  /** The kits on the Order. Their components are in `lines`. Since 4.0.0 */
+  lineGroups: Array<OrderLineGroup>;
   lines: Array<OrderLine>;
   /**
    * The date & time that the Order was placed, i.e. the Customer
@@ -2194,6 +2340,11 @@ export type Order = Node & {
    */
   orderPlacedAt?: Maybe<Scalars['DateTime']['output']>;
   payments?: Maybe<Array<Payment>>;
+  /**
+   * What the last pricing run couldn't price, such as an item an external price service rejected,
+   * or a rounding part over the limit. Empty when there were none.
+   */
+  pricingProblems: Array<OrderPricingProblem>;
   /**
    * `ESTIMATE` while the prices may still change, for example while an external price service is
    * unavailable, and `FINAL` once they are settled.
@@ -2327,6 +2478,13 @@ export type OrderLine = Node & {
   charges: Array<Charge>;
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
+  /**
+   * Whether the customer may change the quantity of the line. Always true for a line that the
+   * customer added.
+   */
+  customerCanChangeQuantity: Scalars['Boolean']['output'];
+  /** Whether the customer may remove the line. Always true for a line that the customer added. */
+  customerCanRemove: Scalars['Boolean']['output'];
   /** The price of the line including discounts, excluding tax */
   discountedLinePrice: Scalars['Money']['output'];
   /** The price of the line including discounts and tax */
@@ -2345,6 +2503,10 @@ export type OrderLine = Node & {
   discounts: Array<Discount>;
   featuredAsset?: Maybe<Asset>;
   fulfillmentLines?: Maybe<Array<FulfillmentLine>>;
+  /** The kit which the line is a component of, or null for a line which is not part of a kit. Since 4.0.0 */
+  group?: Maybe<OrderLineGroup>;
+  /** For a line of a kit, the units of the component which one unit of the kit contains. Since 4.0.0 */
+  groupQuantity?: Maybe<Scalars['Int']['output']>;
   id: Scalars['ID']['output'];
   /** The total price of the line excluding tax and discounts. */
   linePrice: Scalars['Money']['output'];
@@ -2352,9 +2514,21 @@ export type OrderLine = Node & {
   linePriceWithTax: Scalars['Money']['output'];
   /** The total tax on this line */
   lineTax: Scalars['Money']['output'];
+  /**
+   * Why the line can't be bought, as found by the last check of the line, or null when it can. It is
+   * not a live value: a change of stock or prices shows at the next check. A line with a reason stays
+   * in the Order until it is removed, and blocks the checkout with an `OrderLinesNotPurchasableError`.
+   * Since 4.0.0
+   */
+  notPurchasableReason?: Maybe<NotPurchasableReason>;
   order: Order;
   /** The quantity at the time the Order was placed */
   orderPlacedQuantity: Scalars['Int']['output'];
+  /**
+   * Identifies a line that the OrderPricingStrategy owns, such as a free gift. Null for a line that
+   * the customer added.
+   */
+  pricingKey?: Maybe<Scalars['String']['output']>;
   productVariant: ProductVariant;
   /**
    * The actual line price, taking into account both item discounts _and_ prorated (proportionally-distributed)
@@ -2374,6 +2548,19 @@ export type OrderLine = Node & {
   proratedUnitPriceWithTax: Scalars['Money']['output'];
   /** The quantity of items purchased */
   quantity: Scalars['Int']['output'];
+  /** The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0 */
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  /**
+   * When the stock reservation of the line expires, or null when the line holds no active
+   * reservation. Each change to the cart restarts the hold. Since 4.0.0
+   */
+  stockReservationExpiresAt?: Maybe<Scalars['DateTime']['output']>;
+  /**
+   * The units of the line which an active stock reservation holds. It can be less than the quantity:
+   * the StockReservationStrategy may limit what one line reserves. Null when the line holds no active
+   * reservation. Since 4.0.0
+   */
+  stockReservedQuantity?: Maybe<Scalars['Int']['output']>;
   taxLines: Array<TaxLine>;
   taxRate: Scalars['Float']['output'];
   /** The price of a single unit, excluding tax and discounts */
@@ -2385,6 +2572,63 @@ export type OrderLine = Node & {
   /** Non-zero if the unitPriceWithTax has changed since it was initially added to Order */
   unitPriceWithTaxChangeSinceAdded: Scalars['Money']['output'];
   updatedAt: Scalars['DateTime']['output'];
+};
+
+/**
+ * Returned when the customer tries to remove an OrderLine, or change its quantity, and the line
+ * doesn't allow it. See `OrderLine.customerCanRemove` and `OrderLine.customerCanChangeQuantity`.
+ * `removeAllOrderLines` doesn't return it: it keeps the lines that the customer may not remove.
+ */
+export type OrderLineChangeNotAllowedError = ErrorResult & {
+  __typename?: 'OrderLineChangeNotAllowedError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  orderLineId: Scalars['ID']['output'];
+};
+
+/**
+ * A kit on an Order. Each component of the kit is one OrderLine of the group. The name, sku and
+ * featuredAsset are copies of the kit, as it was when the group was created. The prices are the sums
+ * of the lines. Since 4.0.0
+ */
+export type OrderLineGroup = Node & {
+  __typename?: 'OrderLineGroup';
+  createdAt: Scalars['DateTime']['output'];
+  discountedLinePrice: Scalars['Money']['output'];
+  discountedLinePriceWithTax: Scalars['Money']['output'];
+  featuredAsset?: Maybe<Asset>;
+  id: Scalars['ID']['output'];
+  linePrice: Scalars['Money']['output'];
+  linePriceWithTax: Scalars['Money']['output'];
+  lines: Array<OrderLine>;
+  name: Scalars['String']['output'];
+  productVariant: ProductVariant;
+  proratedLinePrice: Scalars['Money']['output'];
+  proratedLinePriceWithTax: Scalars['Money']['output'];
+  /** The units of the kit */
+  quantity: Scalars['Int']['output'];
+  /** The Seller whose offer the kit is, or null for the shop's own offer */
+  sellerId?: Maybe<Scalars['ID']['output']>;
+  sku: Scalars['String']['output'];
+  /** The price of one kit, excluding tax and discounts: the unit prices of the lines, each times its `groupQuantity` */
+  unitPrice: Scalars['Money']['output'];
+  /** The price of one kit, including tax but excluding discounts */
+  unitPriceWithTax: Scalars['Money']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
+/**
+ * Returned when some lines of an Order can't be bought. `setOrderMarket` returns it for the lines that
+ * can't be bought in the new Market, for example because they have no price in its currency, and
+ * changes nothing; pass `removeUnpurchasable: true` to remove these lines and move the Order. The
+ * transition to ArrangingPayment returns it for the lines that fail the check of the Order's lines
+ * (see `OrderLine.notPurchasableReason`); remove them to check out. Since 4.0.0
+ */
+export type OrderLinesNotPurchasableError = ErrorResult & {
+  __typename?: 'OrderLinesNotPurchasableError';
+  errorCode: ErrorCode;
+  lines: Array<UnpurchasableOrderLine>;
+  message: Scalars['String']['output'];
 };
 
 export type OrderList = PaginatedList & {
@@ -2418,6 +2662,19 @@ export type OrderPaymentStateError = ErrorResult & {
   __typename?: 'OrderPaymentStateError';
   errorCode: ErrorCode;
   message: Scalars['String']['output'];
+};
+
+/** A part of the Order that the last pricing run couldn't price, or a check of its result that failed. */
+export type OrderPricingProblem = {
+  __typename?: 'OrderPricingProblem';
+  /** A machine-readable reason, such as `PRICING_UNAVAILABLE`, `ROUNDING_LIMIT_EXCEEDED` or `LINE_QUANTITY_LIMITED` */
+  code: Scalars['String']['output'];
+  /** A description of the problem, which may be shown to the customer */
+  message: Scalars['String']['output'];
+  /** Set when the problem is with one OrderLine */
+  orderLineId?: Maybe<Scalars['ID']['output']>;
+  /** Set when a chosen shipping option could not be priced */
+  shippingLineId?: Maybe<Scalars['ID']['output']>;
 };
 
 export enum OrderPricingStatus {
@@ -2647,6 +2904,8 @@ export type PaymentMethodTranslation = {
  * @docsCategory common
  */
 export enum Permission {
+  /** Grants permission to approve the Listings of Sellers in a Store */
+  ApproveListing = 'ApproveListing',
   /** Authenticated means simply that the user is logged in */
   Authenticated = 'Authenticated',
   /** Grants permission to create Administrator */
@@ -2667,18 +2926,26 @@ export enum Permission {
   CreateCustomer = 'CreateCustomer',
   /** Grants permission to create CustomerGroup */
   CreateCustomerGroup = 'CreateCustomerGroup',
+  /** Grants permission to create CustomerPool */
+  CreateCustomerPool = 'CreateCustomerPool',
   /** Grants permission to create Facet */
   CreateFacet = 'CreateFacet',
+  /** Grants permission to create Market */
+  CreateMarket = 'CreateMarket',
   /** Grants permission to create Order */
   CreateOrder = 'CreateOrder',
   /** Grants permission to create PaymentMethod */
   CreatePaymentMethod = 'CreatePaymentMethod',
+  /** Grants permission to create PriceList */
+  CreatePriceList = 'CreatePriceList',
   /** Grants permission to create Product */
   CreateProduct = 'CreateProduct',
   /** Grants permission to create Promotion */
   CreatePromotion = 'CreatePromotion',
   /** Grants permission to create Role */
   CreateRole = 'CreateRole',
+  /** Grants permission to create SalesChannel */
+  CreateSalesChannel = 'CreateSalesChannel',
   /** Grants permission to create Seller */
   CreateSeller = 'CreateSeller',
   /** Grants permission to create PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings */
@@ -2687,6 +2954,8 @@ export enum Permission {
   CreateShippingMethod = 'CreateShippingMethod',
   /** Grants permission to create StockLocation */
   CreateStockLocation = 'CreateStockLocation',
+  /** Grants permission to create Store */
+  CreateStore = 'CreateStore',
   /** Grants permission to create System */
   CreateSystem = 'CreateSystem',
   /** Grants permission to create Tag */
@@ -2715,18 +2984,26 @@ export enum Permission {
   DeleteCustomer = 'DeleteCustomer',
   /** Grants permission to delete CustomerGroup */
   DeleteCustomerGroup = 'DeleteCustomerGroup',
+  /** Grants permission to delete CustomerPool */
+  DeleteCustomerPool = 'DeleteCustomerPool',
   /** Grants permission to delete Facet */
   DeleteFacet = 'DeleteFacet',
+  /** Grants permission to delete Market */
+  DeleteMarket = 'DeleteMarket',
   /** Grants permission to delete Order */
   DeleteOrder = 'DeleteOrder',
   /** Grants permission to delete PaymentMethod */
   DeletePaymentMethod = 'DeletePaymentMethod',
+  /** Grants permission to delete PriceList */
+  DeletePriceList = 'DeletePriceList',
   /** Grants permission to delete Product */
   DeleteProduct = 'DeleteProduct',
   /** Grants permission to delete Promotion */
   DeletePromotion = 'DeletePromotion',
   /** Grants permission to delete Role */
   DeleteRole = 'DeleteRole',
+  /** Grants permission to delete SalesChannel */
+  DeleteSalesChannel = 'DeleteSalesChannel',
   /** Grants permission to delete Seller */
   DeleteSeller = 'DeleteSeller',
   /** Grants permission to delete PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings */
@@ -2735,6 +3012,8 @@ export enum Permission {
   DeleteShippingMethod = 'DeleteShippingMethod',
   /** Grants permission to delete StockLocation */
   DeleteStockLocation = 'DeleteStockLocation',
+  /** Grants permission to delete Store */
+  DeleteStore = 'DeleteStore',
   /** Grants permission to delete System */
   DeleteSystem = 'DeleteSystem',
   /** Grants permission to delete Tag */
@@ -2745,6 +3024,8 @@ export enum Permission {
   DeleteTaxRate = 'DeleteTaxRate',
   /** Grants permission to delete Zone */
   DeleteZone = 'DeleteZone',
+  /** Grants permission to log in to the storefront as a Customer, and to list and end those sessions */
+  ImpersonateCustomer = 'ImpersonateCustomer',
   /** Owner means the user owns this entity, e.g. a Customer's own Order */
   Owner = 'Owner',
   /** Public means any unauthenticated user may perform the operation */
@@ -2767,18 +3048,28 @@ export enum Permission {
   ReadCustomer = 'ReadCustomer',
   /** Grants permission to read CustomerGroup */
   ReadCustomerGroup = 'ReadCustomerGroup',
+  /** Grants permission to read CustomerPool */
+  ReadCustomerPool = 'ReadCustomerPool',
   /** Grants permission to read Facet */
   ReadFacet = 'ReadFacet',
+  /** Grants permission to read Market */
+  ReadMarket = 'ReadMarket',
   /** Grants permission to read Order */
   ReadOrder = 'ReadOrder',
   /** Grants permission to read PaymentMethod */
   ReadPaymentMethod = 'ReadPaymentMethod',
+  /** Grants permission to read every Customer of the CustomerPool of the active Store, not only those linked to the Store */
+  ReadPoolCustomers = 'ReadPoolCustomers',
+  /** Grants permission to read PriceList */
+  ReadPriceList = 'ReadPriceList',
   /** Grants permission to read Product */
   ReadProduct = 'ReadProduct',
   /** Grants permission to read Promotion */
   ReadPromotion = 'ReadPromotion',
   /** Grants permission to read Role */
   ReadRole = 'ReadRole',
+  /** Grants permission to read SalesChannel */
+  ReadSalesChannel = 'ReadSalesChannel',
   /** Grants permission to read the decrypted value of custom fields and config args marked as `secret` */
   ReadSecret = 'ReadSecret',
   /** Grants permission to read Seller */
@@ -2789,6 +3080,8 @@ export enum Permission {
   ReadShippingMethod = 'ReadShippingMethod',
   /** Grants permission to read StockLocation */
   ReadStockLocation = 'ReadStockLocation',
+  /** Grants permission to read Store */
+  ReadStore = 'ReadStore',
   /** Grants permission to read System */
   ReadSystem = 'ReadSystem',
   /** Grants permission to read Tag */
@@ -2819,20 +3112,32 @@ export enum Permission {
   UpdateCustomer = 'UpdateCustomer',
   /** Grants permission to update CustomerGroup */
   UpdateCustomerGroup = 'UpdateCustomerGroup',
+  /** Grants permission to update CustomerPool */
+  UpdateCustomerPool = 'UpdateCustomerPool',
   /** Grants permission to update Facet */
   UpdateFacet = 'UpdateFacet',
   /** Grants permission to update GlobalSettings */
   UpdateGlobalSettings = 'UpdateGlobalSettings',
+  /** Grants permission to update Listings */
+  UpdateListing = 'UpdateListing',
+  /** Grants permission to update Market */
+  UpdateMarket = 'UpdateMarket',
   /** Grants permission to update Order */
   UpdateOrder = 'UpdateOrder',
   /** Grants permission to update PaymentMethod */
   UpdatePaymentMethod = 'UpdatePaymentMethod',
+  /** Grants permission to change the email address of a Customer who is also linked to another Store of the pool */
+  UpdatePoolCustomers = 'UpdatePoolCustomers',
+  /** Grants permission to update PriceList */
+  UpdatePriceList = 'UpdatePriceList',
   /** Grants permission to update Product */
   UpdateProduct = 'UpdateProduct',
   /** Grants permission to update Promotion */
   UpdatePromotion = 'UpdatePromotion',
   /** Grants permission to update Role */
   UpdateRole = 'UpdateRole',
+  /** Grants permission to update SalesChannel */
+  UpdateSalesChannel = 'UpdateSalesChannel',
   /** Grants permission to update Seller */
   UpdateSeller = 'UpdateSeller',
   /** Grants permission to update PaymentMethods, ShippingMethods, TaxCategories, TaxRates, Zones, Countries, System & GlobalSettings */
@@ -2841,6 +3146,8 @@ export enum Permission {
   UpdateShippingMethod = 'UpdateShippingMethod',
   /** Grants permission to update StockLocation */
   UpdateStockLocation = 'UpdateStockLocation',
+  /** Grants permission to update Store */
+  UpdateStore = 'UpdateStore',
   /** Grants permission to update System */
   UpdateSystem = 'UpdateSystem',
   /** Grants permission to update Tag */
@@ -2866,6 +3173,12 @@ export type PriceRange = {
   __typename?: 'PriceRange';
   max: Scalars['Money']['output'];
   min: Scalars['Money']['output'];
+};
+
+/** A range of prices, both inclusive. Since 4.0.0 */
+export type PriceRangeInput = {
+  max: Scalars['Money']['input'];
+  min: Scalars['Money']['input'];
 };
 
 export type Product = Node & {
@@ -3001,17 +3314,46 @@ export type ProductVariant = Node & {
   createdAt: Scalars['DateTime']['output'];
   currencyCode: CurrencyCode;
   customFields?: Maybe<Scalars['JSON']['output']>;
+  /**
+   * The offer which the configured OfferSelectionStrategy selects among `offers` (the "buy box"): by
+   * default the cheapest offer the buyer can buy, preferring one with stock, and the shop's own on a
+   * tie. For a logged-in Customer in the Shop API it compares their buyer prices. Null when there is
+   * no offer. Since 4.0.0
+   */
+  defaultOffer?: Maybe<Offer>;
   facetValues: Array<FacetValue>;
   featuredAsset?: Maybe<Asset>;
   id: Scalars['ID']['output'];
   languageCode: LanguageCode;
   name: Scalars['String']['output'];
+  /**
+   * The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
+   * sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+   */
+  offers: Array<Offer>;
   options: Array<ProductOption>;
-  price: Scalars['Money']['output'];
-  priceWithTax: Scalars['Money']['output'];
+  /**
+   * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+   * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   *
+   * It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+   * ProductVariant at another price. The Sellers' offers are in `offers` and `defaultOffer`.
+   */
+  price?: Maybe<Scalars['Money']['output']>;
+  /**
+   * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+   * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
+   */
+  priceWithTax?: Maybe<Scalars['Money']['output']>;
   product: Product;
   productId: Scalars['ID']['output'];
+  /**
+   * Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+   * status of the shop's own offer, as for `price`. Since 4.0.0
+   */
+  purchasable: PurchasableStatus;
   sku: Scalars['String']['output'];
+  /** The stock level of the shop's own offer, as for `price` */
   stockLevel: Scalars['String']['output'];
   taxCategory: TaxCategory;
   taxRateApplied: TaxRate;
@@ -3027,10 +3369,22 @@ export type ProductVariantFilterParameter = {
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
+  /**
+   * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+   * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   *
+   * It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+   * ProductVariant at another price. The Sellers' offers are in `offers` and `defaultOffer`.
+   */
   price?: InputMaybe<NumberOperators>;
+  /**
+   * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+   * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
+   */
   priceWithTax?: InputMaybe<NumberOperators>;
   productId?: InputMaybe<IdOperators>;
   sku?: InputMaybe<StringOperators>;
+  /** The stock level of the shop's own offer, as for `price` */
   stockLevel?: InputMaybe<StringOperators>;
   updatedAt?: InputMaybe<DateOperators>;
 };
@@ -3058,10 +3412,22 @@ export type ProductVariantSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
+  /**
+   * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+   * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
+   *
+   * It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+   * ProductVariant at another price. The Sellers' offers are in `offers` and `defaultOffer`.
+   */
   price?: InputMaybe<SortOrder>;
+  /**
+   * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+   * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
+   */
   priceWithTax?: InputMaybe<SortOrder>;
   productId?: InputMaybe<SortOrder>;
   sku?: InputMaybe<SortOrder>;
+  /** The stock level of the shop's own offer, as for `price` */
   stockLevel?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
 };
@@ -3152,12 +3518,34 @@ export type PublicShippingMethod = {
   translations: Array<ShippingMethodTranslation>;
 };
 
+/** Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0 */
+export type PurchasableStatus = {
+  __typename?: 'PurchasableStatus';
+  isPurchasable: Scalars['Boolean']['output'];
+  /** The reason the ProductVariant cannot be bought, or null when it can */
+  reason?: Maybe<NotPurchasableReason>;
+};
+
 export type Query = {
   __typename?: 'Query';
+  /**
+   * What the active buyer may see of the catalog. A response cache that keys on the Store, Market
+   * and SalesChannel can add the hash, so that buyers who see different catalogs get different
+   * cached responses. The response of this query is that of the session: do not serve it from a
+   * shared cache.
+   */
+  activeBuyerVisibility: BuyerVisibility;
   /** The active Channel */
   activeChannel: Channel;
   /** The active Customer */
   activeCustomer?: Maybe<Customer>;
+  /**
+   * Returns the Administrator and the time limit if an Administrator is logged in as the Customer
+   * in the current session. Null for every other session.
+   */
+  activeImpersonation?: Maybe<ActiveImpersonation>;
+  /** The active Market. Since 4.0.0 */
+  activeMarket: Market;
   /**
    * The active Order. Will be `null` until an Order is created via `addItemToOrder`. Once an Order reaches the
    * state of `PaymentAuthorized` or `PaymentSettled`, then that Order is no longer considered "active" and this
@@ -3166,8 +3554,12 @@ export type Query = {
   activeOrder?: Maybe<Order>;
   /** Get active payment methods */
   activePaymentMethods: Array<Maybe<PublicPaymentMethod>>;
+  /** The active SalesChannel. Since 4.0.0 */
+  activeSalesChannel: SalesChannel;
   /** Get active shipping methods */
   activeShippingMethods: Array<Maybe<PublicShippingMethod>>;
+  /** The active Store. Since 4.0.0 */
+  activeStore: Store;
   /** An array of supported Countries */
   availableCountries: Array<Country>;
   /**
@@ -3187,6 +3579,9 @@ export type Query = {
    * This is the base unit price of the buyer, not a guarantee of the final cart price. For
    * example, the tax rate comes from the tax zone of the session, and the cart uses the tax zone
    * of the Order.
+   *
+   * The price is that of the shop's own offer, or with `sellerId` that of the Seller's offer (see
+   * `ProductVariant.offers`). It is `null` when that offer doesn't exist in the active Store.
    */
   buyerPrice?: Maybe<BuyerPrice>;
   /**
@@ -3236,6 +3631,7 @@ export type Query = {
 export type QueryBuyerPriceArgs = {
   productVariantId: Scalars['ID']['input'];
   quantity?: InputMaybe<Scalars['Int']['input']>;
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 
@@ -3382,7 +3778,9 @@ export type RelationCustomFieldConfig = CustomField & {
   ui?: Maybe<Scalars['JSON']['output']>;
 };
 
-export type RemoveOrderItemsResult = Order | OrderInterceptorError | OrderModificationError;
+export type RemoveCouponCodeResult = Order | OrderModificationError;
+
+export type RemoveOrderItemsResult = Order | OrderInterceptorError | OrderLineChangeNotAllowedError | OrderModificationError;
 
 export type RequestPasswordResetResult = NativeAuthStrategyError | Success;
 
@@ -3407,6 +3805,30 @@ export type RoleList = PaginatedList & {
   totalItems: Scalars['Int']['output'];
 };
 
+/**
+ * Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
+ *
+ * @since 4.0.0
+ */
+export type SalesChannel = Node & {
+  __typename?: 'SalesChannel';
+  /** The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store */
+  allowedMarkets: Array<Market>;
+  /** Identifies the SalesChannel within its Store */
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  /** The Market of requests which name none. One of the allowed Markets */
+  defaultMarket?: Maybe<Market>;
+  id: Scalars['ID']['output'];
+  /** True for the Store's default SalesChannel, the SalesChannel of its Channel */
+  isDefault: Scalars['Boolean']['output'];
+  storeId: Scalars['ID']['output'];
+  /** The token which Shop API requests send to name the SalesChannel */
+  token: Scalars['String']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
+
 export type SearchInput = {
   collectionId?: InputMaybe<Scalars['ID']['input']>;
   collectionIds?: InputMaybe<Array<Scalars['ID']['input']>>;
@@ -3414,6 +3836,12 @@ export type SearchInput = {
   collectionSlugs?: InputMaybe<Array<Scalars['String']['input']>>;
   facetValueFilters?: InputMaybe<Array<FacetValueFilterInput>>;
   groupByProduct?: InputMaybe<Scalars['Boolean']['input']>;
+  /** Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0 */
+  priceRange?: InputMaybe<PriceRangeInput>;
+  /** Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0 */
+  priceRangeWithTax?: InputMaybe<PriceRangeInput>;
+  /** Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0 */
+  purchasable?: InputMaybe<Scalars['Boolean']['input']>;
   skip?: InputMaybe<Scalars['Int']['input']>;
   sort?: InputMaybe<SearchResultSortParameter>;
   take?: InputMaybe<Scalars['Int']['input']>;
@@ -3430,25 +3858,52 @@ export type SearchResponse = {
   collections: Array<CollectionResult>;
   facetValues: Array<FacetValueResult>;
   items: Array<SearchResult>;
+  /** The prices of the results. Since 4.0.0 */
+  prices: SearchResponsePriceData;
   totalItems: Scalars['Int']['output'];
+};
+
+/**
+ * The lowest and highest price of the results, after every filter. Results without a price are left
+ * out, and a range is null when no result has a price. Since 4.0.0
+ */
+export type SearchResponsePriceData = {
+  __typename?: 'SearchResponsePriceData';
+  range?: Maybe<PriceRange>;
+  rangeWithTax?: Maybe<PriceRange>;
 };
 
 export type SearchResult = {
   __typename?: 'SearchResult';
   /** An array of ids of the Collections in which this result appears */
   collectionIds: Array<Scalars['ID']['output']>;
-  currencyCode: CurrencyCode;
+  /** The currency of the Market of the request, or null when the request has no Market */
+  currencyCode?: Maybe<CurrencyCode>;
   description: Scalars['String']['output'];
   facetIds: Array<Scalars['ID']['output']>;
   facetValueIds: Array<Scalars['ID']['output']>;
-  price: SearchResultPrice;
-  priceWithTax: SearchResultPrice;
+  /**
+   * The lowest and highest price of all offers of the result with a price in the Market: the shop's and
+   * those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+   */
+  offerPriceRange?: Maybe<PriceRange>;
+  /** As offerPriceRange, with tax. Since 4.0.0 */
+  offerPriceRangeWithTax?: Maybe<PriceRange>;
+  /** The price in the Market of the request, or null without one: see SearchResultPrice */
+  price?: Maybe<SearchResultPrice>;
+  /** The price with tax in the Market of the request, or null without one: see SearchResultPrice */
+  priceWithTax?: Maybe<SearchResultPrice>;
   productAsset?: Maybe<SearchResultAsset>;
   productId: Scalars['ID']['output'];
   productName: Scalars['String']['output'];
   productVariantAsset?: Maybe<SearchResultAsset>;
   productVariantId: Scalars['ID']['output'];
   productVariantName: Scalars['String']['output'];
+  /**
+   * Whether the result can be bought in the Market of the request: its default offer is on sale there,
+   * has a price and has stock. A grouped result can be bought when one of its variants can. Since 4.0.0
+   */
+  purchasable: PurchasableStatus;
   /** A relevance score for the result. Differs between database implementations */
   score: Scalars['Float']['output'];
   sku: Scalars['String']['output'];
@@ -3462,7 +3917,11 @@ export type SearchResultAsset = {
   preview: Scalars['String']['output'];
 };
 
-/** The price of a search result product, either as a range or as a single price */
+/**
+ * The price of a search result product, either as a range or as a single price. It is the price of
+ * the default offer (the buy box) in the Market of the request. A variant without a price in the
+ * Market has a null price, and is sorted after the variants with a price.
+ */
 export type SearchResultPrice = PriceRange | SinglePrice;
 
 export type SearchResultSortParameter = {
@@ -3492,13 +3951,26 @@ export type SellerTranslation = {
   updatedAt: Scalars['DateTime']['output'];
 };
 
-export type SetCustomerForOrderResult = AlreadyLoggedInError | EmailAddressConflictError | GuestCheckoutError | NoActiveOrderError | Order;
+export type SetCustomerForOrderResult = AlreadyLoggedInError | EmailAddressConflictError | GuestCheckoutError | NoActiveOrderError | Order | OrderModificationError;
+
+export type SetOrderMarketResult = Order | OrderInterceptorError | OrderLinesNotPurchasableError | OrderModificationError | ShippingCountryNotInMarketError;
 
 export type SetOrderShippingMethodResult = IneligibleShippingMethodError | NoActiveOrderError | Order | OrderModificationError;
 
+/**
+ * Returned when an Order can't move to another Market because its shipping address is in a country
+ * which that Market does not ship to. Nothing is changed. Since 4.0.0
+ */
+export type ShippingCountryNotInMarketError = ErrorResult & {
+  __typename?: 'ShippingCountryNotInMarketError';
+  countryCode: Scalars['String']['output'];
+  errorCode: ErrorCode;
+  marketCode: Scalars['String']['output'];
+  message: Scalars['String']['output'];
+};
+
 export type ShippingLine = {
   __typename?: 'ShippingLine';
-  charges: Array<Charge>;
   customFields?: Maybe<Scalars['JSON']['output']>;
   discountedPrice: Scalars['Money']['output'];
   discountedPriceWithTax: Scalars['Money']['output'];
@@ -3599,6 +4071,33 @@ export enum SortOrder {
   ASC = 'ASC',
   DESC = 'DESC'
 }
+
+export type StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError;
+
+/**
+ * A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+ * through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+ * entity.
+ *
+ * @since 4.0.0
+ */
+export type Store = Node & {
+  __typename?: 'Store';
+  /** A unique code which identifies the Store, for example in the Store header of a request */
+  code: Scalars['String']['output'];
+  createdAt: Scalars['DateTime']['output'];
+  customFields?: Maybe<Scalars['JSON']['output']>;
+  /** The language of the Store's admin contexts, which have no Market */
+  defaultLanguageCode: LanguageCode;
+  /** The Market of requests which name none */
+  defaultMarket: Market;
+  id: Scalars['ID']['output'];
+  /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
+  outOfStockThreshold: Scalars['Int']['output'];
+  /** Whether inventory is tracked for the variants whose trackInventory is INHERIT */
+  trackInventory: Scalars['Boolean']['output'];
+  updatedAt: Scalars['DateTime']['output'];
+};
 
 export type StringCustomFieldConfig = CustomField & {
   __typename?: 'StringCustomFieldConfig';
@@ -3701,12 +4200,23 @@ export type Surcharge = Node & {
   price: Scalars['Money']['output'];
   priceWithTax: Scalars['Money']['output'];
   sku?: Maybe<Scalars['String']['output']>;
+  /**
+   * Who owns the Surcharge: `INTENT` for one that an admin or a plugin added, `PRICING` for a part
+   * that the OrderPricingStrategy returned. Each pricing run replaces the values of the `PRICING`
+   * surcharges, and they keep their IDs while the strategy returns as many.
+   */
+  source: SurchargeSource;
   taxLines: Array<TaxLine>;
   taxRate: Scalars['Float']['output'];
   /** `surcharge` by default, or a type that an OrderPricingStrategy sets, such as `rounding` or `fee` */
   type: Scalars['String']['output'];
   updatedAt: Scalars['DateTime']['output'];
 };
+
+export enum SurchargeSource {
+  INTENT = 'INTENT',
+  PRICING = 'PRICING'
+}
 
 export type Tag = Node & {
   __typename?: 'Tag';
@@ -3735,11 +4245,11 @@ export type TaxCategory = Node & {
 export type TaxLine = {
   __typename?: 'TaxLine';
   /**
-   * The tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine. The amounts
-   * of an item's tax lines add up to its price with tax minus its price without tax. `taxRate` is
-   * the nominal rate, for display. Null only on a tax line that was never priced.
+   * The tax of the whole item (OrderLine, ShippingLine, Surcharge or Charge) for this TaxLine. The
+   * amounts of an item's tax lines add up to its price with tax minus its price without tax.
+   * `taxRate` is the nominal rate, for display.
    */
-  amount?: Maybe<Scalars['Money']['output']>;
+  amount: Scalars['Money']['output'];
   /** The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it. */
   code?: Maybe<Scalars['String']['output']>;
   description: Scalars['String']['output'];
@@ -3795,7 +4305,18 @@ export type TextStructFieldConfig = StructField & {
   ui?: Maybe<Scalars['JSON']['output']>;
 };
 
-export type TransitionOrderToStateResult = Order | OrderStateTransitionError;
+export type TransitionOrderToStateResult = Order | OrderLinesNotPurchasableError | OrderStateTransitionError;
+
+/**
+ * A line of an Order which can't be bought, with the reason. See `OrderLinesNotPurchasableError`.
+ * Since 4.0.0
+ */
+export type UnpurchasableOrderLine = {
+  __typename?: 'UnpurchasableOrderLine';
+  orderLineId: Scalars['ID']['output'];
+  productVariantId: Scalars['ID']['output'];
+  reason: NotPurchasableReason;
+};
 
 /**
  * Input used to update an Address.
@@ -3847,9 +4368,9 @@ export type UpdateOrderInput = {
 };
 
 /** Union type of all possible errors that can occur when adding or removing items from an Order. */
-export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemErrorResult = InsufficientStockError | NegativeQuantityError | OrderInterceptorError | OrderLimitError | OrderLineChangeNotAllowedError | OrderModificationError | VariantNotPurchasableError;
 
-export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderModificationError;
+export type UpdateOrderItemsResult = InsufficientStockError | NegativeQuantityError | Order | OrderInterceptorError | OrderLimitError | OrderLineChangeNotAllowedError | OrderModificationError | VariantNotPurchasableError;
 
 export type User = Node & {
   __typename?: 'User';
@@ -3862,6 +4383,19 @@ export type User = Node & {
   roles: Array<Role>;
   updatedAt: Scalars['DateTime']['output'];
   verified: Scalars['Boolean']['output'];
+};
+
+/**
+ * Returned when a ProductVariant cannot be bought, for example because it has no price. The `reason`
+ * says why. A line already in the Order keeps its price; the error is returned for a new line, or when
+ * the Order's currency changes. Since 4.0.0
+ */
+export type VariantNotPurchasableError = ErrorResult & {
+  __typename?: 'VariantNotPurchasableError';
+  errorCode: ErrorCode;
+  message: Scalars['String']['output'];
+  productVariantId: Scalars['ID']['output'];
+  reason: NotPurchasableReason;
 };
 
 /**

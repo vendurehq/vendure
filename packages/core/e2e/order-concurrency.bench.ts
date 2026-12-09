@@ -221,7 +221,7 @@ describe(`Order concurrency load [${VARIANT} / ${DB}]`, () => {
     async function newClient(): Promise<SimpleGraphQLClient> {
         const client = new SimpleGraphQLClient(
             config,
-            `http://localhost:${port}/${String(config.apiOptions.shopApiPath)}`,
+            `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.shopApiPath)}`,
         );
         await client.asAnonymousUser();
         await client.query(D.activeOrder);

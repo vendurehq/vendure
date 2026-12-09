@@ -1,6 +1,5 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Permission } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 
 import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
@@ -8,6 +7,7 @@ import { Channel } from '../../../entity/channel/channel.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
+import { toOwnerResult } from '../../../service/helpers/utils/owner-scope';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
@@ -64,10 +64,17 @@ export class ProductOptionGroupAdminEntityResolver {
         @Ctx() ctx: RequestContext,
         @Parent() optionGroup: ProductOptionGroup,
     ): Promise<Channel[]> {
-        const isDefaultChannel = ctx.channel.code === DEFAULT_CHANNEL_CODE;
         const channels =
             optionGroup.channels ||
             (await this.productOptionGroupService.getOptionGroupChannels(ctx, optionGroup.id));
-        return channels.filter(channel => (isDefaultChannel ? true : idsAreEqual(channel.id, ctx.channelId)));
+        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner until Channel goes.
+        return channels.filter(channel =>
+            ctx.isGlobal ? true : ctx.store != null && idsAreEqual(channel.id, ctx.store.id),
+        );
+    }
+
+    @ResolveField()
+    owner(@Parent() optionGroup: ProductOptionGroup) {
+        return toOwnerResult(optionGroup);
     }
 }

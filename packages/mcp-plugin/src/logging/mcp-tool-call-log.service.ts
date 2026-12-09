@@ -36,7 +36,7 @@ export class McpToolCallLogService {
                 grantId: grant?.id ?? null,
                 actor: this.resolveActor(grant, ctx),
                 actorType: localTrust ? 'local' : this.resolveActorType(grant, ctx),
-                channelId: grant ? (grant.channelId ?? null) : (ctx.channelId ?? null),
+                channelId: grant ? (grant.channelId ?? null) : (ctx.store?.id ?? null),
                 clientIp: this.options.logging.captureClientIp ? (clientIp ?? null) : null,
                 toolName: call.tool.name,
                 pluginSource: call.tool.pluginSource,

@@ -2,10 +2,17 @@
 title: "DefaultShippingLineAssignmentStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/shipping-method/default-shipping-line-assignment-strategy.ts" sourceLine="16" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/shipping-method/default-shipping-line-assignment-strategy.ts" sourceLine="23" packageName="@vendure/core" since="2.0.0" />
 
-This is the default [ShippingLineAssignmentStrategy](/reference/typescript-api/shipping/shipping-line-assignment-strategy#shippinglineassignmentstrategy) which simply assigns all OrderLines to the
-ShippingLine, and is suitable for the most common scenario of a single shipping method per Order.
+This is the default [ShippingLineAssignmentStrategy](/reference/typescript-api/shipping/shipping-line-assignment-strategy#shippinglineassignmentstrategy). It assigns to the ShippingLine every
+OrderLine that its ShippingMethod ships (see `ShippingMethod.shipsLine`), which is all of
+them in an Order without Seller lines. It suits the most common scenario of a single shipping
+method per Order, and a marketplace whose shipping methods each ship their owner's lines: the
+shop's own lines and those of each Seller (since 4.0.0).
+
+When two selected ShippingMethods ship the same line, such as a Store method marked
+`availableToSellers` and a Seller's own method, the line goes to the one selected first, and
+only that one charges for it (since 4.0.0, the later one won).
 
 ```ts title="Signature"
 class DefaultShippingLineAssignmentStrategy implements ShippingLineAssignmentStrategy {

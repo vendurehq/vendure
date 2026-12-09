@@ -8,8 +8,10 @@ name: TypeORM v0.3 compatibility
 # One database per TypeORM dialect family is enough to expose a version difference,
 # so mysql is left out: it goes through the same TypeORM driver as mariadb.
 #
-# It runs on every pull request into `major` and on every push to it, so a change that
-# breaks TypeORM v0.3 cannot merge unnoticed once these jobs are required checks.
+# Coverage comes from the push trigger, after a change has been merged. The jobs take
+# around half an hour, so pull requests opt in with the `typeorm-v0.3` label rather
+# than paying for them on every push. The label is worth adding to anything touching
+# entities, repositories, migrations or query building.
 #
 # There is deliberately no `schedule` trigger. scripts/typeorm/profiles.json pins
 # exact versions, so a run with no repository change can only repeat the previous
@@ -32,9 +34,15 @@ on:
             - 'scripts/typeorm/**'
             - '.github/actions/setup/**'
             - '.github/workflows/typeorm_v0_3.yml'
+    # `labeled` only. Actions has no workflow-level `if`, so the label gate below can
+    # only skip jobs once a run already exists, and any other type would put a skipped
+    # run in the checks list of every pull request. The cost is that pushing to an
+    # already-labelled pull request does not re-run these jobs; remove and re-add the
+    # label to get a result for the new commits.
     pull_request:
         branches:
             - major
+        types: [labeled]
 
 env:
     CI: true
@@ -49,6 +57,7 @@ concurrency:
 jobs:
     build:
         name: build
+        if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'typeorm-v0.3')
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -62,6 +71,7 @@ jobs:
 
     unit-tests:
         name: unit tests
+        if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'typeorm-v0.3')
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -77,6 +87,7 @@ jobs:
 
     e2e-sqljs:
         name: e2e (sqljs)
+        if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'typeorm-v0.3')
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -100,6 +111,7 @@ jobs:
 
     e2e-mariadb:
         name: e2e (mariadb)
+        if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'typeorm-v0.3')
         runs-on: ubuntu-latest
         permissions:
             contents: read
@@ -131,6 +143,7 @@ jobs:
 
     e2e-postgres:
         name: e2e (postgres)
+        if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'typeorm-v0.3')
         runs-on: ubuntu-latest
         permissions:
             contents: read
