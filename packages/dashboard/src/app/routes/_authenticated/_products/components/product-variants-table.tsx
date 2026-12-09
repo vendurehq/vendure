@@ -34,6 +34,8 @@ interface ProductVariantsTableProps {
 const PickAStoreForPriceCell = () => <PickAStorePrompt />;
 const PickAStoreForStockCell = () => <PickAStorePrompt message={<Trans>Pick a Store to see stock</Trans>} />;
 const disabledColumn = { meta: { disabled: true } };
+// Wide enough for the whole prompt; at the default text column width it is cut on both sides
+const promptColumnMeta = { width: '10rem' };
 
 export function ProductVariantsTable({
     productId,
@@ -150,11 +152,13 @@ export function ProductVariantsTable({
                               header: t`Price`,
                               enableSorting: false,
                               cell: PickAStoreForPriceCell,
+                              meta: promptColumnMeta,
                           },
                           stockPrompt: {
                               header: t`Stock levels`,
                               enableSorting: false,
                               cell: PickAStoreForStockCell,
+                              meta: promptColumnMeta,
                           },
                       }
                     : undefined
