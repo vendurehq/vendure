@@ -11,15 +11,34 @@ test.describe('Dashboard Insights', () => {
     });
 
     // OSS-1767: SVG text anchors follow the reading direction, even on a physical left axis.
-    for (const direction of ['ltr', 'rtl'] as const) {
-        test(`keeps the metric labels left of the Y-axis in ${direction}`, async ({ page }) => {
+    // The e2e server has no DashboardPlugin, so the chart data is mocked.
+    test('keeps the metric labels as clear of the Y-axis in Arabic as in English', async ({ page }) => {
+        await page.route('**/admin-api**', async route => {
+            if ((route.request().postData() ?? '').includes('GetOrderChartData')) {
+                const entries = Array.from({ length: 10 }, (_, i) => ({
+                    label: new Date(Date.UTC(2026, 11, i + 1)).toISOString(),
+                    value: (i + 1) * 123456,
+                }));
+                await route.fulfill({
+                    status: 200,
+                    contentType: 'application/json',
+                    body: JSON.stringify({
+                        data: { dashboardMetricSummary: [{ type: 'OrderTotal', entries }] },
+                    }),
+                });
+            } else {
+                await route.fallback();
+            }
+        });
+        const measureClearance = async (language: 'en' | 'ar') => {
+            await page.evaluate(lang => {
+                localStorage.setItem('vendure-user-settings', JSON.stringify({ displayLanguage: lang }));
+            }, language);
             await page.goto('/');
+            await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
             const axis = page.locator('.recharts-yAxis').first();
             await expect(axis.locator('text').first()).toBeVisible();
-            await page.evaluate(dir => {
-                document.documentElement.dir = dir;
-            }, direction);
-            const clearance = await axis.evaluate(element => {
+            return axis.evaluate(element => {
                 const line = element.querySelector('.recharts-cartesian-axis-line')!.getBoundingClientRect();
                 return Math.min(
                     ...Array.from(
@@ -28,9 +47,14 @@ test.describe('Dashboard Insights', () => {
                     ),
                 );
             });
-            expect(clearance).toBeGreaterThan(0);
-        });
-    }
+        };
+
+        await page.goto('/');
+        const english = await measureClearance('en');
+        const arabic = await measureClearance('ar');
+        expect(english).toBeGreaterThan(0);
+        expect(arabic).toBeCloseTo(english, 0);
+    });
 
     test('should display the date range picker', async ({ page }) => {
         await page.goto('/');

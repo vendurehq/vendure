@@ -41,6 +41,8 @@ export function MetricsChart({
                 </defs>
                 <CartesianGrid strokeDasharray="4 4" stroke="var(--color-border)" />
                 <XAxis className="text-xs" dataKey="name" interval={2} />
+                {/* In RTL, app/styles.css sets `direction: rtl` on SVG text too, which turns the
+                    "end" anchor of the tick labels into their left edge, inside the chart. */}
                 <YAxis
                     className="text-xs rtl:[&_text]:[text-anchor:start]"
                     width={yAxisWidth}
