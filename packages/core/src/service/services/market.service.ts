@@ -23,12 +23,9 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Market } from '../../entity/market/market.entity';
-import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
 import { Country } from '../../entity/region/country.entity';
-import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
-import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
@@ -42,6 +39,7 @@ import {
     getCatalogLinkIds,
     removeCatalogLinks,
 } from '../helpers/utils/catalog-links';
+import { findMarketsDeletionBlockers } from '../helpers/utils/market-deletion-guards';
 import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
@@ -345,10 +343,10 @@ export class MarketService {
     /**
      * @description
      * Updates a Market. The settings of a Store's default Market are its Channel's, so they are
-     * written with {@link ChannelService}`.update()`, which needs the `UpdateChannel` permission
-     * on the Channel. The default Market's code is its Channel's code, and can't be changed here.
-     * `null` for a field which can't be empty, such as the code or currency, leaves it unchanged.
-     * A Market with Orders can't change its currency.
+     * written with {@link ChannelService}`.update()`, accepting `UpdateMarket`, `UpdateSettings`,
+     * `UpdateChannel` or `UpdateStore` on the Store. The default Market's code is its Channel's
+     * code, and can't be changed here. `null` for a field which can't be empty, such as the code
+     * or currency, leaves it unchanged. A Market with Orders can't change its currency.
      */
     async update(ctx: RequestContext, rawInput: UpdateMarketInput): Promise<Market> {
         const input = withoutNulls(rawInput, requiredFields);
@@ -366,7 +364,10 @@ export class MarketService {
             await this.updateChannelOfDefaultMarket(ctx, market, input);
             // The Channel's update has written the mirrored fields to this Market
             const updated = await this.getAccessibleOrThrow(ctx, market.id);
-            await this.setZonesAndCountries(ctx, updated, { countryIds: input.countryIds });
+            await this.setZonesAndCountries(ctx, updated, {
+                countryIds: input.countryIds,
+                stockLocationIds: input.stockLocationIds,
+            });
             if (input.customFields) {
                 patchEntity(updated, { customFields: input.customFields });
             }
@@ -422,38 +423,26 @@ export class MarketService {
                 message: ctx.translate('message.cannot-delete-default-market', { code: market.code }),
             };
         }
-        // Removing a SalesChannel's only allowed Market would allow it every Market
-        const salesChannels = await this.connection
-            .getRepository(ctx, SalesChannel)
-            .createQueryBuilder('salesChannel')
-            .leftJoin('salesChannel.allowedMarkets', 'allowedMarket')
-            .select(['salesChannel.id', 'salesChannel.code'])
-            .where('salesChannel.defaultMarketId = :id', { id })
-            .orWhere('allowedMarket.id = :id', { id })
-            .getMany();
-        if (salesChannels.length) {
+        const blockers = (await findMarketsDeletionBlockers(this.connection, ctx, [id])).get(String(id));
+        if (blockers?.salesChannels.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-market-of-sales-channels', {
                     code: market.code,
-                    salesChannelCodes: salesChannels.map(s => s.code).join(', '),
+                    salesChannelCodes: blockers.salesChannels.map(s => s.code).join(', '),
                 }),
             };
         }
-        // Deleting the Market would drop the restriction, and offer the method everywhere
-        const paymentMethods = await this.connection
-            .getRepository(ctx, PaymentMethod)
-            .find({ where: { markets: { id } }, select: { id: true, code: true } });
-        if (paymentMethods.length) {
+        if (blockers?.paymentMethods.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-market-of-payment-methods', {
                     code: market.code,
-                    paymentMethodCodes: paymentMethods.map(m => m.code).join(', '),
+                    paymentMethodCodes: blockers.paymentMethods.map(m => m.code).join(', '),
                 }),
             };
         }
-        if (await this.hasOrders(ctx, market)) {
+        if (blockers?.hasOrders) {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-market-with-orders', { code: market.code }),
@@ -509,7 +498,7 @@ export class MarketService {
                 ...others.map(m => m.currencyCode),
             ]);
         }
-        const result = await this.channelService.update(ctx, channelInput);
+        const result = await this.channelService.updateFromDefaultMarket(ctx, channelInput);
         if (isGraphQlErrorResult(result)) {
             throw new UserInputError(result.message);
         }
@@ -531,13 +520,17 @@ export class MarketService {
             );
         }
         if (input.defaultTaxZoneId) {
-            market.defaultTaxZone = await this.connection.getEntityOrThrow(ctx, Zone, input.defaultTaxZoneId);
+            market.defaultTaxZone = await this.channelService.getStoreZoneOrThrow(
+                ctx,
+                input.defaultTaxZoneId,
+                market.storeId,
+            );
         }
         if (input.defaultShippingZoneId) {
-            market.defaultShippingZone = await this.connection.getEntityOrThrow(
+            market.defaultShippingZone = await this.channelService.getStoreZoneOrThrow(
                 ctx,
-                Zone,
                 input.defaultShippingZoneId,
+                market.storeId,
             );
         }
         if (input.countryIds) {

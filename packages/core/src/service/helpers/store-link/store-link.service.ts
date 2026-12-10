@@ -120,7 +120,12 @@ export class StoreLinkService {
         return (getStoreLinkOptions(linkEntity).entity as () => Type<any>)();
     }
 
-    private async assertSamePool(ctx: RequestContext, root: Type<any>, rootId: ID, storeId: ID) {
+    /**
+     * Throws a `UserInputError` when the Store is in another pool than the root.
+     *
+     * @internal
+     */
+    async assertSamePool(ctx: RequestContext, root: Type<any>, rootId: ID, storeId: ID) {
         if (!isPoolScoped(this.connection.rawConnection.getMetadata(root))) {
             throw new InternalServerError(`${root.name} is not PoolScoped`);
         }

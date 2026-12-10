@@ -426,12 +426,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         const { customPropertyMap: providedCustomPropertyMap } = extendedOptions;
         // A list scoped to a Channel joins the assignment rows of that Channel. A list which is not,
         // but filters or sorts by a per-channel column (e.g. a Store-scoped custom field), joins
-        // the rows of the active Store (or Channel) without restricting the list to it. A global
-        // context without a Store joins no row, as its reads of Store-scoped fields give null.
+        // the rows of the active Store without restricting the list to it (Channel-keyed rows share
+        // the Store id under the mirror; see getAssignmentScopeId()). A global or Seller context
+        // without a Store joins no row, as its reads of Store-scoped fields give null.
         const contextScopeId =
-            extendedOptions.channelId == null
-                ? this.getContextScopeId(entity, extendedOptions.ctx)
-                : undefined;
+            extendedOptions.channelId == null ? this.getContextScopeId(extendedOptions.ctx) : undefined;
         const withoutStore = contextScopeId === null;
         const assignmentChannelId =
             extendedOptions.channelId ?? (withoutStore ? extendedOptions.ctx?.channelId : contextScopeId);
@@ -1184,15 +1183,15 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
     }
 
     /**
-     * The id of the Store (or Channel) whose assignment rows a list in the context reads:
-     * `undefined` without a context Channel, and `null` in a global context without a Store.
+     * The id of the Store whose assignment rows a list in the context reads (Channel-keyed rows
+     * share the Store id under the mirror; see {@link getAssignmentScopeId}): `undefined` without a
+     * context Channel, and `null` in a global or Seller context without a Store.
      */
-    private getContextScopeId(entity: Type<any>, ctx: RequestContext | undefined): ID | null | undefined {
+    private getContextScopeId(ctx: RequestContext | undefined): ID | null | undefined {
         if (ctx?.channelId == null) {
             return undefined;
         }
-        const meta = this.channelAssignmentService.getMetadata(entity);
-        return getAssignmentScopeId(ctx, meta?.scopeIdProperty ?? 'channelId') ?? null;
+        return getAssignmentScopeId(ctx) ?? null;
     }
 
     /**

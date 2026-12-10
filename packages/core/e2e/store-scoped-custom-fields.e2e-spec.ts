@@ -1826,6 +1826,70 @@ describe('Store-scoped custom fields (#490)', () => {
             const { product: inC } = await adminClient.query(ADMIN_PRODUCT, { id: 'T_5' });
             expect(inC.customFields.channelNote).toBe('override in C');
         });
+
+        it('a global context without a Store also reads null and throws on writes for @ChannelAssignmentEntity entities', async () => {
+            // Order uses @ChannelAssignmentEntity (scopeIdProperty = 'channelId'), not @StoreAssignmentEntity.
+            // In a multi-Store global context ctx.channelId is 1 while ctx.store is undefined; Store-scoped
+            // custom fields must still resolve strictly from ctx.store and never fall back to Channel 1.
+            const defaultStoreCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
+            const rawOrderRepo = server.app.get(TransactionalConnection).rawConnection.getRepository(Order);
+            const existingOrder = await rawOrderRepo.findOneOrFail({ order: { id: 'ASC' }, where: {} });
+            const orderId = existingOrder.id;
+
+            // Write a Store-scoped value on the Order in the default Store (Channel 1)
+            const defaultOrderRepo = server.app
+                .get(TransactionalConnection)
+                .getRepository(defaultStoreCtx, Order);
+            const orderInDefault = await defaultOrderRepo.findOneOrFail({
+                where: { id: orderId },
+                relations: { lines: true, surcharges: true },
+            });
+            (orderInDefault.customFields as any).channelLabel = 'default-store-order-label';
+            await defaultOrderRepo.save(orderInDefault);
+
+            // Global context without a Store must NOT read Channel 1's value and must throw on writes
+            const globalCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', isGlobal: true });
+            expect(globalCtx.store).toBeUndefined();
+            expect(globalCtx.channelId).toBe(defaultStoreCtx.channelId);
+
+            const message = 'error.request-context-global-without-store';
+            const globalOrderRepo = server.app.get(TransactionalConnection).getRepository(globalCtx, Order);
+            const loaded = await globalOrderRepo.findOneOrFail({
+                where: { id: orderId },
+                relations: { lines: true, surcharges: true },
+            });
+            expect((loaded.customFields as any).channelLabel).toBeNull();
+            expect(await loaded.getChannelCustomFields(globalCtx)).toBeUndefined();
+            expect(
+                await server.app
+                    .get(ChannelAssignmentService)
+                    .getCustomFieldValues(globalCtx, 'Order', orderId, ['channelLabel']),
+            ).toEqual({ channelLabel: null });
+
+            const [filteredOrders] = await server.app
+                .get(ListQueryBuilder)
+                .build(Order, { filter: { channelLabel: { eq: 'default-store-order-label' } } } as any, {
+                    ctx: globalCtx,
+                })
+                .getManyAndCount();
+            expect(filteredOrders).toEqual([]);
+
+            (loaded.customFields as any).channelLabel = 'leaked-into-channel-1';
+            await expect(globalOrderRepo.save(loaded)).rejects.toThrow(message);
+            await expect(
+                server.app
+                    .get(CustomFieldRelationService)
+                    .updateStoreScopedFields(globalCtx, Order, { channelLabel: 'leaked' }, loaded),
+            ).rejects.toThrow(message);
+
+            // Confirm Channel 1's value was untouched
+            const stillDefault = await defaultOrderRepo.findOneOrFail({ where: { id: orderId } });
+            expect((stillDefault.customFields as any).channelLabel).toBe('default-store-order-label');
+        });
         it('a Collection value writes an override CollectionStore row', async () => {
             expect(await rowsOf('CollectionStore', { collectionId: 2, storeId: storeC })).toEqual([]);
             asChannel(CHANNEL_C_TOKEN);

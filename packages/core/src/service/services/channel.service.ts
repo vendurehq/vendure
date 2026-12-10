@@ -85,6 +85,10 @@ import {
 } from '../helpers/store-mirror/store-mirror';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
+import {
+    findMarketIdsWithOrders,
+    findMarketsDeletionBlockers,
+} from '../helpers/utils/market-deletion-guards';
 import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { getStoreIdOfChannel, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
@@ -788,8 +792,8 @@ export class ChannelService {
 
     /**
      * The Markets of the Store in currencies which the Channel no longer has are deleted, as the
-     * Store's currencies are its Markets'. A Market which a SalesChannel defaults to, or which has
-     * Orders, is refused.
+     * Store's currencies are its Markets'. A Market which a SalesChannel defaults to or allows,
+     * which restricts a PaymentMethod, or which has Orders, is refused.
      */
     private async deleteMarketsOfRemovedCurrencies(
         ctx: RequestContext,
@@ -810,16 +814,31 @@ export class ChannelService {
         if (!markets.length) {
             return [];
         }
-        const withOrders = await this.marketsWithOrders(ctx, markets);
-        const usedBySalesChannel = await this.connection.getRepository(ctx, SalesChannel).find({
-            where: { defaultMarketId: In(markets.map(m => m.id)) },
-            select: { id: true, defaultMarketId: true },
-        });
+        const blockersByMarketId = await findMarketsDeletionBlockers(
+            this.connection,
+            ctx,
+            markets.map(m => m.id),
+        );
         for (const market of markets) {
-            if (
-                withOrders.includes(market) ||
-                usedBySalesChannel.some(sc => idsAreEqual(sc.defaultMarketId, market.id))
-            ) {
+            const blockers = blockersByMarketId.get(String(market.id));
+            if (!blockers) {
+                continue;
+            }
+            if (blockers.salesChannels.length) {
+                throw new UserInputError('error.market-currency-used-by-sales-channels', {
+                    currencyCode: market.currencyCode,
+                    code: market.code,
+                    salesChannelCodes: blockers.salesChannels.map(sc => sc.code).join(', '),
+                });
+            }
+            if (blockers.paymentMethods.length) {
+                throw new UserInputError('error.market-currency-used-by-payment-methods', {
+                    currencyCode: market.currencyCode,
+                    code: market.code,
+                    paymentMethodCodes: blockers.paymentMethods.map(pm => pm.code).join(', '),
+                });
+            }
+            if (blockers.hasOrders) {
                 throw new UserInputError('error.market-currency-in-use', {
                     currencyCode: market.currencyCode,
                     code: market.code,
@@ -957,17 +976,12 @@ export class ChannelService {
      * @internal
      */
     async marketsWithOrders(ctx: RequestContext, markets: Market[]): Promise<Market[]> {
-        if (!markets.length) {
-            return [];
-        }
-        const rows = await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .select('order.marketId', 'marketId')
-            .where('order.marketId IN (:...marketIds)', { marketIds: markets.map(m => m.id) })
-            .distinct(true)
-            .getRawMany<{ marketId: ID }>();
-        return markets.filter(m => rows.some(row => idsAreEqual(row.marketId, m.id)));
+        const idsWithOrders = await findMarketIdsWithOrders(
+            this.connection,
+            ctx,
+            markets.map(m => m.id),
+        );
+        return markets.filter(m => idsWithOrders.some(id => idsAreEqual(id, m.id)));
     }
 
     findAll(
@@ -1160,14 +1174,40 @@ export class ChannelService {
     /**
      * @description
      * Updates a Channel. Throws a ForbiddenError if the active user does not hold the
-     * `UpdateChannel` or `UpdateStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
-     * with no session skips the check.
+     * `UpdateChannel` or `UpdateStore` permission on the target Channel. A SuperAdmin is exempt. A
+     * RequestContext with no session skips the check.
      */
     async update(
         ctx: RequestContext,
         input: UpdateChannelInput,
     ): Promise<ErrorResultUnion<UpdateChannelResult, Channel>> {
-        this.assertHasPermissionOnChannel(ctx, input.id, [Permission.UpdateChannel, Permission.UpdateStore]);
+        return this.performUpdate(ctx, input, [Permission.UpdateChannel, Permission.UpdateStore]);
+    }
+
+    /**
+     * Updates the mirrored fields of a Store's default Market through its Channel, accepting
+     * `UpdateMarket` and `UpdateSettings` in addition to `UpdateChannel` and `UpdateStore`.
+     *
+     * @internal
+     */
+    async updateFromDefaultMarket(
+        ctx: RequestContext,
+        input: UpdateChannelInput,
+    ): Promise<ErrorResultUnion<UpdateChannelResult, Channel>> {
+        return this.performUpdate(ctx, input, [
+            Permission.UpdateChannel,
+            Permission.UpdateStore,
+            Permission.UpdateMarket,
+            Permission.UpdateSettings,
+        ]);
+    }
+
+    private async performUpdate(
+        ctx: RequestContext,
+        input: UpdateChannelInput,
+        requiredPermissions: Permission[],
+    ): Promise<ErrorResultUnion<UpdateChannelResult, Channel>> {
+        this.assertHasPermissionOnChannel(ctx, input.id, requiredPermissions);
         this.assertStockSettingsNotNull(input);
         const channel = await this.findOne(ctx, input.id);
         if (!channel) {
@@ -1227,13 +1267,6 @@ export class ChannelService {
             ]);
             if (originalDefaultCurrencyCode !== newCurrencyCode) {
                 defaultMarketWithOrders = await this.findDefaultMarketWithOrders(ctx, channel.id);
-                // The default currency is the currency of the Store's default Market, whose prices
-                // move with it, before the Store mirror below adds a base list for the new currency
-                await relabelBasePriceLists(this.connection.getRepository(ctx, Channel).manager, {
-                    storeId: channel.id,
-                    oldCurrencyCode: originalDefaultCurrencyCode,
-                    newCurrencyCode,
-                });
             }
         }
         if (
@@ -1259,6 +1292,20 @@ export class ChannelService {
             channel,
             originalCurrencyCodes.filter(c => !updatedChannel.availableCurrencyCodes.includes(c)),
         );
+        if (
+            input.defaultCurrencyCode &&
+            originalDefaultCurrencyCode !== input.defaultCurrencyCode &&
+            !updatedChannel.availableCurrencyCodes.includes(originalDefaultCurrencyCode)
+        ) {
+            // The default currency is the currency of the Store's default Market, whose prices
+            // move with it when the old currency is removed, before the Store mirror below adds a
+            // base list for the new currency.
+            await relabelBasePriceLists(this.connection.getRepository(ctx, Channel).manager, {
+                storeId: channel.id,
+                oldCurrencyCode: originalDefaultCurrencyCode,
+                newCurrencyCode: input.defaultCurrencyCode,
+            });
+        }
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
         // The Channel's currencies also decide its Store's base PriceLists. A pool change also
@@ -1839,16 +1886,26 @@ export class ChannelService {
     }
 
     /**
-     * A Zone which the Channel may use as a default: a global one, or one of the Channel's Store.
-     * A new Channel has no Store yet, so it takes global Zones only.
+     * A Zone which the given Store may use: a global one, or one owned by that Store. When no
+     * `storeId` is given (as for a new Channel with no Store yet), only global Zones are allowed.
+     *
+     * @internal
      */
-    private async getDefaultZoneOrThrow(ctx: RequestContext, zoneId: ID, channelId?: ID): Promise<Zone> {
+    async getStoreZoneOrThrow(ctx: RequestContext, zoneId: ID, storeId?: ID): Promise<Zone> {
         const zone = await this.connection.getEntityOrThrow(ctx, Zone, zoneId);
-        const storeId = channelId == null ? undefined : getStoreIdOfChannel(channelId);
         if (!isVisibleInStore(zone, storeId)) {
             throw new UserInputError('error.zone-owner-mismatch', { zoneName: zone.name });
         }
         return zone;
+    }
+
+    /**
+     * A Zone which the Channel may use as a default: a global one, or one of the Channel's Store.
+     * A new Channel has no Store yet, so it takes global Zones only.
+     */
+    private getDefaultZoneOrThrow(ctx: RequestContext, zoneId: ID, channelId?: ID): Promise<Zone> {
+        const storeId = channelId == null ? undefined : getStoreIdOfChannel(channelId);
+        return this.getStoreZoneOrThrow(ctx, zoneId, storeId);
     }
 
     private async validateDefaultLanguageCode(

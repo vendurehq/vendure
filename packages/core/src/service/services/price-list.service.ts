@@ -392,7 +392,7 @@ export class PriceListService {
 
     /**
      * @description
-     * Deletes a list with its entries. A base list is not deleted.
+     * Deletes a list with its entries. A base list or a global default list is not deleted.
      */
     async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
         const list = await this.getReadableOrThrow(ctx, id);
@@ -404,6 +404,12 @@ export class PriceListService {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('error.price-list-base-cannot-be-deleted'),
+            };
+        }
+        if (isGlobalDefaultPriceList(list)) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.price-list-global-default-cannot-be-deleted'),
             };
         }
         const deleted = new PriceList(list);
@@ -599,6 +605,7 @@ export class PriceListService {
         assertPriceListRules({
             isGlobal: isGlobalList(list),
             isBase: list.isBase,
+            isGlobalDefault: isGlobalDefaultPriceList(list),
             marketCount: list.markets.length,
             pricesIncludeTax: list.pricesIncludeTax,
             priority: list.priority,

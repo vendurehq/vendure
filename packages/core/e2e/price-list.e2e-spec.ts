@@ -8,11 +8,13 @@ import {
     defaultBuyerTargetStrategies,
     EventBus,
     ID,
+    Market,
     mergeConfig,
     PriceList,
     PriceListEntryEvent,
     PriceListValidityEvent,
     RequestContextService,
+    SalesChannel,
     SettingsStoreEntry,
     Tag,
     TransactionalConnection,
@@ -486,6 +488,103 @@ describe('PriceList', () => {
                     }),
                 'A base or global price list has no PERCENTAGE_DISCOUNT entries',
             )();
+        });
+
+        it('keeps base-<old> entries when changing defaultCurrencyCode while retaining the old currency', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const channelId = await createChannel('keep-old-currency', 'keep-old-currency', [
+                CurrencyCode.GBP,
+            ]);
+            await asSuperAdminIn('keep-old-currency');
+            const [gbpBaseBefore] = await baseLists('keep-old-currency');
+            expect(gbpBaseBefore.code).toBe('base-gbp');
+            await adminClient.query(upsertPriceListEntriesDocument, {
+                priceListId: gbpBaseBefore.id,
+                entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 4200 }],
+            });
+
+            // Change defaultCurrencyCode to EUR without removing GBP from availableCurrencyCodes
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(updateChannelDocument, {
+                input: { id: channelId, defaultCurrencyCode: CurrencyCode.EUR },
+            });
+
+            const listsAfter = await baseLists('keep-old-currency');
+            expect(listsAfter.map(l => [l.code, l.currencyCode])).toEqual([
+                ['base-eur', 'EUR'],
+                ['base-gbp', 'GBP'],
+            ]);
+            const gbpBaseAfter = listsAfter.find(l => l.currencyCode === 'GBP')!;
+            const eurBaseAfter = listsAfter.find(l => l.currencyCode === 'EUR')!;
+            // The original base-gbp list kept its id and entries rather than being relabeled to base-eur
+            expect(gbpBaseAfter.id).toBe(gbpBaseBefore.id);
+            const { priceListEntries: gbpEntries } = await adminClient.query(priceListEntriesDocument, {
+                priceListId: gbpBaseAfter.id,
+            });
+            expect(gbpEntries.items.map(e => e.price)).toEqual([4200]);
+            const { priceListEntries: eurEntries } = await adminClient.query(priceListEntriesDocument, {
+                priceListId: eurBaseAfter.id,
+            });
+            expect(eurEntries.items).toEqual([]);
+        });
+
+        it('relabels base-<old> only after validation succeeds when removing the old default currency', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const channelId = await createChannel('relabel-after-val', 'relabel-after-val', [
+                CurrencyCode.GBP,
+                CurrencyCode.CAD,
+            ]);
+            await asSuperAdminIn('relabel-after-val');
+            const beforeLists = await baseLists('relabel-after-val');
+            const gbpBase = beforeLists.find(l => l.currencyCode === 'GBP')!;
+            await adminClient.query(upsertPriceListEntriesDocument, {
+                priceListId: gbpBase.id,
+                entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 3100 }],
+            });
+
+            // A CAD Market used as a SalesChannel's defaultMarket makes removing CAD fail validation.
+            const rawChannelId = channelId.replace(/^T_/, '');
+            const ctx = await server.app.get(RequestContextService).create({
+                apiType: 'admin',
+                isGlobal: true,
+            });
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const cadMarket = await connection.getRepository(Market).findOneOrFail({
+                where: { storeId: rawChannelId, currencyCode: CurrencyCode.CAD },
+            });
+            await connection.getRepository(SalesChannel).save(
+                new SalesChannel({
+                    storeId: rawChannelId,
+                    code: 'cad-sc',
+                    token: 'cad-sc-token',
+                    defaultMarketId: cadMarket.id,
+                }),
+            );
+
+            // Attempt to switch default GBP -> EUR and remove both GBP and CAD (fails because CAD Market is in use)
+            await expect(
+                server.app.get(ChannelService).update(ctx, {
+                    id: rawChannelId,
+                    defaultCurrencyCode: CurrencyCode.EUR,
+                    availableCurrencyCodes: [CurrencyCode.EUR],
+                }),
+            ).rejects.toThrow('error.market-currency-used-by-sales-channels');
+
+            // Even outside a transaction, base-gbp must NOT have been relabeled before validation failed
+            const afterFailed = await baseLists('relabel-after-val');
+            expect(afterFailed.find(l => l.id === gbpBase.id)?.currencyCode).toBe(CurrencyCode.GBP);
+            expect(afterFailed.find(l => l.id === gbpBase.id)?.code).toBe('base-gbp');
+
+            // When CAD is kept and only GBP is removed, validation passes and base-gbp relabels to base-eur
+            await server.app.get(ChannelService).update(ctx, {
+                id: rawChannelId,
+                defaultCurrencyCode: CurrencyCode.EUR,
+                availableCurrencyCodes: [CurrencyCode.EUR, CurrencyCode.CAD],
+            });
+            const afterSuccess = await baseLists('relabel-after-val');
+            const relabeled = afterSuccess.find(l => l.id === gbpBase.id)!;
+            expect(relabeled.currencyCode).toBe(CurrencyCode.EUR);
+            expect(relabeled.code).toBe('base-eur');
         });
 
         it('deletes the lists of a Store with its Channel', async () => {
@@ -1187,12 +1286,14 @@ describe('PriceList', () => {
                     inserted.upsertPriceListEntries.map(e => e.id),
                 );
                 expect(countPriceListEntryWrites()).toBe(1);
+
+                // Post-transaction events flush asynchronously after the HTTP response resolves
+                await vi.waitFor(() => expect(events).toHaveLength(2));
             } finally {
                 logQuery.mockRestore();
                 subscription.unsubscribe();
             }
 
-            expect(events).toHaveLength(2);
             expect(events[0].type).toBe('upserted');
             expect(events[0].entries).toHaveLength(20);
             expect(events[1].type).toBe('upserted');
@@ -1250,18 +1351,51 @@ describe('PriceList', () => {
         });
 
         // A renamed global default list would be created again on the next global price write
-        it('keeps the code of a global default list', async () => {
+        it('keeps the code of a global default list and blocks deleting, disabling, validity dates, and Markets', async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const storeAMarketId = await defaultMarketIdOf(storeAId);
             const { priceLists } = await adminClient.query(priceListsDocument, {
                 options: { filter: { code: { eq: 'default-usd' } } },
             });
+            const defaultUsdId = priceLists.items[0].id;
             await assertThrowsWithMessage(
                 () =>
                     adminClient.query(updatePriceListDocument, {
-                        input: { id: priceLists.items[0].id, code: 'renamed-default' },
+                        input: { id: defaultUsdId, code: 'renamed-default' },
                     }),
                 'The code "default-usd" of a global default price list cannot be changed',
             )();
+            for (const [input, message] of [
+                [
+                    { enabled: false },
+                    'A global default price list is always enabled and has no validity dates',
+                ],
+                [
+                    { validFrom: new Date('2025-01-01').toISOString() },
+                    'A global default price list is always enabled and has no validity dates',
+                ],
+                [
+                    { validUntil: new Date('2030-01-01').toISOString() },
+                    'A global default price list is always enabled and has no validity dates',
+                ],
+                [
+                    { marketIds: [storeAMarketId] },
+                    'A global default price list applies in every Market of its currency and names no Markets',
+                ],
+            ] as const) {
+                await assertThrowsWithMessage(
+                    () =>
+                        adminClient.query(updatePriceListDocument, { input: { id: defaultUsdId, ...input } }),
+                    message,
+                )();
+            }
+            const { deletePriceList } = await adminClient.query(deletePriceListDocument, {
+                id: defaultUsdId,
+            });
+            expect(deletePriceList).toEqual({
+                result: DeletionResult.NOT_DELETED,
+                message: 'A global default price list cannot be deleted',
+            });
         });
 
         it('is public, without percentages', async () => {
