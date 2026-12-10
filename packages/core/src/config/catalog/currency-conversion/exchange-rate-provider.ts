@@ -4,9 +4,10 @@ import type { InjectableStrategy } from '../../../common/types/injectable-strate
 
 /**
  * @description
- * Gives the exchange rates for the {@link CurrencyConversionBuyerPriceLayer}. Vendure core has no
- * provider of live rates. Implement this interface to read the rates from your bank, your ERP or a
- * rate service, or use the {@link FixedExchangeRateProvider}.
+ * Supplies exchange rates for {@link CurrencyConversionBuyerPriceLayer}. For example, an
+ * international storefront can implement this interface to fetch and cache daily FX rates from a
+ * central bank, an ERP, or a currency API, or use {@link FixedExchangeRateProvider} for static
+ * rates. Vendure core includes no live rate provider.
  *
  * The layer calls `getRate()` for each price that it converts, so a provider that reads from a
  * remote service must cache the rates itself.

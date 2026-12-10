@@ -32,19 +32,19 @@ import {
 
 /**
  * @description
- * The default {@link ProductVariantBuyerPriceStrategy}. It resolves the buyer's price from the
- * {@link PriceList}s of the Store, as the catalog price is resolved, but at the line's quantity and
- * with the lists that target the buyer: the keys that the {@link BuyerTargetService} gives for it,
- * such as its Customer, the Customer's groups and the SalesChannel of the context, and the targets
- * of plugins. So quantity tiers and buyer-specific lists apply. Without any, the price is the
- * catalog price (`listPrice`). The result's `metadata` names the list that the price comes from, as
+ * The default {@link ProductVariantBuyerPriceStrategy} resolves a buyer's price from the Store's
+ * {@link PriceList}s for the requested quantity. It includes PriceLists matching the target keys
+ * returned by {@link BuyerTargetService} (the Customer, Customer groups, active SalesChannel, and
+ * plugin targets). When no matching buyer-specific PriceList or quantity tier applies, it returns
+ * the catalog price (`listPrice`). The result's `metadata` identifies the applied list as
  * `appliedPriceList: { id, code }`.
  *
- * For a Seller's offer (`sellerId`), the lists are the Seller's own, and the base is the Seller's
- * base list.
+ * For a Seller's offer (`sellerId`), the strategy resolves from the Seller's own PriceLists and
+ * uses the Seller's base list.
  *
- * It needs no query for a quantity of 1 when no list of the Store, or of the Seller, targets a
- * buyer. Otherwise the buyer prices of one tick are resolved in one query.
+ * No database query runs for a quantity of 1 when no PriceList in the Store (or for the Seller)
+ * targets a specific buyer. Otherwise, Vendure batches buyer price lookups within the same
+ * event-loop tick into a single query.
  *
  * @docsCategory products & stock
  * @docsPage ProductVariantBuyerPriceStrategy
@@ -58,7 +58,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
     private buyerTargetService: BuyerTargetService;
 
     async init(injector: Injector) {
-        // Imported here, as they import the config themselves
+        // Dynamic import breaks a circular dependency with VendureConfig.
         const { TransactionalConnection } = await import('../../connection/transactional-connection.js');
         const { RequestContextCacheService } = await import('../../cache/request-context-cache.service.js');
         const { PriceListResolver } =
