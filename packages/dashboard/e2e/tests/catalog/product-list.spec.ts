@@ -502,8 +502,7 @@ test.describe('Product List', () => {
             await lp.expectRowCount(initialCount);
         });
 
-        // Reopening an applied in/notIn filter crashed the ID filter ("split is not a function"),
-        // and applying a reopened string filter again sent an empty list
+        // An applied in/notIn filter keeps its values when it is reopened and applied again
         for (const { label, column, operator, placeholder, values, reopenedValue, badge, appliedBadge } of [
             {
                 label: 'ID not in',
