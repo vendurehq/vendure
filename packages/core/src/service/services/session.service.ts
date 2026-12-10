@@ -78,13 +78,13 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit, 
     private readonly unawaitedEvictions = new Set<Promise<unknown>>();
 
     constructor(
-        private connection: TransactionalConnection,
-        private configService: ConfigService,
-        private orderService: OrderService,
-        private jobQueueService: JobQueueService,
-        private requestContextService: RequestContextService,
-        private rolePermissionResolver: RolePermissionResolver,
-        private eventBus: EventBus,
+        private readonly connection: TransactionalConnection,
+        private readonly configService: ConfigService,
+        private readonly orderService: OrderService,
+        private readonly jobQueueService: JobQueueService,
+        private readonly requestContextService: RequestContextService,
+        private readonly rolePermissionResolver: RolePermissionResolver,
+        private readonly eventBus: EventBus,
     ) {
         this.sessionCacheStrategy = this.configService.authOptions.sessionCacheStrategy;
 
