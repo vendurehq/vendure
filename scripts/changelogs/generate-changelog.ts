@@ -35,6 +35,7 @@ const VALID_SCOPES: string[] = [
     'harden-plugin',
     'graphiql-plugin',
     'telemetry-plugin',
+    'v4-upgrade-plugin',
 ];
 
 /**

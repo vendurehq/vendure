@@ -50,6 +50,12 @@ workflows:
         - 'actions/checkout@v7.0.1'
         - 'actions/setup-node@48b55a011bda9f5d6aeb4c2d9c7362e8dae4041e'
         - 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6'
+    '.github/workflows/nigel-pr-review.yml':
+        - 'actions/checkout@v7.0.1'
+        - 'actions/create-github-app-token@v3.2.0'
+        - 'actions/download-artifact@v8.0.1'
+        - 'actions/upload-artifact@v7.0.1'
+        - 'anthropics/claude-code-action@9ca9355b36297178e28d37c799d1c9c8a28e6507'
     '.github/workflows/publish_and_install.yml':
         - 'actions/cache@v6.1.0'
         - 'actions/checkout@v7.0.1'
@@ -130,6 +136,13 @@ dependencies:
         commit: 'sha1-e602fada7ad5987b0f7b1905e7a99ea1c661514c'
         owner_id: 23692104
         repo_id: 378106907
+    'anthropics/claude-code-action@9ca9355b36297178e28d37c799d1c9c8a28e6507':
+        ref: 'main'
+        commit: 'sha1-9ca9355b36297178e28d37c799d1c9c8a28e6507'
+        owner_id: 76263028
+        repo_id: 986421638
+        uses:
+            - 'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6'
     'oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6':
         ref: 'v2.2.0'
         commit: 'sha1-0c5077e51419868618aeaa5fe8019c62421857d6'

@@ -2,6 +2,7 @@ import { expect, test, type Browser, type Page } from '@playwright/test';
 
 import { BaseDetailPage, type FieldInput } from '../page-objects/detail-page.base.js';
 import { BaseListPage, type ListPageConfig } from '../page-objects/list-page.base.js';
+import { openBulkActionsMenu } from './bulk-actions.js';
 
 import { withOwnSession } from './own-session.js';
 
@@ -280,7 +281,7 @@ export function createCrudTestSuite(config: CrudTestConfig) {
                         const targetRow = listPage.getRows().filter({ hasText: updatedSearchTerm });
                         await expect(targetRow.first()).toBeVisible();
                         await targetRow.first().getByRole('checkbox').click();
-                        await page.getByRole('button', { name: /Actions/i }).click();
+                        await openBulkActionsMenu(page);
                         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
                         await page
                             .locator('[role="alertdialog"]')

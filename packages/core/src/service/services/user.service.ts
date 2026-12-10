@@ -19,7 +19,7 @@ import {
     VerificationTokenInvalidError,
 } from '../../common/error/generated-graphql-shop-errors';
 import { Instrument } from '../../common/instrument-decorator';
-import { isEmailAddressLike, normalizeEmailAddress } from '../../common/utils';
+import { assertFound, idsAreEqual, isEmailAddressLike, normalizeEmailAddress } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { NativeAuthenticationMethod } from '../../entity/authentication-method/native-authentication-method.entity';
@@ -539,6 +539,7 @@ export class UserService {
             // gate would keep the now-owned credential non-authenticatable.
             nativeAuthMethod.verificationToken = null;
             await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
+            await this.deleteSessionsAfterPasswordChange(ctx, user.id);
             if (user.verified === false && this.configService.authOptions.requireVerification) {
                 // This code path represents an edge-case in which the Customer creates an account,
                 // but prior to verifying their email address, they start the password reset flow.
@@ -676,7 +677,37 @@ export class UserService {
         await this.connection
             .getRepository(ctx, NativeAuthenticationMethod)
             .save(nativeAuthMethod, { reload: false });
+        await this.deleteSessionsAfterPasswordChange(ctx, userId, { keepCurrentSession: true });
         return true;
+    }
+
+    /**
+     * @description
+     * Logs the User out everywhere after their password has changed, so that a session obtained
+     * with the old password stops working. API-key sessions are kept.
+     *
+     * With `keepCurrentSession`, the session of the request is kept if it belongs to this User, so
+     * that a User who changed their own password stays logged in. A password reset should not keep
+     * it, because the reset is how a User recovers an account someone else may be using.
+     *
+     * `updatePassword()` and `resetPasswordByToken()` call this already. Call it after setting a
+     * new password hash any other way.
+     *
+     * @since 3.8.3
+     */
+    async deleteSessionsAfterPasswordChange(
+        ctx: RequestContext,
+        userId: ID,
+        options: { keepCurrentSession?: boolean } = {},
+    ): Promise<void> {
+        const exceptSessionToken =
+            options.keepCurrentSession && ctx.session && idsAreEqual(ctx.activeUserId, userId)
+                ? ctx.session.token
+                : undefined;
+        // Dynamic import to avoid the circular dependency of SessionService
+        await this.moduleRef
+            .get((await import('./session.service.js')).SessionService)
+            .deleteLoginSessionsByUser(ctx, userId, { exceptSessionToken });
     }
 
     private async validatePassword(

@@ -1248,7 +1248,7 @@ export class OrderModifier {
 
             const orderModificationLine = await this.connection
                 .getRepository(ctx, OrderModificationLine)
-                .save(new OrderModificationLine({ orderLine, quantity: quantity - initialQuantity }));
+                .save(new OrderModificationLine({ orderLine, quantity: correctedQuantity }));
             modification.lines.push(orderModificationLine);
         }
 
@@ -1612,6 +1612,9 @@ export class OrderModifier {
         const createdModification = await this.connection
             .getRepository(ctx, OrderModification)
             .save(modification);
+        // OSS-1836: the prices were recalculated, so stamp the order even when its totals didn't
+        // change.
+        order.pricingUpdatedAt = new Date();
         await this.connection.getRepository(ctx, Order).save(order);
         await this.connection.getRepository(ctx, ShippingLine).save(order.shippingLines, { reload: false });
         await this.eventBus.publish(new OrderEvent(ctx, order, 'updated', input));

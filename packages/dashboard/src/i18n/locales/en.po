@@ -323,6 +323,12 @@ msgstr "Out of stock threshold"
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr "Successfully cancelled {fulfilled} job"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "Title"
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "Health checks"
@@ -1384,6 +1390,7 @@ msgstr "Approved"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Actions"
@@ -1621,6 +1628,10 @@ msgstr "Sort by {display}"
 msgid "No products found"
 msgstr "No products found"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund processed, but the order items were not cancelled"
+msgstr "Refund processed, but the order items were not cancelled"
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
 msgstr "Add row before"
@@ -1651,8 +1662,8 @@ msgid "Select one or more Stores to list {count, plural, one {# selected collect
 msgstr "Select one or more Stores to list {count, plural, one {# selected collection} other {# selected collections}} in."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "Failed to cancel order items"
-msgstr "Failed to cancel order items"
+#~ msgid "Failed to cancel order items"
+#~ msgstr "Failed to cancel order items"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -2733,6 +2744,10 @@ msgstr "Default shipping zone"
 msgid "Reason:"
 msgstr "Reason:"
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Update view"
+msgstr "Update view"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
 msgstr "Units which carts and other holds reserve until they expire, at no particular stock location."
@@ -3227,6 +3242,10 @@ msgstr "Log out"
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove role"
 msgstr "Remove role"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The payment provider did not complete the refund. The order items were not cancelled."
+msgstr "The payment provider did not complete the refund. The order items were not cancelled."
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -5568,6 +5587,10 @@ msgstr "Not visible to buyer"
 msgid "Select Available Languages"
 msgstr "Select Available Languages"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
+msgstr "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Change selected products"
 msgstr "Change selected products"
@@ -5655,6 +5678,10 @@ msgstr "Metrics Widget"
 msgid "Search currencies..."
 msgstr "Search currencies..."
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund pending"
+msgstr "Refund pending"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Pick a Store to see whether the variant can be bought"
 msgstr "Pick a Store to see whether the variant can be bought"
@@ -5663,8 +5690,6 @@ msgstr "Pick a Store to see whether the variant can be bought"
 #~ msgid "Remove from channel"
 #~ msgstr "Remove from channel"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Title"
@@ -5715,6 +5740,10 @@ msgstr "{0} variants"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
 msgstr "Failed to settle payment"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "View \"{viewName}\" updated"
+msgstr "View \"{viewName}\" updated"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
@@ -5920,6 +5949,10 @@ msgstr "Items included in this fulfillment."
 #: src/app/routes/_authenticated/index.tsx
 #~ msgid "No widgets available"
 #~ msgstr "No widgets available"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The refund has not been confirmed yet. Check that it settles."
+msgstr "The refund has not been confirmed yet. Check that it settles."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -7085,6 +7118,10 @@ msgstr "Loading selected items..."
 msgid "Variant paused in Store"
 msgstr "Variant paused in Store"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept; cancel the items separately."
+msgstr "{cancelError}. The refund was kept; cancel the items separately."
+
 #. placeholder {0}: error.message
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set billing address for order: {0}"
@@ -7161,6 +7198,10 @@ msgstr "Select Stores"
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr "Saved views"
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
@@ -7550,6 +7591,10 @@ msgstr "Failed to log in as customer"
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
 msgstr "Use {sourceExtensionLabel} or remove the extension from the display name."
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Unsaved changes"
+msgstr "Unsaved changes"
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Are you sure you want to delete this item? This action cannot be undone."
@@ -8329,6 +8374,7 @@ msgstr "New facet values to add:"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to process refund"
 msgstr "Failed to process refund"
 
@@ -8546,6 +8592,10 @@ msgstr "less than"
 #: src/lib/components/shared/role-code-label.tsx
 msgid "Role Editor"
 msgstr "Role Editor"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Failed to update view \"{viewName}\""
+msgstr "Failed to update view \"{viewName}\""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."
@@ -9119,6 +9169,10 @@ msgstr "Upload cancelled"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Saving..."
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund failed for the first payment"
+msgstr "Refund failed for the first payment"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx

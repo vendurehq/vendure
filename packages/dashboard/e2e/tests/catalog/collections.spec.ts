@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
@@ -847,8 +848,8 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
         const row = page.locator('tbody tr').filter({ has: page.getByText(COLLECTION_A_NAME) });
         await row.getByRole('checkbox').click();
 
-        await page.getByRole('button', { name: 'Actions' }).click();
-        await page.getByRole('menuitem', { name: 'Move' }).click();
+        await openBulkActionsMenu(page);
+        await page.getByRole('menuitem', { name: 'Move', exact: true }).click();
 
         const dialog = page.getByRole('dialog', { name: 'Move Collections' });
         await expect(dialog).toBeVisible();

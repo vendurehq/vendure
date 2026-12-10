@@ -2,6 +2,7 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 
 // Regression: https://github.com/vendurehq/vendure/issues/3941
 // Fix PR: https://github.com/vendurehq/vendure/pull/4346
@@ -70,7 +71,7 @@ test.describe('Issue #3941: Customer group member removal', () => {
 
         await memberRow.getByRole('checkbox').click();
 
-        await page.getByRole('button', { name: /Actions/i }).click();
+        await openBulkActionsMenu(page);
         await page.locator('[role="menu"]').getByText('Remove from group', { exact: true }).click();
         await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
 
@@ -88,7 +89,7 @@ test.describe('Issue #3941: Customer group member removal', () => {
 
         const row = lp.getRows().filter({ hasText: 'E2E Removal Test Group' });
         await row.getByRole('checkbox').click();
-        await page.getByRole('button', { name: /Actions/i }).click();
+        await openBulkActionsMenu(page);
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
         await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
         await lp.expectSuccessToast();

@@ -1,6 +1,7 @@
 import { type Page, expect, test } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -153,7 +154,7 @@ test.describe('Facet values', () => {
         await testValueRow.getByRole('checkbox').click();
 
         // The PaginatedListDataTable uses "Actions" dropdown (not "With selected...")
-        await page.getByRole('button', { name: 'Actions' }).click();
+        await openBulkActionsMenu(page);
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
 
         // Confirm deletion

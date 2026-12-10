@@ -26,6 +26,7 @@ const VENDURE_PACKAGES = [
     '@vendure/sentry-plugin',
     '@vendure/telemetry-plugin',
     '@vendure/testing',
+    '@vendure/v4-upgrade-plugin',
 ];
 
 /**
