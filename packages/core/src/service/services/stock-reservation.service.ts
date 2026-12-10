@@ -178,7 +178,10 @@ export class StockReservationService {
             where: { id: In(components.map(c => c.productVariantId)) },
             loadEagerRelations: false,
         });
-        let saleable = Number.MAX_SAFE_INTEGER;
+        const matchedComponents: Array<{
+            component: (typeof components)[number];
+            variant: ProductVariant;
+        }> = [];
         for (const component of components) {
             const componentVariant = componentVariants.find(v =>
                 idsAreEqual(v.id, component.productVariantId),
@@ -186,11 +189,19 @@ export class StockReservationService {
             if (!componentVariant) {
                 return 0;
             }
-            const own = await this.getOwnSaleableStock(ctx, componentVariant, options);
-            if (own < Number.MAX_SAFE_INTEGER) {
-                saleable = Math.min(saleable, Math.floor(own / component.quantity));
-            }
+            matchedComponents.push({ component, variant: componentVariant });
         }
+        const ownStocks = await Promise.all(
+            matchedComponents.map(({ variant: componentVariant }) =>
+                this.getOwnSaleableStock(ctx, componentVariant, options),
+            ),
+        );
+        let saleable = Number.MAX_SAFE_INTEGER;
+        matchedComponents.forEach(({ component }, i) => {
+            if (ownStocks[i] < Number.MAX_SAFE_INTEGER) {
+                saleable = Math.min(saleable, Math.floor(ownStocks[i] / component.quantity));
+            }
+        });
         return saleable;
     }
 
@@ -647,20 +658,31 @@ export class StockReservationService {
             where: { id: In(variantIds) },
             loadEagerRelations: false,
         });
+        const uniqueOffers = new Map<string, { variant: ProductVariant; sellerId: ID | null }>();
         for (const line of lines) {
             const offerKey = this.offerKey(line.productVariantId, line.sellerId);
-            const variant = variants.find(v => idsAreEqual(v.id, line.productVariantId));
-            if (remaining.has(offerKey) || !variant) {
+            if (uniqueOffers.has(offerKey)) {
                 continue;
             }
-            const saleable = await this.getOwnSaleableStock(ctx, variant, {
-                sellerId: line.sellerId,
-                orderId,
-            });
-            if (saleable < Number.MAX_SAFE_INTEGER) {
-                remaining.set(offerKey, saleable);
+            const variant = variants.find(v => idsAreEqual(v.id, line.productVariantId));
+            if (variant) {
+                uniqueOffers.set(offerKey, { variant, sellerId: line.sellerId });
             }
         }
+        const offers = [...uniqueOffers.entries()];
+        const saleables = await Promise.all(
+            offers.map(([, { variant, sellerId }]) =>
+                this.getOwnSaleableStock(ctx, variant, {
+                    sellerId,
+                    orderId,
+                }),
+            ),
+        );
+        offers.forEach(([offerKey], i) => {
+            if (saleables[i] < Number.MAX_SAFE_INTEGER) {
+                remaining.set(offerKey, saleables[i]);
+            }
+        });
         return remaining;
     }
 
