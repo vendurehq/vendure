@@ -19,7 +19,13 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 import { SUPER_ADMIN_USER_IDENTIFIER, SUPER_ADMIN_USER_PASSWORD } from '../../common/src/shared-constants';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
-import { attemptLoginDocument, logoutDocument, MeDocument } from './graphql/shared-definitions';
+import {
+    attemptLoginDocument,
+    createAdministratorDocument,
+    logoutDocument,
+    MeDocument,
+    setAdministratorEnabledDocument,
+} from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     addPaymentDocument,
@@ -133,6 +139,41 @@ describe('Session caching', () => {
 
         expect(testSessionCache.size).toBe(0);
         expect(deleteSpy.mock.calls.length).toBeGreaterThan(0);
+    });
+
+    // OSS-1878 — the open session of a disabled Administrator is rejected on its next request
+    it('rejects the cached session of an Administrator once disabled', async () => {
+        await adminClient.asSuperAdmin();
+        const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+            input: {
+                emailAddress: 'disabled-session@test.com',
+                firstName: 'Disabled',
+                lastName: 'Session',
+                password: 'test',
+                roleIds: ['1'],
+            },
+        });
+        await adminClient.asUserWithCredentials('disabled-session@test.com', 'test');
+        const { me } = await adminClient.query(MeDocument);
+        expect(me?.identifier).toBe('disabled-session@test.com');
+        const disabledSessionToken = adminClient.getAuthToken();
+        expect(testSessionCache.has(disabledSessionToken)).toBe(true);
+
+        await adminClient.asSuperAdmin();
+        await adminClient.query(setAdministratorEnabledDocument, {
+            id: createAdministrator.id,
+            enabled: false,
+        });
+
+        expect(testSessionCache.has(disabledSessionToken)).toBe(false);
+        adminClient.setAuthToken(disabledSessionToken);
+        try {
+            await adminClient.query(MeDocument);
+            fail('Should have thrown');
+        } catch (e: any) {
+            expect(e.message).toContain('You are not currently authorized to perform this action');
+        }
+        await adminClient.asSuperAdmin();
     });
 
     // #5625: an active-order change must not outlive the transaction which wrote it.

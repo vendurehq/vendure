@@ -306,6 +306,32 @@ export class UserService {
 
     /**
      * @description
+     * Enables or disables the User. A disabled User cannot log in. Disabling also deletes the
+     * User's sessions, so that it is logged out at once. ApiKeys are not affected, as for a
+     * soft-deleted User.
+     *
+     * This method does not check that the User is not the active user, or that an enabled
+     * SuperAdmin remains. To disable an Administrator, use {@link AdministratorService.update},
+     * which checks both.
+     *
+     * @since 4.0.0
+     */
+    async setEnabled(ctx: RequestContext, userId: ID, enabled: boolean): Promise<void> {
+        const user = await this.connection.getEntityOrThrow(ctx, User, userId);
+        if (user.enabled === enabled) {
+            return;
+        }
+        await this.connection.getRepository(ctx, User).update({ id: userId }, { enabled });
+        if (!enabled) {
+            // Dynamic import to avoid the circular dependency of SessionService
+            await this.moduleRef
+                .get((await import('./session.service.js')).SessionService)
+                .deleteSessionsByUser(ctx, new User({ id: userId }));
+        }
+    }
+
+    /**
+     * @description
      * Sets the {@link NativeAuthenticationMethod} `verificationToken` as part of the User email verification
      * flow.
      */
@@ -451,11 +477,13 @@ export class UserService {
     /**
      * @description
      * Sets the {@link NativeAuthenticationMethod} `passwordResetToken` as part of the User password reset
-     * flow.
+     * flow. Returns `undefined` and sets no token if no User has the email address, or the User is
+     * disabled.
      */
     async setPasswordResetToken(ctx: RequestContext, emailAddress: string): Promise<User | undefined> {
         const user = await this.getUserByEmailAddress(ctx, emailAddress);
-        if (!user) {
+        // A disabled User gets no token, so the caller answers as for an unknown email address
+        if (!user || !user.enabled) {
             return;
         }
         return this.setPasswordResetTokenForUser(ctx, user);
@@ -517,7 +545,8 @@ export class UserService {
         User | PasswordResetTokenExpiredError | PasswordResetTokenInvalidError | PasswordValidationError
     > {
         const user = await this.getUserByPasswordResetToken(ctx, passwordResetToken);
-        if (!user) {
+        // A token issued before the User was disabled must not change its password
+        if (!user || !user.enabled) {
             return new PasswordResetTokenInvalidError();
         }
         const passwordValidationResult = await this.validatePassword(ctx, password);

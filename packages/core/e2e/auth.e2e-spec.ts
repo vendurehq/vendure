@@ -31,6 +31,7 @@ import {
     getProductListDocument,
     getTaxRatesListDocument,
     MeDocument,
+    setAdministratorEnabledDocument,
     updateProductDocument,
     updateTaxRateDocument,
 } from './graphql/shared-definitions';
@@ -93,6 +94,54 @@ describe('Authorization & permissions', () => {
                 const result = await adminClient.asUserWithCredentials(customerEmailAddress, 'test');
 
                 expect(result.errorCode).toBe(ErrorCode.INVALID_CREDENTIALS_ERROR);
+            });
+        });
+
+        describe('disabled Administrator', () => {
+            const emailAddress = 'disabled-login@test.com';
+            const password = 'test';
+            let administratorId: string;
+
+            beforeAll(async () => {
+                await adminClient.asSuperAdmin();
+                const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+                    input: {
+                        emailAddress,
+                        firstName: 'Disabled',
+                        lastName: 'Login',
+                        password,
+                        roleIds: ['1'],
+                    },
+                });
+                administratorId = createAdministrator.id;
+                await adminClient.query(setAdministratorEnabledDocument, {
+                    id: administratorId,
+                    enabled: false,
+                });
+            });
+
+            // OSS-1878 — a disabled Administrator's correct password gets the same result as a wrong one
+            it('cannot log in with the correct password', async () => {
+                const result = await adminClient.asUserWithCredentials(emailAddress, password);
+
+                expect(result.errorCode).toBe(ErrorCode.INVALID_CREDENTIALS_ERROR);
+                await assertThrowsWithMessage(
+                    () => adminClient.query(MeDocument),
+                    'You are not currently authorized to perform this action',
+                )();
+            });
+
+            // OSS-1878 — re-enabling an Administrator restores their login
+            it('can log in again once re-enabled', async () => {
+                await adminClient.asSuperAdmin();
+                await adminClient.query(setAdministratorEnabledDocument, {
+                    id: administratorId,
+                    enabled: true,
+                });
+
+                const result = await adminClient.asUserWithCredentials(emailAddress, password);
+
+                expect(result.identifier).toBe(emailAddress);
             });
         });
 

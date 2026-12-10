@@ -13,7 +13,12 @@ import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { Instrument } from '../../common';
 import { isGraphQlErrorResult } from '../../common/error/error-result';
-import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
+import {
+    EntityNotFoundError,
+    IllegalOperationError,
+    InternalServerError,
+    UserInputError,
+} from '../../common/error/errors';
 import {
     PasswordResetTokenExpiredError,
     PasswordResetTokenInvalidError,
@@ -347,11 +352,27 @@ export class AdministratorService {
     /**
      * @description
      * Update an existing Administrator.
+     *
+     * `enabled` is written to the Administrator's User ({@link UserService.setEnabled}). Disabling
+     * ends the User's sessions. The ApiKeys the Administrator created are not affected.
+     *
+     * @throws {IllegalOperationError} if the input disables the active user's own Administrator, or
+     * the last enabled SuperAdmin
      */
     async update(ctx: RequestContext, input: UpdateAdministratorInput): Promise<Administrator> {
         const administrator = await this.findManageable(ctx, input.id, Permission.UpdateAdministrator);
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', input.id);
+        }
+        const disables = input.enabled === false && administrator.user.enabled;
+        if (disables) {
+            if (await this.roleAssignmentService.isSoleSuperAdminHolder(ctx, administrator.user.id)) {
+                throw new IllegalOperationError('error.cannot-disable-sole-superadmin');
+            }
+            // Disabling oneself ends the active session and leaves no way back through the API
+            if (ctx.activeUserId != null && idsAreEqual(administrator.user.id, ctx.activeUserId)) {
+                throw new IllegalOperationError('error.cannot-disable-own-administrator');
+            }
         }
         if (input.emailAddress) {
             const normalizedEmail = normalizeEmailAddress(input.emailAddress);
@@ -372,6 +393,10 @@ export class AdministratorService {
                 nativeAuthMethod.passwordHash = await this.passwordCipher.hash(input.password);
                 await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
             }
+        }
+        if (input.enabled != null) {
+            await this.userService.setEnabled(ctx, administrator.user.id, input.enabled);
+            updatedAdministrator.user.enabled = input.enabled;
         }
         // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's Store, or
         // the global ones in the default Channel (see RoleAssignmentService.replaceRolesFromRoleIds). Role changes otherwise go through the
@@ -621,6 +646,15 @@ export class AdministratorService {
             // Role was revoked keeps that revocation.
             if (wasDeleted) {
                 await this.roleAssignmentService.createAssignments(ctx, superAdminUser.id, [superAdminPair]);
+            }
+
+            // A disabled superadmin stays disabled while another enabled SuperAdmin exists. The
+            // guard in update() keeps one, but UserService.setEnabled or a direct database change
+            // can still leave none, and then nobody could log in to fix it.
+            if (!superAdminUser.enabled && !(await this.roleAssignmentService.hasEnabledSuperAdmin(ctx))) {
+                await this.connection.rawConnection
+                    .getRepository(User)
+                    .update({ id: superAdminUser.id }, { enabled: true });
             }
         }
     }

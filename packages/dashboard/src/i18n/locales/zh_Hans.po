@@ -1991,6 +1991,10 @@ msgstr ""
 msgid "Total refund:"
 msgstr "退款总计："
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "You cannot disable your own account"
+msgstr "您不能禁用自己的账户"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Open the Store"
@@ -7419,6 +7423,8 @@ msgstr "州/省"
 #~ msgid "Filter channels"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
@@ -8948,6 +8954,10 @@ msgstr "清除"
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Orders Summary"
 msgstr "订单摘要"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in. API keys they created keep working."
+msgstr "已禁用的管理员无法登录。其创建的 API Key 仍可继续使用。"
 
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx

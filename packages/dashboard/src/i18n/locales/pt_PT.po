@@ -1991,6 +1991,10 @@ msgstr ""
 msgid "Total refund:"
 msgstr "Reembolso total:"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "You cannot disable your own account"
+msgstr "Não pode desativar a sua própria conta"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Open the Store"
@@ -7419,6 +7423,8 @@ msgstr "Estado / Província"
 #~ msgid "Filter channels"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
@@ -8948,6 +8954,10 @@ msgstr "Limpar"
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Orders Summary"
 msgstr "Resumo de encomendas"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in. API keys they created keep working."
+msgstr "Um administrador desativado não pode iniciar sessão. As API Keys que criou continuam a funcionar."
 
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx

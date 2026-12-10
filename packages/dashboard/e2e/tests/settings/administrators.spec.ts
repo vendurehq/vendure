@@ -109,6 +109,40 @@ test.describe('Administrators', () => {
         await expect(lp.getRows().filter({ hasText: 'Updated Admin' }).first()).toBeVisible();
     });
 
+    // OSS-1878 — an administrator can be disabled from the detail page, and the list shows it
+    test('should disable the administrator and show it in the list', async ({ page }) => {
+        const lp = listPage(page);
+        await lp.goto();
+        await lp.expectLoaded();
+        await expect(lp.getRows().filter({ hasText: 'Updated Admin' }).first()).toContainText('Enabled');
+        await lp.clickEntity('Updated Admin');
+        await expect(page).toHaveURL(/\/administrators\/[^/]+$/);
+
+        const dp = detailPage(page);
+        await expect(dp.formItem('Enabled').getByRole('switch')).toBeChecked();
+        await dp.toggleSwitch('Enabled', false);
+        await dp.clickUpdate();
+        await dp.expectSuccessToast(/Successfully updated administrator/);
+
+        await lp.goto();
+        await lp.expectLoaded();
+        await expect(lp.getRows().filter({ hasText: 'Updated Admin' }).first()).toContainText('Disabled');
+    });
+
+    // OSS-1878 — the enabled toggle is disabled on your own account
+    test('should not offer to disable your own account', async ({ page }) => {
+        const lp = listPage(page);
+        await lp.goto();
+        await lp.expectLoaded();
+        await lp.clickEntity('Super Admin');
+        await expect(page).toHaveURL(/\/administrators\/[^/]+$/);
+
+        const enabledSwitch = detailPage(page).formItem('Enabled').getByRole('switch');
+        await expect(enabledSwitch).toBeChecked();
+        await expect(enabledSwitch).toBeDisabled();
+        await expect(page.getByText('You cannot disable your own account')).toBeVisible();
+    });
+
     test('should bulk-delete administrators', async ({ page }) => {
         const lp = listPage(page);
         await lp.goto();

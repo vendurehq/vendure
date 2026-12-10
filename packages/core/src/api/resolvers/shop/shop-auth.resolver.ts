@@ -217,7 +217,8 @@ export class ShopAuthResolver extends BaseAuthResolver {
             // the type of `session` is `NotVerifiedError`, however we
             // just successfully verified the user above. So throw it
             // so that we have some record of the error if it somehow
-            // occurs.
+            // occurs. It is also `InvalidCredentialsError` for a disabled
+            // User, which no API can disable for a Customer.
             throw session;
         }
         setSessionToken({

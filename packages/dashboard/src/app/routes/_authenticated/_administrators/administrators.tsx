@@ -1,3 +1,4 @@
+import { BooleanDisplayBadge } from '@/vdb/components/data-display/boolean.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { RoleCodeLabel } from '@/vdb/components/shared/role-code-label.js';
 import { Badge } from '@/vdb/components/ui/badge.js';
@@ -48,6 +49,11 @@ function AdministratorListPage() {
                         />
                     ),
                 },
+                enabled: {
+                    meta: { dependencies: ['user'] },
+                    header: () => <Trans>Enabled</Trans>,
+                    cell: ({ row }) => <BooleanDisplayBadge value={row.original.user.enabled} />,
+                },
                 roles: {
                     meta: { dependencies: ['user'] },
                     header: () => <Trans>Roles</Trans>,
@@ -77,8 +83,9 @@ function AdministratorListPage() {
             defaultVisibility={{
                 emailAddress: true,
                 name: true,
+                enabled: true,
             }}
-            defaultColumnOrder={['name', 'emailAddress', 'roles']}
+            defaultColumnOrder={['name', 'emailAddress', 'enabled', 'roles']}
             bulkActions={[
                 {
                     component: DeleteAdministratorsBulkAction,

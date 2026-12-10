@@ -12,6 +12,7 @@ import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
 import { graphql } from './graphql/graphql-admin';
+import { createAdministratorDocument, setAdministratorEnabledDocument } from './graphql/shared-definitions';
 
 describe('ApiKey resolver', () => {
     const config = testConfig();
@@ -294,6 +295,50 @@ describe('ApiKey resolver', () => {
         const { activeAdministrator: afterReAuthentication } =
             await adminClient.query(GET_ACTIVE_ADMINISTRATOR);
         expect(afterReAuthentication?.id).toBeDefined();
+    });
+
+    // OSS-1878 — disabling an Administrator does not affect the API keys they created. A key is
+    // treated as a credential of the store, not as a personal token of its owner.
+    it('API-Key keeps working while its owner is disabled', async ({ expect }) => {
+        await adminClient.asSuperAdmin();
+        const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
+            input: {
+                emailAddress: 'key-owner@test.com',
+                firstName: 'Key',
+                lastName: 'Owner',
+                password: 'test',
+                roleIds: [fullAccessRoleId],
+            },
+        });
+        await adminClient.asUserWithCredentials('key-owner@test.com', 'test');
+        const { apiKey } = (
+            await adminClient.query(CREATE_API_KEY, {
+                input: {
+                    roleIds: [fullAccessRoleId],
+                    translations: [{ languageCode: LanguageCode.en, name: 'Key of a disabled owner' }],
+                },
+            })
+        ).createApiKey;
+
+        const readActiveChannel = async () =>
+            (await fetch(adminApiUrl(), {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    [String(config.authOptions.apiKeyHeaderKey)]: apiKey,
+                },
+                body: '{ "query": "query { activeChannel { code } }" }',
+            }).then(res => res.json())) as { data?: { activeChannel?: { code?: string } }; errors?: any[] };
+
+        // Used once first, so that the key's session is in the session cache
+        expect((await readActiveChannel()).data?.activeChannel?.code).toBe('__default_channel__');
+
+        await adminClient.asSuperAdmin();
+        await adminClient.query(setAdministratorEnabledDocument, {
+            id: createAdministrator.id,
+            enabled: false,
+        });
+        expect((await readActiveChannel()).data?.activeChannel?.code).toBe('__default_channel__');
     });
 });
 

@@ -4,6 +4,12 @@ type User implements Node {
     updatedAt: DateTime!
     identifier: String!
     verified: Boolean!
+    """
+    A disabled User cannot log in. ApiKeys it created are not affected.
+
+    @since 4.0.0
+    """
+    enabled: Boolean!
     roles: [Role!]!
     lastLogin: DateTime
     authenticationMethods: [AuthenticationMethod!]!

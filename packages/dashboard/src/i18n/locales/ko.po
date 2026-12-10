@@ -1983,6 +1983,10 @@ msgstr "이 필드는 필수입니다"
 msgid "Total refund:"
 msgstr "총 환불:"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "You cannot disable your own account"
+msgstr "자신의 계정은 비활성화할 수 없습니다"
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Open the Store"
@@ -7378,6 +7382,8 @@ msgstr "시/도"
 #~ msgid "Welcome back!"
 #~ msgstr "환영합니다"
 
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
@@ -8872,6 +8878,10 @@ msgstr "지우기"
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Orders Summary"
 msgstr "주문 요약"
+
+#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
+msgid "A disabled administrator cannot log in. API keys they created keep working."
+msgstr "비활성화된 관리자는 로그인할 수 없습니다. 해당 관리자가 만든 API 키는 계속 작동합니다."
 
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx

@@ -537,6 +537,54 @@ describe('McpPlugin OAuth end-to-end flow', () => {
         ).rejects.toThrow(/invalid or expired/i);
     });
 
+    // OSS-1878 — a disabled administrator's MCP grant is refused, but kept, so that it works again
+    // once the administrator is enabled. Disabling deletes the admin's sessions, so the next call
+    // takes the re-creation path, which must not mint a session for the disabled account.
+    it('refuses MCP access of a disabled administrator until they are enabled again', async () => {
+        const oauth = server.app.get(McpOauthService);
+        const administratorService = server.app.get(AdministratorService);
+        const roleService = server.app.get(RoleService);
+        const connection = server.app.get(TransactionalConnection);
+        const bareCtx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const superadminUser = await connection
+            .getRepository(bareCtx, User)
+            .findOneByOrFail({ identifier: 'superadmin' });
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', user: superadminUser });
+
+        const superAdminRole = await roleService.getSuperAdminRole(ctx);
+        const disabledAdmin = await administratorService.create(ctx, {
+            firstName: 'Disabled',
+            lastName: 'Admin',
+            emailAddress: 'disabled-mcp@test.com',
+            password: 'test',
+            roleIds: [superAdminRole.id],
+        });
+        await adminClient.asUserWithCredentials('disabled-mcp@test.com', 'test');
+        const { access_token } = await runAuthorizationCodeFlow({
+            baseUrl: baseUrl(),
+            issuer: getIssuer(),
+            superAdminToken: adminClient.getAuthToken(),
+        });
+        // Switching the shared client's user invalidated the session behind the suite-wide
+        // superadmin token, so capture the replacement for the tests that follow.
+        await adminClient.asSuperAdmin();
+        superAdminToken = adminClient.getAuthToken();
+
+        await administratorService.update(ctx, { id: disabledAdmin.id, enabled: false });
+
+        await expect(oauth.authenticateBearerToken(access_token, 'admin')).rejects.toThrow(
+            'Vendure user is disabled',
+        );
+        expect((await grantFor(ctx, access_token)).revokedAt).toBeFalsy();
+
+        await administratorService.update(ctx, { id: disabledAdmin.id, enabled: true });
+
+        const authenticated = await oauth.authenticateBearerToken(access_token, 'admin');
+        expect(authenticated.grant.actorId).toBe(disabledAdmin.user.id);
+    });
+
     // W1-1: an authorization code outlives the account for up to its 60-second TTL. Core
     // soft-deletes the user and drops their sessions, but there is no grant yet to revoke, so
     // the token exchange is the only place left to notice the account has gone.

@@ -246,31 +246,19 @@ Parameters
 Encapsulates dialog state, scope visibility, and mutation execution for [ListInStoreBulkAction](/reference/dashboard/components/list-in-store-bulk-action#listinstorebulkaction).
 
 ```ts title="Signature"
-function useListInStoreBulkAction({
-    table,
-    mutationFn,
-    successMessage,
-    errorMessage,
-    onSuccess,
-}: Readonly<{
-    table: any;
-    mutationFn: (storeIds: string[]) => Promise<unknown>;
-    successMessage: string;
-    errorMessage?: string;
-    onSuccess?: () => void;
-}>): void
+function useListInStoreBulkAction(options: Readonly<{
+        table: any;
+        mutationFn: (storeIds: string[]) => Promise<unknown>;
+        successMessage: string;
+        errorMessage?: string;
+        onSuccess?: () => void;
+    }>): void
 ```
 Parameters
 
-### {
-    table,
-    mutationFn,
-    successMessage,
-    errorMessage,
-    onSuccess,
-}
+### options
 
-<MemberInfo kind="parameter" type={`Readonly<{     table: any;     mutationFn: (storeIds: string[]) => Promise<unknown>;     successMessage: string;     errorMessage?: string;     onSuccess?: () => void; }>`} />
+<MemberInfo kind="parameter" type={`Readonly<{         table: any;         mutationFn: (storeIds: string[]) => Promise<unknown>;         successMessage: string;         errorMessage?: string;         onSuccess?: () => void;     }>`} />
 
 ## StoreListingStatus
 

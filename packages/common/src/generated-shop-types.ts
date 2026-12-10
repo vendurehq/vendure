@@ -4377,6 +4377,12 @@ export type User = Node & {
   authenticationMethods: Array<AuthenticationMethod>;
   createdAt: Scalars['DateTime']['output'];
   customFields?: Maybe<Scalars['JSON']['output']>;
+  /**
+   * A disabled User cannot log in. ApiKeys it created are not affected.
+   *
+   * @since 4.0.0
+   */
+  enabled: Scalars['Boolean']['output'];
   id: Scalars['ID']['output'];
   identifier: Scalars['String']['output'];
   lastLogin?: Maybe<Scalars['DateTime']['output']>;
