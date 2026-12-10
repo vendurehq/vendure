@@ -50,8 +50,10 @@ export interface BuyerTargetScope {
 /**
  * @description
  * Defines one type of buyer target, such as a Customer group. The {@link BuyerTargetService} asks
- * each strategy which targets of its type a buyer matches. Price lists use the answer, and any
- * other feature which targets buyers can use the same registry.
+ * each strategy which targets of its type a buyer matches, and PriceLists (or other buyer-scoped
+ * features) use those targets to match buyers. For example, a B2B plugin can add a `company` target
+ * type so administrators can attach negotiated PriceLists to corporate accounts, or an ERP
+ * integration can add a `loyaltyTier` target type backed by external tier codes.
  *
  * A plugin adds a type of its own to `catalogOptions.buyerTargetStrategies`:
  *

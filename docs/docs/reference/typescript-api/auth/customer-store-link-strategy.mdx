@@ -4,11 +4,13 @@ generated: true
 ---
 ## CustomerStoreLinkStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/auth/customer-store-link-strategy.ts" sourceLine="62" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/auth/customer-store-link-strategy.ts" sourceLine="64" packageName="@vendure/core" since="4.0.0" />
 
 Determines whether Vendure links an authenticated Customer to the active Store when the Customer
-signs in or makes an authenticated request in that Store. Use this to keep Stores within the same
-[CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) separate, such as for an invite-only B2B Store.
+signs in or makes an authenticated request in that Store. For example, when a public retail
+Store and an invite-only B2B or employee Store share one [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) (so users keep a
+single login), returning `false` on the B2B Store prevents retail shoppers from gaining wholesale
+access on sign-in unless an administrator links them.
 
 A [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore) link grants the Customer the `Authenticated` permission in the Store,
 and shows the Customer to the Store's administrators. Declining the link means that in that

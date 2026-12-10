@@ -47,11 +47,16 @@ class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPric
 </div>
 ## ProductVariantBuyerPriceStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="124" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="129" packageName="@vendure/core" since="4.0.0" />
 
 The ProductVariantBuyerPriceStrategy calculates the unit price of a ProductVariant for a buyer and
 a quantity. By default the [DefaultProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#defaultproductvariantbuyerpricestrategy) is used, which resolves the
 price from the [PriceList](/reference/typescript-api/entities/price-list#pricelist)s that apply to the buyer and the quantity.
+
+For example, a B2B supplier can look up real-time customer contract prices or packaging-unit
+prices (single unit, case, or pallet) from an external ERP, or return `undefined` for unapproved
+buyers to display "Log in to see price" or "Price on request" consistently on product pages and
+in the cart.
 
 :::info
 
@@ -185,7 +190,7 @@ is `null` when the variant has no catalog price in the currency.
 </div>
 ## ProductVariantBuyerPriceArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="148" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="153" packageName="@vendure/core" since="4.0.0" />
 
 The arguments passed to the `calculateUnitPrice` method of the configured
 [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy).
@@ -239,7 +244,7 @@ is the price of the Seller's lists), and the [DefaultProductVariantBuyerPriceStr
 </div>
 ## Buyer
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="197" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="202" packageName="@vendure/core" since="4.0.0" />
 
 The buyer that a [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) calculates the price for. It loads nothing
 until a method is called, and each Customer is loaded once for each request. The
@@ -278,7 +283,7 @@ entity, so [BuyerIdentityService](/reference/typescript-api/services/buyer-ident
 </div>
 ## BuyerCompany
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="226" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="231" packageName="@vendure/core" since="4.0.0" />
 
 The Company of a [Buyer](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer).
 

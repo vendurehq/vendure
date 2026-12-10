@@ -5,8 +5,10 @@ import { Customer } from '../../entity/customer/customer.entity';
 /**
  * @description
  * Determines whether Vendure links an authenticated Customer to the active Store when the Customer
- * signs in or makes an authenticated request in that Store. Use this to keep Stores within the same
- * {@link CustomerPool} separate, such as for an invite-only B2B Store.
+ * signs in or makes an authenticated request in that Store. For example, when a public retail
+ * Store and an invite-only B2B or employee Store share one {@link CustomerPool} (so users keep a
+ * single login), returning `false` on the B2B Store prevents retail shoppers from gaining wholesale
+ * access on sign-in unless an administrator links them.
  *
  * A {@link CustomerStore} link grants the Customer the `Authenticated` permission in the Store,
  * and shows the Customer to the Store's administrators. Declining the link means that in that

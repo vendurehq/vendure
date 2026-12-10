@@ -4,11 +4,13 @@ generated: true
 ---
 ## CurrencyConversionBuyerPriceLayer
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/currency-conversion/currency-conversion-buyer-price-layer.ts" sourceLine="92" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/currency-conversion/currency-conversion-buyer-price-layer.ts" sourceLine="94" packageName="@vendure/core" since="4.0.0" />
 
-A [StrategyLayer](/reference/typescript-api/configuration/strategy-layer#strategylayer) over the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) which converts the buyer
-price from another currency, when a variant has no price in the currency of the Market. It is off
-unless you add it to the strategy.
+A [StrategyLayer](/reference/typescript-api/configuration/strategy-layer#strategylayer) over the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) that converts the buyer
+price from another currency when a variant has no price in the Market's currency. For example, a
+European merchant maintaining prices in EUR can launch in Switzerland (CHF) or Norway (NOK) by
+converting EUR prices on the fly, while still overriding specific SKUs with explicit local
+PriceList entries. This layer is inactive unless you add it to the strategy.
 
 The layer converts only when the variant has no catalog price in the currency and the inner
 strategy gives no price either. So a price list in the Market's currency always wins, and a
@@ -121,11 +123,12 @@ Gives the exchange rates.
 </div>
 ## ExchangeRateProvider
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/currency-conversion/exchange-rate-provider.ts" sourceLine="18" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/currency-conversion/exchange-rate-provider.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
 
-Gives the exchange rates for the [CurrencyConversionBuyerPriceLayer](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#currencyconversionbuyerpricelayer). Vendure core has no
-provider of live rates. Implement this interface to read the rates from your bank, your ERP or a
-rate service, or use the [FixedExchangeRateProvider](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#fixedexchangerateprovider).
+Supplies exchange rates for [CurrencyConversionBuyerPriceLayer](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#currencyconversionbuyerpricelayer). For example, an
+international storefront can implement this interface to fetch and cache daily FX rates from a
+central bank, an ERP, or a currency API, or use [FixedExchangeRateProvider](/reference/typescript-api/products-stock/currency-conversion-buyer-price-layer#fixedexchangerateprovider) for static
+rates. Vendure core includes no live rate provider.
 
 The layer calls `getRate()` for each price that it converts, so a provider that reads from a
 remote service must cache the rates itself.

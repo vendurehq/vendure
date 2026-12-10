@@ -54,8 +54,10 @@ export interface MarketResolutionInput {
 /**
  * @description
  * Picks the {@link Market} of each Shop API and Admin API request which has a Store. A Market
- * holds the currency, languages and tax settings of a region, so this decides, for example,
- * which country's storefront a request is for.
+ * holds the currency, languages, and tax settings of a region. For example, a custom strategy can
+ * select the Market from the request's domain (`shop.example.de` vs. `shop.example.fr`), URL path,
+ * or GeoIP headers so a single Store serves multiple regional storefronts without requiring a
+ * `vendure-market` header on every request.
  *
  * The default, {@link DefaultMarketResolutionStrategy}, reads the code in the Market header and
  * falls back to the SalesChannel's default Market, then the Store's. A custom strategy can pick

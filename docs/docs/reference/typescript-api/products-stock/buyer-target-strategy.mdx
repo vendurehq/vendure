@@ -4,11 +4,13 @@ generated: true
 ---
 ## BuyerTargetStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-target-strategy.ts" sourceLine="99" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-target-strategy.ts" sourceLine="101" packageName="@vendure/core" since="4.0.0" />
 
 Defines one type of buyer target, such as a Customer group. The [BuyerTargetService](/reference/typescript-api/services/buyer-target-service#buyertargetservice) asks
-each strategy which targets of its type a buyer matches. Price lists use the answer, and any
-other feature which targets buyers can use the same registry.
+each strategy which targets of its type a buyer matches, and PriceLists (or other buyer-scoped
+features) use those targets to match buyers. For example, a B2B plugin can add a `company` target
+type so administrators can attach negotiated PriceLists to corporate accounts, or an ERP
+integration can add a `loyaltyTier` target type backed by external tier codes.
 
 A plugin adds a type of its own to `catalogOptions.buyerTargetStrategies`:
 

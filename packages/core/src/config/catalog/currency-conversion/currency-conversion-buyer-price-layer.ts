@@ -40,9 +40,11 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
 
 /**
  * @description
- * A {@link StrategyLayer} over the {@link ProductVariantBuyerPriceStrategy} which converts the buyer
- * price from another currency, when a variant has no price in the currency of the Market. It is off
- * unless you add it to the strategy.
+ * A {@link StrategyLayer} over the {@link ProductVariantBuyerPriceStrategy} that converts the buyer
+ * price from another currency when a variant has no price in the Market's currency. For example, a
+ * European merchant maintaining prices in EUR can launch in Switzerland (CHF) or Norway (NOK) by
+ * converting EUR prices on the fly, while still overriding specific SKUs with explicit local
+ * PriceList entries. This layer is inactive unless you add it to the strategy.
  *
  * The layer converts only when the variant has no catalog price in the currency and the inner
  * strategy gives no price either. So a price list in the Market's currency always wins, and a

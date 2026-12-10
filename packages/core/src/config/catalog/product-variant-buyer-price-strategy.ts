@@ -13,6 +13,11 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  * a quantity. By default the {@link DefaultProductVariantBuyerPriceStrategy} is used, which resolves the
  * price from the {@link PriceList}s that apply to the buyer and the quantity.
  *
+ * For example, a B2B supplier can look up real-time customer contract prices or packaging-unit
+ * prices (single unit, case, or pallet) from an external ERP, or return `undefined` for unapproved
+ * buyers to display "Log in to see price" or "Price on request" consistently on product pages and
+ * in the cart.
+ *
  * :::info
  *
  * This is configured via the `catalogOptions.productVariantBuyerPriceStrategy` property of

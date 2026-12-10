@@ -66,11 +66,15 @@ export interface BuyerVisibilityMembership {
 
 /**
  * @description
- * Decides which ProductVariants of a Store a buyer may see, for example by the buyer catalogs of
- * a B2B catalogs plugin. Vendure evaluates this strategy after shared catalog checks (Listing,
- * Market, and SalesChannel) and before price availability checks. A hidden variant is not
- * purchasable: its reason is `NOT_VISIBLE_TO_BUYER` in the Admin API and `UNAVAILABLE` in the Shop
- * API. A Product is visible when at least one of its variants is visible.
+ * Decides which ProductVariants of a Store a buyer may see. For example, a B2B distributor can
+ * restrict each corporate buyer to its contracted or private-label SKUs—hiding other companies'
+ * variants from search results and direct lookups—or restrict regulated trade-only SKUs to
+ * verified accounts.
+ *
+ * Vendure evaluates this strategy after shared catalog checks (Listing, Market, and SalesChannel)
+ * and before price availability checks. A hidden variant is not purchasable: its reason is
+ * `NOT_VISIBLE_TO_BUYER` in the Admin API and `UNAVAILABLE` in the Shop API. A Product is visible
+ * when at least one of its variants is visible.
  *
  * Configure strategies in `catalogOptions.buyerVisibilityStrategies`. When no strategies are
  * configured, every buyer sees every variant. When multiple strategies are configured, a variant is
