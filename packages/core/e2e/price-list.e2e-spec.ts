@@ -1286,12 +1286,14 @@ describe('PriceList', () => {
                     inserted.upsertPriceListEntries.map(e => e.id),
                 );
                 expect(countPriceListEntryWrites()).toBe(1);
+
+                // Post-transaction events flush asynchronously after the HTTP response resolves
+                await vi.waitFor(() => expect(events).toHaveLength(2));
             } finally {
                 logQuery.mockRestore();
                 subscription.unsubscribe();
             }
 
-            expect(events).toHaveLength(2);
             expect(events[0].type).toBe('upserted');
             expect(events[0].entries).toHaveLength(20);
             expect(events[1].type).toBe('upserted');

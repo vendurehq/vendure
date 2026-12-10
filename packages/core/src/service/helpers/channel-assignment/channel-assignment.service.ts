@@ -1054,7 +1054,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         visit(result);
         for (const [type, byId] of found) {
             const names = fieldsByType.get(type)?.columns ?? [];
-            // The Store (or Channel) of the rows; a global context without a Store reads null
+            // The Store of the rows; a global or Seller context without a Store reads null
             const scopeId = getAssignmentScopeId(ctx);
             const rows =
                 scopeId == null ? new Map<string, any>() : await this.getRows(ctx, type, byId, scopeId);
@@ -1235,7 +1235,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             }
             const { type, fields, customFields, loaded, values } = changes;
             const meta = this.getMetadataOrThrow(type);
-            // A context without a Store (or Channel) has no row to write to: an error, not a lost value
+            // A context without a Store has no row to write to: an error, not a lost value
             const channelId = requireAssignmentScopeId(ctx, type.name);
             const repo = this.connection.getRepository(ctx, meta.target);
             const row = await this.findOrInsertRowForValues(ctx, type, entity.id, channelId);
@@ -1342,7 +1342,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         const customFields: object | undefined = (entity as any).customFields;
         const persisted = customFields && this.loadedChannelValues.get(customFields);
         const loadedScopeId = getAssignmentScopeId(ctx);
-        // The tracked values are those of the context's Store (or Channel)
+        // The tracked values are those of the context's Store
         if (!persisted || loadedScopeId == null || !idsAreEqual(channelId, loadedScopeId)) {
             return values;
         }
