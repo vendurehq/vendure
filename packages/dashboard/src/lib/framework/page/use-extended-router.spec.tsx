@@ -158,8 +158,8 @@ describe('extension route pending breadcrumbs', () => {
         const tree = buildBaseRouteTree();
         function Probe() {
             const router = useExtendedRouter(tree, {});
-            const { foundRoute } = router.getMatchedRoutes('/articles/1');
-            expect(foundRoute?.options.staticData?.pendingBreadcrumb).toEqual(pendingBreadcrumb);
+            const page = router.matchRoutes('/articles/1').at(-1);
+            expect(page?.staticData?.pendingBreadcrumb).toEqual(pendingBreadcrumb);
             return null;
         }
         renderToStaticMarkup(<Probe />);

@@ -10,7 +10,7 @@ import { GeneratedBreadcrumbs } from './generated-breadcrumbs.js';
 const routerState = vi.hoisted(() => ({
     pathname: '/',
     matches: [] as Array<{ pathname: string; status: string; loaderData?: { breadcrumb?: unknown } }>,
-    /** The `staticData` of the route that matches a path, as `getMatchedRoutes` finds it. */
+    /** The `staticData` of the route that matches a path, as `matchRoutes` finds it. */
     staticData: {} as Record<string, { pendingBreadcrumb?: unknown }>,
 }));
 
@@ -44,10 +44,10 @@ vi.mock('@tanstack/react-router', () => ({
             location: { pathname: routerState.pathname },
         }),
     useRouter: () => ({
-        getMatchedRoutes: (pathname: string) => {
+        matchRoutes: (pathname: string) => {
             const id = pathname.split('/').at(-1);
             const staticData = routerState.staticData[pathname.replace(/\/[^/]+$/, '/$id')];
-            return { foundRoute: staticData ? { options: { staticData } } : undefined, routeParams: { id } };
+            return [{ params: { id }, staticData }];
         },
     }),
     Link: ({ to, ...props }: React.ComponentProps<'a'> & { to: string }) => <a href={to} {...props} />,
