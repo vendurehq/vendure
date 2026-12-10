@@ -938,12 +938,12 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         options: ChannelCustomFieldsOptions<any> = {},
     ): Promise<Record<string, unknown> | undefined> {
         const meta = this.getMetadataOrThrow(entityType);
-        const scopeId = options.channelId ?? getAssignmentScopeId(ctx, meta.scopeIdProperty);
+        const scopeId = options.channelId ?? getAssignmentScopeId(ctx);
         if (scopeId == null && ctx.channelId != null) {
             // A global context without a Store reads no Store-scoped values, as entity reads do
             return undefined;
         }
-        const channelId = scopeId ?? requireAssignmentScopeId(ctx, meta.scopeIdProperty, entityType.name);
+        const channelId = scopeId ?? requireAssignmentScopeId(ctx, entityType.name);
         const relations = (options.relations ?? []).map(name => `customFields.${name}`);
         const unknownRelations = relations.filter(path => !meta.dataRelations.includes(path));
         if (unknownRelations.length) {
@@ -1055,7 +1055,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         for (const [type, byId] of found) {
             const names = fieldsByType.get(type)?.columns ?? [];
             // The Store (or Channel) of the rows; a global context without a Store reads null
-            const scopeId = getAssignmentScopeId(ctx, this.getMetadataOrThrow(type).scopeIdProperty);
+            const scopeId = getAssignmentScopeId(ctx);
             const rows =
                 scopeId == null ? new Map<string, any>() : await this.getRows(ctx, type, byId, scopeId);
             // Members without a row read the defaults, which only matter if a field has one
@@ -1236,7 +1236,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             const { type, fields, customFields, loaded, values } = changes;
             const meta = this.getMetadataOrThrow(type);
             // A context without a Store (or Channel) has no row to write to: an error, not a lost value
-            const channelId = requireAssignmentScopeId(ctx, meta.scopeIdProperty, type.name);
+            const channelId = requireAssignmentScopeId(ctx, type.name);
             const repo = this.connection.getRepository(ctx, meta.target);
             const row = await this.findOrInsertRowForValues(ctx, type, entity.id, channelId);
             if (!row) {
@@ -1278,8 +1278,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                     ? this.getChangedStoreScopedValues(entity, entityType)
                     : undefined;
             if (changes) {
-                const meta = this.getMetadataOrThrow(changes.type);
-                requireAssignmentScopeId(ctx, meta.scopeIdProperty, changes.type.name);
+                requireAssignmentScopeId(ctx, changes.type.name);
             }
         }
     }
@@ -1342,7 +1341,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     ): Record<string, unknown> {
         const customFields: object | undefined = (entity as any).customFields;
         const persisted = customFields && this.loadedChannelValues.get(customFields);
-        const loadedScopeId = getAssignmentScopeId(ctx, this.getMetadataOrThrow(entityType).scopeIdProperty);
+        const loadedScopeId = getAssignmentScopeId(ctx);
         // The tracked values are those of the context's Store (or Channel)
         if (!persisted || loadedScopeId == null || !idsAreEqual(channelId, loadedScopeId)) {
             return values;

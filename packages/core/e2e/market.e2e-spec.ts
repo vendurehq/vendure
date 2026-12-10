@@ -1461,7 +1461,7 @@ describe('Markets', () => {
                     adminClient.query(updateChannelDocument, {
                         input: { id: store.storeId, availableCurrencyCodes: [CurrencyCode.GBP] },
                     }),
-                'The currency "EUR" can\'t be removed',
+                'restricts PaymentMethods: eur-only-pm',
             );
             // PaymentMethod restriction must still hold the EUR Market (not widened to all Markets)
             const pmAfter = await connection.getRepository(PaymentMethod).findOneOrFail({
@@ -1489,7 +1489,7 @@ describe('Markets', () => {
                     adminClient.query(updateChannelDocument, {
                         input: { id: store.storeId, availableCurrencyCodes: [CurrencyCode.GBP] },
                     }),
-                'The currency "EUR" can\'t be removed',
+                'is used by SalesChannels: eur-allowed-sc',
             );
             // SalesChannel allowedMarkets must still include the EUR Market
             const scAfter = await connection.getRepository(SalesChannel).findOneOrFail({

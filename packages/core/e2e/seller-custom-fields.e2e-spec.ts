@@ -488,8 +488,10 @@ describe('Seller with localized custom fields', () => {
         });
 
         const { deleteSeller } = await adminClient.query(deleteSellerDocument, { id: createSeller.id });
-        expect(deleteSeller.result).toBe(DeletionResult.NOT_DELETED);
-        expect(deleteSeller.message).toContain('channel');
+        expect(deleteSeller).toEqual({
+            result: DeletionResult.NOT_DELETED,
+            message: 'The Seller cannot be deleted because it is referenced by rows in channel',
+        });
     });
 
     it('refuses to delete a Seller referenced by a Listing instead of failing with a FK error', async () => {
@@ -510,8 +512,10 @@ describe('Seller with localized custom fields', () => {
         );
 
         const { deleteSeller } = await adminClient.query(deleteSellerDocument, { id: createSeller.id });
-        expect(deleteSeller.result).toBe(DeletionResult.NOT_DELETED);
-        expect(deleteSeller.message).toContain('listing');
+        expect(deleteSeller).toEqual({
+            result: DeletionResult.NOT_DELETED,
+            message: 'The Seller cannot be deleted because it is referenced by rows in listing',
+        });
     });
 });
 

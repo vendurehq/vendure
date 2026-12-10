@@ -21,6 +21,29 @@ export interface MarketDeletionBlockers {
 }
 
 /**
+ * Finds the Market ids among `marketIds` which have at least one Order.
+ *
+ * @internal
+ */
+export async function findMarketIdsWithOrders(
+    connection: TransactionalConnection,
+    ctx: RequestContext,
+    marketIds: ID[],
+): Promise<ID[]> {
+    if (!marketIds.length) {
+        return [];
+    }
+    const orderRows = await connection
+        .getRepository(ctx, Order)
+        .createQueryBuilder('order')
+        .select('order.marketId', 'marketId')
+        .where('order.marketId IN (:...marketIds)', { marketIds })
+        .distinct(true)
+        .getRawMany<{ marketId: ID }>();
+    return orderRows.map(row => row.marketId);
+}
+
+/**
  * Finds the SalesChannels, PaymentMethods and Orders blocking deletion of each given Market id.
  * Shared by {@link MarketService.delete} and {@link ChannelService.deleteMarketsOfRemovedCurrencies}
  * so removing a currency on a Channel cannot bypass the restrictions that Market deletion checks.
@@ -84,16 +107,8 @@ export async function findMarketsDeletionBlockers(
         }
     }
 
-    const orderRows = await connection
-        .getRepository(ctx, Order)
-        .createQueryBuilder('order')
-        .select('order.marketId', 'marketId')
-        .where('order.marketId IN (:...marketIds)', { marketIds })
-        .distinct(true)
-        .getRawMany<{ marketId: ID }>();
-
-    for (const row of orderRows) {
-        const entry = result.get(String(row.marketId));
+    for (const marketId of await findMarketIdsWithOrders(connection, ctx, marketIds)) {
+        const entry = result.get(String(marketId));
         if (entry) {
             entry.hasOrders = true;
         }

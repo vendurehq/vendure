@@ -429,9 +429,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         // the rows of the active Store (or Channel) without restricting the list to it. A global
         // context without a Store joins no row, as its reads of Store-scoped fields give null.
         const contextScopeId =
-            extendedOptions.channelId == null
-                ? this.getContextScopeId(entity, extendedOptions.ctx)
-                : undefined;
+            extendedOptions.channelId == null ? this.getContextScopeId(extendedOptions.ctx) : undefined;
         const withoutStore = contextScopeId === null;
         const assignmentChannelId =
             extendedOptions.channelId ?? (withoutStore ? extendedOptions.ctx?.channelId : contextScopeId);
@@ -1187,12 +1185,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
      * The id of the Store (or Channel) whose assignment rows a list in the context reads:
      * `undefined` without a context Channel, and `null` in a global context without a Store.
      */
-    private getContextScopeId(entity: Type<any>, ctx: RequestContext | undefined): ID | null | undefined {
+    private getContextScopeId(ctx: RequestContext | undefined): ID | null | undefined {
         if (ctx?.channelId == null) {
             return undefined;
         }
-        const meta = this.channelAssignmentService.getMetadata(entity);
-        return getAssignmentScopeId(ctx, meta?.scopeIdProperty ?? 'channelId') ?? null;
+        return getAssignmentScopeId(ctx) ?? null;
     }
 
     /**

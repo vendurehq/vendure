@@ -26,7 +26,6 @@ import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
-import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
@@ -42,7 +41,6 @@ import {
 } from '../helpers/utils/catalog-links';
 import { findMarketsDeletionBlockers } from '../helpers/utils/market-deletion-guards';
 import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
-import { isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
 
@@ -500,7 +498,7 @@ export class MarketService {
                 ...others.map(m => m.currencyCode),
             ]);
         }
-        const result = await this.channelService.update(ctx, channelInput, { allowMarketUpdate: true });
+        const result = await this.channelService.updateFromDefaultMarket(ctx, channelInput);
         if (isGraphQlErrorResult(result)) {
             throw new UserInputError(result.message);
         }
@@ -522,14 +520,14 @@ export class MarketService {
             );
         }
         if (input.defaultTaxZoneId) {
-            market.defaultTaxZone = await this.getStoreZoneOrThrow(
+            market.defaultTaxZone = await this.channelService.getDefaultZoneOrThrow(
                 ctx,
                 input.defaultTaxZoneId,
                 market.storeId,
             );
         }
         if (input.defaultShippingZoneId) {
-            market.defaultShippingZone = await this.getStoreZoneOrThrow(
+            market.defaultShippingZone = await this.channelService.getDefaultZoneOrThrow(
                 ctx,
                 input.defaultShippingZoneId,
                 market.storeId,
@@ -546,14 +544,6 @@ export class MarketService {
             }
             market.countries = countries;
         }
-    }
-
-    private async getStoreZoneOrThrow(ctx: RequestContext, zoneId: ID, storeId: ID): Promise<Zone> {
-        const zone = await this.connection.getEntityOrThrow(ctx, Zone, zoneId);
-        if (!isVisibleInStore(zone, storeId)) {
-            throw new UserInputError('error.zone-owner-mismatch', { zoneName: zone.name });
-        }
-        return zone;
     }
 
     private async assertLanguagesAvailable(ctx: RequestContext, languageCodes: LanguageCode[]) {

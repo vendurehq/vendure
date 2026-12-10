@@ -42,61 +42,55 @@ describe('assignment-scope-id', () => {
         });
 
     describe('getAssignmentScopeId()', () => {
-        it('returns the Store id for both storeId and channelId assignment scopes when ctx.store is set', () => {
-            const ctx = storeCtx();
-            expect(getAssignmentScopeId(ctx, 'storeId')).toBe(2);
-            expect(getAssignmentScopeId(ctx, 'channelId')).toBe(2);
+        it('returns the Store id when ctx.store is set', () => {
+            expect(getAssignmentScopeId(storeCtx())).toBe(2);
         });
 
         it('returns undefined in a global context without a Store even when ctx.channelId is 1', () => {
             const ctx = globalWithoutStoreCtx();
             expect(ctx.channelId).toBe(1);
             expect(ctx.store).toBeUndefined();
-            expect(getAssignmentScopeId(ctx, 'storeId')).toBeUndefined();
-            expect(getAssignmentScopeId(ctx, 'channelId')).toBeUndefined();
+            expect(getAssignmentScopeId(ctx)).toBeUndefined();
         });
 
         it('returns undefined in a Seller context without a Store', () => {
             const ctx = sellerWithoutStoreCtx();
             expect(ctx.channelId).toBe(1);
-            expect(getAssignmentScopeId(ctx, 'storeId')).toBeUndefined();
-            expect(getAssignmentScopeId(ctx, 'channelId')).toBeUndefined();
+            expect(getAssignmentScopeId(ctx)).toBeUndefined();
         });
 
         it('returns undefined for RequestContext.empty()', () => {
-            const ctx = RequestContext.empty();
-            expect(getAssignmentScopeId(ctx, 'storeId')).toBeUndefined();
-            expect(getAssignmentScopeId(ctx, 'channelId')).toBeUndefined();
+            expect(getAssignmentScopeId(RequestContext.empty())).toBeUndefined();
         });
     });
 
     describe('requireAssignmentScopeId()', () => {
-        it('returns the Store id for both storeId and channelId assignment scopes when ctx.store is set', () => {
+        it('returns the Store id when ctx.store is set', () => {
             const ctx = storeCtx();
-            expect(requireAssignmentScopeId(ctx, 'storeId', 'Product')).toBe(2);
-            expect(requireAssignmentScopeId(ctx, 'channelId', 'Order')).toBe(2);
+            expect(requireAssignmentScopeId(ctx, 'Product')).toBe(2);
+            expect(requireAssignmentScopeId(ctx, 'Order')).toBe(2);
         });
 
-        it('throws error.request-context-global-without-store for channelId entities in a global context without a Store', () => {
+        it('throws error.request-context-global-without-store in a global context without a Store', () => {
             const ctx = globalWithoutStoreCtx();
-            expect(() => requireAssignmentScopeId(ctx, 'storeId', 'Product')).toThrow(
+            expect(() => requireAssignmentScopeId(ctx, 'Product')).toThrow(
                 'error.request-context-global-without-store',
             );
-            expect(() => requireAssignmentScopeId(ctx, 'channelId', 'Order')).toThrow(
+            expect(() => requireAssignmentScopeId(ctx, 'Order')).toThrow(
                 'error.request-context-global-without-store',
             );
         });
 
-        it('throws error.request-context-seller-without-store for channelId entities in a Seller context without a Store', () => {
+        it('throws error.request-context-seller-without-store in a Seller context without a Store', () => {
             const ctx = sellerWithoutStoreCtx();
-            expect(() => requireAssignmentScopeId(ctx, 'channelId', 'Order')).toThrow(
+            expect(() => requireAssignmentScopeId(ctx, 'Order')).toThrow(
                 'error.request-context-seller-without-store',
             );
         });
 
         it('throws for RequestContext.empty()', () => {
             const ctx = RequestContext.empty();
-            expect(() => requireAssignmentScopeId(ctx, 'channelId', 'Order')).toThrow(
+            expect(() => requireAssignmentScopeId(ctx, 'Order')).toThrow(
                 'The Store-scoped custom fields of Order are read and written for a Store, but the RequestContext has no Channel',
             );
         });

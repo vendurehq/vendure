@@ -169,7 +169,7 @@ export class CustomFieldRelationResolverService {
             .addSelect('relationEntity.id', 'relation_id')
             .where(`${idColumn} IN (:...ids)`, { ids });
         if (assignment) {
-            const scopeId = getAssignmentScopeId(ctx, assignment.scopeIdProperty);
+            const scopeId = getAssignmentScopeId(ctx);
             if (scopeId == null) {
                 // No Store in the context, so no Store-scoped values
                 return ids.map(() => []);

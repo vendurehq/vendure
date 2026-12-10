@@ -1239,7 +1239,7 @@ function getStoreScopedValuesRow(ctx: RequestContext, target: unknown) {
     }
     const [assignmentTarget, options] = assignment;
     const scopeColumn = getAssignmentScopeIdProperty(options);
-    const scopeId = getAssignmentScopeId(ctx, scopeColumn);
+    const scopeId = getAssignmentScopeId(ctx);
     return scopeId == null ? undefined : { assignmentTarget, options, scopeColumn, scopeId };
 }
 

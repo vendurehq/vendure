@@ -292,10 +292,12 @@ export class SellerService {
             };
         }
         // Listing.seller uses RESTRICT and Channel.seller uses NO ACTION, so a Seller still
-        // referenced by either cannot be deleted.
+        // referenced by either cannot be deleted. Query through the transaction manager (like
+        // findTablesOwnedBy) so any ctx-scoped access control cannot hide referencing rows.
+        const manager = this.connection.getRepository(ctx, Seller).manager;
         const referencingTables: string[] = [];
         for (const entity of [Listing, Channel]) {
-            const repository = this.connection.getRepository(ctx, entity);
+            const repository = manager.getRepository(entity);
             if (await repository.exists({ where: { sellerId: id } })) {
                 referencingTables.push(repository.metadata.tableName);
             }

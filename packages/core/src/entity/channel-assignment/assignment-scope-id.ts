@@ -4,19 +4,13 @@ import type { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
 
 /**
- * The property of an assignment row which holds the id of its Channel or Store.
- */
-export type AssignmentScopeIdProperty = 'channelId' | 'storeId';
-
-/**
  * The id, in the given context, of the Store whose assignment rows hold the values of Store-scoped
  * custom fields. `undefined` when the context has no Store, as in `RequestContext.empty()`, or in
  * a global or Seller context without a Store, which reads no Store-scoped values.
  */
-export function getAssignmentScopeId(
-    ctx: RequestContext,
-    _scopeIdProperty?: AssignmentScopeIdProperty,
-): ID | undefined {
+export function getAssignmentScopeId(ctx: RequestContext): ID | undefined {
+    // TODO(v4-channels P11-2): Channel rows (e.g. OrderChannel) hold Store-scoped values by
+    // Channel id, which matches ctx.store?.id under the Store mirror.
     return ctx.store?.id;
 }
 
@@ -25,11 +19,9 @@ export function getAssignmentScopeId(
  * context without a Store throws `error.request-context-global-without-store`, which says how to
  * name the Store; a context without a Channel (e.g. `RequestContext.empty()`) throws too.
  */
-export function requireAssignmentScopeId(
-    ctx: RequestContext,
-    _scopeIdProperty: AssignmentScopeIdProperty,
-    entityName: string,
-): ID {
+export function requireAssignmentScopeId(ctx: RequestContext, entityName: string): ID {
+    // TODO(v4-channels P11-2): Channel rows (e.g. OrderChannel) hold Store-scoped values by
+    // Channel id, which matches ctx.storeId under the Store mirror.
     // ctx.storeId throws the global-without-Store or seller-without-Store error
     const scopeId = ctx.storeId;
     if (scopeId == null) {

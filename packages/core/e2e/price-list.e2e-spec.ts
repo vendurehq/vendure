@@ -542,10 +542,7 @@ describe('PriceList', () => {
                 entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 3100 }],
             });
 
-            // Call ChannelService.update() outside a transaction with a validation failure
-            // (availableCurrencyCodes omits the new defaultCurrencyCode? No, defaultCurrencyCode is
-            // added automatically; instead remove CAD while a Market in CAD has an Order or is a
-            // SalesChannel's defaultMarket). Here create a SalesChannel whose defaultMarket is the CAD Market.
+            // A CAD Market used as a SalesChannel's defaultMarket makes removing CAD fail validation.
             const rawChannelId = channelId.replace(/^T_/, '');
             const ctx = await server.app.get(RequestContextService).create({
                 apiType: 'admin',
