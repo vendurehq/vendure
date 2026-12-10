@@ -3524,8 +3524,12 @@ async function mockSettingsStore(
         if (options.canManageGlobalViews && query.includes('CurrentUserInformation')) {
             const response = await route.fetch();
             const json = await response.json();
-            for (const channel of json.data?.me?.channels ?? []) {
-                channel.permissions.push('WriteDashboardGlobalViews');
+            const scopes = json.data?.me?.scopes;
+            if (Array.isArray(scopes?.global)) {
+                scopes.global.push('WriteDashboardGlobalViews');
+            }
+            for (const storeScope of scopes?.stores ?? []) {
+                storeScope.permissions.push('WriteDashboardGlobalViews');
             }
             return route.fulfill({ response, json });
         }
