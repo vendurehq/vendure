@@ -866,10 +866,11 @@ export class RequestContext {
      * (e.g. copy.channel.code = 'new') *will* also affect the original.
      *
      * Passing a `channel` re-scopes the copy to it, switching language and currency to the
-     * channel's defaults. This is the low-level API: to re-scope to another Channel, use
-     * `RequestContextService.forChannel()`, which loads the Channel's Store, Market and
-     * SalesChannel (with their custom fields and the Store's pool) through the context's
-     * transaction.
+     * channel's defaults. This is the low-level API: to re-scope to another Store, prefer
+     * `RequestContextService.forStore()` (or `RequestContextService.forChannel()` for a legacy
+     * `Channel`), which loads the Store, Market and SalesChannel (with their custom fields and
+     * the Store's pool) through the context's transaction while preserving any active transaction
+     * manager.
      *
      * A copy for another Channel is global only if that Channel is the default Channel, which
      * stands for the global scope while Channel still exists. A copy of a Seller context keeps its
@@ -887,12 +888,13 @@ export class RequestContext {
      * currency is always the currency of its Market: so the currency is kept only when the copy has
      * no Market, or a Market in this context's currency. To keep the currency in another Store,
      * pass a Market of that Store in the currency as part of the `scope`, which is what
-     * `RequestContextService.forChannel()` does.
+     * `RequestContextService.forStore()` and `RequestContextService.forChannel()` do.
      *
      * @example
      * ```ts
-     * // Prefer RequestContextService.forChannel(), which loads the full scope:
-     * const sellerCtx = await requestContextService.forChannel(ctx, sellerChannel, {
+     * // Prefer RequestContextService.forStore(), which loads the full scope and preserves
+     * // any active database transaction without touching legacy Channels:
+     * const targetCtx = await requestContextService.forStore(ctx, targetStoreId, {
      *     keepCurrencyAndLanguage: true,
      * });
      * ```
