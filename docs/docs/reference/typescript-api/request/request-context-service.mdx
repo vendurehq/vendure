@@ -2,7 +2,7 @@
 title: "RequestContextService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/request-context/request-context.service.ts" sourceLine="50" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/request-context/request-context.service.ts" sourceLine="52" packageName="@vendure/core" />
 
 Creates new [RequestContext](/reference/typescript-api/request/request-context#requestcontext) instances.
 
@@ -31,8 +31,9 @@ class RequestContextService {
         seller?: Seller;
         /**
          * @description
-         * The context of the caller, so that a Channel which was created or changed in the
-         * caller's transaction is read through that transaction. Since 4.0.0.
+         * The context of the caller. The new context reads and writes through the caller's
+         * transaction, so it finds a Channel which was created in that transaction, and its
+         * writes are rolled back with it. Since 4.0.0.
          */
         ctx?: RequestContext;
     }) => Promise<RequestContext>;
@@ -49,7 +50,7 @@ class RequestContextService {
 
 ### create
 
-<MemberInfo kind="method" type={`(config: {         req?: Request;         apiType: <a href='/reference/typescript-api/request/api-type#apitype'>ApiType</a>;         channelOrToken?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | string;         languageCode?: <a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>;         currencyCode?: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>;         user?: <a href='/reference/typescript-api/entities/user#user'>User</a>;         activeOrderId?: <a href='/reference/typescript-api/common/id#id'>ID</a>;         /**          * @description          * Creates a global context with no fallback to the default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>'s <a href='/reference/typescript-api/entities/store#store'>Store</a>. With          * several Stores, the context then has no <a href='/reference/typescript-api/entities/store#store'>Store</a>, unless channelOrToken names the          * default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>. Since 4.0.0.          */         isGlobal?: boolean;         /**          * @description          * Creates a <a href='/reference/typescript-api/entities/seller#seller'>Seller</a> context for this <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>. It is never global, so isGlobal is ignored          * with it. Since 4.0.0.          */         seller?: <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>;         /**          * @description          * The context of the caller, so that a <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> which was created or changed in the          * caller's transaction is read through that transaction. Since 4.0.0.          */         ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>;     }) => Promise<<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>>`}  since="1.5.0"  />
+<MemberInfo kind="method" type={`(config: {         req?: Request;         apiType: <a href='/reference/typescript-api/request/api-type#apitype'>ApiType</a>;         channelOrToken?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | string;         languageCode?: <a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>;         currencyCode?: <a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>;         user?: <a href='/reference/typescript-api/entities/user#user'>User</a>;         activeOrderId?: <a href='/reference/typescript-api/common/id#id'>ID</a>;         /**          * @description          * Creates a global context with no fallback to the default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>'s <a href='/reference/typescript-api/entities/store#store'>Store</a>. With          * several Stores, the context then has no <a href='/reference/typescript-api/entities/store#store'>Store</a>, unless channelOrToken names the          * default <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>. Since 4.0.0.          */         isGlobal?: boolean;         /**          * @description          * Creates a <a href='/reference/typescript-api/entities/seller#seller'>Seller</a> context for this <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>. It is never global, so isGlobal is ignored          * with it. Since 4.0.0.          */         seller?: <a href='/reference/typescript-api/entities/seller#seller'>Seller</a>;         /**          * @description          * The context of the caller. The new context reads and writes through the caller's          * transaction, so it finds a <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> which was created in that transaction, and its          * writes are rolled back with it. Since 4.0.0.          */         ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>;     }) => Promise<<a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>>`}  since="1.5.0"  />
 
 Creates a RequestContext based on the config provided. This can be useful when interacting
 with services outside the request-response cycle, for example in stand-alone scripts or in

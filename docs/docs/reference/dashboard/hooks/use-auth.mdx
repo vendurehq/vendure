@@ -4,10 +4,10 @@ generated: true
 ---
 ## useAuth
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-auth.tsx" sourceLine="15" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-auth.tsx" sourceLine="14" packageName="@vendure/dashboard" since="3.3.0" />
 
 Provides access to the [AuthContext](/reference/dashboard/hooks/use-auth#authcontext) which contains information
-about the active channel.
+about the current user and their authentication status.
 
 ```ts title="Signature"
 function useAuth(): void
@@ -31,7 +31,6 @@ interface AuthContext {
               avatar: AdministratorAvatar | null;
           })
         | undefined;
-    channels: NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['channels'] | undefined;
     scopes: NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['scopes'] | undefined;
     refreshCurrentUser: () => void;
 }
@@ -54,8 +53,7 @@ The error message if the authentication fails.
 <MemberInfo kind="property" type={`boolean`}   />
 
 Whether the user can use the Dashboard: they have an active session with access to
-at least one Channel. An Administrator without access to any Channel is not
-authenticated, as every Channel-scoped query is forbidden for them.
+at least one scope (globally, in a Store, or for a Seller).
 ### login
 
 <MemberInfo kind="property" type={`(username: string, password: string, onSuccess?: () => void) => void`}   />
@@ -71,18 +69,12 @@ The function to logout the user.
 <MemberInfo kind="property" type={`| (NonNullable<ResultOf<typeof CurrentUserQuery>['activeAdministrator']> &#38; {               avatar: AdministratorAvatar | null;           })         | undefined`}   />
 
 The user object.
-### channels
-
-<MemberInfo kind="property" type={`NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['channels'] | undefined`}   />
-
-The Channels the user holds permissions on, with the user's global permissions added to
-each. Used by the Channel switcher. For permission checks use `scopes`.
 ### scopes
 
 <MemberInfo kind="property" type={`NonNullable<ResultOf<typeof CurrentUserQuery>['me']>['scopes'] | undefined`}  since="4.0.0"  />
 
 The permissions the user holds globally, per Store and per Seller, as the server checks
-them. A Store has the id of the Channel it mirrors.
+them.
 ### refreshCurrentUser
 
 <MemberInfo kind="property" type={`() => void`}   />

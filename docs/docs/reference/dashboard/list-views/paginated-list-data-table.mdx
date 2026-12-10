@@ -4,7 +4,7 @@ generated: true
 ---
 ## PaginatedListDataTable
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="442" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="483" packageName="@vendure/dashboard" since="3.4.0" />
 
 A wrapper around the [DataTable](/reference/dashboard/list-views/data-table#datatable) component, which automatically configures functionality common to
 list queries that implement the `PaginatedList` interface, which is the common way of representing lists
@@ -164,6 +164,11 @@ interface PaginatedListDataTableProps<T extends TypedDocumentNode<U, V>, U exten
     errorState?: (params: { error: Error; retry: () => void }) => React.ReactNode;
     title?: React.ReactNode;
     actions?: React.ReactNode;
+    queryEnabled?: boolean;
+    isLoading?: boolean;
+    debouncedSearchTerm?: string;
+    onSearchInputChange?: (term: string) => void;
+    onRefresh?: () => void;
     frame?: 'card' | 'plain';
 }
 ```
@@ -374,6 +379,36 @@ embedded in detail pages (e.g. "Product variants").
 
 Optional action buttons (e.g. a "Manage variants" CTA) rendered in the
 table's header band, next to the view-options and refresh controls.
+### queryEnabled
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}  since="4.0.0"  />
+
+When false, pauses execution of the list query (for example while a prerequisite filter
+query is still loading or has errored).
+### isLoading
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Optional external loading flag merged into the table's loading indicator (for example
+while a prerequisite filter query is in flight).
+### debouncedSearchTerm
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+Optional externally debounced search term. When provided alongside `onSearchInputChange`,
+overrides the table's internal debounced search term so callers can coordinate
+prerequisite queries with the list query on the same render.
+### onSearchInputChange
+
+<MemberInfo kind="property" type={`(term: string) => void`}  since="4.0.0"  />
+
+Optional callback invoked whenever the raw search input text changes.
+### onRefresh
+
+<MemberInfo kind="property" type={`() => void`}  since="4.0.0"  />
+
+Optional callback invoked whenever the table is refreshed via the Refresh button or
+registered refresher.
 ### frame
 
 <MemberInfo kind="property" type={`'card' | 'plain'`} default={`'card'`}  since="3.8.0"  />

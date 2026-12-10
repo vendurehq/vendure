@@ -318,9 +318,43 @@ The id of a built-in navigation item.
 ```ts title="Signature"
 type BuiltInNavItemId = (typeof BUILT_IN_NAV_ITEM_IDS)[keyof typeof BUILT_IN_NAV_ITEM_IDS]
 ```
+## DashboardRoleScope
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="13" packageName="@vendure/dashboard" since="4.0.0" />
+
+A scope at which a role assignment is granted to the active administrator.
+
+```ts title="Signature"
+interface DashboardRoleScope {
+    kind: DashboardScopeKind;
+    storeId?: string;
+    sellerId?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### kind
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscopekind'>DashboardScopeKind</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
 ## DashboardUserRole
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="11" packageName="@vendure/dashboard" since="3.8.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="27" packageName="@vendure/dashboard" since="3.8.0" />
 
 A role held by the active administrator.
 
@@ -329,7 +363,7 @@ interface DashboardUserRole {
     id: string;
     code: string;
     description: string;
-    channels: Array<{ id: string }>;
+    scopes: DashboardRoleScope[];
 }
 ```
 
@@ -350,49 +384,9 @@ interface DashboardUserRole {
 <MemberInfo kind="property" type={`string`}   />
 
 
-### channels
+### scopes
 
-<MemberInfo kind="property" type={`Array<{ id: string }>`}   />
-
-
-
-
-</div>
-## DashboardUserChannel
-
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="31" packageName="@vendure/dashboard" since="3.8.0" />
-
-A channel the active administrator can access.
-
-```ts title="Signature"
-interface DashboardUserChannel {
-    id: string;
-    token: string;
-    code: string;
-    permissions: string[];
-}
-```
-
-<div className="members-wrapper">
-
-### id
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### token
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### code
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### permissions
-
-<MemberInfo kind="property" type={`string[]`}   />
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/navigation#dashboardrolescope'>DashboardRoleScope</a>[]`}  since="4.0.0"  />
 
 
 
@@ -400,7 +394,7 @@ interface DashboardUserChannel {
 </div>
 ## AdministratorCustomFields
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="56" packageName="@vendure/dashboard" since="3.8.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="59" packageName="@vendure/dashboard" since="3.8.0" />
 
 Augment this interface in your own project to get typed Administrator custom fields
 on `DashboardUserContext.administrator.customFields`.
@@ -422,7 +416,7 @@ interface AdministratorCustomFields {
 ```
 ## DashboardAdministrator
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="66" packageName="@vendure/dashboard" since="3.8.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="69" packageName="@vendure/dashboard" since="3.8.0" />
 
 The active administrator.
 
@@ -474,10 +468,10 @@ interface DashboardAdministrator {
 </div>
 ## DashboardUserContext
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="94" packageName="@vendure/dashboard" since="3.8.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="97" packageName="@vendure/dashboard" since="3.8.0" />
 
-Describes the logged-in dashboard user. Passed to `isVisible` predicates so they
-can decide what this user should see.
+Describes the logged-in dashboard user and active scope. Passed to `isVisible` predicates
+so they can decide what this user should see.
 
 This controls presentation only. It is never an authorization mechanism: a user who
 can call an operation on the Admin API can still call it regardless of what the
@@ -487,8 +481,10 @@ dashboard renders.
 interface DashboardUserContext {
     administrator: DashboardAdministrator | undefined;
     roles: DashboardUserRole[];
-    channels: DashboardUserChannel[];
-    activeChannel: DashboardUserChannel | undefined;
+    scope: DashboardScope | undefined;
+    store: ScopeStore | undefined;
+    market: ScopeMarket | undefined;
+    seller: ScopeSeller | undefined;
     hasPermissions: (permissions: string[]) => boolean;
     isSuperAdmin: boolean;
 }
@@ -510,19 +506,31 @@ interface DashboardUserContext {
 *Example*
 
 ```ts
-const isSellerHere = (ctx: DashboardUserContext) =>
+const isManagerHere = (ctx: DashboardUserContext) =>
     ctx.roles.some(
-        r => r.code === 'seller' && r.channels.some(c => c.id === ctx.activeChannel?.id),
+        r =>
+            r.code === 'store-manager' &&
+            r.scopes.some(s => s.kind === 'GLOBAL' || s.storeId === ctx.store?.id),
     );
 ```
-### channels
+### scope
 
-<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/navigation#dashboarduserchannel'>DashboardUserChannel</a>[]`}   />
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a> | undefined`}  since="4.0.0"  />
 
 
-### activeChannel
+### store
 
-<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/navigation#dashboarduserchannel'>DashboardUserChannel</a> | undefined`}   />
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopestore'>ScopeStore</a> | undefined`}  since="4.0.0"  />
+
+
+### market
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopemarket'>ScopeMarket</a> | undefined`}  since="4.0.0"  />
+
+
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopeseller'>ScopeSeller</a> | undefined`}  since="4.0.0"  />
 
 
 ### hasPermissions
@@ -540,7 +548,7 @@ const isSellerHere = (ctx: DashboardUserContext) =>
 </div>
 ## BuildDashboardUserContextInput
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="131" packageName="@vendure/dashboard" since="3.8.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="156" packageName="@vendure/dashboard" since="3.8.0" />
 
 The input shape for [buildDashboardUserContext](/reference/dashboard/extensions-api/navigation#builddashboardusercontext).
 
@@ -555,9 +563,11 @@ interface BuildDashboardUserContextInput {
               user: { id: string; identifier: string; roles: readonly DashboardUserRole[] };
           }
         | undefined;
-    channels: readonly DashboardUserChannel[] | undefined;
-    activeChannel: DashboardUserChannel | undefined;
-    customFields: Record<string, unknown> | undefined;
+    scope?: DashboardScope;
+    store?: ScopeStore;
+    market?: ScopeMarket;
+    seller?: ScopeSeller;
+    customFields?: Record<string, unknown>;
     hasPermissions: (permissions: string[]) => boolean;
 }
 ```
@@ -569,19 +579,29 @@ interface BuildDashboardUserContextInput {
 <MemberInfo kind="property" type={`| {               id: string;               firstName: string;               lastName: string;               emailAddress: string;               user: { id: string; identifier: string; roles: readonly <a href='/reference/dashboard/extensions-api/navigation#dashboarduserrole'>DashboardUserRole</a>[] };           }         | undefined`}   />
 
 
-### channels
+### scope
 
-<MemberInfo kind="property" type={`readonly <a href='/reference/dashboard/extensions-api/navigation#dashboarduserchannel'>DashboardUserChannel</a>[] | undefined`}   />
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a>`}  since="4.0.0"  />
 
 
-### activeChannel
+### store
 
-<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/navigation#dashboarduserchannel'>DashboardUserChannel</a> | undefined`}   />
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopestore'>ScopeStore</a>`}  since="4.0.0"  />
+
+
+### market
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopemarket'>ScopeMarket</a>`}  since="4.0.0"  />
+
+
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopeseller'>ScopeSeller</a>`}  since="4.0.0"  />
 
 
 ### customFields
 
-<MemberInfo kind="property" type={`Record<string, unknown> | undefined`}   />
+<MemberInfo kind="property" type={`Record<string, unknown>`}   />
 
 
 ### hasPermissions
@@ -594,7 +614,7 @@ interface BuildDashboardUserContextInput {
 </div>
 ## buildDashboardUserContext
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="156" packageName="@vendure/dashboard" since="3.8.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/user-context/dashboard-user-context.ts" sourceLine="187" packageName="@vendure/dashboard" since="3.8.0" />
 
 Assembles a [DashboardUserContext](/reference/dashboard/extensions-api/navigation#dashboardusercontext). Pure, so it can be unit tested and reused
 outside React (for example in a TanStack Router `beforeLoad`).

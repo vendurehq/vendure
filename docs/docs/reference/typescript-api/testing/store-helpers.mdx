@@ -4,11 +4,11 @@ generated: true
 ---
 ## createStore
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="180" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="200" packageName="@vendure/testing" since="4.0.0" />
 
-Creates a Store, with its default Market and its SalesChannel, through the Admin API of the
-client, which must be logged in as an administrator who may create Channels. While Channel
-still exists, a Store is created by creating a Channel.
+Creates a Store, with its default Market and its default SalesChannel, through the Admin API of
+the client, which must be logged in as an administrator who may create Stores in a global
+context.
 
 *Example*
 
@@ -47,8 +47,10 @@ interface CreateStoreHelperInput {
     defaultShippingZoneId?: string;
     availableCurrencyCodes?: CurrencyCode[];
     availableLanguageCodes?: LanguageCode[];
-    sellerId?: string;
+    poolId?: string;
     customerPoolId?: string;
+    globalCatalog?: StoreGlobalCatalog | 'ALL' | 'SELECTED';
+    sellerId?: string;
     taxCountryCode?: string;
     trackInventory?: boolean;
     outOfStockThreshold?: number;
@@ -103,12 +105,22 @@ interface CreateStoreHelperInput {
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>[]`}   />
 
 
-### sellerId
+### poolId
 
 <MemberInfo kind="property" type={`string`}   />
 
 
 ### customerPoolId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### globalCatalog
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store-global-catalog#storeglobalcatalog'>StoreGlobalCatalog</a> | 'ALL' | 'SELECTED'`}   />
+
+
+### sellerId
 
 <MemberInfo kind="property" type={`string`}   />
 
@@ -138,7 +150,7 @@ interface CreateStoreHelperInput {
 </div>
 ## CreatedStore
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="53" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="58" packageName="@vendure/testing" since="4.0.0" />
 
 What [createStore](/reference/typescript-api/testing/store-helpers#createstore) returns.
 
@@ -172,7 +184,7 @@ interface CreatedStore {
 </div>
 ## CreateMarketHelperInput
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="69" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="74" packageName="@vendure/testing" since="4.0.0" />
 
 The input of [createMarket](/reference/typescript-api/testing/store-helpers#createmarket). The `storeId` is needed in a global context.
 
@@ -254,7 +266,7 @@ interface CreateMarketHelperInput {
 </div>
 ## CreateSalesChannelHelperInput
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="94" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="99" packageName="@vendure/testing" since="4.0.0" />
 
 The input of [createSalesChannel](/reference/typescript-api/testing/store-helpers#createsaleschannel). The `storeId` is needed in a global context.
 
@@ -312,7 +324,7 @@ interface CreateSalesChannelHelperInput {
 </div>
 ## createMarket
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="236" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="330" packageName="@vendure/testing" since="4.0.0" />
 
 Creates a Market through the Admin API of the client, in the given Store, or in the Store of
 the client's context.
@@ -339,7 +351,7 @@ Parameters
 
 ## createSalesChannel
 
-<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="268" packageName="@vendure/testing" since="4.0.0" />
+<GenerationInfo sourceFile="packages/testing/src/utils/store-helpers.ts" sourceLine="362" packageName="@vendure/testing" since="4.0.0" />
 
 Creates a SalesChannel through the Admin API of the client, in the given Store, or in the Store
 of the client's context. Shop API requests name it by its token.

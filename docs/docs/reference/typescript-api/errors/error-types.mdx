@@ -42,9 +42,25 @@ class UserInputError extends I18nError {
 
 
 </div>
+## EntityInterceptorRejection
+
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="45" packageName="@vendure/core" since="4.0.0" />
+
+The error which is thrown when an [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor#entityinterceptor) rejects a write. When code catches it
+and carries on, the transaction throws it again when its work ends, so its writes are rolled
+back. A rejection inside a nested `withTransaction()` only rolls back that nested transaction.
+
+```ts title="Signature"
+class EntityInterceptorRejection extends UserInputError {
+
+}
+```
+* Extends: [`UserInputError`](/reference/typescript-api/errors/error-types#userinputerror)
+
+
 ## IllegalOperationError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="42" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="54" packageName="@vendure/core" />
 
 This error should be thrown when an operation is attempted which is not allowed.
 
@@ -64,7 +80,7 @@ class IllegalOperationError extends I18nError {
 </div>
 ## NotPurchasableReason
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="57" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
 
 The reason why a ProductVariant cannot be bought, as the Admin API's `NotPurchasableReason` enum
 gives it. The Shop API gives fewer reasons.
@@ -74,7 +90,7 @@ type NotPurchasableReason = `${AdminNotPurchasableReason}`
 ```
 ## UnpurchasableVariantError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="91" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="103" packageName="@vendure/core" since="4.0.0" />
 
 This error is thrown when a ProductVariant cannot be bought while an Order is priced, for example
 when it has no price in the Channel (`PRICE_MISSING`), or when the [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy)
@@ -103,7 +119,7 @@ class UnpurchasableVariantError extends IllegalOperationError {
 </div>
 ## UnpurchasableOrderLinesError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="114" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="126" packageName="@vendure/core" since="4.0.0" />
 
 Thrown by an [OrderProcess](/reference/typescript-api/orders/order-process#orderprocess) from `onTransitionStart` to refuse a transition because some
 lines of the Order can't be bought. The default OrderProcess throws it on the transition from
@@ -129,7 +145,7 @@ class UnpurchasableOrderLinesError extends IllegalOperationError {
 </div>
 ## UnauthorizedError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="127" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="139" packageName="@vendure/core" />
 
 This error should be thrown when the user's authentication credentials do not match.
 
@@ -149,7 +165,7 @@ class UnauthorizedError extends I18nError {
 </div>
 ## ForbiddenError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="141" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="153" packageName="@vendure/core" />
 
 This error should be thrown when a user attempts to access a resource which is outside of
 his or her privileges.
@@ -170,7 +186,7 @@ class ForbiddenError extends I18nError {
 </div>
 ## UnverifiedExternalEmailError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="158" packageName="@vendure/core" since="3.7.0" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="170" packageName="@vendure/core" since="3.7.0" />
 
 This error should be thrown when an external authentication attempt presents an email
 address which already belongs to an existing account, but the external provider has not
@@ -193,7 +209,7 @@ class UnverifiedExternalEmailError extends I18nError {
 </div>
 ## ChannelNotFoundError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="172" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="184" packageName="@vendure/core" />
 
 This error should be thrown when a [Channel](/reference/typescript-api/entities/channel#channel) cannot be found based on the provided
 channel token.
@@ -214,7 +230,7 @@ class ChannelNotFoundError extends I18nError {
 </div>
 ## EntityNotFoundError
 
-<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="186" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/common/error/errors.ts" sourceLine="198" packageName="@vendure/core" />
 
 This error should be thrown when an entity cannot be found in the database, i.e. no entity of
 the given entityName (Product, User etc.) exists with the provided id.
