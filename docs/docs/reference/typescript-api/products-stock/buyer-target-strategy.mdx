@@ -161,7 +161,7 @@ The owning Seller, or `null` if the owner is not a Seller. Both are `null` for a
 </div>
 ## CustomerGroupBuyerTargetStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="27" packageName="@vendure/core" since="4.0.0" />
 
 Targets the Customer groups of the buyer's Customer.
 
@@ -171,7 +171,7 @@ class CustomerGroupBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly entityIds = true;
     init(injector: Injector) => ;
     getTargetIds(ctx: RequestContext, buyer: Buyer) => ;
-    hasTarget(ctx: RequestContext, targetId: ID) => ;
+    hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) => ;
 }
 ```
 * Implements: [`BuyerTargetStrategy`](/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy)
@@ -202,7 +202,7 @@ class CustomerGroupBuyerTargetStrategy implements BuyerTargetStrategy {
 
 ### hasTarget
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, targetId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => `}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, targetId: <a href='/reference/typescript-api/common/id#id'>ID</a>, { storeId, sellerId }: <a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetscope'>BuyerTargetScope</a>) => `}   />
 
 
 
@@ -210,7 +210,7 @@ class CustomerGroupBuyerTargetStrategy implements BuyerTargetStrategy {
 </div>
 ## CustomerBuyerTargetStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="79" packageName="@vendure/core" since="4.0.0" />
 
 Targets the buyer's Customer.
 
@@ -259,7 +259,7 @@ class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
 </div>
 ## SalesChannelBuyerTargetStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="100" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="120" packageName="@vendure/core" since="4.0.0" />
 
 Targets the SalesChannel of the request, such as a point of sale.
 
@@ -308,7 +308,7 @@ class SalesChannelBuyerTargetStrategy implements BuyerTargetStrategy {
 </div>
 ## defaultBuyerTargetStrategies
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="134" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="154" packageName="@vendure/core" since="4.0.0" />
 
 The built-in [BuyerTargetStrategy](/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy)s.
 

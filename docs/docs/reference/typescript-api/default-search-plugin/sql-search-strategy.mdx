@@ -2,7 +2,7 @@
 title: "SqlSearchStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/sql-search-strategy.ts" sourceLine="80" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/sql-search-strategy.ts" sourceLine="85" packageName="@vendure/core" since="4.0.0" />
 
 The base of the SQL search strategies of the [DefaultSearchPlugin](/reference/typescript-api/default-search-plugin/#defaultsearchplugin). It searches the
 normalised index in one statement: a `hit` common table expression holds the variants which pass
@@ -14,6 +14,7 @@ class SqlSearchStrategy implements SearchStrategy {
     protected connection: TransactionalConnection;
     protected configService: ConfigService;
     protected collectionService: CollectionService;
+    protected facetValueService: FacetValueService;
     protected buyerVisibilityService: BuyerVisibilityService;
     protected options: DefaultSearchPluginInitOptions;
     protected abstract readonly dialect: SearchSqlDialect;
@@ -45,6 +46,11 @@ class SqlSearchStrategy implements SearchStrategy {
 ### collectionService
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/collection-service#collectionservice'>CollectionService</a>`}   />
+
+
+### facetValueService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/facet-value-service#facetvalueservice'>FacetValueService</a>`}   />
 
 
 ### buyerVisibilityService
