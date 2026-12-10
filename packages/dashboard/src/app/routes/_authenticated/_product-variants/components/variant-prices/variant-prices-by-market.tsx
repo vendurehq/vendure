@@ -33,7 +33,7 @@ export function VariantPricesByMarket({ prices }: Readonly<{ prices: VariantPric
                 const storeMarkets = model.markets.filter(m => m.storeId === store.id);
                 return (
                     <section key={store.id} className="grid gap-2">
-                        <h3 className="text-sm font-semibold">
+                        <h3 className="text-style-section-title">
                             {formatStoreLabel(store.code, t`Default channel`)}
                         </h3>
                         <Table>

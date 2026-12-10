@@ -42,7 +42,7 @@ export function VariantPricesOverrides({ prices }: Readonly<{ prices: VariantPri
                 const missing = others.filter(row => !row.tiers.length && adding !== row.list.id);
                 return (
                     <section key={currency} className="grid gap-4">
-                        <h3 className="text-sm font-semibold">{currency}</h3>
+                        <h3 className="text-style-section-title">{currency}</h3>
                         <Group title={<Trans>Base price</Trans>}>
                             {bases.map(row => (
                                 <PriceRow
@@ -134,7 +134,7 @@ function Group({
     return (
         <div className="grid">
             <div className="flex h-8 items-center justify-between">
-                <h4 className="text-xs font-medium text-muted-foreground">{title}</h4>
+                <p className="text-xs font-medium text-muted-foreground">{title}</p>
                 {action}
             </div>
             <div className="divide-y divide-border border-y border-border">{children}</div>
