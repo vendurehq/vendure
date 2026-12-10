@@ -425,58 +425,65 @@ describe('SalesChannels', () => {
                 },
             });
 
-            shopClient.setChannelToken(multiPos.token);
-            shopClient.setMarketCode(null);
-            await shopClient.asAnonymousUser();
-            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
-                productVariantId: 'T_1',
-                quantity: 1,
-            });
-            const order = addItemToOrder as { id: string; code?: string };
-            expect(order.id).toBeDefined();
+            try {
+                shopClient.setChannelToken(multiPos.token);
+                shopClient.setMarketCode(null);
+                await shopClient.asAnonymousUser();
+                const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: 'T_1',
+                    quantity: 1,
+                });
+                const order = addItemToOrder as { id: string; code?: string };
+                expect(order.id).toBeDefined();
 
-            // Switching to another Market inside allowedMarkets succeeds
-            const { setOrderMarket: moved } = await shopClient.query(setOrderMarketDocument, {
-                marketCode: 'ch',
-            });
-            expect(moved).toMatchObject({ id: order.id, currencyCode: CurrencyCode.USD });
+                // Switching to another Market inside allowedMarkets succeeds
+                const { setOrderMarket: moved } = await shopClient.query(setOrderMarketDocument, {
+                    marketCode: 'ch',
+                });
+                expect(moved).toMatchObject({ id: order.id, currencyCode: CurrencyCode.USD });
 
-            // Switching to a Market outside allowedMarkets is rejected with the single service error
-            await expectRejects(
-                () =>
-                    shopClient.query(setOrderMarketDocument, {
-                        marketCode: '__default_channel__',
-                    }),
-                'is not one of the allowed Markets of the SalesChannel "multi-pos"',
-            );
+                // Switching to a Market outside allowedMarkets is rejected with the single service error
+                await expectRejects(
+                    () =>
+                        shopClient.query(setOrderMarketDocument, {
+                            marketCode: '__default_channel__',
+                        }),
+                    'is not one of the allowed Markets of the SalesChannel "multi-pos"',
+                );
 
-            // Direct OrderService.setOrderMarket() call in a Shop context also enforces allowedMarkets
-            const shopCtx = await server.app.get(RequestContextService).create({
-                apiType: 'shop',
-                channelOrToken: multiPos.token,
-            });
-            const storeMarkets = await server.app
-                .get(ChannelService)
-                .getStoreMarkets(shopCtx, shopCtx.storeId);
-            const defaultMarket = storeMarkets.find(m => m.code === '__default_channel__');
-            if (!defaultMarket) {
-                throw new Error('Expected default Market to exist');
+                // Direct OrderService.setOrderMarket() call in a Shop context also enforces allowedMarkets
+                const shopCtx = await server.app.get(RequestContextService).create({
+                    apiType: 'shop',
+                    channelOrToken: multiPos.token,
+                });
+                const storeMarkets = await server.app
+                    .get(ChannelService)
+                    .getStoreMarkets(shopCtx, shopCtx.storeId);
+                const defaultMarket = storeMarkets.find(m => m.code === '__default_channel__');
+                if (!defaultMarket) {
+                    throw new Error('Expected default Market to exist');
+                }
+                const numericOrderId = Number(order.id.replace('T_', ''));
+                await expectRejects(
+                    () =>
+                        server.app
+                            .get(OrderService)
+                            .setOrderMarket(shopCtx, numericOrderId, defaultMarket.id),
+                    'error.market-not-allowed-in-sales-channel',
+                );
+
+                // Admin context is unrestricted by SalesChannel.allowedMarkets
+                const adminCtx = await server.app.get(RequestContextService).create({
+                    apiType: 'admin',
+                    channelOrToken: multiPos.token,
+                });
+                const adminMoved = await server.app
+                    .get(OrderService)
+                    .setOrderMarket(adminCtx, numericOrderId, defaultMarket.id);
+                expect('id' in adminMoved && String(adminMoved.marketId)).toBe(String(defaultMarket.id));
+            } finally {
+                await adminClient.query(deleteSalesChannelDocument, { id: multiPos.id });
             }
-            const numericOrderId = Number(order.id.replace('T_', ''));
-            await expectRejects(
-                () => server.app.get(OrderService).setOrderMarket(shopCtx, numericOrderId, defaultMarket.id),
-                'error.market-not-allowed-in-sales-channel',
-            );
-
-            // Admin context is unrestricted by SalesChannel.allowedMarkets
-            const adminCtx = await server.app.get(RequestContextService).create({
-                apiType: 'admin',
-                channelOrToken: multiPos.token,
-            });
-            const adminMoved = await server.app
-                .get(OrderService)
-                .setOrderMarket(adminCtx, numericOrderId, defaultMarket.id);
-            expect('id' in adminMoved && String(adminMoved.marketId)).toBe(String(defaultMarket.id));
         });
 
         it('leave Admin API requests in any Market of the Store', async () => {
