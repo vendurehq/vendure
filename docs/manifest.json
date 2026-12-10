@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-10T09:47:59+01:00"
+              "lastModified": "2026-12-10T10:24:33+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -582,7 +582,7 @@
           "title": "Extending Overview",
           "slug": "extending-overview",
           "file": "docs/guides/extending-the-dashboard/extending-overview/index.mdx",
-          "lastModified": "2026-11-26T20:55:54+01:00"
+          "lastModified": "2026-11-30T15:51:05+01:00"
         },
         {
           "title": "Public API & Imports",
@@ -605,7 +605,7 @@
               "title": "Detail Pages",
               "slug": "detail-pages",
               "file": "docs/guides/extending-the-dashboard/creating-pages/detail-pages.mdx",
-              "lastModified": "2026-03-23T10:11:25+01:00"
+              "lastModified": "2026-12-03T21:17:32+01:00"
             },
             {
               "title": "Tabbed Pages",
@@ -614,7 +614,7 @@
               "lastModified": "2026-02-12T16:47:03+01:00"
             }
           ],
-          "lastModified": "2026-06-12T10:15:51+02:00"
+          "lastModified": "2026-12-03T21:17:32+01:00"
         },
         {
           "title": "Customizing Pages",
@@ -655,19 +655,19 @@
               "title": "Toolbar Items",
               "slug": "toolbar-items",
               "file": "docs/guides/extending-the-dashboard/customizing-pages/toolbar-items.mdx",
-              "lastModified": "2026-06-24T13:43:54+02:00"
+              "lastModified": "2026-11-30T15:51:05+01:00"
             },
             {
               "title": "Extension Targets",
               "slug": "extension-targets",
               "file": "docs/guides/extending-the-dashboard/customizing-pages/extension-targets.mdx",
-              "lastModified": "2026-07-16T14:41:21+02:00"
+              "lastModified": "2026-11-30T20:58:58+01:00"
             },
             {
               "title": "Insights Widgets",
               "slug": "insights-widgets",
               "file": "docs/guides/extending-the-dashboard/customizing-pages/insights-widgets.mdx",
-              "lastModified": "2026-11-17T11:14:10+01:00"
+              "lastModified": "2026-12-02T11:29:57+01:00"
             },
             {
               "title": "History Entries",
@@ -676,7 +676,7 @@
               "lastModified": "2026-02-12T16:47:03+01:00"
             }
           ],
-          "lastModified": "2026-06-24T13:43:54+02:00"
+          "lastModified": "2026-11-30T15:51:05+01:00"
         },
         {
           "title": "Customizing Forms",
@@ -702,13 +702,13 @@
           "title": "Navigation",
           "slug": "navigation",
           "file": "docs/guides/extending-the-dashboard/navigation/index.mdx",
-          "lastModified": "2026-09-11T20:02:59+02:00"
+          "lastModified": "2026-12-02T08:40:46+01:00"
         },
         {
           "title": "Alerts",
           "slug": "alerts",
           "file": "docs/guides/extending-the-dashboard/alerts/index.mdx",
-          "lastModified": "2026-03-23T10:11:25+01:00"
+          "lastModified": "2026-11-30T20:54:06+01:00"
         },
         {
           "title": "Hotspot Editor",
@@ -732,7 +732,7 @@
           "title": "Localization",
           "slug": "localization",
           "file": "docs/guides/extending-the-dashboard/localization/index.mdx",
-          "lastModified": "2026-11-05T14:55:16Z"
+          "lastModified": "2026-12-02T11:31:10+01:00"
         },
         {
           "title": "Deployment",
@@ -6066,6 +6066,12 @@
                   "lastModified": "2026-12-06T10:15:32+01:00"
                 },
                 {
+                  "title": "IdentifierDisplay",
+                  "slug": "identifier-display",
+                  "file": "docs/reference/dashboard/components/identifier-display.mdx",
+                  "lastModified": "2026-11-30T20:32:25+01:00"
+                },
+                {
                   "title": "ListInStoreBulkAction",
                   "slug": "list-in-store-bulk-action",
                   "file": "docs/reference/dashboard/components/list-in-store-bulk-action.mdx",
@@ -6137,7 +6143,7 @@
                   "title": "DetailPage",
                   "slug": "detail-page",
                   "file": "docs/reference/dashboard/detail-views/detail-page.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-11-30T15:30:39+01:00"
                 },
                 {
                   "title": "UseDetailPage",
@@ -6169,7 +6175,13 @@
                   "title": "Alerts",
                   "slug": "alerts",
                   "file": "docs/reference/dashboard/extensions-api/alerts.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-11-30T15:51:05+01:00"
+                },
+                {
+                  "title": "CommandPalette",
+                  "slug": "command-palette",
+                  "file": "docs/reference/dashboard/extensions-api/command-palette.mdx",
+                  "lastModified": "2026-11-30T16:32:34+01:00"
                 },
                 {
                   "title": "Custom Providers",
@@ -6187,7 +6199,7 @@
                   "title": "DefineDashboardExtension",
                   "slug": "define-dashboard-extension",
                   "file": "docs/reference/dashboard/extensions-api/define-dashboard-extension.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-09T11:54:37+01:00"
                 },
                 {
                   "title": "DetailForms",
@@ -6247,13 +6259,13 @@
                   "title": "Routes",
                   "slug": "routes",
                   "file": "docs/reference/dashboard/extensions-api/routes.mdx",
-                  "lastModified": "2026-09-11T20:02:59+02:00"
+                  "lastModified": "2026-12-03T21:36:10+01:00"
                 },
                 {
                   "title": "Toolbar",
                   "slug": "toolbar",
                   "file": "docs/reference/dashboard/extensions-api/toolbar.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T10:24:33+01:00"
                 },
                 {
                   "title": "Widgets",
@@ -6373,7 +6385,7 @@
                   "title": "UseAlerts",
                   "slug": "use-alerts",
                   "file": "docs/reference/dashboard/hooks/use-alerts.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-11-30T15:51:05+01:00"
                 },
                 {
                   "title": "UseAuth",
@@ -6567,7 +6579,7 @@
                   "title": "ListPage",
                   "slug": "list-page",
                   "file": "docs/reference/dashboard/list-views/list-page.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T10:24:33+01:00"
                 },
                 {
                   "title": "PaginatedListDataTable",
@@ -6587,25 +6599,25 @@
                   "title": "Page",
                   "slug": "page",
                   "file": "docs/reference/dashboard/page-layout/page.mdx",
-                  "lastModified": "2026-12-01T20:39:21Z"
+                  "lastModified": "2026-12-02T08:41:05+01:00"
                 },
                 {
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
                   "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
-                  "lastModified": "2026-12-01T20:39:21Z"
+                  "lastModified": "2026-12-02T08:41:05+01:00"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-09T11:54:37+01:00"
                 },
                 {
                   "title": "PageTitle",
                   "slug": "page-title",
                   "file": "docs/reference/dashboard/page-layout/page-title.mdx",
-                  "lastModified": "2026-12-01T20:39:21Z"
+                  "lastModified": "2026-12-02T08:41:05+01:00"
                 },
                 {
                   "title": "UsePageBlock",
@@ -6614,7 +6626,7 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 }
               ],
-              "lastModified": "2026-12-01T20:39:21Z"
+              "lastModified": "2026-12-02T08:41:05+01:00"
             },
             {
               "title": "Providers",
