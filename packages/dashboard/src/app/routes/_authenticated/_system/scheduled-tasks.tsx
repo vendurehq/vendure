@@ -1,13 +1,25 @@
+import { IdentifierDisplay } from '@/vdb/components/data-display/identifier.js';
+import { JsonViewer } from '@/vdb/components/data-display/json-viewer.js';
 import { DataTable } from '@/vdb/components/data-table/data-table.js';
-import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import {
+    Dialog,
+    DialogContent,
+    DialogDescription,
+    DialogHeader,
+    DialogTitle,
+} from '@/vdb/components/ui/dialog.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
+import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
+import { ScrollArea } from '@/vdb/components/ui/scroll-area.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { defineStateEntries, StatusBadge } from '@/vdb/components/ui/status-badge.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import {
     FullWidthPageBlock,
     Page,
@@ -16,14 +28,14 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { DateTime } from '@vendure-io/ui/components/molecules/date-time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { createColumnHelper } from '@tanstack/react-table';
-import { CirclePlay, EllipsisIcon } from 'lucide-react';
+import { CirclePlay, EllipsisIcon, FileJson } from 'lucide-react';
+import { useState } from 'react';
 import { toast } from 'sonner';
-import { PayloadDialog } from './components/payload-dialog.js';
 
 // A scheduled task's enablement and execution status. `running` means the task
 // is executing right now (progress — renders a pulsing dot). Enabled is the
@@ -34,7 +46,6 @@ const scheduledTaskStateDictionary = defineStateEntries({
     enabled: { tone: 'neutral', defaultLabel: 'Enabled' },
     disabled: { tone: 'critical', defaultLabel: 'Disabled' },
     running: { tone: 'progress', defaultLabel: 'Running' },
-    idle: { tone: 'neutral', defaultLabel: 'Not Running' },
 });
 
 export const Route = createFileRoute('/_authenticated/_system/scheduled-tasks')({
@@ -80,7 +91,10 @@ type ScheduledTask = ResultOf<typeof getScheduledTasksDocument>['scheduledTasks'
 
 function ScheduledTasksPage() {
     const { t } = useLingui();
-    const { data } = useQuery({
+    // The task whose last result is open in the dialog. The result opens from the row menu,
+    // so the table needs no column for it and fits its card.
+    const [resultTask, setResultTask] = useState<ScheduledTask>();
+    const { data, isFetching } = useQuery({
         queryKey: ['scheduledTasks'],
         queryFn: () => api.query(getScheduledTasksDocument),
     });
@@ -105,37 +119,54 @@ function ScheduledTasksPage() {
             }
         },
     });
-    const { formatDate, formatRelativeDate } = useLocalFormat();
+    // Month, day and time: the next run is at most a few weeks away, so the year and the
+    // seconds only make the column wider.
     const intlDateOptions = {
-        year: 'numeric',
         month: 'short',
         day: 'numeric',
         hour: 'numeric',
         minute: 'numeric',
-        second: 'numeric',
     } as const;
 
+    // Every column but Schedule has a width, so the columns stand where the rows
+    // will put them while the list loads. Schedule takes the rest of the row.
     const columnHelper = createColumnHelper<ScheduledTask>();
     const columns = [
         columnHelper.accessor('id', {
             header: t`ID`,
-            cell: ({ getValue }) => (
-                <CopyableText value={getValue()}>
-                    <span className="font-mono">{getValue()}</span>
-                </CopyableText>
-            ),
+            meta: { width: '16.25rem' },
+            cell: ({ getValue }) => <IdentifierDisplay value={getValue()} />,
         }),
         columnHelper.accessor('description', {
             header: t`Description`,
+            meta: { width: '13rem' },
+            // A long description is cut to one line, so the table fits its card.
+            cell: ({ getValue }) => (
+                <Tooltip>
+                    <TooltipTrigger render={<div className="max-w-48 truncate" />}>{getValue()}</TooltipTrigger>
+                    <TooltipContent className="max-w-80">{getValue()}</TooltipContent>
+                </Tooltip>
+            ),
         }),
         columnHelper.accessor('enabled', {
-            header: t`Enabled`,
+            header: t`Status`,
+            meta: { width: '6rem', contentInset: 'status-badge' },
             cell: ({ row }) => {
+                // A running task and a disabled task are the exceptions and always show.
+                // Enabled is the normal state: it shows only while the row is hovered or focused.
+                if (row.original.isRunning) {
+                    return (
+                        <StatusBadge tone={scheduledTaskStateDictionary.toneFor('running')}>
+                            <Trans>Running</Trans>
+                        </StatusBadge>
+                    );
+                }
                 return (
                     <StatusBadge
                         tone={scheduledTaskStateDictionary.toneFor(
                             row.original.enabled ? 'enabled' : 'disabled',
                         )}
+                        reveal={row.original.enabled ? 'row' : 'always'}
                     >
                         {row.original.enabled ? <Trans>Enabled</Trans> : <Trans>Disabled</Trans>}
                     </StatusBadge>
@@ -158,11 +189,10 @@ function ScheduledTasksPage() {
         }),
         columnHelper.accessor('lastExecutedAt', {
             header: t`Last Executed`,
+            meta: { width: '6.5rem' },
             cell: ({ row }) => {
                 return row.original.lastExecutedAt ? (
-                    <div title={row.original.lastExecutedAt}>
-                        {formatRelativeDate(row.original.lastExecutedAt)}
-                    </div>
+                    <RelativeTime value={row.original.lastExecutedAt} className="whitespace-nowrap" />
                 ) : (
                     <Trans>Never</Trans>
                 );
@@ -170,59 +200,38 @@ function ScheduledTasksPage() {
         }),
         columnHelper.accessor('nextExecutionAt', {
             header: t`Next Execution`,
+            meta: { width: '9rem' },
             cell: ({ row }) => {
                 return row.original.nextExecutionAt ? (
-                    formatDate(row.original.nextExecutionAt, intlDateOptions)
-                ) : (
-                    <Trans>Never</Trans>
-                );
-            },
-        }),
-        columnHelper.accessor('isRunning', {
-            header: t`Running`,
-            cell: ({ row }) => {
-                return (
-                    <StatusBadge
-                        tone={scheduledTaskStateDictionary.toneFor(
-                            row.original.isRunning ? 'running' : 'idle',
-                        )}
-                    >
-                        {row.original.isRunning ? <Trans>Running</Trans> : <Trans>Not Running</Trans>}
-                    </StatusBadge>
-                );
-            },
-        }),
-        columnHelper.accessor('lastResult', {
-            header: t`Last Result`,
-            cell: ({ row }) => {
-                return row.original.lastResult ? (
-                    <PayloadDialog
-                        payload={row.original.lastResult}
-                        title={<Trans>View job result</Trans>}
-                        description={<Trans>The result of the job</Trans>}
-                        trigger={
-                            <Button size="sm" variant="secondary">
-                                <Trans>View result</Trans>
-                            </Button>
-                        }
+                    <DateTime
+                        value={row.original.nextExecutionAt}
+                        formatOptions={intlDateOptions}
+                        className="whitespace-nowrap"
                     />
                 ) : (
-                    <div className="text-muted-foreground">
-                        <Trans>No result yet</Trans>
-                    </div>
+                    <Trans>Never</Trans>
                 );
             },
         }),
         columnHelper.display({
             id: 'actions',
             header: t`Actions`,
+            meta: { width: '4rem' },
             cell: ({ row }) => {
                 return (
                     <DropdownMenu>
-                        <DropdownMenuTrigger render={<Button variant="ghost" size="icon" />}>
+                        <DropdownMenuTrigger
+                            render={<Button variant="ghost" size="icon" aria-label={t`More actions`} />}
+                        >
                             <EllipsisIcon />
                         </DropdownMenuTrigger>
                         <DropdownMenuContent>
+                            {row.original.lastResult ? (
+                                <DropdownMenuItem onClick={() => setResultTask(row.original)}>
+                                    <FileJson className="w-4 h-4" />
+                                    <Trans>View result</Trans>
+                                </DropdownMenuItem>
+                            ) : null}
                             {row.original.enabled && (
                                 <DropdownMenuItem
                                     onClick={() =>
@@ -261,14 +270,34 @@ function ScheduledTasksPage() {
                     <DataTable
                         onRefresh={refreshScheduledTasks}
                         columns={columns}
-                        data={data?.scheduledTasks ?? []}
-                        totalItems={data?.scheduledTasks?.length ?? 0}
+                        data={data?.scheduledTasks}
+                        isLoading={isFetching}
+                        totalItems={data?.scheduledTasks?.length ?? null}
+                        // The skeleton shows as many rows as the list had last time.
+                        rowCountKey="scheduled-tasks"
+                        // As high as the actions button, so a row keeps its 50px.
+                        skeletonCells={{ actions: <Skeleton className="size-8.5" /> }}
                         defaultColumnVisibility={{
                             schedule: false,
                         }}
                     />
                 </FullWidthPageBlock>
             </PageLayout>
+            <Dialog open={!!resultTask} onOpenChange={open => !open && setResultTask(undefined)}>
+                <DialogContent>
+                    <DialogHeader>
+                        <DialogTitle>
+                            <Trans>View job result</Trans>
+                        </DialogTitle>
+                        <DialogDescription>
+                            <Trans>The result of the job</Trans>
+                        </DialogDescription>
+                    </DialogHeader>
+                    <ScrollArea className="max-h-[600px]">
+                        <JsonViewer viewOnly data={resultTask?.lastResult} collapse={1} rootFontSize={12} />
+                    </ScrollArea>
+                </DialogContent>
+            </Dialog>
         </Page>
     );
 }

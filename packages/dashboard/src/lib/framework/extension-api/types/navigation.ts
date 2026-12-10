@@ -25,6 +25,7 @@ export type DashboardNavMenuItemDefinition = Omit<Partial<NavMenuItem>, 'shortcu
  *
  * @docsCategory extensions-api
  * @docsPage Routes
+ * @docsWeight 0
  * @since 3.4.0
  */
 export interface DashboardRouteDefinition {
@@ -63,6 +64,13 @@ export interface DashboardRouteDefinition {
      * [validateSearch function](https://tanstack.com/router/latest/docs/framework/react/guide/search-params#search-param-validation)
      */
     validateSearch?: RouteOptions<any>['validateSearch'];
+
+    /**
+     * @description
+     * Data available before the route loader resolves. Set `pendingBreadcrumb` to
+     * show known links followed by placeholders for labels supplied by the loader.
+     */
+    staticData?: RouteOptions<any>['staticData'];
 
     /**
      * @description

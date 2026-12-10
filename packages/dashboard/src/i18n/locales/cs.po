@@ -23,10 +23,11 @@ msgid "Full Name"
 msgstr "Celé jméno"
 
 #: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select items"
 msgstr "Vybrat položky"
 
-#: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
@@ -39,12 +40,21 @@ msgstr "Zobrazit změny"
 msgid "Failed to create the price list"
 msgstr ""
 
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
+msgid "The countries stay available in other zones."
+msgstr ""
+
+#: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
+msgid "Next page"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Tracking code"
 msgstr "Sledovací kód"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select all rows"
 msgstr "Vybrat všechny řádky"
 
@@ -52,9 +62,12 @@ msgstr "Vybrat všechny řádky"
 msgid "Text style"
 msgstr "Styl textu"
 
-#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #~ msgid "The selected permissions will be applied to the these channels."
 #~ msgstr "Vybraná oprávnění budou aplikována na tyto kanály."
+
+#: src/lib/components/shared/product-variant-selector.tsx
+msgid "No products found."
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Product options"
@@ -88,8 +101,8 @@ msgstr "Byt, apartmá apod."
 
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
-msgid "No more items"
-msgstr "Žádné další položky"
+#~ msgid "No more items"
+#~ msgstr "Žádné další položky"
 
 #. placeholder {0}: fileUploads.length
 #. placeholder {1}: fileUploads.length
@@ -101,6 +114,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 msgid "Edit link"
 msgstr "Upravit odkaz"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set up payments"
+msgstr "Nastavit platby"
 
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "Add at least one item to the order"
@@ -123,9 +140,16 @@ msgstr "Přepnout vše"
 msgid "Edit JSON value"
 msgstr "Upravit hodnotu JSON"
 
+#~ msgid "item"
+#~ msgstr "položka"
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Using external authentication strategy: {strategy}"
 msgstr "Použití externí autentizační strategie: {strategy}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment methods"
+msgstr "Vyberte způsoby platby"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Select a reason..."
@@ -135,6 +159,7 @@ msgstr "Vyberte důvod..."
 msgid "Implicit"
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr ""
@@ -148,6 +173,18 @@ msgstr "Nadpis 5"
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Failed to add payment"
 msgstr "Nepodařilo se přidat platbu"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Delete Project"
+msgstr "Smazat projekt"
+
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Projects"
+msgstr "Projekty"
+
+#: src/app/routes/_authenticated/_shipping-methods/components/shipping-method-bulk-actions.tsx
+#~ msgid "shipping methods"
+#~ msgstr "způsoby dopravy"
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -175,18 +212,24 @@ msgstr ""
 msgid "Inherit from variant"
 msgstr ""
 
-#. placeholder {0}: selection.length
 #: src/app/common/delete-bulk-action.tsx
-msgid "Are you sure you want to delete {0} {entityName}?"
-msgstr "Opravdu chcete smazat {0} {entityName}?"
+#~ msgid "Are you sure you want to delete {0} {entityName}?"
+#~ msgstr "Opravdu chcete smazat {0} {entityName}?"
 
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Add store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+#: src/lib/providers/format-messages.ts
+msgid "Displays the mobile sidebar."
+msgstr "Zobrazí mobilní postranní panel."
+
 #~ msgid "Global out of stock threshold"
 #~ msgstr "Globální práh vyprodání"
+
+#: src/lib/components/data-table/use-generated-columns.tsx
+msgid "Row actions"
+msgstr "Akce řádku"
 
 #: src/lib/components/layout/content-language-menu.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -203,9 +246,12 @@ msgstr "Duplikování... ({0}/{1})"
 msgid "Deleted successfully"
 msgstr "Úspěšně smazáno"
 
-#: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "Remove from current channel"
 #~ msgstr "Odebrat z aktuálního kanálu"
+
+#: src/app/common/delete-bulk-action.tsx
+msgid "Delete {count} {entityName}?"
+msgstr ""
 
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Any Seller"
@@ -233,10 +279,8 @@ msgstr "Typ"
 #~ msgstr ""
 
 #. placeholder {0}: asset.name
-#. placeholder {0}: entityName.toLowerCase()
 #. placeholder {0}: group.name
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
-#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Select {0}"
 msgstr "Vybrat {0}"
@@ -250,9 +294,20 @@ msgstr ""
 msgid "Add more ({0} selected)"
 msgstr "Přidat další ({0} vybráno)"
 
-#: src/app/routes/_authenticated/_facets/facets.tsx
 #~ msgid "View values"
 #~ msgstr "Zobrazit hodnoty"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Missing prices"
+msgstr "Chybějící ceny"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotion"
+msgstr "Vyberte akci"
+
+#: src/lib/components/layout/command-palette.tsx
+msgid "Search (command palette)"
+msgstr "Hledat (paleta příkazů)"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Default price"
@@ -297,7 +352,14 @@ msgstr ""
 #~ msgid "When this is enabled, the prices entered in the product catalog will be included in the tax for the default tax zone."
 #~ msgstr "Když je toto povoleno, ceny zadané v katalogu produktů budou zahrnovat DPH pro výchozí daňovou zónu."
 
-#: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No payment method"
+msgstr "Žádný způsob platby"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Zone without countries"
+msgstr "Zóna bez zemí"
+
 #~ msgid "Create variants for your product"
 #~ msgstr "Vytvořte varianty pro váš produkt"
 
@@ -310,6 +372,10 @@ msgstr ""
 msgid "Draft order completed"
 msgstr "Koncept objednávky dokončen"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Tracking at {stockLocationName}"
+msgstr ""
+
 #. placeholder {0}: currentInterval?.label
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Auto refresh: {0}"
@@ -319,7 +385,6 @@ msgstr "Automatické obnovení: {0}"
 msgid "Out of stock threshold"
 msgstr ""
 
-#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr "Úspěšně zrušena {fulfilled} úloha"
 
@@ -329,9 +394,12 @@ msgctxt "customer"
 msgid "Title"
 msgstr ""
 
-#: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "Kontroly stavu"
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+msgid "You can copy or download the API key only now."
+msgstr ""
 
 #: src/app/common/delete-bulk-action.tsx
 msgid "Deleted {deleted} {entityName}"
@@ -349,17 +417,13 @@ msgstr "Položky objednávky"
 msgid "File Size"
 msgstr "Velikost souboru"
 
-#: src/app/routes/_authenticated/_system/healthchecks.tsx
-#~ msgid "Healthchecks"
-#~ msgstr "Kontroly stavu"
-
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 msgid "Sellers"
-msgstr "Prodejci"
+msgstr ""
 
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -376,8 +440,8 @@ msgid "When enabled, this variant is available in every Store where it is listed
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
-msgid "Loading top products…"
-msgstr "Načítání nejprodávanějších produktů…"
+#~ msgid "Loading top products…"
+#~ msgstr "Načítání nejprodávanějších produktů…"
 
 #: src/lib/components/shared/error-page.tsx
 msgid "Go to dashboard"
@@ -414,7 +478,6 @@ msgstr "Rozbalit"
 msgid "Test this shipping method by simulating an order to see if it's eligible and what the shipping cost would be."
 msgstr "Otestujte tento způsob dopravy simulací objednávky, abyste viděli, zda je vhodný a jaké jsou náklady na dopravu."
 
-#: src/lib/components/layout/nav-user.tsx
 #~ msgid "Explore Enterprise Edition"
 #~ msgstr "Prozkoumat Enterprise Edition"
 
@@ -422,7 +485,7 @@ msgstr "Otestujte tento způsob dopravy simulací objednávky, abyste viděli, z
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 #: src/app/routes/_authenticated/_stock-locations/stock-locations.tsx
 msgid "Stock Locations"
-msgstr "Sklady"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Select Sellers"
@@ -441,13 +504,12 @@ msgstr "Správce expedice"
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 #: src/app/routes/_authenticated/_orders/utils/order-detail-loaders.tsx
 msgid "Orders"
-msgstr "Objednávky"
+msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Priority"
 msgstr ""
 
-#: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #~ msgid "Select roles"
 #~ msgstr "Vybrat role"
 
@@ -469,10 +531,9 @@ msgid "{0, plural, one {Moving # collection into the selected collection} other 
 msgstr "{0, plural, one {Přesouvání # kolekce do vybrané kolekce} few {Přesouvání # kolekcí do vybrané kolekce} other {Přesouvání # kolekcí do vybrané kolekce}}"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Dismiss"
-msgstr ""
+#~ msgid "Dismiss"
+#~ msgstr ""
 
-#: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "All resources are up and running"
 #~ msgstr "Všechny zdroje jsou v provozu"
 
@@ -482,7 +543,7 @@ msgstr ""
 msgid "Product variant"
 msgstr ""
 
-#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/lib/components/layout/command-palette.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Open"
@@ -509,6 +570,10 @@ msgstr "Ne"
 msgid "Successfully updated product variant"
 msgstr "Varianta produktu úspěšně aktualizována"
 
+#: src/lib/providers/format-messages.ts
+msgid "Open row actions"
+msgstr "Otevřít akce řádku"
+
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Upload images, videos, or files to start building your asset library."
 msgstr ""
@@ -516,6 +581,10 @@ msgstr ""
 #: src/app/common/delete-bulk-action.tsx
 msgid "Failed to delete {failed} {entityName}: {allErrors}"
 msgstr "Nepodařilo se smazat {failed} {entityName}: {allErrors}"
+
+#: src/lib/components/data-table/data-table-filter-dialog.tsx
+msgid "Filter by {columnName}"
+msgstr "Filtrovat podle {columnName}"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Successfully updated product"
@@ -536,7 +605,6 @@ msgstr "Zadejte alespoň 2 znaky pro vyhledávání..."
 msgid "Last name"
 msgstr "Příjmení"
 
-#: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Link title"
 #~ msgstr "Nadpis odkazu"
 
@@ -557,8 +625,8 @@ msgid "Successfully created stock location"
 msgstr "Sklad úspěšně vytvořen"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Hide for now"
-msgstr ""
+#~ msgid "Hide for now"
+#~ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Shoppers can buy the variant in this Store."
@@ -600,6 +668,15 @@ msgstr "Nahrávání obrázku..."
 msgid "List"
 msgstr ""
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "No results for “{search}”."
+msgstr ""
+
+#. placeholder {0}: asset.name
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Reorder {0}"
+msgstr ""
+
 #. placeholder {0}: fulfillment.lines.reduce((acc, line) => acc + line.quantity, 0)
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "View fulfilled items ({0})"
@@ -610,10 +687,10 @@ msgid "Refund total cannot be negative"
 msgstr "Celková částka k vrácení nemůže být záporná"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "View details"
 msgstr "Zobrazit podrobnosti"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Select a channel to assign {0} {entityType} to"
 #~ msgstr "Vyberte kanál pro přiřazení {0} {entityType}"
 
@@ -621,10 +698,22 @@ msgstr "Zobrazit podrobnosti"
 msgid "Successfully created customer"
 msgstr "Zákazník úspěšně vytvořen"
 
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job?} other {Cancel {cancellableCount} jobs?}}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Track inventory"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-views-tabs.tsx
+#: src/lib/components/layout/nav-projects.tsx
+#: src/lib/components/layout/nav-projects.tsx
+#: src/lib/providers/format-messages.ts
 msgid "More"
 msgstr "Více"
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/hooks/use-owner-column.tsx
 #: src/lib/hooks/use-owner-column.tsx
 msgid "Global"
@@ -634,6 +723,10 @@ msgstr ""
 msgctxt "date-range"
 msgid "Last 7 days"
 msgstr "Posledních 7 dní"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Fix it"
+msgstr "Opravit"
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
@@ -683,13 +776,17 @@ msgstr "Nová skupina zákazníků"
 
 #. placeholder {0}: searchValue.trim()
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
-#: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 msgid "Create \"{0}\""
 msgstr "Vytvořit \"{0}\""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "removed"
 msgstr ""
+
+#: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+msgid "{count} filters"
+msgstr "Filtry: {count}"
 
 #: src/lib/framework/dashboard-widget/latest-orders-widget/index.tsx
 msgid "Could not load orders"
@@ -703,13 +800,20 @@ msgstr "Přejmenovat"
 msgid "Choose your preferred display language and locale settings"
 msgstr "Zvolte preferovaný jazyk zobrazení a regionální nastavení"
 
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "← Back"
 #~ msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "Clear date and time"
+msgstr "Vymazat datum a čas"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #~ msgid "Successfully removed {successCount} option groups from channel"
 #~ msgstr "Úspěšně odstraněno {successCount} skupin voleb z kanálu"
+
+#: src/lib/providers/format-messages.ts
+msgid "breadcrumb"
+msgstr "Drobečková navigace"
 
 #: src/app/routes/_authenticated/_sales-channels/hooks/use-sales-channel-detail.ts
 msgid "Successfully updated sales channel"
@@ -724,6 +828,10 @@ msgstr ""
 msgid "Shipping method is not eligible for this order"
 msgstr "Způsob dopravy není vhodný pro tuto objednávku"
 
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Scroll tabs right"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Failed to update address"
 msgstr "Nepodařilo se aktualizovat adresu"
@@ -736,7 +844,6 @@ msgstr "Adresa úspěšně smazána"
 msgid "Tax rate"
 msgstr "Daňová sazba"
 
-#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "{fulfilled, plural, one {{0}} other {{1}}}"
 #~ msgstr "{fulfilled, plural, one {{0}} other {{1}}}"
 
@@ -750,14 +857,14 @@ msgstr ""
 msgid "Order draft isn't ready to be completed"
 msgstr "Koncept objednávky není připraven k dokončení"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet values"
+msgstr "Vyberte hodnoty vlastností"
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "New collection"
 msgstr "Nová kolekce"
-
-#: src/app/routes/_authenticated/index.tsx
-msgid "Insights"
-msgstr "Přehledy"
 
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Failed to upload assets"
@@ -783,7 +890,6 @@ msgstr "soukromé"
 msgid "Successfully created product option"
 msgstr "Možnost produktu byla úspěšně vytvořena"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Parent product"
 #~ msgstr "Nadřazený produkt"
 
@@ -791,14 +897,26 @@ msgstr "Možnost produktu byla úspěšně vytvořena"
 msgid "Create new customer"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set tax zone"
+msgstr "Nastavit daňovou zónu"
+
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "We couldn't load the stock levels"
 msgstr "Nepodařilo se načíst skladové úrovně"
+
+#: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+msgid "Fulfillments appear here once items are shipped."
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "Město"
+
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+msgid "Default billing"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-picker.tsx
 #: src/lib/components/shared/owner-label.tsx
@@ -818,20 +936,24 @@ msgstr ""
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
 msgid "Administrators"
-msgstr "Správci"
+msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
 #~ msgid "Gross price: <0/>"
 #~ msgstr "Hrubá cena: <0/>"
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to next page"
 msgstr "Přejít na další stránku"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Add role"
-msgstr ""
+msgstr "Přidat roli"
+
+#: src/lib/components/shared/channel-chip.tsx
+#~ msgid "Remove from {channelName}"
+#~ msgstr "Odebrat z {channelName}"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Target id"
@@ -853,12 +975,9 @@ msgstr "Blok kódu"
 msgid "Search options..."
 msgstr "Hledat možnosti..."
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityType} to {1} channel} other {Assigned {entityIdsLength} {entityType} to {2} channels}}"
 #~ msgstr ""
 
-#: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Count"
 msgstr "Počet objednávek"
@@ -879,6 +998,10 @@ msgstr "Expedované položky"
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "Successfully updated order"
 msgstr "Objednávka úspěšně aktualizována"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add stock location"
+msgstr "Přidat sklad"
 
 #: src/app/routes/_authenticated/_administrators/components/effective-permissions-panel.tsx
 msgid "Effective permissions at"
@@ -912,8 +1035,21 @@ msgstr "Spravovat globální uložené pohledy viditelné pro všechny uživatel
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search payment methods..."
 msgstr "Hledat způsoby platby..."
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Rebuild index"
+msgstr "Znovu sestavit index"
+
+#: src/lib/providers/format-messages.ts
+msgid "{count} more"
+msgstr "{count} další"
+
+#: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
+msgid "Edit option group {name}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #: src/lib/components/layout/scope-switcher.tsx
@@ -963,7 +1099,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 msgid "Global Settings"
-msgstr "Globální nastavení"
+msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping methods"
+msgstr "Vyberte způsoby dopravy"
 
 #. placeholder {0}: page + 1
 #: src/lib/components/shared/store-listings-block.tsx
@@ -1004,7 +1144,7 @@ msgstr "Přesunout kolekce"
 #: src/app/routes/_authenticated/_roles/roles.tsx
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "Roles"
-msgstr "Role"
+msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Assortment list"
@@ -1035,8 +1175,8 @@ msgid "Fulfillment transitioned"
 msgstr "Expedice převedena"
 
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
-msgid "Are you sure you want to delete {selectionLength} assets?"
-msgstr "Opravdu chcete smazat {selectionLength} souborů?"
+#~ msgid "Are you sure you want to delete {selectionLength} assets?"
+#~ msgstr "Opravdu chcete smazat {selectionLength} souborů?"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "{count, plural, one {Listed # collection in selected Stores} other {Listed # collections in selected Stores}}"
@@ -1045,6 +1185,10 @@ msgstr ""
 #: src/lib/components/login/login-form.tsx
 msgid "Sign in"
 msgstr "Přihlásit se"
+
+#: src/lib/components/shared/table-cell/order-table-cell-components.tsx
+msgid "Order {code}"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "List view"
@@ -1086,7 +1230,10 @@ msgstr "Spustit test"
 msgid "Whether the Store sells every global product and collection, or only those listed in it."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
+msgid "Shipping method"
+msgstr ""
+
 #~ msgid "Tax rate: {taxRate}%"
 #~ msgstr "Daňová sazba: {taxRate}%"
 
@@ -1098,9 +1245,18 @@ msgstr ""
 msgid "Please add products and complete the shipping address to run the test."
 msgstr "Pro spuštění testu přidejte produkty a vyplňte doručovací adresu."
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrators"
+msgstr "Vyberte správce"
+
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copy for agent"
 msgstr ""
+
+#. placeholder {0}: item.customers?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# customer} other {# customers}}"
+msgstr "{0, plural, one {# zákazník} few {# zákazníci} many {# zákazníka} other {# zákazníků}}"
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
 msgid "Pick a customer"
@@ -1138,6 +1294,10 @@ msgstr "Výchozí daňová zóna"
 msgid "Sales channels"
 msgstr ""
 
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+msgid "Close without copying"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Clear formatting"
 msgstr "Vymazat formátování"
@@ -1156,7 +1316,6 @@ msgid "Markets"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "Show fewer"
 msgstr ""
 
@@ -1217,6 +1376,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-table.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Search customers..."
 msgstr "Hledat zákazníky..."
@@ -1238,7 +1398,12 @@ msgstr "Rotace tohoto klíče okamžitě zneplatní aktuální klíč. Všechny 
 msgid "The data that has been passed to the job"
 msgstr "Data předaná úloze"
 
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+#: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
+#: src/lib/framework/layout-engine/page-layout.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copied"
 msgstr "Zkopírováno"
 
@@ -1246,7 +1411,6 @@ msgstr "Zkopírováno"
 msgid "Confirm navigation"
 msgstr "Potvrdit navigaci"
 
-#: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Link target"
 #~ msgstr "Cíl odkazu"
 
@@ -1288,6 +1452,10 @@ msgstr ""
 msgid "Name"
 msgstr "Název"
 
+#: src/lib/providers/format-messages.ts
+msgid "Select row {row}"
+msgstr "Vybrat řádek {row}"
+
 #: src/app/routes/_authenticated/_orders/components/order-pricing-status.tsx
 msgid "The prices of this order may still change."
 msgstr ""
@@ -1298,6 +1466,7 @@ msgstr ""
 msgid "Failed to fulfill order"
 msgstr "Nepodařilo se expedovat objednávku"
 
+#: src/app/routes/_authenticated/_customers/components/customer-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
@@ -1306,13 +1475,17 @@ msgstr "Nepodařilo se expedovat objednávku"
 msgid "Total"
 msgstr "Celkem"
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Find pages and settings."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/settle-refund-dialog.tsx
 msgid "Enter the transaction ID for this refund settlement"
 msgstr "Zadejte ID transakce pro toto vypořádání refundu"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
-msgid "Your API Key"
-msgstr "Váš API Key"
+#~ msgid "Your API Key"
+#~ msgstr "Váš API Key"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Are you sure you want to delete this draft order?"
@@ -1320,13 +1493,16 @@ msgstr "Opravdu chcete smazat tento koncept objednávky?"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Store setup"
-msgstr ""
+msgstr "Nastavení obchodu"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Fulfillment created"
 msgstr "Expedice vytvořena"
 
-#: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-result.tsx
+#: src/app/routes/_authenticated/_system/job-queue.tsx
+msgid "Failed"
+msgstr ""
+
 #~ msgid "Found {0} eligible shipping method{1}"
 #~ msgstr "Nalezeno {0} vhodných způsobů dopravy"
 
@@ -1336,11 +1512,16 @@ msgid "Dimensions"
 msgstr "Rozměry"
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Show password"
 msgstr "Zobrazit heslo"
 
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 msgid "Remove stock locations from Stores"
+msgstr ""
+
+#: src/lib/components/shared/history-timeline/history-note-entry.tsx
+msgid "Public"
 msgstr ""
 
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -1360,9 +1541,17 @@ msgstr "(max: {0})"
 msgid "Unlist variants from Store"
 msgstr ""
 
+#: src/lib/framework/layout-engine/dev-mode-button.tsx
+msgid "Show dev mode details"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
 msgid "{count, plural, one {Unlisted # variant from selected Stores} other {Unlisted # variants from selected Stores}}"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Starts: {date}"
+msgstr "Začíná: {date}"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Open storefront"
@@ -1390,7 +1579,6 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
-#: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Actions"
@@ -1412,9 +1600,13 @@ msgstr "Řádek objednávky odebrán"
 msgid "Setting a password here verifies the account immediately. Left empty, the customer has no password and cannot log in until they set one."
 msgstr ""
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User"
+msgstr ""
+
 #: src/lib/hooks/use-channel-availability-option.tsx
 #~ msgid "Same as in <0/>"
-#~ msgstr ""
+#~ msgstr "Stejné jako v <0/>"
 
 #: src/lib/components/layout/content-language-menu.tsx
 msgid "Content:"
@@ -1425,7 +1617,9 @@ msgid "Key"
 msgstr "Klíč"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
+#: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/navigation-confirmation.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Confirm"
 msgstr "Potvrdit"
 
@@ -1433,6 +1627,10 @@ msgstr "Potvrdit"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to complete draft order: {0}"
 msgstr "Nepodařilo se dokončit koncept objednávky: {0}"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Add or remove facet values for # variant} other {Add or remove facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {Přidat nebo odebrat hodnoty vlastností u # varianty} few {Přidat nebo odebrat hodnoty vlastností u # variant} many {Přidat nebo odebrat hodnoty vlastností u # varianty} other {Přidat nebo odebrat hodnoty vlastností u # variant}}"
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Failed to create collection"
@@ -1443,8 +1641,16 @@ msgid "{count, plural, one {Listed # product in selected Stores} other {Listed #
 msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to first page"
-msgstr "Přejít na první stránku"
+#~ msgid "Go to first page"
+#~ msgstr "Přejít na první stránku"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Stock: {stock}"
+msgstr "Sklad: {stock}"
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+msgid "Copy API key"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 msgid "Assign to Stores…"
@@ -1453,6 +1659,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Failed to create product"
 msgstr "Nepodařilo se vytvořit produkt"
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr "Správa"
 
 #: src/app/routes/_authenticated/_markets/hooks/use-market-detail.ts
 msgid "Successfully created market"
@@ -1466,9 +1676,17 @@ msgstr ""
 msgid "Customer"
 msgstr "Zákazník"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Unknown tax-inclusive rate"
+msgstr "Neznámá sazba včetně daně"
+
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Metadata returned by the payment handler."
 msgstr "Metadata vrácená zpracovatelem platby."
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select stores"
+msgstr ""
 
 #: src/lib/components/shared/channel-availability.tsx
 #~ msgid "Hide it in {channel} without affecting other channels."
@@ -1511,8 +1729,8 @@ msgid "Select the next state for the order"
 msgstr "Vyberte další stav pro objednávku"
 
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
-msgid "{count} selected"
-msgstr "{count} vybráno"
+#~ msgid "{count} selected"
+#~ msgstr "{count} vybráno"
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Locale"
@@ -1521,7 +1739,7 @@ msgstr "Lokalizace"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Scheduled Tasks"
-msgstr "Plánované úlohy"
+msgstr ""
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "{count, plural, one {Approved # pending seller listing} other {Approved # pending seller listings}}"
@@ -1532,6 +1750,7 @@ msgid "Enter transaction ID"
 msgstr "Zadat ID transakce"
 
 #: src/lib/components/data-table/refresh-button.tsx
+#: src/lib/components/data-table/refresh-button.tsx
 msgid "Refresh data"
 msgstr "Obnovit data"
 
@@ -1539,10 +1758,15 @@ msgstr "Obnovit data"
 msgid "Add widget"
 msgstr "Přidat widget"
 
-#. placeholder {0}: entityIds.length
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "Custom"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-msgid "Add or remove facet values for {0} {entityType}"
-msgstr "Přidat nebo odebrat hodnoty vlastností pro {0} {entityType}"
+#~ msgid "Add or remove facet values for {0} {entityType}"
+#~ msgstr "Přidat nebo odebrat hodnoty vlastností pro {0} {entityType}"
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-sheet.tsx
 msgid "These are the facet values for the <0>{facetName}</0> facet."
@@ -1556,6 +1780,15 @@ msgstr "Platba úspěšně přidána k objednávce"
 #~ msgid "Sets the stock level at which a variant is considered to be out of stock in this channel. Using a negative value enables backorder support. Product variants can override this."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set up shipping"
+msgstr "Nastavit dopravu"
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No assets"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Billing address set for order"
 msgstr "Fakturační adresa nastavena pro objednávku"
@@ -1567,6 +1800,10 @@ msgstr "Tržby"
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Failed to update zone"
 msgstr "Nepodařilo se aktualizovat zónu"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Saleable"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -1603,6 +1840,10 @@ msgstr "Nový sklad"
 msgid "Inherit from variant (Track)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
+msgid "Default shipping"
+msgstr ""
+
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Select row"
@@ -1621,6 +1862,7 @@ msgid "The Market of requests which name none. One of the allowed markets."
 msgstr ""
 
 #: src/lib/components/data-table/data-table-column-header.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Sort by {display}"
 msgstr "Seřadit podle {display}"
 
@@ -1635,6 +1877,10 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
 msgstr "Přidat řádek před"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Scroll tabs left"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Transition to {suggestedState}"
@@ -1677,7 +1923,6 @@ msgstr "ID transakce"
 msgid "Allocated"
 msgstr "Alokováno"
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Add another option group"
 #~ msgstr "Přidat další skupinu voleb"
 
@@ -1690,11 +1935,21 @@ msgstr "Nepodařilo se nastavit kupónový kód pro objednávku: {0}"
 msgid "Select what to do with remaining stock"
 msgstr "Zvolte, co se má stát se zbývajícími zásobami"
 
+#: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/nav-main.tsx
+msgid "Search"
+msgstr "Hledat"
+
+#: src/lib/components/data-table/data-table-settings-menu.tsx
 #: src/lib/components/data-table/data-table-settings-menu.tsx
 msgid "Table settings"
 msgstr "Nastavení tabulky"
 
-#: src/lib/components/layout/nav-user.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Unknown tax country"
+msgstr "Neznámá daňová země"
+
 #~ msgid "Explore Platform & Cloud"
 #~ msgstr "Prozkoumat Platform & Cloud"
 
@@ -1728,6 +1983,10 @@ msgstr "Kolekce úspěšně vytvořena"
 msgid "Price"
 msgstr "Cena"
 
+#: src/lib/components/shared/assigned-facet-values.tsx
+msgid "Search facet values…"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 msgid "Draft order"
@@ -1758,6 +2017,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Offer a product variant in a Store. New listings start as pending until the Store approves them."
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet"
+msgstr "Vyberte vlastnost"
 
 #: src/app/routes/_authenticated/_promotions/components/promotion-conditions-selector.tsx
 msgid "Add condition"
@@ -1795,12 +2058,20 @@ msgstr "Šířka"
 msgid "a global admin"
 msgstr ""
 
+#: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
+#~ msgid "facets"
+#~ msgstr "vlastnosti"
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select Variants"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 msgid "Only roles you can grant are shown."
+msgstr ""
+
+#: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
+msgid "Previous page"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
@@ -1815,7 +2086,15 @@ msgstr "Stáhnout jako soubor .env"
 msgid "When enabled, a promotion is available in the shop"
 msgstr "Když je povoleno, akce je dostupná v obchodě"
 
-#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+#: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+msgid "Remove {label} filter"
+msgstr "Odebrat filtr {label}"
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "Go to the pages of all selected jobs first"
+msgstr ""
+
 #~ msgid "When tracked, product variant stock levels will be automatically adjusted when sold. This setting can be overridden by individual product variants."
 #~ msgstr "Když je sledování povoleno, skladové úrovně variant produktů se automaticky upraví při prodeji. Toto nastavení může být přepsáno jednotlivými variantami produktů."
 
@@ -1859,10 +2138,9 @@ msgstr "API Keys"
 msgid "Search {name}..."
 msgstr "Hledat {name}..."
 
-#. placeholder {0}: selection.length
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
-msgid "{0, plural, one {Are you sure you want to remove # country from this zone?} other {Are you sure you want to remove # countries from this zone?}}"
-msgstr "{0, plural, one {Opravdu chcete odebrat # zemi z této zóny?} few {Opravdu chcete odebrat # země z této zóny?} other {Opravdu chcete odebrat # zemí z této zóny?}}"
+#~ msgid "{0, plural, one {Are you sure you want to remove # country from this zone?} other {Are you sure you want to remove # countries from this zone?}}"
+#~ msgstr "{0, plural, one {Opravdu chcete odebrat # zemi z této zóny?} few {Opravdu chcete odebrat # země z této zóny?} other {Opravdu chcete odebrat # zemí z této zóny?}}"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Edit asset"
@@ -1873,6 +2151,10 @@ msgstr "Upravit soubor"
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 msgid "Prices include tax"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "Open options"
+msgstr "Otevřít možnosti"
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Cancel payment"
@@ -1885,7 +2167,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Job Queue"
-msgstr "Fronta úloh"
+msgstr ""
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -1919,11 +2201,11 @@ msgstr "Obnovit URL segment ze zdrojového pole"
 msgid "Failed to load listings"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from global settings"
 #~ msgstr "Zdědit z globálních nastavení"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search facets..."
 msgstr "Hledat vlastnosti..."
 
@@ -1931,10 +2213,12 @@ msgstr "Hledat vlastnosti..."
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
+#: src/lib/components/shared/multi-select.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "No results found"
 msgstr "Nenalezeny žádné výsledky"
 
-#: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Current status"
 #~ msgstr "Aktuální stav"
 
@@ -1957,9 +2241,10 @@ msgstr "Změnit velikost obrázku zprava"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Settings Store"
-msgstr "Nastavení obchodu"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search product variants..."
 msgstr "Hledat varianty produktu..."
 
@@ -1984,6 +2269,11 @@ msgstr "Zbývá:"
 msgid "No duplicator found with code \"{duplicatorCode}\" for {entityName}s"
 msgstr "Nenalezen žádný duplikátor s kódem \"{duplicatorCode}\" pro {entityName}"
 
+#: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/shared/facet-value-selector.tsx
+msgid "Loading facet values"
+msgstr ""
+
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Prices include tax for default tax zone"
@@ -2001,6 +2291,13 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Total refund:"
 msgstr "Celkový refund:"
+
+#~ msgid "Notifications ({activeCount})"
+#~ msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Missing tax rate"
+msgstr "Chybějící daňová sazba"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -2037,12 +2334,15 @@ msgstr ""
 msgid "No countries found"
 msgstr "Nenalezeny žádné země"
 
+#: src/lib/providers/format-messages.ts
+msgid "Toggle sidebar"
+msgstr "Přepnout postranní panel"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Successfully created variants"
 msgstr "Varianty úspěšně vytvořeny"
 
-#: src/lib/components/data-input/slug-input.tsx
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Generate slug automatically"
 msgstr "Generovat URL segment automaticky"
@@ -2055,7 +2355,7 @@ msgstr "Příplatek"
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods.tsx
 msgid "Payment Methods"
-msgstr "Způsoby platby"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
@@ -2079,11 +2379,9 @@ msgstr "Vybrat soubor"
 msgid "No customers found"
 msgstr "Nenalezeni žádní zákazníci"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Use global out-of-stock threshold"
 #~ msgstr "Použít globální práh vyprodání"
 
-#: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "New product option group"
 #~ msgstr "Nová skupina voleb produktu"
 
@@ -2109,7 +2407,6 @@ msgstr "Celková částka k vrácení"
 msgid "Address deleted"
 msgstr "Adresa smazána"
 
-#: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #~ msgid "Only roles assigned to your account are available."
 #~ msgstr "K dispozici jsou pouze role přiřazené k vašemu účtu."
 
@@ -2129,11 +2426,11 @@ msgstr "Položka přidána k objednávce"
 msgid "Inherit from channel (Do not track)"
 msgstr ""
 
+#: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
 msgid "Edit focal point"
 msgstr "Upravit ohniskový bod"
 
-#: src/lib/components/shared/seller-selector.tsx
 #~ msgid "No sellers found"
 #~ msgstr "Nenalezeni žádní prodejci"
 
@@ -2197,6 +2494,10 @@ msgstr ""
 #~ msgid "Channel Languages"
 #~ msgstr "Jazyky kanálu"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "{count, plural, one {# error} other {# errors}}"
+msgstr "{count, plural, one {# chyba} few {# chyby} many {# chyby} other {# chyb}}"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Failed to create option group"
@@ -2206,9 +2507,14 @@ msgstr "Nepodařilo se vytvořit skupinu voleb"
 msgid "True"
 msgstr "Pravda"
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Select customer"
 msgstr "Vybrat zákazníka"
+
+#: src/lib/components/layout/command-palette.tsx
+msgid "Search pages and settings…"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order transitioned"
@@ -2218,13 +2524,13 @@ msgstr "Objednávka převedena"
 msgid "When enabled, a product is available in every Store where it is listed"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "This product has existing variants but no option groups defined. You need to add option groups before creating new variants."
 #~ msgstr "Tento produkt má existující varianty, ale nejsou definovány žádné skupiny voleb. Před vytvořením nových variant musíte přidat skupiny voleb."
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select products"
-msgstr ""
+msgstr "Vyberte produkty"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is before"
@@ -2236,7 +2542,6 @@ msgstr "je před"
 msgid "Tax country"
 msgstr ""
 
-#: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #~ msgid "This is a shared role. It can be assigned on every channel."
 #~ msgstr ""
 
@@ -2253,10 +2558,14 @@ msgstr ""
 msgid "Delete draft order"
 msgstr "Smazat koncept objednávky"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+#~ msgid "collections"
+#~ msgstr "kolekce"
+
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Catalog"
-msgstr "Katalog"
+#~ msgid "Catalog"
+#~ msgstr "Katalog"
 
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
 #: src/app/routes/_authenticated/_payment-methods/payment-methods_.$id.tsx
@@ -2309,12 +2618,27 @@ msgstr "Zahodit zbývající zásoby"
 msgid "Unlist"
 msgstr ""
 
-#: src/lib/components/data-input/datetime-input.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{sizeInKb} KB"
+msgstr "{sizeInKb} KB"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Store setup issue"
+msgstr "Problém s nastavením obchodu"
+
 #~ msgid "Now"
 #~ msgstr "Nyní"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-editor.tsx
+#: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
+#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
+#: src/app/routes/_authenticated/_channels/channels.tsx
+#: src/app/routes/_authenticated/_channels/channels.tsx
+#: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/lib/components/layout/channel-switcher.tsx
 #~ msgid "Channels"
 #~ msgstr "Kanály"
 
@@ -2330,6 +2654,14 @@ msgstr "před"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Failed to set customer for order: {0}"
 msgstr "Nepodařilo se nastavit zákazníka pro objednávku: {0}"
+
+#: src/app/routes/_authenticated/_orders/components/order-table.tsx
+msgid "Show fulfillment lines"
+msgstr ""
+
+#: src/lib/components/layout/dev-mode-indicator.tsx
+msgid "Turn off dev mode"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Size"
@@ -2361,7 +2693,7 @@ msgstr "Vrátit se zpět"
 msgid "+ {leftOver} more"
 msgstr "+ {leftOver} dalších"
 
-#. placeholder {0}: selection.length
+#. placeholder {0}: selectedRowIds.length
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "{0, plural, one {Removed # country from zone} other {Removed # countries from zone}}"
 msgstr "{0, plural, one {Odebrána # země ze zóny} few {Odebrány # země ze zóny} other {Odebráno # zemí ze zóny}}"
@@ -2370,9 +2702,16 @@ msgstr "{0, plural, one {Odebrána # země ze zóny} few {Odebrány # země ze z
 msgid "Use as the default billing address"
 msgstr "Použít jako výchozí fakturační adresu"
 
+#: src/lib/components/layout/nav-main.tsx
+msgid "Navigation shortcuts available. Press a highlighted key."
+msgstr "Jsou dostupné klávesové zkratky pro navigaci. Stiskněte zvýrazněnou klávesu."
+
+#: src/app/common/delete-bulk-action.tsx
 #: src/app/common/delete-bulk-action.tsx
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
@@ -2380,6 +2719,7 @@ msgstr "Použít jako výchozí fakturační adresu"
 #: src/lib/components/data-table/use-generated-columns.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
+#: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Delete"
 msgstr "Smazat"
 
@@ -2407,8 +2747,8 @@ msgid "Countries"
 msgstr "Země"
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
-msgid "Loading metrics…"
-msgstr "Načítání metrik…"
+#~ msgid "Loading metrics…"
+#~ msgstr "Načítání metrik…"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer account verified"
@@ -2419,12 +2759,14 @@ msgstr ""
 msgid "Unlist from Store…"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No shipping for a zone"
+msgstr "Žádná doprava pro některou zónu"
+
 #: src/app/routes/_authenticated/_administrators/components/role-permissions-display.tsx
 msgid "Read"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Failed to create product options"
 #~ msgstr "Nepodařilo se vytvořit volby produktu"
 
@@ -2456,9 +2798,12 @@ msgstr ""
 msgid "Select variant"
 msgstr ""
 
-#: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "selected collection"
 #~ msgstr "vybraná kolekce"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select asset"
+msgstr "Vyberte soubor"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -2493,6 +2838,14 @@ msgstr "Nová volba"
 msgid "Allowed markets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "excl. tax"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "incl. tax"
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Usage limit"
 msgstr "Limit použití"
@@ -2509,6 +2862,10 @@ msgstr ""
 msgid "Loading global settings..."
 msgstr "Načítání globálních nastavení..."
 
+#: src/lib/components/layout/nav-projects.tsx
+msgid "Share Project"
+msgstr "Sdílet projekt"
+
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Address updated successfully"
 msgstr "Adresa úspěšně aktualizována"
@@ -2523,17 +2880,20 @@ msgstr "Vytvořeno"
 #: src/lib/components/shared/channel-availability.tsx
 #: src/lib/hooks/use-channel-availability-option.tsx
 #~ msgid "Hidden"
-#~ msgstr ""
+#~ msgstr "Skryté"
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 msgid "Loading addresses..."
 msgstr "Načítání adres..."
 
+#: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
+msgid "Remove {tag}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #~ msgid "Remove {0} on {1}"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Select a target collection to move {0} to."
 #~ msgstr "Vyberte cílovou kolekci pro přesunutí {0}."
 
@@ -2543,8 +2903,8 @@ msgid "Failed to unset billing address for order: {0}"
 msgstr "Nepodařilo se odebrat fakturační adresu z objednávky: {0}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
-msgstr ""
+#~ msgid "When enabled, this variant uses the out-of-stock threshold set on the channel instead of its own value."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer details updated"
@@ -2563,6 +2923,10 @@ msgstr "Použít"
 msgid "Search tax rates..."
 msgstr "Hledat daňové sazby..."
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Navigate"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 msgid "New product option"
 msgstr "Nová volba produktu"
@@ -2572,6 +2936,10 @@ msgstr "Nová volba produktu"
 msgid "Every Market"
 msgstr ""
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Add or remove facet values for # product} other {Add or remove facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {Přidat nebo odebrat hodnoty vlastností u # produktu} few {Přidat nebo odebrat hodnoty vlastností u # produktů} many {Přidat nebo odebrat hodnoty vlastností u # produktu} other {Přidat nebo odebrat hodnoty vlastností u # produktů}}"
+
 #. placeholder {0}: conflict.name
 #. placeholder {1}: conflict.sku
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -2579,8 +2947,8 @@ msgid "A variant with these options already exists: {0} ({1})"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
-msgid "Go to last page"
-msgstr "Přejít na poslední stránku"
+#~ msgid "Go to last page"
+#~ msgstr "Přejít na poslední stránku"
 
 #: src/app/routes/_authenticated/_sales-channels/components/assortment-label.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -2616,7 +2984,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
-#: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/data-table/data-table-filter-dialog.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/data-table/views-sheet.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -2630,6 +2998,7 @@ msgstr ""
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 #: src/lib/components/shared/rich-text-editor/link-bubble-menu.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Cancel"
 msgstr "Zrušit"
 
@@ -2653,13 +3022,18 @@ msgstr "Nepodařilo se aktualizovat vlastní pole objednávky: {0}"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Previous"
-msgstr ""
+msgstr "Předchozí"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Successfully created product variant"
 msgstr "Varianta produktu úspěšně vytvořena"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select administrator"
+msgstr "Vyberte správce"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund from this method"
@@ -2674,11 +3048,14 @@ msgstr "Refund z tohoto způsobu"
 msgid "Postal Code"
 msgstr "PSČ"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Inc. Tax"
+msgstr "Vč. daně"
+
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Out of stock"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 #~ msgid "Add product options first"
 #~ msgstr "Nejprve přidejte volby produktu"
 
@@ -2693,16 +3070,21 @@ msgstr "Nová daňová kategorie"
 msgid "Listings"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Add option"
 #~ msgstr "Přidat volbu"
 
-#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Partial refund completed"
 #~ msgstr "Částečné vrácení dokončeno"
 
+#~ msgid "{0, plural, one {Assigned {entityIdsLength} {entityLabel} to {1} channel} other {Assigned {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Přiřazeno: {entityIdsLength} {entityLabel} do {1} kanálu} few {Přiřazeno: {entityIdsLength} {entityLabel} do {2} kanálů} many {Přiřazeno: {entityIdsLength} {entityLabel} do {2} kanálu} other {Přiřazeno: {entityIdsLength} {entityLabel} do {2} kanálů}}"
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Discounts for the modified order"
+msgstr ""
+
+#: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
+msgid "Column options"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -2713,7 +3095,12 @@ msgstr "Nastavit vlastní pole"
 #: src/app/routes/_authenticated/_collections/collections.tsx
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Collections"
-msgstr "Kolekce"
+msgstr ""
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+#: src/lib/components/data-input/struct-form-input.tsx
+msgid "Done"
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/components/shipping-eligibility-checker-selector.tsx
 msgid "Select Shipping Eligibility Checker"
@@ -2727,7 +3114,6 @@ msgstr "Smazat variantu"
 msgid "No modifications made"
 msgstr "Nebyly provedeny žádné úpravy"
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #~ msgid "What this administrator can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
 
@@ -2771,7 +3157,7 @@ msgstr "Převést na {0}"
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 #: src/app/routes/_authenticated/_tax-categories/tax-categories.tsx
 msgid "Tax Categories"
-msgstr "Daňové kategorie"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 msgid "Private collections are not visible in the shop"
@@ -2805,7 +3191,7 @@ msgstr "Plánovaná úloha nemohla být provedena"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
 msgid "Customer Groups"
-msgstr "Skupiny zákazníků"
+msgstr ""
 
 #: src/lib/hooks/use-set-listing-status.ts
 msgid "Listing approved"
@@ -2814,6 +3200,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/lib/components/data-display/boolean.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -2839,12 +3226,25 @@ msgid "{operator}"
 msgstr "{operator}"
 
 #: src/app/routes/_authenticated/_customer-groups/customer-groups.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search customer groups..."
 msgstr "Hledat skupiny zákazníků..."
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "Refund required"
 msgstr "Vyžadován refund"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collections"
+msgstr "Vyberte kolekce"
+
+#: src/lib/providers/format-messages.ts
+msgid "{label} marked. Press Backspace again to remove it."
+msgstr "{label} označeno. Dalším stisknutím Backspace položku odeberete."
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "On hand"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/fulfill-order-dialog.tsx
@@ -2876,9 +3276,17 @@ msgstr "Žádné hodnoty vlastností"
 msgid "None"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "A check could not run"
+msgstr "Kontrolu se nepodařilo spustit"
+
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "A reason for the refund is required"
 msgstr "Je vyžadován důvod vrácení"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Unknown"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Could not remove option group"
@@ -2959,9 +3367,14 @@ msgstr ""
 msgid "Successfully updated profile"
 msgstr "Profil úspěšně aktualizován"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select collection"
+msgstr "Vyberte kolekci"
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 #: src/lib/components/data-table/data-table-filter-badge.tsx
+#: src/lib/components/data-table/data-table-filter-chip-label.tsx
 #~ msgid "end"
 #~ msgstr "konec"
 
@@ -2982,20 +3395,28 @@ msgstr ""
 msgid "The country whose tax rate the entered prices include, normally your own. It should be in the default tax zone."
 msgstr ""
 
+#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
+#: src/lib/components/data-input/struct-form-input.tsx
 #: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Edit"
 msgstr "Upravit"
 
-#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #~ msgid "Variant updated successfully"
 #~ msgstr "Varianta úspěšně aktualizována"
+
+#: src/lib/components/shared/entity-assets.tsx
+msgid "No featured asset"
+msgstr ""
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Filter by collection name"
 msgstr "Filtrovat podle názvu kolekce"
+
+#~ msgid "Remove {channelName} from {channelToken}"
+#~ msgstr "Odebrat {channelName} z {channelToken}"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -3025,13 +3446,19 @@ msgstr "Začíná"
 msgid "Duplicate"
 msgstr "Duplikovat"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer group"
+msgstr "Vyberte skupinu zákazníků"
+
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/customer-group-selector.tsx
+#: src/lib/providers/format-messages.ts
 msgid "No results"
 msgstr "Žádné výsledky"
 
+#: src/lib/components/data-table/data-table-view-options.tsx
 #: src/lib/components/data-table/data-table-view-options.tsx
 msgid "Column settings"
 msgstr "Nastavení sloupců"
@@ -3050,6 +3477,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 #: src/app/routes/_authenticated/_customer-pools/customer-pools_.$id.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-order-table.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
@@ -3097,6 +3525,7 @@ msgid "Resume products in Store"
 msgstr ""
 
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Remove from zone"
 msgstr "Odebrat ze zóny"
 
@@ -3129,6 +3558,10 @@ msgstr "Nepodařilo se přiřadit skupinu voleb"
 msgid "Failed to update asset"
 msgstr "Nepodařilo se aktualizovat soubor"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product"
+msgstr "Vyberte produkt"
+
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Successfully updated stock location"
 msgstr "Sklad úspěšně aktualizován"
@@ -3138,8 +3571,8 @@ msgid "Created a copy of the price list"
 msgstr ""
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
-msgid "Confirm Action"
-msgstr "Potvrdit akci"
+#~ msgid "Confirm Action"
+#~ msgstr "Potvrdit akci"
 
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "Successfully updated country"
@@ -3187,6 +3620,10 @@ msgstr "Vrátit dopravu"
 msgid "Readonly"
 msgstr "Pouze pro čtení"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+#~ msgid "Select channel"
+#~ msgstr "Vyberte kanál"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to duplicate global view"
 msgstr "Nepodařilo se duplikovat globální pohled"
@@ -3201,8 +3638,8 @@ msgstr "Testovat způsob dopravy"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
-msgid "Facet Values"
-msgstr "Hodnoty vlastností"
+#~ msgid "Facet Values"
+#~ msgstr "Hodnoty vlastností"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Successfully updated asset"
@@ -3229,8 +3666,9 @@ msgstr "{0} zákazníků"
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "API Keys"
-msgstr "API Keys"
+msgstr ""
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/language-selector.tsx
 msgid "Select a language"
 msgstr "Vyberte jazyk"
@@ -3741,7 +4179,6 @@ msgid "Rate"
 msgstr "Sazba"
 
 #: src/lib/components/shared/store-listings-block.tsx
-#: src/lib/components/shared/store-listings-block.tsx
 msgid "Failed to load Store listings."
 msgstr ""
 
@@ -3758,11 +4195,9 @@ msgid "Size, colour, etc."
 msgstr "Velikost, barva atd."
 
 #: src/lib/components/shared/facet-value-selector.tsx
-#: src/lib/components/shared/facet-value-selector.tsx
 msgid "Browse facets"
 msgstr "Procházet fasety"
 
-#: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "{0} items"
 #~ msgstr ""
 
@@ -3808,13 +4243,18 @@ msgstr "Odesláno"
 msgid "Save View"
 msgstr "Uložit zobrazení"
 
+#: src/lib/hooks/use-channel-availability-list.tsx
+#~ msgid "In channel"
+#~ msgstr ""
+
+#. placeholder {0}: ids.length
 #. placeholder {0}: selectedIds.size
 #. placeholder {0}: selectedTags.length
-#. placeholder {0}: selectedValues.size
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
-#: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
+#: src/lib/components/data-table/data-table.tsx
+#: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 msgid "{0} selected"
 msgstr "{0} vybráno"
@@ -3835,6 +4275,10 @@ msgstr ""
 msgid "Selected Items"
 msgstr "Vybrané položky"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Set shipping zone"
+msgstr "Nastavit zónu dopravy"
+
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Values"
 msgstr "Hodnoty"
@@ -3842,6 +4286,10 @@ msgstr "Hodnoty"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Customer set for order"
 msgstr "Zákazník nastaven pro objednávku"
+
+#: src/lib/components/data-table/use-generated-columns.tsx
+msgid "Delete this item?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
 msgid "Failed to delete the price"
@@ -3854,11 +4302,11 @@ msgstr ""
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Facets"
-msgstr "Vlastnosti"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
-msgid "{count, plural, one {Are you sure you want to remove {count} customer from this group?} other {Are you sure you want to remove {count} customers from this group?}}"
-msgstr "{count, plural, one {Opravdu chcete odebrat {count} zákazníka z této skupiny?} few {Opravdu chcete odebrat {count} zákazníky z této skupiny?} other {Opravdu chcete odebrat {count} zákazníků z této skupiny?}}"
+#~ msgid "{count, plural, one {Are you sure you want to remove {count} customer from this group?} other {Are you sure you want to remove {count} customers from this group?}}"
+#~ msgstr "{count, plural, one {Opravdu chcete odebrat {count} zákazníka z této skupiny?} few {Opravdu chcete odebrat {count} zákazníky z této skupiny?} other {Opravdu chcete odebrat {count} zákazníků z této skupiny?}}"
 
 #: src/app/common/relation-multi-selectors.tsx
 #: src/app/routes/_authenticated/_countries/countries.tsx
@@ -3878,6 +4326,10 @@ msgstr "Sklad na skladě"
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search index rebuild could not be started"
 msgstr "Přebudování vyhledávacího indexu nemohlo být spuštěno"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select order"
+msgstr "Vyberte objednávku"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 msgid "Shipping Address"
@@ -3921,14 +4373,22 @@ msgstr ""
 msgid "Generate variants"
 msgstr "Vygenerovat varianty"
 
+#: src/lib/components/shared/asset/asset-preview.tsx
+msgid "Previous asset"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Role"
-msgstr ""
+msgstr "Role"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is null"
 msgstr "je null"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "{count, plural, one {# warning} other {# warnings}}"
+msgstr "{count, plural, one {# upozornění} few {# upozornění} many {# upozornění} other {# upozornění}}"
 
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-sheet.tsx
 msgid "These are the customers in the <0>{customerGroupName}</0> customer group."
@@ -3936,8 +4396,13 @@ msgstr "Toto jsou zákazníci ve skupině zákazníků <0>{customerGroupName}</0
 
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 #: src/lib/components/data-table/manage-global-views-button.tsx
+#: src/lib/components/data-table/manage-global-views-button.tsx
 msgid "Manage global views"
 msgstr "Spravovat globální pohledy"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select store"
+msgstr ""
 
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
@@ -3975,13 +4440,17 @@ msgstr ""
 msgid "Failed to update product option"
 msgstr "Nepodařilo se aktualizovat možnost produktu"
 
-#: src/lib/components/login/login-form.tsx
 #~ msgid "<0>Forgot password?</0><1>Request reset</1>"
 #~ msgstr "<0>Zapomněli jste heslo?</0><1>Požádat o reset</1>"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 msgid "Coupon code"
 msgstr "Kód kupónu"
+
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+msgid "Cancel jobs"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Customer verified"
@@ -4016,7 +4485,6 @@ msgstr "Nelze přesunout kolekci do jejího vlastního potomka"
 msgid "New Tax Category"
 msgstr "Nová daňová kategorie"
 
-#: src/app/routes/_authenticated/_products/components/create-product-variants.tsx
 #~ msgid "No stock locations available on current channel"
 #~ msgstr "Na aktuálním kanále nejsou k dispozici žádné sklady"
 
@@ -4027,6 +4495,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #~ msgid "Successfully created channel"
 #~ msgstr "Kanál úspěšně vytvořen"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Change password"
+msgstr "Změnit heslo"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Successfully updated customer"
@@ -4044,7 +4516,10 @@ msgstr "Zobrazit data"
 msgid "Delete View"
 msgstr "Smazat pohled"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Tax country outside the default zone"
+msgstr "Daňová země mimo výchozí zónu"
+
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to the selected channels"
 #~ msgstr ""
 
@@ -4057,8 +4532,8 @@ msgid "More views"
 msgstr "Více pohledů"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-msgid "(incl. {taxRate}% tax)"
-msgstr ""
+#~ msgid "(incl. {taxRate}% tax)"
+#~ msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit the selected image properties"
@@ -4080,11 +4555,13 @@ msgstr ""
 #~ msgid "Successfully removed {successCount} facets from channel"
 #~ msgstr "Úspěšně odebráno {successCount} vlastností z kanálu"
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #~ msgid "What this API key can do on the selected channel, derived from the roles assigned above. Edit the roles to change it."
 #~ msgstr ""
 
-#: src/lib/components/shared/store-listings-block.tsx
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+msgid "The clipboard is not available. Select the API key and copy it by hand."
+msgstr ""
+
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Loading stores..."
@@ -4106,7 +4583,6 @@ msgstr "Uspořádat"
 msgid "Recalculate shipping"
 msgstr "Přepočítat dopravu"
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Select which options should apply to the existing variant \"{0}\""
 #~ msgstr "Vyberte, které volby by se měly vztahovat na existující variantu \"{0}\""
 
@@ -4117,11 +4593,9 @@ msgstr "{totalItems, plural, one {Nalezen # soubor} few {Nalezeny # soubory} oth
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
 #: src/app/routes/_authenticated/_assets/assets.tsx
-#: src/app/routes/_authenticated/_collections/collections_.$id.tsx
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#: src/app/routes/_authenticated/components/main-form-assets.tsx
 msgid "Assets"
-msgstr "Soubory"
+msgstr ""
 
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading..."
@@ -4187,7 +4661,6 @@ msgstr "Nejprodávanější produkty"
 msgid "All types"
 msgstr "Všechny typy"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Select channels to assign {0} {entityType} to"
 #~ msgstr ""
 
@@ -4233,16 +4706,18 @@ msgstr ""
 msgid "after"
 msgstr "po"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
-#~ msgid "Channel"
-#~ msgstr "Kanál"
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "Channel"
+msgstr "Kanál"
 
+#: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Copy"
 msgstr "Kopírovat"
 
 #. js-lingui-explicit-id
-#: src/lib/framework/defaults.ts
 #~ msgid "Healthchecks"
 #~ msgstr "Kontroly stavu"
 
@@ -4275,6 +4750,10 @@ msgstr "Obrázek"
 msgid "Successfully created administrator"
 msgstr "Administrátor byl úspěšně vytvořen"
 
+#: src/app/routes/_authenticated/_product-variants/components/product-variant-bulk-actions.tsx
+#~ msgid "variants"
+#~ msgstr "varianty"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Product Options"
@@ -4293,6 +4772,12 @@ msgstr "{0, plural, one {Přesouvání # kolekce na nejvyšší úroveň} few {P
 msgid "Refund only partially completed"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/providers/format-messages.ts
+msgid "Remove {name}"
+msgstr "Odebrat {name}"
+
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 msgid "Creating..."
@@ -4306,9 +4791,19 @@ msgstr "Opravdu chcete smazat tento globální pohled? Tuto akci nelze vrátit z
 msgid "Remove {label}"
 msgstr ""
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "Assigned {items} to {succeededChannels}"
+#~ msgstr "Přiřazeno: {items}, cíl: {succeededChannels}"
+
 #: src/app/routes/_authenticated/_products/components/force-remove-option-group-dialog.tsx
 msgid "Force remove option group"
 msgstr "Vynutit odebrání skupiny možností"
+
+#. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
+msgid "Home"
+msgstr "Domů"
 
 #: src/app/routes/_authenticated/_profile/profile.tsx
 msgid "Added"
@@ -4320,8 +4815,8 @@ msgid "Customer history"
 msgstr "Historie zákazníka"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
-msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
-msgstr "Úspěšně aktualizovány hodnoty vlastností pro {entityIdsLength} {entityType}"
+#~ msgid "Successfully updated facet values for {entityIdsLength} {entityType}"
+#~ msgstr "Úspěšně aktualizovány hodnoty vlastností pro {entityIdsLength} {entityType}"
 
 #: src/lib/components/shared/asset/hotspot-editor.tsx
 msgid "Select an item, then click the drawing to place its hotspot."
@@ -4331,7 +4826,6 @@ msgstr ""
 msgid "Failed to remove customer from group"
 msgstr "Nepodařilo se odebrat zákazníka ze skupiny"
 
-#: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "1 property"
 #~ msgstr ""
 
@@ -4348,9 +4842,21 @@ msgstr ""
 msgid "Upload failed (HTTP {detail})"
 msgstr ""
 
+#: src/lib/components/shared/rich-text-editor/table-delete-menu.tsx
+msgid "Delete table"
+msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variants"
+msgstr "Vyberte varianty produktu"
+
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-entries.ts
 msgid "Failed to save the price"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "Loading time"
+msgstr "Načítání času"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
@@ -4367,6 +4873,10 @@ msgstr "Fakturační adresa změněna"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Manage option groups"
+msgstr ""
+
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
+msgid "We couldn't load the orders summary"
 msgstr ""
 
 #: src/lib/components/data-input/select-with-options.tsx
@@ -4395,8 +4905,9 @@ msgstr "Celková částka k vrácení překračuje maximální vratnou částku 
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Next"
-msgstr ""
+msgstr "Další"
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Delete Global View"
@@ -4473,6 +4984,11 @@ msgstr "Hodnoty voleb"
 msgid "Default Billing Address"
 msgstr "Výchozí fakturační adresa"
 
+#: src/app/routes/_authenticated.tsx
+#: src/app/routes/_authenticated/index.tsx
+msgid "Home"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 msgid "No customer"
@@ -4481,6 +4997,10 @@ msgstr "Žádný zákazník"
 #: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 msgid "Failed to remove countries from zone"
 msgstr "Nepodařilo se odstranit země ze zóny"
+
+#: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
+#~ msgid "promotions"
+#~ msgstr "akce"
 
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
@@ -4497,11 +5017,9 @@ msgctxt "date-range"
 msgid "Yesterday"
 msgstr "Včera"
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Option name"
 #~ msgstr "Název volby"
 
-#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #~ msgid "Are you sure you want to remove {0} {1} from this zone?"
 #~ msgstr "Opravdu chcete odebrat {0} {1} z této zóny?"
 
@@ -4526,7 +5044,10 @@ msgstr "Přidávání {0} příplatků"
 msgid "Customer group"
 msgstr ""
 
-#: src/lib/components/shared/rich-text-editor/link-dialog.tsx
+#: src/lib/components/data-table/data-table-filter-dialog.tsx
+msgid "Set filter criteria for the {columnName} column"
+msgstr "Nastavte kritéria filtru pro sloupec {columnName}"
+
 #~ msgid "Link href"
 #~ msgstr "URL odkazu"
 
@@ -4550,16 +5071,26 @@ msgstr "Historie objednávky"
 msgid "Override"
 msgstr "Přepsat"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit channel"
+msgstr "Upravit kanál"
+
+#~ msgid "Notifications"
+#~ msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Select a state"
+msgstr "Vyberte stav"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
-#: src/lib/components/shared/multi-select.tsx
 msgid "+{hiddenCount} more"
-msgstr ""
+msgstr "+{hiddenCount} další"
 
 #: src/app/routes/_authenticated/_stores/hooks/use-store-detail.ts
 msgid "Failed to update store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Transaction ID is required"
 #~ msgstr "ID transakce je povinné"
 
@@ -4582,8 +5113,8 @@ msgid "Global view renamed successfully"
 msgstr "Globální pohled úspěšně přejmenován"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
-msgid "No tags selected"
-msgstr "Nejsou vybrány žádné štítky"
+#~ msgid "No tags selected"
+#~ msgstr "Nejsou vybrány žádné štítky"
 
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -4594,6 +5125,10 @@ msgstr "Zpět"
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View renamed successfully"
 msgstr "Pohled úspěšně přejmenován"
+
+#: src/lib/components/data-table/use-generated-columns.tsx
+msgid "Delete \"{name}\"?"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Bullet list"
@@ -4608,8 +5143,8 @@ msgid "None means every Market of the currency."
 msgstr ""
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
-msgid "Last Result"
-msgstr "Poslední výsledek"
+#~ msgid "Last Result"
+#~ msgstr "Poslední výsledek"
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Added to group"
@@ -4625,11 +5160,11 @@ msgid "Impersonation sessions"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: src/app/routes/_authenticated/index.tsx
 #: src/lib/framework/defaults.ts
-msgid "Insights"
-msgstr "Přehledy"
+#~ msgid "Insights"
+#~ msgstr "Přehledy"
 
-#: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Create Variants"
 #~ msgstr "Vytvořit varianty"
 
@@ -4641,6 +5176,16 @@ msgstr "Vodorovná čára"
 #: src/app/routes/_authenticated/_shipping-methods/components/test-single-method-result.tsx
 msgid "Testing shipping method..."
 msgstr "Testování způsobu dopravy..."
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+msgid "API key"
+msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add tax rate"
+msgstr "Přidat daňovou sazbu"
 
 #: src/lib/components/layout/nav-user.tsx
 msgctxt "theme"
@@ -4675,6 +5220,7 @@ msgstr "Uložit změny"
 
 #: src/app/common/catalog-item-lists/catalog-item-lists.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search products..."
 msgstr "Hledat produkty..."
@@ -4688,7 +5234,6 @@ msgstr "Neznámý produkt"
 msgid "Address updated"
 msgstr "Adresa aktualizována"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to {0} channels"
 #~ msgstr ""
 
@@ -4701,12 +5246,10 @@ msgid "Select value"
 msgstr "Vyberte hodnotu"
 
 #. placeholder {0}: action.label
-#. placeholder {0}: entityType === 'products' ? 'Product' : 'Variant'
 #. placeholder {0}: entry.type.replace(/_/g, ' ').toLowerCase()
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/state-transition-control.tsx
-#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "{0}"
 msgstr "{0}"
 
@@ -4738,6 +5281,10 @@ msgstr ""
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "No global languages configured"
 msgstr "Nejsou nakonfigurovány žádné globální jazyky"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "View options"
+msgstr ""
 
 #. placeholder {0}: removedLines.length
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
@@ -4774,9 +5321,17 @@ msgstr "Uložit rozložení"
 msgid "Password reset verified"
 msgstr "Obnovení hesla ověřeno"
 
+#: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
+#~ msgid "option groups"
+#~ msgstr "skupiny voleb"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Failed to delete view"
 msgstr "Nepodařilo se smazat pohled"
+
+#: src/app/routes/_authenticated/_payment-methods/components/payment-method-bulk-actions.tsx
+#~ msgid "payment methods"
+#~ msgstr "způsoby platby"
 
 #: src/lib/components/shared/navigation-confirmation.tsx
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
@@ -4784,6 +5339,16 @@ msgstr "Opravdu chcete opustit tuto stránku? Všechny neuložené změny budou 
 
 #: src/lib/components/shared/channel-color-picker.tsx
 msgid "Color 1"
+msgstr ""
+
+#: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
+#: src/lib/framework/layout-engine/page-layout.tsx
+#: src/lib/framework/layout-engine/page-layout.tsx
+msgid "More actions"
+msgstr "Další akce"
+
+#: src/lib/components/data-table/data-table-bulk-action-item.tsx
+msgid "Confirm action"
 msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
@@ -4803,12 +5368,17 @@ msgid "Request a new link"
 msgstr "Vyžádat nový odkaz"
 
 #: src/lib/components/data-table/data-table-settings-menu.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Columns"
 msgstr "Sloupce"
 
 #: src/lib/components/shared/asset/hotspot-canvas.tsx
 msgid "Place hotspot"
 msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No default shipping zone"
+msgstr "Žádná výchozí zóna dopravy"
 
 #: src/lib/components/shared/rich-text-editor/rich-text-editor.tsx
 msgid "Failed to upload image"
@@ -4844,6 +5414,11 @@ msgstr "Je výchozí daňová kategorie"
 msgid "Slug is set"
 msgstr "URL segment je nastaven"
 
+#. placeholder {0}: tag.value
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+msgid "Restore {0}"
+msgstr ""
+
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "Excluded in this Market"
 msgstr ""
@@ -4852,6 +5427,9 @@ msgstr ""
 msgid "Failed to update focal point"
 msgstr "Nepodařilo se aktualizovat ohniskový bod"
 
+#~ msgid "Failed to assign {entityIdsLength} {entityLabel} to the selected channels"
+#~ msgstr "Přiřazení {entityIdsLength} {entityLabel} vybraným kanálům se nezdařilo"
+
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully updated zone"
 msgstr "Zóna úspěšně aktualizována"
@@ -4859,6 +5437,11 @@ msgstr "Zóna úspěšně aktualizována"
 #: src/lib/components/shared/customer-address-form.tsx
 msgid "State/Province"
 msgstr "Stát/Kraj"
+
+#. placeholder {0}: row.original.id
+#: src/app/routes/_authenticated/_system/job-queue.tsx
+msgid "Actions for job {0}"
+msgstr "Akce pro úlohu {0}"
 
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 msgid "Assign to Stores"
@@ -4877,8 +5460,8 @@ msgid "Failed to create tax category"
 msgstr "Nepodařilo se vytvořit daňovou kategorii"
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
-msgid "Set filter criteria for the {columnId} column"
-msgstr "Nastavit kritéria filtru pro sloupec {columnId}"
+#~ msgid "Set filter criteria for the {columnId} column"
+#~ msgstr "Nastavit kritéria filtru pro sloupec {columnId}"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
@@ -4901,12 +5484,16 @@ msgid "Job Queue"
 msgstr "Fronta úloh"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
-msgid "Please confirm you have saved the API key before closing."
-msgstr "Potvrďte prosím, že jste si API key uložili, než zavřete."
+#~ msgid "Please confirm you have saved the API key before closing."
+#~ msgstr "Potvrďte prosím, že jste si API key uložili, než zavřete."
+
+#: src/lib/components/shared/asset/asset-gallery.tsx
+msgid "View"
+msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
-msgid "Confirm deletion"
-msgstr "Potvrdit smazání"
+#~ msgid "Confirm deletion"
+#~ msgstr "Potvrdit smazání"
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 msgid "Failed to modify order"
@@ -4920,7 +5507,6 @@ msgstr "Včetně daně {taxRate}%"
 msgid "Order metrics"
 msgstr "Metriky objednávek"
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #~ msgid "You can only grant a role on a channel where you hold all of that role's permissions yourself."
 #~ msgstr ""
 
@@ -4931,6 +5517,10 @@ msgstr "Potvrďte nové heslo"
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Select display language"
 msgstr "Vyberte jazyk rozhraní"
+
+#: src/app/common/delete-bulk-action.tsx
+msgid "Failed to delete {count} {entityName}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
@@ -4952,7 +5542,7 @@ msgstr "Odkazy pro obnovení hesla platí jen omezenou dobu. Pro obnovení hesla
 msgid "Authentication methods"
 msgstr "Metody ověření"
 
-#: src/lib/components/data-table/data-table-filter-badge.tsx
+#: src/lib/components/data-table/data-table-filter-chip-label.tsx
 msgid "start"
 msgstr "začátek"
 
@@ -4965,16 +5555,19 @@ msgid "in"
 msgstr "v"
 
 #: src/lib/components/shared/role-selector.tsx
-msgid "Search roles..."
-msgstr "Hledat role..."
+#~ msgid "Search roles..."
+#~ msgstr "Hledat role..."
 
-#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Successfully cancelled {fulfilled} jobs"
 #~ msgstr "Úspěšně zrušeno {fulfilled} úloh"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Checking the store setup…"
-msgstr ""
+msgstr "Kontrola nastavení obchodu…"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+#~ msgid "Select channels"
+#~ msgstr "Vyberte kanály"
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 msgid "None of the {CANDIDATE_POOL_SIZE} sampled variants are at or below {threshold}. Others may still be low."
@@ -4984,7 +5577,7 @@ msgstr "Žádná z {CANDIDATE_POOL_SIZE} vzorkovaných variant není na úrovni 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 msgid "Product Variants"
-msgstr "Varianty produktů"
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Manage Global Views"
@@ -4998,11 +5591,11 @@ msgstr ""
 msgid "Processing..."
 msgstr "Zpracování..."
 
-#: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems} {0} found"
 #~ msgstr "Nalezeno {totalItems} {0}"
 
 #: src/lib/components/date-range-picker.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Select date range"
 msgstr "Vyberte časové období"
 
@@ -5010,6 +5603,7 @@ msgstr "Vyberte časové období"
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "Product"
 msgstr "Produkt"
 
@@ -5047,19 +5641,22 @@ msgstr ""
 #~ msgid "Assign"
 #~ msgstr "Přiřadit"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select assets"
+msgstr "Vyberte soubory"
+
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
 msgid "Charges"
 msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This server cannot check the store setup."
-msgstr ""
+msgstr "Tento server nemůže zkontrolovat nastavení obchodu."
 
 #: src/app/routes/_authenticated/_sellers/sellers_.$id.tsx
 msgid "Successfully created seller"
 msgstr "Prodejce úspěšně vytvořen"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to {0} of {1} channels"
 #~ msgstr ""
 
@@ -5069,16 +5666,21 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #~ msgid "Only roles you hold are shown."
-#~ msgstr ""
+#~ msgstr "Zobrazují se pouze role, které sami máte."
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "We couldn't load assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Try again"
 msgstr "Zkusit znovu"
 
@@ -5094,10 +5696,15 @@ msgstr ""
 msgid "This role will be shared, so it can be assigned in every Store and for every Seller."
 msgstr ""
 
+#: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
+msgid "Row options"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Failed to update product variant"
 msgstr "Nepodařilo se aktualizovat variantu produktu"
 
+#: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Drag to reorder"
 msgstr "Přetažením změnit pořadí"
@@ -5110,14 +5717,17 @@ msgstr ""
 #: src/app/routes/_authenticated/_zones/zones.tsx
 #: src/app/routes/_authenticated/_zones/zones.tsx
 msgid "Zones"
-msgstr "Zóny"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "Choose what to do with any stock remaining in the {count, plural, one {# stock location} other {# stock locations}} you are deleting. All selected locations transfer their remaining stock into the single location you choose, or discard it."
 msgstr "Zvolte, co se má stát se zásobami, které zůstávají na {count, plural, one {# skladovém místě} few {# skladových místech} other {# skladových místech}}, jež mažete. Všechna vybraná místa převedou zbývající zásoby do jednoho místa, které zvolíte, nebo je zahodí."
 
 #: src/app/routes/_authenticated/_facets/components/facet-values-table.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
+#: src/lib/components/shared/facet-value-selector.tsx
 #: src/lib/components/shared/facet-value-selector.tsx
 msgid "Search facet values..."
 msgstr "Hledat hodnoty faset..."
@@ -5125,6 +5735,10 @@ msgstr "Hledat hodnoty faset..."
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Note"
 msgstr "Poznámka"
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
+msgid "{count, plural, one {Remove {count} customer from this group?} other {Remove {count} customers from this group?}}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
@@ -5180,8 +5794,11 @@ msgid "Select one or more Stores to unlist {count, plural, one {# selected produ
 msgstr ""
 
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
+#: src/lib/components/shared/assigned-facet-values.tsx
 msgid "Facet values"
 msgstr "Hodnoty vlastností"
 
@@ -5189,10 +5806,15 @@ msgstr "Hodnoty vlastností"
 msgid "The settings of the Market which is created with the Store."
 msgstr ""
 
+#: src/lib/components/layout/command-palette.tsx
+msgid "Search the Dashboard"
+msgstr ""
+
 #: src/lib/components/data-table/data-table.tsx
 msgid "Failed to reorder items"
 msgstr "Nepodařilo se přeuspořádat položky"
 
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Orders"
 msgstr "Celkem objednávek"
@@ -5227,11 +5849,14 @@ msgstr "Požadována aktualizace e-mailu"
 msgid "Error transitioning to state"
 msgstr "Chyba při přechodu do stavu"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Search index out of date"
+msgstr "Vyhledávací index je zastaralý"
+
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Successfully created customer group"
 msgstr "Skupina zákazníků úspěšně vytvořena"
 
-#: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "New window"
 #~ msgstr "Nové okno"
 
@@ -5265,17 +5890,24 @@ msgstr ""
 msgid "Failed to update shipping method"
 msgstr "Nepodařilo se aktualizovat způsob dopravy"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Review tax rates"
+msgstr "Zkontrolovat daňové sazby"
+
 #: src/app/routes/_authenticated/_stock-locations/components/delete-stock-locations-dialog.tsx
 msgid "{deleted, plural, one {Deleted {deleted} stock location} other {Deleted {deleted} stock locations}}"
 msgstr "{deleted, plural, one {Smazáno {deleted} skladové místo} few {Smazána {deleted} skladová místa} other {Smazáno {deleted} skladových míst}}"
+
+#: src/lib/components/data-table/data-table-view-options.tsx
+msgid "Reorder {label}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
 msgid "Shipping Methods"
-msgstr "Způsoby dopravy"
+msgstr ""
 
-#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
 #~ msgid "Select an address"
 #~ msgstr "Vyberte adresu"
 
@@ -5291,6 +5923,10 @@ msgstr ""
 msgid "Yes"
 msgstr "Ano"
 
+#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
+msgid "Saved addresses"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 msgid "Slug"
@@ -5300,14 +5936,15 @@ msgstr "URL segment"
 msgid "Set Focal Point"
 msgstr "Nastavit ohniskový bod"
 
-#: src/lib/components/data-table/data-table-filter-badge.tsx
+#: src/lib/components/data-table/data-table-filter-chip-label.tsx
 msgid "end"
-msgstr "konec"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
 msgid "{count, plural, one {Removed # stock location from selected Stores} other {Removed # stock locations from selected Stores}}"
 msgstr ""
 
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/currency-selector.tsx
 msgid "Select a currency"
 msgstr "Vyberte měnu"
@@ -5331,8 +5968,8 @@ msgid "Failed to remove role"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/low-stock-widget/index.tsx
-msgid "Loading stock levels…"
-msgstr "Načítání skladových úrovní…"
+#~ msgid "Loading stock levels…"
+#~ msgstr "Načítání skladových úrovní…"
 
 #: src/app/routes/_authenticated/_collections/components/collection-contents-sheet.tsx
 msgid "Collection contents for {collectionName}"
@@ -5368,9 +6005,16 @@ msgstr "Obnovit"
 msgid "Existing customer"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
+#: src/lib/components/data-table/data-table.tsx
+msgid "Reorder row"
+msgstr ""
+
 #~ msgid "e.g. Size"
 #~ msgstr "např. Velikost"
+
+#: src/lib/providers/format-messages.ts
+msgid "More pages"
+msgstr "Další stránky"
 
 #: src/app/routes/_authenticated/_payment-methods/components/payment-eligibility-checker-selector.tsx
 msgid "No checkers found"
@@ -5379,14 +6023,6 @@ msgstr "Nebyly nalezeny žádné kontroly"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Settle payment"
 msgstr "Vypořádat platbu"
-
-#: src/app/routes/_authenticated/_channels/channels_.$id.tsx
-#: src/app/routes/_authenticated/_channels/channels.tsx
-#: src/app/routes/_authenticated/_channels/channels.tsx
-#: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
-#~ msgid "Channels"
-#~ msgstr "Kanály"
 
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "{shownCount} of {totalCount} scopes"
@@ -5409,13 +6045,16 @@ msgstr "Typ souboru"
 msgid "New Stock Location"
 msgstr "Nový sklad"
 
-#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "{successfulRefundCount} payment(s) refunded before failure. Check order history for details."
 #~ msgstr "{successfulRefundCount} plateb bylo vráceno před selháním. Podrobnosti najdete v historii objednávky."
 
 #: src/lib/components/data-input/relation-selector.tsx
 msgid "Select item"
 msgstr "Vybrat položku"
+
+#: src/lib/providers/format-messages.ts
+msgid "Time"
+msgstr "Čas"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 msgid "The products and variants of the Store's catalog which are not sold in this Market."
@@ -5441,7 +6080,7 @@ msgstr ""
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Failed for: {failedCodes}"
-#~ msgstr ""
+#~ msgstr "Selhalo pro: {failedCodes}"
 
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "When enabled, a product is available in the shop of every channel where it is not hidden"
@@ -5459,7 +6098,6 @@ msgstr "Položky vráceny"
 msgid "Add action"
 msgstr "Přidat akci"
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Assign options to existing variant"
 #~ msgstr "Přiřadit volby existující variantě"
 
@@ -5472,6 +6110,7 @@ msgstr ""
 msgid "Duplicate {0}s"
 msgstr "Duplikovat {0}"
 
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 #: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
 msgid "Remove from group"
 msgstr "Odebrat ze skupiny"
@@ -5494,6 +6133,7 @@ msgid "Passwords do not match"
 msgstr "Hesla se neshodují"
 
 #: src/lib/components/data-input/datetime-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pick a date and time"
 msgstr "Vyberte datum a čas"
 
@@ -5526,9 +6166,13 @@ msgstr ""
 msgid "Owner"
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Use the channel's out-of-stock threshold"
+#: src/app/routes/_authenticated/_orders/components/order-address.tsx
+msgid "The address appears here once the customer or an admin adds it to the order."
 msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#~ msgid "Use the channel's out-of-stock threshold"
+#~ msgstr ""
 
 #: src/lib/components/shared/purchasable-status.tsx
 msgid "The variant tracks its inventory and has no saleable stock."
@@ -5538,6 +6182,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Failed to update fulfillment state"
 msgstr "Nepodařilo se aktualizovat stav expedice"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select orders"
+msgstr "Vyberte objednávky"
 
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Create a new product variant with options, pricing, and stock"
@@ -5555,16 +6203,17 @@ msgstr "Procházet a vybrat soubor"
 msgid "Select a tax category"
 msgstr "Vyberte daňovou kategorii"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ends: {date}"
+msgstr "Končí: {date}"
+
 #: src/app/routes/_authenticated/_orders/components/draft-order-status.tsx
 msgid "The order can't be completed while its prices are an estimate"
 msgstr ""
 
-#~ msgid "fulfillmentState.Created"
-#~ msgstr "Vytvořeno"
-
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
-msgid "Not Running"
-msgstr "Neběží"
+#~ msgid "Not Running"
+#~ msgstr "Neběží"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Assigned"
@@ -5621,7 +6270,6 @@ msgstr "Stav konceptu objednávky"
 msgid "Search variants..."
 msgstr "Hledat varianty..."
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Successfully created product options"
 #~ msgstr "Volby produktu úspěšně vytvořeny"
 
@@ -5674,9 +6322,13 @@ msgstr "větší než"
 msgid "Metrics Widget"
 msgstr "Widget metrik"
 
+#: src/app/routes/_authenticated/_system/job-queue.tsx
+msgid "Retrying"
+msgstr ""
+
 #: src/lib/components/shared/currency-selector.tsx
-msgid "Search currencies..."
-msgstr "Hledat měny..."
+#~ msgid "Search currencies..."
+#~ msgstr "Hledat měny..."
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund pending"
@@ -5686,6 +6338,7 @@ msgstr ""
 msgid "Pick a Store to see whether the variant can be bought"
 msgstr ""
 
+#: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "Remove from channel"
 #~ msgstr "Odebrat z kanálu"
@@ -5703,6 +6356,10 @@ msgstr "Vložit obrázek"
 msgid "Failed to update seller"
 msgstr "Nepodařilo se aktualizovat prodejce"
 
+#: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+msgid "No payments"
+msgstr ""
+
 #: src/app/routes/_authenticated/_countries/countries_.$id.tsx
 msgid "Successfully created country"
 msgstr "Země úspěšně vytvořena"
@@ -5711,6 +6368,7 @@ msgstr "Země úspěšně vytvořena"
 msgid "Successfully created sales channel"
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Select seller"
 msgstr "Vybrat prodejce"
@@ -5719,6 +6377,7 @@ msgstr "Vybrat prodejce"
 msgid "Your image is cropped to fit wherever it appears."
 msgstr ""
 
+#: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 msgid "Loading tags..."
 msgstr "Načítání štítků..."
@@ -5745,7 +6404,10 @@ msgstr "Nepodařilo se vypořádat platbu"
 msgid "View \"{viewName}\" updated"
 msgstr ""
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#: src/app/routes/_authenticated/_customers/components/customer-order-table.tsx
+msgid "Total with Tax"
+msgstr ""
+
 #~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityType} to {1} channel} other {Failed to assign {entityIdsLength} {entityType} to {2} channels}}"
 #~ msgstr ""
 
@@ -5776,7 +6438,6 @@ msgstr ""
 msgid "{0, plural, one {Failed to delete {1} stock location} other {Failed to delete {2} stock locations}}"
 msgstr "{0, plural, one {Nepodařilo se smazat {1} skladové místo} few {Nepodařilo se smazat {2} skladová místa} other {Nepodařilo se smazat {2} skladových míst}}"
 
-#: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 #~ msgid "Facet"
 #~ msgstr "Vlastnost"
 
@@ -5788,7 +6449,10 @@ msgstr ""
 msgid "Unsaved view"
 msgstr "Neuložené zobrazení"
 
-#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facet value"
+msgstr "Vyberte hodnotu vlastnosti"
+
 #~ msgid "{rejected, plural, one {{0}} other {{1}}}"
 #~ msgstr "{rejected, plural, one {{0}} other {{1}}}"
 
@@ -5847,6 +6511,14 @@ msgstr "A"
 msgid "Failed to create customer group"
 msgstr "Nepodařilo se vytvořit skupinu zákazníků"
 
+#: src/app/routes/_authenticated/_stock-locations/components/stock-location-bulk-actions.tsx
+#~ msgid "stock locations"
+#~ msgstr "sklady"
+
+#: src/lib/components/data-table/data-table-faceted-filter.tsx
+msgid "No results found."
+msgstr ""
+
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
@@ -5890,25 +6562,25 @@ msgstr "Stav expedice úspěšně aktualizován"
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Products"
-msgstr "Produkty"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Address created"
 msgstr "Adresa vytvořena"
 
-#: src/app/routes/_authenticated/_products/products_.$id.tsx
 #~ msgid "Add an option group to get started with variants."
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel can take orders. These items are worth a look."
-msgstr ""
+msgstr "Tento kanál může přijímat objednávky. Tyto položky stojí za kontrolu."
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "API key rotated successfully"
@@ -5942,11 +6614,14 @@ msgstr "Vrátit {0}"
 msgid "Enter slug manually"
 msgstr "Zadat URL segment ručně"
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "Failed to assign {items} to {failedChannels}"
+#~ msgstr "Nepodařilo se přiřadit: {items}, cíl: {failedChannels}"
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Items included in this fulfillment."
 msgstr "Položky zahrnuté v této expedici."
 
-#: src/app/routes/_authenticated/index.tsx
 #~ msgid "No widgets available"
 #~ msgstr "Žádné widgety nejsou k dispozici"
 
@@ -5961,7 +6636,7 @@ msgstr "Nepodařilo se zrušit platbu"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No setup gaps found."
-msgstr ""
+msgstr "Nebyly nalezeny žádné mezery v nastavení."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Payment cancelled successfully"
@@ -5976,6 +6651,7 @@ msgid "Global view duplicated successfully"
 msgstr "Globální pohled úspěšně duplikován"
 
 #: src/app/routes/_authenticated/_administrators/administrators.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search administrators..."
 msgstr "Hledat správce..."
 
@@ -5983,6 +6659,10 @@ msgstr "Hledat správce..."
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
 msgid "Created by"
 msgstr "Vytvořil"
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # product} other {Failed to update facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {Aktualizace hodnot vlastností pro # produkt se nezdařila} few {Aktualizace hodnot vlastností pro # produkty se nezdařila} many {Aktualizace hodnot vlastností pro # produktu se nezdařila} other {Aktualizace hodnot vlastností pro # produktů se nezdařila}}"
 
 #: src/lib/components/data-table/data-table.tsx
 msgid "No items match your current filters. Try clearing them to see more."
@@ -6012,7 +6692,7 @@ msgstr "Refund #{0} převeden na {1}"
 #: src/app/routes/_authenticated/_customers/customers.tsx
 #: src/app/routes/_authenticated/_customers/customers.tsx
 msgid "Customers"
-msgstr "Zákazníci"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Heading 4"
@@ -6044,10 +6724,9 @@ msgid "Select next state"
 msgstr "Vyberte další stav"
 
 #: src/lib/components/shared/alerts.tsx
-msgid "No alerts"
-msgstr "Žádná upozornění"
+#~ msgid "No alerts"
+#~ msgstr "Žádná upozornění"
 
-#: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "Moving {0} collection{1} into {2}"
 #~ msgstr "Přesouvání {0} kolekce do {2}"
 
@@ -6083,14 +6762,13 @@ msgstr "Poznámka úspěšně aktualizována"
 msgid "Failed to settle refund"
 msgstr "Nepodařilo se vypořádat refund"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Stock level"
 msgstr "Skladová úroveň"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 #~ msgid "Visibility in the new channels"
-#~ msgstr ""
+#~ msgstr "Viditelnost v nových kanálech"
 
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Add item"
@@ -6099,6 +6777,10 @@ msgstr "Přidat položku"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Successfully created API key"
 msgstr "API key úspěšně vytvořen"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Overlapping tax rates"
+msgstr "Překrývající se daňové sazby"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -6117,10 +6799,16 @@ msgstr "Zpět na hledání"
 msgid "Filtering by purchasable status requires a search plugin to be configured on the server."
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Clear date range"
+msgstr "Vymazat rozsah dat"
+
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "View duplicated successfully"
 msgstr "Pohled úspěšně duplikován"
 
+#: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
+#: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Remove option group"
@@ -6148,10 +6836,13 @@ msgstr ""
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Countries"
-msgstr "Země"
+msgstr ""
 
+#: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
+#: src/app/routes/_authenticated/_orders/components/shipping-method-selector.tsx
 #: src/lib/components/login/forgot-password-form.tsx
 #: src/lib/components/login/reset-password-form.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Something went wrong"
 msgstr "Něco se pokazilo"
 
@@ -6173,7 +6864,6 @@ msgstr "Globální pohled úspěšně smazán"
 msgid "{0, plural, one {# property} other {# properties}}"
 msgstr "{0, plural, one {# vlastnost} few {# vlastnosti} other {# vlastností}}"
 
-#: src/app/routes/_authenticated/index.tsx
 #~ msgid "Edit Layout"
 #~ msgstr "Upravit rozložení"
 
@@ -6196,7 +6886,6 @@ msgctxt "date-range"
 msgid "This week"
 msgstr "Tento týden"
 
-#: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "Successfully created product option group"
 #~ msgstr "Skupina možností produktu byla úspěšně vytvořena"
 
@@ -6214,6 +6903,18 @@ msgstr "je v"
 msgid "Email"
 msgstr "E-mail"
 
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "Please select at least one facet value or make changes to existing ones"
+msgstr "Vyberte alespoň jednu hodnotu vlastnosti nebo upravte stávající"
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "{entityIdsLength, plural, one {# item} other {# {entityType}}}"
+#~ msgstr "{entityIdsLength, plural, one {# položka} few {# {entityType}} many {# {entityType}} other {# {entityType}}}"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add prices"
+msgstr "Přidat ceny"
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/lib/components/data-table/add-filter-menu.tsx
 msgid "Filter"
@@ -6222,6 +6923,13 @@ msgstr "Filtr"
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "Failed to update administrator"
 msgstr "Aktualizace administrátora se nezdařila"
+
+#: src/app/common/delete-bulk-action.tsx
+#: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
+#: src/lib/components/data-table/use-generated-columns.tsx
+msgid "This cannot be undone."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "No payment or destination was selected"
@@ -6232,10 +6940,9 @@ msgid "Manage your personal saved views for this table"
 msgstr "Spravovat vaše osobní uložené pohledy pro tuto tabulku"
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
-msgid "Loading customers…"
-msgstr "Načítání zákazníků…"
+#~ msgid "Loading customers…"
+#~ msgstr "Načítání zákazníků…"
 
-#: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #~ msgid "Filter by tags"
 #~ msgstr "Filtrovat podle štítků"
 
@@ -6247,7 +6954,6 @@ msgstr ""
 msgid "Sign in to access the admin dashboard"
 msgstr "Přihlaste se pro přístup k administrátorskému panelu"
 
-#: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #~ msgid "Add payment to order ({0})"
 #~ msgstr "Přidat platbu k objednávce ({0})"
 
@@ -6281,8 +6987,6 @@ msgstr "Zdrojový soubor"
 msgid "Upload failed — check your connection"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Create options"
 #~ msgstr "Vytvořit volby"
 
@@ -6293,7 +6997,7 @@ msgstr "Heslo aktualizováno"
 
 #: src/lib/hooks/use-channel-availability-option.tsx
 #~ msgid "Visible"
-#~ msgstr ""
+#~ msgstr "Viditelné"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "does not contain"
@@ -6303,7 +7007,6 @@ msgstr "neobsahuje"
 msgid "Successfully created store"
 msgstr ""
 
-#: src/app/routes/_authenticated/_option-groups/option-groups_.$groupId.options_.$id.tsx
 #~ msgid "Option Group"
 #~ msgstr "Skupina voleb"
 
@@ -6315,6 +7018,10 @@ msgstr "Upravte níže uvedené údaje adresy."
 msgid "Successfully created tax category"
 msgstr "Daňová kategorie úspěšně vytvořena"
 
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+msgid "The API key is not copied"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Failed to move collections"
 msgstr "Nepodařilo se přesunout kolekce"
@@ -6322,6 +7029,10 @@ msgstr "Nepodařilo se přesunout kolekce"
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Blockquote"
 msgstr "Citace"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select sellers"
+msgstr "Vyberte prodejce"
 
 #: src/lib/components/shared/rich-text-editor/table-grid-picker.tsx
 msgid "Select table size"
@@ -6345,10 +7056,13 @@ msgstr "Nahrát"
 msgid "Product with options"
 msgstr "Produkt s volbami"
 
-#. placeholder {0}: filteredTags.length
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
-msgid "Showing all {0} results"
-msgstr "Zobrazeno všech {0} výsledků"
+#~ msgid "Showing all {0} results"
+#~ msgstr "Zobrazeno všech {0} výsledků"
+
+#: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+msgid "Delete {selectionLength} assets?"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 #: src/app/routes/_authenticated/_api-keys/api-keys.tsx
@@ -6390,6 +7104,7 @@ msgid "Kits"
 msgstr ""
 
 #. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 #: src/lib/framework/defaults.ts
 msgid "Orders"
 msgstr "Objednávky"
@@ -6464,6 +7179,10 @@ msgstr "Platba vypořádána"
 msgid "orderState.Shipped"
 msgstr "Odesláno"
 
+#: src/lib/providers/format-messages.ts
+msgid "pagination"
+msgstr "Stránkování"
+
 #: src/lib/hooks/use-store-listings.ts
 #: src/lib/hooks/use-store-listings.ts
 msgid "Seller listing status updated"
@@ -6479,19 +7198,18 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "Fix these before this channel can take orders."
-msgstr ""
+msgstr "Než bude tento kanál moci přijímat objednávky, opravte tyto položky."
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
 msgid "Updated the price list"
 msgstr ""
 
-#: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Monitored Resources"
 #~ msgstr "Monitorované zdroje"
 
 #: src/lib/framework/layout-engine/page-layout.tsx
-msgid "Entity Information"
-msgstr "Informace o entitě"
+#~ msgid "Entity Information"
+#~ msgstr "Informace o entitě"
 
 #: src/app/routes/_authenticated/_stores/components/store-markets-table.tsx
 #: src/app/routes/_authenticated/_stores/components/store-sales-channels-table.tsx
@@ -6503,7 +7221,6 @@ msgstr "Výchozí"
 msgid "Manage my views"
 msgstr "Spravovat moje zobrazení"
 
-#: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Order Total"
 msgstr "Celkem objednávka"
@@ -6543,7 +7260,6 @@ msgstr "Super Admin"
 msgid "price lists"
 msgstr ""
 
-#: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Some resources are down"
 #~ msgstr "Některé zdroje nefungují"
 
@@ -6569,11 +7285,14 @@ msgstr "Nepodařilo se aktualizovat položku objednávky: {0}"
 msgid "Edit layout"
 msgstr "Upravit rozložení"
 
+#: src/app/routes/_authenticated/_products/products_.$id.tsx
+#~ msgid "product"
+#~ msgstr "produkt"
+
 #: src/lib/components/login/reset-password-form.tsx
 msgid "This link is invalid or has expired"
 msgstr "Tento odkaz je neplatný nebo jeho platnost vypršela"
 
-#: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Insert link"
 #~ msgstr "Vložit odkaz"
 
@@ -6610,7 +7329,6 @@ msgstr "Testovat způsoby dopravy"
 msgid "Payment settled successfully"
 msgstr "Platba úspěšně vypořádána"
 
-#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
 #~ msgid "Removed {0} {1} from zone"
 #~ msgstr "Odebráno {0} {1} ze zóny"
 
@@ -6664,7 +7382,10 @@ msgstr "Čekající"
 msgid "paymentState.Settled"
 msgstr "Vypořádána"
 
-#: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customers"
+msgstr "Vyberte zákazníky"
+
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Average Order Value"
 msgstr "Průměrná hodnota objednávky"
@@ -6673,7 +7394,6 @@ msgstr "Průměrná hodnota objednávky"
 msgid "Failed to create zone"
 msgstr "Nepodařilo se vytvořit zónu"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
 msgid "Stock levels"
@@ -6701,7 +7421,6 @@ msgstr "Řádky objednávky"
 msgid "Failed to rename global view"
 msgstr "Nepodařilo se přejmenovat globální pohled"
 
-#: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Insert a new hyperlink with URL and target options"
 #~ msgstr "Vložit nový hypertextový odkaz s URL a možnostmi cíle"
 
@@ -6715,7 +7434,7 @@ msgstr "Výška"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Assign {entityType} to channels"
-#~ msgstr ""
+#~ msgstr "Přiřadit {entityType} ke kanálům"
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "A refund of {formattedDiff} is required. Select payment amounts and enter a note to proceed."
@@ -6727,7 +7446,7 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "This channel is ready to take orders."
-msgstr ""
+msgstr "Tento kanál je připraven přijímat objednávky."
 
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/order-table.tsx
@@ -6755,6 +7474,7 @@ msgstr ""
 msgid "Payment failed"
 msgstr "Platba selhala"
 
+#: src/lib/components/layout/channel-switcher.tsx
 #: src/lib/components/layout/scope-switcher.tsx
 #~ msgid "Add channel"
 #~ msgstr "Přidat kanál"
@@ -6763,7 +7483,6 @@ msgstr "Platba selhala"
 msgid "Failed to create sales channel"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "Failed to update product option group"
 #~ msgstr "Nepodařilo se aktualizovat skupinu možností produktu"
 
@@ -6771,6 +7490,8 @@ msgstr ""
 msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
 msgstr "Tento zákazník bude patřit do zákaznické základny výchozího kanálu. Chcete-li vytvořit zákazníka pro jiný e-shop, nejprve přepněte na příslušný kanál."
 
+#: src/app/routes/_authenticated/_channels/channels.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #: src/lib/components/shared/channel-selector.tsx
 #~ msgid "Search channels..."
@@ -6783,6 +7504,10 @@ msgstr "Přidat skupiny zákazníků"
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Available Languages"
 msgstr "Dostupné jazyky"
+
+#: src/lib/components/shared/history-timeline/history-note-entry.tsx
+msgid "Note actions"
+msgstr ""
 
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 msgid "Reset selection"
@@ -6819,11 +7544,15 @@ msgstr "Vyberte kontrolu způsobilosti platby"
 
 #: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Select one or more channels"
-#~ msgstr ""
+#~ msgstr "Vyberte jeden nebo více kanálů"
 
 #: src/lib/components/data-table/filters/data-table-enum-filter.tsx
 msgid "Select operator"
 msgstr "Vyberte operátor"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No stock location"
+msgstr "Žádný sklad"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -6836,6 +7565,7 @@ msgid "Product Variants"
 msgstr "Varianty produktů"
 
 #. js-lingui-explicit-id
+#: src/lib/framework/defaults.ts
 #: src/lib/framework/defaults.ts
 msgid "Products"
 msgstr "Produkty"
@@ -6870,6 +7600,7 @@ msgid "Save a view as \"Global\" to make it available to all users."
 msgstr "Uložte pohled jako \"Globální\", aby byl dostupný všem uživatelům."
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
+#: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 msgid "Search tags..."
 msgstr ""
 
@@ -6878,24 +7609,27 @@ msgstr ""
 msgid "Failed to create variants"
 msgstr "Nepodařilo se vytvořit varianty"
 
-#: src/lib/components/shared/asset/asset-upload-modal.tsx
 #~ msgid "Upload progress for {0} files"
 #~ msgstr ""
 
-#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
 #~ msgid "Sets the stock level at which this a variant is considered to be out of stock. Using a negative value enables backorder support. Can be overridden by product variants."
 #~ msgstr "Nastavuje skladovou úroveň, při které je tato varianta považována za vyprodanou. Použití záporné hodnoty umožňuje podporu předobjednávek. Může být přepsáno variantami produktu."
 
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search promotions..."
 msgstr "Hledat akce..."
+
+#: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+msgid "Select all on this page"
+msgstr "Vybrat vše na této stránce"
 
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 #: src/app/routes/_authenticated/_api-keys/components/rotate-api-key-button.tsx
 msgid "Rotate Key"
 msgstr "Rotace klíče"
 
-#: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
 #~ msgid "Failed to create product variants"
 #~ msgstr "Nepodařilo se vytvořit varianty produktu"
 
@@ -6904,6 +7638,7 @@ msgid "The assortment of the sales channel does not offer the variant."
 msgstr ""
 
 #: src/lib/components/ui/password-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Hide password"
 msgstr "Skrýt heslo"
 
@@ -6916,7 +7651,24 @@ msgstr "Hromadné akce"
 msgid "New seller"
 msgstr "Nový prodejce"
 
-#: src/lib/components/ui/state-views.tsx
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+#: src/lib/components/data-input/relation-selector.tsx
+#: src/lib/components/layout/generated-breadcrumbs.tsx
+#: src/lib/components/layout/route-pending.tsx
+#: src/lib/components/layout/route-pending.tsx
+#: src/lib/components/shared/configurable-operation-arg-summary.tsx
+#: src/lib/components/shared/configurable-operation-multi-selector.tsx
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
+#: src/lib/framework/dashboard-widget/widget-skeletons.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Loading…"
 msgstr "Načítání…"
 
@@ -6944,6 +7696,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_orders/components/order-modification-summary.tsx
 msgid "Removed coupon codes"
 msgstr "Odebrané kódy kupónů"
+
+#: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
+#~ msgid "products"
+#~ msgstr "produkty"
 
 #: src/app/routes/_authenticated/_markets/markets_.$id.tsx
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
@@ -6994,7 +7750,6 @@ msgstr "Ověřený"
 msgid "New option group"
 msgstr "Nová skupina voleb"
 
-#: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Last updated {0}"
 #~ msgstr "Naposledy aktualizováno {0}"
 
@@ -7008,6 +7763,10 @@ msgstr "Zpět na přihlášení"
 msgid "No global views have been created yet."
 msgstr "Zatím nebyly vytvořeny žádné globální pohledy."
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit zone"
+msgstr "Upravit zónu"
+
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 msgid "Failed to update role"
 msgstr "Nepodařilo se aktualizovat roli"
@@ -7017,8 +7776,8 @@ msgid "Currency of the copy"
 msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
-msgid "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
-msgstr "Toto je jediná příležitost, kdy bude celý API key zobrazen. Zkopírujte si jej nebo stáhněte nyní — později jej nebude možné získat."
+#~ msgid "This is the only time the full API key will be displayed. Copy or download it now — it cannot be retrieved later."
+#~ msgstr "Toto je jediná příležitost, kdy bude celý API key zobrazen. Zkopírujte si jej nebo stáhněte nyní — později jej nebude možné získat."
 
 #: src/app/routes/_authenticated/_price-lists/price-lists_.$id.tsx
 msgid "Percentage adjustment"
@@ -7048,7 +7807,6 @@ msgstr ""
 msgid "View deleted successfully"
 msgstr "Pohled úspěšně smazán"
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Option group {0}"
 #~ msgstr "Skupina voleb {0}"
 
@@ -7098,13 +7856,24 @@ msgstr "Nikdy"
 msgid "New listing"
 msgstr ""
 
+#: src/app/routes/_authenticated/_system/job-queue.tsx
+msgid "Completed"
+msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # product} other {Successfully updated facet values for # products}}"
+msgstr "{entityIdsLength, plural, one {Hodnoty vlastností byly úspěšně aktualizovány pro # produkt} few {Hodnoty vlastností byly úspěšně aktualizovány pro # produkty} many {Hodnoty vlastností byly úspěšně aktualizovány pro # produktu} other {Hodnoty vlastností byly úspěšně aktualizovány pro # produktů}}"
+
 #: src/app/routes/_authenticated/_facets/facets_.$facetId.values_.$id.tsx
 msgid "Failed to update facet value"
 msgstr "Nepodařilo se aktualizovat hodnotu vlastnosti"
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Remove group"
 #~ msgstr "Odebrat skupinu"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Nothing to sell"
+msgstr "Není co prodávat"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Order fulfilled"
@@ -7199,17 +7968,25 @@ msgstr ""
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "Podmínky kontroly způsobilosti tohoto způsobu dopravy nejsou splněny pro aktuální objednávku a doručovací adresu."
 
-#: src/lib/components/data-table/data-table-views-tabs.tsx
-msgid "Saved views"
-msgstr ""
-
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "Přidat kód kupónu"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "On hand at {stockLocationName}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Coupon code set for order"
 msgstr "Kód kupónu nastaven pro objednávku"
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+msgid "Your API key"
+msgstr ""
+
+#: src/app/routes/_authenticated/_customer-groups/components/customer-group-members-bulk-actions.tsx
+msgid "The customers stay in the shop. Only the group membership is removed."
+msgstr ""
 
 #. placeholder {0}: ids.length
 #: src/app/routes/_authenticated/_customers/customer-impersonation-sessions.tsx
@@ -7238,7 +8015,7 @@ msgstr "Smazat skladová místa"
 
 #: src/lib/components/layout/nav-user.tsx
 msgid "Setup"
-msgstr ""
+msgstr "Počáteční nastavení"
 
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is greater than or equal to"
@@ -7247,6 +8024,7 @@ msgstr "je větší nebo rovno"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Preview"
 msgstr "Náhled"
 
@@ -7291,8 +8069,8 @@ msgid "Summary of modifications"
 msgstr "Souhrn úprav"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Track inventory at this location"
-msgstr ""
+#~ msgid "Track inventory at this location"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -7310,8 +8088,9 @@ msgid "Refunds ({0})"
 msgstr "Refundy ({0})"
 
 #: src/app/routes/_authenticated/_orders/components/order-table-totals.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
 msgid "No shipping method"
-msgstr ""
+msgstr "Žádný způsob dopravy"
 
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Last Executed"
@@ -7325,7 +8104,7 @@ msgstr "Detaily platby"
 msgid "Rebuild search index"
 msgstr "Přebudovat vyhledávací index"
 
-#: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
+#: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "Running"
 msgstr "Běží"
@@ -7337,6 +8116,10 @@ msgstr "Každých 60 sekund"
 #: src/app/routes/_authenticated/_customer-groups/customer-groups_.$id.tsx
 msgid "Failed to update customer group"
 msgstr "Nepodařilo se aktualizovat skupinu zákazníků"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Not tracked"
+msgstr ""
 
 #: src/app/routes/_authenticated/index.tsx
 msgid "Remove widget"
@@ -7354,13 +8137,21 @@ msgstr ""
 msgid "Cancel modification"
 msgstr "Zrušit úpravu"
 
+#. placeholder {0}: asset.name
+#: src/lib/components/shared/entity-assets.tsx
+msgid "Actions for {0}"
+msgstr "Akce pro {0}"
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Search and select product variants from the catalog"
 msgstr ""
 
-#: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Same window"
 #~ msgstr "Stejné okno"
+
+#: src/lib/components/data-table/data-table-faceted-filter.tsx
+msgid "Remove filter"
+msgstr ""
 
 #: src/lib/components/data-table/views-sheet.tsx
 msgid "Apply filters to the table and click \"Save View\" to get started."
@@ -7384,13 +8175,16 @@ msgstr "Vyžadována dodatečná platba"
 msgid "Failed to update order"
 msgstr "Nepodařilo se aktualizovat objednávku"
 
-#: src/lib/components/shared/asset/asset-bulk-actions.tsx
 #~ msgid "With selected..."
 #~ msgstr "S vybranými..."
 
 #: src/lib/components/login/reset-password-form.tsx
 msgid "Choose a new password for your account"
 msgstr "Zvolte nové heslo ke svému účtu"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Channel default ({channelOutOfStockThreshold})"
+msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to create stock location"
@@ -7413,11 +8207,16 @@ msgstr ""
 msgid "Failed to set address for order: {0}"
 msgstr "Nepodařilo se nastavit adresu objednávky: {0}"
 
+#: src/app/routes/_authenticated/_customers/components/customer-order-table.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/orders.tsx
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "State"
 msgstr "Stav"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select product variant"
+msgstr "Vyberte variantu produktu"
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Create listing"
@@ -7430,6 +8229,10 @@ msgstr ""
 msgid "Do not track"
 msgstr "Nesledovat"
 
+#: src/lib/components/shared/remove-from-channel-bulk-action.tsx
+#~ msgid "Remove {selectionLength} {entityType} from this channel?"
+#~ msgstr ""
+
 #. placeholder {0}: entry.data.fulfillmentId
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Fulfillment #{0} created"
@@ -7437,13 +8240,14 @@ msgstr "Expedice #{0} vytvořena"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/alert/search-index-buffer-alert/search-index-buffer-alert.ts
-msgid "Running pending search index updates"
-msgstr "Spouštění čekajících aktualizací indexu vyhledávání"
+#~ msgid "Running pending search index updates"
+#~ msgstr "Spouštění čekajících aktualizací indexu vyhledávání"
 
 #: src/app/routes/_authenticated/_roles/roles.tsx
 msgid "This is a default Role and cannot be modified"
 msgstr "Toto je výchozí role a nelze ji upravit"
 
+#: src/lib/components/data-table/my-views-button.tsx
 #: src/lib/components/data-table/my-views-button.tsx
 msgid "My saved views"
 msgstr "Moje uložené pohledy"
@@ -7468,11 +8272,9 @@ msgstr "Stát / Kraj"
 #: src/app/routes/_authenticated/_products/products_.$id.tsx
 #: src/app/routes/_authenticated/_promotions/promotions_.$id.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
-#: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates_.$id.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
-#: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/components/data-display/boolean.tsx
 #: src/lib/components/layout/nav-user.tsx
 msgid "Enabled"
@@ -7483,6 +8285,7 @@ msgid "The role belongs to another Store or Seller"
 msgstr ""
 
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Items per page"
 msgstr "Položek na stránku"
 
@@ -7498,13 +8301,12 @@ msgstr "Sklad na skladě"
 msgid "New address"
 msgstr ""
 
-#: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "{0} properties"
 #~ msgstr ""
 
 #: src/lib/components/data-table/data-table-filter-dialog.tsx
-msgid "Filter by {columnId}"
-msgstr "Filtrovat podle {columnId}"
+#~ msgid "Filter by {columnId}"
+#~ msgstr "Filtrovat podle {columnId}"
 
 #: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
 msgid "Select one or more Stores to hide {count, plural, one {# selected collection} other {# selected collections}} from."
@@ -7523,6 +8325,10 @@ msgstr "ID"
 msgid "Access denied"
 msgstr "Přístup odepřen"
 
+#: src/lib/framework/layout-engine/page-layout.tsx
+msgid "Copy ID"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "No storefront URL is configured"
 msgstr ""
@@ -7532,8 +8338,8 @@ msgid "The code of a Store's default market is the Store's code."
 msgstr ""
 
 #: src/lib/components/shared/alerts.tsx
-msgid "Alerts"
-msgstr "Upozornění"
+#~ msgid "Alerts"
+#~ msgstr "Upozornění"
 
 #: src/app/routes/_authenticated/_products/components/option-groups-editor.tsx
 msgid "Option Values"
@@ -7551,14 +8357,13 @@ msgstr "Náhled změn"
 msgid "Variant deleted successfully"
 msgstr "Varianta úspěšně smazána"
 
-#: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Edit the selected link properties"
 #~ msgstr "Upravit vlastnosti vybraného odkazu"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
-msgid "Sales"
-msgstr "Prodej"
+#~ msgid "Sales"
+#~ msgstr "Prodej"
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7569,6 +8374,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "Pause in Store"
 msgstr ""
+
+#: src/lib/components/data-table/data-table-bulk-actions.tsx
+msgid "{selectedCount} selected"
+msgstr "Vybráno: {selectedCount}"
 
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 msgid "Select a destination collection"
@@ -7597,8 +8406,8 @@ msgid "Unsaved changes"
 msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
-msgid "Are you sure you want to delete this item? This action cannot be undone."
-msgstr "Opravdu chcete smazat tuto položku? Tuto akci nelze vrátit zpět."
+#~ msgid "Are you sure you want to delete this item? This action cannot be undone."
+#~ msgstr "Opravdu chcete smazat tuto položku? Tuto akci nelze vrátit zpět."
 
 #: src/app/routes/_authenticated/_customer-pools/customer-pools.tsx
 #: src/app/routes/_authenticated/_stores/components/customer-pool-selector.tsx
@@ -7642,6 +8451,14 @@ msgstr "Způsoby dopravy"
 msgid "({maxRefundable} refundable)"
 msgstr "({maxRefundable} vratitelných)"
 
+#: src/app/routes/_authenticated/_collections/components/collection-bulk-actions.tsx
+msgid "Go to the pages of all selected collections first"
+msgstr ""
+
+#: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
+#~ msgid "option group"
+#~ msgstr "skupina voleb"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Prices in other price lists"
 msgstr ""
@@ -7653,6 +8470,10 @@ msgstr "Identifikátor"
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Uploading assets"
 msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+msgid "Could not find the state the order was in before it entered Modifying"
+msgstr "Nepodařilo se najít stav, ve kterém se objednávka nacházela před přechodem do stavu Upravování"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/fulfillment-handler-selector.tsx
 msgid "Select a fulfillment handler"
@@ -7708,17 +8529,18 @@ msgstr "Obnovte své heslo"
 msgid "Password reset requested"
 msgstr "Požadováno obnovení hesla"
 
-#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #~ msgid "Allocated payment amount must equal refund total"
 #~ msgstr "Přidělená částka platby se musí rovnat celkové částce vrácení"
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "e.g. Small"
 #~ msgstr "např. Malá"
 
-#: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "Are you sure you want to remove {0} {entityType} from the current channel?"
 #~ msgstr "Opravdu chcete odebrat {0} {entityType} z aktuálního kanálu?"
+
+#: src/lib/components/data-display/json.tsx
+msgid "Show JSON"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "Price list"
@@ -7728,7 +8550,15 @@ msgstr ""
 msgid "Add tags..."
 msgstr "Přidat štítky..."
 
-#: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
+#: src/lib/components/shared/customer-group-selector.tsx
+#: src/lib/components/shared/customer-group-selector.tsx
+msgid "Search customer groups"
+msgstr ""
+
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Failed to update facet values for # variant} other {Failed to update facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {Aktualizace hodnot vlastností pro # variantu se nezdařila} few {Aktualizace hodnot vlastností pro # varianty se nezdařila} many {Aktualizace hodnot vlastností pro # varianty se nezdařila} other {Aktualizace hodnot vlastností pro # variant se nezdařila}}"
+
 #~ msgid "Failed to create product option group"
 #~ msgstr "Nepodařilo se vytvořit skupinu možností produktu"
 
@@ -7736,6 +8566,10 @@ msgstr "Přidat štítky..."
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "{0, plural, one {Uploaded # asset} other {Uploaded # assets}}"
 msgstr "{0, plural, one {Nahrán # soubor} few {Nahrány # soubory} other {Nahráno # souborů}}"
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Default superadmin password"
+msgstr "Výchozí heslo superadministrátora"
 
 #. placeholder {0}: selectedIds.length
 #: src/lib/components/data-input/product-multi-selector-input.tsx
@@ -7747,8 +8581,8 @@ msgid "All widgets are hidden. Use the \"Add widget\" button to add them back."
 msgstr "Všechny widgety jsou skryté. Pro jejich opětovné přidání použijte tlačítko „Přidat widget“."
 
 #: src/lib/components/shared/language-selector.tsx
-msgid "Search languages..."
-msgstr "Hledat jazyky..."
+#~ msgid "Search languages..."
+#~ msgstr "Hledat jazyky..."
 
 #. js-lingui-explicit-id
 #: src/lib/framework/defaults.ts
@@ -7765,8 +8599,17 @@ msgstr ""
 msgid "Failed to update variant"
 msgstr "Nepodařilo se aktualizovat variantu"
 
-#: src/lib/components/data-table/data-table-pagination.tsx
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
+msgid "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
+msgstr "{entityIdsLength, plural, one {Hodnoty vlastností byly úspěšně aktualizovány pro # variantu} few {Hodnoty vlastností byly úspěšně aktualizovány pro # varianty} many {Hodnoty vlastností byly úspěšně aktualizovány pro # varianty} other {Hodnoty vlastností byly úspěšně aktualizovány pro # variant}}"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Channel default"
+msgstr ""
+
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Go to previous page"
 msgstr "Přejít na předchozí stránku"
 
@@ -7785,7 +8628,6 @@ msgstr "Obsah"
 msgid "New Sales Channel"
 msgstr ""
 
-#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Failed to cancel {rejected} jobs"
 #~ msgstr "Nepodařilo se zrušit {rejected} úloh"
 
@@ -7793,7 +8635,6 @@ msgstr ""
 msgid "Failed to convert global view to personal view"
 msgstr "Nepodařilo se převést globální pohled na osobní pohled"
 
-#: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #~ msgid "The assigned option groups have no options yet. Add options to your option groups before generating variants."
 #~ msgstr ""
 
@@ -7826,6 +8667,8 @@ msgstr "Název varianty"
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 #: src/app/routes/_authenticated/_profile/profile.tsx
 #: src/lib/components/shared/configurable-operation-input.tsx
+#: src/lib/components/shared/configurable-operation-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Remove"
 msgstr "Odebrat"
 
@@ -7846,6 +8689,10 @@ msgstr "Nepodařilo se aktualizovat zákazníka"
 #: src/lib/graphql/copy-for-agent.ts
 msgid "Copied the error for your agent"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select promotions"
+msgstr "Vyberte akce"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "Draw from"
@@ -7877,9 +8724,12 @@ msgstr "Daňové sazby"
 msgid "Failed to remove customers from group"
 msgstr "Nepodařilo se odebrat zákazníky ze skupiny"
 
-#: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #~ msgid "Failed to upload {0} assets"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_orders/components/state-transition-control.tsx
+msgid "Change state"
+msgstr ""
 
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
 msgid "Failed to create listing"
@@ -7910,7 +8760,6 @@ msgstr "Vyberte položky k vrácení a volitelně vraťte na sklad"
 msgid "Save"
 msgstr "Uložit"
 
-#: src/lib/components/data-table/data-table-pagination.tsx
 #~ msgid "{selectedRowCount} of {0} row(s) selected."
 #~ msgstr "{selectedRowCount} z {0} řádků vybráno."
 
@@ -7918,11 +8767,9 @@ msgstr "Uložit"
 msgid "Preview order modifications"
 msgstr "Náhled úprav objednávky"
 
-#: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$id.tsx
 #~ msgid "Successfully updated product option group"
 #~ msgstr "Skupina možností produktu byla úspěšně aktualizována"
 
-#: src/app/routes/_authenticated/_administrators/components/roles-page-block.tsx
 #~ msgid "Changes to roles are saved immediately. You can only see and change assignments of roles whose permissions you hold yourself on that channel."
 #~ msgstr ""
 
@@ -7942,8 +8789,8 @@ msgid "No low stock in this sample"
 msgstr "V tomto vzorku nejsou žádné nízké zásoby"
 
 #: src/lib/components/shared/facet-value-selector.tsx
-msgid "No more facets"
-msgstr "Žádné další fasety"
+#~ msgid "No more facets"
+#~ msgstr "Žádné další fasety"
 
 #: src/app/routes/_authenticated/_products/products.tsx
 msgid "Search index rebuild started"
@@ -7957,13 +8804,16 @@ msgstr "Pozice kolekce aktualizována"
 msgid "The countries the Market sells into. None means every country."
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Option group name"
 #~ msgstr "Název skupiny voleb"
 
 #: src/app/routes/_authenticated/_products/components/product-option-select.tsx
 msgid "Add \"{newOptionInput}\""
 msgstr "Přidat \"{newOptionInput}\""
+
+#: src/lib/components/shared/customer-selector.tsx
+msgid "Search customers"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
@@ -7991,7 +8841,6 @@ msgstr ""
 msgid "Please wait"
 msgstr "Čekejte prosím"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Failed to assign {entityIdsLength} {entityType} to channel"
 #~ msgstr "Nepodařilo se přiřadit {entityIdsLength} {entityType} ke kanálu"
 
@@ -8004,6 +8853,10 @@ msgstr ""
 #: src/lib/hooks/use-store-listings.ts
 #: src/lib/hooks/use-store-listings.ts
 msgid "Failed to update Store listing: {0}"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Stock by location"
 msgstr ""
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
@@ -8042,7 +8895,12 @@ msgstr ""
 msgid "{0} per kit"
 msgstr ""
 
+#: src/lib/components/layout/language-dialog.tsx
+msgid "Select a locale"
+msgstr "Vyberte místní nastavení"
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search collections..."
 msgstr "Hledat kolekce..."
 
@@ -8063,11 +8921,18 @@ msgstr "Náhled {0}"
 msgid "Successfully updated seller"
 msgstr "Prodejce úspěšně aktualizován"
 
+#. placeholder {0}: collection.name
+#: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
+msgid "Collapse {0}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/add-role-assignment.tsx
 msgid "Assign role"
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
+#: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Failed to transition order to state"
 msgstr "Nepodařilo se převést objednávku do stavu"
 
@@ -8081,8 +8946,8 @@ msgid "Failed to create tax rate"
 msgstr "Nepodařilo se vytvořit daňovou sazbu"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
-msgid "I have saved this API key"
-msgstr "Uložil jsem si tento API key"
+#~ msgid "I have saved this API key"
+#~ msgstr "Uložil jsem si tento API key"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Configure available languages for your store and channels"
@@ -8099,7 +8964,9 @@ msgid "Cancel order"
 msgstr ""
 
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Search stores..."
 msgstr ""
@@ -8117,6 +8984,10 @@ msgstr "Přidat variantu produktu"
 msgid "Type and press Enter or comma to add..."
 msgstr "Zadejte a stiskněte Enter nebo čárku pro přidání..."
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Channel"
+msgstr ""
+
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
 msgstr "Upravit poznámku"
@@ -8132,7 +9003,10 @@ msgstr "Přidat volbu"
 msgid "Save option group"
 msgstr "Uložit skupinu voleb"
 
-#: src/app/routes/_authenticated/_products/components/create-product-variants-dialog.tsx
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Tracking"
+msgstr ""
+
 #~ msgid "Create {createCount} variants"
 #~ msgstr "Vytvořit {createCount} variant"
 
@@ -8141,8 +9015,8 @@ msgid "Click \"Run Test\" to test this shipping method."
 msgstr "Klikněte na \"Spustit test\" pro otestování tohoto způsobu dopravy."
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
-msgid "Gross price"
-msgstr ""
+#~ msgid "Gross price"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-target-id-input.tsx
@@ -8157,9 +9031,11 @@ msgstr "Administrátor byl úspěšně aktualizován"
 #: src/lib/components/data-table/data-table-facet-value-faceted-filter.tsx
 #: src/lib/components/data-table/data-table-faceted-filter.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/components/data-table/data-table.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear filters"
 msgstr "Vymazat filtry"
 
@@ -8184,8 +9060,11 @@ msgstr "Výchozí jazyk"
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
+#: src/app/routes/_authenticated/_zones/components/zone-countries-table.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/hooks/use-dynamic-translations.ts
 msgid "Status"
 msgstr "Stav"
 
@@ -8203,9 +9082,14 @@ msgstr "Nebyly nalezeny žádné možnosti"
 msgid "Upload assets"
 msgstr ""
 
+#: src/app/routes/_authenticated/_assets/components/asset-bulk-actions.tsx
+msgid "Failed to delete {selectionLength} assets"
+msgstr ""
+
 #: src/app/routes/_authenticated/_listings/components/listing-status-badge.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Pending"
 msgstr ""
@@ -8237,6 +9121,11 @@ msgstr "Nový způsob dopravy"
 msgid "Every 10 seconds"
 msgstr "Každých 10 sekund"
 
+#: src/lib/components/shared/country-selector.tsx
+#: src/lib/components/shared/country-selector.tsx
+msgid "Search countries"
+msgstr ""
+
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Seller listings"
 msgstr ""
@@ -8253,7 +9142,6 @@ msgstr ""
 msgid "ex. tax:"
 msgstr "bez DPH:"
 
-#: src/app/routes/_authenticated/_products/components/create-product-variants.tsx
 #~ msgid "Add Stock to Location"
 #~ msgstr "Přidat zásoby do skladu"
 
@@ -8270,7 +9158,6 @@ msgstr "Hodnota volby úspěšně přidána"
 msgid "Purchasable"
 msgstr ""
 
-#: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #~ msgid "top level"
 #~ msgstr "nejvyšší úroveň"
 
@@ -8282,6 +9169,11 @@ msgstr ""
 msgid "Collection moved to new parent"
 msgstr "Kolekce přesunuta do nového rodiče"
 
+#. placeholder {0}: selectedRowIds.length
+#: src/app/routes/_authenticated/_zones/components/zone-bulk-actions.tsx
+msgid "{0, plural, one {Remove # country from this zone?} other {Remove # countries from this zone?}}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 #: src/app/routes/_authenticated/_products/hooks/use-remove-option-group.ts
 msgid "Option group removed"
@@ -8291,9 +9183,18 @@ msgstr "Skupina voleb odebrána"
 msgid "Forgot password?"
 msgstr "Zapomenuté heslo?"
 
+#: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
+msgid "Clear selection on this page"
+msgstr "Zrušit výběr na této stránce"
+
 #: src/app/routes/_authenticated/_orders/components/use-transition-order-to-state.tsx
 msgid "Transition to selected state"
 msgstr "Převést na vybraný stav"
+
+#: src/lib/framework/layout-engine/page-layout.tsx
+msgid "Entity information"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-modification-preview-dialog.tsx
 msgid "An additional payment of {formattedDiff} will be required."
@@ -8335,6 +9236,10 @@ msgstr ""
 msgid "Visible to customer"
 msgstr "Viditelné pro zákazníka"
 
+#: src/lib/providers/format-messages.ts
+msgid "Sidebar"
+msgstr "Postranní panel"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Successfully created option group"
@@ -8348,7 +9253,11 @@ msgstr ""
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Tax Rates"
-msgstr "Daňové sazby"
+msgstr ""
+
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "{entityIdsLength, plural, one {Select channels to assign # item to} other {Select channels to assign # {entityType} to}}"
+#~ msgstr "{entityIdsLength, plural, one {Vyberte kanály, do kterých chcete přiřadit # položku} few {Vyberte kanály pro přiřazení: # ({entityType})} many {Vyberte kanály pro přiřazení: # ({entityType})} other {Vyberte kanály pro přiřazení: # ({entityType})}}"
 
 #: src/lib/components/data-input/slug-input.tsx
 msgid "Slug will be generated automatically..."
@@ -8358,14 +9267,20 @@ msgstr "URL segment bude vygenerován automaticky..."
 msgid "Customer not found"
 msgstr "Zákazník nenalezen"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from global settings (Track)"
 #~ msgstr ""
 
-#. placeholder {0}: entityName.toLowerCase()
 #: src/lib/components/data-input/default-relation-input.tsx
-msgid "Select {0}s"
-msgstr "Vybrat {0}"
+#~ msgid "Select {0}s"
+#~ msgstr "Vybrat {0}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "SKU: {sku}"
+msgstr "SKU: {sku}"
+
+#: src/lib/providers/format-messages.ts
+msgid "{start}–{end} of {total}"
+msgstr "{start}–{end} z {total}"
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 msgid "New facet values to add:"
@@ -8386,12 +9301,17 @@ msgid "First name"
 msgstr "Jméno"
 
 #: src/lib/components/shared/product-variant-selector.tsx
+#: src/lib/components/shared/product-variant-selector.tsx
 msgid "Add item to order"
 msgstr "Přidat položku do objednávky"
 
 #: src/app/routes/_authenticated/_products/components/product-bulk-actions.tsx
 msgid "{count, plural, one {Unlisted # product from selected Stores} other {Unlisted # products from selected Stores}}"
 msgstr ""
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select customer groups"
+msgstr "Vyberte skupiny zákazníků"
 
 #: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
@@ -8404,12 +9324,17 @@ msgid "contains"
 msgstr "obsahuje"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search shipping methods..."
 msgstr "Hledat způsoby dopravy..."
 
 #: src/lib/components/login/forgot-password-form.tsx
 msgid "Check your email"
 msgstr "Zkontrolujte svůj e-mail"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select shipping method"
+msgstr "Vyberte způsob dopravy"
 
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "No option groups found"
@@ -8428,7 +9353,6 @@ msgstr "Nepodařilo se odebrat skupinu voleb"
 msgid "Sub total"
 msgstr "Mezisoučet"
 
-#: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 #~ msgid "Fulfilled items ({0})"
 #~ msgstr "Expedované položky ({0})"
 
@@ -8452,7 +9376,13 @@ msgstr "Neověřený"
 msgid "Quantity"
 msgstr "Množství"
 
-#: src/lib/components/data-table/add-filter-menu.tsx
+#~ msgid "{0, plural, one {Failed to assign {entityIdsLength} {entityLabel} to {1} channel} other {Failed to assign {entityIdsLength} {entityLabel} to {2} channels}}"
+#~ msgstr "{0, plural, one {Přiřazení {entityIdsLength} {entityLabel} do {1} kanálu se nezdařilo} few {Přiřazení {entityIdsLength} {entityLabel} do {2} kanálů se nezdařilo} many {Přiřazení {entityIdsLength} {entityLabel} do {2} kanálu se nezdařilo} other {Přiřazení {entityIdsLength} {entityLabel} do {2} kanálů se nezdařilo}}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Enter {entityName} ID"
+msgstr "Zadejte ID {entityName}"
+
 #~ msgid "Add filter"
 #~ msgstr "Přidat filtr"
 
@@ -8509,6 +9439,11 @@ msgstr ""
 msgid "Reason"
 msgstr "Důvod"
 
+#. placeholder {0}: item.valueList?.totalItems || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# value} other {# values}}"
+msgstr "{0, plural, one {# hodnota} few {# hodnoty} many {# hodnoty} other {# hodnot}}"
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 msgid "Customer groups"
 msgstr "Skupiny zákazníků"
@@ -8525,7 +9460,7 @@ msgstr "Skupiny zákazníků"
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Option Groups"
-msgstr "Skupiny voleb"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/add-surcharge-form.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -8540,7 +9475,6 @@ msgstr "Aktuální hodnoty vlastností"
 msgid "Page {page} of {totalPages}"
 msgstr "Stránka {page} z {totalPages}"
 
-#: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
 #~ msgid "Failed to cancel {rejected} job"
 #~ msgstr "Nepodařilo se zrušit {rejected} úlohu"
 
@@ -8553,6 +9487,10 @@ msgstr "Minulý měsíc"
 msgid "Add Country"
 msgstr "Přidat zemi"
 
+#: src/lib/components/shared/asset/asset-preview.tsx
+msgid "Next asset"
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "Create your first promotion"
 msgstr "Vytvořte svou první akci"
@@ -8562,6 +9500,11 @@ msgstr "Vytvořte svou první akci"
 msgid "Defaults to the default language."
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Loading date"
+msgstr "Načítání data"
+
+#: src/lib/components/data-input/custom-field-list-input.tsx
 #: src/lib/components/data-input/custom-field-list-input.tsx
 msgid "Remove item"
 msgstr "Odebrat položku"
@@ -8593,6 +9536,10 @@ msgstr "menší než"
 msgid "Role Editor"
 msgstr ""
 
+#: src/app/routes/_authenticated/_system/job-queue.tsx
+msgid "Cancelled"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Failed to update view \"{viewName}\""
 msgstr ""
@@ -8605,7 +9552,6 @@ msgstr "Variantu nelze přidat. Ujistěte se, že nadřazený produkt je povolen
 msgid "Remove hotspot"
 msgstr ""
 
-#: src/lib/components/shared/paginated-list-data-table.tsx
 #~ msgid "An unknown error occurred"
 #~ msgstr "Došlo k neznámé chybě"
 
@@ -8614,6 +9560,7 @@ msgid "Could not load search results"
 msgstr ""
 
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
+#: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 msgid "Metrics"
 msgstr "Metriky"
 
@@ -8621,7 +9568,6 @@ msgstr "Metriky"
 msgid "Language"
 msgstr "Jazyk"
 
-#: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #~ msgid "1 item"
 #~ msgstr ""
 
@@ -8641,9 +9587,18 @@ msgstr ""
 msgid "Refund and cancel order"
 msgstr "Vrátit peníze a zrušit objednávku"
 
+#. placeholder {0}: group.name
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+msgid "Remove option group {0}"
+msgstr ""
+
 #: src/lib/components/shared/asset/asset-picker-dialog.tsx
 msgid "Select Assets"
 msgstr "Vybrat soubory"
+
+#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+msgid "You cannot copy it after you close. Copy or download it now, or close without copying."
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update verified"
@@ -8653,9 +9608,25 @@ msgstr "Aktualizace e-mailu ověřena"
 msgid "Tax and zones"
 msgstr ""
 
+#: src/lib/providers/format-messages.ts
+msgid "Toggle columns"
+msgstr "Přepnout sloupce"
+
 #. placeholder {0}: roleLabel(group)
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 msgid "Remove {0} at {label}"
+msgstr ""
+
+#. placeholder {0}: field.value
+#. placeholder {0}: getItemName(item)
+#. placeholder {0}: kitGroup.name
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
+#: src/app/routes/_authenticated/_products/components/option-value-input.tsx
+#: src/app/routes/_authenticated/_shipping-methods/components/test-order-builder.tsx
+#: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/components/shared/option-value-input.tsx
+msgid "Remove {0}"
 msgstr ""
 
 #: src/lib/components/data-table/human-readable-operator.tsx
@@ -8666,24 +9637,31 @@ msgstr "je mezi"
 msgid "Refund & Cancel"
 msgstr "Vrátit a zrušit"
 
+#: src/lib/components/data-table/data-table.tsx
+msgid "Reorder {rowLabel}"
+msgstr ""
+
 #: src/app/routes/_authenticated/_shipping-methods/components/test-shipping-methods-result.tsx
 msgid "Testing shipping methods..."
 msgstr "Testování způsobů dopravy..."
 
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/data-table/data-table-bulk-action-item.tsx
-msgid "{label}"
-msgstr "{label}"
+#~ msgid "{label}"
+#~ msgstr "{label}"
 
 #: src/app/routes/_authenticated/_shipping-methods/shipping-methods_.$id.tsx
 msgid "Failed to create shipping method"
 msgstr "Nepodařilo se vytvořit způsob dopravy"
 
+#: src/lib/components/shared/remove-from-channel-bulk-action.tsx
+#~ msgid "They stay in the other channels they are assigned to."
+#~ msgstr ""
+
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 msgid "New registrations in the selected period"
 msgstr "Nové registrace za vybrané období"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Successfully assigned {entityIdsLength} {entityType} to channel"
 #~ msgstr "Úspěšně přiřazeno {entityIdsLength} {entityType} ke kanálu"
 
@@ -8719,7 +9697,11 @@ msgstr "Žádné akce k dispozici"
 #: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
-msgstr ""
+msgstr "Přizpůsobit barvy kanálů"
+
+#: src/lib/components/shared/remove-from-channel-bulk-action.tsx
+#~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
 #: src/app/routes/_authenticated/_channels/channels_.$id.tsx
@@ -8730,7 +9712,6 @@ msgstr ""
 msgid "General"
 msgstr "Obecné"
 
-#: src/lib/components/shared/assigned-channels.tsx
 #~ msgid "Failed to remove product from channel"
 #~ msgstr "Nepodařilo se odstranit produkt z kanálu"
 
@@ -8759,15 +9740,22 @@ msgstr "Přeškrtnuté"
 msgid "Kit"
 msgstr ""
 
-#: src/lib/components/shared/asset/asset-picker-dialog.tsx
 #~ msgid "Uploaded {0} assets"
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Location"
+msgstr ""
 
 #: src/lib/framework/dashboard-widget/latest-customers-widget/index.tsx
 #: src/lib/framework/dashboard-widget/metrics-widget/index.tsx
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "Try selecting a different date range."
 msgstr "Zkuste vybrat jiné časové období."
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "{count, plural, one {# info} other {# info}}"
+msgstr "{count, plural, one {# informace} few {# informace} many {# informace} other {# informací}}"
 
 #: src/app/routes/_authenticated/_zones/zones_.$id.tsx
 msgid "Successfully created zone"
@@ -8782,6 +9770,7 @@ msgid "Store {id}"
 msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Value"
 msgstr "Hodnota"
 
@@ -8819,6 +9808,10 @@ msgstr "Opravdu chcete odebrat tuto skupinu možností z produktu?"
 msgid "Description (alt)"
 msgstr "Popis (alt)"
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select payment method"
+msgstr "Vyberte způsob platby"
+
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
@@ -8842,13 +9835,19 @@ msgstr "Všechny možné kombinace variant již existují."
 #~ msgstr ""
 
 #: src/app/routes/_authenticated/_system/components/cancel-jobs-bulk-action.tsx
-msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
-msgstr "{cancellableCount, plural, one {Opravdu chcete zrušit {cancellableCount} úlohu? Tuto akci nelze vrátit zpět.} few {Opravdu chcete zrušit {cancellableCount} úlohy? Tuto akci nelze vrátit zpět.} other {Opravdu chcete zrušit {cancellableCount} úloh? Tuto akci nelze vrátit zpět.}}"
+#~ msgid "{cancellableCount, plural, one {Are you sure you want to cancel {cancellableCount} job? This action cannot be undone.} other {Are you sure you want to cancel {cancellableCount} jobs? This action cannot be undone.}}"
+#~ msgstr "{cancellableCount, plural, one {Opravdu chcete zrušit {cancellableCount} úlohu? Tuto akci nelze vrátit zpět.} few {Opravdu chcete zrušit {cancellableCount} úlohy? Tuto akci nelze vrátit zpět.} other {Opravdu chcete zrušit {cancellableCount} úloh? Tuto akci nelze vrátit zpět.}}"
+
+#. placeholder {0}: price.currencyCode
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Remove {0} price"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-option-select.tsx
 msgid "Go to option group"
 msgstr ""
 
+#: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 msgid "Total Revenue"
 msgstr "Celkové tržby"
@@ -8872,6 +9871,11 @@ msgstr "Poznámka je soukromá"
 #: src/app/routes/_authenticated/_collections/components/collection-contents-preview-table.tsx
 msgid "The collection contents will refresh once the update has finished."
 msgstr "Obsah kolekce se obnoví po dokončení aktualizace."
+
+#. placeholder {0}: collection.name
+#: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
+msgid "Expand {0}"
+msgstr ""
 
 #: src/lib/components/layout/language-dialog.tsx
 msgid "Medium date"
@@ -8902,9 +9906,12 @@ msgid "Use as the default shipping address"
 msgstr "Použít jako výchozí doručovací adresu"
 
 #: src/lib/components/data-input/slug-input.tsx
-#: src/lib/components/data-input/slug-input.tsx
 msgid "Edit slug manually"
 msgstr "Upravit URL segment ručně"
+
+#: src/lib/providers/format-messages.ts
+msgid "Loading amount"
+msgstr "Načítání částky"
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "Kit updated"
@@ -8914,7 +9921,6 @@ msgstr ""
 msgid "Add filters to preview the collection contents."
 msgstr "Přidejte filtry pro náhled obsahu kolekce."
 
-#: src/app/routes/_authenticated/_products/products_.$productId.option-groups.$productOptionGroupId.options_.$id.tsx
 #~ msgid "Product Option Group"
 #~ msgstr "Skupina voleb produktu"
 
@@ -8991,7 +9997,12 @@ msgstr "Zobrazit data úlohy"
 msgid "Move to the top level"
 msgstr "Přesunout na nejvyšší úroveň"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Negative values allow backorders."
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear"
 msgstr "Vymazat"
 
@@ -9004,6 +10015,7 @@ msgstr "Přehled objednávek"
 msgid "Search stock locations..."
 msgstr "Hledat sklady..."
 
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid "Search assets..."
@@ -9013,11 +10025,9 @@ msgstr "Hledat soubory..."
 msgid "New Facet"
 msgstr "Nová vlastnost"
 
-#: src/lib/components/shared/assign-to-channel-dialog.tsx
 #~ msgid "Assign {entityType} to channel"
 #~ msgstr "Přiřadit {entityType} ke kanálu"
 
-#: src/lib/components/data-table/data-table-bulk-action-item.tsx
 #: src/lib/components/shared/confirmation-dialog.tsx
 msgid "Continue"
 msgstr "Pokračovat"
@@ -9026,7 +10036,7 @@ msgstr "Pokračovat"
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 #: src/app/routes/_authenticated/_promotions/promotions.tsx
 msgid "Promotions"
-msgstr "Akce"
+msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants.tsx
 #: src/app/routes/_authenticated/_products/components/product-variants-table.tsx
@@ -9038,8 +10048,8 @@ msgid "Error message"
 msgstr "Chybová zpráva"
 
 #: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
-msgid "Add stock level for another location"
-msgstr "Přidat úroveň skladu pro jiné místo"
+#~ msgid "Add stock level for another location"
+#~ msgstr "Přidat úroveň skladu pro jiné místo"
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Delete Address"
@@ -9057,6 +10067,10 @@ msgstr "Nepodařilo se aktualizovat vlastnost"
 msgid "useWidgetFilters must be used within a WidgetFiltersProvider"
 msgstr "useWidgetFilters musí být použito v rámci WidgetFiltersProvider"
 
+#: src/app/common/delete-bulk-action.tsx
+msgid "Delete \"{singleName}\"?"
+msgstr ""
+
 #: src/lib/components/shared/configurable-operation-input.tsx
 msgid "Edit as form"
 msgstr "Upravit jako formulář"
@@ -9066,13 +10080,20 @@ msgid "Show all permissions"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
-#: src/app/routes/_authenticated/_customers/components/customer-address-card.tsx
 msgid "Edit Address"
 msgstr "Upravit adresu"
+
+#: src/app/routes/_authenticated/_orders/components/order-line-custom-fields-form.tsx
+msgid "Edit custom fields"
+msgstr ""
 
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #~ msgid "Failed to remove facet from channel: {message}"
 #~ msgstr "Nepodařilo se odebrat vlastnost z kanálu: {message}"
+
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Select facets"
+msgstr "Vyberte vlastnosti"
 
 #. placeholder {0}: row.variants.listed
 #. placeholder {1}: row.variants.paused
@@ -9081,11 +10102,11 @@ msgstr "Upravit adresu"
 msgid "{0} listed, {1} paused, {2} not listed"
 msgstr ""
 
-#: src/lib/components/shared/rich-text-editor/link-dialog.tsx
 #~ msgid "Set link"
 #~ msgstr "Nastavit odkaz"
 
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Pagination"
 msgstr "Stránkování"
 
@@ -9101,6 +10122,10 @@ msgstr "Hledat daňové kategorie..."
 msgid "The storefront of each selected session is logged out at its next request. Do you want to continue?"
 msgstr ""
 
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "Ex. Tax"
+msgstr "Bez daně"
+
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
 msgid "Upload failed — invalid server response"
 msgstr ""
@@ -9108,6 +10133,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_stores/stores_.$id.tsx
 msgid "Listed items only"
 msgstr ""
+
+#: src/lib/providers/format-messages.ts
+msgid "0 of 0"
+msgstr "0 z 0"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Edit image"
@@ -9146,8 +10175,8 @@ msgid "Pick a Store to see purchasable status"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
-msgstr "Nastavuje skladovou úroveň, při které je tato varianta považována za vyprodanou. Použití záporné hodnoty umožňuje podporu předobjednávek."
+#~ msgid "Sets the stock level at which this variant is considered to be out of stock. Using a negative value enables backorder support."
+#~ msgstr "Nastavuje skladovou úroveň, při které je tato varianta považována za vyprodanou. Použití záporné hodnoty umožňuje podporu předobjednávek."
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Keep original discounts"
@@ -9157,7 +10186,6 @@ msgstr ""
 msgid "Hide in Store…"
 msgstr ""
 
-#: src/app/routes/_authenticated/_products/components/create-product-options-dialog.tsx
 #~ msgid "Create product options"
 #~ msgstr "Vytvořit volby produktu"
 
@@ -9165,10 +10193,18 @@ msgstr ""
 msgid "Upload cancelled"
 msgstr ""
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "{count, plural, one {# channel} other {# channels}}"
+#~ msgstr "{count, plural, one {# kanál} few {# kanály} many {# kanálu} other {# kanálů}}"
+
 #: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
 #: src/lib/components/layout/manage-languages-dialog.tsx
 msgid "Saving..."
 msgstr "Ukládání..."
+
+#: src/app/routes/_authenticated/_product-variants/components/variant-price-detail.tsx
+msgid "<0/> including {taxRate}% tax"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund failed for the first payment"
@@ -9185,6 +10221,7 @@ msgstr ""
 
 #: src/lib/components/data-table/data-table-pagination.tsx
 #: src/lib/components/data-table/data-table.tsx
+#: src/lib/framework/page/detail-page-skeleton.tsx
 msgid "Rows per page"
 msgstr "Řádků na stránku"
 
@@ -9214,11 +10251,16 @@ msgid "Select variants"
 msgstr ""
 
 #: src/lib/components/shared/entity-assets.tsx
+#: src/lib/components/shared/entity-assets.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Add asset"
 msgstr "Přidar soubor"
 
-#: src/app/routes/_authenticated/_facets/components/edit-facet-value.tsx
+#. placeholder {0}: tag.value
+#: src/app/routes/_authenticated/_assets/components/manage-tags-dialog.tsx
+msgid "Delete {0}"
+msgstr ""
+
 #~ msgid "Save changes"
 #~ msgstr "Uložit změny"
 
@@ -9243,10 +10285,10 @@ msgid "Failed to add option value"
 msgstr "Nepodařilo se přidat hodnotu volby"
 
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
+#: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Add option value to {groupName}"
 msgstr "Přidat hodnotu volby do {groupName}"
 
-#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No stores found."
@@ -9258,6 +10300,7 @@ msgid "Failed to unset shipping address for order: {0}"
 msgstr "Nepodařilo se odebrat doručovací adresu z objednávky: {0}"
 
 #: src/app/routes/_authenticated/_orders/orders.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 msgid "Search orders..."
 msgstr "Hledat objednávky..."
 
@@ -9325,6 +10368,10 @@ msgstr "Vytvořeno"
 msgid "List products in Store"
 msgstr ""
 
+#: src/lib/components/shared/assign-to-channel-dialog.tsx
+#~ msgid "Failed to assign {items} to the selected channels"
+#~ msgstr "Nepodařilo se přiřadit: {items}, cíl: vybrané kanály"
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #: src/app/routes/_authenticated/_products/components/add-product-variant-dialog.tsx
 msgid "Failed to create product variant"
@@ -9334,6 +10381,7 @@ msgstr "Nepodařilo se vytvořit variantu produktu"
 msgid "For"
 msgstr ""
 
+#: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-input/relation-selector.tsx
 #: src/lib/components/data-table/data-table.tsx
 msgid "Search..."
@@ -9359,9 +10407,13 @@ msgstr ""
 msgid "Successfully created tax rate"
 msgstr "Daňová sazba úspěšně vytvořena"
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "Inherit from global settings (Do not track)"
 #~ msgstr ""
+
+#. placeholder {0}: item.productVariantCount || 0
+#: src/lib/components/data-input/default-relation-input.tsx
+msgid "{0, plural, one {# product} other {# products}}"
+msgstr "{0, plural, one {# produkt} few {# produkty} many {# produktu} other {# produktů}}"
 
 #: src/app/routes/_authenticated/_products/components/product-option-group-badge.tsx
 msgid "Remove option group {name}"
@@ -9393,8 +10445,6 @@ msgstr "Přidané kódy kupónů"
 msgid "Tax base"
 msgstr "Základ daně"
 
-#: src/app/common/settings-store/store-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
@@ -9408,7 +10458,6 @@ msgstr "Načíst více"
 msgid "Could not copy. The error is in the browser console."
 msgstr ""
 
-#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 #~ msgid "When enabled, this variant uses the global out-of-stock threshold configured in Settings instead of its own value."
 #~ msgstr ""
 
@@ -9421,8 +10470,8 @@ msgid "Refund settled"
 msgstr "Refund vypořádán"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
-msgid "API Key"
-msgstr "API Key"
+#~ msgid "API Key"
+#~ msgstr "API Key"
 
 #: src/app/routes/_authenticated/_tax-rates/tax-rates.tsx
 msgid "Target"
@@ -9432,14 +10481,18 @@ msgstr ""
 msgid "Successfully duplicated {count} {entityName}"
 msgstr "Úspěšně duplikováno {count} {entityName}"
 
+#: src/lib/components/layout/nav-projects.tsx
+msgid "View Project"
+msgstr "Zobrazit projekt"
+
 #: src/app/routes/_authenticated/_option-groups/option-groups.tsx
 msgid "New Option Group"
 msgstr "Nová skupina voleb"
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
-msgid "No result yet"
-msgstr "Zatím žádný výsledek"
+#~ msgid "No result yet"
+#~ msgstr "Zatím žádný výsledek"
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 msgid "Payment settled"
@@ -9448,6 +10501,10 @@ msgstr "Platba vypořádána"
 #: src/app/routes/_authenticated/_roles/roles_.$id.tsx
 #~ msgid "This is a shared role, owned by the default channel. It can be assigned on every channel."
 #~ msgstr ""
+
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Add products"
+msgstr "Přidat produkty"
 
 #: src/app/routes/_authenticated/_product-variants/components/variant-price-lists.tsx
 msgid "This variant has no prices in any price list."
@@ -9458,6 +10515,7 @@ msgid "Customer pools are managed in the All Stores scope. Switch to All Stores 
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Stores..."
 msgstr ""
 
@@ -9466,11 +10524,10 @@ msgid "Available Conditions"
 msgstr "Dostupné podmínky"
 
 #: src/lib/components/data-table/data-table-active-filters-popover.tsx
-msgid "Active filters"
-msgstr "Aktivní filtry"
+#~ msgid "Active filters"
+#~ msgstr "Aktivní filtry"
 
-#: src/lib/components/data-table/data-table-active-filters-popover.tsx
-#: src/lib/components/data-table/data-table.tsx
+#: src/lib/providers/format-messages.ts
 msgid "Clear all"
 msgstr "Vymazat vše"
 
@@ -9483,8 +10540,11 @@ msgstr "je větší než"
 msgid "Underline"
 msgstr "Podtržené"
 
-#: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
+#: src/lib/components/layout/command-palette.tsx
+#: src/lib/components/layout/language-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/providers/format-messages.ts
+#: src/lib/providers/format-messages.ts
 msgid "Close"
 msgstr "Zavřít"
 
@@ -9497,6 +10557,10 @@ msgstr "Odkaz"
 msgid "Order total"
 msgstr ""
 
+#: src/lib/components/shared/product-variant-selector.tsx
+msgid "Add item to order..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 msgid "Add payment to order"
 msgstr "Přidat platbu k objednávce"
@@ -9506,13 +10570,29 @@ msgstr "Přidat platbu k objednávce"
 msgid "Loading..."
 msgstr "Načítání..."
 
+#: src/lib/components/data-input/combination-mode-input.tsx
+msgid "Combine with the condition before"
+msgstr ""
+
 #: src/lib/providers/auth.tsx
 msgid "You do not have access to any channel"
 msgstr ""
 
+#: src/lib/components/data-table/use-generated-columns.tsx
+msgid "Actions for {rowLabel}"
+msgstr "Akce pro {rowLabel}"
+
 #: src/app/routes/_authenticated/_listings/components/listing-status-actions.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Approve"
+msgstr ""
+
+#: src/lib/components/layout/nav-main.tsx
+msgid "Show {title} pages"
+msgstr "Zobrazit stránky {title}"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Custom out-of-stock threshold"
 msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
@@ -9524,14 +10604,13 @@ msgstr "Vytvořte varianty pro kombinace možností, které ještě neexistují.
 #~ msgstr "Token se používá k určení kanálu při provádění API požadavků."
 
 #: src/app/routes/_authenticated/_orders/components/customer-address-selector.tsx
-msgid "No addresses found"
-msgstr "Nenalezeny žádné adresy"
+#~ msgid "No addresses found"
+#~ msgstr "Nenalezeny žádné adresy"
 
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Fulfillment ID"
 msgstr "ID expedice"
 
-#: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 #~ msgid "Select payments to refund"
 #~ msgstr "Vyberte platby k vrácení"
 
@@ -9547,7 +10626,6 @@ msgstr "Nepodařilo se smazat {failed} {entityName}"
 msgid "Out-of-stock threshold"
 msgstr "Práh vyprodání"
 
-#: src/lib/components/shared/assigned-channels.tsx
 #~ msgid "Successfully removed product from channel"
 #~ msgstr "Produkt byl úspěšně odstraněn z kanálu"
 
@@ -9558,6 +10636,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entries-table.tsx
 #: src/app/routes/_authenticated/_price-lists/components/price-list-entry-dialog.tsx
 msgid "Fixed price"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/components/add-stock-location-dropdown.tsx
+msgid "Add location"
 msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
@@ -9592,7 +10674,6 @@ msgstr ""
 msgid "Failed to add customer to group"
 msgstr "Nepodařilo se přidat zákazníka do skupiny"
 
-#: src/lib/components/shared/asset/asset-gallery.tsx
 #~ msgid "{totalItems, plural, one {{totalItems} asset found} other {{totalItems} assets found}}"
 #~ msgstr ""
 
@@ -9637,6 +10718,7 @@ msgid "Failed to cancel order"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/sellers.tsx
+#: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/seller-selector.tsx
 msgid "Search sellers..."
 msgstr "Hledat prodejce..."
@@ -9657,6 +10739,10 @@ msgstr "Proces objednávky"
 msgid "No roles assigned"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "No default tax zone"
+msgstr "Žádná výchozí daňová zóna"
+
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
 #: src/lib/components/shared/customer-selector.tsx
 msgid "Phone number"
@@ -9670,10 +10756,12 @@ msgstr ""
 #: src/app/routes/_authenticated/_facets/facets_.$id.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
+#: src/lib/components/shared/history-timeline/history-note-entry.tsx
 msgid "Private"
 msgstr "Soukromé"
 
 #: src/app/routes/_authenticated/_listings/listings.tsx
+#: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx

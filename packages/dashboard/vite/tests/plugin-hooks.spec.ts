@@ -1,6 +1,7 @@
 import { VendurePlugin, VendurePluginMetadata } from '@vendure/core';
 import { EventEmitter } from 'node:events';
 import fs from 'node:fs';
+import { createRequire } from 'node:module';
 import os from 'node:os';
 import { pathToFileURL } from 'node:url';
 import path from 'path';
@@ -186,7 +187,8 @@ describe('themeVariablesPlugin', () => {
         expect(result).toContain('@theme inline');
         expect(result).toContain('--color-background: var(--background);');
         expect(result).toContain('--radius-sm:');
-        expect(result).toContain('--shadow-sm:');
+        expect(result).toContain('--shadow-*: initial;');
+        expect(result).toContain('--shadow-overlay: var(--shadow-overlay);');
         expect(result).toContain('--font-sans: var(--font-sans);');
         expect(result).toContain('--color-dev-mode: var(--dev-mode);');
         // `brand` is a published design-tokens v2 slot and is mapped automatically
@@ -198,11 +200,48 @@ describe('themeVariablesPlugin', () => {
         const css = `@import 'virtual:admin-theme-inline';`;
         const result = callTransform(plugin, css, '/app/styles.css');
         // All radius values should be direct token values, not calc() expressions
-        expect(result).not.toContain('calc(');
+        expect(result).not.toMatch(/--radius-[\w-]+: calc\(/);
         expect(result).toContain('--radius-sm: 0.125rem;');
         expect(result).toContain('--radius-md: 0.25rem;');
         expect(result).toContain('--radius-lg: 0.375rem;');
         expect(result).toContain('--radius-xl: 0.5rem;');
+    });
+
+    it('emits the design-system type scale inside the @theme inline block', () => {
+        const plugin = themeVariablesPlugin({});
+        const css = `@import 'virtual:admin-theme-inline';`;
+        const result = callTransform(plugin, css, '/app/styles.css');
+        // `text-sm` is the 14px body size on a 20px line, as in Tailwind
+        expect(result).toContain('--text-sm: 0.875rem;');
+        expect(result).toContain('--text-sm--line-height: calc(1.25 / 0.875);');
+        expect(result).toContain('--text-2xs: 0.6875rem;');
+        expect(result).toContain('--text-xs: 0.75rem;');
+        expect(result).toContain('--font-weight-semibold: 600;');
+        expect(result).toContain('--tracking-tight: -0.025em;');
+        expect(result).toContain('--font-sans--font-feature-settings: "cv11", "ss01", "ss03";');
+        expect(result).toContain('--font-display: var(--font-display);');
+    });
+
+    it('defines a runtime variable for every design-token font family', () => {
+        const plugin = themeVariablesPlugin({ theme: { light: { 'font-display': 'serif' } } });
+        const css = `@import 'virtual:admin-theme';`;
+        const result = callTransform(plugin, css, '/app/styles.css');
+        expect(result).toContain('--font-display: serif;');
+        expect(result).toMatch(/\.dark \{[^}]*--font-display: "Public Sans Variable"/);
+    });
+
+    it('takes the colour ramps and the default radius from design-tokens css/shadcn', () => {
+        const plugin = themeVariablesPlugin({});
+        const injected = callTransform(plugin, `@import 'virtual:admin-theme';`, '/app/styles.css');
+        const shadcnPath = createRequire(__filename).resolve('@vendure-io/design-tokens/css/shadcn');
+        const shadcn = fs.readFileSync(shadcnPath, 'utf-8');
+        const styles = fs.readFileSync(path.join(__dirname, '../../src/app/styles.css'), 'utf-8');
+
+        expect(styles).toContain("@import '@vendure-io/design-tokens/css/shadcn';");
+        for (const name of ['--destructive-900', '--brand-500', '--viz-1', '--radius']) {
+            expect(shadcn).toMatch(new RegExp(`:root \\{[^}]*${name}: `));
+            expect(injected).not.toContain(`${name}: `);
+        }
     });
 
     it('handles both virtual imports in the same file', () => {
@@ -237,6 +276,48 @@ describe('themeVariablesPlugin', () => {
         expect(result).toContain('--ease-in-out:');
         // The raw camelCase key must not leak through
         expect(result).not.toContain('--ease-inOut');
+    });
+
+    // OSS-982 — the themed shadows are runtime variables per theme
+    it('writes the themed shadows into :root and .dark and maps them in @theme inline', () => {
+        const plugin = themeVariablesPlugin({});
+        const css = `@import 'virtual:admin-theme';\n@import 'virtual:admin-theme-inline';`;
+        const result: string = callTransform(plugin, css, '/app/styles.css');
+        const darkStart = result.indexOf('.dark');
+        const root = result.slice(0, darkStart);
+        const dark = result.slice(darkStart, result.indexOf('@theme inline'));
+        for (const key of ['overlay', 'control', 'scrolled']) {
+            expect(root).toContain(`--shadow-${key}:`);
+            expect(dark).toContain(`--shadow-${key}:`);
+            expect(result).toContain(`--shadow-${key}: var(--shadow-${key});`);
+        }
+        expect(root).not.toContain('--shadow-overlay: 0 0 0 1px oklch(1 0 0');
+        expect(dark).toContain('--shadow-overlay: 0 0 0 1px oklch(1 0 0');
+    });
+
+    it('lets a custom theme override a themed shadow', () => {
+        const plugin = themeVariablesPlugin({
+            theme: { light: { 'shadow-overlay': 'none' }, dark: { 'shadow-control': 'none' } },
+        });
+        const css = `@import 'virtual:admin-theme';`;
+        const result: string = callTransform(plugin, css, '/app/styles.css');
+        const darkStart = result.indexOf('.dark');
+        expect(result.slice(0, darkStart)).toContain('--shadow-overlay: none;');
+        expect(result.slice(darkStart)).toContain('--shadow-control: none;');
+    });
+
+    // OSS-1063 — `@vendure-io/ui` reads kebab-case motion names
+    it('kebab-cases camelCase duration and animation keys and keyframe names', () => {
+        const plugin = themeVariablesPlugin({});
+        const css = `@import 'virtual:admin-theme-inline';`;
+        const result: string = callTransform(plugin, css, '/app/styles.css');
+        expect(result).toContain('--transition-duration-row-enter:');
+        expect(result).toContain('--animate-live-pulse: live-pulse ');
+        expect(result).toContain('@keyframes live-pulse {');
+        expect(result).toContain('@keyframes spin-slow {');
+        expect(result).not.toMatch(/--transition-duration-[a-z]*[A-Z]/);
+        expect(result).not.toMatch(/--animate-[a-z]*[A-Z]/);
+        expect(result).not.toMatch(/@keyframes [a-z]*[A-Z]/);
     });
 
     it('emits top-level @keyframes blocks with kebab-cased CSS properties', () => {
@@ -487,6 +568,14 @@ describe('viteConfigPlugin', () => {
         expect(result.optimizeDeps.exclude).toContain('@vendure/dashboard');
         expect(result.optimizeDeps.exclude).toContain('virtual:vendure-ui-config');
         expect(result.optimizeDeps.exclude).toContain('virtual:dashboard-extensions');
+    });
+
+    // A pre-bundled `@vendure-io/ui/lib/base-ui` carries its own @base-ui/react, so its
+    // primitives lose the context of the source-served atoms ("ComboboxRootContext is missing").
+    it('excludes @vendure-io/ui from the dep optimizer', () => {
+        const plugin = viteConfigPlugin({ packageRoot });
+        const result = callConfig(plugin, {}, { command: 'serve' });
+        expect(result.optimizeDeps.exclude).toContain('@vendure-io/ui');
     });
 
     it('sets optimizeDeps.include with recharts etc', () => {

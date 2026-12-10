@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { closePopup } from '../../utils/base-ui-popups.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -67,13 +68,13 @@ test.describe('product variant generation', () => {
 
         // Verify badges appeared for the option values
         await expect(
-            page.getByRole('dialog').locator('[data-slot="badge"]', { hasText: 'Small' }),
+            page.getByRole('dialog').locator('[data-slot="chip"]', { hasText: 'Small' }),
         ).toBeVisible();
         await expect(
-            page.getByRole('dialog').locator('[data-slot="badge"]', { hasText: 'Medium' }),
+            page.getByRole('dialog').locator('[data-slot="chip"]', { hasText: 'Medium' }),
         ).toBeVisible();
         await expect(
-            page.getByRole('dialog').locator('[data-slot="badge"]', { hasText: 'Large' }),
+            page.getByRole('dialog').locator('[data-slot="chip"]', { hasText: 'Large' }),
         ).toBeVisible();
 
         // Save the option group
@@ -150,16 +151,16 @@ test.describe('product variant generation', () => {
         });
 
         // Only Small and Medium were created (Large was unchecked)
-        const variantLink = page.getByRole('button', { name: /E2E Variant Test Product Small/i });
+        const variantLink = page.getByRole('link', { name: /E2E Variant Test Product Small/i });
         await variantLink.scrollIntoViewIfNeeded();
         await expect(variantLink).toBeVisible({ timeout: 10_000 });
-        await expect(page.getByRole('button', { name: /E2E Variant Test Product Medium/i })).toBeVisible();
+        await expect(page.getByRole('link', { name: /E2E Variant Test Product Medium/i })).toBeVisible();
 
         // Large should NOT exist as a variant
-        await expect(page.getByRole('button', { name: /E2E Variant Test Product Large/i })).toHaveCount(0);
+        await expect(page.getByRole('link', { name: /E2E Variant Test Product Large/i })).toHaveCount(0);
 
         // The "Manage variants" link should be visible
-        const manageLink = page.getByRole('button', { name: /Manage variants/i });
+        const manageLink = page.getByRole('link', { name: /Manage variants/i });
         await manageLink.scrollIntoViewIfNeeded();
         await expect(manageLink).toBeVisible();
     });
@@ -730,7 +731,7 @@ test.describe('variant option group label link', () => {
         // Click a variant that has options (Laptop variants have screen size + RAM)
         await page
             .locator('table')
-            .getByRole('button', { name: /Laptop/ })
+            .getByRole('link', { name: /Laptop/ })
             .first()
             .click();
         await expect(page).toHaveURL(/\/product-variants\/[^/]+$/);
@@ -784,8 +785,14 @@ test.describe('new variant breadcrumb', () => {
         // broken link exists anywhere on the page.
         await expect(page.locator('a[href*="/products/undefined"]')).toHaveCount(0);
 
-        // The breadcrumb falls back to a link to the variants list.
-        await expect(page.locator('a[href$="/product-variants"]').first()).toBeVisible();
+        // The breadcrumb falls back to the variants list, in the section's page menu.
+        await page
+            .getByRole('navigation', { name: 'breadcrumb' })
+            .getByRole('button', { name: /Product Variants/ })
+            .click();
+        await expect(
+            page.getByRole('menuitemradio', { name: 'Product Variants', checked: true }),
+        ).toHaveAttribute('href', /\/product-variants$/);
     });
 });
 
@@ -1042,41 +1049,71 @@ test.describe('variant detail option & stock editing (PRD)', () => {
     // resolved from the Channel in the closed trigger, not just the bare "Inherit" text.
     test('shows the resolved channel value in the track-inventory select', async ({ page }) => {
         await page.goto(`/product-variants/${mediumVariantId}`);
-        const trackField = fieldByLabel(page, 'Stock levels');
+        const trackField = fieldByLabel(page, 'Track inventory');
         await expect(trackField).toContainText(/Inherit from channel \((Track|Do not track)\)/, {
             timeout: 10_000,
         });
     });
 
-    // #2908 — each stock location has its own tracking setting, inheriting the variant's
+    // #2908, OSS-1610 — each stock location is a row of the stock table, with its own tracking
+    // setting that inherits the variant's
     test('shows a per-location track-inventory select inheriting from the variant', async ({ page }) => {
         await page.goto(`/product-variants/${mediumVariantId}`);
-        const locationField = fieldByLabel(page, 'Track inventory at this location').first();
-        await expect(locationField).toContainText(/Inherit from variant \((Track|Do not track)\)/, {
+        const locationTracking = page.getByRole('combobox', { name: /^Tracking at / }).first();
+        await expect(locationTracking).toContainText(/Inherit from variant \((Track|Do not track)\)/, {
             timeout: 10_000,
         });
     });
 
-    // product-variants-option-groups-ux PRD — while the Channel-threshold switch is on, the
-    // threshold input is disabled and shows the Channel's value (OSS-1299: no longer the
-    // GlobalSettings value); turning it off re-enables the input and restores the variant's own value.
-    test('threshold input reflects the channel switch state', async ({ page }) => {
+    // OSS-1609 — the threshold is one field: "Channel default (<value>)" or "Custom", and "Custom"
+    // shows the variant's own stored value beside the select.
+    test('threshold select shows the channel value, and the own value when custom', async ({ page }) => {
         await page.goto(`/product-variants/${smallVariantId}`);
 
-        const thresholdInput = fieldByLabel(page, 'Out-of-stock threshold').getByRole('spinbutton');
-        const channelSwitch = fieldByLabel(page, "Use the channel's out-of-stock threshold").getByRole(
-            'switch',
+        const thresholdSelect = fieldByLabel(page, 'Out-of-stock threshold').getByRole('combobox');
+        const customInput = page.getByRole('spinbutton', { name: 'Custom out-of-stock threshold' });
+
+        await expect(thresholdSelect).toContainText(`Channel default (${channelThreshold})`, {
+            timeout: 10_000,
+        });
+        await expect(customInput).toHaveCount(0);
+
+        await thresholdSelect.click();
+        await page.getByRole('option', { name: 'Custom' }).click();
+        await expect(customInput).toHaveValue('7');
+    });
+
+    // OSS-1610 — saleable is on hand minus allocated minus the threshold that applies
+    test('shows the saleable stock of each location', async ({ page }) => {
+        await page.goto(`/product-variants/${mediumVariantId}`);
+        const onHand = page.getByRole('spinbutton', { name: /^On hand at / }).first();
+        await onHand.fill('20');
+        const row = page.getByRole('row').filter({ has: onHand });
+        await expect(row.getByRole('cell').nth(3)).toHaveText(String(20 - channelThreshold));
+    });
+
+    // OSS-1609, OSS-1610 — a custom threshold and an edited stock level are saved and come back
+    test('saves a custom threshold and a stock level', async ({ page }) => {
+        await page.goto(`/product-variants/${smallVariantId}`);
+        const thresholdSelect = fieldByLabel(page, 'Out-of-stock threshold').getByRole('combobox');
+        await expect(thresholdSelect).toContainText('Channel default', { timeout: 10_000 });
+        await thresholdSelect.click();
+        await page.getByRole('option', { name: 'Custom' }).click();
+        await page.getByRole('spinbutton', { name: 'Custom out-of-stock threshold' }).fill('3');
+        await page
+            .getByRole('spinbutton', { name: /^On hand at / })
+            .first()
+            .fill('12');
+
+        await page.getByRole('button', { name: 'Update' }).click();
+        await expect(page.getByText('Successfully updated product variant')).toBeVisible();
+
+        await page.reload();
+        await expect(thresholdSelect).toContainText('Custom', { timeout: 10_000 });
+        await expect(page.getByRole('spinbutton', { name: 'Custom out-of-stock threshold' })).toHaveValue(
+            '3',
         );
-
-        // Switch on by default: input disabled and showing the Channel's threshold value.
-        await expect(channelSwitch).toBeChecked();
-        await expect(thresholdInput).toBeDisabled();
-        await expect(thresholdInput).toHaveValue(String(channelThreshold));
-
-        // Turn it off: input re-enables and shows the variant's own stored value (7).
-        await channelSwitch.click();
-        await expect(thresholdInput).toBeEnabled();
-        await expect(thresholdInput).toHaveValue('7');
+        await expect(page.getByRole('spinbutton', { name: /^On hand at / }).first()).toHaveValue('12');
     });
 
     test.afterAll(async ({ browser }) => {
@@ -1722,11 +1759,25 @@ test.describe('purchasable status of variants', () => {
                         const [yesRes, noRes] = await Promise.all([
                             fixtures.gql(
                                 `query ($input: SearchInput!) { search(input: $input) { items { productVariantId } } }`,
-                                { input: { term: prefix, groupByProduct: false, purchasable: true, take: 50 } },
+                                {
+                                    input: {
+                                        term: prefix,
+                                        groupByProduct: false,
+                                        purchasable: true,
+                                        take: 50,
+                                    },
+                                },
                             ),
                             fixtures.gql(
                                 `query ($input: SearchInput!) { search(input: $input) { items { productVariantId } } }`,
-                                { input: { term: prefix, groupByProduct: false, purchasable: false, take: 50 } },
+                                {
+                                    input: {
+                                        term: prefix,
+                                        groupByProduct: false,
+                                        purchasable: false,
+                                        take: 50,
+                                    },
+                                },
                             ),
                         ]);
                         const yesIds = yesRes.search.items.map(
@@ -1735,7 +1786,9 @@ test.describe('purchasable status of variants', () => {
                         const noIds = noRes.search.items.map(
                             (i: { productVariantId: string }) => i.productVariantId,
                         );
-                        return yesIds.includes(purchasableVariantId) && noIds.includes(notPurchasableVariantId);
+                        return (
+                            yesIds.includes(purchasableVariantId) && noIds.includes(notPurchasableVariantId)
+                        );
                     },
                     { timeout: 15_000 },
                 )
@@ -1753,6 +1806,7 @@ test.describe('purchasable status of variants', () => {
                     title: 'Product Variants',
                     newButtonLabel: 'New',
                 });
+                const purchasableChip = page.locator('[data-slot="chip-edit"]', { hasText: 'Purchasable' });
                 // Starts in the default Store scope
                 await lp.goto();
                 await lp.expectLoaded();
@@ -1770,17 +1824,18 @@ test.describe('purchasable status of variants', () => {
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
                 await saveScreenshot(page, 'b4-purchasable-filter');
 
-                // Switch filter to Purchasable only
-                await page.getByRole('button', { name: /Purchasable/i }).click();
-                await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
+                // Switch filter to Purchasable only. Pick the new value first: a filter left without
+                // values is removed.
+                await purchasableChip.click();
                 await page.getByRole('option', { name: 'Purchasable', exact: true }).click();
+                await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
                 await page.keyboard.press('Escape');
 
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(0);
 
                 // Selecting both Purchasable and Not purchasable shows both variants (no restriction)
-                await page.getByRole('button', { name: /Purchasable/i }).click();
+                await purchasableChip.click();
                 await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
                 await page.keyboard.press('Escape');
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
@@ -1790,7 +1845,7 @@ test.describe('purchasable status of variants', () => {
                 // the out-of-stock (not purchasable) variant is listed. Reloading into Store B
                 // must preserve the active Purchasable filter (0 rows while filtered, rather
                 // than wiping the filter on reload and showing the out-of-stock variant).
-                await page.getByRole('button', { name: /Purchasable/i }).click();
+                await purchasableChip.click();
                 await page.getByRole('option', { name: 'Not purchasable', exact: true }).click();
                 await page.keyboard.press('Escape');
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
@@ -1816,7 +1871,7 @@ test.describe('purchasable status of variants', () => {
                 );
                 await setDashboardScope(page, { kind: 'STORE', storeId: secondStoreId });
                 await lp.expectLoaded();
-                await expect(page.getByRole('button', { name: /Purchasable/i })).toBeVisible();
+                await expect(purchasableChip).toBeVisible();
                 await lp.search(prefix);
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(0);
@@ -1833,7 +1888,7 @@ test.describe('purchasable status of variants', () => {
                     .not.toContain('purchasableFilter');
                 await lp.openAddFilterMenu();
                 await expect(page.getByRole('menuitem', { name: 'Purchasable', exact: true })).toHaveCount(0);
-                await page.keyboard.press('Escape');
+                await closePopup(page.getByTestId('dt-add-filter-trigger'));
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
 
@@ -1842,7 +1897,7 @@ test.describe('purchasable status of variants', () => {
                 await page.getByTestId('scope-switcher').click();
                 await page.getByRole('menuitem', { name: secondStoreCode }).click();
                 await expect(page.getByTestId('scope-switcher')).toContainText(secondStoreCode);
-                await expect(page.getByRole('button', { name: /Purchasable/i })).toHaveCount(0);
+                await expect(purchasableChip).toHaveCount(0);
                 await expect(lp.getRows().filter({ hasText: notPurchasableName })).toHaveCount(1);
                 await expect(lp.getRows().filter({ hasText: purchasableName })).toHaveCount(0);
             } finally {

@@ -1,12 +1,14 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Editor, useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { CheckIcon, ExternalLinkIcon, PencilIcon, UnlinkIcon } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { Button } from '../../ui/button.js';
 import { Input } from '../../ui/input.js';
 import { Label } from '../../ui/label.js';
+import { Separator } from '../../ui/separator.js';
 import { Switch } from '../../ui/switch.js';
 import { ToolbarButton } from './toolbar-button.js';
 
@@ -132,7 +134,7 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
                     forceOpenRef.current = false;
                 },
             }}
-            className="rounded-md border bg-popover text-popover-foreground shadow-md"
+            className="rounded-2xl bg-popover text-popover-foreground shadow-overlay"
             data-testid="link-bubble-menu"
         >
             {editing ? (
@@ -172,16 +174,16 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
                 </div>
             ) : (
                 <div className="flex max-w-96 items-center gap-1 p-1">
-                    <a
+                    <TextLink
                         href={editorState?.href}
                         target="_blank"
                         rel="noopener noreferrer"
-                        className="flex min-w-0 items-center gap-1.5 px-2 text-sm text-primary hover:underline"
+                        className="flex min-w-0 items-center gap-1.5 px-2 text-sm"
                     >
                         <ExternalLinkIcon className="h-3.5 w-3.5 shrink-0" />
                         <span className="truncate">{editorState?.href}</span>
-                    </a>
-                    <div className="h-5 w-px bg-border" />
+                    </TextLink>
+                    <Separator orientation="vertical" />
                     <ToolbarButton label={t`Edit link`} onClick={startEditingExistingLink}>
                         <PencilIcon className="h-4 w-4" />
                     </ToolbarButton>

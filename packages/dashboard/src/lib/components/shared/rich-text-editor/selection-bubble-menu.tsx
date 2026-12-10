@@ -5,6 +5,7 @@ import { BubbleMenu } from '@tiptap/react/menus';
 import { BoldIcon, CodeIcon, ItalicIcon, LinkIcon, StrikethroughIcon, UnderlineIcon } from 'lucide-react';
 import { useCallback } from 'react';
 
+import { Separator } from '../../ui/separator.js';
 import { ToolbarButton } from './toolbar-button.js';
 
 export interface SelectionBubbleMenuProps {
@@ -52,7 +53,7 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
             pluginKey="selectionBubbleMenu"
             shouldShow={shouldShow}
             options={{ placement: 'top', offset: 6 }}
-            className="flex items-center gap-0.5 rounded-md border bg-popover p-1 text-popover-foreground shadow-md"
+            className="flex items-center gap-0.5 rounded-2xl bg-popover p-1.25 text-popover-foreground shadow-overlay"
             data-testid="selection-bubble-menu"
         >
             <ToolbarButton
@@ -95,7 +96,7 @@ export function SelectionBubbleMenu({ editor, onRequestLinkEdit }: Readonly<Sele
             >
                 <CodeIcon className="h-4 w-4" />
             </ToolbarButton>
-            <div className="mx-0.5 h-5 w-px bg-border" />
+            <Separator orientation="vertical" className="mx-0.5" />
             <ToolbarButton label={t`Link`} isActive={editorState.isLink} onClick={onRequestLinkEdit}>
                 <LinkIcon className="h-4 w-4" />
             </ToolbarButton>

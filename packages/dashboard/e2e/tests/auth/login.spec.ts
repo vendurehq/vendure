@@ -324,7 +324,7 @@ test.describe('Switching user', () => {
             await expect(userPage).not.toHaveURL(/\/login/, { timeout: 15_000 });
 
             await expect(
-                userPage.locator('[data-sidebar="menu-button"]').filter({ hasText: 'Catalog' }),
+                userPage.locator('[data-sidebar="menu-button"]').filter({ hasText: 'Products' }),
             ).toBeVisible({
                 timeout: 10_000,
             });
@@ -569,13 +569,13 @@ test.describe('Password reset', () => {
         // A confirmation is shown regardless of whether the email address exists,
         // to avoid leaking which accounts exist
         await expect(page.getByText('Check your email')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Back to sign in' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Back to sign in' })).toBeVisible();
     });
 
     test('reset password page without a token shows invalid link message', async ({ page }) => {
         await page.goto('/reset-password');
         await expect(page.getByText('This link is invalid or has expired')).toBeVisible();
-        await expect(page.getByRole('button', { name: 'Request a new link' })).toBeVisible();
+        await expect(page.getByRole('link', { name: 'Request a new link' })).toBeVisible();
     });
 
     test('reset password shows error when passwords do not match', async ({ page }) => {

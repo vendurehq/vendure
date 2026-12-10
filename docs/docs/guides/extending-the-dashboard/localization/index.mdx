@@ -92,6 +92,37 @@ msgid "Welcome to Dashboard"
 msgstr "Willkommen zum Dashboard" # [!code highlight]
 ```
 
+## Texts that the Dashboard also uses
+
+Lingui makes the id of a message from its source text and its context. If your extension and the Dashboard
+both contain `<Trans>Time</Trans>`, they share one message:
+
+- The Dashboard's translation is used in both places. Your `.po` file cannot change a text of the Dashboard.
+- You can leave the `msgstr` of a common text such as "Close" or "Status" empty. The Dashboard's translation
+  is then used.
+- If the Dashboard has no translation of the text in that language, your translation is used.
+
+If your text means something else, or you want your own translation, add a `context`. The text is then
+a message of its own:
+
+```tsx
+<Trans context="When the tool was called">Time</Trans>
+```
+
+```tsx
+const { t } = useLingui();
+
+t({ message: 'Time', context: 'When the tool was called' });
+```
+
+`npx lingui extract` writes the context to the `.po` file as `msgctxt`:
+
+```text title="de.po"
+msgctxt "When the tool was called"
+msgid "Time"
+msgstr "Zeit"
+```
+
 ## Reducing merge conflicts in your .po files
 
 The `#:` comment above each message records where the string was found, down to the line number. Those

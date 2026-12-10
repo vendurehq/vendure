@@ -1,17 +1,18 @@
-import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
+import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
+import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { Trans } from '@lingui/react/macro';
-import { useLingui } from '@lingui/react/macro';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
+import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { ChartColumn } from 'lucide-react';
 import { useMemo } from 'react';
 import { DashboardBaseWidget } from '../base-widget.js';
-import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
-import { useWidgetConfig } from '@/vdb/hooks/use-widget-config.js';
-import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
+import { ChartSkeleton } from '../widget-skeletons.js';
 import { MetricsChart } from './chart.js';
 import { orderChartDataQuery } from './metrics-widget.graphql.js';
 
@@ -34,16 +35,13 @@ export function MetricsWidget() {
     const [config, setConfig] = useWidgetConfig<MetricsWidgetConfig>();
     const dataType = config.dataType;
 
-    const dataTypeLabel = useMemo(() => {
-        switch (dataType) {
-            case DATA_TYPES.OrderCount:
-                return t`Order Count`;
-            case DATA_TYPES.OrderTotal:
-                return t`Order Total`;
-            case DATA_TYPES.AverageOrderValue:
-                return t`Average Order Value`;
-        }
-    }, [dataType, t]);
+    const dataTypeLabels: Record<DATA_TYPES, string> = {
+        [DATA_TYPES.OrderCount]: t`Order Count`,
+        [DATA_TYPES.OrderTotal]: t`Order Total`,
+        [DATA_TYPES.AverageOrderValue]: t`Average Order Value`,
+    };
+    const dataTypeOptions = Object.values(DATA_TYPES).map(value => ({ value, label: dataTypeLabels[value] }));
+    const dataTypeLabel = dataTypeLabels[dataType];
 
     const { data, refetch, isPending, isError } = useQuery({
         queryKey: [INSIGHTS_WIDGET_QUERY_KEY, 'dashboard-order-metrics', dataType, dateRange],
@@ -81,25 +79,45 @@ export function MetricsWidget() {
             title={t`Metrics`}
             description={t`Order metrics`}
             actions={
-                <Tabs value={dataType} onValueChange={value => setConfig({ dataType: value as DATA_TYPES })}>
-                    <TabsList>
-                        <TabsTrigger value={DATA_TYPES.OrderCount}><Trans>Order Count</Trans></TabsTrigger>
-                        <TabsTrigger value={DATA_TYPES.OrderTotal}><Trans>Order Total</Trans></TabsTrigger>
-                        <TabsTrigger value={DATA_TYPES.AverageOrderValue}>
-                            <Trans>Average Order Value</Trans>
-                        </TabsTrigger>
-                    </TabsList>
-                </Tabs>
+                <>
+                    {/* A narrow card has no room for three tabs, so it offers the same choice as a Select. */}
+                    <Tabs
+                        value={dataType}
+                        onValueChange={value => setConfig({ dataType: value as DATA_TYPES })}
+                        className="@max-md/card-header:hidden"
+                    >
+                        <TabsList>
+                            {dataTypeOptions.map(option => (
+                                <TabsTrigger key={option.value} value={option.value}>
+                                    {option.label}
+                                </TabsTrigger>
+                            ))}
+                        </TabsList>
+                    </Tabs>
+                    <Select
+                        items={dataTypeLabels}
+                        value={dataType}
+                        onValueChange={value => setConfig({ dataType: value as DATA_TYPES })}
+                    >
+                        <SelectTrigger className="hidden @max-md/card-header:flex" aria-label={t`Metrics`}>
+                            <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                            {dataTypeOptions.map(option => (
+                                <SelectItem key={option.value} value={option.value}>
+                                    {option.label}
+                                </SelectItem>
+                            ))}
+                        </SelectContent>
+                    </Select>
+                </>
             }
         >
             {isPending ? (
-                <div className="flex h-full w-full items-center justify-center">
-                    <LoadingState variant="spinner" label={<Trans>Loading metrics…</Trans>} />
-                </div>
+                <ChartSkeleton />
             ) : isError ? (
                 <div className="flex h-full w-full items-center justify-center">
                     <ErrorState
-                        className="border-0"
                         title={<Trans>We couldn't load these metrics</Trans>}
                         onRetry={() => refetch()}
                         retryLabel={t`Try again`}
@@ -120,7 +138,6 @@ export function MetricsWidget() {
             ) : (
                 <div className="flex h-full w-full items-center justify-center">
                     <EmptyState
-                        className="border-0"
                         illustration={null}
                         icon={<ChartColumn />}
                         title={<Trans>No metrics for this period</Trans>}

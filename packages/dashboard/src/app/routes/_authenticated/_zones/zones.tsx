@@ -34,6 +34,8 @@ function ZoneListPage() {
             additionalColumns={{
                 regions: {
                     header: t`Regions`,
+                    // The inset of a small outline button, so the header lines up with its label.
+                    meta: { contentInset: 'calc(var(--spacing) * 2.5 + 1px)' },
                     cell: ({ row }) => (
                         <ZoneCountriesSheet zoneId={row.original.id} zoneName={row.original.name}>
                             <Trans>Edit members</Trans>

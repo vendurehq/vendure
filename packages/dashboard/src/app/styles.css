@@ -20,7 +20,8 @@ html[dir="rtl"] * {
 
 /*
  * Tailwind @theme inline block generated at build time by the themeVariablesPlugin.
- * It produces --color-*, --radius-*, --shadow-*, --font-*, and motion
+ * It produces --color-*, --radius-*, --shadow-*, --font-*, the type scale
+ * (--text-*, --font-weight-*, --tracking-*, font feature settings) and motion
  * (--ease-*, --transition-duration-*, --animate-*) mappings directly from
  * @vendure-io/design-tokens JS exports, plus dashboard-specific extensions
  * (dev-mode, brand). It also emits the top-level @keyframes blocks backing the
@@ -41,7 +42,15 @@ html[dir="rtl"] * {
 
 @layer base {
     * {
-        @apply border-border outline-ring/50;
+        @apply border-border outline-ring;
+    }
+
+    /* The design-tokens focus ring: 2px, solid, 2px outside, in the ring
+       colour, for every element a component does not style itself. A
+       component's own focus-visible classes win. */
+    :focus-visible {
+        outline: 2px solid var(--ring);
+        outline-offset: 2px;
     }
 
     body {
@@ -77,21 +86,6 @@ html[dir="rtl"] * {
 }
 @utility col-side {
     grid-column: span 2 / span 2;
-}
-
-@layer utilities {
-    @keyframes rotate {
-        0% {
-            transform: rotate(0deg);
-        }
-        100% {
-            transform: rotate(360deg);
-        }
-    }
-
-    .animate-rotate {
-        animation: rotate 0.5s linear infinite;
-    }
 }
 
 /* Prevent the main content area from overflowing horizontally on mobile,

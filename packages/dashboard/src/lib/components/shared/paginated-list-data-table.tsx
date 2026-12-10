@@ -14,8 +14,11 @@ import { useViewOptionDefaults } from '@/vdb/hooks/use-view-option-defaults.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { ColumnFiltersState, ColumnSort, SortingState, Table } from '@tanstack/react-table';
 import { ColumnDef, Row, TableOptions, VisibilityState } from '@tanstack/table-core';
+import type { DataTableColumnMeta } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import React from 'react';
+import { CutCellTooltip } from '../data-table/cut-cell-tooltip.js';
 import { getColumnVisibility, getStandardizedDefaultColumnOrder } from '../data-table/data-table-utils.js';
+import { listSkeletonCells, sizeListColumns } from '../data-table/list-column-sizing.js';
 import { useGeneratedColumns } from '../data-table/use-generated-columns.js';
 import { PaginatedListContext } from './paginated-list-context.js';
 
@@ -108,6 +111,43 @@ export type ColumnDefWithMetaDependencies<T extends TypedDocumentNode<any, any>>
          * included in the visible table columns.
          */
         dependencies?: Array<AllItemFieldKeys<T>>;
+        /**
+         * @description
+         * Which side the column's header and cells align to. Use `'end'` for
+         * amounts and counts, so their digits line up.
+         *
+         * @default 'start'
+         */
+        align?: DataTableColumnMeta['align'];
+        /**
+         * @description
+         * The column's width: a number in px or a CSS length (`'8rem'`). The column
+         * keeps it while the list loads, when it is empty and with rows, so the
+         * headers do not move. Give one to each column whose content has a known
+         * width, and leave the widest text column without, so it takes the rest
+         * of the row.
+         *
+         * @since 4.0.0
+         */
+        width?: DataTableColumnMeta['width'];
+        /**
+         * @description
+         * The narrowest the column gets, for the column without a `width`. It
+         * holds in every state, like `width`.
+         *
+         * @since 4.0.0
+         */
+        minWidth?: DataTableColumnMeta['minWidth'];
+        /**
+         * @description
+         * The inset of a column whose cells start with a badge, such as
+         * `'status-badge'` for a `StatusBadge`. The header text then lines up
+         * with the badge text while the list loads too, not only once the rows
+         * arrive.
+         *
+         * @since 4.0.0
+         */
+        contentInset?: DataTableColumnMeta['contentInset'];
     };
 };
 
@@ -211,6 +251,11 @@ export interface PaginatedListDataTableProps<
     itemsPerPage: number;
     sorting: SortingState;
     columnFilters?: ColumnFiltersState;
+    /**
+     * Use columnFilters as the current filters. Handle edits and any pagination
+     * reset in onFilterChange.
+     */
+    controlledColumnFilters?: boolean;
     onPageChange: (table: Table<any>, page: number, perPage: number) => void;
     onSortChange: (table: Table<any>, sorting: SortingState) => void;
     /**
@@ -237,6 +282,39 @@ export interface PaginatedListDataTableProps<
      * Called when row selection changes, including selections retained across pages.
      */
     onSelectionChange?: (selection: PaginatedListItemFields<T>[]) => void;
+    /**
+     * @description
+     * Keeps the row selection in session storage under this key. See the
+     * `selectionStorageKey` prop of {@link DataTable}.
+     *
+     * @since 4.0.0
+     */
+    selectionStorageKey?: string;
+    /**
+     * @description
+     * Remembers the list's total item count for the next first load, so it draws as
+     * many skeleton rows as the page will have. Filtered and searched loads do not
+     * use it. See the `rowCountKey` prop of {@link DataTable}.
+     *
+     * @since 4.0.0
+     */
+    rowCountKey?: string;
+    /**
+     * @description
+     * Loading cells by column id, for cells taller than one text line. See the
+     * `skeletonCells` prop of {@link DataTable}.
+     *
+     * @since 4.0.0
+     */
+    skeletonCells?: Record<string, React.ReactNode>;
+    /**
+     * @description
+     * The rows open a detail page. See the `rowLinks` prop of {@link DataTable}.
+     *
+     * @default false
+     * @since 4.0.0
+     */
+    rowLinks?: boolean;
     disableViewOptions?: boolean;
     /**
      * @description
@@ -500,6 +578,7 @@ export function PaginatedListDataTable<
     itemsPerPage,
     sorting,
     columnFilters,
+    controlledColumnFilters,
     onPageChange,
     onSortChange,
     onFilterChange,
@@ -509,6 +588,10 @@ export function PaginatedListDataTable<
     bulkActions,
     selectedItems,
     onSelectionChange,
+    selectionStorageKey,
+    rowCountKey,
+    skeletonCells,
+    rowLinks,
     disableViewOptions,
     enableViews,
     setTableOptions,
@@ -563,7 +646,7 @@ export function PaginatedListDataTable<
         _defaultColumnOrder,
     );
 
-    const { columns, customFieldColumnNames } = useGeneratedColumns({
+    const { columns: generatedColumns, customFieldColumnNames } = useGeneratedColumns({
         fields,
         customizeColumns,
         rowActions,
@@ -573,7 +656,11 @@ export function PaginatedListDataTable<
         defaultColumnOrder: getStandardizedDefaultColumnOrder(defaultColumnOrder),
         includeSelectionColumn,
     });
-    const columnVisibility = getColumnVisibility(columns, defaultColumnVisibility, customFieldColumnNames);
+    const columnVisibility = getColumnVisibility(
+        generatedColumns,
+        defaultColumnVisibility,
+        customFieldColumnNames,
+    );
     // DataTable owns column visibility and reports it via onColumnVisibilityChange. Mirror it
     // here so the list query selects every visible column, including when the caller does
     // not persist visibility.
@@ -583,6 +670,18 @@ export function PaginatedListDataTable<
         onColumnVisibilityChange?.(table, visibility);
     };
     const effectiveColumnVisibility = { ...columnVisibility, ...liveColumnVisibility };
+    // Column widths come from the column definitions, not from the rows, so the columns
+    // keep their place when the rows replace the skeleton and on every page.
+    // By value: the visibility object is new on every render.
+    const visibilityKey = JSON.stringify(effectiveColumnVisibility);
+    const columns = React.useMemo(
+        () => sizeListColumns(generatedColumns, JSON.parse(visibilityKey) as VisibilityState),
+        [generatedColumns, visibilityKey],
+    );
+    const listSkeletons = React.useMemo(
+        () => ({ ...listSkeletonCells(generatedColumns), ...skeletonCells }),
+        [generatedColumns, skeletonCells],
+    );
     // Get the actual visible columns and only fetch those
     const visibleColumns = columns
         // Filter out invisible columns, but _always_ select "id"
@@ -651,55 +750,67 @@ export function PaginatedListDataTable<
         listData = listData?.[path];
     }
 
-    const transformedData = !queryEnabled
-        ? []
-        : typeof transformData === 'function'
-          ? transformData(listData?.items ?? [])
-          : (listData?.items ?? []);
+    // Not loaded until the first response (or an error) arrives: `undefined` rows and
+    // a `null` total draw the skeleton, where `[]` and 0 would mean an empty list.
+    // A paused query (queryEnabled false) shows the skeleton while the caller's
+    // prerequisite loads, and an empty list after that.
+    const loaded = queryEnabled ? listData != null || isError : !externalIsLoading;
+    const items = queryEnabled ? (listData?.items ?? []) : [];
+    const transformedData = typeof transformData === 'function' ? transformData(items) : items;
+    // The remembered total is the unfiltered list's: a filtered or searched load
+    // neither reads nor overwrites it.
+    const filtered = Boolean(debouncedSearchTerm) || (columnFilters?.length ?? 0) > 0;
     return (
         <PaginatedListContext.Provider value={{ refetchPaginatedList }}>
             {isError && errorState ? (
                 errorState({ error: error as Error, retry: () => refetch() })
             ) : (
-                <DataTable
-                    columns={columns}
-                    data={transformedData}
-                    isLoading={isFetching || !!externalIsLoading}
-                    page={page}
-                    itemsPerPage={itemsPerPage}
-                    sorting={sorting}
-                    columnFilters={columnFilters}
-                    totalItems={queryEnabled ? (listData?.totalItems ?? 0) : 0}
-                    onPageChange={onPageChange}
-                    onSortChange={onSortChange}
-                    onFilterChange={onFilterChange}
-                    onColumnVisibilityChange={handleColumnVisibilityChange}
-                    onSearchTermChange={
-                        onSearchTermChange
-                            ? term => {
-                                  setSearchTerm(term);
-                                  onSearchInputChange?.(term);
-                              }
-                            : undefined
-                    }
-                    searchPlaceholder={searchPlaceholder}
-                    defaultColumnVisibility={columnVisibility}
-                    facetedFilters={facetedFilters}
-                    disableViewOptions={disableViewOptions}
-                    enableViews={enableViews}
-                    bulkActions={bulkActions}
-                    selectedItems={selectedItems}
-                    onSelectionChange={onSelectionChange}
-                    setTableOptions={setTableOptions}
-                    onRefresh={refetchPaginatedList}
-                    onReorder={onReorder}
-                    disableDragAndDrop={disableDragAndDrop}
-                    emptyStateAction={emptyStateAction}
-                    emptyStateIllustration={emptyStateIllustration}
-                    title={title}
-                    actions={actions}
-                    frame={frame}
-                />
+                <CutCellTooltip>
+                    <DataTable
+                        columns={columns}
+                        data={loaded ? transformedData : undefined}
+                        isLoading={isFetching || !!externalIsLoading}
+                        page={page}
+                        itemsPerPage={itemsPerPage}
+                        sorting={sorting}
+                        columnFilters={columnFilters}
+                        controlledColumnFilters={controlledColumnFilters}
+                        totalItems={loaded ? (queryEnabled ? (listData?.totalItems ?? 0) : 0) : null}
+                        onPageChange={onPageChange}
+                        onSortChange={onSortChange}
+                        onFilterChange={onFilterChange}
+                        onColumnVisibilityChange={handleColumnVisibilityChange}
+                        onSearchTermChange={
+                            onSearchTermChange
+                                ? term => {
+                                      setSearchTerm(term);
+                                      onSearchInputChange?.(term);
+                                  }
+                                : undefined
+                        }
+                        searchPlaceholder={searchPlaceholder}
+                        defaultColumnVisibility={columnVisibility}
+                        facetedFilters={facetedFilters}
+                        disableViewOptions={disableViewOptions}
+                        enableViews={enableViews}
+                        bulkActions={bulkActions}
+                        selectedItems={selectedItems}
+                        onSelectionChange={onSelectionChange}
+                        selectionStorageKey={selectionStorageKey}
+                        rowCountKey={filtered ? undefined : rowCountKey}
+                        skeletonCells={listSkeletons}
+                        rowLinks={rowLinks}
+                        setTableOptions={setTableOptions}
+                        onRefresh={refetchPaginatedList}
+                        onReorder={onReorder}
+                        disableDragAndDrop={disableDragAndDrop}
+                        emptyStateAction={emptyStateAction}
+                        emptyStateIllustration={emptyStateIllustration}
+                        title={title}
+                        actions={actions}
+                        frame={frame}
+                    />
+                </CutCellTooltip>
             )}
         </PaginatedListContext.Provider>
     );

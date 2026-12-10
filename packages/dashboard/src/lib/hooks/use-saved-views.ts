@@ -40,7 +40,6 @@ export function useSavedViews() {
             const allUserViews = (result?.getSettingsStoreValue as SavedViewsStore) || {};
             return allUserViews[pageId]?.[blockId] || [];
         },
-        retry: false,
         enabled: settingsStoreIsAvailable,
     });
 
@@ -52,7 +51,6 @@ export function useSavedViews() {
             const allGlobalViews = (result?.getSettingsStoreValue as SavedViewsStore) || {};
             return allGlobalViews[pageId]?.[blockId] || [];
         },
-        retry: false,
         enabled: settingsStoreIsAvailable,
     });
 

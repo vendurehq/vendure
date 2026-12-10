@@ -87,6 +87,7 @@ export function PickAStorePrompt({ variant = 'inline', message }: Readonly<PickA
                         type="button"
                         variant="link"
                         size="sm"
+                        // eslint-disable-next-line button-repaint/no-restricted-syntax -- an inline text link: no Button size has the line height
                         className="h-auto p-0 text-muted-foreground"
                         data-testid="pick-a-store-prompt"
                     />

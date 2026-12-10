@@ -1,6 +1,5 @@
-import { Badge } from '@/vdb/components/ui/badge.js';
-import { cn } from '@/vdb/lib/utils.js';
-import { X } from 'lucide-react';
+import { Chip, type ChipRemoveProps } from '@/vdb/components/ui/chip.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 
 // Interface for facet value type
 interface FacetValue {
@@ -34,35 +33,24 @@ export function FacetValueChip({
     onRemove,
     displayFacetName = true,
 }: FacetValueChipProps) {
+    const removeProps: ChipRemoveProps =
+        removable && onRemove
+            ? {
+                  onRemove: () => onRemove(facetValue.id),
+                  removeLabel: `Remove ${facetValue.name} from ${facetValue.facet.name}`,
+              }
+            : {};
     return (
-        <Badge
-            variant="default"
-            className={cn(
-                'flex items-center gap-2 py-0.5 pl-2 h-6 max-w-full shrink hover:bg-secondary/80',
-                // The tighter right padding hugs the remove button; without it, keep the padding symmetric
-                removable ? 'pr-1' : 'pr-2',
-            )}
-        >
-            <div className="flex items-center gap-1.5 min-w-0 truncate">
-                <span className="font-medium truncate" title={facetValue.name}>
-                    {facetValue.name}
-                </span>
+        <Tooltip>
+            <TooltipTrigger render={<Chip {...removeProps} />}>
+                {facetValue.name}
                 {displayFacetName && (
-                    <span className="text-muted-foreground text-xs truncate" title={facetValue.facet.name}>
-                        in {facetValue.facet.name}
-                    </span>
+                    <span className="text-muted-foreground"> in {facetValue.facet.name}</span>
                 )}
-            </div>
-            {removable && (
-                <button
-                    type="button"
-                    className="ml-0.5 inline-flex h-4 w-4 shrink-0 items-center justify-center rounded-full hover:bg-muted/30"
-                    onClick={() => onRemove?.(facetValue.id)}
-                    aria-label={`Remove ${facetValue.name} from ${facetValue.facet.name}`}
-                >
-                    <X className="h-3 w-3" />
-                </button>
-            )}
-        </Badge>
+            </TooltipTrigger>
+            <TooltipContent>
+                {displayFacetName ? `${facetValue.name} in ${facetValue.facet.name}` : facetValue.name}
+            </TooltipContent>
+        </Tooltip>
     );
 }

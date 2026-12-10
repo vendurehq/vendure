@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { type NavMenuItem, type NavMenuSection } from '../../framework/nav-menu/nav-menu-extensions.js';
 import { resetNavMenuWarnings } from '../../framework/nav-menu/resolve-nav-menu.js';
@@ -8,10 +8,13 @@ import {
     buildDashboardUserContext,
     type DashboardUserContext,
 } from '../../framework/user-context/dashboard-user-context.js';
+import { CommandPaletteContext } from '../../providers/command-palette-context.js';
 import { NavMain } from './nav-main.js';
 
 const useDashboardUserContextMock = vi.hoisted(() => vi.fn());
 const hasPermissionsMock = vi.hoisted(() => vi.fn((_permissions: string[]) => true));
+const sidebarMock = vi.hoisted(() => ({ state: 'expanded' }));
+
 // NavItemWrapper is a dev-mode-only decorator which returns its children unchanged in
 // production. Stubbing it as a marker element is what makes the resolved entry ids
 // observable in the static markup, so the assertions below can pin ids and order
@@ -28,11 +31,16 @@ vi.mock('@/vdb/components/ui/sidebar.js', () => {
         ({ children }: { children?: React.ReactNode }) =>
             React.createElement(tag, null, children);
     return {
-        useSidebar: () => ({ state: 'expanded', isMobile: false, setOpenMobile: () => undefined }),
+        useSidebar: () => ({ state: sidebarMock.state, isMobile: false, setOpenMobile: () => undefined }),
         SidebarGroup: passThrough('div'),
         SidebarGroupLabel: passThrough('div'),
         SidebarMenu: passThrough('div'),
+        SidebarMenuAction: passThrough('button'),
         SidebarMenuButton: passThrough('div'),
+        SidebarMenuFlyout: passThrough('div'),
+        SidebarMenuFlyoutContent: passThrough('div'),
+        SidebarMenuFlyoutItem: passThrough('div'),
+        SidebarMenuFlyoutTrigger: passThrough('div'),
         SidebarMenuItem: passThrough('div'),
         SidebarMenuSub: passThrough('div'),
         SidebarMenuSubButton: passThrough('div'),
@@ -51,15 +59,6 @@ vi.mock('@/vdb/components/ui/collapsible.js', () => {
     };
 });
 
-vi.mock('@/vdb/components/ui/hover-card.js', () => {
-    const passThrough = ({ children }: { children?: React.ReactNode }) => <div>{children}</div>;
-    return {
-        HoverCard: passThrough,
-        HoverCardContent: passThrough,
-        HoverCardTrigger: passThrough,
-    };
-});
-
 vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => ({
     useDashboardUserContext: useDashboardUserContextMock,
 }));
@@ -70,8 +69,12 @@ vi.mock('@tanstack/react-router', () => ({
     Link: ({ children }: { children?: React.ReactNode }) => <a>{children}</a>,
 }));
 
+// `_` serves the compiled `t` macro; the descriptor carries the source message.
 vi.mock('@lingui/react', () => ({
-    useLingui: () => ({ i18n: { t: (value: string) => value } }),
+    useLingui: () => ({
+        i18n: { t: (value: string) => value },
+        _: (descriptor: { message?: string; id: string }) => descriptor.message ?? descriptor.id,
+    }),
 }));
 
 function makeCtx(): DashboardUserContext {
@@ -114,7 +117,7 @@ function vanillaConfig(): Array<NavMenuSection | NavMenuItem> {
             id: 'catalog',
             title: 'Catalog',
             placement: 'top',
-            order: 200,
+            order: 400,
             items: [
                 { id: 'facets', title: 'Facets', url: '/facets', order: 300 },
                 { id: 'products', title: 'Products', url: '/products', order: 100 },
@@ -132,13 +135,13 @@ function vanillaConfig(): Array<NavMenuSection | NavMenuItem> {
             id: 'sales',
             title: 'Sales',
             placement: 'top',
-            order: 300,
+            order: 200,
             items: [{ id: 'orders', title: 'Orders', url: '/orders', order: 100 }],
         },
     ];
 }
 
-const VANILLA_IDS = ['insights', 'catalog', 'products', 'facets', 'sales', 'orders', 'settings', 'channels'];
+const VANILLA_IDS = ['insights', 'sales', 'orders', 'catalog', 'products', 'facets', 'settings', 'channels'];
 
 describe('NavMain', () => {
     beforeEach(() => {
@@ -169,11 +172,11 @@ describe('NavMain', () => {
         expect(renderedIds).not.toContain('orders');
         expect(renderedIds).toEqual([
             'insights',
+            'sales',
+            'drafts',
             'catalog',
             'products',
             'facets',
-            'sales',
-            'drafts',
             'settings',
             'channels',
         ]);
@@ -254,5 +257,81 @@ describe('NavMain', () => {
         render(items);
 
         expect(useDashboardUserContextMock).toHaveBeenCalledWith({ includeCustomFields: true });
+    });
+
+    // OSS-1668: every group title links to its first item, a one-item section is that
+    // item, and a group's own page is not listed again as its child.
+    describe('section links', () => {
+        it('links a group title to its first item and keeps every item listed', () => {
+            const markup = render(vanillaConfig());
+            // Catalog is the only group: Sales and Settings hold one item each.
+            expect(markup.match(/lucide-chevron-right/g)).toHaveLength(1);
+            expect(markup.match(/>Products</g)).toHaveLength(1);
+            expect(getRenderedNavIds(markup)).toEqual(VANILLA_IDS);
+        });
+
+        it('draws a one-item section as a plain link titled after the item', () => {
+            const markup = render(vanillaConfig());
+            expect(markup).not.toContain('>Sales<');
+            expect(markup).toContain('>Orders<');
+        });
+
+        it('lists a group page that carries the group title only once', () => {
+            const items = vanillaConfig();
+            items.push({
+                id: 'customers',
+                title: 'Customers',
+                placement: 'top',
+                order: 400,
+                items: [
+                    { id: 'customer-list', title: 'Customers', url: '/customers', order: 100 },
+                    { id: 'customer-groups', title: 'Customer Groups', url: '/customer-groups', order: 200 },
+                ],
+            });
+            const markup = render(items);
+            expect(markup.match(/>Customers</g)).toHaveLength(1);
+            expect(markup.match(/lucide-chevron-right/g)).toHaveLength(2);
+            const ids = getRenderedNavIds(markup);
+            expect(ids).not.toContain('customer-list');
+            expect(ids).toContain('customer-groups');
+        });
+    });
+
+    // OSS-1684: search opens the command palette from the top of the sidebar.
+    // OSS-1697: it looks like a search field, not like a nav item.
+    describe('search entry', () => {
+        function renderWithPalette() {
+            useDashboardUserContextMock.mockReturnValue({ ctx: makeCtx(), ready: true });
+            return renderToStaticMarkup(
+                <CommandPaletteContext.Provider value={() => undefined}>
+                    <NavMain items={vanillaConfig()} />
+                </CommandPaletteContext.Provider>,
+            );
+        }
+
+        afterEach(() => {
+            sidebarMock.state = 'expanded';
+        });
+
+        it('is a search field before Insights', () => {
+            const markup = renderWithPalette();
+            const search = markup.indexOf('data-slot="search-trigger"');
+            expect(search).toBeGreaterThan(-1);
+            expect(search).toBeLessThan(markup.indexOf('>Insights<'));
+            expect(markup).toContain('aria-keyshortcuts="Meta+K Control+K"');
+            expect(markup).toContain('<kbd');
+        });
+
+        it('is not a field in the collapsed sidebar', () => {
+            sidebarMock.state = 'collapsed';
+            const markup = renderWithPalette();
+            expect(markup).not.toContain('data-slot="search-trigger"');
+            expect(markup.indexOf('>Search<')).toBeGreaterThan(-1);
+            expect(markup.indexOf('>Search<')).toBeLessThan(markup.indexOf('>Insights<'));
+        });
+
+        it('is left out without a command palette', () => {
+            expect(render(vanillaConfig())).not.toContain('>Search<');
+        });
     });
 });

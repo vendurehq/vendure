@@ -10,12 +10,14 @@ import {
     PaginatedListRefresherRegisterFn,
     RowAction,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { getScopeTargetKey } from '@/vdb/utils/scope.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import { AnyRoute, AnyRouter, useNavigate } from '@tanstack/react-router';
 import { ColumnFiltersState, SortingState, Table } from '@tanstack/react-table';
 import { TableOptions } from '@tanstack/table-core';
-import { useEffect, useRef } from 'react';
+import { useEffect, useMemo } from 'react';
 
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
 import {
@@ -55,7 +57,8 @@ export interface ListPageProps<
     route: AnyRoute | (() => AnyRoute);
     /**
      @description
-     * The page title, which will display in the header area.
+     * The page title. It is the page's `h1` for screen readers and is not
+     * shown: the last breadcrumb names the page.
      */
     title: string | React.ReactElement;
     /**
@@ -218,6 +221,7 @@ export interface ListPageProps<
      *               onClick={row.getToggleExpandedHandler()}
      *               disabled={!hasChildren}
      *               className={!hasChildren ? 'opacity-20' : ''}
+     *               aria-label={isExpanded ? 'Collapse' : 'Expand'}
      *             >
      *               {isExpanded ? <FolderOpen /> : <Folder />}
      *             </Button>
@@ -445,6 +449,26 @@ export interface ListPageProps<
     emptyStateIllustration?: React.ReactNode;
     /**
      * @description
+     * Loading cells by column id, for columns whose cells are taller than one
+     * text line (a thumbnail, a two-line cell). The loading rows then have the
+     * height of the loaded rows, and the list does not move when they arrive.
+     *
+     * @since 4.0.0
+     */
+    skeletonCells?: Record<string, React.ReactNode>;
+    /**
+     * @description
+     * Whether the rows open a detail page through a `DetailPageButton`. The
+     * table keeps the row link's slot after the last column while it loads, so
+     * the columns do not move sideways when the rows arrive. Set `false` for a
+     * list whose rows open nothing.
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    rowLinks?: boolean;
+    /**
+     * @description
      * When false, pauses execution of the list query until prerequisite filter data is ready.
      *
      * @default true
@@ -610,6 +634,8 @@ export function ListPage<
     disableDragAndDrop = false,
     emptyStateAction,
     emptyStateIllustration,
+    skeletonCells,
+    rowLinks = true,
     queryEnabled,
     isLoading,
     debouncedSearchTerm,
@@ -620,17 +646,12 @@ export function ListPage<
     const route = typeof routeOrFn === 'function' ? routeOrFn() : routeOrFn;
     const routeSearch = route.useSearch();
     const navigate = useNavigate<AnyRouter>({ from: route.fullPath });
-    // The table reports its initial state on mount. Writing that to the URL must not add a history entry,
-    // or "back" to the list deletes the "forward" entry.
-    const mountedRef = useRef(false);
-    useEffect(() => {
-        mountedRef.current = true;
-        return () => {
-            mountedRef.current = false;
-        };
-    }, []);
-    const { setTableSettings, settings } = useUserSettings();
+    const { setTableSettings, settings, settingsReady } = useUserSettings();
     const tableSettings = pageId ? settings.tableSettings?.[pageId] : undefined;
+    const { scope } = useScope();
+    // The selection belongs to this list in this Store or Seller scope: another list or
+    // scope starts with its own.
+    const selectionStorageKey = scope ? `${route.id}:${getScopeTargetKey(scope)}` : undefined;
 
     const pagination = {
         page: routeSearch.page ? Number.parseInt(routeSearch.page) : 1,
@@ -639,9 +660,18 @@ export function ListPage<
             : (tableSettings?.pageSize ?? 10),
     };
 
-    // Column visibility/order user-settings merging is owned by useViewOptionDefaults inside
-    // PaginatedListDataTable, so only raw code defaults are passed down here.
-    const columnFilters = pageId ? tableSettings?.columnFilters : routeSearch.filters;
+    const searchFilters: unknown = routeSearch.filters;
+    const urlFilters = useMemo(
+        () =>
+            Array.isArray(searchFilters)
+                ? searchFilters.filter(
+                      (filter): filter is ColumnFiltersState[number] =>
+                          typeof filter?.id === 'string' && 'value' in filter,
+                  )
+                : undefined,
+        [searchFilters],
+    );
+    const columnFilters = urlFilters ?? tableSettings?.columnFilters;
 
     const sorting: SortingState = (routeSearch.sort ?? '')
         .split(',')
@@ -657,28 +687,41 @@ export function ListPage<
         sorting.push(...defaultSort);
     }
 
-    function sortToString(sortingStates?: SortingState) {
-        return sortingStates?.map(s => `${s.desc ? '-' : ''}${s.id}`).join(',');
+    function sortToString(sortingStates: SortingState) {
+        return sortingStates.map(s => `${s.desc ? '-' : ''}${s.id}`).join(',');
     }
 
-    function persistListStateToUrl(
-        table: Table<any>,
-        listState: {
-            page?: number;
-            perPage?: number;
-            sort?: SortingState;
-            filters?: ColumnFiltersState;
-        },
-    ) {
-        const tableState = table.getState();
-        const page = listState.page || tableState.pagination.pageIndex + 1;
-        const perPage = listState.perPage || tableState.pagination.pageSize;
-        const sort = sortToString(listState.sort ?? tableState.sorting);
-        const filters = listState.filters ?? tableState.columnFilters;
-        navigate({
-            replace: !mountedRef.current,
-            search: (prev: Record<string, unknown>) =>
-                ({ ...prev, sort, page, perPage, filters: filters.length ? filters : undefined }) as never,
+    const sortToRecord = routeSearch.sort === undefined ? sortToString(sorting) : '';
+    const recordFilterDefaults = Boolean(pageId && settingsReady && urlFilters === undefined);
+    const pageSizeToRecord =
+        pageId && settingsReady && routeSearch.perPage === undefined ? pagination.itemsPerPage : undefined;
+    useEffect(() => {
+        if (sortToRecord || recordFilterDefaults || pageSizeToRecord !== undefined) {
+            // Record the defaults on this history entry so Back can restore them
+            // after the user saves different filters or changes the page size.
+            void navigate({
+                replace: true,
+                search: (prev: Record<string, unknown>) =>
+                    ({
+                        ...prev,
+                        ...(sortToRecord && prev.sort === undefined && { sort: sortToRecord }),
+                        ...(recordFilterDefaults &&
+                            !Array.isArray(prev.filters) && { filters: columnFilters ?? [] }),
+                        ...(pageSizeToRecord !== undefined &&
+                            prev.perPage === undefined && { perPage: pageSizeToRecord }),
+                    }) as never,
+            });
+        }
+    }, [sortToRecord, recordFilterDefaults, columnFilters, pageSizeToRecord, navigate]);
+
+    function persistListStateToUrl(listState: {
+        page?: number;
+        perPage?: number;
+        sort?: string;
+        filters?: ColumnFiltersState;
+    }) {
+        void navigate({
+            search: (prev: Record<string, unknown>) => ({ ...prev, ...listState }) as never,
         });
     }
 
@@ -696,17 +739,27 @@ export function ListPage<
         itemsPerPage: pagination.itemsPerPage,
         sorting,
         columnFilters,
-        onPageChange: (table: Table<any>, page: number, perPage: number) => {
-            persistListStateToUrl(table, { page, perPage });
-            if (pageId) {
+        controlledColumnFilters: true,
+        onPageChange: (_table: Table<any>, page: number, perPage: number) => {
+            if (page === pagination.page && perPage === pagination.itemsPerPage) {
+                return;
+            }
+            persistListStateToUrl({ page, perPage });
+            if (pageId && perPage !== pagination.itemsPerPage) {
                 setTableSettings(pageId, 'pageSize', perPage);
             }
         },
-        onSortChange: (table: Table<any>, sorting: SortingState) => {
-            persistListStateToUrl(table, { sort: sorting });
+        onSortChange: (_table: Table<any>, newSorting: SortingState) => {
+            const sort = sortToString(newSorting);
+            if (sort !== sortToString(sorting)) {
+                persistListStateToUrl({ sort });
+            }
         },
-        onFilterChange: (table: Table<any>, filters: ColumnFiltersState) => {
-            persistListStateToUrl(table, { filters });
+        onFilterChange: (_table: Table<any>, filters: ColumnFiltersState) => {
+            if (JSON.stringify(filters) === JSON.stringify(columnFilters ?? [])) {
+                return;
+            }
+            persistListStateToUrl({ filters, page: 1 });
             if (pageId) {
                 setTableSettings(pageId, 'columnFilters', filters);
             }
@@ -727,6 +780,8 @@ export function ListPage<
         registerRefresher,
         emptyStateAction,
         emptyStateIllustration,
+        skeletonCells,
+        rowLinks,
         queryEnabled,
         isLoading,
         debouncedSearchTerm,
@@ -744,6 +799,10 @@ export function ListPage<
                     <PaginatedListDataTable
                         {...commonTableProps}
                         enableViews
+                        selectionStorageKey={selectionStorageKey}
+                        // Not scoped by Store or Seller: the active scope loads after the list
+                        // mounts, and the count is read once, before the first paint.
+                        rowCountKey={route.id}
                         onReorder={onReorder}
                         disableDragAndDrop={disableDragAndDrop}
                     />

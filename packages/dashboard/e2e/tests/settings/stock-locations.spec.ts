@@ -1,7 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
@@ -54,7 +53,10 @@ async function bulkDelete(page: Page, listPage: BaseListPage, searchTerm: string
         await rows.nth(i).getByRole('checkbox').click();
     }
 
-    await openBulkActionsMenu(page);
+    await page
+        .getByRole('toolbar', { name: 'Bulk actions' })
+        .getByRole('button', { name: 'Actions', exact: true })
+        .click();
     await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
 
     const dialog = page.getByRole('dialog');
@@ -179,7 +181,10 @@ test.describe('Stock Locations', () => {
             await listPage.expectLoaded();
             await listPage.search(locationName);
             await listPage.getRows().filter({ hasText: locationName }).first().getByRole('checkbox').click();
-            await page.getByRole('button', { name: /Actions/i }).click();
+            await page
+                .getByRole('toolbar', { name: 'Bulk actions' })
+                .getByRole('button', { name: 'Actions', exact: true })
+                .click();
             await page.getByRole('menuitem', { name: 'Assign to Stores…' }).click();
 
             const dialog = page.getByTestId('store-picker-dialog');

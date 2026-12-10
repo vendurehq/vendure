@@ -4,7 +4,7 @@ generated: true
 ---
 ## DataTableBulkActionItemProps
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table-bulk-action-item.tsx" sourceLine="26" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table-bulk-action-item.tsx" sourceLine="16" packageName="@vendure/dashboard" since="3.4.0" />
 
 
 
@@ -13,10 +13,14 @@ interface DataTableBulkActionItemProps {
     label: React.ReactNode;
     icon?: LucideIcon;
     confirmationText?: React.ReactNode;
+    confirmationTitle?: React.ReactNode;
+    confirmLabel?: React.ReactNode;
+    variant?: 'default' | 'destructive';
     onClick: () => void;
     className?: string;
     requiresPermission?: string[];
     disabled?: boolean;
+    disabledReason?: React.ReactNode;
     closeOnClick?: boolean;
 }
 ```
@@ -37,7 +41,26 @@ interface DataTableBulkActionItemProps {
 
 <MemberInfo kind="property" type={`React.ReactNode`}   />
 
+When set, a click opens a confirm dialog with this text as its description,
+and the action runs on confirm.
+### confirmationTitle
 
+<MemberInfo kind="property" type={`React.ReactNode`}  since="4.0.0"  />
+
+The title of the confirm dialog. Name the action and the item, for example
+"Delete 3 products?". Defaults to "Confirm action".
+### confirmLabel
+
+<MemberInfo kind="property" type={`React.ReactNode`}  since="4.0.0"  />
+
+The label of the confirm button. Name the action, for example "Delete".
+Defaults to "Confirm".
+### variant
+
+<MemberInfo kind="property" type={`'default' | 'destructive'`} default={`'default'`}  since="4.0.0"  />
+
+`destructive` colours the item red and gives its confirm dialog a red
+confirm button that does not take the focus.
 ### onClick
 
 <MemberInfo kind="property" type={`() => void`}   />
@@ -58,17 +81,25 @@ interface DataTableBulkActionItemProps {
 <MemberInfo kind="property" type={`boolean`}   />
 
 
+### disabledReason
+
+<MemberInfo kind="property" type={`React.ReactNode`}  since="4.0.0"  />
+
+Why the item is disabled, shown under its label while `disabled` is set.
 ### closeOnClick
 
 <MemberInfo kind="property" type={`boolean`}   />
 
-
+Whether a click closes the menu. Bulk-action menus keep their items mounted
+after they close, so an item can close the menu and still open a dialog that
+it renders. Set it to `false` only to keep the menu open, for example to show
+progress in the item's label.
 
 
 </div>
 ## DataTableBulkActionItem
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table-bulk-action-item.tsx" sourceLine="68" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/data-table/data-table-bulk-action-item.tsx" sourceLine="104" packageName="@vendure/dashboard" since="3.4.0" />
 
 A component that should be used to implement any bulk actions for list pages & data tables.
 
@@ -88,9 +119,11 @@ export const MyBulkAction: BulkActionComponent<any> = ({ selection, table }) => 
         console.log('Selected items:', selection);
       }}
       label={<Trans>Delete</Trans>}
-      confirmationText={<Trans>Are you sure?</Trans>}
+      confirmationTitle={<Trans>Delete {selection.length} items?</Trans>}
+      confirmationText={<Trans>This cannot be undone.</Trans>}
+      confirmLabel={<Trans>Delete</Trans>}
       icon={Check}
-      className="text-destructive"
+      variant="destructive"
     />
   );
 }
@@ -105,15 +138,61 @@ Parameters
 
 <MemberInfo kind="parameter" type={`Readonly<<a href='/reference/dashboard/list-views/bulk-actions#datatablebulkactionitemprops'>DataTableBulkActionItemProps</a>>`} />
 
+## BulkActionContext
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="39" packageName="@vendure/dashboard" />
+
+The props a `BulkActionComponent` receives.
+
+```ts title="Signature"
+type BulkActionContext<Item extends { id: string } & Record<string, any>> = {
+    selection: Item[];
+    selectedRowIds: string[];
+    missingRowIds: string[];
+    table: Table<Item>;
+}
+```
+
+<div className="members-wrapper">
+
+### selection
+
+<MemberInfo kind="property" type={`Item[]`}   />
+
+The selected rows the table has loaded. A selection can span pages and can be
+restored after a reload before its rows load, so this list can be shorter than
+`selectedRowIds`. Use it to display rows, not to decide which rows an action runs on.
+### selectedRowIds
+
+<MemberInfo kind="property" type={`string[]`}  since="4.0.0"  />
+
+The id of every selected row, loaded or not. An action that needs only ids
+(delete, assign to a channel) runs on these.
+### missingRowIds
+
+<MemberInfo kind="property" type={`string[]`}  since="4.0.0"  />
+
+The selected ids that have no row in `selection`. An action that needs row data
+must be disabled while this is not empty, or load these rows first.
+### table
+
+<MemberInfo kind="property" type={`Table<Item>`}   />
+
+
+
+
+</div>
 ## BulkAction
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="109" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="140" packageName="@vendure/dashboard" since="3.4.0" />
 
 A bulk action is a component that will be rendered in the bulk actions dropdown.
 
 The component receives the following props:
 
-- `selection`: The selected row or rows
+- `selection`: The selected rows the table has loaded
+- `selectedRowIds`: The id of every selected row, also rows on other pages
+- `missingRowIds`: The selected ids with no loaded row in `selection`
 - `table`: A reference to the TanStack Table instance powering the list
 
 The `table` object can be used to clear row selection after the action completes.
@@ -198,7 +277,7 @@ The React component that will be rendered as the bulk action item.
 </div>
 ## BulkActionGroup
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="132" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="163" packageName="@vendure/dashboard" since="3.4.0" />
 
 A group of bulk actions that are visually separated in the dropdown menu.
 Optionally includes a translatable label rendered as a `DropdownMenuLabel`.
@@ -227,7 +306,7 @@ The bulk actions in this group.
 </div>
 ## BulkActionsInput
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="179" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/types/data-table.ts" sourceLine="210" packageName="@vendure/dashboard" since="3.4.0" />
 
 Bulk actions input supports three formats:
 

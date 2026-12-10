@@ -1,7 +1,7 @@
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
-import { Chip } from '@vendure-io/ui/components/molecules/chip';
+import { Chip, type ChipRemoveProps } from '@vendure-io/ui/components/molecules/chip';
 import { ConfirmDialog } from '@vendure-io/ui/components/molecules/confirm-dialog';
 import { Edit2 } from 'lucide-react';
 import { useState } from 'react';
@@ -29,30 +29,33 @@ export function ProductOptionGroupBadge({
     onRemoved,
 }: Readonly<ProductOptionGroupBadgeProps>) {
     const { t } = useLingui();
-    const { hasPermissions } = usePermissions();
+    const { hasPermissions, permissionsLoaded } = usePermissions();
     const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
     const { remove, forceRemove, inUseGroupId, clearInUseGroup, isPending } = useRemoveOptionGroup(
         productId,
         { onRemoved },
     );
     const canRemove = onRemoved != null && hasPermissions(['UpdateProduct', 'UpdateCatalog']);
+    // Until the permissions load, the remove button keeps its place, disabled, so the
+    // chips do not widen when it appears. It goes only if the permission is missing.
+    const removeShown = canRemove || (onRemoved != null && !permissionsLoaded);
+    const removeProps: ChipRemoveProps = removeShown
+        ? { onRemove: () => setRemoveDialogOpen(true), removeLabel: t`Remove option group ${name}` }
+        : {};
 
     return (
         <>
-            <Chip
-                variant="default"
-                className="text-xs"
-                onRemove={canRemove ? () => setRemoveDialogOpen(true) : undefined}
-                removeLabel={canRemove ? t`Remove option group ${name}` : undefined}
-                disabled={canRemove && isPending}
-            >
-                <span>{name}</span>
+            <Chip variant="default" {...removeProps} disabled={removeShown && (isPending || !canRemove)}>
+                {/* The name and the pencil are one link: a 12px pencil on its own sits too
+                    close to the remove button to tap at 390 wide. */}
                 <Link
                     to={`/option-groups/${id}`}
                     search={{ from: 'product', productId }}
-                    className="ml-1.5 inline-flex"
+                    className="group/edit inline-flex max-w-full items-center gap-1 rounded-sm outline-none hover:underline focus-visible:outline-solid focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ring"
+                    aria-label={t`Edit option group ${name}`}
                 >
-                    <Edit2 className="h-3 w-3" />
+                    <span className="truncate">{name}</span>
+                    <Edit2 className="size-3 shrink-0 text-current/70 group-hover/edit:text-current" />
                 </Link>
             </Chip>
             {canRemove && (

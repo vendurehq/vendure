@@ -7,7 +7,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
-import type { Tone } from '@/vdb/components/ui/status-badge.js';
+import { StatusBadge, statusBadgeVariants } from '@/vdb/components/ui/status-badge.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
@@ -19,41 +19,6 @@ import { useMemo } from 'react';
 interface OrderProcessDialogProps {
     currentState: string;
 }
-
-// Subtle tone slots, matching the StatusBadge treatment — a tinted background,
-// readable foreground and matching border per tone (no full-strength fills).
-const stateColors: Record<Tone, { bg: string; border: string; text: string }> = {
-    neutral: {
-        bg: 'bg-neutral-subtle',
-        border: 'border-neutral-border',
-        text: 'text-neutral-subtle-foreground',
-    },
-    info: {
-        bg: 'bg-info-subtle',
-        border: 'border-info-border',
-        text: 'text-info-subtle-foreground',
-    },
-    success: {
-        bg: 'bg-success-subtle',
-        border: 'border-success-border',
-        text: 'text-success-subtle-foreground',
-    },
-    warning: {
-        bg: 'bg-warning-subtle',
-        border: 'border-warning-border',
-        text: 'text-warning-subtle-foreground',
-    },
-    critical: {
-        bg: 'bg-destructive-subtle',
-        border: 'border-destructive-border',
-        text: 'text-destructive-subtle-foreground',
-    },
-    progress: {
-        bg: 'bg-neutral-subtle',
-        border: 'border-neutral-border',
-        text: 'text-neutral-subtle-foreground',
-    },
-};
 
 export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialogProps>) {
     const { t } = useLingui();
@@ -82,14 +47,13 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                     <Button
                         variant="outline"
                         size="icon"
-                        className="h-8 w-8 flex-shrink-0"
                         aria-label={t`View order process`}
                     />
                 }
             >
                 <Workflow className="h-4 w-4" />
             </DialogTrigger>
-            <DialogContent className="sm:max-w-3xl max-h-[85vh] overflow-hidden flex flex-col">
+            <DialogContent size="xl" className="max-h-[85vh] overflow-hidden flex flex-col">
                 <DialogHeader>
                     <DialogTitle>
                         <Trans>Order process</Trans>
@@ -105,7 +69,6 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                     <div className="space-y-2">
                         {orderProcess.map(state => {
                             const tone = orderStateDictionary.toneFor(state.name);
-                            const colors = stateColors[tone];
                             const isCurrent = state.name === currentState;
                             const isNext = nextStates.has(state.name);
 
@@ -113,45 +76,44 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                                 <div key={state.name} className="flex items-start gap-3">
                                     <div
                                         className={cn(
-                                            'flex-shrink-0 w-52 rounded-md border px-3 py-2 text-sm font-medium',
-                                            colors.bg,
-                                            colors.border,
-                                            colors.text,
+                                            // The box is a large StatusBadge chip of the state's tone, so it
+                                            // and the pills of the same state share one fill, edge and label
+                                            statusBadgeVariants({ tone, size: 'lg' }),
+                                            'flex h-auto w-52 flex-shrink-0 justify-start whitespace-normal py-2 text-sm',
                                             isCurrent &&
                                                 'ring-2 ring-primary ring-offset-2 ring-offset-background',
-                                            // Dashed border for reachable next states, excluding
+                                            // Dashed edge for reachable next states, excluding
                                             // hard-failure states and destructive (irreversible)
-                                            // transitions like cancel to avoid visually suggesting them
+                                            // transitions like cancel to avoid visually suggesting them.
+                                            // The chip's edge is an inset ring, which cannot be dashed,
+                                            // so a dashed outline in the same tone mix replaces it.
                                             isNext &&
                                                 !isCurrent &&
                                                 tone !== 'critical' &&
                                                 !isDestructiveTransition(state.name) &&
-                                                'border-dashed',
+                                                'inset-ring-0 outline-dashed outline-(color:--status-tone)/34',
                                         )}
                                     >
                                         {getTranslatedOrderState(state.name)}
                                     </div>
                                     {state.to.length > 0 && (
-                                        <div className="flex gap-2 min-h-[36px]">
+                                        <div className="flex gap-2 min-h-9">
                                             <ArrowRight className="h-4 w-4 flex-shrink-0 text-muted-foreground mt-1.5" />
                                             <div className="flex flex-wrap gap-1 items-start">
                                                 {state.to.map(target => {
                                                     const targetTone = orderStateDictionary.toneFor(target);
-                                                    const targetColors = stateColors[targetTone];
                                                     const isTargetCurrent = target === currentState;
                                                     return (
-                                                        <span
+                                                        <StatusBadge
                                                             key={target}
-                                                            className={cn(
-                                                                'inline-flex items-center rounded px-2 py-0.5 text-xs border',
-                                                                targetColors.bg,
-                                                                targetColors.border,
-                                                                targetColors.text,
-                                                                isTargetCurrent && 'font-semibold',
-                                                            )}
+                                                            tone={targetTone}
+                                                            icon={false}
+                                                            // A chip label is already medium, so the current
+                                                            // state steps up to bold to stand out
+                                                            className={cn(isTargetCurrent && 'font-bold')}
                                                         >
                                                             {getTranslatedOrderState(target)}
-                                                        </span>
+                                                        </StatusBadge>
                                                     );
                                                 })}
                                             </div>

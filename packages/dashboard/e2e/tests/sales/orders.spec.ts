@@ -9,6 +9,19 @@ import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
+/**
+ * Resolves with the response of the named mutation. Start it before the action: a wait that starts
+ * after the click misses a response that came back first, and then waits for the test's timeout.
+ */
+function mutationResponse(page: Page, name: string) {
+    return page.waitForResponse(
+        resp =>
+            resp.url().includes('/admin-api') &&
+            resp.status() === 200 &&
+            (resp.request().postData() ?? '').includes(`mutation ${name}(`),
+    );
+}
+
 // Orders use a multi-step draft flow rather than a single CRUD form.
 // Each action (set customer, add line, set address, set shipping) is an
 // individual mutation — there's no "Create" button. The "Complete draft"
@@ -149,11 +162,9 @@ test.describe('Orders', () => {
         // The list shows recent customers until the search results arrive, so pick by name.
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
-        // Wait for the set-customer mutation to complete and re-render
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            haydenOption.first().click(),
-        ]);
+        const setCustomer = mutationResponse(page, 'SetCustomerForDraftOrder');
+        await haydenOption.first().click();
+        await setCustomer;
 
         // Step 3: Add a product variant — ProductVariantSelector uses Command/Popover
         // The button has role="combobox" but no aria-label, so we match by role + text content
@@ -162,23 +173,20 @@ test.describe('Orders', () => {
         await addItemButton.click();
         await page.getByPlaceholder('Add item to order...').fill('laptop');
         await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
-        // Wait for add-line mutation — the combobox should close
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            page.getByRole('option').first().click(),
-        ]);
+        const addItem = mutationResponse(page, 'AddItemToDraftOrder');
+        await page.getByRole('option').first().click();
+        await addItem;
 
-        // Step 4: Set shipping address — CustomerAddressSelector uses Popover with Card elements
+        // Step 4: Set shipping address — CustomerAddressSelector lists saved addresses as radio choice cards in a Popover
         // There are two "Select address" buttons (shipping + billing); target the first one
         await page
             .getByRole('button', { name: /Select address/i })
             .first()
             .click();
-        // Address cards are plain divs in the popover — click the first one and wait for set-address mutation
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            page.locator('[data-slot="popover-content"]').locator('[data-slot="card"]').first().click(),
-        ]);
+        // Click the first saved address
+        const setAddress = mutationResponse(page, 'SetDraftOrderShippingAddress');
+        await page.locator('[data-slot="popover-content"]').getByRole('radio').first().click();
+        await setAddress;
 
         // Step 5: Select a shipping method — inline cards (not a popover)
         // Shipping methods appear after address is set; wait for them
@@ -186,11 +194,9 @@ test.describe('Orders', () => {
         const shippingLabel = page.getByText('Standard Shipping', { exact: true });
         await shippingLabel.scrollIntoViewIfNeeded();
         await expect(shippingLabel).toBeVisible({ timeout: 5_000 });
-        // Wait for set-shipping-method mutation
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            shippingLabel.click(),
-        ]);
+        const setShippingMethod = mutationResponse(page, 'SetDraftOrderShippingMethod');
+        await shippingLabel.click();
+        await setShippingMethod;
 
         // Step 6: Complete the draft order
         const completeDraftButton = page.getByRole('button', { name: /Complete draft/i });
@@ -719,12 +725,10 @@ test.describe('Orders', () => {
         await customerPopover.getByLabel('First name').fill('Inline');
         await customerPopover.getByLabel('Last name').fill('Customer');
         await customerPopover.getByLabel('Email address').fill(email);
-        // The mutation runs and the customer becomes set on the order
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            customerPopover.getByRole('button', { name: /Create customer/i }).click(),
-        ]);
-        await expect(page.getByRole('button', { name: /Inline Customer/i })).toBeVisible({
+        await customerPopover.getByRole('button', { name: /Create customer/i }).click();
+
+        // The mutation runs and the customer becomes set on the order: its name links to the customer
+        await expect(page.getByRole('link', { name: /Inline Customer/i })).toBeVisible({
             timeout: 10_000,
         });
     });
@@ -905,8 +909,9 @@ test.describe('Orders', () => {
         await expect(page.getByText('123 Main St')).toBeVisible();
         await expect(page.getByText('London')).toBeVisible();
 
-        // Click the Edit button for the shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click the Edit button for the shipping address. Exact: the order line's
+        // "Edit custom fields" button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address should still be visible after clicking Edit
@@ -929,8 +934,9 @@ test.describe('Orders', () => {
         await page.goto(`/orders/${orderId}/modify`);
         await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
 
-        // Click "Edit" on shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click "Edit" on shipping address. Exact: the order line's "Edit custom fields"
+        // button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address selector popover opens — switch to the "New address" tab
@@ -1406,7 +1412,10 @@ test.describe('Orders', () => {
             await dialog.getByTestId('refund-kit-quantity').fill('1');
             await dialog.getByRole('combobox').click();
             await page.getByRole('option').first().click();
-            await dialog.getByRole('button', { name: /Refund/i }).last().click();
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
             await expect(dialog).toBeHidden({ timeout: 10_000 });
 
             const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { quantity } } }`, {
@@ -1443,7 +1452,7 @@ test.describe('Orders', () => {
         }
 
         async function applyViewFromSheet(page: Page, name: string) {
-            await viewsTabs(page).getByRole('button', { name: 'Saved views' }).click();
+            await viewsTabs(page).getByRole('button', { name: 'View options' }).click();
             await page.getByRole('menuitem', { name: 'Manage my views' }).click();
             const row = page.getByRole('dialog').locator('div').filter({ hasText: name }).last();
             await row.getByRole('button', { name: 'Apply' }).click();
@@ -1825,14 +1834,15 @@ test.describe('Orders', () => {
             await expect(dialog.getByText(/Add payment/i).first()).toBeVisible();
 
             // the payment method options should open
-            const selectPaymentMethod = dialog.getByRole('button', { name: /Select item/ });
+            const selectPaymentMethod = dialog.getByRole('combobox', { name: /Select item/ });
             await expect(selectPaymentMethod).toBeVisible({ timeout: 10_000 });
             await selectPaymentMethod.click();
 
             // Options are labelled `${name} (${code})`. Match `test-payment` (created by
             // `createNewOrder`) exactly: `payment-methods.spec.ts` creates "E2E Test Payment",
             // and a substring match resolves to both until that spec renames or deletes it.
-            const standardPayment = dialog.getByRole('option', {
+            // The options list renders in a portal, outside the dialog.
+            const standardPayment = page.getByRole('option', {
                 name: 'Test Payment (test-payment)',
                 exact: true,
             });
@@ -2596,9 +2606,11 @@ test.describe('Orders', () => {
             expect(order.state).toBe('Cancelled');
             expect(order.totalWithTax).toBe(0);
             expect(order.payments.map((p: { state: string }) => p.state)).toEqual(['Authorized']);
-            // The action bar no longer offers to cancel the order. It has no other dropdown item,
-            // so the dropdown is gone.
-            await expect(page.getByTestId('action-bar-dropdown-trigger')).toHaveCount(0);
+            // The action bar no longer offers to cancel the order. Its menu still holds the entity info.
+            await page.getByTestId('action-bar-dropdown-trigger').click();
+            const menu = page.locator('[data-slot="dropdown-menu-content"]');
+            await expect(menu.getByTestId('entity-info')).toBeVisible();
+            await expect(menu.getByRole('menuitem', { name: /^Cancel order$/i })).toHaveCount(0);
         });
 
         test('should cancel an order awaiting an additional payment when only an authorized payment exists', async ({
@@ -2736,22 +2748,22 @@ test.describe('Orders', () => {
                     await expect(page.getByText('Seller orders')).toBeVisible({ timeout: 15_000 });
                     await expect(page.getByText('Acme Goods')).toBeVisible();
                     await expect(page.getByText('Bolt Supplies')).toBeVisible();
-                    await expect(page.getByRole('button', { name: acmeOrder.code })).toBeVisible();
-                    await expect(page.getByRole('button', { name: boltOrder.code })).toBeVisible();
+                    await expect(page.getByRole('link', { name: acmeOrder.code })).toBeVisible();
+                    await expect(page.getByRole('link', { name: boltOrder.code })).toBeVisible();
 
                     await saveScreenshot(page, 'b3-seller-orders-card');
                 });
 
-                await test.step('Seller order page opens with the Seller badge', async () => {
-                    await page.getByRole('button', { name: acmeOrder.code }).click();
+                await test.step('Seller order page opens and names its Seller', async () => {
+                    await page.getByRole('link', { name: acmeOrder.code }).click();
                     await expect(page).toHaveURL(
                         new RegExp(`/orders/${aggregateOrderId}/seller-orders/${acmeOrderId}`),
                         { timeout: 15_000 },
                     );
-                    await expect(page.getByText('Seller order', { exact: true })).toBeVisible({
-                        timeout: 15_000,
-                    });
-                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                    // The page title is for screen readers: it names the seller order and its Seller
+                    const title = page.getByRole('heading', { level: 1 });
+                    await expect(title).toContainText('Seller order', { timeout: 15_000 });
+                    await expect(title).toContainText('Acme Goods');
                 });
 
                 await test.step('Orders list shows the Seller column and filters by Seller', async () => {
@@ -3003,6 +3015,37 @@ async function ensureTestPaymentMethod(client: VendureAdminClient) {
 async function createNewOrder(client: VendureAdminClient) {
     await ensureTestPaymentMethod(client);
 
+    // Ensure `test-shipping` exists, for the same reason: `shipping-methods.spec.ts` creates
+    // and deletes methods in parallel, so the seeded methods are not reliable here.
+    const { shippingMethods } = await client.gql(
+        `query { shippingMethods(options: { filter: { code: { eq: "test-shipping" } } }) { items { id } } }`,
+    );
+    let shippingMethodId: string | undefined = shippingMethods.items[0]?.id;
+    if (!shippingMethodId) {
+        const { createShippingMethod } = await client.gql(`
+            mutation {
+                createShippingMethod(input: {
+                    code: "test-shipping"
+                    fulfillmentHandler: "manual-fulfillment"
+                    checker: {
+                        code: "default-shipping-eligibility-checker",
+                        arguments: [{ name: "orderMinimum", value: "0" }]
+                    }
+                    calculator: {
+                        code: "default-shipping-calculator",
+                        arguments: [
+                            { name: "rate", value: "500" }
+                            { name: "taxRate", value: "0" }
+                            { name: "includesTax", value: "auto" }
+                        ]
+                    }
+                    translations: [{ languageCode: en, name: "Order Spec Shipping", description: "" }]
+                }) { id }
+            }
+        `);
+        shippingMethodId = createShippingMethod.id;
+    }
+
     const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
     const orderId: string = createDraftOrder.id;
 
@@ -3052,6 +3095,11 @@ async function createNewOrder(client: VendureAdminClient) {
     `,
         { orderId },
     );
+    if (!methods.some((method: { id: string }) => method.id === shippingMethodId)) {
+        throw new Error(
+            `The test-shipping method (${shippingMethodId}) is not eligible for draft order ${orderId}.`,
+        );
+    }
     await client.gql(
         `
         mutation ($orderId: ID!, $methodId: ID!) {
@@ -3060,7 +3108,7 @@ async function createNewOrder(client: VendureAdminClient) {
             }
         }
     `,
-        { orderId, methodId: methods[0].id },
+        { orderId, methodId: shippingMethodId },
     );
 
     await client.gql(

@@ -35,9 +35,9 @@ export function AddStockLocationDropdown({
 
     return (
         <DropdownMenu>
-            <DropdownMenuTrigger render={<Button variant="outline" className="gap-2" />}>
-                <PlusIcon className="size-4" />
-                {placeholder || t`Add stock level for another location`}
+            <DropdownMenuTrigger render={<Button variant="ghost" size="sm" />}>
+                <PlusIcon data-icon="inline-start" />
+                {placeholder || t`Add location`}
             </DropdownMenuTrigger>
             <DropdownMenuContent>
                 {unusedStockLocations.map(location => (

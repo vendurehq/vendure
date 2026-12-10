@@ -124,6 +124,7 @@ msgstr "Це призначення розташоване на локально
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Це негайно відкликає доступ клієнта. Клієнту потрібно буде авторизуватися знову, щоб повторно підключитися."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Час"
 

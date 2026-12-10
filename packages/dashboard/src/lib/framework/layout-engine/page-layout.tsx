@@ -3,18 +3,26 @@ import { FormErrorSummary } from '@/vdb/components/shared/form-error-summary.js'
 import { NavigationConfirmation } from '@/vdb/components/shared/navigation-confirmation.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/vdb/components/ui/card.js';
+import {
+    DescriptionDetail,
+    DescriptionItem,
+    DescriptionList,
+    DescriptionTerm,
+} from '@/vdb/components/ui/description-list.js';
 import { Form } from '@/vdb/components/ui/form.js';
+import { IdChip } from '@/vdb/components/ui/id-chip.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
+import { usePageActionsSlot } from '@/vdb/hooks/use-page-actions-slot.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useIsServerConfigLoaded } from '@/vdb/hooks/use-server-config.js';
 import { cn } from '@/vdb/lib/utils.js';
-import { useCopyToClipboard } from '@uidotdev/usehooks';
-import { CheckIcon, CopyIcon, EllipsisVerticalIcon, InfoIcon } from 'lucide-react';
-import React, { ComponentProps, useMemo, useState } from 'react';
+import { MoreHorizontalIcon } from 'lucide-react';
+import React, { ComponentProps, useId, useLayoutEffect, useMemo, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import { Control, UseFormReturn } from 'react-hook-form';
 
 import { ActionBarItemPosition, DashboardActionBarItem } from '../extension-api/types/layout.js';
@@ -37,7 +45,8 @@ import {
 } from '@/vdb/components/ui/page-header.js';
 import { PageBlockContext } from '@/vdb/framework/layout-engine/page-block-provider.js';
 import { PageContext, PageContextValue } from '@/vdb/framework/layout-engine/page-provider.js';
-import { Trans } from '@lingui/react/macro';
+import { useIsPageSkeleton } from '@/vdb/hooks/use-is-page-skeleton.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { getDashboardActionBarItems, getDashboardPageBlocks } from './layout-extensions.js';
 import { LocationWrapper } from './location-wrapper.js';
 
@@ -104,6 +113,7 @@ export interface PageProps extends ComponentProps<'div'> {
  */
 export function Page({ children, pageId, entity, form, submitHandler, ...props }: Readonly<PageProps>) {
     const childArray = React.Children.toArray(children);
+    const formId = useId();
 
     const pageTitle = childArray.find(child => isOfType(child, PageTitle));
     const pageActionBar = childArray.find(child => isOfType(child, PageActionBar));
@@ -112,13 +122,13 @@ export function Page({ children, pageId, entity, form, submitHandler, ...props }
         child => !isOfType(child, PageTitle) && !isOfType(child, PageActionBar),
     );
 
+    // The last breadcrumb names the page, so the title is only for screen readers.
+    // The page actions go to the header bar.
     const pageHeader = (
-        <PageHeader className="items-center">
-            <PageHeaderContent>{pageTitle ?? <div />}</PageHeaderContent>
-            {pageActionBar && (
-                <PageHeaderActions className="min-w-0 max-w-full shrink">{pageActionBar}</PageHeaderActions>
-            )}
-        </PageHeader>
+        <>
+            {pageTitle}
+            {pageActionBar && <PageActions formId={form ? formId : undefined}>{pageActionBar}</PageActions>}
+        </>
     );
 
     return (
@@ -127,6 +137,7 @@ export function Page({ children, pageId, entity, form, submitHandler, ...props }
                 pageHeader={pageHeader}
                 pageContent={pageContent}
                 form={form}
+                formId={formId}
                 submitHandler={submitHandler}
                 {...props}
             />
@@ -134,26 +145,107 @@ export function Page({ children, pageId, entity, form, submitHandler, ...props }
     );
 }
 
+/**
+ * Renders the page actions at the right end of the header bar, through a portal so
+ * that they keep the page and form context. Outside `AppLayout` there is no header
+ * bar slot, and the actions stay in a row above the content.
+ *
+ * In the header bar the actions are outside the page `<form>` in the DOM. Every
+ * submit button among them gets the form's id in its `form` attribute, so it still
+ * submits the form, and Enter in a field still finds it as the form's submit button.
+ */
+function PageActions({ formId, children }: Readonly<{ formId?: string; children: React.ReactNode }>) {
+    const slot = usePageActionsSlot();
+    const containerRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        if (!slot || !formId || !container) {
+            return;
+        }
+        const linked = new Set<HTMLButtonElement>();
+        const linkSubmitButtons = () => {
+            for (const button of Array.from(container.querySelectorAll('button'))) {
+                if (button.type === 'submit' && !button.hasAttribute('form')) {
+                    button.setAttribute('form', formId);
+                    linked.add(button);
+                }
+            }
+        };
+        linkSubmitButtons();
+        const observer = new MutationObserver(linkSubmitButtons);
+        observer.observe(container, {
+            childList: true,
+            subtree: true,
+            attributes: true,
+            attributeFilter: ['type', 'form'],
+        });
+        return () => {
+            observer.disconnect();
+            // Unlinked, a button left in the header cannot submit this page's form.
+            for (const button of linked) {
+                if (button.getAttribute('form') === formId) {
+                    button.removeAttribute('form');
+                }
+            }
+        };
+    }, [slot, formId]);
+
+    // While the next route loads, React keeps this page mounted but hidden, and
+    // runs the cleanup of its layout effects. The portal is outside the hidden
+    // page, so hide it here: the header then shows only the new page's skeleton.
+    useLayoutEffect(() => {
+        const container = containerRef.current;
+        if (!slot || !container) {
+            return;
+        }
+        container.style.removeProperty('display');
+        container.inert = false;
+        return () => {
+            container.style.setProperty('display', 'none');
+            container.inert = true;
+        };
+    }, [slot]);
+
+    if (!slot) {
+        return (
+            <PageHeader className="items-center">
+                <PageHeaderContent />
+                <PageHeaderActions>{children}</PageHeaderActions>
+            </PageHeader>
+        );
+    }
+    return createPortal(
+        <div ref={containerRef} className="flex shrink-0 items-center ps-0.5" data-slot="page-actions">
+            {children}
+        </div>,
+        slot,
+    );
+}
+
 function PageContent({
     pageHeader,
     pageContent,
     form,
+    formId,
     submitHandler,
     ...props
 }: {
     pageHeader: React.ReactNode;
     pageContent: React.ReactNode;
     form?: UseFormReturn<any>;
+    formId?: string;
     submitHandler?: any;
     className?: string;
 }) {
     return (
-        <div className={cn('m-4', props.className)} {...props}>
+        <div {...props}>
             <LocationWrapper>
                 <PageContentWithOptionalForm
                     pageHeader={pageHeader}
                     pageContent={pageContent}
                     form={form}
+                    formId={formId}
                     submitHandler={submitHandler}
                 />
             </LocationWrapper>
@@ -163,11 +255,16 @@ function PageContent({
 
 export function PageContentWithOptionalForm({
     form,
+    formId,
     pageHeader,
     pageContent,
     submitHandler,
 }: {
     form?: UseFormReturn<any>;
+    /**
+     * The id of the page `<form>`. The submit buttons of the page actions point to it.
+     */
+    formId?: string;
     pageHeader: React.ReactNode;
     pageContent: React.ReactNode;
     submitHandler?: any;
@@ -175,7 +272,7 @@ export function PageContentWithOptionalForm({
     return form ? (
         <Form {...form}>
             <NavigationConfirmation form={form} />
-            <form onSubmit={submitHandler} className="space-y-4">
+            <form id={formId} onSubmit={submitHandler} className="space-y-4">
                 {pageHeader}
                 <FormErrorSummary form={form} />
                 {pageContent}
@@ -242,6 +339,10 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
     const childArray: React.ReactElement<PageBlockProps>[] = [];
     const extensionBlocks = getDashboardPageBlocks(page.pageId ?? '');
     const { hasPermissions } = usePermissions();
+    // In the skeleton of a loading page there is no entity yet: an extension block
+    // shows as a skeleton card, and one that decides from the entity whether to
+    // render does not show.
+    const isSkeleton = useIsPageSkeleton();
     React.Children.forEach(children, child => {
         if (isPageBlock(child)) {
             childArray.push(child);
@@ -283,7 +384,7 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                 component: NonNullable<ExtensionBlockEntry['component']>;
             } => {
                 if (!block.component) return false;
-                if (typeof block.shouldRender === 'function' && !block.shouldRender(page)) {
+                if (typeof block.shouldRender === 'function' && (isSkeleton || !block.shouldRender(page))) {
                     return false;
                 }
                 const required = block.requiresPermission ?? [];
@@ -319,10 +420,26 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
                             key={extensionBlock.id}
                             column={extensionBlock.location.column}
                             blockId={extensionBlock.id}
-                            title={extensionBlock.title}
-                            description={extensionBlock.description}
+                            title={
+                                isSkeleton && extensionBlock.title ? (
+                                    <Skeleton className="h-[1lh] w-28" />
+                                ) : (
+                                    extensionBlock.title
+                                )
+                            }
+                            description={
+                                isSkeleton && extensionBlock.description ? (
+                                    <Skeleton className="h-[1lh] w-48" />
+                                ) : (
+                                    extensionBlock.description
+                                )
+                            }
                         >
-                            <extensionBlock.component context={page} />
+                            {isSkeleton ? (
+                                <ExtensionBlockSkeleton />
+                            ) : (
+                                <extensionBlock.component context={page} />
+                            )}
                         </BlockComponent>,
                     );
                 }
@@ -351,15 +468,45 @@ export function PageLayout({ children, className }: Readonly<PageLayoutProps>) {
         <div className={cn('w-full space-y-4', className, '@container/layout')}>
             {isMobile ? (
                 <div className="space-y-4">{finalChildArray}</div>
+            ) : sideBlocks.length === 0 ? (
+                // No side column: the main blocks form one centred column as wide as the
+                // main column of the 5:2 grid below. Full-width blocks keep the full width.
+                <div className="grid grid-cols-1 gap-4">
+                    {fullWidthBlocks.length > 0 && <div className="space-y-4">{fullWidthBlocks}</div>}
+                    <div
+                        className="mx-auto w-full min-w-0 space-y-4 @3xl/layout:max-w-[calc((100%-var(--spacing)*4)*5/7)]"
+                        data-column="main"
+                    >
+                        {mainBlocks}
+                    </div>
+                </div>
             ) : (
-                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-4">
+                // Main and side column at 5:2. At 1440px the side column is about 330px
+                // and the main column about 830px.
+                <div className="grid grid-cols-1 gap-4 @3xl/layout:grid-cols-[minmax(0,5fr)_minmax(0,2fr)]">
                     {fullWidthBlocks.length > 0 && (
-                        <div className="@md/layout:col-span-5 space-y-4">{fullWidthBlocks}</div>
+                        <div className="col-span-full space-y-4">{fullWidthBlocks}</div>
                     )}
-                    <div className="@3xl/layout:col-span-3 space-y-4">{mainBlocks}</div>
-                    <div className="@3xl/layout:col-span-1 space-y-4">{sideBlocks}</div>
+                    <div className="min-w-0 space-y-4" data-column="main">
+                        {mainBlocks}
+                    </div>
+                    <div className="min-w-0 space-y-4" data-column="side">
+                        {sideBlocks}
+                    </div>
                 </div>
             )}
+        </div>
+    );
+}
+
+/**
+ * An extension block in the skeleton of a loading page.
+ */
+function ExtensionBlockSkeleton() {
+    return (
+        <div className="space-y-3" aria-hidden="true">
+            <Skeleton className="h-6 w-full" />
+            <Skeleton className="h-6 w-full" />
         </div>
     );
 }
@@ -370,14 +517,21 @@ export function DetailFormGrid({ children }: Readonly<{ children: React.ReactNod
 
 /**
  * @description
- * A component for displaying the title of a page. This should be used inside the {@link Page} component.
+ * The title of a page. This should be used inside the {@link Page} component.
+ *
+ * The title is the page's `h1` for screen readers and is not shown: the last
+ * breadcrumb in the header bar names the page.
  *
  * @docsCategory page-layout
  * @docsPage PageTitle
  * @since 3.3.0
  */
 export function PageTitle({ children }: Readonly<{ children: React.ReactNode }>) {
-    return <PageHeaderTitle data-testid="page-heading">{children}</PageHeaderTitle>;
+    return (
+        <PageHeaderTitle className="sr-only" data-testid="page-heading">
+            {children}
+        </PageHeaderTitle>
+    );
 }
 
 export type InlineDropdownItem = Omit<DashboardActionBarItem, 'type' | 'pageId'>;
@@ -386,12 +540,14 @@ export type InlineDropdownItem = Omit<DashboardActionBarItem, 'type' | 'pageId'>
  * @description
  * A component for displaying the main actions for a page. This should be used inside the {@link Page} component.
  *
+ * The actions render at the right end of the header bar. A submit button among them
+ * still submits the page form: it gets the form's id in its `form` attribute.
+ *
  * You can add action bar items by including {@link ActionBarItem} components as direct children.
  *
  * **Mobile behavior:** On mobile viewports, only the last inline {@link ActionBarItem} is
- * shown (the primary action), alongside all extension buttons. Actions wrap when space
- * is limited. Plain children are hidden. The dropdown menu and entity info remain visible
- * on all viewports.
+ * shown (the primary action). Extension items and plain children are hidden to prevent
+ * overflow. The dropdown menu and entity info remain visible on all viewports.
  *
  * @example
  * ```tsx
@@ -456,8 +612,8 @@ export function PageActionBar({
         actionBarDropdownItems.length > 0 ||
         page.entity;
 
-    // On mobile, keep the primary inline action (e.g. Update/Save/Create) and all
-    // extension buttons. Secondary inline actions and plain children remain hidden.
+    // On mobile, show only the primary inline action (e.g. Update/Save/Create)
+    // and hide extensions + plain children to prevent overflow
     let primaryItemIndex = -1;
     for (let i = mergedItems.length - 1; i >= 0; i--) {
         if (mergedItems[i].type === 'inline') {
@@ -465,14 +621,9 @@ export function PageActionBar({
             break;
         }
     }
-    // Keep each item's index in mergedItems so that the fallback itemId and React key
-    // of an extension are the same on mobile and desktop.
-    const visibleMergedItems = mergedItems
-        .map((mergedItem, index) => ({ mergedItem, index }))
-        .filter(
-            ({ mergedItem, index }) =>
-                !isMobile || mergedItem.type === 'extension' || index === primaryItemIndex,
-        );
+    const visibleMergedItems = isMobile
+        ? mergedItems.filter((item, index) => item.type === 'extension' || index === primaryItemIndex)
+        : mergedItems;
 
     // When the page provides its own actions, the primary slot is taken (e.g. Update/Save),
     // so extension buttons are demoted and may not render as primary. Checks mergedItems
@@ -502,20 +653,17 @@ export function PageActionBar({
     };
 
     return (
-        <div className="flex flex-wrap justify-end gap-2">
+        <div className="flex justify-end gap-2">
             {hasRightContent && (
-                <div className="flex min-w-0 flex-wrap justify-end gap-2">
+                <div className="flex justify-end gap-2">
                     {/* Plain children only on desktop */}
                     {!isMobile &&
                         plainChildren.map((child, index) => (
                             <React.Fragment key={`plain-${index}`}>{child}</React.Fragment>
                         ))}
                     {/* Merged ActionBarItem children (filtered on mobile) */}
-                    {visibleMergedItems.map(({ mergedItem, index }) => renderMergedItem(mergedItem, index))}
-                    {actionBarDropdownItems.length > 0 && (
-                        <PageActionBarDropdown items={actionBarDropdownItems} page={page} />
-                    )}
-                    <EntityInfoDropdown entity={page.entity} />
+                    {visibleMergedItems.map((mergedItem, index) => renderMergedItem(mergedItem, index))}
+                    <PageActionBarMenu items={actionBarDropdownItems} page={page} />
                 </div>
             )}
         </div>
@@ -644,91 +792,6 @@ function mergeAndSortActionBarItems(
     return result;
 }
 
-function EntityInfoDropdown({ entity }: Readonly<{ entity: any }>) {
-    const [copiedField, setCopiedField] = useState<string | null>(null);
-    const [, copy] = useCopyToClipboard();
-    const { formatDate } = useLocalFormat();
-
-    const handleCopy = async (text: string, field: string) => {
-        await copy(text);
-        setCopiedField(field);
-        setTimeout(() => setCopiedField(null), 2000);
-    };
-
-    if (!entity?.id) {
-        return null;
-    }
-
-    return (
-        <DropdownMenu>
-            <DropdownMenuTrigger
-                render={
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-muted-foreground"
-                        data-testid="entity-info-trigger"
-                    />
-                }
-            >
-                <InfoIcon className="w-4 h-4" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-64">
-                <DropdownMenuGroup>
-                    <DropdownMenuLabel>
-                        <Trans>Entity Information</Trans>
-                    </DropdownMenuLabel>
-                </DropdownMenuGroup>
-                <DropdownMenuSeparator />
-                <div className="px-3 py-2">
-                    <div className="flex items-center justify-between">
-                        <span className="text-sm font-medium">ID</span>
-                        <div className="flex items-center gap-1">
-                            <span className="text-sm font-mono">{entity.id}</span>
-                            <button
-                                onClick={() => handleCopy(entity.id, 'id')}
-                                className="p-1 hover:bg-muted rounded-sm transition-colors"
-                            >
-                                {copiedField === 'id' ? (
-                                    <CheckIcon className="h-3 w-3 text-success" />
-                                ) : (
-                                    <CopyIcon className="h-3 w-3" />
-                                )}
-                            </button>
-                        </div>
-                    </div>
-                </div>
-                {entity.createdAt && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <div className="px-3 py-2">
-                            <div className="text-sm">
-                                <div className="font-medium text-muted-foreground">
-                                    <Trans>Created</Trans>
-                                </div>
-                                <div className="text-xs">{formatDate(entity.createdAt)}</div>
-                            </div>
-                        </div>
-                    </>
-                )}
-                {entity.updatedAt && (
-                    <>
-                        <DropdownMenuSeparator />
-                        <div className="px-3 py-2">
-                            <div className="text-sm">
-                                <div className="font-medium text-muted-foreground">
-                                    <Trans>Updated</Trans>
-                                </div>
-                                <div className="text-xs">{formatDate(entity.updatedAt)}</div>
-                            </div>
-                        </div>
-                    </>
-                )}
-            </DropdownMenuContent>
-        </DropdownMenu>
-    );
-}
-
 function PageActionBarItem({
     item,
     page,
@@ -740,34 +803,102 @@ function PageActionBarItem({
     );
 }
 
-function PageActionBarDropdown({
+/**
+ * The ⋯ menu at the end of the action bar. It holds the page's rare actions (inline
+ * `dropdownMenuItems` and extension dropdown items) and, below them, the ID and dates
+ * of the page entity.
+ */
+function PageActionBarMenu({
     items,
     page,
 }: Readonly<{ items: DashboardActionBarItem[]; page: PageContextValue }>) {
-    const { hasPermissions } = usePermissions();
+    const { hasPermissions, permissionsLoaded } = usePermissions();
+    const { formatDate } = useLocalFormat();
+    const { t } = useLingui();
     // Filter by permission up front so an under-permissioned user never sees an
-    // empty overflow menu (or its ⋮ trigger). Items without a `requiresPermission`
-    // are always visible.
+    // empty menu. Items without a `requiresPermission` are always visible.
     const visibleItems = items.filter(item => {
         const required = item.requiresPermission ?? [];
         return hasPermissions(Array.isArray(required) ? required : [required]);
     });
+    const entity = page.entity;
+    const hasEntityInfo = !!entity?.id;
 
-    if (visibleItems.length === 0) {
-        return null;
+    if (visibleItems.length === 0 && !hasEntityInfo) {
+        if (permissionsLoaded || items.length === 0) {
+            return null;
+        }
+        // Until the permissions load, the button holds its place, as an ActionBarItem does.
+        return (
+            <span className="contents invisible" aria-hidden inert>
+                <Button variant="ghost" size="icon" aria-label={t`More actions`}>
+                    <MoreHorizontalIcon />
+                </Button>
+            </span>
+        );
     }
 
     return (
         <DropdownMenu>
             <DropdownMenuTrigger
-                render={<Button variant="ghost" size="icon" data-testid="action-bar-dropdown-trigger" />}
+                render={
+                    <Button
+                        variant="ghost"
+                        size="icon"
+                        aria-label={t`More actions`}
+                        data-testid="action-bar-dropdown-trigger"
+                    />
+                }
             >
-                <EllipsisVerticalIcon className="w-4 h-4" />
+                <MoreHorizontalIcon />
             </DropdownMenuTrigger>
-            <DropdownMenuContent>
+            <DropdownMenuContent className="min-w-56">
                 {visibleItems.map((item, index) => (
                     <item.component key={item.pageId + index} context={page} />
                 ))}
+                {visibleItems.length > 0 && hasEntityInfo && <DropdownMenuSeparator />}
+                {hasEntityInfo && (
+                    <DropdownMenuGroup data-testid="entity-info">
+                        <DropdownMenuLabel>
+                            <Trans>Entity information</Trans>
+                        </DropdownMenuLabel>
+                        <DescriptionList
+                            orientation="horizontal"
+                            className="items-center gap-x-4 gap-y-1.5 px-2 pb-1.5"
+                        >
+                            <DescriptionItem>
+                                <DescriptionTerm>ID</DescriptionTerm>
+                                <DescriptionDetail className="justify-self-end">
+                                    <IdChip
+                                        value={String(entity.id)}
+                                        copyLabel={t`Copy ID`}
+                                        copiedLabel={t`Copied`}
+                                    />
+                                </DescriptionDetail>
+                            </DescriptionItem>
+                            {entity.createdAt && (
+                                <DescriptionItem>
+                                    <DescriptionTerm>
+                                        <Trans>Created</Trans>
+                                    </DescriptionTerm>
+                                    <DescriptionDetail className="justify-self-end tabular-nums">
+                                        {formatDate(entity.createdAt)}
+                                    </DescriptionDetail>
+                                </DescriptionItem>
+                            )}
+                            {entity.updatedAt && (
+                                <DescriptionItem>
+                                    <DescriptionTerm>
+                                        <Trans>Updated</Trans>
+                                    </DescriptionTerm>
+                                    <DescriptionDetail className="justify-self-end tabular-nums">
+                                        {formatDate(entity.updatedAt)}
+                                    </DescriptionDetail>
+                                </DescriptionItem>
+                            )}
+                        </DescriptionList>
+                    </DropdownMenuGroup>
+                )}
             </DropdownMenuContent>
         </DropdownMenu>
     );
@@ -865,7 +996,7 @@ export function PageBlock({
         <PageBlockContext.Provider value={contextValue}>
             <LocationWrapper>
                 {layout === 'bare' ? (
-                    <div className={cn('@container w-full', className, 'animate-in fade-in duration-300')}>
+                    <div className={cn('@container w-full', className)}>
                         {title || description ? (
                             <div className="mb-4 grid gap-1">
                                 {title && <div className="text-style-card-title">{title}</div>}
@@ -877,7 +1008,7 @@ export function PageBlock({
                         {children}
                     </div>
                 ) : (
-                    <Card className={cn('@container  w-full', className, 'animate-in fade-in duration-300')}>
+                    <Card className={cn('@container  w-full', className)}>
                         {title || description ? (
                             <CardHeader>
                                 {title && <CardTitle>{title}</CardTitle>}
@@ -917,7 +1048,7 @@ export function FullWidthPageBlock({
     return (
         <PageBlockContext.Provider value={contextValue}>
             <LocationWrapper>
-                <div className={cn('w-full', className, 'animate-in fade-in duration-300')}>{children}</div>
+                <div className={cn('w-full', className)}>{children}</div>
             </LocationWrapper>
         </PageBlockContext.Provider>
     );

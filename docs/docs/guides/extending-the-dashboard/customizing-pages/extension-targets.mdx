@@ -103,14 +103,14 @@ Most generated-style detail pages use `blockId: 'main-form'` for their main form
 | Order detail                   | `order-table`, `tax-summary`, `custom-fields`, `payment-details`, `order-history`, `state`, `customer`, `fulfillment-details`                        |
 | Draft order detail             | `draft-order-status`, `order-table`, `order-custom-fields`, `customer`, `shipping-address`, `billing-address`                                        |
 | Order modification             | `order-lines`, `add-surcharge`, `modification-summary`, `customer`, `addresses`                                                                      |
-| Asset detail                   | `asset-preview`, `custom-fields`, `asset-name`, `asset-properties`, `asset-size`, `asset-tags`                                                       |
+| Asset detail                   | `asset-name`, `asset-preview`, `custom-fields`, `asset-properties`, `asset-size`, `asset-tags`                                                       |
 | Promotion detail               | `enabled`, `main-form`, `custom-fields`, `conditions`, `actions`                                                                                     |
 | Channel detail                 | `main-form`, `channel-defaults`, `custom-fields`                                                                                                     |
 | Administrator detail           | `main-form`, `custom-fields`, `roles`                                                                                                                |
 | Role detail                    | `main-form`, `channels`                                                                                                                              |
 | Zone detail                    | `main-form`, `custom-fields`, `countries`                                                                                                            |
 | API key detail                 | `main-form`, `roles`, `custom-fields`, `metadata`                                                                                                    |
-| Profile                        | `main-form`, `auth-methods`, `custom-fields`                                                                                                         |
+| Profile                        | `main-form`, `profile-picture`, `auth-methods`, `custom-fields`                                                                                      |
 | Shipping method detail         | `main-form`, `custom-fields`, `conditions`, `calculator`                                                                                             |
 | Payment method detail          | `enabled`, `main-form`, `custom-fields`, `payment-eligibility-checker`, `payment-handler`                                                            |
 
@@ -141,8 +141,9 @@ Use these IDs in `actionBarItems[].position.itemId`.
 
 | Item                 | Description                                      |
 | -------------------- | ------------------------------------------------ |
+| `search`             | Draws nothing; search moved to the sidebar       |
 | `dev-mode-indicator` | Dev Mode badge, visible when Dev Mode is enabled |
-| `alerts`             | Alerts icon                                      |
+| `alerts`             | Draws nothing; alerts are removed in Vendure 4   |
 
 Use these IDs in `toolbarItems[].position.itemId`.
 

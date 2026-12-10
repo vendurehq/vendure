@@ -9,9 +9,9 @@ import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Loader2 } from 'lucide-react';
 import * as React from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 
 import { useLoginExtensions } from '../../framework/extension-api/use-login-extensions.js';
 import { LogoMark } from '../shared/logo-mark.js';
@@ -80,7 +80,7 @@ export function ForgotPasswordForm({ className, ...props }: ForgotPasswordFormPr
                     {submittedEmailAddress ? (
                         <div className="flex flex-col items-center text-center gap-6">
                             <div className="flex flex-col items-center text-center gap-1">
-                                <h1 className="text-2xl font-semibold tracking-tight">
+                                <h1 className="text-style-page-title">
                                     <Trans>Check your email</Trans>
                                 </h1>
                                 <p className="text-sm text-muted-foreground">
@@ -101,7 +101,7 @@ export function ForgotPasswordForm({ className, ...props }: ForgotPasswordFormPr
                                 onSubmit={form.handleSubmit(data => requestPasswordReset(data))}
                             >
                                 <div className="flex flex-col items-center text-center gap-1">
-                                    <h1 className="text-2xl font-semibold tracking-tight">
+                                    <h1 className="text-style-page-title">
                                         <Trans>Forgot your password?</Trans>
                                     </h1>
                                     <p className="text-sm text-muted-foreground">
@@ -132,7 +132,7 @@ export function ForgotPasswordForm({ className, ...props }: ForgotPasswordFormPr
                                     <Button type="submit" className="w-full" disabled={isPending}>
                                         {isPending ? (
                                             <>
-                                                <Loader2 className="animate-spin" />
+                                                <Spinner />
                                                 <Trans>Please wait</Trans>
                                             </>
                                         ) : (

@@ -1,9 +1,7 @@
 import { Money } from '@/vdb/components/data-display/money.js';
 import { PaginatedListDataTable } from '@/vdb/components/shared/paginated-list-data-table.js';
-import { Button } from '@/vdb/components/ui/button.js';
-import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
-import { orderStateDictionary } from '@/vdb/utils/state-type.js';
-import { Link } from '@tanstack/react-router';
+import { OrderCodeCell, OrderStateCell } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
+import { useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 import { customerOrderListDocument } from '../customers.graphql.js';
@@ -14,6 +12,7 @@ interface CustomerOrderTableProps {
 }
 
 export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrderTableProps>) {
+    const { t } = useLingui();
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([{ id: 'orderPlacedAt', desc: true }]);
@@ -39,42 +38,36 @@ export function CustomerOrderTable({ customerId, title }: Readonly<CustomerOrder
             }}
             customizeColumns={{
                 total: {
-                    header: 'Total',
+                    header: () => <div className="text-end">{t`Total`}</div>,
                     cell: ({ cell, row }) => {
                         const value = cell.getValue();
                         const currencyCode = row.original.currencyCode;
-                        return <Money value={value} currency={currencyCode} />;
+                        return (
+                            <div className="text-end">
+                                <Money value={value} currency={currencyCode} />
+                            </div>
+                        );
                     },
                 },
                 totalWithTax: {
-                    header: 'Total with Tax',
+                    header: () => <div className="text-end">{t`Total with Tax`}</div>,
                     cell: ({ cell, row }) => {
                         const value = cell.getValue();
                         const currencyCode = row.original.currencyCode;
-                        return <Money value={value} currency={currencyCode} />;
+                        return (
+                            <div className="text-end">
+                                <Money value={value} currency={currencyCode} />
+                            </div>
+                        );
                     },
                 },
                 state: {
-                    header: 'State',
-                    cell: ({ cell }) => {
-                        const value = cell.getValue() as string | undefined;
-                        if (!value) {
-                            return null;
-                        }
-                        return <StatusBadge tone={orderStateDictionary.toneFor(value)}>{value}</StatusBadge>;
-                    },
+                    header: () => t`State`,
+                    cell: OrderStateCell,
                 },
                 code: {
-                    header: 'Code',
-                    cell: ({ cell, row }) => {
-                        const value = cell.getValue() as string;
-                        const id = row.original.id;
-                        return (
-                            <Button render={<Link to={`/orders/${id}`} />} variant="ghost">
-                                {value}
-                            </Button>
-                        );
-                    },
+                    header: () => t`Code`,
+                    cell: OrderCodeCell,
                 },
             }}
             page={page}

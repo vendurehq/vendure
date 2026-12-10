@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
  * text itself is the message id. Without a catalog entry under that id the title is never
  * translated, and a production build logs "Uncompiled message detected!" for it.
  */
-describe('dashboard nav titles', () => {
+describe('dashboard translations', () => {
     const i18nDir = join(__dirname, 'i18n');
     const sourceLocale = 'en';
     const navTitles = ['MCP Server', 'Overview', 'Tools', 'Activity', 'Grants'];
@@ -65,5 +65,14 @@ describe('dashboard nav titles', () => {
         const i18n = await loadI18n('es');
 
         expect(i18n.t('Tools')).toBe('Herramientas');
+    });
+
+    // OSS-1813: the dashboard has a "Time" of its own, for the time of day in the date picker. Without
+    // a context both are one message, and the dashboard's translation ("Uhrzeit") would be used here.
+    it.each(locales)('%s has its own message for the "Time" column', async locale => {
+        const catalog = await parseCatalog(locale);
+
+        expect(catalog[generateMessageId('Time')]).toBeUndefined();
+        expect(catalog[generateMessageId('Time', 'When the tool was called')]?.translation).toBeTruthy();
     });
 });

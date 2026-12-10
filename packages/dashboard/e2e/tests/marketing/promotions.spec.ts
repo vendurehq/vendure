@@ -154,7 +154,14 @@ test.describe('Promotion product picker across scopes', () => {
         try {
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-promo-global-${stamp}`,
-                ['ReadPromotion', 'CreatePromotion', 'UpdatePromotion', 'ReadCatalog', 'ReadSettings', 'ReadStore'],
+                [
+                    'ReadPromotion',
+                    'CreatePromotion',
+                    'UpdatePromotion',
+                    'ReadCatalog',
+                    'ReadSettings',
+                    'ReadStore',
+                ],
                 { kind: 'GLOBAL' },
             );
             const { page, close } = await fixtures.signIn(browser, email);
@@ -166,11 +173,13 @@ test.describe('Promotion product picker across scopes', () => {
                 });
 
                 await page.getByRole('button', { name: 'Add condition' }).click();
-                await page.getByRole('menuitem', { name: /Buy at least.*of the specified products/i }).click();
+                await page
+                    .getByRole('menuitem', { name: /Buy at least.*of the specified products/i })
+                    .click();
 
-                // The "Product variants" chip popover opens automatically; click "+ Select productvariants"
-                await page.getByRole('button', { name: /Select productvariants/i }).click();
-                const searchInput = page.locator('[data-slot="command-input"]');
+                // The "Product variants" chip popover opens automatically; click "+ Select product variants"
+                await page.getByRole('combobox', { name: 'Select product variants' }).click();
+                const searchInput = page.getByPlaceholder('Search product variants...');
                 await expect(searchInput).toBeVisible({ timeout: 10_000 });
                 await searchInput.fill('Laptop');
                 const option = page.getByRole('option', { name: /Laptop/i }).first();
@@ -243,10 +252,12 @@ test.describe('Promotion product picker across scopes', () => {
                 });
 
                 await page.getByRole('button', { name: 'Add condition' }).click();
-                await page.getByRole('menuitem', { name: /Buy at least.*of the specified products/i }).click();
+                await page
+                    .getByRole('menuitem', { name: /Buy at least.*of the specified products/i })
+                    .click();
 
-                await page.getByRole('button', { name: /Select productvariants/i }).click();
-                const searchInput = page.locator('[data-slot="command-input"]');
+                await page.getByRole('combobox', { name: 'Select product variants' }).click();
+                const searchInput = page.getByPlaceholder('Search product variants...');
                 await expect(searchInput).toBeVisible({ timeout: 10_000 });
                 await searchInput.fill(variantName);
                 const option = page.getByRole('option', { name: new RegExp(variantName) }).first();

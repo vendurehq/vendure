@@ -1,7 +1,5 @@
 import { type Locator, type Page, expect } from '@playwright/test';
 
-import { openBulkActionsMenu } from '../utils/bulk-actions.js';
-
 export interface ListPageConfig {
     /** URL path, e.g. '/tax-categories' */
     path: string;
@@ -33,8 +31,8 @@ export class BaseListPage {
         this.heading = page.getByTestId('page-heading');
         this.searchInput = page.getByRole('textbox', { name: /^Search(?: .+)?\.\.\.$/ }).first();
         this.dataTable = page.locator('table');
-        // Base UI's Button with render={<Link />} adds role="button" to the element
-        this.newButton = page.getByRole(config.newButtonRole ?? 'button', { name: config.newButtonLabel });
+        // A Button with render={<Link />} keeps the link role.
+        this.newButton = page.getByRole(config.newButtonRole ?? 'link', { name: config.newButtonLabel });
     }
 
     async goto() {
@@ -52,7 +50,7 @@ export class BaseListPage {
 
     /** Click the first button in the data table matching `name` to navigate to its detail page. */
     async clickEntity(name: string) {
-        await this.dataTable.getByRole('button', { name }).first().click();
+        await this.dataTable.locator('[data-slot="data-table-row-link"]', { hasText: name }).first().click();
     }
 
     async clickNewButton() {
@@ -92,10 +90,15 @@ export class BaseListPage {
     async bulkDelete(indices: number[] | 'all') {
         await this.selectRows(indices);
         // Open "Actions" dropdown
-        await openBulkActionsMenu(this.page);
-        await this.page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+        await this.page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
+        // Click "Delete" in the dropdown. AlertDialogTrigger renders role="button"
+        // instead of role="menuitem", so match by text within the menu.
+        await this.page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
         // Confirm in the AlertDialog
-        await this.page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+        await this.page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
     }
 
     /** Open the row-level action menu (ellipsis) for a specific row index, then click "Delete" and confirm. */
@@ -132,6 +135,7 @@ export class BaseListPage {
     /** Click the sort button in the column header matching `name`. */
     async clickColumnSort(name: string) {
         const header = this.dataTable.locator('thead th').filter({ hasText: name });
+        // Wait from before the click: the list query can answer before the click returns.
         await Promise.all([
             this.page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
             header.getByRole('button').first().click(),

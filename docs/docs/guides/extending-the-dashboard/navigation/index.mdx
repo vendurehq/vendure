@@ -77,7 +77,7 @@ defineDashboardExtension({
             title: 'Content',
             icon: FileTextIcon,
             placement: 'top', // Platform area
-            order: 350, // After Sales (300), before Customers (400)
+            order: 350, // After Customers (300), before Products (400)
         },
         {
             id: 'integrations',
@@ -115,11 +115,19 @@ For documentation on all the configuration properties available, see the referen
 - [DashboardNavSectionDefinition](/reference/dashboard/extensions-api/navigation#dashboardnavsectiondefinition)
 - [NavMenuItem](/reference/dashboard/extensions-api/navigation#navmenuitem)
 
+### How a section appears in the sidebar
+
+The sidebar draws each section from the items the current administrator may see:
+
+- **Several items**: the section title links to the first item, and a chevron beside it opens and closes the list of items. Clicking "Content" in the example above opens the Articles page and expands the section.
+- **First item with the section's title**: when the first item has the same title as the section, as with Products and Customers, the section title is that page's link, and the list shows only the other items.
+- **One item**: the section is drawn as that item, a plain link with the item's title and no chevron. The built-in `sales` section holds only Orders, so it shows as an "Orders" link. If you add a second item to such a section, it becomes a section with a chevron again.
+
 ## Section Placement and Ordering
 
 The navigation sidebar is divided into two areas:
 
-- **Top Placement (`'top'`)**: The "Platform" area for core functionality (Dashboard, Catalog, Sales, etc.)
+- **Top Placement (`'top'`)**: The "Platform" area for core functionality (Insights, Orders, Customers, etc.)
 - **Bottom Placement (`'bottom'`)**: The "Administration" area for system and configuration sections (System, Settings)
 
 ### Placement Examples
@@ -160,9 +168,9 @@ Order values are scoped within each placement area. This means:
 **Top Placement (Platform):**
 
 - Insights: 100
-- Catalog: 200
-- Sales: 300
-- Customers: 400
+- Orders (`sales`): 200
+- Customers: 300
+- Products (`catalog`): 400
 - Marketing: 500
 
 **Bottom Placement (Administration):**
@@ -170,7 +178,7 @@ Order values are scoped within each placement area. This means:
 - Settings: 100
 - System: 200
 
-This means if you want to add a section between Catalog and Sales in the top area, you might use `order: 250`. If you want to add a section between Settings and System in the bottom area, you could use `order: 150`.
+This means if you want to add a section between Orders and Customers in the top area, you might use `order: 250`. If you want to add a section between Settings and System in the bottom area, you could use `order: 150`.
 
 :::note[Default Placement]
 If you don't specify a `placement`, sections default to `'top'` placement.
@@ -366,6 +374,81 @@ Hiding a nav entry changes what the dashboard renders and nothing else. An admin
 
 `BUILT_IN_NAV_SECTION_IDS` and `BUILT_IN_NAV_ITEM_IDS` keep working when an id is renamed, and turn a removed id into a compile error. Neither constant covers restructuring: a future release could move an item into another section or drop it. When you target a built-in entry, re-check the sidebar after upgrading.
 
+## Command Palette Entries
+
+The ⌘K command palette (Ctrl+K on Windows and Linux) lists every page of the navigation menu. Your nav menu items appear there without extra work. Use `commandPaletteItems` to add entries that are not pages of the menu: a deep link to a filtered list or a create form, or an action.
+
+```tsx title="src/plugins/reviews/dashboard/index.tsx"
+import { defineDashboardExtension } from '@vendure/dashboard';
+import { RefreshCw, Star } from 'lucide-react';
+
+import { refreshReviewScores } from './api';
+
+defineDashboardExtension({
+    commandPaletteItems: [
+        {
+            id: 'pending-reviews',
+            title: 'Pending reviews',
+            icon: Star,
+            // More words the search matches, besides the title
+            keywords: ['moderation', 'ratings'],
+            // The id of a nav section lists the entry with that section's pages
+            group: 'catalog',
+            url: '/reviews?status=pending',
+            requiresPermission: 'ReadCatalog',
+        },
+        {
+            id: 'refresh-review-scores',
+            title: 'Refresh review scores',
+            icon: RefreshCw,
+            // Any other value starts a group with this heading
+            group: 'Reviews',
+            onSelect: async ({ navigate }) => {
+                await refreshReviewScores();
+                navigate('/reviews');
+            },
+            requiresPermission: ['UpdateCatalog', 'UpdateProduct'],
+        },
+    ],
+});
+```
+
+Each entry sets exactly one of `url` (the page it opens) and `onSelect` (the action it runs). The palette closes before `onSelect` runs.
+
+- **`group`**: the id of a nav section, such as `'catalog'` (see `BUILT_IN_NAV_SECTION_IDS`), lists the entry after that section's pages. Any other value makes a group of its own, after the nav groups, with the value as its heading. Without a group, the entry is listed with the top-level pages.
+- **`order`**: sorts the extension entries of a group. Entries without an order come last, sorted by title.
+- **`requiresPermission`**: hides the entry from administrators who hold none of the listed permissions on the active channel, as for a nav menu item.
+
+The title, the group heading and the keywords are passed through the Dashboard's translations, like nav menu titles.
+
+### Opening the palette from your own component
+
+The Dashboard opens the palette from the search field at the top of the sidebar (an icon button when the sidebar is collapsed), and with ⌘K on every page. An extension can open it from its own component too. `useOpenCommandPalette()` returns a function that opens the palette, and `CommandPaletteTrigger` is a ready-made search field. The `search` toolbar item draws nothing, so an item that replaces it, as below, is drawn in the top bar, where the search field was in earlier versions.
+
+```tsx title="src/plugins/my-plugin/dashboard/index.tsx"
+import { Button, defineDashboardExtension, useOpenCommandPalette } from '@vendure/dashboard';
+import { Search } from 'lucide-react';
+
+function MySearchButton() {
+    const openPalette = useOpenCommandPalette();
+    return (
+        <Button variant="ghost" size="icon" aria-label="Search" onClick={() => openPalette?.()}>
+            <Search />
+        </Button>
+    );
+}
+
+defineDashboardExtension({
+    toolbarItems: [
+        {
+            id: 'my-search',
+            component: MySearchButton,
+            position: { itemId: 'search', order: 'replace' },
+        },
+    ],
+});
+```
+
 ## Unauthenticated Routes
 
 By default, all navigation is assumed to be for authenticated routes, i.e. the routes are only accessible to administrators
@@ -414,7 +497,7 @@ defineDashboardExtension({
             title: 'Content',
             icon: FileTextIcon,
             placement: 'top', // Platform area
-            order: 250, // Between Catalog (200) and Sales (300)
+            order: 250, // Between Orders (200) and Customers (300)
         },
         {
             id: 'media',

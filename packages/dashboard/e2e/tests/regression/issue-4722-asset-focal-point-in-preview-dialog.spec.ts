@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import path from 'path';
 
 import { VENDURE_PORT } from '../../constants.js';
 
@@ -51,6 +52,15 @@ test.describe('Issue 4722 — focal point editor in shared asset preview dialog'
         page,
     }) => {
         test.setTimeout(45_000);
+
+        // The seeded asset URLs do not resolve, and an image that fails to load is
+        // replaced by the placeholder (OSS-1622). Serve a real image instead.
+        await page.route('http://test-asset.local/**', route =>
+            route.fulfill({
+                contentType: 'image/jpeg',
+                path: path.resolve('../core/e2e/fixtures/assets/derick-david-409858-unsplash.jpg'),
+            }),
+        );
 
         await page.goto(`/products/${productId}`);
 

@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
-import { openBulkActionsMenu } from '../../utils/bulk-actions.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 // #5177, #5182 — selector dropdowns must reflect created and deleted entities
@@ -33,12 +32,11 @@ test.describe('Entity selectors refetch after mutation', () => {
             newTitle: 'New zone',
         });
         const sidebar = page.locator('[data-slot="sidebar"]');
-        const gotoViaSidebar = (name: string) =>
-            sidebar.getByRole('link', { name, exact: true }).click();
+        const gotoViaSidebar = (name: string) => sidebar.getByRole('link', { name, exact: true }).click();
 
         const openTaxRateZoneDropdown = async () => {
             await gotoViaSidebar('Tax Rates');
-            await page.getByRole('button', { name: 'New Tax Rate' }).click();
+            await page.getByRole('link', { name: 'New Tax Rate' }).click();
             await expect(page).toHaveURL(/\/tax-rates\/new$/);
             await detail.formItem('Zone').getByRole('combobox').click();
             // Guard: without this, toHaveCount(0) also passes if it never opened.
@@ -54,7 +52,7 @@ test.describe('Entity selectors refetch after mutation', () => {
         await page.keyboard.press('Escape');
 
         await gotoViaSidebar('Zones');
-        await page.getByRole('button', { name: 'New Zone' }).click();
+        await page.getByRole('link', { name: 'New Zone' }).click();
         await detail.fillInput('Name', zoneName);
         await detail.clickCreate();
         await detail.expectSuccessToast(/created/i);
@@ -76,9 +74,12 @@ test.describe('Entity selectors refetch after mutation', () => {
         await list.expectLoaded();
         const zoneRow = list.getRows().filter({ hasText: zoneName });
         await zoneRow.getByRole('checkbox').click();
-        await openBulkActionsMenu(page);
+        await page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
-        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
         await list.expectSuccessToast();
         await expect(list.getRows().filter({ hasText: zoneName })).toHaveCount(0);
 

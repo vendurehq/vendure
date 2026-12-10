@@ -22,7 +22,6 @@ import {
 } from 'lucide-react';
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { Button } from '../../ui/button.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -31,9 +30,10 @@ import {
     DropdownMenuTrigger,
 } from '../../ui/dropdown-menu.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../../ui/select.js';
+import { Separator } from '../../ui/separator.js';
 import { ImageDialog } from './image-dialog.js';
 import { TableGridPicker } from './table-grid-picker.js';
-import { ToolbarButton, formatShortcut } from './toolbar-button.js';
+import { ToolbarAction, ToolbarButton, formatShortcut } from './toolbar-button.js';
 
 export interface ResponsiveToolbarProps {
     editor: Editor | null;
@@ -56,8 +56,8 @@ interface ToolbarItem {
 }
 
 // Approximate widths used to decide how many buttons fit before overflowing
-const ITEM_WIDTH = 36;
-const SEPARATOR_WIDTH = 13;
+const ITEM_WIDTH = 38;
+const SEPARATOR_WIDTH = 9;
 const HEADING_SELECT_WIDTH = 138;
 const OVERFLOW_BUTTON_WIDTH = 44;
 const TOOLBAR_PADDING = 16;
@@ -357,7 +357,7 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
                 const isGroupBoundary = index > 0 && item.group !== visibleItems[index - 1].group;
                 return (
                     <Fragment key={item.id}>
-                        {isGroupBoundary && <div className="mx-0.5 h-5 w-px shrink-0 bg-border" />}
+                        {isGroupBoundary && <Separator orientation="vertical" className="mx-0.5" />}
                         {item.renderVisible ? (
                             item.renderVisible()
                         ) : (
@@ -378,16 +378,7 @@ export function ResponsiveToolbar({ editor, disabled, onRequestLinkEdit }: Reado
             {overflowItems.length > 0 && (
                 <DropdownMenu>
                     <DropdownMenuTrigger
-                        render={
-                            <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-8 px-2"
-                                aria-label={t`More formatting options`}
-                                disabled={disabled}
-                            />
-                        }
+                        render={<ToolbarAction aria-label={t`More formatting options`} disabled={disabled} />}
                     >
                         <MoreHorizontalIcon className="h-4 w-4" />
                     </DropdownMenuTrigger>

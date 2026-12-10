@@ -49,6 +49,7 @@ function RoleListPage() {
                     cell: ({ row }) => <RoleOwnerLabel owner={row.original.owner} />,
                 },
                 permissions: {
+                    meta: { width: '20rem' },
                     cell: ({ row }) => {
                         if (SYSTEM_ROLES.includes(row.original.code)) {
                             return (

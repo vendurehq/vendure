@@ -123,6 +123,19 @@ describe('Insights page draft after the user settings are initialized again', ()
 
     // Loading the page module compiles its whole import tree, which takes several seconds
     beforeAll(async () => {
+        Object.defineProperty(window, 'matchMedia', {
+            writable: true,
+            value: vi.fn().mockImplementation((query: string) => ({
+                matches: false,
+                media: query,
+                onchange: null,
+                addEventListener: vi.fn(),
+                removeEventListener: vi.fn(),
+                addListener: vi.fn(),
+                removeListener: vi.fn(),
+                dispatchEvent: vi.fn(),
+            })),
+        });
         const { Route } = await import('../../../app/routes/_authenticated/index.js');
         vi.spyOn(Route, 'useSearch').mockReturnValue({} as any);
         vi.spyOn(Route, 'useNavigate').mockReturnValue(vi.fn() as any);

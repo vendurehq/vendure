@@ -37,8 +37,12 @@ function OptionGroupListPage() {
                 name: {
                     cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
                 },
+                code: {
+                    meta: { width: '16rem' },
+                },
                 options: {
                     header: () => <Trans>Options</Trans>,
+                    meta: { width: '20rem' },
                     cell: ({ row }) => {
                         const options = row.original.options ?? [];
                         const maxDisplay = 5;

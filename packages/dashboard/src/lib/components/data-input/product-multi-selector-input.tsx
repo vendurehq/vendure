@@ -11,10 +11,10 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { Spinner } from '@/vdb/components/ui/spinner.js';
+import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { Plus, X } from 'lucide-react';
+import { Package, Plus, SearchX, X } from 'lucide-react';
 import { useCallback, useState } from 'react';
 import {
     mapProductsToSearchItems,
@@ -31,30 +31,6 @@ interface ProductMultiSelectorProps {
     onSelectionChange: (selectedIds: string[]) => void;
     open: boolean;
     onOpenChange: (open: boolean) => void;
-}
-
-function LoadingState() {
-    return (
-        <div className="flex items-center justify-center text-muted-foreground">
-            <Spinner />
-        </div>
-    );
-}
-
-function EmptyState() {
-    return (
-        <div className="text-center text-muted-foreground">
-            <Trans>No items found</Trans>
-        </div>
-    );
-}
-
-function ErrorState() {
-    return (
-        <div className="text-center text-destructive text-sm">
-            <Trans>Could not load search results</Trans>
-        </div>
-    );
 }
 
 function ProductList({
@@ -161,7 +137,7 @@ export function ProductMultiSelectorDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="max-w-[95vw] md:max-w-5xl max-h-[90vh] flex flex-col overflow-hidden">
+            <DialogContent size="full" className="max-h-[90vh] flex flex-col overflow-hidden">
                 <DialogHeader>
                     <DialogTitle>
                         {mode === 'product' ? <Trans>Select Products</Trans> : <Trans>Select Variants</Trans>}
@@ -190,9 +166,20 @@ export function ProductMultiSelectorDialog({
                         {/* Items Grid */}
                         <div className="lg:col-span-2 overflow-auto flex flex-col">
                             <div className="space-y-2 p-2">
-                                {isLoading && <LoadingState />}
-                                {!isLoading && isError && <ErrorState />}
-                                {!isLoading && !isError && items.length === 0 && <EmptyState />}
+                                {isLoading && <LoadingState variant="spinner" />}
+                                {!isLoading && isError && (
+                                    <ErrorState
+                                        size="sm"
+                                        title={<Trans>Could not load search results</Trans>}
+                                    />
+                                )}
+                                {!isLoading && !isError && items.length === 0 && (
+                                    <EmptyState
+                                        size="sm"
+                                        icon={<SearchX />}
+                                        title={<Trans>No items found</Trans>}
+                                    />
+                                )}
                                 {!isLoading && !isError && items.length > 0 && (
                                     <ProductList
                                         items={items}
@@ -224,13 +211,16 @@ export function ProductMultiSelectorDialog({
 
                             <div className="space-y-2">
                                 {selectedIds.size === 0 ? (
-                                    <div className="text-center text-muted-foreground text-sm">
-                                        <Trans>No items selected</Trans>
-                                    </div>
+                                    <EmptyState
+                                        size="sm"
+                                        icon={<Package />}
+                                        title={<Trans>No items selected</Trans>}
+                                    />
                                 ) : selectedItems.length === 0 && isFetchingSelected ? (
-                                    <div className="text-center text-muted-foreground text-sm">
-                                        <Trans>Loading selected items...</Trans>
-                                    </div>
+                                    <LoadingState
+                                        variant="spinner"
+                                        label={<Trans>Loading selected items...</Trans>}
+                                    />
                                 ) : (
                                     selectedItems.map(item => (
                                         <div
@@ -249,6 +239,7 @@ export function ProductMultiSelectorDialog({
                                                 variant="ghost"
                                                 size="icon"
                                                 onClick={() => toggleSelection(item)}
+                                                aria-label={t`Remove ${getItemName(item)}`}
                                             >
                                                 <X className="h-4 w-4" />
                                             </Button>
