@@ -3,7 +3,9 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { PriceListEntry } from '../../entity/price-list/price-list-entry.entity';
+import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { PriceListEntryEvent } from '../../event-bus/events/price-list-entry-event';
@@ -198,6 +200,7 @@ function createHarness(options: HarnessOptions = {}) {
         eventBus as any,
         productVariantService as any,
         {} as any,
+        new RequestContextCacheService(),
     );
 
     const ctx = {
@@ -367,5 +370,125 @@ describe('PriceListService.upsertEntries()', () => {
         expect(findEntryCalls).toHaveLength(0);
         expect(publishedEvents).toHaveLength(1);
         expect(publishedEvents[0].entries).toEqual([]);
+    });
+});
+
+describe('PriceListService DataLoader batching & deleteEntries chunking', () => {
+    it('batches getMarketIds, getTargets, getEntryVariant, and getEntryPriceList via DataLoader', async () => {
+        const priceListFind = vi.fn().mockResolvedValue([
+            new PriceList({ id: 10, ownerStoreId: 1, markets: [{ id: 100 }] }),
+            new PriceList({ id: 11, ownerStoreId: 1, markets: [{ id: 101 }, { id: 102 }] }),
+        ]);
+        const targetFind = vi.fn().mockResolvedValue([
+            new PriceListTarget({ priceListId: 10, type: 'public', targetId: '' }),
+            new PriceListTarget({ priceListId: 11, type: 'customer', targetId: '5' }),
+        ]);
+        const connection = {
+            getRepository: (_ctx: RequestContext, entity: unknown) => {
+                if (entity === PriceList) return { find: priceListFind };
+                if (entity === PriceListTarget) return { find: targetFind };
+                throw new Error('unexpected entity');
+            },
+        };
+        const productVariantService = {
+            findByIds: vi.fn((_ctx: RequestContext, ids: ID[]) =>
+                Promise.resolve(ids.map(id => new ProductVariant({ id }))),
+            ),
+        };
+        const service = new PriceListService(
+            {} as any,
+            connection as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            productVariantService as any,
+            {} as any,
+            new RequestContextCacheService(),
+        );
+        const ctx = {
+            apiType: 'admin',
+            storeId: 1,
+            store: { id: 1 },
+            isGlobal: false,
+            isSellerContext: false,
+        } as unknown as RequestContext;
+
+        const [m1, m2, t1, t2, v1, v2, pl1, pl2] = await Promise.all([
+            service.getMarketIds(ctx, new PriceList({ id: 10 })),
+            service.getMarketIds(ctx, new PriceList({ id: 11 })),
+            service.getTargets(ctx, new PriceList({ id: 10 })),
+            service.getTargets(ctx, new PriceList({ id: 11 })),
+            service.getEntryVariant(ctx, new PriceListEntry({ productVariantId: 201 })),
+            service.getEntryVariant(ctx, new PriceListEntry({ productVariantId: 202 })),
+            service.getEntryPriceList(ctx, new PriceListEntry({ priceListId: 10 })),
+            service.getEntryPriceList(ctx, new PriceListEntry({ priceListId: 11 })),
+        ]);
+
+        expect(m1).toEqual([100]);
+        expect(m2).toEqual([101, 102]);
+        expect(t1.map(t => t.type)).toEqual(['public']);
+        expect(t2.map(t => t.type)).toEqual(['customer']);
+        expect(v1?.id).toBe(201);
+        expect(v2?.id).toBe(202);
+        expect(pl1?.id).toBe(10);
+        expect(pl2?.id).toBe(11);
+        expect(priceListFind).toHaveBeenCalledTimes(2); // 1 for marketIds, 1 for entryPriceList
+        expect(targetFind).toHaveBeenCalledTimes(1);
+        expect(productVariantService.findByIds).toHaveBeenCalledTimes(1);
+    });
+
+    it('chunks deleteEntries() find and remove calls to <= 500 IDs', async () => {
+        const findChunks: number[] = [];
+        const removeChunks: number[] = [];
+        const list = new PriceList({ id: 10, ownerStoreId: 1, markets: [], targets: [] });
+        const connection = {
+            getRepository: (_ctx: RequestContext, entity: unknown) => {
+                if (entity === PriceList) {
+                    return { findOne: vi.fn().mockResolvedValue(list) };
+                }
+                if (entity === PriceListEntry) {
+                    return {
+                        find: vi.fn((opts: any) => {
+                            const chunkIds: ID[] = opts.where.id._value;
+                            findChunks.push(chunkIds.length);
+                            return Promise.resolve(
+                                chunkIds.map(id => new PriceListEntry({ id, priceListId: 10 })),
+                            );
+                        }),
+                        remove: vi.fn((rows: PriceListEntry[]) => {
+                            removeChunks.push(rows.length);
+                            return Promise.resolve(rows);
+                        }),
+                    };
+                }
+                throw new Error('unexpected entity');
+            },
+        };
+        const service = new PriceListService(
+            {} as any,
+            connection as any,
+            {} as any,
+            { assertCanEdit: vi.fn().mockResolvedValue(undefined) } as any,
+            {} as any,
+            { publish: vi.fn().mockResolvedValue(undefined) } as any,
+            {} as any,
+            {} as any,
+            new RequestContextCacheService(),
+        );
+        const ctx = {
+            apiType: 'admin',
+            storeId: 1,
+            store: { id: 1 },
+            isGlobal: false,
+            isSellerContext: false,
+            translate: (k: string) => k,
+        } as unknown as RequestContext;
+
+        const ids = Array.from({ length: 1150 }, (_, i) => i + 1);
+        await service.deleteEntries(ctx, 10, ids);
+
+        expect(findChunks).toEqual([500, 500, 150]);
+        expect(removeChunks).toEqual([500, 500, 150]);
     });
 });

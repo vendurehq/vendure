@@ -27,6 +27,7 @@ import { TaxRateEvent } from '../../../event-bus/events/tax-rate-event';
 export type SearchVariantSelection = {
     productIds: ID[];
     variantIds: ID[];
+    priceListIds?: ID[];
 };
 
 /**
@@ -34,11 +35,14 @@ export type SearchVariantSelection = {
  * The price rows of one Market to write: those of the selected variants, or of every variant of
  * the Market's Store (`'all'`). A price row holds the buy box, the lowest and highest offer, the
  * listed status and the stock status of a variant in the Market.
+ *
+ * When `variants` is a `number`, it indexes into `SearchIndexScope.selections`, so a selection
+ * shared by many Markets is stored once in the job payload rather than duplicated per Market.
  */
 export type SearchMarketScope = {
     marketId: ID;
     storeId: ID;
-    variants: SearchVariantSelection | 'all';
+    variants: SearchVariantSelection | number | 'all';
 };
 
 /**
@@ -50,6 +54,7 @@ export type SearchMarketScope = {
  * - `memberPrices`: the price rows of the variants in every Market of every Store they are a
  *   member of. Used when the Stores are not known when the change is mapped, as for a new variant.
  * - `markets`: the price rows of some variants, or of all of them, in the named Markets.
+ * - `selections`: shared variant selections referenced by index from `markets[i].variants`.
  * - `stores`: the full rebuild of a Store: the price rows in each of its Markets, and the text rows
  *   of its members.
  * - `deleted`: every row of the variants.
@@ -59,6 +64,7 @@ export type SearchIndexScope = {
     text: SearchVariantSelection;
     memberPrices: SearchVariantSelection;
     markets: SearchMarketScope[];
+    selections?: SearchVariantSelection[];
     stores: ID[];
     deleted: SearchVariantSelection;
     deletedMarketIds: ID[];
@@ -178,12 +184,45 @@ export function isEmptySearchIndexScope(scope: SearchIndexScope): boolean {
 
 /**
  * @description
+ * Resolves a {@link SearchMarketScope}'s `variants` field against `scope.selections`.
+ */
+export function resolveMarketSelection(
+    scope: SearchIndexScope,
+    market: SearchMarketScope,
+): SearchVariantSelection | 'all' {
+    if (market.variants === 'all') {
+        return 'all';
+    }
+    if (typeof market.variants === 'number') {
+        return scope.selections?.[market.variants] ?? { productIds: [], variantIds: [] };
+    }
+    return market.variants;
+}
+
+/**
+ * @description
  * Merges scopes into one, so that a change which several events report, or several changes to the
  * same rows, are indexed once. Price scopes are merged per Market, and `'all'` absorbs a selection.
+ * Markets that receive the same set of selections share one entry in `result.selections`.
  */
 export function mergeSearchIndexScopes(...scopes: SearchIndexScope[]): SearchIndexScope {
     const result = emptySearchIndexScope();
-    const markets = new Map<string, SearchMarketScope>();
+    const sourceSelections: SearchVariantSelection[] = [];
+    const sourceIndexOf = new Map<SearchVariantSelection, number>();
+    const internSource = (selection: SearchVariantSelection): number => {
+        const existing = sourceIndexOf.get(selection);
+        if (existing !== undefined) {
+            return existing;
+        }
+        const index = sourceSelections.length;
+        sourceSelections.push(selection);
+        sourceIndexOf.set(selection, index);
+        return index;
+    };
+    const markets = new Map<
+        string,
+        { marketId: ID; storeId: ID; all: boolean; sourceIndices: Set<number> }
+    >();
     for (const scope of scopes) {
         result.text = mergeSelections(result.text, scope.text);
         result.memberPrices = mergeSelections(result.memberPrices, scope.memberPrices);
@@ -192,21 +231,65 @@ export function mergeSearchIndexScopes(...scopes: SearchIndexScope[]): SearchInd
         result.deletedMarketIds = uniqueIds([...result.deletedMarketIds, ...scope.deletedMarketIds]);
         for (const market of scope.markets) {
             const key = String(market.marketId);
-            const existing = markets.get(key);
-            if (!existing) {
-                markets.set(key, { ...market });
-            } else if (existing.variants !== 'all') {
-                existing.variants =
-                    market.variants === 'all' ? 'all' : mergeSelections(existing.variants, market.variants);
+            let entry = markets.get(key);
+            if (!entry) {
+                entry = {
+                    marketId: market.marketId,
+                    storeId: market.storeId,
+                    all: false,
+                    sourceIndices: new Set(),
+                };
+                markets.set(key, entry);
+            }
+            if (entry.all) {
+                continue;
+            }
+            const resolved = resolveMarketSelection(scope, market);
+            if (resolved === 'all') {
+                entry.all = true;
+                entry.sourceIndices.clear();
+            } else if (!isEmptySelection(resolved)) {
+                entry.sourceIndices.add(internSource(resolved));
             }
         }
     }
     const storeIds = new Set(result.stores.map(String));
     const deletedMarketIds = new Set(result.deletedMarketIds.map(String));
+    const outSelections: SearchVariantSelection[] = [];
+    const comboIndex = new Map<string, number>();
     // A full Store rebuild or a deleted Market covers the price rows of its Markets
-    result.markets = [...markets.values()].filter(
-        market => !storeIds.has(String(market.storeId)) && !deletedMarketIds.has(String(market.marketId)),
-    );
+    for (const entry of markets.values()) {
+        if (storeIds.has(String(entry.storeId)) || deletedMarketIds.has(String(entry.marketId))) {
+            continue;
+        }
+        if (entry.all) {
+            result.markets.push({ marketId: entry.marketId, storeId: entry.storeId, variants: 'all' });
+            continue;
+        }
+        if (entry.sourceIndices.size === 0) {
+            continue;
+        }
+        const sortedIndices = [...entry.sourceIndices].sort((a, b) => a - b);
+        const comboKey = sortedIndices.join(',');
+        let selectionIdx = comboIndex.get(comboKey);
+        if (selectionIdx === undefined) {
+            let merged: SearchVariantSelection = { productIds: [], variantIds: [] };
+            for (const idx of sortedIndices) {
+                merged = mergeSelections(merged, sourceSelections[idx]);
+            }
+            selectionIdx = outSelections.length;
+            outSelections.push(merged);
+            comboIndex.set(comboKey, selectionIdx);
+        }
+        result.markets.push({
+            marketId: entry.marketId,
+            storeId: entry.storeId,
+            variants: selectionIdx,
+        });
+    }
+    if (outSelections.length > 0) {
+        result.selections = outSelections;
+    }
     return result;
 }
 
@@ -352,10 +435,10 @@ export class SearchIndexScopeMapper {
         // are unknown, so every Market of its owner's reach in its currency is rewritten.
         const markets = await this.getListMarkets(list, !changed(['marketIds']));
         // A percentage adjustment, now or before, prices every variant which has no entry
-        const variants =
+        const variants: SearchVariantSelection | 'all' =
             list.percentageAdjustment != null || changed(['percentageAdjustment'])
                 ? 'all'
-                : { productIds: [], variantIds: await this.data.getPriceListVariantIds(list.id) };
+                : { productIds: [], variantIds: [], priceListIds: [list.id] };
         return toMarketScopes(markets, variants);
     }
 
@@ -366,10 +449,10 @@ export class SearchIndexScopeMapper {
                 // The validity changed, so whether the list is valid now is not checked
                 .filter(list => list.enabled && isPublic(list))
                 .map(async list => {
-                    const variants =
+                    const variants: SearchVariantSelection | 'all' =
                         list.percentageAdjustment != null
                             ? 'all'
-                            : { productIds: [], variantIds: await this.data.getPriceListVariantIds(list.id) };
+                            : { productIds: [], variantIds: [], priceListIds: [list.id] };
                     return toMarketScopes(await this.getListMarkets(list, true), variants);
                 }),
         );
@@ -595,25 +678,49 @@ function toMarketScopes(
     variants: SearchVariantSelection | 'all',
 ): SearchIndexScope {
     const scope = emptySearchIndexScope();
-    if (variants !== 'all' && isEmptySelection(variants)) {
+    const uniqueMarkets = uniqueById(markets);
+    if (uniqueMarkets.length === 0 || (variants !== 'all' && isEmptySelection(variants))) {
         return scope;
     }
-    scope.markets = uniqueById(markets).map(market => ({
-        marketId: market.id,
-        storeId: market.storeId,
-        variants: variants === 'all' ? 'all' : { ...variants },
-    }));
+    if (variants === 'all') {
+        scope.markets = uniqueMarkets.map(market => ({
+            marketId: market.id,
+            storeId: market.storeId,
+            variants: 'all',
+        }));
+    } else {
+        scope.selections = [cloneSelection(variants)];
+        scope.markets = uniqueMarkets.map(market => ({
+            marketId: market.id,
+            storeId: market.storeId,
+            variants: 0,
+        }));
+    }
     return scope;
 }
 
+function cloneSelection(selection: SearchVariantSelection): SearchVariantSelection {
+    return {
+        productIds: [...selection.productIds],
+        variantIds: [...selection.variantIds],
+        ...(selection.priceListIds?.length ? { priceListIds: [...selection.priceListIds] } : {}),
+    };
+}
+
 function isEmptySelection(selection: SearchVariantSelection): boolean {
-    return selection.productIds.length === 0 && selection.variantIds.length === 0;
+    return (
+        selection.productIds.length === 0 &&
+        selection.variantIds.length === 0 &&
+        (selection.priceListIds?.length ?? 0) === 0
+    );
 }
 
 function mergeSelections(a: SearchVariantSelection, b: SearchVariantSelection): SearchVariantSelection {
+    const priceListIds = uniqueIds([...(a.priceListIds ?? []), ...(b.priceListIds ?? [])]);
     return {
         productIds: uniqueIds([...a.productIds, ...b.productIds]),
         variantIds: uniqueIds([...a.variantIds, ...b.variantIds]),
+        ...(priceListIds.length ? { priceListIds } : {}),
     };
 }
 

@@ -2,6 +2,8 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ID,
+    Listing,
+    ListingStatus,
     PRICE_LIST_RESOLUTION_CHUNK,
     PriceList,
     PriceListEntry,
@@ -10,12 +12,13 @@ import {
     ProductVariant,
     RequestContext,
     RequestContextService,
+    Seller,
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { DataSource, In } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -461,6 +464,157 @@ describe('Price-list resolution', () => {
             // The random lists price most offers, so that the comparison is not vacuous.
             expect(priced).toBeGreaterThan(compared / 3);
             expect(mismatches).toEqual([]);
+        });
+    });
+
+    describe('multi-Seller batched resolveCatalogOffers()', () => {
+        let seller1: Seller;
+        let seller2: Seller;
+        let seller3: Seller;
+        let v1: ID;
+        let v2: ID;
+
+        beforeAll(async () => {
+            await clearLists();
+            v1 = variantIds.G1;
+            v2 = variantIds.G2;
+
+            // Shop base price
+            const storeBase = await baseListOf(storeIds.store);
+            await saveEntries(storeBase.id, [{ variantId: v1, price: 2000 }]);
+
+            // Global list that must NOT leak into Seller offers
+            const globalList = await saveList({
+                code: 'multi-seller-global',
+                ownerStoreId: null,
+                currencyCode: CurrencyCode.EUR,
+                priority: 100,
+            });
+            await saveEntries(globalList.id, [{ variantId: v2, price: 999 }]);
+
+            const sellerRepo = dataSource.getRepository(Seller);
+            seller1 = await sellerRepo.save(new Seller({ name: 'Batched Seller 1' }));
+            seller2 = await sellerRepo.save(new Seller({ name: 'Batched Seller 2' }));
+            seller3 = await sellerRepo.save(new Seller({ name: 'Batched Seller 3 (unpriced)' }));
+
+            // Approved listings for all 3 sellers on v1 & v2
+            const listingRepo = dataSource.getRepository(Listing);
+            await listingRepo.save([
+                new Listing({
+                    storeId: storeIds.store,
+                    productVariantId: v1,
+                    sellerId: seller1.id,
+                    status: ListingStatus.APPROVED,
+                }),
+                new Listing({
+                    storeId: storeIds.store,
+                    productVariantId: v1,
+                    sellerId: seller2.id,
+                    status: ListingStatus.APPROVED,
+                }),
+                new Listing({
+                    storeId: storeIds.store,
+                    productVariantId: v1,
+                    sellerId: seller3.id,
+                    status: ListingStatus.APPROVED,
+                }),
+                new Listing({
+                    storeId: storeIds.store,
+                    productVariantId: v2,
+                    sellerId: seller1.id,
+                    status: ListingStatus.APPROVED,
+                }),
+                new Listing({
+                    storeId: storeIds.store,
+                    productVariantId: v2,
+                    sellerId: seller2.id,
+                    status: ListingStatus.APPROVED,
+                }),
+                new Listing({
+                    storeId: storeIds.store,
+                    productVariantId: v2,
+                    sellerId: seller3.id,
+                    status: ListingStatus.APPROVED,
+                }),
+            ]);
+
+            // Seller 1: base 1500 on v1, 10% off list -> 1350; base 3000 on v2 -> 2700
+            const s1Base = await saveList({
+                code: 's1-base',
+                ownerStoreId: null,
+                ownerSellerId: seller1.id,
+                isBase: true,
+                currencyCode: CurrencyCode.EUR,
+                pricesIncludeTax: true,
+            });
+            await saveEntries(s1Base.id, [
+                { variantId: v1, price: 1500 },
+                { variantId: v2, price: 3000 },
+            ]);
+            await saveList({
+                code: 's1-promo',
+                ownerStoreId: null,
+                ownerSellerId: seller1.id,
+                currencyCode: CurrencyCode.EUR,
+                priority: 5,
+                percentageAdjustment: 10,
+            });
+
+            // Seller 2: base 1800 on v1, fixed override 1600 on v1; no price on v2
+            const s2Base = await saveList({
+                code: 's2-base',
+                ownerStoreId: null,
+                ownerSellerId: seller2.id,
+                isBase: true,
+                currencyCode: CurrencyCode.EUR,
+                pricesIncludeTax: false,
+            });
+            await saveEntries(s2Base.id, [{ variantId: v1, price: 1800 }]);
+            const s2Override = await saveList({
+                code: 's2-override',
+                ownerStoreId: null,
+                ownerSellerId: seller2.id,
+                currencyCode: CurrencyCode.EUR,
+                priority: 10,
+                pricesIncludeTax: false,
+            });
+            await saveEntries(s2Override.id, [{ variantId: v1, price: 1600 }]);
+        });
+
+        it('resolves all Sellers in one batched CTE query (O(1) instead of O(S))', async () => {
+            const querySpy = vi.spyOn(dataSource.manager, 'query');
+            try {
+                const offers = await resolver.resolveCatalogOffers(ctx, [v1, v2], {
+                    storeId: storeIds.store,
+                    marketId: marketIds.de,
+                    currencyCode: CurrencyCode.EUR,
+                    now: RESOLUTION_NOW,
+                });
+
+                // 1 query for shop + approved seller listings, 1 batched CTE for all 3 sellers
+                expect(querySpy).toHaveBeenCalledTimes(2);
+
+                const offer1 = offers.get(String(v1))!;
+                expect(offer1.shop?.price).toBe(2000);
+                expect(offer1.sellers.get(String(seller1.id))?.price).toMatchObject({
+                    price: 1350,
+                    pricesIncludeTax: true,
+                });
+                expect(offer1.sellers.get(String(seller2.id))?.price).toMatchObject({
+                    price: 1600,
+                    pricesIncludeTax: false,
+                });
+                expect(offer1.sellers.get(String(seller3.id))?.price).toBeUndefined();
+
+                const offer2 = offers.get(String(v2))!;
+                expect(offer2.shop?.price).toBe(999);
+                expect(offer2.sellers.get(String(seller1.id))?.price?.price).toBe(2700);
+                // Global list must not leak to seller2 or seller3
+                expect(offer2.sellers.get(String(seller2.id))?.price).toBeUndefined();
+                expect(offer2.sellers.get(String(seller3.id))?.price).toBeUndefined();
+            } finally {
+                querySpy.mockRestore();
+            }
         });
     });
 });

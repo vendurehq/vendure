@@ -577,10 +577,13 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         );
         let loader = loaders.get(set);
         if (!loader) {
-            loader = new DataLoader<string, boolean>(async batch => {
-                const visible = await this.findVisibleInSet(ctx, set, [...batch]);
-                return batch.map(id => visible.has(id));
-            });
+            loader = new DataLoader<string, boolean>(
+                async batch => {
+                    const visible = await this.findVisibleInSet(ctx, set, [...batch]);
+                    return batch.map(id => visible.has(id));
+                },
+                { maxBatchSize: 500 },
+            );
             loaders.set(set, loader);
         }
         const ids = unique(variantIds.map(String));
@@ -601,19 +604,32 @@ export class BuyerVisibilityService implements OnModuleInit, OnApplicationBootst
         set: BuyerVisibilitySet,
         variantIds: string[],
     ): Promise<Set<string>> {
-        if (!set.keys.length) {
+        if (!set.keys.length || !variantIds.length) {
             return new Set();
         }
         const { entity, keyColumn, variantIdColumn } = this.getMembershipMetadata(set.strategyCode);
-        const rows: Array<{ variantId: ID }> = await this.connection
-            .getRepository(ctx, entity)
-            .createQueryBuilder('membership')
-            .select(`membership.${variantIdColumn.propertyPath}`, 'variantId')
-            .distinct(true)
-            .where(`membership.${variantIdColumn.propertyPath} IN (:...variantIds)`, { variantIds })
-            .andWhere(`membership.${keyColumn.propertyPath} IN (:...keys)`, { keys: set.keys })
-            .getRawMany();
-        return new Set(rows.map(row => String(row.variantId)));
+        const visible = new Set<string>();
+        const chunkSize = 500;
+        for (let i = 0; i < variantIds.length; i += chunkSize) {
+            const variantChunk = variantIds.slice(i, i + chunkSize);
+            for (let j = 0; j < set.keys.length; j += chunkSize) {
+                const keyChunk = set.keys.slice(j, j + chunkSize);
+                const rows: Array<{ variantId: ID }> = await this.connection
+                    .getRepository(ctx, entity)
+                    .createQueryBuilder('membership')
+                    .select(`membership.${variantIdColumn.propertyPath}`, 'variantId')
+                    .distinct(true)
+                    .where(`membership.${variantIdColumn.propertyPath} IN (:...variantIds)`, {
+                        variantIds: variantChunk,
+                    })
+                    .andWhere(`membership.${keyColumn.propertyPath} IN (:...keys)`, { keys: keyChunk })
+                    .getRawMany();
+                for (const row of rows) {
+                    visible.add(String(row.variantId));
+                }
+            }
+        }
+        return visible;
     }
 
     private setCondition(qb: SelectQueryBuilder<any>, variantAlias: string, set: BuyerVisibilitySet): string {

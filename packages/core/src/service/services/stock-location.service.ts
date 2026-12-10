@@ -11,7 +11,8 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { IsNull, Not } from 'typeorm';
+import DataLoader from 'dataloader';
+import { In, IsNull, Not } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -194,12 +195,26 @@ export class StockLocationService {
             async () => {
                 const [ids, marketList, salesChannelList] = await Promise.all([
                     sellerId == null
-                        ? this.getStoreStockLocationIds(ctx, storeId)
-                        : this.getSellerStockLocationIds(ctx, sellerId),
-                    marketId == null ? [] : this.getStockLocationList(ctx, Market, marketId),
+                        ? this.requestContextCache.get(
+                              ctx,
+                              `StockLocationService.storeLocations:${String(storeId)}`,
+                              () => this.getStoreStockLocationIds(ctx, storeId),
+                          )
+                        : this.getSellerStockLocationsLoader(ctx).load(sellerId),
+                    marketId == null
+                        ? []
+                        : this.requestContextCache.get(
+                              ctx,
+                              `StockLocationService.marketLocations:${String(marketId)}`,
+                              () => this.getStockLocationList(ctx, Market, marketId),
+                          ),
                     salesChannelId == null
                         ? []
-                        : this.getStockLocationList(ctx, SalesChannel, salesChannelId),
+                        : this.requestContextCache.get(
+                              ctx,
+                              `StockLocationService.salesChannelLocations:${String(salesChannelId)}`,
+                              () => this.getStockLocationList(ctx, SalesChannel, salesChannelId),
+                          ),
                 ]);
                 // TODO(v4-channels P6-1): provisional (Q7), a list narrows a Seller's locations only if it names some of them.
                 const narrowing = (list: StockLocation[]) =>
@@ -212,6 +227,31 @@ export class StockLocationService {
                     id => isInStockLocationList(markets, id) && isInStockLocationList(salesChannels, id),
                 );
             },
+        );
+    }
+
+    private getSellerStockLocationsLoader(ctx: RequestContext): DataLoader<ID, ID[], string> {
+        return this.requestContextCache.get(
+            ctx,
+            'StockLocationService.sellerStockLocationsLoader',
+            () =>
+                new DataLoader<ID, ID[], string>(
+                    async sellerIds => {
+                        const locations = await this.connection.getRepository(ctx, StockLocation).find({
+                            where: { ownerSellerId: In([...sellerIds]) },
+                            select: { id: true, ownerSellerId: true },
+                        });
+                        const bySeller = new Map<string, ID[]>();
+                        for (const location of locations) {
+                            const key = String(location.ownerSellerId);
+                            const list = bySeller.get(key) ?? [];
+                            list.push(location.id);
+                            bySeller.set(key, list);
+                        }
+                        return sellerIds.map(id => bySeller.get(String(id)) ?? []);
+                    },
+                    { maxBatchSize: 500, cacheKeyFn: String },
+                ),
         );
     }
 
