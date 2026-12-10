@@ -1658,6 +1658,27 @@ class StoreAssignmentEvent<T extends VendureEntity = VendureEntity> extends Vend
 
 
 </div>
+## StoreEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [Store](/reference/typescript-api/entities/store#store) is added, updated or deleted through the
+[StoreService](/reference/typescript-api/services/store-service#storeservice).
+
+```ts title="Signature"
+class StoreEvent extends VendureEntityEvent<Store, StoreInputTypes> {
+    constructor(ctx: RequestContext, entity: Store, type: 'created' | 'updated' | 'deleted', input?: StoreInputTypes)
+}
+```
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`Store`](/reference/typescript-api/entities/store#store)`, StoreInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## StoreGlobalCatalogEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/store-global-catalog-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />

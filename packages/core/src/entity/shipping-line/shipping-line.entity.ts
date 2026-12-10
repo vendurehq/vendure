@@ -37,7 +37,7 @@ export class ShippingLine extends VendureEntity implements HasCustomFields {
 
     @Index()
     @ManyToOne(type => Order, order => order.shippingLines, { onDelete: 'CASCADE' })
-    order: Order;
+    order: Order | null;
 
     @Money()
     listPrice: number;

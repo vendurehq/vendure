@@ -211,6 +211,7 @@ A ShippingMethod can now offer several priced [shipping options](/core-concepts/
     - The GraphQL field `ShippingLine.shippingMethod` is nullable. Generated TypeScript types change accordingly.
     - The entity property `ShippingLine.shippingMethod` has the type `ShippingMethod | null`, for example in a `ShippingLineAssignmentStrategy`: write `shippingLine.shippingMethod?.customFields`.
     - The `shippingMethodId` column of the `shipping_line` table is nullable. The generated migration changes it.
+- **The entity properties `ShippingLine.order` and `OrderLine.shippingLineId` are nullable**, with the types `Order | null` and `ID | null`, because a ShippingLine which is removed from its Order, and the OrderLines of that ShippingLine, are detached by setting them to `null`. The columns were already nullable. Code which reads `shippingLine.order.id` must handle `null` under `strictNullChecks`.
 
 ## Tax rates
 

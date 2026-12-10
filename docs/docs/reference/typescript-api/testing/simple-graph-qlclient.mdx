@@ -2,19 +2,21 @@
 title: "SimpleGraphQLClient"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/testing/src/simple-graphql-client.ts" sourceLine="46" packageName="@vendure/testing" />
+<GenerationInfo sourceFile="packages/testing/src/simple-graphql-client.ts" sourceLine="54" packageName="@vendure/testing" />
 
 A minimalistic GraphQL client for populating and querying test data.
 
 ```ts title="Signature"
 class SimpleGraphQLClient {
-    constructor(vendureConfig: Required<VendureConfig>, apiUrl: string = '')
+    constructor(vendureConfig: Required<VendureConfig>, apiUrl: string | (() => string) = '')
     setAuthToken(token: string) => ;
     setChannelToken(token: string | null) => ;
     setMarketCode(code: string | null) => ;
     setStoreHeader(storeId: string | undefined) => ;
     setSellerHeader(sellerId: string | undefined) => ;
     getMarketCode() => string | null;
+    getStoreHeader() => string | undefined;
+    getSellerHeader() => string | undefined;
     getChannelToken() => string | null;
     setHeader(key: string, value: string | null) => ;
     getAuthToken() => string;
@@ -70,6 +72,16 @@ Sets the id of the Seller which each subsequent Admin API request names in the S
 <MemberInfo kind="method" type={`() => string | null`}  since="4.0.0"  />
 
 Returns the Market code set by `SimpleGraphQLClient.setMarketCode`, if any.
+### getStoreHeader
+
+<MemberInfo kind="method" type={`() => string | undefined`}  since="4.0.0"  />
+
+Returns the Store id set by `SimpleGraphQLClient.setStoreHeader`, if any.
+### getSellerHeader
+
+<MemberInfo kind="method" type={`() => string | undefined`}  since="4.0.0"  />
+
+Returns the Seller id set by `SimpleGraphQLClient.setSellerHeader`, if any.
 ### getChannelToken
 
 <MemberInfo kind="method" type={`() => string | null`}  since="4.0.0"  />

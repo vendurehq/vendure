@@ -22,7 +22,7 @@ class OrderLine extends VendureEntity implements HasCustomFields {
     })
     shippingLine?: ShippingLine;
     @EntityId({ nullable: true })
-    shippingLineId?: ID;
+    shippingLineId?: ID | null;
     @Index()
     @ManyToOne(type => ProductVariant, productVariant => productVariant.lines, { onDelete: 'CASCADE' })
     productVariant: ProductVariant;
@@ -153,7 +153,7 @@ The [ShippingLine](/reference/typescript-api/entities/shipping-line#shippingline
 This is determined by the configured [ShippingLineAssignmentStrategy](/reference/typescript-api/shipping/shipping-line-assignment-strategy#shippinglineassignmentstrategy).
 ### shippingLineId
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
 
 
 ### productVariant

@@ -4,7 +4,7 @@ generated: true
 ---
 ## FindCoveredStoresOptions
 
-<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="38" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="41" packageName="@vendure/core" since="4.0.0" />
 
 Options of [StoreService](/reference/typescript-api/services/store-service#storeservice).findCovered().
 
@@ -38,7 +38,7 @@ interface FindCoveredStoresOptions {
 </div>
 ## StoreService
 
-<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="64" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="67" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Store](/reference/typescript-api/entities/store#store) entities.
 
@@ -49,7 +49,7 @@ Store's own columns which no Channel field mirrors are written here.
 
 ```ts title="Signature"
 class StoreService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus)
     findCovered(ctx: RequestContext, listOptions?: ListQueryOptions<Store>, options: FindCoveredStoresOptions = {}) => Promise<PaginatedList<Store>>;
     findOne(ctx: RequestContext, id: ID, options: FindCoveredStoresOptions = {}) => Promise<Store | undefined>;
     getCoveredStoreIds(ctx: RequestContext, options: Omit<FindCoveredStoresOptions, 'relations'> = {}) => Promise<ID[] | undefined>;

@@ -2,7 +2,7 @@
 title: "MarketService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="103" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="105" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Market](/reference/typescript-api/entities/market#market) entities.
 
@@ -17,12 +17,12 @@ settings are the Channel's. Updating them here updates the Channel, with the
 
 ```ts title="Signature"
 class MarketService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService, translator: TranslatorService)
     findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
     findAllOfStore(ctx: RequestContext, storeId: ID, options?: ListQueryOptions<Market>, relations?: RelationPaths<Market>) => Promise<PaginatedList<Market>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Market | undefined>;
     isDefault(ctx: RequestContext, market: Market) => Promise<boolean>;
-    getCountries(ctx: RequestContext, market: Market) => Promise<Country[]>;
+    getCountries(ctx: RequestContext, market: Market) => Promise<Array<Translated<Country>>>;
     getStockLocations(ctx: RequestContext, market: Market) => Promise<StockLocation[]>;
     getExclusions(ctx: RequestContext, market: Market) => Promise<{ productIds: ID[]; productVariantIds: ID[] }>;
     addExclusions(ctx: RequestContext, input: MarketExclusionsInput) => Promise<Market>;
@@ -61,7 +61,7 @@ Store, or any Market in a global context.
 True if the Market is its Store's default Market.
 ### getCountries
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>) => Promise<<a href='/reference/typescript-api/entities/country#country'>Country</a>[]>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/country#country'>Country</a>>>>`}   />
 
 Returns the countries the Market sells into. None means every country.
 ### getStockLocations
