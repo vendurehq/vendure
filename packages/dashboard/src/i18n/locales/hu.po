@@ -265,6 +265,12 @@ msgstr "Automatikus frissítés: {0}"
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "Cím"
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "Állapot-ellenőrzések"
@@ -2175,6 +2181,10 @@ msgstr "Alapértelmezett szállítási zóna"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
 msgstr "Ok:"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Update view"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "They choose their own password. The link works once."
@@ -4235,10 +4245,6 @@ msgstr "A useWidgetDimensions csak DashboardBaseWidget-en belül használható"
 msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
 msgstr "Ez az opciócsoport meglévő változatok által használatban van. A kényszerített eltávolítás hatással lehet azokra a változatokra. Biztosan folytatja?"
 
-#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-#~ msgid "The link expires in {days} days."
-#~ msgstr ""
-
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
 msgstr "E-mail frissítés kérve"
@@ -4589,8 +4595,6 @@ msgstr ""
 msgid "Remove from channel"
 msgstr "Eltávolítás a csatornából"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Cím"
@@ -4637,6 +4641,10 @@ msgstr "{0} termékváltozat"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
 msgstr "Fizetés rendezése sikertelen"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "View \"{viewName}\" updated"
+msgstr ""
 
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
@@ -5810,6 +5818,10 @@ msgstr "Meglévő címkék szerkesztése vagy törlése"
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "Ennek a szállítási módnak a jogosultsági feltételei nem teljesülnek az aktuális megrendelés és szállítási cím esetén."
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "Kuponkód hozzáadása"
@@ -6118,6 +6130,10 @@ msgstr "Ütemezett feladatok"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
+msgstr ""
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Unsaved changes"
 msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
@@ -6922,6 +6938,10 @@ msgstr "Videó"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "less than"
 msgstr "kisebb mint"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Failed to update view \"{viewName}\""
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."

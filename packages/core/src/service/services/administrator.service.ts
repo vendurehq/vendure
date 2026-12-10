@@ -710,6 +710,9 @@ export class AdministratorService {
                 nativeAuthMethod.verificationToken = null;
             }
             await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
+            await this.userService.deleteSessionsAfterPasswordChange(ctx, user.id, {
+                keepCurrentSession: true,
+            });
         }
         if (administrator.invitedAt) {
             await this.completeInvite(ctx, administrator, administrator.user);

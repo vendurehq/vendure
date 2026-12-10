@@ -265,6 +265,12 @@ msgstr "Actualización automática: {0}"
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "Título"
+
 #: src/app/routes/_authenticated/_system/healthchecks.tsx
 #~ msgid "Health checks"
 #~ msgstr "Verificaciones de salud"
@@ -2175,6 +2181,10 @@ msgstr "Zona de envío predeterminada"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
 msgstr "Motivo:"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Update view"
+msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
 msgid "They choose their own password. The link works once."
@@ -4245,10 +4255,6 @@ msgstr "useWidgetDimensions debe usarse dentro de un DashboardBaseWidget"
 msgid "This option group is in use by existing variants. Force removing it may affect those variants. Are you sure?"
 msgstr "Este grupo de opciones está en uso por variantes existentes. Forzar su eliminación puede afectar a esas variantes. ¿Está seguro?"
 
-#: src/app/routes/_authenticated/_administrators/administrators_.$id.tsx
-#~ msgid "The link expires in {days} days."
-#~ msgstr ""
-
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
 msgid "Email update requested"
 msgstr "Actualización de correo electrónico solicitada"
@@ -4602,8 +4608,6 @@ msgstr ""
 msgid "Remove from channel"
 msgstr "Eliminar del canal"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Título"
@@ -4650,6 +4654,10 @@ msgstr "{0} variantes"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
 msgstr "Error al liquidar pago"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "View \"{viewName}\" updated"
+msgstr ""
 
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
@@ -5823,6 +5831,10 @@ msgstr "Editar o eliminar etiquetas existentes"
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "Las condiciones de verificación de elegibilidad de este método de envío no se cumplen para el pedido y la dirección de envío actuales."
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "Agregar código de cupón"
@@ -6131,6 +6143,10 @@ msgstr "Tareas programadas"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
+msgstr ""
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Unsaved changes"
 msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
@@ -6935,6 +6951,10 @@ msgstr "Vídeo"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "less than"
 msgstr "menor que"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Failed to update view \"{viewName}\""
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."
