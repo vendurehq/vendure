@@ -24,7 +24,7 @@ export function parseFilterInputList(text: string): string[] {
     return text
         .split(',')
         .map(v => v.trim())
-        .filter(v => v);
+        .filter(Boolean);
 }
 
 export interface ParsedNumberFilter {
