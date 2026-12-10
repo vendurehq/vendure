@@ -276,7 +276,6 @@ export const ServerConfigProvider = ({ children }: { children: React.ReactNode }
     const { data } = useQuery({
         queryKey,
         queryFn: () => api.query(getServerConfigDocument),
-        retry: false,
         // Like the Channel queries, the server config needs access to a Channel. See #5617
         enabled: isAuthenticated,
         // The server config rarely changes during a session (it's driven by

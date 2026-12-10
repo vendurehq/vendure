@@ -4,6 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { Request } from 'express';
 import { GraphQLResolveInfo } from 'graphql';
 import ms from 'ms';
+import { EntityManager } from 'typeorm';
 
 import { ApiType, getApiType } from '../../../api/common/get-api-type';
 import {
@@ -11,6 +12,7 @@ import {
     RequestContextScope,
     SerializedRequestContext,
 } from '../../../api/common/request-context';
+import { TRANSACTION_MANAGER_KEY } from '../../../common/constants';
 import {
     ChannelNotFoundError,
     EntityNotFoundError,
@@ -145,8 +147,9 @@ export class RequestContextService {
         seller?: Seller;
         /**
          * @description
-         * The context of the caller, so that a Channel which was created or changed in the
-         * caller's transaction is read through that transaction. Since 4.0.0.
+         * The context of the caller. The new context reads and writes through the caller's
+         * transaction, so it finds a Channel which was created in that transaction, and its
+         * writes are rolled back with it. Since 4.0.0.
          */
         ctx?: RequestContext;
     }): Promise<RequestContext> {
@@ -217,6 +220,11 @@ export class RequestContextService {
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
         });
+        const transactionManager: EntityManager | undefined =
+            config.ctx && (config.ctx as any)[TRANSACTION_MANAGER_KEY];
+        if (transactionManager?.queryRunner && !transactionManager.queryRunner.isReleased) {
+            (ctx as any)[TRANSACTION_MANAGER_KEY] = transactionManager;
+        }
         return currencyCode && ctx.market ? this.forCurrency(ctx, currencyCode) : ctx;
     }
 
@@ -349,9 +357,67 @@ export class RequestContextService {
 
     /**
      * @description
+     * Returns a copy of the context, scoped to the given Store and to its default Market and
+     * SalesChannel (and while {@link Channel} still exists, its mirrored Channel). This is the
+     * preferred way in v4 to switch a context to another Store without touching `Channel` or
+     * copying internal transaction symbols.
+     *
+     * The copy preserves the caller's user, session, authorization state, and active database
+     * transaction (`TRANSACTION_MANAGER`), so writes made through both the original context and
+     * the returned context participate in the same transaction and commit or roll back atomically.
+     * The Store, Market and SalesChannel are loaded through the context's transaction, so a Store
+     * created or updated earlier in the same transaction is found.
+     *
+     * Throws an {@link EntityNotFoundError} if no Store exists with the given id.
+     *
+     * By default the copy switches to the target Store's default language and currency (from its
+     * default Market). Pass `{ keepCurrencyAndLanguage: true }` to keep the caller's language and
+     * currency, choosing a Market of the target Store in that currency when one exists.
+     *
+     * A global context copied to a non-default Store becomes non-global. A global context without
+     * a Store copied to the default Store receives that Store's scope while remaining global. A
+     * Seller context keeps its Seller and is never global.
+     *
+     * @example
+     * ```ts
+     * // Atomic cross-Store order transfer inside a single transaction:
+     * await this.connection.withTransaction(ctx, async txCtx => {
+     *     const targetCtx = await this.requestContextService.forStore(txCtx, targetStoreId, {
+     *         keepCurrencyAndLanguage: true,
+     *     });
+     *     // Both txCtx (source branch) and targetCtx (target branch) share the same
+     *     // database transaction: if either step fails, both roll back together.
+     *     await this.cancelInSourceBranch(txCtx, orderId);
+     *     await this.createInTargetBranch(targetCtx, orderData);
+     * });
+     * ```
+     *
+     * @since 4.0.0
+     */
+    async forStore<T extends RequestContext>(
+        ctx: T,
+        storeOrId: Store | ID,
+        options?: { keepCurrencyAndLanguage?: boolean },
+    ): Promise<T> {
+        const storeId = storeOrId instanceof Store ? storeOrId.id : storeOrId;
+        if (storeId == null || storeId === '') {
+            throw new EntityNotFoundError('Store', storeId ?? '');
+        }
+        const channel = await this.channelService.getChannelOfStore(ctx, storeId);
+        if (!channel) {
+            throw new EntityNotFoundError('Store', storeId);
+        }
+        return this.forChannel(ctx, channel, {
+            keepCurrencyAndLanguage: options?.keepCurrencyAndLanguage,
+            withStore: true,
+        });
+    }
+
+    /**
+     * @description
      * Returns a copy of the context, scoped to the given Channel and to its Store, Market and
-     * SalesChannel. This is the way to re-scope a context to another Channel, for example to act
-     * on an Order in its own Channel, or to create a seller's Order from an aggregate Order.
+     * SalesChannel. When working with Stores rather than the deprecated {@link Channel} entity,
+     * prefer {@link RequestContextService.forStore}.
      *
      * The Store, Market and SalesChannel are loaded through the context's transaction, so a
      * Channel created or changed in it is found. A Channel with an id but no Store, Market or

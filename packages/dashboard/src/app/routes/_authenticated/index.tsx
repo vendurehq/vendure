@@ -1,6 +1,7 @@
 import { DateRangePicker } from '@/vdb/components/date-range-picker.js';
+import { RefreshIcon } from '@/vdb/components/shared/refresh-icon.js';
+import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -15,20 +16,27 @@ import {
     insertWithReflow,
     tidyLayouts,
 } from '@/vdb/components/ui/grid-layout.js';
-import {
-    getDashboardWidget,
-    getDashboardWidgetFilters,
-    getVisibleDashboardWidgets,
-} from '@/vdb/framework/dashboard-widget/widget-extensions.js';
-import { usePermissions } from '@/vdb/hooks/use-permissions.js';
-import { DefinedDateRange, WidgetFiltersProvider, } from '@/vdb/framework/dashboard-widget/widget-filters-context.js';
-import { WidgetInstanceProvider } from '@/vdb/framework/dashboard-widget/widget-instance-context.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import {
     buildInitialWidgetState,
     buildWidgetInstance,
     mergeHiddenWidgetIds,
 } from '@/vdb/framework/dashboard-widget/insights-layout.js';
-import { DashboardWidgetDefinition, DashboardWidgetInstance } from '@/vdb/framework/extension-api/types/widgets.js';
+import {
+    getDashboardWidget,
+    getDashboardWidgetFilters,
+    getVisibleDashboardWidgets,
+} from '@/vdb/framework/dashboard-widget/widget-extensions.js';
+import {
+    DefinedDateRange,
+    WidgetFiltersProvider,
+} from '@/vdb/framework/dashboard-widget/widget-filters-context.js';
+import { WidgetInstanceProvider } from '@/vdb/framework/dashboard-widget/widget-instance-context.js';
+import {
+    DashboardWidgetDefinition,
+    DashboardWidgetInstance,
+} from '@/vdb/framework/extension-api/types/widgets.js';
+import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     FullWidthPageBlock,
     Page,
@@ -36,16 +44,17 @@ import {
     PageLayout,
     PageTitle,
 } from '@/vdb/framework/layout-engine/page-layout.js';
-import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { useInsightsRefresh } from '@/vdb/hooks/use-insights-refresh.js';
+import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { useLingui as useLinguiRuntime } from '@lingui/react';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { endOfDay, startOfMonth } from 'date-fns';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Trans, useLingui } from '@lingui/react/macro';
-import { useLingui as useLinguiRuntime } from '@lingui/react';
 import { z } from '@/vdb/lib/zod.js';
-import { PlusIcon, RefreshCw, Sparkles, SquarePen, XIcon } from 'lucide-react';
+import { PlusIcon, Sparkles, SquarePen, XIcon } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { SetupChecklist, useSetupChecklist } from './components/setup-checklist.js';
 
@@ -72,14 +81,16 @@ const applyGridLayouts = (
     instances.map(instance => {
         const layout = grid.find(g => g.i === instance.id);
         return layout
-            ? { ...instance, layout: { ...instance.layout, x: layout.x, y: layout.y, w: layout.w, h: layout.h } }
+            ? {
+                  ...instance,
+                  layout: { ...instance.layout, x: layout.x, y: layout.y, w: layout.w, h: layout.h },
+              }
             : instance;
     });
 
 function DashboardPage() {
     const search = Route.useSearch();
-    const navigate = Route.useNavigate();
-    const setupChecklist = useSetupChecklist(search.setup === true, () => navigate({ to: '/', search: {} }));
+    const setupChecklist = useSetupChecklist(search.setup === true);
     const [widgets, setWidgets] = useState<DashboardWidgetInstance[]>([]);
     // Hidden widgets keep their layout so re-adding restores position/size.
     const [hiddenWidgets, setHiddenWidgets] = useState<DashboardWidgetInstance[]>([]);
@@ -89,6 +100,10 @@ function DashboardPage() {
     const [editMode, setEditMode] = useState(false);
     const [isInitialized, setIsInitialized] = useState(false);
     const prevEditModeRef = useRef(editMode);
+    // The `settingsInitializedAt` value the draft was last built from. If the settings are
+    // initialized again while editing, the draft predates the stored value and is not saved.
+    const draftInitializedAtRef = useRef<number | null>(null);
+    const [rebuildDraftRequest, setRebuildDraftRequest] = useState(0);
     const { t } = useLingui();
     const { i18n } = useLinguiRuntime();
     const [dateRange, setDateRange] = useState<DefinedDateRange>({
@@ -105,6 +120,7 @@ function DashboardPage() {
     const {
         settings,
         settingsReady,
+        settingsInitializedAt,
         saveWidgetInstanceLayouts,
         setHiddenWidgets: persistHiddenWidgets,
         updateWidgetInstanceConfig,
@@ -147,7 +163,8 @@ function DashboardPage() {
         setHiddenWidgets(state.hidden);
         setLoadedWidgetIds(state.loadedWidgetIds);
         setIsInitialized(true);
-    }, [settingsReady, hasPermissions]);
+        draftInitializedAtRef.current = settingsInitializedAt;
+    }, [settingsReady, settingsInitializedAt, rebuildDraftRequest, hasPermissions]);
 
     // Outside edit mode there's no Save step, so config is persisted right away (e.g. the
     // Metrics widget's Count/Total tab must survive a reload). While editing, it stays in
@@ -193,7 +210,17 @@ function DashboardPage() {
     // Save layout when edit mode is turned off
     useEffect(() => {
         // Only save when transitioning from edit mode ON to OFF
-        if (prevEditModeRef.current && !editMode && isInitialized) {
+        if (
+            prevEditModeRef.current &&
+            !editMode &&
+            isInitialized &&
+            draftInitializedAtRef.current !== settingsInitializedAt
+        ) {
+            // The settings were initialized from the server while editing, e.g. by a successful
+            // read after a failed one. The draft was built from the previous value, so saving it
+            // would replace the stored layout. Rebuild the draft from the stored value instead.
+            setRebuildDraftRequest(request => request + 1);
+        } else if (prevEditModeRef.current && !editMode && isInitialized) {
             // Includes hidden widgets so a hidden single-instance widget keeps its
             // position/size when re-added, and commits draft config atomically with layout.
             const layouts = [...widgets, ...hiddenWidgets].map(widget => ({
@@ -225,6 +252,7 @@ function DashboardPage() {
     }, [
         editMode,
         isInitialized,
+        settingsInitializedAt,
         widgets,
         hiddenWidgets,
         loadedWidgetIds,
@@ -283,7 +311,10 @@ function DashboardPage() {
         }
         setWidgets(prev => {
             const instance = buildWidgetInstance(definition, generateInstanceId(widgetId));
-            const pos = findNextAvailablePosition({ ...toGridLayout(instance), y: 0 }, prev.map(toGridLayout));
+            const pos = findNextAvailablePosition(
+                { ...toGridLayout(instance), y: 0 },
+                prev.map(toGridLayout),
+            );
             instance.layout.x = pos.x;
             instance.layout.y = pos.y;
             return [...prev, instance];
@@ -298,15 +329,17 @@ function DashboardPage() {
         return (
             <div key={widget.id} className="relative h-full w-full">
                 {editMode && (
-                    <button
+                    <Button
                         type="button"
+                        variant="outline"
+                        size="icon-xs"
                         aria-label={t`Remove widget`}
-                        className="absolute -right-2 -top-2 z-20 flex h-6 w-6 items-center justify-center rounded-full border border-border bg-background text-muted-foreground shadow-sm hover:bg-muted hover:text-foreground"
+                        className="absolute -end-2 -top-2 z-20"
                         onMouseDown={event => event.stopPropagation()}
                         onClick={() => handleRemoveWidget(widget.id)}
                     >
-                        <XIcon className="h-3.5 w-3.5" />
-                    </button>
+                        <XIcon />
+                    </Button>
                 )}
                 <WidgetInstanceProvider
                     value={{
@@ -331,129 +364,120 @@ function DashboardPage() {
     // Always offered in the picker, even when already on the page, so more can be added.
     const multiInstanceWidgets = loadedWidgetIds
         .map(id => getDashboardWidget(id))
-        .filter((definition): definition is DashboardWidgetDefinition => !!definition?.allowMultipleInstances);
+        .filter(
+            (definition): definition is DashboardWidgetDefinition => !!definition?.allowMultipleInstances,
+        );
     const hasPickerOptions = hiddenWidgets.length > 0 || multiInstanceWidgets.length > 0;
+
+    const isMobile = useIsMobile();
+    // An array, not a fragment, so PageActionBar sees each ActionBarItem.
+    const filterControls = [
+        <ActionBarItem key="date-range-picker" itemId="date-range-picker">
+            <DateRangePicker dateRange={dateRange} onDateRangeChange={setDateRange} />
+        </ActionBarItem>,
+        ...widgetFilters.map(filter => {
+            const FilterComponent = filter.component;
+            return (
+                <ActionBarItem key={filter.id} itemId={`widget-filter-${filter.id}`}>
+                    <FilterComponent
+                        value={filterValues[filter.id]}
+                        onChange={value => setFilterValues(prev => ({ ...prev, [filter.id]: value }))}
+                    />
+                </ActionBarItem>
+            );
+        }),
+    ];
 
     return (
         <Page pageId="insights">
             <PageTitle>
-                <Trans>Insights</Trans>
+                <Trans>Home</Trans>
             </PageTitle>
             <PageActionBar>
-                <ActionBarItem itemId="date-range-picker">
-                    <DateRangePicker
-                        dateRange={dateRange}
-                        onDateRangeChange={setDateRange}
-                        className="mr-2"
-                    />
-                </ActionBarItem>
-                {widgetFilters.map(filter => {
-                    const FilterComponent = filter.component;
-                    return (
-                        <ActionBarItem key={filter.id} itemId={`widget-filter-${filter.id}`}>
-                            <div className="mr-2">
-                                <FilterComponent
-                                    value={filterValues[filter.id]}
-                                    onChange={value =>
-                                        setFilterValues(prev => ({ ...prev, [filter.id]: value }))
-                                    }
-                                />
-                            </div>
-                        </ActionBarItem>
-                    );
-                })}
-                {editMode && (
-                    <ActionBarItem itemId="add-widget-picker">
-                        <DropdownMenu>
-                            <DropdownMenuTrigger render={<Button variant="outline" className="mr-2" />}>
-                                <PlusIcon className="mr-1 h-4 w-4" />
-                                <Trans>Add widget</Trans>
-                            </DropdownMenuTrigger>
-                            <DropdownMenuContent align="end">
-                                {hasPickerOptions ? (
-                                    <>
-                                        {hiddenWidgets.map(widget => {
-                                            const definition = getDashboardWidget(widget.widgetId);
-                                            return (
-                                                <DropdownMenuItem
-                                                    key={widget.id}
-                                                    onClick={() => handleAddWidget(widget.id)}
-                                                >
-                                                    {definition ? i18n.t(definition.name) : widget.widgetId}
-                                                </DropdownMenuItem>
-                                            );
-                                        })}
-                                        {multiInstanceWidgets.map(definition => (
-                                            <DropdownMenuItem
-                                                key={definition.id}
-                                                onClick={() => handleAddWidgetInstance(definition.id)}
-                                            >
-                                                {i18n.t(definition.name)}
-                                            </DropdownMenuItem>
-                                        ))}
-                                    </>
-                                ) : (
-                                    <DropdownMenuItem disabled>
-                                        <Trans>No widgets to add</Trans>
-                                    </DropdownMenuItem>
-                                )}
-                            </DropdownMenuContent>
-                        </DropdownMenu>
-                    </ActionBarItem>
-                )}
-                {editMode && (
-                    <ActionBarItem itemId="tidy-widgets">
-                        <Button
-                            variant="outline"
-                            className="mr-2"
-                            disabled={widgets.length === 0}
-                            onClick={handleTidy}
-                        >
-                            <Sparkles className="mr-1 h-4 w-4" />
-                            <Trans>Tidy</Trans>
-                        </Button>
-                    </ActionBarItem>
-                )}
-                {!editMode && (
-                    <ActionBarItem itemId="refresh-widgets">
-                        <Button
-                            variant="outline"
-                            className="mr-2"
-                            onClick={refresh}
-                            disabled={isRefreshing}
-                        >
-                            <RefreshCw
-                                className={isRefreshing ? 'animate-rotate mr-1 h-4 w-4' : 'mr-1 h-4 w-4'}
-                            />
-                            <Trans>Refresh</Trans>
-                        </Button>
-                    </ActionBarItem>
-                )}
-                <ActionBarItem itemId="edit-layout-button">
+                {!isMobile && filterControls}
+                <ActionBarItem itemId="widget-actions">
                     {editMode ? (
-                        <Button variant="default" onClick={() => setEditMode(false)}>
-                            <Trans>Save Layout</Trans>
-                        </Button>
+                        <ButtonGroup>
+                            <DropdownMenu>
+                                <DropdownMenuTrigger render={<Button variant="outline" />}>
+                                    <PlusIcon />
+                                    <Trans>Add widget</Trans>
+                                </DropdownMenuTrigger>
+                                <DropdownMenuContent>
+                                    {hasPickerOptions ? (
+                                        <>
+                                            {hiddenWidgets.map(widget => {
+                                                const definition = getDashboardWidget(widget.widgetId);
+                                                return (
+                                                    <DropdownMenuItem
+                                                        key={widget.id}
+                                                        onClick={() => handleAddWidget(widget.id)}
+                                                    >
+                                                        {definition
+                                                            ? i18n.t(definition.name)
+                                                            : widget.widgetId}
+                                                    </DropdownMenuItem>
+                                                );
+                                            })}
+                                            {multiInstanceWidgets.map(definition => (
+                                                <DropdownMenuItem
+                                                    key={definition.id}
+                                                    onClick={() => handleAddWidgetInstance(definition.id)}
+                                                >
+                                                    {i18n.t(definition.name)}
+                                                </DropdownMenuItem>
+                                            ))}
+                                        </>
+                                    ) : (
+                                        <DropdownMenuItem disabled>
+                                            <Trans>No widgets to add</Trans>
+                                        </DropdownMenuItem>
+                                    )}
+                                </DropdownMenuContent>
+                            </DropdownMenu>
+                            <Button variant="outline" disabled={widgets.length === 0} onClick={handleTidy}>
+                                <Sparkles />
+                                <Trans>Tidy</Trans>
+                            </Button>
+                        </ButtonGroup>
                     ) : (
-                        <Tooltip>
-                            <TooltipTrigger
-                                render={
-                                    <Button
-                                        variant="outline"
-                                        size="icon"
-                                        aria-label={t`Edit layout`}
-                                        onClick={() => setEditMode(true)}
-                                    />
-                                }
+                        <ButtonGroup>
+                            <Button
+                                variant="outline"
+                                onClick={refresh}
+                                disabled={isRefreshing}
+                                aria-busy={isRefreshing}
                             >
-                                <SquarePen />
-                            </TooltipTrigger>
-                            <TooltipContent>
-                                <Trans>Edit layout</Trans>
-                            </TooltipContent>
-                        </Tooltip>
+                                <RefreshIcon spinning={isRefreshing} />
+                                <Trans>Refresh</Trans>
+                            </Button>
+                            <Tooltip>
+                                <TooltipTrigger
+                                    render={
+                                        <Button
+                                            variant="outline"
+                                            size="icon"
+                                            aria-label={t`Edit layout`}
+                                            onClick={() => setEditMode(true)}
+                                        />
+                                    }
+                                >
+                                    <SquarePen />
+                                </TooltipTrigger>
+                                <TooltipContent>
+                                    <Trans>Edit layout</Trans>
+                                </TooltipContent>
+                            </Tooltip>
+                        </ButtonGroup>
                     )}
                 </ActionBarItem>
+                {editMode && (
+                    <ActionBarItem itemId="edit-layout-button">
+                        <Button onClick={() => setEditMode(false)}>
+                            <Trans>Save Layout</Trans>
+                        </Button>
+                    </ActionBarItem>
+                )}
             </PageActionBar>
             <PageLayout>
                 {setupChecklist.visible && (
@@ -462,11 +486,11 @@ function DashboardPage() {
                     </FullWidthPageBlock>
                 )}
                 <FullWidthPageBlock blockId="widgets">
+                    {/* The mobile action bar shows only its last item, so the filters get their own row. */}
+                    {isMobile && <div className="mb-4 flex flex-wrap gap-2">{filterControls}</div>}
                     <div className="w-full">
                         {!isInitialized ? null : widgets.length > 0 ? (
-                            <WidgetFiltersProvider
-                                filters={{ dateRange, filters: filterValues }}
-                            >
+                            <WidgetFiltersProvider filters={{ dateRange, filters: filterValues }}>
                                 <GridLayout
                                     layouts={widgets.map(w => ({ ...w.layout, i: w.id }))}
                                     onLayoutChange={handleLayoutChange}
@@ -491,8 +515,7 @@ function DashboardPage() {
                             >
                                 {editMode ? (
                                     <Trans>
-                                        All widgets are hidden. Use the "Add widget" button to add them
-                                        back.
+                                        All widgets are hidden. Use the "Add widget" button to add them back.
                                     </Trans>
                                 ) : (
                                     <Trans>No widgets to display. Use "Edit Layout" to add widgets.</Trans>

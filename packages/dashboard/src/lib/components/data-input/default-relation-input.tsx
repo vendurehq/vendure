@@ -1,7 +1,9 @@
 import { StatusBadge, orderStateDictionary, type Tone } from '@/vdb/components/ui/status-badge.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
+import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { plural } from '@lingui/core/macro';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo } from 'react';
 import { MultiRelationInput, SingleRelationInput } from './relation-input.js';
@@ -44,13 +46,15 @@ interface EntityStatusBadgeProps {
     condition: boolean;
     text: React.ReactNode;
     tone?: Tone;
+    /** Replaces the icon of `tone`. */
+    icon?: React.ReactNode;
 }
 
-function EntityStatusBadge({ condition, text, tone = 'neutral' }: Readonly<EntityStatusBadgeProps>) {
+function EntityStatusBadge({ condition, text, tone = 'neutral', icon }: Readonly<EntityStatusBadgeProps>) {
     if (!condition) return null;
 
     return (
-        <StatusBadge tone={tone} className="ml-2 align-middle">
+        <StatusBadge tone={tone} icon={icon}>
             {text}
         </StatusBadge>
     );
@@ -66,56 +70,117 @@ function EntityLabel({
     tooltipText,
 }: Readonly<EntityLabelProps>) {
     return (
-        <div className="flex items-center gap-3 w-full" title={tooltipText || `${title} (${subtitle})`}>
-            <div
-                className={`w-8 h-8 ${rounded ? 'rounded-full' : 'rounded overflow-hidden'} bg-muted flex-shrink-0`}
-            >
-                {imageUrl ? (
-                    <img
-                        src={imageUrl + '?preset=thumb'}
-                        alt={title}
-                        className="w-full h-full object-cover"
-                    />
-                ) : (
-                    <PlaceholderIcon letter={placeholderLetter} rounded={rounded} />
-                )}
-            </div>
-            <div className="flex-1 min-w-0">
-                <div className="font-medium truncate">
-                    {title}
-                    {statusIndicator}
+        <Tooltip>
+            <TooltipTrigger render={<div className="flex items-center gap-3 w-full" />}>
+                <div
+                    className={`w-8 h-8 ${rounded ? 'rounded-full' : 'rounded overflow-hidden'} bg-muted flex-shrink-0`}
+                >
+                    {imageUrl ? (
+                        <img
+                            src={imageUrl + '?preset=thumb'}
+                            alt={title}
+                            className="w-full h-full object-cover"
+                        />
+                    ) : (
+                        <PlaceholderIcon letter={placeholderLetter} rounded={rounded} />
+                    )}
                 </div>
-                <div className="text-sm text-muted-foreground truncate">{subtitle}</div>
-            </div>
-        </div>
+                <div className="flex-1 min-w-0">
+                    {/* Only the title truncates, so a long one cannot hide the badge. */}
+                    <div className="flex items-baseline-last gap-2 font-medium">
+                        <span className="min-w-0 truncate">{title}</span>
+                        {statusIndicator}
+                    </div>
+                    <div className="text-sm text-muted-foreground truncate">{subtitle}</div>
+                </div>
+            </TooltipTrigger>
+            <TooltipContent>{tooltipText || `${title} (${subtitle})`}</TooltipContent>
+        </Tooltip>
     );
 }
 
 function createBaseEntityConfig(
-    entityName: string,
-    i18n: any,
+    placeholder: string,
     labelKey: 'name' | 'code' | 'emailAddress' = 'name',
     searchField: string = 'name',
 ) {
-    const entityNameLower = entityName.toLowerCase();
     return {
         idKey: 'id',
         labelKey,
-        placeholder: i18n`Search ${entityNameLower}...`,
+        placeholder,
         buildSearchFilter: (term: string) => ({
             [searchField]: { contains: term },
         }),
     } as const;
 }
 
+/**
+ * The texts of the entity configs. Lingui compiles a `t` call only inside the component or
+ * hook that calls `useLingui`, so the texts are built here and passed to `createEntityConfigs`.
+ */
+function useEntityTexts() {
+    const { t } = useLingui();
+    return useMemo(
+        () => ({
+            search: {
+                Product: t`Search products...`,
+                Customer: t`Search customers...`,
+                ProductVariant: t`Search product variants...`,
+                Collection: t`Search collections...`,
+                Facet: t`Search facets...`,
+                FacetValue: t`Search facet values...`,
+                Asset: t`Search assets...`,
+                Order: t`Search orders...`,
+                ShippingMethod: t`Search shipping methods...`,
+                PaymentMethod: t`Search payment methods...`,
+                Store: t`Search stores...`,
+                CustomerGroup: t`Search customer groups...`,
+                Promotion: t`Search promotions...`,
+                Administrator: t`Search administrators...`,
+                Seller: t`Search sellers...`,
+            },
+            // The label of the selector button, for one entity and for a list of them.
+            select: {
+                Product: { single: t`Select product`, multiple: t`Select products` },
+                Customer: { single: t`Select customer`, multiple: t`Select customers` },
+                ProductVariant: { single: t`Select product variant`, multiple: t`Select product variants` },
+                Collection: { single: t`Select collection`, multiple: t`Select collections` },
+                Facet: { single: t`Select facet`, multiple: t`Select facets` },
+                FacetValue: { single: t`Select facet value`, multiple: t`Select facet values` },
+                Asset: { single: t`Select asset`, multiple: t`Select assets` },
+                Order: { single: t`Select order`, multiple: t`Select orders` },
+                ShippingMethod: { single: t`Select shipping method`, multiple: t`Select shipping methods` },
+                PaymentMethod: { single: t`Select payment method`, multiple: t`Select payment methods` },
+                Store: { single: t`Select store`, multiple: t`Select stores` },
+                CustomerGroup: { single: t`Select customer group`, multiple: t`Select customer groups` },
+                Promotion: { single: t`Select promotion`, multiple: t`Select promotions` },
+                Administrator: { single: t`Select administrator`, multiple: t`Select administrators` },
+                Seller: { single: t`Select seller`, multiple: t`Select sellers` },
+            },
+            sku: (sku: string) => t`SKU: ${sku}`,
+            stock: (stock: string) => t`Stock: ${stock}`,
+            sizeInKb: (sizeInKb: string) => t`${sizeInKb} KB`,
+            pricesIncludeTax: t`Inc. Tax`,
+            pricesExcludeTax: t`Ex. Tax`,
+            startsAt: (date: string) => t`Starts: ${date}`,
+            endsAt: (date: string) => t`Ends: ${date}`,
+        }),
+        [t],
+    );
+}
+
+type EntityTexts = ReturnType<typeof useEntityTexts>;
+
 // Entity type mappings from the dev-config.ts - using functions to generate configs
 const createEntityConfigs = (
-    i18n: any,
+    texts: EntityTexts,
     getTranslatedOrderState: (state: string) => string,
     formatCurrency: (value: number, currency: string) => string,
+    formatDate: (value: string | Date, options?: Intl.DateTimeFormatOptions) => string,
+    formatNumber: (value: number) => string,
 ) => ({
     Product: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Product', i18n),
+        ...createBaseEntityConfig(texts.search.Product),
         listQuery: graphql(`
             query GetProductsForRelationSelector($options: ProductListOptions) {
                 products(options: $options) {
@@ -136,16 +201,19 @@ const createEntityConfigs = (
         label: (item: any) => (
             <EntityLabel
                 title={item.name}
-                subtitle={`${item.slug}${!item.enabled ? ' • Disabled' : ''}`}
+                subtitle={item.slug}
                 imageUrl={item.featuredAsset?.preview}
                 placeholderLetter="P"
+                statusIndicator={
+                    <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.slug})`}
             />
         ),
     }),
 
     Customer: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Customer', i18n, 'emailAddress', 'emailAddress'),
+        ...createBaseEntityConfig(texts.search.Customer, 'emailAddress', 'emailAddress'),
         listQuery: graphql(`
             query GetCustomersForRelationSelector($options: CustomerListOptions) {
                 customers(options: $options) {
@@ -184,7 +252,7 @@ const createEntityConfigs = (
     }),
 
     ProductVariant: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Product Variant', i18n),
+        ...createBaseEntityConfig(texts.search.ProductVariant),
         buildSearchFilter: (term: string) => ({
             _or: [{ name: { contains: term } }, { sku: { contains: term } }],
         }),
@@ -216,17 +284,19 @@ const createEntityConfigs = (
         label: (item: any) => (
             <EntityLabel
                 title={`${item.product.name} - ${item.name}`}
-                subtitle={`SKU: ${item.sku} • Stock: ${item.stockOnHand ?? 0}`}
+                subtitle={`${texts.sku(item.sku)} • ${texts.stock(formatNumber(item.stockOnHand ?? 0))}`}
                 imageUrl={item.featuredAsset?.preview || item.product.featuredAsset?.preview}
                 placeholderLetter="V"
-                statusIndicator={<EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />}
-                tooltipText={`${item.product.name} - ${item.name} (SKU: ${item.sku})`}
+                statusIndicator={
+                    <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                }
+                tooltipText={`${item.product.name} - ${item.name} (${texts.sku(item.sku)})`}
             />
         ),
     }),
 
     Collection: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Collection', i18n),
+        ...createBaseEntityConfig(texts.search.Collection),
         listQuery: graphql(`
             query GetCollectionsForRelationSelector($options: CollectionListOptions) {
                 collections(options: $options) {
@@ -249,17 +319,19 @@ const createEntityConfigs = (
         label: (item: any) => (
             <EntityLabel
                 title={item.name}
-                subtitle={`${item.slug} • ${item.productVariantCount || 0} products`}
+                subtitle={`${item.slug} • ${plural(item.productVariantCount || 0, { one: '# product', other: '# products' })}`}
                 imageUrl={item.featuredAsset?.preview}
                 placeholderLetter="C"
-                statusIndicator={<EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.slug})`}
             />
         ),
     }),
 
     Facet: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Facet', i18n),
+        ...createBaseEntityConfig(texts.search.Facet),
         listQuery: graphql(`
             query GetFacetsForRelationSelector($options: FacetListOptions) {
                 facets(options: $options) {
@@ -279,17 +351,19 @@ const createEntityConfigs = (
         label: (item: any) => (
             <EntityLabel
                 title={item.name}
-                subtitle={`${item.code} • ${item.valueList?.totalItems || 0} values`}
+                subtitle={`${item.code} • ${plural(item.valueList?.totalItems || 0, { one: '# value', other: '# values' })}`}
                 placeholderLetter="F"
                 rounded
-                statusIndicator={<EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={item.isPrivate} text={<Trans>Private</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.code})`}
             />
         ),
     }),
 
     FacetValue: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Facet Value', i18n),
+        ...createBaseEntityConfig(texts.search.FacetValue),
         listQuery: graphql(`
             query GetFacetValuesForRelationSelector($options: FacetValueListOptions) {
                 facetValues(options: $options) {
@@ -318,7 +392,7 @@ const createEntityConfigs = (
     }),
 
     Asset: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Asset', i18n),
+        ...createBaseEntityConfig(texts.search.Asset),
         listQuery: graphql(`
             query GetAssetsForRelationSelector($options: AssetListOptions) {
                 assets(options: $options) {
@@ -338,7 +412,9 @@ const createEntityConfigs = (
         `),
         label: (item: any) => {
             const dimensions = item.width && item.height ? `${item.width}×${item.height}` : '';
-            const fileSize = item.fileSize ? `${Math.round(item.fileSize / 1024)}KB` : '';
+            const fileSize = item.fileSize
+                ? texts.sizeInKb(formatNumber(Math.round(item.fileSize / 1024)))
+                : '';
             const subtitle = [item.mimeType, dimensions, fileSize].filter(Boolean).join(' • ');
             const tooltipDetails = [item.mimeType, dimensions, fileSize].filter(Boolean).join(', ');
 
@@ -355,7 +431,7 @@ const createEntityConfigs = (
     }),
 
     Order: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Order', i18n, 'code', 'code'),
+        ...createBaseEntityConfig(texts.search.Order, 'code', 'code'),
         listQuery: graphql(`
             query GetOrdersForRelationSelector($options: OrderListOptions) {
                 orders(options: $options) {
@@ -377,11 +453,16 @@ const createEntityConfigs = (
             }
         `),
         label: (item: any) => {
+            // An order can have no customer, so the name and its separators are optional.
+            const customerName = [item.customer?.firstName, item.customer?.lastName]
+                .filter(Boolean)
+                .join(' ');
             const total = formatCurrency(item.totalWithTax, item.currencyCode);
+
             return (
                 <EntityLabel
                     title={item.code}
-                    subtitle={`${item.customer?.firstName} ${item.customer?.lastName} • ${total}`}
+                    subtitle={[customerName, total].filter(Boolean).join(' • ')}
                     placeholderLetter="O"
                     rounded
                     statusIndicator={
@@ -389,9 +470,10 @@ const createEntityConfigs = (
                             condition={true}
                             text={getTranslatedOrderState(item.state)}
                             tone={orderStateDictionary.toneFor(item.state)}
+                            icon={orderStateDictionary.iconFor(item.state)}
                         />
                     }
-                    tooltipText={`${item.code} - ${item.customer?.firstName} ${item.customer?.lastName} (${total})`}
+                    tooltipText={`${[item.code, customerName].filter(Boolean).join(' - ')} (${total})`}
                 />
             );
         },
@@ -400,7 +482,7 @@ const createEntityConfigs = (
     // OrderLine: Not available as a list query in the admin API, fallback to basic input
 
     ShippingMethod: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Shipping Method', i18n),
+        ...createBaseEntityConfig(texts.search.ShippingMethod),
         listQuery: graphql(`
             query GetShippingMethodsForRelationSelector($options: ShippingMethodListOptions) {
                 shippingMethods(options: $options) {
@@ -427,7 +509,7 @@ const createEntityConfigs = (
     }),
 
     PaymentMethod: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Payment Method', i18n),
+        ...createBaseEntityConfig(texts.search.PaymentMethod),
         listQuery: graphql(`
             query GetPaymentMethodsForRelationSelector($options: PaymentMethodListOptions) {
                 paymentMethods(options: $options) {
@@ -451,14 +533,16 @@ const createEntityConfigs = (
                 subtitle={`${item.code} • ${item.handler?.code}`}
                 placeholderLetter="P"
                 rounded
-                statusIndicator={<EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />}
+                statusIndicator={
+                    <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                }
                 tooltipText={`${item.name} (${item.code})`}
             />
         ),
     }),
 
     Store: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Store', i18n, 'code', 'code'),
+        ...createBaseEntityConfig(texts.search.Store, 'code', 'code'),
         listQuery: graphql(`
             query GetStoresForRelationSelector($options: StoreListOptions) {
                 stores(options: $options) {
@@ -480,8 +564,8 @@ const createEntityConfigs = (
             const taxLabel =
                 item.defaultMarket != null
                     ? item.defaultMarket.pricesIncludeTax
-                        ? 'Inc. Tax'
-                        : 'Ex. Tax'
+                        ? texts.pricesIncludeTax
+                        : texts.pricesExcludeTax
                     : undefined;
             const subtitle = [item.defaultLanguageCode, currencyCode, taxLabel].filter(Boolean).join(' • ');
             const tooltipDetails = [item.defaultLanguageCode, currencyCode].filter(Boolean).join(', ');
@@ -498,7 +582,7 @@ const createEntityConfigs = (
     }),
 
     CustomerGroup: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Customer Group', i18n),
+        ...createBaseEntityConfig(texts.search.CustomerGroup),
         listQuery: graphql(`
             query GetCustomerGroupsForRelationSelector($options: CustomerGroupListOptions) {
                 customerGroups(options: $options) {
@@ -513,19 +597,25 @@ const createEntityConfigs = (
                 }
             }
         `),
-        label: (item: any) => (
-            <EntityLabel
-                title={item.name}
-                subtitle={`${item.customers?.totalItems || 0} customers`}
-                placeholderLetter="CG"
-                rounded
-                tooltipText={`${item.name} (${item.customers?.totalItems || 0} customers)`}
-            />
-        ),
+        label: (item: any) => {
+            const customers = plural(item.customers?.totalItems || 0, {
+                one: '# customer',
+                other: '# customers',
+            });
+            return (
+                <EntityLabel
+                    title={item.name}
+                    subtitle={customers}
+                    placeholderLetter="CG"
+                    rounded
+                    tooltipText={`${item.name} (${customers})`}
+                />
+            );
+        },
     }),
 
     Promotion: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Promotion', i18n),
+        ...createBaseEntityConfig(texts.search.Promotion),
         listQuery: graphql(`
             query GetPromotionsForRelationSelector($options: PromotionListOptions) {
                 promotions(options: $options) {
@@ -544,8 +634,8 @@ const createEntityConfigs = (
         label: (item: any) => {
             const parts = [
                 item.couponCode,
-                item.startsAt && `Starts: ${new Date(item.startsAt).toLocaleDateString()}`,
-                item.endsAt && `Ends: ${new Date(item.endsAt).toLocaleDateString()}`,
+                item.startsAt && texts.startsAt(formatDate(item.startsAt, { dateStyle: 'medium' })),
+                item.endsAt && texts.endsAt(formatDate(item.endsAt, { dateStyle: 'medium' })),
             ].filter(Boolean);
 
             return (
@@ -554,7 +644,9 @@ const createEntityConfigs = (
                     subtitle={parts.join(' • ')}
                     placeholderLetter="PR"
                     rounded
-                    statusIndicator={<EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />}
+                    statusIndicator={
+                        <EntityStatusBadge condition={!item.enabled} text={<Trans>Disabled</Trans>} />
+                    }
                     tooltipText={item.couponCode ? `${item.name} (${item.couponCode})` : item.name}
                 />
             );
@@ -564,7 +656,7 @@ const createEntityConfigs = (
     Administrator: createRelationSelectorConfig({
         idKey: 'id',
         labelKey: 'lastName',
-        placeholder: i18n`Search administrator...`,
+        placeholder: texts.search.Administrator,
         // Match the search term against any of the name/email fields independently
         buildSearchFilter: (term: string) => ({
             _or: [
@@ -598,7 +690,7 @@ const createEntityConfigs = (
     }),
 
     Seller: createRelationSelectorConfig({
-        ...createBaseEntityConfig('Seller', i18n),
+        ...createBaseEntityConfig(texts.search.Seller),
         listQuery: graphql(`
             query GetSellersForRelationSelector($options: SellerListOptions) {
                 sellers(options: $options) {
@@ -638,10 +730,11 @@ export function DefaultRelationInput({
 }: Readonly<DefaultRelationInputProps>) {
     const { t } = useLingui();
     const { getTranslatedOrderState } = useDynamicTranslations();
-    const { formatCurrency } = useLocalFormat();
+    const { formatCurrency, formatDate, formatNumber } = useLocalFormat();
+    const texts = useEntityTexts();
     const ENTITY_CONFIGS = useMemo(
-        () => createEntityConfigs(t, getTranslatedOrderState, formatCurrency),
-        [t, getTranslatedOrderState, formatCurrency],
+        () => createEntityConfigs(texts, getTranslatedOrderState, formatCurrency, formatDate, formatNumber),
+        [texts, getTranslatedOrderState, formatCurrency, formatDate, formatNumber],
     );
     if (!fieldDef || (!isRelationCustomFieldConfig(fieldDef) && !entityType)) {
         return null;
@@ -661,7 +754,7 @@ export function DefaultRelationInput({
                 onBlur={onBlur}
                 name={name}
                 disabled={isDisabled}
-                placeholder={`Enter ${entityName} ID`}
+                placeholder={t`Enter ${entityName} ID`}
                 className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm ring-offset-background file:border-0 file:bg-transparent file:text-sm file:font-medium placeholder:text-muted-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-50"
             />
         );
@@ -679,7 +772,7 @@ export function DefaultRelationInput({
                 onChange={onChange}
                 config={config}
                 disabled={isDisabled}
-                selectorLabel={<Trans>Select {entityName.toLowerCase()}s</Trans>}
+                selectorLabel={texts.select[entityName as keyof typeof texts.select]?.multiple}
             />
         );
     } else {
@@ -692,7 +785,7 @@ export function DefaultRelationInput({
                 onChange={onChange}
                 config={config}
                 disabled={isDisabled}
-                selectorLabel={<Trans>Select {entityName.toLowerCase()}</Trans>}
+                selectorLabel={texts.select[entityName as keyof typeof texts.select]?.single}
             />
         );
     }

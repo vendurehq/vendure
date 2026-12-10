@@ -59,9 +59,14 @@ export interface ProductVariantOffer {
 
 /**
  * @description
- * Selects the default offer of a ProductVariant among its offers in the Store: the "buy box". The
- * API gives it as `ProductVariant.defaultOffer`. The `price`, `priceWithTax`, `purchasable` and
- * `stockLevel` of the ProductVariant stay those of the shop's own offer, which the cart charges.
+ * Selects the default offer (the "buy box") for a ProductVariant among its offers in the Store.
+ * For example, a multi-vendor marketplace can rank offers by a combination of price, Seller rating,
+ * and fulfillment speed—or prefer the shop's own offer when it is within a small margin of the
+ * cheapest third-party Seller—instead of always picking the lowest price.
+ *
+ * The API exposes the selected offer as `ProductVariant.defaultOffer`. The `price`, `priceWithTax`,
+ * `purchasable`, and `stockLevel` fields on ProductVariant remain those of the shop's own offer,
+ * which the cart charges.
  *
  * The strategy runs only when a Seller has an `APPROVED` Listing of the variant in the Store, so a
  * Store without Seller offers uses the shop's price without it.

@@ -256,7 +256,8 @@ This is governed by the [OrderPlacedStrategy](/reference/typescript-api/orders/o
 <MemberInfo kind="property" type={`Date`}  since="3.8.0"  />
 
 The date & time that the Order's prices, promotions and taxes were last recalculated via
-`OrderService.repriceOrder`. Used by the configured [OrderRecalculationStrategy](/reference/typescript-api/orders/order-recalculation-strategy#orderrecalculationstrategy)to determine whether an active Order is stale and should be recalculated on read.
+`OrderService.repriceOrder`, or its lines' prices last changed by a cancellation
+or an order modification. Used by the configured [OrderRecalculationStrategy](/reference/typescript-api/orders/order-recalculation-strategy#orderrecalculationstrategy)to determine whether an active Order is stale and should be recalculated on read.
 Shipping method eligibility and rates are NOT included in read-time recalculation.
 ### customer
 

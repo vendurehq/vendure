@@ -28,21 +28,22 @@ function useInvalidateStoreListings() {
     };
 }
 
-export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const DeleteProductsBulkAction: BulkActionComponent<any> = ({ selection, selectedRowIds, table }) => {
     return (
         <DeleteBulkAction
             mutationDocument={deleteProductsDocument}
             entityName="products"
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}
+            selectedRowIds={selectedRowIds}
             table={table}
         />
     );
 };
 
-export const ListProductsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const ListProductsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
     const invalidateStoreListings = useInvalidateStoreListings();
-    const count = selection.length;
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -60,7 +61,7 @@ export const ListProductsInStoreBulkAction: BulkActionComponent<any> = ({ select
             mutationFn={storeIds =>
                 api.mutate(setProductsStoreListingDocument, {
                     input: {
-                        productIds: selection.map(s => s.id),
+                        productIds: selectedRowIds,
                         storeIds,
                         status: 'LISTED',
                     },
@@ -75,9 +76,9 @@ export const ListProductsInStoreBulkAction: BulkActionComponent<any> = ({ select
     );
 };
 
-export const PauseProductsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const PauseProductsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
     const invalidateStoreListings = useInvalidateStoreListings();
-    const count = selection.length;
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -95,7 +96,7 @@ export const PauseProductsInStoreBulkAction: BulkActionComponent<any> = ({ selec
             mutationFn={storeIds =>
                 api.mutate(setProductsStoreListingDocument, {
                     input: {
-                        productIds: selection.map(s => s.id),
+                        productIds: selectedRowIds,
                         storeIds,
                         status: 'PAUSED',
                     },
@@ -110,9 +111,9 @@ export const PauseProductsInStoreBulkAction: BulkActionComponent<any> = ({ selec
     );
 };
 
-export const ResumeProductsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const ResumeProductsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
     const invalidateStoreListings = useInvalidateStoreListings();
-    const count = selection.length;
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -130,7 +131,7 @@ export const ResumeProductsInStoreBulkAction: BulkActionComponent<any> = ({ sele
             mutationFn={storeIds =>
                 api.mutate(setProductsStoreListingDocument, {
                     input: {
-                        productIds: selection.map(s => s.id),
+                        productIds: selectedRowIds,
                         storeIds,
                         status: 'LISTED',
                     },
@@ -145,9 +146,9 @@ export const ResumeProductsInStoreBulkAction: BulkActionComponent<any> = ({ sele
     );
 };
 
-export const UnlistProductsFromStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const UnlistProductsFromStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
     const invalidateStoreListings = useInvalidateStoreListings();
-    const count = selection.length;
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -165,7 +166,7 @@ export const UnlistProductsFromStoreBulkAction: BulkActionComponent<any> = ({ se
             mutationFn={storeIds =>
                 api.mutate(setProductsStoreListingDocument, {
                     input: {
-                        productIds: selection.map(s => s.id),
+                        productIds: selectedRowIds,
                         storeIds,
                         status: 'NOT_LISTED',
                     },
@@ -180,7 +181,10 @@ export const UnlistProductsFromStoreBulkAction: BulkActionComponent<any> = ({ se
     );
 };
 
-export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
     const { refetchPaginatedList } = usePaginatedList();
     const [dialogOpen, setDialogOpen] = useState(false);
 
@@ -196,12 +200,11 @@ export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = (
                 onClick={() => setDialogOpen(true)}
                 label={<Trans>Edit facet values</Trans>}
                 icon={TagIcon}
-                closeOnClick={false}
             />
             <AssignFacetValuesDialog
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
-                entityIds={selection.map(s => s.id)}
+                entityIds={selectedRowIds}
                 entityType="products"
                 queryFn={variables => api.query(getProductsWithFacetValuesByIdsDocument, variables)}
                 mutationFn={api.mutate(updateProductsDocument)}
@@ -212,7 +215,11 @@ export const AssignFacetValuesToProductsBulkAction: BulkActionComponent<any> = (
     );
 };
 
-export const DuplicateProductsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const DuplicateProductsBulkAction: BulkActionComponent<any> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     return (
         <DuplicateBulkAction
             entityType="Product"
@@ -220,6 +227,7 @@ export const DuplicateProductsBulkAction: BulkActionComponent<any> = ({ selectio
             requiredPermissions={['UpdateCatalog', 'UpdateProduct']}
             entityName="Product"
             selection={selection}
+            selectedRowIds={selectedRowIds}
             table={table}
         />
     );

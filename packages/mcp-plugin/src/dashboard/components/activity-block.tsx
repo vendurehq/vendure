@@ -20,7 +20,7 @@ export function ActivityBlock() {
             // No bulk actions on this panel, so no row-selection checkboxes.
             includeSelectionColumn={false}
             customizeColumns={{
-                createdAt: { header: () => <Trans>Time</Trans> },
+                createdAt: { header: () => <Trans context="When the tool was called">Time</Trans> },
                 toolName: {
                     header: () => <Trans>Tool</Trans>,
                     cell: ({ row }) => <span className="font-mono text-sm">{row.original.toolName}</span>,

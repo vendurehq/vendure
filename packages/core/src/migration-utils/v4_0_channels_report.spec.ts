@@ -54,6 +54,10 @@ describe('chooseStockLocationOwner()', () => {
             owner: de,
             shared: false,
         });
+        expect(chooseStockLocationOwner([de, defaultChannel], defaultChannel)).toEqual({
+            owner: de,
+            shared: false,
+        });
     });
 
     it('gives a shared location to the default Channel when it had it', () => {
@@ -622,10 +626,11 @@ describe('buildChannelsMigrationReport() cross-DB determinism', () => {
                 [4, 'bobs-parts-admin', 'UpdateCountry,ReadCountry'],
                 [5, 'alices-wares-admin', 'UpdateCountry,ReadCountry'],
             ])) {
-                await queryRunner.query(
-                    `INSERT INTO "role" ("id", "code", "permissions") VALUES (?, ?, ?)`,
-                    [id, code, permissions],
-                );
+                await queryRunner.query(`INSERT INTO "role" ("id", "code", "permissions") VALUES (?, ?, ?)`, [
+                    id,
+                    code,
+                    permissions,
+                ]);
             }
             for (const [userId, roleId] of maybeReverse<readonly [number, number]>([
                 [2, 2],
@@ -757,13 +762,16 @@ describe('buildChannelsMigrationReport() cross-DB determinism', () => {
             ]);
 
             (queryRunner.manager as any).getRepository = () => ({
-                find: () =>
-                    Promise.resolve(maybeReverse(channelRows.map(r => ({ id: r.id, code: r.code })))),
+                find: () => Promise.resolve(maybeReverse(channelRows.map(r => ({ id: r.id, code: r.code })))),
             });
 
             if (reverse) {
                 const rawQuery = queryRunner.query.bind(queryRunner);
-                queryRunner.query = (async (query: string, parameters?: any[], useStructuredResult?: boolean) => {
+                queryRunner.query = (async (
+                    query: string,
+                    parameters?: any[],
+                    useStructuredResult?: boolean,
+                ) => {
                     const res = await rawQuery(query, parameters, useStructuredResult as any);
                     return Array.isArray(res) ? [...res].reverse() : res;
                 }) as QueryRunner['query'];
@@ -806,10 +814,9 @@ describe('buildChannelsMigrationReport() cross-DB determinism', () => {
         expect(forward.patterns.find(p => p.kind === 'touchpoints')?.signals).toEqual([
             'app and web: the same products and prices',
         ]);
-        expect(forward.patterns.find(p => p.kind === 'b2bSegments')?.signals.map(s => s.split(':')[0])).toEqual([
-            'education',
-            'wholesale',
-        ]);
+        expect(
+            forward.patterns.find(p => p.kind === 'b2bSegments')?.signals.map(s => s.split(':')[0]),
+        ).toEqual(['education', 'wholesale']);
         expect(forward.patterns.find(p => p.kind === 'marketplace')?.signals).toEqual([
             'alices-wares: Seller + Store',
             'bobs-parts: Seller',
@@ -822,5 +829,404 @@ describe('buildChannelsMigrationReport() cross-DB determinism', () => {
             { entity: 'TestPoolThing', id: '2', pools: ['_tenant', 'acme', 'globex'] },
             { entity: 'TestPoolThing', id: '10', pools: ['acme', 'globex'] },
         ]);
+    });
+});
+
+describe('buildChannelsMigrationReport() multi-branch pattern detection', () => {
+    async function createV3Schema(queryRunner: QueryRunner) {
+        for (const ddl of [
+            `CREATE TABLE "channel" (
+                "id" integer PRIMARY KEY AUTOINCREMENT,
+                "code" varchar NOT NULL,
+                "createdAt" varchar NOT NULL,
+                "defaultCurrencyCode" varchar NOT NULL,
+                "availableCurrencyCodes" text,
+                "defaultLanguageCode" varchar NOT NULL,
+                "availableLanguageCodes" text,
+                "defaultTaxZoneId" integer
+            )`,
+            `CREATE TABLE "product" ("id" integer PRIMARY KEY, "deletedAt" datetime)`,
+            `CREATE TABLE "product_translation" (
+                "id" integer PRIMARY KEY AUTOINCREMENT,
+                "baseId" integer NOT NULL,
+                "languageCode" varchar NOT NULL,
+                "slug" varchar
+            )`,
+            `CREATE TABLE "product_channels_channel" ("productId" integer NOT NULL, "channelId" integer NOT NULL)`,
+            `CREATE TABLE "collection" ("id" integer PRIMARY KEY)`,
+            `CREATE TABLE "collection_translation" (
+                "id" integer PRIMARY KEY AUTOINCREMENT,
+                "baseId" integer NOT NULL,
+                "languageCode" varchar NOT NULL,
+                "slug" varchar
+            )`,
+            `CREATE TABLE "collection_channels_channel" ("collectionId" integer NOT NULL, "channelId" integer NOT NULL)`,
+            `CREATE TABLE "product_variant" (
+                "id" integer PRIMARY KEY,
+                "productId" integer NOT NULL,
+                "sku" varchar NOT NULL,
+                "deletedAt" datetime
+            )`,
+            `CREATE TABLE "product_variant_price" (
+                "id" integer PRIMARY KEY AUTOINCREMENT,
+                "variantId" integer NOT NULL,
+                "channelId" integer NOT NULL,
+                "currencyCode" varchar NOT NULL,
+                "price" integer NOT NULL
+            )`,
+            `CREATE TABLE "promotion" ("id" integer PRIMARY KEY, "deletedAt" datetime)`,
+            `CREATE TABLE "promotion_translation" (
+                "id" integer PRIMARY KEY AUTOINCREMENT,
+                "baseId" integer NOT NULL,
+                "name" varchar
+            )`,
+            `CREATE TABLE "promotion_channels_channel" ("promotionId" integer NOT NULL, "channelId" integer NOT NULL)`,
+            `CREATE TABLE "customer" ("id" integer PRIMARY KEY, "deletedAt" datetime, "userId" integer)`,
+            `CREATE TABLE "customer_channels_channel" ("customerId" integer NOT NULL, "channelId" integer NOT NULL)`,
+            `CREATE TABLE "administrator" ("id" integer PRIMARY KEY, "deletedAt" datetime, "userId" integer)`,
+            `CREATE TABLE "user" ("id" integer PRIMARY KEY, "identifier" varchar NOT NULL, "deletedAt" datetime)`,
+            `CREATE TABLE "role" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, "permissions" text NOT NULL)`,
+            `CREATE TABLE "user_roles_role" ("userId" integer NOT NULL, "roleId" integer NOT NULL)`,
+            `CREATE TABLE "role_channels_channel" ("roleId" integer NOT NULL, "channelId" integer NOT NULL)`,
+            `CREATE TABLE "api_key" ("id" integer PRIMARY KEY, "userId" integer NOT NULL)`,
+            `CREATE TABLE "api_key_translation" (
+                "id" integer PRIMARY KEY AUTOINCREMENT,
+                "baseId" integer NOT NULL,
+                "name" varchar
+            )`,
+            `CREATE TABLE "stock_location" ("id" integer PRIMARY KEY, "name" varchar NOT NULL)`,
+            `CREATE TABLE "stock_location_channels_channel" ("stockLocationId" integer NOT NULL, "channelId" integer NOT NULL)`,
+            `CREATE TABLE "shipping_method" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, "deletedAt" datetime)`,
+            `CREATE TABLE "shipping_method_channels_channel" ("shippingMethodId" integer NOT NULL, "channelId" integer NOT NULL)`,
+            `CREATE TABLE "payment_method" ("id" integer PRIMARY KEY, "code" varchar NOT NULL)`,
+            `CREATE TABLE "payment_method_channels_channel" ("paymentMethodId" integer NOT NULL, "channelId" integer NOT NULL)`,
+        ]) {
+            await queryRunner.query(ddl);
+        }
+    }
+
+    async function runMultiBranchReport(options: {
+        branchCodes: string[];
+        differingPrices: boolean;
+        ownStockLocations: boolean;
+        ownStaffRoles: boolean;
+    }) {
+        const dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:' });
+        await dataSource.initialize();
+        const queryRunner = dataSource.createQueryRunner();
+        try {
+            await createV3Schema(queryRunner);
+
+            // __default_channel__ (head office) + physical branches sharing NP / NPR / en / 13% VAT tax zone
+            const allCodes = ['__default_channel__', ...options.branchCodes];
+            for (const [index, code] of allCodes.entries()) {
+                const createdAt = new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString();
+                await queryRunner.query(
+                    `INSERT INTO "channel" (
+                        "code", "createdAt", "defaultCurrencyCode", "availableCurrencyCodes",
+                        "defaultLanguageCode", "availableLanguageCodes", "defaultTaxZoneId"
+                    ) VALUES (?, ?, 'NPR', 'NPR', 'en', 'en', 1)`,
+                    [code, createdAt],
+                );
+            }
+            const channelRows: Array<{ id: number; code: string }> = await queryRunner.query(
+                `SELECT "id", "code" FROM "channel"`,
+            );
+            const idOf = (code: string) => {
+                const found = channelRows.find(r => r.code === code);
+                if (!found) {
+                    throw new Error(`Missing channel ${code}`);
+                }
+                return found.id;
+            };
+
+            // Shared catalog (products 1 & 2) and shared customer (customer 1) across all channels
+            for (const id of [1, 2]) {
+                await queryRunner.query(`INSERT INTO "product" ("id", "deletedAt") VALUES (?, NULL)`, [id]);
+                await queryRunner.query(
+                    `INSERT INTO "product_variant" ("id", "productId", "sku", "deletedAt") VALUES (?, ?, ?, NULL)`,
+                    [id, id, `SKU-${id}`],
+                );
+                for (const code of allCodes) {
+                    await queryRunner.query(
+                        `INSERT INTO "product_channels_channel" ("productId", "channelId") VALUES (?, ?)`,
+                        [id, idOf(code)],
+                    );
+                }
+            }
+            await queryRunner.query(
+                `INSERT INTO "customer" ("id", "deletedAt", "userId") VALUES (1, NULL, NULL)`,
+            );
+            for (const code of allCodes) {
+                await queryRunner.query(
+                    `INSERT INTO "customer_channels_channel" ("customerId", "channelId") VALUES (1, ?)`,
+                    [idOf(code)],
+                );
+            }
+
+            // Prices: default channel has 1000 & 2000; branches either differ or match
+            for (const [variantId, basePrice] of [
+                [1, 1000],
+                [2, 2000],
+            ] as const) {
+                await queryRunner.query(
+                    `INSERT INTO "product_variant_price" ("variantId", "channelId", "currencyCode", "price") VALUES (?, ?, 'NPR', ?)`,
+                    [variantId, idOf('__default_channel__'), basePrice],
+                );
+                for (const [idx, code] of options.branchCodes.entries()) {
+                    const price = options.differingPrices ? basePrice + (idx + 1) * 50 : basePrice;
+                    await queryRunner.query(
+                        `INSERT INTO "product_variant_price" ("variantId", "channelId", "currencyCode", "price") VALUES (?, ?, 'NPR', ?)`,
+                        [variantId, idOf(code), price],
+                    );
+                }
+            }
+
+            // StockLocations: either one dedicated location per branch (linked to __default_channel__ + branch)
+            // or one shared warehouse across all branches
+            if (options.ownStockLocations) {
+                for (const [idx, code] of options.branchCodes.entries()) {
+                    const locId = idx + 1;
+                    await queryRunner.query(`INSERT INTO "stock_location" ("id", "name") VALUES (?, ?)`, [
+                        locId,
+                        `${code} Store`,
+                    ]);
+                    await queryRunner.query(
+                        `INSERT INTO "stock_location_channels_channel" ("stockLocationId", "channelId") VALUES (?, ?)`,
+                        [locId, idOf('__default_channel__')],
+                    );
+                    await queryRunner.query(
+                        `INSERT INTO "stock_location_channels_channel" ("stockLocationId", "channelId") VALUES (?, ?)`,
+                        [locId, idOf(code)],
+                    );
+                }
+            } else {
+                await queryRunner.query(
+                    `INSERT INTO "stock_location" ("id", "name") VALUES (1, 'Central Warehouse')`,
+                );
+                for (const code of allCodes) {
+                    await queryRunner.query(
+                        `INSERT INTO "stock_location_channels_channel" ("stockLocationId", "channelId") VALUES (1, ?)`,
+                        [idOf(code)],
+                    );
+                }
+            }
+
+            // Per-branch staff & rider Roles scoped to each branch Channel
+            if (options.ownStaffRoles) {
+                let nextId = 1;
+                for (const code of options.branchCodes) {
+                    for (const roleKind of ['staff', 'rider']) {
+                        const id = nextId++;
+                        await queryRunner.query(
+                            `INSERT INTO "user" ("id", "identifier", "deletedAt") VALUES (?, ?, NULL)`,
+                            [id, `${code}-${roleKind}@example.com`],
+                        );
+                        await queryRunner.query(
+                            `INSERT INTO "administrator" ("id", "deletedAt", "userId") VALUES (?, NULL, ?)`,
+                            [id, id],
+                        );
+                        await queryRunner.query(
+                            `INSERT INTO "role" ("id", "code", "permissions") VALUES (?, ?, 'ReadOrder,UpdateOrder')`,
+                            [id, `${code}-${roleKind}`],
+                        );
+                        await queryRunner.query(
+                            `INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (?, ?)`,
+                            [id, id],
+                        );
+                        await queryRunner.query(
+                            `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (?, ?)`,
+                            [id, idOf(code)],
+                        );
+                    }
+                }
+            }
+
+            return await buildChannelsMigrationReport(queryRunner, {}, { sellerChannels: [] });
+        } finally {
+            await queryRunner.release();
+            await dataSource.destroy();
+        }
+    }
+
+    it('classifies multi-branch channels with own StockLocations, Roles and differing prices as branches (not b2bSegments)', async () => {
+        const branchCodes = ['branch-ktm', 'branch-lalitpur', 'branch-pokhara'];
+        const report = await runMultiBranchReport({
+            branchCodes,
+            differingPrices: true,
+            ownStockLocations: true,
+            ownStaffRoles: true,
+        });
+
+        expect(report.patterns).toEqual([
+            {
+                kind: 'branches',
+                channelCodes: ['branch-ktm', 'branch-lalitpur', 'branch-pokhara'],
+                signals: [
+                    'branch-ktm: 1 own StockLocation(s), 2 Channel-scoped Role(s), 2 of 2 prices differ from __default_channel__',
+                    'branch-lalitpur: 1 own StockLocation(s), 2 Channel-scoped Role(s), 2 of 2 prices differ from __default_channel__',
+                    'branch-pokhara: 1 own StockLocation(s), 2 Channel-scoped Role(s), 2 of 2 prices differ from __default_channel__',
+                ],
+                mergeInto: null,
+                suggestion:
+                    'Nothing to merge: they stay separate Stores so each branch keeps its own StockLocation, prices and Roles.',
+            },
+        ]);
+        // Each branch StockLocation is linked only to __default_channel__ + that branch, so none is shared
+        expect(report.review.sharedStockLocations).toEqual([]);
+    });
+
+    it('classifies multi-branch channels with identical prices as branches (not touchpoints)', async () => {
+        const report = await runMultiBranchReport({
+            branchCodes: ['branch-a', 'branch-b'],
+            differingPrices: false,
+            ownStockLocations: true,
+            ownStaffRoles: false,
+        });
+
+        expect(report.patterns.map(p => [p.kind, p.channelCodes, p.mergeInto])).toEqual([
+            ['branches', ['branch-a', 'branch-b'], null],
+        ]);
+        expect(report.review.sharedStockLocations).toEqual([]);
+    });
+
+    it('classifies multi-branch channels with shared StockLocation but distinct per-branch Roles as branches', async () => {
+        const report = await runMultiBranchReport({
+            branchCodes: ['branch-a', 'branch-b'],
+            differingPrices: true,
+            ownStockLocations: false,
+            ownStaffRoles: true,
+        });
+
+        expect(report.patterns.map(p => [p.kind, p.channelCodes, p.mergeInto])).toEqual([
+            ['branches', ['branch-a', 'branch-b'], null],
+        ]);
+        expect(report.review.sharedStockLocations.map(l => l.ownerChannelCode)).toEqual([
+            '__default_channel__',
+        ]);
+    });
+
+    it('does not treat API-key-only roles as branch Roles (keeps b2bSegments and touchpoints intact)', async () => {
+        const dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:' });
+        await dataSource.initialize();
+        const queryRunner = dataSource.createQueryRunner();
+        try {
+            await createV3Schema(queryRunner);
+            for (const [index, code] of [
+                '__default_channel__',
+                'app',
+                'education',
+                'web',
+                'wholesale',
+            ].entries()) {
+                await queryRunner.query(
+                    `INSERT INTO "channel" (
+                        "code", "createdAt", "defaultCurrencyCode", "availableCurrencyCodes",
+                        "defaultLanguageCode", "availableLanguageCodes", "defaultTaxZoneId"
+                    ) VALUES (?, ?, 'USD', 'USD', 'en', 'en', 1)`,
+                    [code, new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString()],
+                );
+            }
+            const channelRows: Array<{ id: number; code: string }> = await queryRunner.query(
+                `SELECT "id", "code" FROM "channel"`,
+            );
+            const idOf = (code: string) => {
+                const found = channelRows.find(r => r.code === code);
+                if (!found) {
+                    throw new Error(`Missing channel ${code}`);
+                }
+                return found.id;
+            };
+
+            // Products: 1 for default, wholesale & education; 2 for app & web
+            for (const id of [1, 2]) {
+                await queryRunner.query(`INSERT INTO "product" ("id", "deletedAt") VALUES (?, NULL)`, [id]);
+                await queryRunner.query(
+                    `INSERT INTO "product_variant" ("id", "productId", "sku", "deletedAt") VALUES (?, ?, ?, NULL)`,
+                    [id, id, `SKU-${id}`],
+                );
+            }
+            for (const [productId, code] of [
+                [1, '__default_channel__'],
+                [1, 'education'],
+                [1, 'wholesale'],
+                [2, 'app'],
+                [2, 'web'],
+            ] as const) {
+                await queryRunner.query(
+                    `INSERT INTO "product_channels_channel" ("productId", "channelId") VALUES (?, ?)`,
+                    [productId, idOf(code)],
+                );
+            }
+            for (const [variantId, code, price] of [
+                [1, '__default_channel__', 1000],
+                [1, 'education', 900],
+                [1, 'wholesale', 700],
+                [2, 'app', 1500],
+                [2, 'web', 1500],
+            ] as const) {
+                await queryRunner.query(
+                    `INSERT INTO "product_variant_price" ("variantId", "channelId", "currencyCode", "price") VALUES (?, ?, 'USD', ?)`,
+                    [variantId, idOf(code), price],
+                );
+            }
+            await queryRunner.query(
+                `INSERT INTO "customer" ("id", "deletedAt", "userId") VALUES (1, NULL, NULL), (2, NULL, NULL)`,
+            );
+            await queryRunner.query(
+                `INSERT INTO "customer_channels_channel" ("customerId", "channelId") VALUES (1, ?), (2, ?)`,
+                [idOf('wholesale'), idOf('education')],
+            );
+
+            // Touchpoints: shared warehouse + one pickup point on app only (like touchpoints fixture)
+            await queryRunner.query(
+                `INSERT INTO "stock_location" ("id", "name") VALUES (1, 'Shared Warehouse'), (2, 'App Pickup')`,
+            );
+            for (const [locId, code] of [
+                [1, '__default_channel__'],
+                [1, 'app'],
+                [1, 'web'],
+                [2, '__default_channel__'],
+                [2, 'app'],
+            ] as const) {
+                await queryRunner.query(
+                    `INSERT INTO "stock_location_channels_channel" ("stockLocationId", "channelId") VALUES (?, ?)`,
+                    [locId, idOf(code)],
+                );
+            }
+
+            // API-key-only roles on app and wholesale
+            for (const [id, code] of [
+                [1, 'app'],
+                [2, 'wholesale'],
+            ] as const) {
+                await queryRunner.query(
+                    `INSERT INTO "user" ("id", "identifier", "deletedAt") VALUES (?, ?, NULL)`,
+                    [id, `api-key-user-${id}`],
+                );
+                await queryRunner.query(`INSERT INTO "api_key" ("id", "userId") VALUES (?, ?)`, [id, id]);
+                await queryRunner.query(
+                    `INSERT INTO "role" ("id", "code", "permissions") VALUES (?, ?, 'ReadCatalog')`,
+                    [id, `${code}-api-key`],
+                );
+                await queryRunner.query(
+                    `INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (?, ?)`,
+                    [id, id],
+                );
+                await queryRunner.query(
+                    `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (?, ?)`,
+                    [id, idOf(code)],
+                );
+            }
+
+            const report = await buildChannelsMigrationReport(queryRunner, {}, { sellerChannels: [] });
+            expect(report.patterns.map(p => [p.kind, p.channelCodes, p.mergeInto])).toEqual([
+                ['touchpoints', ['app', 'web'], 'salesChannels'],
+                ['b2bSegments', ['education', 'wholesale'], 'priceLists'],
+            ]);
+        } finally {
+            await queryRunner.release();
+            await dataSource.destroy();
+        }
     });
 });

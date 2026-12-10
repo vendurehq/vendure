@@ -54,6 +54,7 @@ import { applyOwnerFilter } from './owner-filter';
 import { readsSellerRowsOnly, restrictToSellerRows } from './seller-read-scope';
 import { isPostgresDatabase } from './timezone-utils';
 import { toTypeOrmFindOptions } from './to-typeorm-find-options';
+import { TransactionStorage } from './transaction-storage';
 import { TransactionWrapper } from './transaction-wrapper';
 import { EntityOwner, GetEntityOrThrowOptions, VendureFindManyOptions, VendureFindOneOptions } from './types';
 
@@ -167,6 +168,7 @@ export class TransactionalConnection {
         @InjectDataSource() private dataSource: DataSource,
         private transactionWrapper: TransactionWrapper,
         private configService: ConfigService,
+        private transactionStorage: TransactionStorage,
     ) {}
 
     /**
@@ -187,6 +189,10 @@ export class TransactionalConnection {
      *
      * The `options` parameter allows specifying additional configurations, such as the `replicationMode`,
      * which determines whether the repository should interact with the master or replica database.
+     *
+     * In a transaction, when an {@link EntityInterceptor} lists the entity, `update()`, `updateAll()`,
+     * `delete()`, `deleteAll()`, `softDelete()`, `increment()` and `decrement()` of the repository
+     * load the rows which match and run its interceptors.
      *
      * @param ctx - The RequestContext, which ensures the repository is aware of any existing transactions.
      * @param target - The entity type or schema for which the repository is returned.
@@ -346,10 +352,19 @@ export class TransactionalConnection {
      * and the internal TransactionInterceptor take care of this automatically. Use-cases include situations
      * in which the worker thread needs to access changes made in the current transaction, or when using the
      * Transaction decorator in manual mode.
+     *
+     * It throws the {@link EntityInterceptorRejection} instead of committing when an
+     * {@link EntityInterceptor} rejected a write of the transaction.
      */
     async commitOpenTransaction(ctx: RequestContext) {
         const transactionManager = this.getTransactionManager(ctx);
         if (transactionManager?.queryRunner?.isTransactionActive) {
+            const rejection = this.transactionStorage.getRunningTransaction(
+                transactionManager.queryRunner,
+            )?.rejection;
+            if (rejection) {
+                throw rejection;
+            }
             await transactionManager.queryRunner.commitTransaction();
         }
     }

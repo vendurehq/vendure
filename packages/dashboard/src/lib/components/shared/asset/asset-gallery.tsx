@@ -6,7 +6,7 @@ import {
 import { Button } from '@/vdb/components/ui/button.js';
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
 import { EmptyMediaIllustration, ErrorIllustration, NoResultsIllustration } from '@/vdb/components/ui/illustrations.js';
-import { Input } from '@/vdb/components/ui/input.js';
+import { InputGroup, InputGroupAddon, InputGroupButton, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import {
     Pagination,
     PaginationContent,
@@ -17,6 +17,7 @@ import {
     PaginationPrevious,
 } from '@/vdb/components/ui/pagination.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { ToggleGroup, ToggleGroupItem } from '@/vdb/components/ui/toggle-group.js';
@@ -32,6 +33,8 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { Link } from '@tanstack/react-router';
 import { useDebounce } from '@uidotdev/usehooks';
+import { useRememberedListTotal } from '@vendure-io/ui/components/molecules/data-table/data-table';
+import { SkeletonLine } from '@vendure-io/ui/components/molecules/state-views/skeleton-parts';
 import { ChevronRight, LayoutGrid, LayoutList, Search, Upload, X } from 'lucide-react';
 import { AnimatePresence, motion } from 'motion/react';
 import { DragEvent, memo, useCallback, useMemo, useRef, useState } from 'react';
@@ -411,6 +414,16 @@ export function AssetGallery({
     };
 
     const hasActiveFilters = search.trim().length > 0 || assetType !== AssetType.ALL || gridSelectedTags.length > 0;
+    // The unfiltered total of the last visit, so the first load draws as many skeleton
+    // cards as this page will have. A filtered load keeps the unfiltered total.
+    const rememberedTotal = useRememberedListTotal(
+        hasActiveFilters ? undefined : 'asset-gallery',
+        isLoading || hasActiveFilters ? null : (data?.assets.totalItems ?? null),
+    );
+    const skeletonCount =
+        rememberedTotal == null
+            ? itemsPerPage
+            : Math.min(itemsPerPage, Math.max(0, rememberedTotal - (page - 1) * itemsPerPage));
     const isAssetDropActive = viewMode === 'grid' ? isDragActive : isListDragActive;
 
     // Go to specific page
@@ -436,12 +449,12 @@ export function AssetGallery({
 
     return (
         <>
-            <div className={`relative flex flex-col w-full ${fixedHeight ? 'h-[600px]' : 'h-full'} ${className}`}>
+            <div className={`relative isolate flex flex-col w-full ${fixedHeight ? 'h-[600px]' : 'h-full'} ${className}`}>
             {showHeader && (
                 <div className="space-y-4 mb-4 flex-shrink-0">
                     <div className="flex flex-col gap-3 lg:flex-row lg:items-center">
                         {viewMode === 'grid' && (
-                            <div className="min-w-0 flex-1">
+                            <div className="flex min-h-8.5 min-w-0 flex-1 flex-col justify-center">
                                 {/* Replace-on-select: while assets are selected the bulk
                                     bar takes the search bar's place, matching the data
                                     table's list-view treatment. */}
@@ -456,38 +469,40 @@ export function AssetGallery({
                                             />
                                         </motion.div>
                                     ) : (
-                                        <motion.div key="search" {...headerRowFade} className="relative">
-                                            <Search className="absolute left-2 top-2.5 h-4 w-4 text-muted-foreground" />
-                                            <Input
-                                                placeholder={t`Search assets...`}
-                                                value={search}
-                                                onChange={e => {
-                                                    setSearch(e.target.value);
-                                                    setPage(1);
-                                                }}
-                                                className="pl-8 pr-9"
-                                            />
-                                            {hasActiveFilters && (
-                                                <Tooltip>
-                                                    <TooltipTrigger
-                                                        render={
-                                                            <Button
-                                                                type="button"
-                                                                variant="ghost"
-                                                                size="icon-sm"
-                                                                onClick={clearFilters}
-                                                                className="absolute right-1 top-1"
-                                                                aria-label={t`Clear filters`}
-                                                            />
-                                                        }
-                                                    >
-                                                        <X className="h-4 w-4" />
-                                                    </TooltipTrigger>
-                                                    <TooltipContent>
-                                                        <Trans>Clear filters</Trans>
-                                                    </TooltipContent>
-                                                </Tooltip>
-                                            )}
+                                        <motion.div key="search" {...headerRowFade}>
+                                            <InputGroup>
+                                                <InputGroupAddon>
+                                                    <Search />
+                                                </InputGroupAddon>
+                                                <InputGroupInput
+                                                    placeholder={t`Search assets...`}
+                                                    value={search}
+                                                    onChange={e => {
+                                                        setSearch(e.target.value);
+                                                        setPage(1);
+                                                    }}
+                                                />
+                                                {hasActiveFilters && (
+                                                    <InputGroupAddon align="inline-end">
+                                                        <Tooltip>
+                                                            <TooltipTrigger
+                                                                render={
+                                                                    <InputGroupButton
+                                                                        size="icon-xs"
+                                                                        onClick={clearFilters}
+                                                                        aria-label={t`Clear filters`}
+                                                                    />
+                                                                }
+                                                            >
+                                                                <X />
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                <Trans>Clear filters</Trans>
+                                                            </TooltipContent>
+                                                        </Tooltip>
+                                                    </InputGroupAddon>
+                                                )}
+                                            </InputGroup>
                                         </motion.div>
                                     )}
                                 </AnimatePresence>
@@ -540,6 +555,7 @@ export function AssetGallery({
                                         }
                                     }}
                                     variant="outline"
+                                    aria-label={t`View`}
                                 >
                                     <ToggleGroupItem value="grid" aria-label={t`Grid view`}>
                                         <LayoutGrid className="h-4 w-4" />
@@ -585,7 +601,7 @@ export function AssetGallery({
                 className={`
                     ${fixedHeight ? 'flex-grow overflow-y-auto' : ''}
                     ${isAssetDropActive ? 'ring-2 ring-primary bg-primary/5' : ''}
-                    relative rounded-md transition-all
+                    relative rounded-md transition-[box-shadow,background-color] duration-fast ease-default
                 `}
             >
                 {viewMode === 'grid' && <input {...getInputProps()} />}
@@ -622,6 +638,7 @@ export function AssetGallery({
                     <AssetGridView
                         assets={assets}
                         isLoading={isLoading}
+                        skeletonCount={skeletonCount}
                         isError={isError}
                         error={error}
                         retry={refetch}
@@ -639,9 +656,16 @@ export function AssetGallery({
             {viewMode === 'grid' && (
                 <div className="flex flex-col md:flex-row items-center md:justify-between gap-4 mt-4 flex-shrink-0">
                 <div className="mt-2 text-xs text-muted-foreground flex-shrink-0">
-                    <Plural value={totalItems} one="# asset found" other="# assets found" />
-                    {selected.length > 0 && (
-                        <Trans>, {selected.length} selected</Trans>
+                    {isLoading || isError ? (
+                        // No count until the page has loaded, not "0 assets found". The empty line keeps the row's height.
+                        <span className="block h-lh" aria-hidden="true" />
+                    ) : (
+                        <>
+                            <Plural value={totalItems} one="# asset found" other="# assets found" />
+                            {selected.length > 0 && (
+                                <Trans>, {selected.length} selected</Trans>
+                            )}
+                        </>
                     )}
                 </div>
                 <div className="flex-1"></div>
@@ -660,7 +684,7 @@ export function AssetGallery({
                                 setPage(1); // Reset to first page when changing page size
                             }}
                         >
-                            <SelectTrigger className="h-8 w-[70px]">
+                            <SelectTrigger size="sm" className="w-[70px]">
                                 <SelectValue />
                             </SelectTrigger>
                             <SelectContent side="top">
@@ -729,7 +753,7 @@ export function AssetGallery({
 
                             {/* Current page */}
                             <PaginationItem>
-                                <PaginationLink href="#" isActive>
+                                <PaginationLink href="#" active>
                                     {page}
                                 </PaginationLink>
                             </PaginationItem>
@@ -801,6 +825,8 @@ export function AssetGallery({
 interface AssetViewProps {
     assets: Asset[];
     isLoading: boolean;
+    /** The number of skeleton cards while the page loads. */
+    skeletonCount: number;
     isError: boolean;
     error: Error | null;
     retry: () => void;
@@ -820,7 +846,7 @@ function AssetEmptyState({
 }: Readonly<Pick<AssetViewProps, 'hasActiveFilters' | 'clearFilters' | 'openFileDialog'>>) {
     return (
         <EmptyState
-            className="border-0 bg-transparent py-16"
+            className="py-16"
             illustration={hasActiveFilters ? <NoResultsIllustration /> : <EmptyMediaIllustration />}
             title={hasActiveFilters ? <Trans>No assets match these filters</Trans> : <Trans>No assets yet</Trans>}
             description={
@@ -849,6 +875,7 @@ function AssetEmptyState({
 function AssetGridView({
     assets,
     isLoading,
+    skeletonCount,
     isError,
     error,
     retry,
@@ -861,18 +888,14 @@ function AssetGridView({
     onToggleAsset,
 }: Readonly<AssetViewProps>) {
     if (isLoading) {
-        return (
-            <div data-asset-gallery className="py-12">
-                <LoadingState variant="spinner" />
-            </div>
-        );
+        return <AssetGridSkeleton count={skeletonCount} />;
     }
 
     if (isError) {
         return (
             <div data-asset-gallery>
                 <ErrorState
-                    className="border-0 bg-transparent py-16"
+                    className="py-16"
                     illustration={<ErrorIllustration />}
                     title={<Trans>We couldn't load assets</Trans>}
                     description={error?.message}
@@ -895,10 +918,7 @@ function AssetGridView({
     }
 
     return (
-        <div
-            data-asset-gallery
-            className="grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3 p-1"
-        >
+        <div data-asset-gallery className={ASSET_GRID_CLASS}>
             {assets.map(asset => (
                 <AssetCard
                     key={asset.id}
@@ -910,6 +930,41 @@ function AssetGridView({
                 />
             ))}
         </div>
+    );
+}
+
+// Shared by AssetCard and AssetGridSkeleton, so the skeleton keeps the card's shape.
+const ASSET_GRID_CLASS = 'grid grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] gap-3 p-1';
+const ASSET_CARD_FRAME_CLASS = 'overflow-hidden rounded-lg bg-card ring-1';
+const ASSET_CARD_BODY_CLASS = 'px-2 py-1.5';
+const ASSET_CARD_META_CLASS = 'mt-0.5 flex items-center justify-between';
+const ASSET_CARD_OPEN_BOX_CLASS = '-my-0.5 -me-0.5 inline-flex h-6 items-center px-1.5';
+
+/**
+ * One page of the grid while it loads: cards in the grid's own columns, each in
+ * the shape of `AssetCard` (the square thumbnail, the name, the size and Open).
+ */
+function AssetGridSkeleton({ count }: Readonly<{ count: number }>) {
+    return (
+        <LoadingState data-asset-gallery>
+            <div className={ASSET_GRID_CLASS} aria-hidden="true">
+                {Array.from({ length: count }, (_, index) => (
+                    <div key={index} className={`${ASSET_CARD_FRAME_CLASS} ring-foreground/10`}>
+                        <Skeleton className="aspect-square rounded-none" />
+                        <div className={ASSET_CARD_BODY_CLASS}>
+                            <SkeletonLine className="w-3/4 text-sm leading-tight" />
+                            <div className={ASSET_CARD_META_CLASS}>
+                                <SkeletonLine className="w-10 text-xs" />
+                                {/* In the box of the Open link, which sets the row's height. */}
+                                <div className={ASSET_CARD_OPEN_BOX_CLASS}>
+                                    <SkeletonLine className="w-10 text-xs" />
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                ))}
+            </div>
+        </LoadingState>
     );
 }
 
@@ -931,22 +986,35 @@ const AssetCard = memo(function AssetCard({
     onToggleAsset,
 }: Readonly<AssetCardProps>) {
     const { t } = useLingui();
+    const name = useRef<HTMLParagraphElement>(null);
 
     return (
         <div
             className={`
-                group relative transition-all overflow-hidden rounded-lg
-                bg-card text-card-foreground ring-1 text-left
+                group relative ${ASSET_CARD_FRAME_CLASS} transition-[box-shadow] duration-fast ease-default
+                text-card-foreground text-left
                 hover:ring-primary/40
+                has-[>button:focus-visible]:outline-solid has-[>button:focus-visible]:outline-2
+                has-[>button:focus-visible]:outline-offset-2 has-[>button:focus-visible]:outline-ring
                 ${isSelected ? 'ring-2 ring-primary' : 'ring-foreground/10'}
             `}
         >
-            <button
-                type="button"
-                className="absolute inset-0 z-10 rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                aria-label={t`Select ${asset.name}`}
-                onClick={e => onSelectAsset(asset, e)}
-            />
+            {/* The select button covers the card, so it opens the full name, shown at the cut name. */}
+            <Tooltip>
+                <TooltipTrigger
+                    render={
+                        <button
+                            type="button"
+                            className="absolute inset-0 z-10 rounded-lg focus-visible:outline-none"
+                            aria-label={t`Select ${asset.name}`}
+                            onClick={e => onSelectAsset(asset, e)}
+                        />
+                    }
+                />
+                <TooltipContent anchor={name} className="max-w-80 break-all">
+                    {asset.name}
+                </TooltipContent>
+            </Tooltip>
             <div className="relative aspect-square bg-muted/30 overflow-hidden">
                 <VendureImage
                     asset={asset}
@@ -966,14 +1034,11 @@ const AssetCard = memo(function AssetCard({
                     </div>
                 )}
             </div>
-            <div className="px-2 py-1.5">
-                <p
-                    className="text-sm font-medium leading-tight line-clamp-1"
-                    title={asset.name}
-                >
+            <div className={ASSET_CARD_BODY_CLASS}>
+                <p ref={name} className="text-sm font-medium leading-tight line-clamp-1">
                     {asset.name}
                 </p>
-                <div className="flex items-center justify-between mt-0.5">
+                <div className={ASSET_CARD_META_CLASS}>
                     <span className="text-xs text-muted-foreground">
                         {asset.fileSize ? formatFileSize(asset.fileSize) : ''}
                     </span>
@@ -981,7 +1046,7 @@ const AssetCard = memo(function AssetCard({
                         to={`/assets/${asset.id}`}
                         onClick={(e: React.MouseEvent) => e.stopPropagation()}
                         aria-label={t`Open ${asset.name}`}
-                        className="relative z-20 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                        className={`relative z-20 ${ASSET_CARD_OPEN_BOX_CLASS} gap-1 rounded-sm text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
                     >
                         <Trans>Open</Trans>
                         <ChevronRight className="h-3 w-3" />
@@ -1061,13 +1126,19 @@ function AssetListDataTable({
                     name: {
                         header: t`Name`,
                         cell: ({ row }) => (
-                            <Link
-                                to={`/assets/${row.original.id}`}
-                                className="block max-w-[20rem] truncate font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                                title={row.original.name}
-                            >
-                                {row.original.name}
-                            </Link>
+                            <Tooltip>
+                                <TooltipTrigger
+                                    render={
+                                        <Link
+                                            to={`/assets/${row.original.id}`}
+                                            className="block max-w-[20rem] truncate font-medium hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                                        />
+                                    }
+                                >
+                                    {row.original.name}
+                                </TooltipTrigger>
+                                <TooltipContent className="max-w-80 break-all">{row.original.name}</TooltipContent>
+                            </Tooltip>
                         ),
                     },
                     type: {

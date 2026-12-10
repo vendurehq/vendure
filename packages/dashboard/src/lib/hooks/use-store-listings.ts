@@ -651,25 +651,30 @@ export function useStorePickerOptions(
 
 /**
  * @description
+ * Options for {@link useListInStoreBulkAction}.
+ *
+ * @docsCategory hooks
+ * @docsPage useStoreListings
+ * @since 4.0.0
+ */
+export interface UseListInStoreBulkActionOptions {
+    table: any;
+    mutationFn: (storeIds: string[]) => Promise<unknown>;
+    successMessage: string;
+    errorMessage?: string;
+    onSuccess?: () => void;
+}
+
+/**
+ * @description
  * Encapsulates dialog state, scope visibility, and mutation execution for {@link ListInStoreBulkAction}.
  *
  * @docsCategory hooks
  * @docsPage useStoreListings
  * @since 4.0.0
  */
-export function useListInStoreBulkAction({
-    table,
-    mutationFn,
-    successMessage,
-    errorMessage,
-    onSuccess,
-}: Readonly<{
-    table: any;
-    mutationFn: (storeIds: string[]) => Promise<unknown>;
-    successMessage: string;
-    errorMessage?: string;
-    onSuccess?: () => void;
-}>) {
+export function useListInStoreBulkAction(options: Readonly<UseListInStoreBulkActionOptions>) {
+    const { table, mutationFn, successMessage, errorMessage, onSuccess } = options;
     const { t } = useLingui();
     const { refetchPaginatedList } = usePaginatedList();
     const { canUseGlobal, coverage } = useScope();

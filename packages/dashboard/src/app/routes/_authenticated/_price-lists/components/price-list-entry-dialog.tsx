@@ -8,8 +8,8 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
+import { Field, FieldGroup, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { Label } from '@/vdb/components/ui/label.js';
 import { NativeSelect, NativeSelectOption } from '@/vdb/components/ui/native-select.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
@@ -67,11 +67,11 @@ export function PriceListEntryDialog({
                 <DialogHeader>
                     <DialogTitle>{entry ? <Trans>Edit price</Trans> : <Trans>Add price</Trans>}</DialogTitle>
                 </DialogHeader>
-                <div className="flex flex-col gap-4">
-                    <div className="flex flex-col gap-2">
-                        <Label>
+                <FieldGroup>
+                    <Field>
+                        <FieldLabel>
                             <Trans>Product variant</Trans>
-                        </Label>
+                        </FieldLabel>
                         {entry ? null : (
                             <ProductVariantSelector
                                 label={<Trans>Pick a variant</Trans>}
@@ -85,11 +85,11 @@ export function PriceListEntryDialog({
                         <span className="text-sm" data-testid="price-list-entry-variant">
                             {variantName || <Trans>None picked</Trans>}
                         </span>
-                    </div>
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor="price-list-entry-type">
+                    </Field>
+                    <Field>
+                        <FieldLabel htmlFor="price-list-entry-type">
                             <Trans>Type</Trans>
-                        </Label>
+                        </FieldLabel>
                         <NativeSelect
                             id="price-list-entry-type"
                             value={value.type}
@@ -105,12 +105,12 @@ export function PriceListEntryDialog({
                                 </NativeSelectOption>
                             )}
                         </NativeSelect>
-                    </div>
+                    </Field>
                     {value.type === 'FIXED_PRICE' ? (
-                        <div className="flex flex-col gap-2">
-                            <Label>
+                        <Field>
+                            <FieldLabel>
                                 <Trans>Price</Trans>
-                            </Label>
+                            </FieldLabel>
                             <MoneyInput
                                 name="price"
                                 value={value.price ?? 0}
@@ -119,12 +119,12 @@ export function PriceListEntryDialog({
                                 ref={() => undefined}
                                 currency={currencyCode}
                             />
-                        </div>
+                        </Field>
                     ) : (
-                        <div className="flex flex-col gap-2">
-                            <Label htmlFor="price-list-entry-percentage">
+                        <Field>
+                            <FieldLabel htmlFor="price-list-entry-percentage">
                                 <Trans>Percentage off</Trans>
-                            </Label>
+                            </FieldLabel>
                             <Input
                                 id="price-list-entry-percentage"
                                 type="number"
@@ -140,12 +140,12 @@ export function PriceListEntryDialog({
                                     }))
                                 }
                             />
-                        </div>
+                        </Field>
                     )}
-                    <div className="flex flex-col gap-2">
-                        <Label htmlFor="price-list-entry-min-quantity">
+                    <Field>
+                        <FieldLabel htmlFor="price-list-entry-min-quantity">
                             <Trans>Minimum quantity</Trans>
-                        </Label>
+                        </FieldLabel>
                         <Input
                             id="price-list-entry-min-quantity"
                             type="number"
@@ -157,8 +157,8 @@ export function PriceListEntryDialog({
                                 setValue(v => ({ ...v, minQuantity: Number(event.target.value) || 1 }))
                             }
                         />
-                    </div>
-                </div>
+                    </Field>
+                </FieldGroup>
                 <DialogFooter>
                     <Button
                         type="button"

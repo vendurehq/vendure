@@ -73,7 +73,7 @@ test.describe('Sales channel assortment', () => {
             ).toBeVisible();
 
             const products = page.getByTestId('catalog-item-list-product');
-            await products.getByRole('button', { name: 'Add product' }).click();
+            await products.getByRole('combobox', { name: 'Add product' }).click();
             await page.getByPlaceholder('Search products...').fill('Laptop');
             await page
                 .getByRole('option', { name: /Laptop/ })
@@ -120,7 +120,7 @@ test.describe('Sales channels in the All Stores scope', () => {
                 timeout: 10_000,
             });
 
-            await page.getByRole('button', { name: 'New Sales Channel' }).click();
+            await page.getByRole('link', { name: 'New Sales Channel' }).click();
             await expect(page).toHaveURL(new RegExp(`/sales-channels/new\\?storeId=${storeId}`));
             await expect(page.getByTestId('store-picker')).toContainText(storeCode);
         });

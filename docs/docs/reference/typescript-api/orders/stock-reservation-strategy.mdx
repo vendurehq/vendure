@@ -2,7 +2,7 @@
 title: "StockReservationStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/stock-reservation-strategy.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/stock-reservation-strategy.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
 
 This strategy decides whether the lines of an active Order reserve stock, how many units, and
 for how long. A reserved unit cannot be added to another Order: the saleable stock of a
@@ -43,11 +43,8 @@ your VendureConfig.
 
 ```ts title="Signature"
 interface StockReservationStrategy extends InjectableStrategy {
-    getReservation(
-        ctx: RequestContext,
-        order: Order,
-        orderLine: OrderLine,
-    ): OrderLineStockReservation | undefined | Promise<OrderLineStockReservation | undefined>;
+    getReservationExpiry(ctx: RequestContext, order: Order): Date | undefined | Promise<Date | undefined>;
+    getQuantityToReserve(ctx: RequestContext, order: Order, orderLine: OrderLine): number | Promise<number>;
 }
 ```
 * Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
@@ -56,12 +53,21 @@ interface StockReservationStrategy extends InjectableStrategy {
 
 <div className="members-wrapper">
 
-### getReservation
+### getReservationExpiry
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>) => <a href='/reference/typescript-api/orders/order-line-stock-reservation#orderlinestockreservation'>OrderLineStockReservation</a> | undefined | Promise<<a href='/reference/typescript-api/orders/order-line-stock-reservation#orderlinestockreservation'>OrderLineStockReservation</a> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Date | undefined | Promise<Date | undefined>`}   />
 
-Returns the reservation of the given line of an active Order, or `undefined` to reserve
-nothing. The `customer` of the Order, with its `user`, is loaded when the Order has one.
+Returns when the stock which the given active Order reserves stops counting, or `undefined`
+to reserve nothing for the Order. All the reservations of the Order get this expiry. The
+`customer` of the Order, with its `user`, is loaded when the Order has one.
+### getQuantityToReserve
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>) => number | Promise<number>`}   />
+
+Returns the number of units which the given line of an active Order reserves. It can be less
+than the quantity of the line, for example to limit how much one cart can hold. Values above
+the quantity of the line are reduced to it, and 0 reserves nothing for the line. The
+`customer` of the Order, with its `user`, is loaded when the Order has one.
 
 
 </div>

@@ -312,7 +312,7 @@ type OrderLineGroup implements Node {
     quantity: Int!
     "The Seller whose offer the kit is, or null for the shop's own offer"
     sellerId: ID
-    "The price of one kit, excluding tax and discounts: the unit prices of the lines, each times its `groupQuantity`"
+    "The price of one kit, excluding tax and discounts: the line price of each line for the units of one kit, rounded once. A fully cancelled line adds its unit price times its `groupQuantity`"
     unitPrice: Money!
     "The price of one kit, including tax but excluding discounts"
     unitPriceWithTax: Money!

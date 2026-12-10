@@ -45,7 +45,7 @@ export class ListImpersonationSessionsTool implements McpToolHandler<ListImperso
                 id: session.id,
                 startedAt: session.createdAt,
                 expiresAt: session.expiresAt,
-                customer: this.serializer.customer(session.customer),
+                customer: this.serializer.customer(ctx, session.customer),
                 administrator: {
                     id: session.administrator.id,
                     firstName: session.administrator.firstName,

@@ -4,7 +4,7 @@ generated: true
 ---
 ## DetailPage
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/detail-page.tsx" sourceLine="147" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/detail-page.tsx" sourceLine="148" packageName="@vendure/dashboard" since="3.3.0" />
 
 Auto-generates a detail page with a form based on the provided query and mutation documents.
 
@@ -62,7 +62,8 @@ The TanStack Router route used to navigate to this page.
 
 <MemberInfo kind="property" type={`(entity: ResultOf<T>[EntityField]) => string`}   />
 
-The title of the page.
+The title of the page. It is the page's `h1` for screen readers and is
+not shown: the last breadcrumb names the page.
 ### queryDocument
 
 <MemberInfo kind="property" type={`T`}   />

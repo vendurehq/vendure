@@ -13,7 +13,7 @@ const { getDashboardE2ePorts, leaseE2eSlot } =
  */
 const { vendurePort, vitePort } = getDashboardE2ePorts(await leaseE2eSlot());
 
-/** The port of the Vendure server that `global-setup.ts` starts. */
-export const VENDURE_PORT = vendurePort;
-/** The port of the Vite preview server that serves the dashboard. */
+/** The port of the Vendure server that `global-setup.ts` starts. `E2E_VENDURE_PORT` overrides it. */
+export const VENDURE_PORT = Number(process.env.E2E_VENDURE_PORT) || vendurePort;
+/** The port of the Vite preview server that serves the dashboard. `VITE_TEST_PORT` overrides it. */
 export const VITE_PORT = Number(process.env.VITE_TEST_PORT) || vitePort;

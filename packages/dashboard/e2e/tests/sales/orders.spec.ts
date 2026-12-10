@@ -9,6 +9,19 @@ import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
+/**
+ * Resolves with the response of the named mutation. Start it before the action: a wait that starts
+ * after the click misses a response that came back first, and then waits for the test's timeout.
+ */
+function mutationResponse(page: Page, name: string) {
+    return page.waitForResponse(
+        resp =>
+            resp.url().includes('/admin-api') &&
+            resp.status() === 200 &&
+            (resp.request().postData() ?? '').includes(`mutation ${name}(`),
+    );
+}
+
 // Orders use a multi-step draft flow rather than a single CRUD form.
 // Each action (set customer, add line, set address, set shipping) is an
 // individual mutation — there's no "Create" button. The "Complete draft"
@@ -149,11 +162,9 @@ test.describe('Orders', () => {
         // The list shows recent customers until the search results arrive, so pick by name.
         const haydenOption = page.getByRole('option').filter({ hasText: /hayden/i });
         await expect(haydenOption.first()).toBeVisible({ timeout: 5_000 });
-        // Wait for the set-customer mutation to complete and re-render
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            haydenOption.first().click(),
-        ]);
+        const setCustomer = mutationResponse(page, 'SetCustomerForDraftOrder');
+        await haydenOption.first().click();
+        await setCustomer;
 
         // Step 3: Add a product variant — ProductVariantSelector uses Command/Popover
         // The button has role="combobox" but no aria-label, so we match by role + text content
@@ -162,23 +173,20 @@ test.describe('Orders', () => {
         await addItemButton.click();
         await page.getByPlaceholder('Add item to order...').fill('laptop');
         await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
-        // Wait for add-line mutation — the combobox should close
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            page.getByRole('option').first().click(),
-        ]);
+        const addItem = mutationResponse(page, 'AddItemToDraftOrder');
+        await page.getByRole('option').first().click();
+        await addItem;
 
-        // Step 4: Set shipping address — CustomerAddressSelector uses Popover with Card elements
+        // Step 4: Set shipping address — CustomerAddressSelector lists saved addresses as radio choice cards in a Popover
         // There are two "Select address" buttons (shipping + billing); target the first one
         await page
             .getByRole('button', { name: /Select address/i })
             .first()
             .click();
-        // Address cards are plain divs in the popover — click the first one and wait for set-address mutation
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            page.locator('[data-slot="popover-content"]').locator('[data-slot="card"]').first().click(),
-        ]);
+        // Click the first saved address
+        const setAddress = mutationResponse(page, 'SetDraftOrderShippingAddress');
+        await page.locator('[data-slot="popover-content"]').getByRole('radio').first().click();
+        await setAddress;
 
         // Step 5: Select a shipping method — inline cards (not a popover)
         // Shipping methods appear after address is set; wait for them
@@ -186,11 +194,9 @@ test.describe('Orders', () => {
         const shippingLabel = page.getByText('Standard Shipping', { exact: true });
         await shippingLabel.scrollIntoViewIfNeeded();
         await expect(shippingLabel).toBeVisible({ timeout: 5_000 });
-        // Wait for set-shipping-method mutation
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            shippingLabel.click(),
-        ]);
+        const setShippingMethod = mutationResponse(page, 'SetDraftOrderShippingMethod');
+        await shippingLabel.click();
+        await setShippingMethod;
 
         // Step 6: Complete the draft order
         const completeDraftButton = page.getByRole('button', { name: /Complete draft/i });
@@ -719,12 +725,10 @@ test.describe('Orders', () => {
         await customerPopover.getByLabel('First name').fill('Inline');
         await customerPopover.getByLabel('Last name').fill('Customer');
         await customerPopover.getByLabel('Email address').fill(email);
-        // The mutation runs and the customer becomes set on the order
-        await Promise.all([
-            page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-            customerPopover.getByRole('button', { name: /Create customer/i }).click(),
-        ]);
-        await expect(page.getByRole('button', { name: /Inline Customer/i })).toBeVisible({
+        await customerPopover.getByRole('button', { name: /Create customer/i }).click();
+
+        // The mutation runs and the customer becomes set on the order: its name links to the customer
+        await expect(page.getByRole('link', { name: /Inline Customer/i })).toBeVisible({
             timeout: 10_000,
         });
     });
@@ -905,8 +909,9 @@ test.describe('Orders', () => {
         await expect(page.getByText('123 Main St')).toBeVisible();
         await expect(page.getByText('London')).toBeVisible();
 
-        // Click the Edit button for the shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click the Edit button for the shipping address. Exact: the order line's
+        // "Edit custom fields" button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address should still be visible after clicking Edit
@@ -929,8 +934,9 @@ test.describe('Orders', () => {
         await page.goto(`/orders/${orderId}/modify`);
         await expect(page.getByRole('heading', { name: 'Modify order' })).toBeVisible({ timeout: 10_000 });
 
-        // Click "Edit" on shipping address
-        const editButtons = page.getByRole('button', { name: 'Edit' });
+        // Click "Edit" on shipping address. Exact: the order line's "Edit custom fields"
+        // button comes first in the page.
+        const editButtons = page.getByRole('button', { name: 'Edit', exact: true });
         await editButtons.first().click();
 
         // The address selector popover opens — switch to the "New address" tab
@@ -1406,7 +1412,10 @@ test.describe('Orders', () => {
             await dialog.getByTestId('refund-kit-quantity').fill('1');
             await dialog.getByRole('combobox').click();
             await page.getByRole('option').first().click();
-            await dialog.getByRole('button', { name: /Refund/i }).last().click();
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
             await expect(dialog).toBeHidden({ timeout: 10_000 });
 
             const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { quantity } } }`, {
@@ -1421,6 +1430,329 @@ test.describe('Orders', () => {
                 timeout: 10_000,
             });
             await expect(cancelledLines).toContainText(`Camera Lens (${E2E_KIT.name}) × 1`);
+        });
+    });
+
+    // Saved views: the user can save changes to an applied view with "Update view".
+    // The e2e server does not load the DashboardPlugin, which registers the settings-store
+    // fields for saved views and the permission for global views. These tests therefore
+    // use an in-memory settings store and add the permission to the current user.
+    test.describe('Saved views', () => {
+        const viewsTabs = (page: Page) => page.getByTestId('dt-views-tabs');
+
+        async function saveCurrentView(page: Page, name: string, scope: 'user' | 'global' = 'user') {
+            await viewsTabs(page).getByRole('button', { name: 'Save', exact: true }).click();
+            const dialog = page.getByRole('dialog');
+            await dialog.getByLabel('View Name').fill(name);
+            if (scope === 'global') {
+                await dialog.getByRole('radio', { name: 'Global View (visible to all users)' }).click();
+            }
+            await dialog.getByRole('button', { name: 'Save View' }).click();
+            await expect(viewsTabs(page).getByRole('tab', { name })).toBeVisible();
+        }
+
+        async function applyViewFromSheet(page: Page, name: string) {
+            await viewsTabs(page).getByRole('button', { name: 'View options' }).click();
+            await page.getByRole('menuitem', { name: 'Manage my views' }).click();
+            const row = page.getByRole('dialog').locator('div').filter({ hasText: name }).last();
+            await row.getByRole('button', { name: 'Apply' }).click();
+            await page.keyboard.press('Escape');
+        }
+
+        function seededView(
+            id: string,
+            name: string,
+            columnVisibility: Record<string, boolean>,
+            overrides: Record<string, unknown> = {},
+        ) {
+            const now = new Date().toISOString();
+            return {
+                id,
+                name,
+                scope: 'user',
+                filters: [],
+                searchTerm: 'saved-view-a',
+                columnConfig: { columnOrder: [], columnVisibility },
+                createdAt: now,
+                updatedAt: now,
+                ...overrides,
+            };
+        }
+
+        test('should update an applied personal view', async ({ page }) => {
+            const store = await mockSettingsStore(page);
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('saved-view-a');
+            await saveCurrentView(page, 'Personal view');
+            const [savedView] = savedViews(store, 'user');
+
+            // No "Update view" while the state matches the applied view.
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+
+            // Apply the view from the "Manage my views" sheet, then change the search term.
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
+            await applyViewFromSheet(page, 'Personal view');
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+
+            await lp.searchInput.fill('saved-view-b');
+            await expect(viewsTabs(page).getByText('Unsaved changes')).toBeVisible();
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Personal view" updated');
+
+            // The view keeps its ID and name, and no second view is created.
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+            const views = savedViews(store, 'user');
+            expect(views).toHaveLength(1);
+            expect(views[0]).toMatchObject({
+                id: savedView.id,
+                name: 'Personal view',
+                searchTerm: 'saved-view-b',
+            });
+        });
+
+        test('should save a column change to an applied view', async ({ page }) => {
+            const store = await mockSettingsStore(page);
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('saved-view-a');
+            await saveCurrentView(page, 'Column view');
+            const customerHeader = lp.dataTable.locator('thead th').filter({ hasText: /^customer$/i });
+            await expect(customerHeader).toBeVisible();
+
+            await lp.openColumnSettings();
+            await page.getByRole('menuitemcheckbox', { name: /^customer$/i }).click();
+            await page.keyboard.press('Escape');
+            await expect(customerHeader).toBeHidden();
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Column view" updated');
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+
+            // Show the column again, then re-apply the view: the column is hidden again.
+            await lp.openColumnSettings();
+            await page.getByRole('menuitemcheckbox', { name: /^customer$/i }).click();
+            await page.keyboard.press('Escape');
+            await expect(customerHeader).toBeVisible();
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
+            await viewsTabs(page).getByRole('tab', { name: 'Column view' }).click();
+            await expect(customerHeader).toBeHidden();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+            expect(savedViews(store, 'user')).toHaveLength(1);
+        });
+
+        // A view saved before a column existed does not store the visibility of that column.
+        test('should not offer "Update view" after applying a view that stores only some columns', async ({
+            page,
+        }) => {
+            await mockSettingsStore(page, {
+                userViews: [seededView('partial-view', 'Partial view', { id: false, type: false })],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Partial view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'Partial view' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+
+        // Two views with the same filters: the update goes to the view that the user applied.
+        test('should update the view applied from the sheet when another view has the same filters', async ({
+            page,
+        }) => {
+            const store = await mockSettingsStore(page, {
+                userViews: [
+                    seededView('original-view', 'Original view', {}),
+                    seededView('copied-view', 'Copied view', {}),
+                ],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await applyViewFromSheet(page, 'Copied view');
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'Copied view' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Copied view" updated');
+
+            const views = savedViews(store, 'user');
+            expect(views.find(v => v.id === 'original-view')).toMatchObject({ searchTerm: 'saved-view-a' });
+            expect(views.find(v => v.id === 'copied-view')).toMatchObject({ searchTerm: 'saved-view-b' });
+        });
+
+        // Clearing the search before typing a new term keeps the applied view.
+        test('should update the applied view after its search term is cleared and replaced', async ({
+            page,
+        }) => {
+            const store = await mockSettingsStore(page, {
+                userViews: [seededView('search-view', 'Search view', {})],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Search view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('');
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Search view" updated');
+
+            expect(savedViews(store, 'user')).toMatchObject([
+                { id: 'search-view', searchTerm: 'saved-view-b' },
+            ]);
+        });
+
+        // "All" clears the applied view also when it is already selected because the search is empty.
+        test('should not offer "Update view" after "All" is clicked with an empty search', async ({
+            page,
+        }) => {
+            await mockSettingsStore(page, {
+                userViews: [seededView('search-view', 'Search view', {})],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Search view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'All' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
+            await lp.searchInput.fill('saved-view-b');
+
+            await expect(viewsTabs(page).getByText('Unsaved view')).toBeVisible();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+
+        // A view without a search term clears the current search when it is applied from the sheet.
+        test('should clear the search when a view without a search term is applied from the sheet', async ({
+            page,
+        }) => {
+            await mockSettingsStore(page, {
+                userViews: [
+                    seededView(
+                        'filter-view',
+                        'Filter view',
+                        {},
+                        {
+                            filters: [{ id: 'code', value: { contains: 'saved-view' } }],
+                            searchTerm: undefined,
+                        },
+                    ),
+                ],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('stale search');
+            await applyViewFromSheet(page, 'Filter view');
+            await expect(lp.searchInput).toHaveValue('');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'Filter view' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+
+        test('should show an error when the server does not save the update', async ({ page }) => {
+            const store = await mockSettingsStore(page, {
+                userViews: [seededView('failing-view', 'Failing view', {})],
+                failSavedViewWrites: true,
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Failing view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+
+            await expect(
+                page
+                    .locator('[data-sonner-toast]')
+                    .filter({ hasText: 'Failed to update view "Failing view"' }),
+            ).toBeVisible();
+            await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'updated' })).toHaveCount(0);
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toBeVisible();
+            expect(savedViews(store, 'user')).toMatchObject([
+                { id: 'failing-view', searchTerm: 'saved-view-a' },
+            ]);
+        });
+
+        test('should update an applied global view with the permission', async ({ page }) => {
+            const store = await mockSettingsStore(page, { canManageGlobalViews: true });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('saved-view-a');
+            await saveCurrentView(page, 'Global view', 'global');
+            const [savedView] = savedViews(store, 'global');
+
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Global view" updated');
+
+            const views = savedViews(store, 'global');
+            expect(views).toHaveLength(1);
+            expect(views[0]).toMatchObject({
+                id: savedView.id,
+                name: 'Global view',
+                searchTerm: 'saved-view-b',
+            });
+            expect(savedViews(store, 'user')).toHaveLength(0);
+        });
+
+        test('should not offer "Update view" for a global view without the permission', async ({ page }) => {
+            const now = new Date().toISOString();
+            await mockSettingsStore(page, {
+                globalViews: [
+                    {
+                        id: 'global-view-1',
+                        name: 'Read-only view',
+                        scope: 'global',
+                        filters: [],
+                        searchTerm: 'saved-view-a',
+                        columnConfig: { columnOrder: [], columnVisibility: {} },
+                        createdAt: now,
+                        updatedAt: now,
+                    },
+                ],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Read-only view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('saved-view-b');
+
+            // The user can still save the state as a new view.
+            await expect(viewsTabs(page).getByText('Unsaved view')).toBeVisible();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
         });
     });
 
@@ -1502,14 +1834,15 @@ test.describe('Orders', () => {
             await expect(dialog.getByText(/Add payment/i).first()).toBeVisible();
 
             // the payment method options should open
-            const selectPaymentMethod = dialog.getByRole('button', { name: /Select item/ });
+            const selectPaymentMethod = dialog.getByRole('combobox', { name: /Select item/ });
             await expect(selectPaymentMethod).toBeVisible({ timeout: 10_000 });
             await selectPaymentMethod.click();
 
             // Options are labelled `${name} (${code})`. Match `test-payment` (created by
             // `createNewOrder`) exactly: `payment-methods.spec.ts` creates "E2E Test Payment",
             // and a substring match resolves to both until that spec renames or deletes it.
-            const standardPayment = dialog.getByRole('option', {
+            // The options list renders in a portal, outside the dialog.
+            const standardPayment = page.getByRole('option', {
                 name: 'Test Payment (test-payment)',
                 exact: true,
             });
@@ -1687,9 +2020,12 @@ test.describe('Orders', () => {
                 .getByRole('button', { name: /Refund/i })
                 .last()
                 .click();
+            // The test payment handler has no `createRefund`, so the Refund stays in the 'Pending' state.
             await expect(
-                page.locator('[data-sonner-toast]').filter({ hasText: 'Refund processed successfully' }),
-            ).toBeVisible({ timeout: 10_000 });
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Refund pending' }),
+            ).toBeVisible({
+                timeout: 10_000,
+            });
             await expect(dialog).toBeHidden();
             await orderRefetched;
 
@@ -2127,6 +2463,63 @@ test.describe('Orders', () => {
             expect(refunds[0].destination).toBeNull();
         });
 
+        // #5803 — Refund & Cancel must not cancel the order items when the refund fails
+        test('should not cancel the order items when the refund fails', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidOrder(client);
+            const linesBefore = await getOrderLineQuantities(client, orderId);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByRole('button', { name: /Fulfill order/i })).toBeVisible({
+                timeout: 10_000,
+            });
+
+            const dialog = await allocateWholeRefundToDestination(page, 'failing-voucher');
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
+
+            await expect(
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Voucher service unavailable' }),
+            ).toBeVisible({ timeout: 10_000 });
+
+            expect(await getOrderLineQuantities(client, orderId)).toEqual(linesBefore);
+        });
+
+        // #5803 — a refund declined by the payment provider is not a success, and cancels nothing
+        test('should report a declined refund and not cancel the order items', async ({ page }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidOrder(client);
+            const linesBefore = await getOrderLineQuantities(client, orderId);
+
+            await page.goto(`/orders/${orderId}`);
+            await expect(page.getByRole('button', { name: /Fulfill order/i })).toBeVisible({
+                timeout: 10_000,
+            });
+
+            const dialog = await allocateWholeRefundToDestination(page, 'declining-voucher');
+            await dialog
+                .getByRole('button', { name: /Refund/i })
+                .last()
+                .click();
+
+            await expect(
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Voucher refund declined' }),
+            ).toBeVisible({ timeout: 10_000 });
+            await expect(
+                page.locator('[data-sonner-toast]').filter({ hasText: 'Refund processed successfully' }),
+            ).toHaveCount(0);
+
+            expect(await getOrderLineQuantities(client, orderId)).toEqual(linesBefore);
+        });
+
         // #4563 — refund with manual total override
         test('should allow manual refund total override', async ({ page }) => {
             test.setTimeout(60_000);
@@ -2213,9 +2606,11 @@ test.describe('Orders', () => {
             expect(order.state).toBe('Cancelled');
             expect(order.totalWithTax).toBe(0);
             expect(order.payments.map((p: { state: string }) => p.state)).toEqual(['Authorized']);
-            // The action bar no longer offers to cancel the order. It has no other dropdown item,
-            // so the dropdown is gone.
-            await expect(page.getByTestId('action-bar-dropdown-trigger')).toHaveCount(0);
+            // The action bar no longer offers to cancel the order. Its menu still holds the entity info.
+            await page.getByTestId('action-bar-dropdown-trigger').click();
+            const menu = page.locator('[data-slot="dropdown-menu-content"]');
+            await expect(menu.getByTestId('entity-info')).toBeVisible();
+            await expect(menu.getByRole('menuitem', { name: /^Cancel order$/i })).toHaveCount(0);
         });
 
         test('should cancel an order awaiting an additional payment when only an authorized payment exists', async ({
@@ -2262,6 +2657,25 @@ test.describe('Orders', () => {
             await expect(page.getByTestId('order-state-control')).toContainText(/Cancelled/i, {
                 timeout: 10_000,
             });
+        });
+
+        // #6037 — "Refund & Cancel" must open the refund dialog on a mobile viewport
+        test('should open the refund dialog from the action bar menu on a mobile viewport', async ({
+            page,
+        }) => {
+            test.setTimeout(60_000);
+
+            const client = new VendureAdminClient(page);
+            await client.login();
+            const orderId = await createPaidOrder(client);
+
+            await page.setViewportSize({ width: 390, height: 844 });
+            await page.goto(`/orders/${orderId}`);
+            await openRefundDialog(page);
+
+            const dialog = page.getByRole('dialog');
+            await expect(dialog).toBeVisible({ timeout: 5_000 });
+            await expect(dialog.getByTestId('refund-quantity').first()).toBeVisible();
         });
 
         test('should offer refund and cancel rather than cancel when a payment is settled', async ({
@@ -2334,22 +2748,22 @@ test.describe('Orders', () => {
                     await expect(page.getByText('Seller orders')).toBeVisible({ timeout: 15_000 });
                     await expect(page.getByText('Acme Goods')).toBeVisible();
                     await expect(page.getByText('Bolt Supplies')).toBeVisible();
-                    await expect(page.getByRole('button', { name: acmeOrder.code })).toBeVisible();
-                    await expect(page.getByRole('button', { name: boltOrder.code })).toBeVisible();
+                    await expect(page.getByRole('link', { name: acmeOrder.code })).toBeVisible();
+                    await expect(page.getByRole('link', { name: boltOrder.code })).toBeVisible();
 
                     await saveScreenshot(page, 'b3-seller-orders-card');
                 });
 
-                await test.step('Seller order page opens with the Seller badge', async () => {
-                    await page.getByRole('button', { name: acmeOrder.code }).click();
+                await test.step('Seller order page opens and names its Seller', async () => {
+                    await page.getByRole('link', { name: acmeOrder.code }).click();
                     await expect(page).toHaveURL(
                         new RegExp(`/orders/${aggregateOrderId}/seller-orders/${acmeOrderId}`),
                         { timeout: 15_000 },
                     );
-                    await expect(page.getByText('Seller order', { exact: true })).toBeVisible({
-                        timeout: 15_000,
-                    });
-                    await expect(page.getByText('Acme Goods')).toBeVisible();
+                    // The page title is for screen readers: it names the seller order and its Seller
+                    const title = page.getByRole('heading', { level: 1 });
+                    await expect(title).toContainText('Seller order', { timeout: 15_000 });
+                    await expect(title).toContainText('Acme Goods');
                 });
 
                 await test.step('Orders list shows the Seller column and filters by Seller', async () => {
@@ -2601,6 +3015,37 @@ async function ensureTestPaymentMethod(client: VendureAdminClient) {
 async function createNewOrder(client: VendureAdminClient) {
     await ensureTestPaymentMethod(client);
 
+    // Ensure `test-shipping` exists, for the same reason: `shipping-methods.spec.ts` creates
+    // and deletes methods in parallel, so the seeded methods are not reliable here.
+    const { shippingMethods } = await client.gql(
+        `query { shippingMethods(options: { filter: { code: { eq: "test-shipping" } } }) { items { id } } }`,
+    );
+    let shippingMethodId: string | undefined = shippingMethods.items[0]?.id;
+    if (!shippingMethodId) {
+        const { createShippingMethod } = await client.gql(`
+            mutation {
+                createShippingMethod(input: {
+                    code: "test-shipping"
+                    fulfillmentHandler: "manual-fulfillment"
+                    checker: {
+                        code: "default-shipping-eligibility-checker",
+                        arguments: [{ name: "orderMinimum", value: "0" }]
+                    }
+                    calculator: {
+                        code: "default-shipping-calculator",
+                        arguments: [
+                            { name: "rate", value: "500" }
+                            { name: "taxRate", value: "0" }
+                            { name: "includesTax", value: "auto" }
+                        ]
+                    }
+                    translations: [{ languageCode: en, name: "Order Spec Shipping", description: "" }]
+                }) { id }
+            }
+        `);
+        shippingMethodId = createShippingMethod.id;
+    }
+
     const { createDraftOrder } = await client.gql(`mutation { createDraftOrder { id } }`);
     const orderId: string = createDraftOrder.id;
 
@@ -2650,6 +3095,11 @@ async function createNewOrder(client: VendureAdminClient) {
     `,
         { orderId },
     );
+    if (!methods.some((method: { id: string }) => method.id === shippingMethodId)) {
+        throw new Error(
+            `The test-shipping method (${shippingMethodId}) is not eligible for draft order ${orderId}.`,
+        );
+    }
     await client.gql(
         `
         mutation ($orderId: ID!, $methodId: ID!) {
@@ -2658,7 +3108,7 @@ async function createNewOrder(client: VendureAdminClient) {
             }
         }
     `,
-        { orderId, methodId: methods[0].id },
+        { orderId, methodId: shippingMethodId },
     );
 
     await client.gql(
@@ -2976,6 +3426,37 @@ function isOrderDetailResponse(response: Response) {
     return response.request().postData()?.includes('query GetOrder(') ?? false;
 }
 
+async function getOrderLineQuantities(client: VendureAdminClient, orderId: string) {
+    const { order } = await client.gql(`query ($id: ID!) { order(id: $id) { lines { id quantity } } }`, {
+        id: orderId,
+    });
+    return order.lines as Array<{ id: string; quantity: number }>;
+}
+
+/**
+ * Opens the refund dialog, refunds one unit of the first line with "cancel" left checked, and moves
+ * the whole refund from the original payment to the given destination.
+ */
+async function allocateWholeRefundToDestination(page: Page, destinationCode: string) {
+    await openRefundDialog(page);
+    const dialog = page.locator('[role="dialog"]');
+    await expect(dialog).toBeVisible({ timeout: 5_000 });
+
+    await dialog.getByTestId('refund-quantity').first().fill('1');
+    await dialog.getByRole('combobox').click();
+    await page.getByRole('option').first().click();
+
+    const paymentRow = dialog.getByTestId(/^refund-target-payment-/);
+    const fullAmount = await paymentRow.getByTestId('refund-target-amount').inputValue();
+    await paymentRow.getByRole('checkbox').uncheck();
+    await dialog
+        .getByTestId(`refund-target-${destinationCode}`)
+        .getByTestId('refund-target-amount')
+        .fill(fullAmount);
+    await expect(dialog.getByText(/Allocated refund amounts must equal refund total/i)).toHaveCount(0);
+    return dialog;
+}
+
 /**
  * Opens the refund dialog from the order detail page via the action bar dropdown.
  */
@@ -2989,4 +3470,77 @@ async function openRefundDialog(page: Page) {
         .getByText(/Refund/i)
         .first()
         .click();
+}
+
+type SettingsStore = Record<string, unknown>;
+
+const SAVED_VIEWS_KEYS = {
+    user: 'vendure.dashboard.userSavedViews',
+    global: 'vendure.dashboard.globalSavedViews',
+};
+
+/**
+ * Serves the settings-store queries from an in-memory store. With `canManageGlobalViews`,
+ * the current user also gets the permission to manage global views. With
+ * `failSavedViewWrites`, writes of saved views fail as the server reports them.
+ */
+async function mockSettingsStore(
+    page: Page,
+    options: {
+        userViews?: unknown[];
+        globalViews?: unknown[];
+        canManageGlobalViews?: boolean;
+        failSavedViewWrites?: boolean;
+    } = {},
+): Promise<SettingsStore> {
+    const store: SettingsStore = {};
+    if (options.userViews) {
+        store[SAVED_VIEWS_KEYS.user] = { 'order-list': { 'list-table': options.userViews } };
+    }
+    if (options.globalViews) {
+        store[SAVED_VIEWS_KEYS.global] = { 'order-list': { 'list-table': options.globalViews } };
+    }
+    await page.route('**/admin-api**', async route => {
+        const request = route.request();
+        const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
+        const query: string = body?.query ?? '';
+        if (query.includes('GetSettingsStoreValue')) {
+            return route.fulfill({
+                json: { data: { getSettingsStoreValue: store[body.variables.key] ?? null } },
+            });
+        }
+        if (query.includes('SetSettingsStoreValue')) {
+            const { key, value } = body.variables.input;
+            if (options.failSavedViewWrites && Object.values(SAVED_VIEWS_KEYS).includes(key)) {
+                return route.fulfill({
+                    json: { data: { setSettingsStoreValue: { key, result: false, error: 'Write failed' } } },
+                });
+            }
+            store[key] = value;
+            return route.fulfill({
+                json: { data: { setSettingsStoreValue: { key, result: true, error: null } } },
+            });
+        }
+        if (options.canManageGlobalViews && query.includes('CurrentUserInformation')) {
+            const response = await route.fetch();
+            const json = await response.json();
+            const scopes = json.data?.me?.scopes;
+            if (Array.isArray(scopes?.global)) {
+                scopes.global.push('WriteDashboardGlobalViews');
+            }
+            for (const storeScope of scopes?.stores ?? []) {
+                storeScope.permissions.push('WriteDashboardGlobalViews');
+            }
+            return route.fulfill({ response, json });
+        }
+        return route.fallback();
+    });
+    return store;
+}
+
+function savedViews(store: SettingsStore, scope: 'user' | 'global'): Array<Record<string, unknown>> {
+    const views = store[SAVED_VIEWS_KEYS[scope]] as
+        | Record<string, Record<string, Array<Record<string, unknown>>>>
+        | undefined;
+    return views?.['order-list']?.['list-table'] ?? [];
 }

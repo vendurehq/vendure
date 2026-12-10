@@ -5,8 +5,8 @@ import {
     OrderStateCell,
 } from '@/vdb/components/shared/table-cell/order-table-cell-components.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { ErrorState } from '@/vdb/components/ui/state-views.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { useWidgetFilters } from '@/vdb/hooks/use-widget-filters.js';
@@ -21,7 +21,6 @@ export const WIDGET_ID = 'latest-orders-widget';
 
 export function LatestOrdersWidget() {
     const { t } = useLingui();
-    const { formatRelativeDate } = useLocalFormat();
     const { dateRange } = useWidgetFilters();
     const { setTableSettings, settings } = useUserSettings();
     const tableSettings = settings.tableSettings?.[WIDGET_ID];
@@ -55,7 +54,7 @@ export function LatestOrdersWidget() {
             {/* The plain frame resolves its band and edge-cell spacing against the
                 host card's --card-px, so the CardContent padding around the widget
                 body must be cancelled for the bands to run edge to edge. */}
-            <div className="-mx-(--card-px)">
+            <div className="-ms-(--card-ps) -me-(--card-px)">
                 <PaginatedListDataTable
                     frame="plain"
                     page={page}
@@ -107,9 +106,10 @@ export function LatestOrdersWidget() {
                             header: t`Placed At`,
                             cell: ({ row }) => {
                                 return (
-                                    <span className="capitalize">
-                                        {formatRelativeDate(row.original.orderPlacedAt ?? new Date())}
-                                    </span>
+                                    <RelativeTime
+                                        className="capitalize"
+                                        value={row.original.orderPlacedAt ?? new Date()}
+                                    />
                                 );
                             },
                         },

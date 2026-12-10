@@ -4,6 +4,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
+import { DataTableRowLink } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { PlusIcon } from 'lucide-react';
 
 import { useCanCreateInStore } from '../../../../common/settings-store/settings-store.js';
@@ -33,15 +34,15 @@ export function StoreMarketsTable({ storeId }: Readonly<{ storeId: string }>) {
                 </TableHeader>
                 <TableBody>
                     {data?.items.map(market => (
-                        <TableRow key={market.id}>
+                        <TableRow key={market.id} className="group/row">
                             <TableCell>
-                                <Link
-                                    to="/markets/$id"
-                                    params={{ id: market.id }}
-                                    className="hover:underline"
+                                <DataTableRowLink
+                                    render={
+                                        <Link to="/markets/$id" params={{ id: market.id }} preload={false} />
+                                    }
                                 >
                                     {market.code}
-                                </Link>{' '}
+                                </DataTableRowLink>{' '}
                                 {market.isDefault ? (
                                     <Badge variant="outline">
                                         <Trans>Default</Trans>

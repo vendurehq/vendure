@@ -2,8 +2,8 @@ import { CustomerStoreLinkStrategy } from './customer-store-link-strategy';
 
 /**
  * @description
- * The default {@link CustomerStoreLinkStrategy}: a Customer is linked to every Store of its pool
- * which it signs in to.
+ * The default {@link CustomerStoreLinkStrategy}. Links a Customer to every Store in the Customer's
+ * pool on sign-in.
  *
  * @docsCategory auth
  * @docsPage CustomerStoreLinkStrategy

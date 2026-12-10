@@ -77,7 +77,7 @@ export function SelectWithOptions({
                 value={value || []}
                 onChange={onChange}
                 items={multiSelectItems}
-                placeholder={placeholder ? String(placeholder) : 'Select options'}
+                placeholder={placeholder ? String(placeholder) : undefined}
                 className={readOnly ? 'opacity-50 pointer-events-none' : ''}
             />
         );

@@ -151,7 +151,6 @@ export interface TelemetryConfig {
     corsWildcardOrigin?: boolean;
     tokenMethods?: string[];
     requireVerification?: boolean;
-    authDisabled?: boolean;
     /** True when superadmin identifier and password are both left at the 'superadmin' default */
     defaultSuperadminCredentials?: boolean;
     cookieSecure?: boolean;

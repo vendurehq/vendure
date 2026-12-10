@@ -38,6 +38,11 @@ import { BullMQPluginOptions, CustomScriptDefinition } from './types';
 import { flattenJobFilter, getPrefix } from './utils';
 
 /**
+ * How long a Worker being closed may take to finish connecting before it is closed anyway.
+ */
+const WORKER_READY_TIMEOUT_MS = 5000;
+
+/**
  * @description
  * This JobQueueStrategy uses [BullMQ](https://docs.bullmq.io/) to implement a push-based job queue
  * on top of Redis. It should not be used alone, but as part of the {@link BullMQJobQueuePlugin}.
@@ -169,12 +174,8 @@ export class BullMQJobQueueStrategy implements InspectableJobQueueStrategy {
     }
 
     async destroy() {
-        const workerClosePromises = Array.from(this.workers.values()).map(w => w.close());
-        await Promise.all([
-            this.queue.close(),
-            this.jobListIndexService?.close(),
-            ...workerClosePromises,
-        ]);
+        const workerClosePromises = Array.from(this.workers.values()).map(w => this.closeWorker(w));
+        await Promise.all([this.queue.close(), this.jobListIndexService?.close(), ...workerClosePromises]);
         const results = await Promise.allSettled([
             this.cancellationSub?.quit(),
             this.ownsRedisConnection ? this.redisConnection.quit() : undefined,
@@ -440,9 +441,7 @@ export class BullMQJobQueueStrategy implements InspectableJobQueueStrategy {
                     void checkActive();
                 }, 2000);
 
-                for (const worker of this.workers.values()) {
-                    await worker.close();
-                }
+                await Promise.all(Array.from(this.workers.values()).map(w => this.closeWorker(w)));
                 Logger.info(`Worker(s) closed`, loggerCtx);
                 await this.queue.close();
                 clearTimeout(timer);
@@ -452,6 +451,36 @@ export class BullMQJobQueueStrategy implements InspectableJobQueueStrategy {
                 Logger.error(e, loggerCtx, e.stack);
             }
         }
+    }
+
+    /**
+     * A Worker opens its own blocking connection, and reads the Redis version over it before it
+     * is ready. Closing the Worker before that read returns causes an unhandled rejection:
+     *
+     * 1. BullMQ removes all of the connection's listeners, including its 'error' listener.
+     * 2. The pending read then fails with "Connection is closed.".
+     * 3. BullMQ re-emits that failure as an 'error' event.
+     * 4. Nothing listens for it, so EventEmitter throws and the rejection is unhandled.
+     *
+     * So we let the Worker become ready before closing it. The wait is bounded, because the
+     * Worker never becomes ready while Redis is unreachable.
+     *
+     * A Worker that is already closing is not waited for again, so destroy() after stop() does
+     * not repeat the wait.
+     */
+    private async closeWorker(worker: Worker) {
+        if (worker.closing) {
+            return worker.closing;
+        }
+        let timer: NodeJS.Timeout | undefined;
+        await Promise.race([
+            worker.waitUntilReady().catch(() => undefined),
+            new Promise<void>(resolve => {
+                timer = setTimeout(resolve, WORKER_READY_TIMEOUT_MS);
+            }),
+        ]);
+        clearTimeout(timer);
+        await worker.close();
     }
 
     private async setActiveJobAsCancelled(jobId: string) {

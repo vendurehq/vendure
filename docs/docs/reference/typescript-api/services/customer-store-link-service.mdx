@@ -80,16 +80,14 @@ Links the Customer of the active User to the active Store when it signs in, or m
 authenticated request, there, unless the [CustomerStoreLinkStrategy](/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy) declines. Called
 by the AuthGuard when a session's active Channel changes.
 
-A global context serves the whole pool, so it links nothing. `disableAuth` links without
-asking the strategy.
+A global context serves the whole pool, so it links nothing.
 ### tryLinkCustomer
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customer: <a href='/reference/typescript-api/entities/customer#customer'>Customer</a>) => Promise<void>`}   />
 
 Links the Customer to the active Store, unless the [CustomerStoreLinkStrategy](/reference/typescript-api/auth/customer-store-link-strategy#customerstorelinkstrategy)declines. Used when a Customer signs in, and when a registered account is verified.
 
-A global context serves the whole pool, so it links nothing. `disableAuth` links without
-asking the strategy.
+A global context serves the whole pool, so it links nothing.
 
 
 </div>

@@ -124,6 +124,7 @@ msgstr "To miejsce docelowe znajduje się na lokalnym komputerze. Każda aplikac
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Spowoduje to natychmiastowe cofnięcie dostępu klienta. Klient będzie musiał ponownie autoryzować, aby połączyć się ponownie."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Czas"
 

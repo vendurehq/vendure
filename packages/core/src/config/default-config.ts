@@ -119,7 +119,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         apolloServerPlugins: [],
     },
     authOptions: {
-        disableAuth: false,
         tokenMethod: 'cookie',
         cookieOptions: {
             secret: randomBytes(16).toString('base64url'),
@@ -180,6 +179,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         entityIdStrategy: new AutoIncrementIdStrategy(),
         moneyStrategy: new DefaultMoneyStrategy(),
         entityDuplicators: defaultEntityDuplicators,
+        entityInterceptors: [],
         channelCacheTtl: 30000,
         zoneCacheTtl: 30000,
         taxRateCacheTtl: 30000,

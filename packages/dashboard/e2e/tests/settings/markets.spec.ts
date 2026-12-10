@@ -80,7 +80,7 @@ test.describe('Market settings', () => {
             await page.goto(`/stores/${storeId}`);
             const markets = page.getByTestId('store-markets');
             await expect(markets.getByRole('link', { name: storeCode })).toBeVisible({ timeout: 10_000 });
-            await markets.getByRole('button', { name: 'Add market' }).click();
+            await markets.getByRole('link', { name: 'Add market' }).click();
             await expect(page).toHaveURL(new RegExp(`/markets/new\\?storeId=${storeId}`));
 
             const dp = detailPage(page);
@@ -112,7 +112,7 @@ test.describe('Market settings', () => {
             const products = page.getByTestId('catalog-item-list-product');
             await expect(products.getByText('None')).toBeVisible({ timeout: 10_000 });
 
-            await products.getByRole('button', { name: 'Add product' }).click();
+            await products.getByRole('combobox', { name: 'Add product' }).click();
             await page.getByPlaceholder('Search products...').fill('Laptop');
             await page
                 .getByRole('option', { name: /Laptop/ })
@@ -190,7 +190,7 @@ test.describe('Markets in the All Stores scope', () => {
             });
             await saveScreenshot(page, 'a4-markets-global-scope');
 
-            await page.getByRole('button', { name: 'New Market' }).click();
+            await page.getByRole('link', { name: 'New Market' }).click();
             await expect(page).toHaveURL(new RegExp(`/markets/new\\?storeId=${storeId}`));
             await expect(page.getByTestId('store-picker')).toContainText(storeCode);
             const dp = new BaseDetailPage(page, {

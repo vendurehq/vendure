@@ -1,8 +1,10 @@
 import { Button } from '@/vdb/components/ui/button.js';
-import { Chip } from '@/vdb/components/ui/chip.js';
+import { Chip, type ChipRemoveProps } from '@/vdb/components/ui/chip.js';
 import { ConfirmDialog } from '@/vdb/components/ui/confirm-dialog.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Plus, Trash2 } from 'lucide-react';
@@ -77,6 +79,10 @@ export function RoleAssignmentsTable({
     onScopeSelect,
 }: Readonly<RoleAssignmentsTableProps>) {
     const { t } = useLingui();
+    const { permissionsLoaded } = usePermissions();
+    // Until the permissions load, the edit controls keep their place, disabled, so the
+    // table does not grow when they appear. They go only if editing is not allowed.
+    const editShown = canEdit || !permissionsLoaded;
     const scopes = useMemo(() => assignments.map(a => a.scope), [assignments]);
     const { labelFor } = useScopeLabels(scopes);
     const [filter, setFilter] = useState('');
@@ -128,13 +134,13 @@ export function RoleAssignmentsTable({
                         <TableHead>
                             <Trans>Scopes</Trans>
                         </TableHead>
-                        {canEdit && <TableHead className="w-12" />}
+                        {editShown && <TableHead className="w-12" />}
                     </TableRow>
                 </TableHeader>
                 <TableBody>
                     {visibleGroups.length === 0 && (
                         <TableRow>
-                            <TableCell colSpan={canEdit ? 3 : 2} className="text-muted-foreground">
+                            <TableCell colSpan={editShown ? 3 : 2} className="text-muted-foreground">
                                 {groups.length === 0 ? (
                                     <Trans>No roles assigned</Trans>
                                 ) : (
@@ -174,39 +180,45 @@ export function RoleAssignmentsTable({
                                     <div className="flex flex-wrap items-center gap-1.5">
                                         {shown.map(assignment => {
                                             const label = labelFor(assignment.scope);
+                                            const removeProps: ChipRemoveProps = editShown
+                                                ? {
+                                                      onRemove: () =>
+                                                          onRemove([
+                                                              {
+                                                                  roleId: group.roleId,
+                                                                  scope: assignment.scope,
+                                                              },
+                                                          ]),
+                                                      removeLabel: t`Remove ${roleLabel(group)} at ${label}`,
+                                                  }
+                                                : {};
                                             return (
                                                 <Chip
                                                     key={scopeKey(assignment.scope)}
                                                     variant="default"
-                                                    className="text-xs"
                                                     data-testid="role-assignment-scope"
-                                                    onRemove={
-                                                        canEdit
-                                                            ? () =>
-                                                                  onRemove([
-                                                                      {
-                                                                          roleId: group.roleId,
-                                                                          scope: assignment.scope,
-                                                                      },
-                                                                  ])
-                                                            : undefined
-                                                    }
-                                                    removeLabel={
-                                                        canEdit
-                                                            ? t`Remove ${roleLabel(group)} at ${label}`
-                                                            : undefined
-                                                    }
-                                                    disabled={busy}
+                                                    {...removeProps}
+                                                    disabled={busy || !canEdit}
                                                 >
                                                     {onScopeSelect ? (
-                                                        <button
-                                                            type="button"
-                                                            className="hover:underline"
-                                                            title={t`Show permissions`}
-                                                            onClick={() => onScopeSelect(assignment.scope)}
-                                                        >
-                                                            {label}
-                                                        </button>
+                                                        <Tooltip>
+                                                            <TooltipTrigger
+                                                                render={
+                                                                    <button
+                                                                        type="button"
+                                                                        className="hover:underline"
+                                                                        onClick={() =>
+                                                                            onScopeSelect(assignment.scope)
+                                                                        }
+                                                                    />
+                                                                }
+                                                            >
+                                                                {label}
+                                                            </TooltipTrigger>
+                                                            <TooltipContent>
+                                                                <Trans>Show permissions</Trans>
+                                                            </TooltipContent>
+                                                        </Tooltip>
                                                     ) : (
                                                         label
                                                     )}
@@ -221,6 +233,7 @@ export function RoleAssignmentsTable({
                                                 type="button"
                                                 variant="link"
                                                 size="sm"
+                                                // eslint-disable-next-line button-repaint/no-restricted-syntax -- an inline text link: no Button size has the line height
                                                 className="h-auto px-1"
                                                 onClick={() => toggleExpanded(group.roleId)}
                                             >
@@ -233,11 +246,11 @@ export function RoleAssignmentsTable({
                                         )}
                                     </div>
                                 </TableCell>
-                                {canEdit && (
+                                {editShown && (
                                     <TableCell className="align-top">
                                         <RemoveRoleButton
                                             scopeCount={totalCount}
-                                            disabled={busy}
+                                            disabled={busy || !canEdit}
                                             onRemove={() => onRemove(toValues(fullGroup))}
                                             onConfirmRemove={() => setGroupToRemove(fullGroup)}
                                         />
@@ -248,10 +261,16 @@ export function RoleAssignmentsTable({
                     })}
                 </TableBody>
             </Table>
-            {canEdit && !adding && (
+            {editShown && !adding && (
                 <div>
-                    <Button type="button" variant="outline" size="sm" onClick={() => setAdding(true)}>
-                        <Plus className="h-4 w-4" />
+                    <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setAdding(true)}
+                        disabled={!canEdit}
+                    >
+                        <Plus />
                         <Trans>Add role</Trans>
                     </Button>
                 </div>
@@ -307,16 +326,22 @@ function RemoveRoleButton({
     const single = scopeCount === 1;
     const label = single ? t`Remove role` : t`Remove from all scopes`;
     return (
-        <Button
-            type="button"
-            variant="ghost"
-            size="icon"
-            aria-label={label}
-            title={label}
-            disabled={disabled}
-            onClick={() => (single ? onRemove() : onConfirmRemove())}
-        >
-            <Trash2 className="h-4 w-4" />
-        </Button>
+        <Tooltip>
+            <TooltipTrigger
+                render={
+                    <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        aria-label={label}
+                        disabled={disabled}
+                        onClick={() => (single ? onRemove() : onConfirmRemove())}
+                    />
+                }
+            >
+                <Trash2 className="h-4 w-4" />
+            </TooltipTrigger>
+            <TooltipContent>{label}</TooltipContent>
+        </Tooltip>
     );
 }

@@ -15,9 +15,9 @@ import { DuplicateBulkAction } from '../../../../common/duplicate-bulk-action.js
 import { deleteCollectionsDocument } from '../collections.graphql.js';
 import { MoveCollectionsDialog } from './move-collections-dialog.js';
 
-export const ListCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const ListCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
     const queryClient = useQueryClient();
-    const count = selection.length;
+    const count = selectedRowIds.length;
 
     return (
         <ListInStoreBulkAction
@@ -36,7 +36,7 @@ export const ListCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ sel
             mutationFn={storeIds =>
                 api.mutate(setCollectionsStoreListingDocument, {
                     input: {
-                        collectionIds: selection.map(s => s.id),
+                        collectionIds: selectedRowIds,
                         storeIds,
                         listed: true,
                     },
@@ -53,9 +53,9 @@ export const ListCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ sel
     );
 };
 
-export const HideCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const HideCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
     const queryClient = useQueryClient();
-    const count = selection.length;
+    const count = selectedRowIds.length;
 
     return (
         <ListInStoreBulkAction
@@ -74,7 +74,7 @@ export const HideCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ sel
             mutationFn={storeIds =>
                 api.mutate(setCollectionsStoreListingDocument, {
                     input: {
-                        collectionIds: selection.map(s => s.id),
+                        collectionIds: selectedRowIds,
                         storeIds,
                         listed: false,
                     },
@@ -91,7 +91,11 @@ export const HideCollectionsInStoreBulkAction: BulkActionComponent<any> = ({ sel
     );
 };
 
-export const DuplicateCollectionsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const DuplicateCollectionsBulkAction: BulkActionComponent<any> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     const queryClient = useQueryClient();
     return (
         <DuplicateBulkAction
@@ -100,6 +104,7 @@ export const DuplicateCollectionsBulkAction: BulkActionComponent<any> = ({ selec
             requiredPermissions={['UpdateCatalog', 'UpdateCollection']}
             entityName="Collection"
             selection={selection}
+            selectedRowIds={selectedRowIds}
             table={table}
             onSuccess={() => {
                 queryClient.invalidateQueries({ queryKey: ['childCollections'] });
@@ -108,7 +113,11 @@ export const DuplicateCollectionsBulkAction: BulkActionComponent<any> = ({ selec
     );
 };
 
-export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     return (
         <DeleteBulkAction
             mutationDocument={deleteCollectionsDocument}
@@ -116,12 +125,13 @@ export const DeleteCollectionsBulkAction: BulkActionComponent<any> = ({ selectio
             requiredPermissions={['DeleteCatalog', 'DeleteCollection']}
             invalidateQueries={['childCollections']}
             selection={selection}
+            selectedRowIds={selectedRowIds}
             table={table}
         />
     );
 };
 
-export const MoveCollectionsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const MoveCollectionsBulkAction: BulkActionComponent<any> = ({ selection, missingRowIds, table }) => {
     const [dialogOpen, setDialogOpen] = useState(false);
     const { refetchPaginatedList } = usePaginatedList();
 
@@ -131,7 +141,8 @@ export const MoveCollectionsBulkAction: BulkActionComponent<any> = ({ selection,
     };
 
     const handleResetExpanded = () => {
-        const refreshChildCaches = (table.options.meta as { refreshChildCaches: () => void })?.refreshChildCaches;
+        const refreshChildCaches = (table.options.meta as { refreshChildCaches: () => void })
+            ?.refreshChildCaches;
         if (refreshChildCaches) {
             refreshChildCaches();
         }
@@ -144,7 +155,9 @@ export const MoveCollectionsBulkAction: BulkActionComponent<any> = ({ selection,
                 onClick={() => setDialogOpen(true)}
                 label={<Trans>Move</Trans>}
                 icon={FolderTree}
-                closeOnClick={false}
+                // Moving needs each collection's data, which rows on other pages do not have loaded.
+                disabled={missingRowIds.length > 0}
+                disabledReason={<Trans>Go to the pages of all selected collections first</Trans>}
             />
             <MoveCollectionsDialog
                 open={dialogOpen}

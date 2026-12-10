@@ -1,6 +1,7 @@
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Table } from '@tanstack/react-table';
-import { EllipsisVertical, RefreshCw } from 'lucide-react';
+import { Ellipsis } from 'lucide-react';
+import { RefreshIcon } from '../shared/refresh-icon.js';
 import { Button } from '../ui/button.js';
 import {
     DropdownMenu,
@@ -26,7 +27,7 @@ interface DataTableSettingsMenuProps<TData> {
 
 /**
  * The single trigger for the table-level controls: refresh and column
- * settings live behind one Settings2 icon button instead of a row of separate
+ * settings live behind one ⋯ icon button instead of a row of separate
  * buttons. The trigger keeps the `dt-column-settings-trigger` testid the e2e
  * suite (and any user tests) target.
  */
@@ -37,6 +38,8 @@ export function DataTableSettingsMenu<TData>({
     isLoading,
 }: Readonly<DataTableSettingsMenuProps<TData>>) {
     const showColumnControls = !disableViewOptions;
+
+    const { t } = useLingui();
 
     if (!showColumnControls && onRefresh == null) {
         return null;
@@ -51,24 +54,29 @@ export function DataTableSettingsMenu<TData>({
                             render={
                                 <Button
                                     variant="outline"
-                                    size="icon-sm"
+                                    size="icon"
+                                    aria-label={t`Table settings`}
                                     data-testid="dt-column-settings-trigger"
                                 />
                             }
                         />
                     }
                 >
-                    <EllipsisVertical />
+                    <Ellipsis />
                 </TooltipTrigger>
                 <TooltipContent>
                     <Trans>Table settings</Trans>
                 </TooltipContent>
             </Tooltip>
-            <DropdownMenuContent align="end" className="flex max-h-[70vh] w-max min-w-56 max-w-80 flex-col">
+            <DropdownMenuContent className="flex max-h-[70vh] w-max min-w-56 max-w-80 flex-col">
                 {onRefresh && (
                     <>
-                        <DropdownMenuItem onClick={onRefresh} data-testid="dt-refresh-button">
-                            <RefreshCw className={isLoading ? 'animate-rotate' : ''} />
+                        <DropdownMenuItem
+                            onClick={onRefresh}
+                            aria-busy={isLoading}
+                            data-testid="dt-refresh-button"
+                        >
+                            <RefreshIcon spinning={isLoading} />
                             <Trans>Refresh</Trans>
                         </DropdownMenuItem>
                         {showColumnControls && <DropdownMenuSeparator />}

@@ -23,7 +23,6 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { CreateRefundResult, PaymentMethodHandler } from '../../config/payment/payment-method-handler';
 import { RefundDestinationStrategy } from '../../config/payment/refund-destination-strategy';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { RefundLine } from '../../entity/order-line-reference/refund-line.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -165,8 +164,8 @@ export class PaymentService {
             paymentMethod,
         );
         const initialState = 'Created';
-        // The DB-write sequence below (payment create, state transition, save, relation
-        // add, onTransitionEnd hooks) is wrapped in withTransaction so it commits or
+        // The DB-write sequence below (payment create, state transition, save,
+        // onTransitionEnd hooks) is wrapped in withTransaction so it commits or
         // rolls back atomically — this is what fixes #4686 for this method. Note that
         // handler.createPayment above is outside this wrap (it is a network call to a
         // third-party gateway), although it does run inside the caller's transaction when
@@ -177,7 +176,7 @@ export class PaymentService {
         return this.connection.withTransaction(ctx, async txCtx => {
             const payment = await this.connection
                 .getRepository(txCtx, Payment)
-                .save(new Payment({ ...result, method, state: initialState }));
+                .save(new Payment({ ...result, method, state: initialState, order }));
             const { finalize } = await this.paymentStateMachine.transition(
                 txCtx,
                 order,
@@ -185,12 +184,6 @@ export class PaymentService {
                 result.state,
             );
             await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
-            await this.connection
-                .getRepository(txCtx, Order)
-                .createQueryBuilder()
-                .relation('payments')
-                .of(order)
-                .add(payment);
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(initialState, result.state, txCtx, payment, order),
             );
@@ -323,8 +316,8 @@ export class PaymentService {
     async createManualPayment(ctx: RequestContext, order: Order, amount: number, input: ManualPaymentInput) {
         const initialState = 'Created';
         const endState = 'Settled';
-        // Wrapped in withTransaction so the payment create, state transition, save,
-        // relation add and onTransitionEnd hooks all commit or roll back together.
+        // Wrapped in withTransaction so the payment create, state transition, save
+        // and onTransitionEnd hooks all commit or roll back together.
         // #4686.
         return this.connection.withTransaction(ctx, async txCtx => {
             const payment = await this.connection.getRepository(txCtx, Payment).save(
@@ -332,19 +325,13 @@ export class PaymentService {
                     amount,
                     order,
                     transactionId: input.transactionId,
-                    metadata: input.metadata,
+                    metadata: input.metadata ?? {},
                     method: input.method,
                     state: initialState,
                 }),
             );
             const { finalize } = await this.paymentStateMachine.transition(txCtx, order, payment, endState);
             await this.connection.getRepository(txCtx, Payment).save(payment, { reload: false });
-            await this.connection
-                .getRepository(txCtx, Order)
-                .createQueryBuilder()
-                .relation('payments')
-                .of(order)
-                .add(payment);
             await this.eventBus.publish(
                 new PaymentStateTransitionEvent(initialState, endState, txCtx, payment, order),
             );
@@ -680,23 +667,15 @@ export class PaymentService {
     }
 
     private async createRefundLines(ctx: RequestContext, refund: Refund, input: RefundOrderInput) {
-        const refundLines: RefundLine[] = [];
         for (const { orderLineId, quantity } of input.lines || []) {
-            const refundLine = await this.connection.getRepository(ctx, RefundLine).save(
+            await this.connection.getRepository(ctx, RefundLine).save(
                 new RefundLine({
                     refund,
                     orderLineId,
                     quantity,
                 }),
             );
-            refundLines.push(refundLine);
         }
-        await this.connection
-            .getRepository(ctx, Fulfillment)
-            .createQueryBuilder()
-            .relation('lines')
-            .of(refund)
-            .add(refundLines);
     }
 
     private async transitionRefundState(

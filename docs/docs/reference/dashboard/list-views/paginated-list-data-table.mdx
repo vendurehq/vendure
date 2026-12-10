@@ -4,7 +4,7 @@ generated: true
 ---
 ## PaginatedListDataTable
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="442" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="561" packageName="@vendure/dashboard" since="3.4.0" />
 
 A wrapper around the [DataTable](/reference/dashboard/list-views/data-table#datatable) component, which automatically configures functionality common to
 list queries that implement the `PaginatedList` interface, which is the common way of representing lists
@@ -118,7 +118,7 @@ Parameters
 
 ## PaginatedListDataTableProps
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="177" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/paginated-list-data-table.tsx" sourceLine="217" packageName="@vendure/dashboard" since="3.4.0" />
 
 Props to configure the [PaginatedListDataTable](/reference/dashboard/list-views/paginated-list-data-table#paginatedlistdatatable) component.
 
@@ -138,6 +138,7 @@ interface PaginatedListDataTableProps<T extends TypedDocumentNode<U, V>, U exten
     itemsPerPage: number;
     sorting: SortingState;
     columnFilters?: ColumnFiltersState;
+    controlledColumnFilters?: boolean;
     onPageChange: (table: Table<any>, page: number, perPage: number) => void;
     onSortChange: (table: Table<any>, sorting: SortingState) => void;
     onFilterChange?: (table: Table<any>, filters: ColumnFiltersState) => void;
@@ -147,6 +148,10 @@ interface PaginatedListDataTableProps<T extends TypedDocumentNode<U, V>, U exten
     bulkActions?: BulkActionsInput | false;
     selectedItems?: PaginatedListItemFields<T>[];
     onSelectionChange?: (selection: PaginatedListItemFields<T>[]) => void;
+    selectionStorageKey?: string;
+    rowCountKey?: string;
+    skeletonCells?: Record<string, React.ReactNode>;
+    rowLinks?: boolean;
     disableViewOptions?: boolean;
     enableViews?: boolean;
     transformData?: (data: PaginatedListItemFields<T>[]) => PaginatedListItemFields<T>[];
@@ -164,6 +169,11 @@ interface PaginatedListDataTableProps<T extends TypedDocumentNode<U, V>, U exten
     errorState?: (params: { error: Error; retry: () => void }) => React.ReactNode;
     title?: React.ReactNode;
     actions?: React.ReactNode;
+    queryEnabled?: boolean;
+    isLoading?: boolean;
+    debouncedSearchTerm?: string;
+    onSearchInputChange?: (term: string) => void;
+    onRefresh?: () => void;
     frame?: 'card' | 'plain';
 }
 ```
@@ -247,6 +257,11 @@ e.g. "Search products...". Defaults to a generic "Search...".
 <MemberInfo kind="property" type={`ColumnFiltersState`}   />
 
 
+### controlledColumnFilters
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
 ### onPageChange
 
 <MemberInfo kind="property" type={`(table: Table<any>, <a href='/reference/mcp-sdk/page#page'>page</a>: number, perPage: number) => void`}   />
@@ -295,6 +310,30 @@ widgets) that apply preset filters via `transformVariables`.
 <MemberInfo kind="property" type={`(selection: PaginatedListItemFields<T>[]) => void`}   />
 
 
+### selectionStorageKey
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+Keeps the row selection in session storage under this key. See the
+`selectionStorageKey` prop of [DataTable](/reference/dashboard/list-views/data-table#datatable).
+### rowCountKey
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+Remembers the list's total item count for the next first load, so it draws as
+many skeleton rows as the page will have. Filtered and searched loads do not
+use it. See the `rowCountKey` prop of [DataTable](/reference/dashboard/list-views/data-table#datatable).
+### skeletonCells
+
+<MemberInfo kind="property" type={`Record<string, React.ReactNode>`}  since="4.0.0"  />
+
+Loading cells by column id, for cells taller than one text line. See the
+`skeletonCells` prop of [DataTable](/reference/dashboard/list-views/data-table#datatable).
+### rowLinks
+
+<MemberInfo kind="property" type={`boolean`} default={`false`}  since="4.0.0"  />
+
+The rows open a detail page. See the `rowLinks` prop of [DataTable](/reference/dashboard/list-views/data-table#datatable).
 ### disableViewOptions
 
 <MemberInfo kind="property" type={`boolean`}   />
@@ -374,6 +413,36 @@ embedded in detail pages (e.g. "Product variants").
 
 Optional action buttons (e.g. a "Manage variants" CTA) rendered in the
 table's header band, next to the view-options and refresh controls.
+### queryEnabled
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}  since="4.0.0"  />
+
+When false, pauses execution of the list query (for example while a prerequisite filter
+query is still loading or has errored).
+### isLoading
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Optional external loading flag merged into the table's loading indicator (for example
+while a prerequisite filter query is in flight).
+### debouncedSearchTerm
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+Optional externally debounced search term. When provided alongside `onSearchInputChange`,
+overrides the table's internal debounced search term so callers can coordinate
+prerequisite queries with the list query on the same render.
+### onSearchInputChange
+
+<MemberInfo kind="property" type={`(term: string) => void`}  since="4.0.0"  />
+
+Optional callback invoked whenever the raw search input text changes.
+### onRefresh
+
+<MemberInfo kind="property" type={`() => void`}  since="4.0.0"  />
+
+Optional callback invoked whenever the table is refreshed via the Refresh button or
+registered refresher.
 ### frame
 
 <MemberInfo kind="property" type={`'card' | 'plain'`} default={`'card'`}  since="3.8.0"  />

@@ -4,7 +4,7 @@ generated: true
 ---
 ## EntityOptions
 
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1466" packageName="@vendure/core" since="1.3.0" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1464" packageName="@vendure/core" since="1.3.0" />
 
 Options relating to the internal handling of entities.
 
@@ -12,6 +12,7 @@ Options relating to the internal handling of entities.
 interface EntityOptions {
     entityIdStrategy?: EntityIdStrategy<any>;
     entityDuplicators?: Array<EntityDuplicator<any>>;
+    entityInterceptors?: EntityInterceptor[];
     moneyStrategy?: MoneyStrategy;
     channelCacheTtl?: number;
     zoneCacheTtl?: number;
@@ -46,6 +47,12 @@ a fresh database.
 
 An array of [EntityDuplicator](/reference/typescript-api/configuration/entity-duplicator#entityduplicator) instances which are used to duplicate entities
 when using the `duplicateEntity` mutation.
+### entityInterceptors
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/configuration/entity-interceptor#entityinterceptor'>EntityInterceptor</a>[]`} default={`[]`}  since="4.0.0"  />
+
+An array of [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor#entityinterceptor) instances which can reject the creation, update or
+deletion of an entity before it is saved. They run in the order of this array.
 ### moneyStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/money/money-strategy#moneystrategy'>MoneyStrategy</a>`} default={`<a href='/reference/typescript-api/money/default-money-strategy#defaultmoneystrategy'>DefaultMoneyStrategy</a>`}  since="2.0.0"  />

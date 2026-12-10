@@ -137,8 +137,7 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
      * authenticated request, there, unless the {@link CustomerStoreLinkStrategy} declines. Called
      * by the AuthGuard when a session's active Channel changes.
      *
-     * A global context serves the whole pool, so it links nothing. `disableAuth` links without
-     * asking the strategy.
+     * A global context serves the whole pool, so it links nothing.
      */
     async tryLinkToActiveStore(ctx: RequestContext): Promise<void> {
         const userId = ctx.activeUserId;
@@ -159,16 +158,14 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
      * Links the Customer to the active Store, unless the {@link CustomerStoreLinkStrategy}
      * declines. Used when a Customer signs in, and when a registered account is verified.
      *
-     * A global context serves the whole pool, so it links nothing. `disableAuth` links without
-     * asking the strategy.
+     * A global context serves the whole pool, so it links nothing.
      */
     async tryLinkCustomer(ctx: RequestContext, customer: Customer): Promise<void> {
         const storeId = ctx.store?.id;
         if (storeId == null) {
             return;
         }
-        const { disableAuth, customerStoreLinkStrategy } = this.configService.authOptions;
-        if (ctx.isGlobal && !disableAuth) {
+        if (ctx.isGlobal) {
             return;
         }
         // A Customer is never linked to a Store of another pool, whatever the strategy says. There
@@ -179,7 +176,8 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
         if (await this.isLinked(ctx, customer.id, storeId)) {
             return;
         }
-        if (disableAuth || (await customerStoreLinkStrategy.canLinkCustomerToStore(ctx, customer))) {
+        const { customerStoreLinkStrategy } = this.configService.authOptions;
+        if (await customerStoreLinkStrategy.canLinkCustomerToStore(ctx, customer)) {
             await this.linkToStore(ctx, customer.id, storeId);
         }
     }

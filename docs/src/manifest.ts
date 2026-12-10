@@ -404,6 +404,11 @@ const manifestInput: DocsPackageManifestInput = {
                     file: file('docs/guides/developer-guide/db-subscribers/index.mdx'),
                 },
                 {
+                    title: 'Entity Interceptors',
+                    slug: 'entity-interceptors',
+                    file: file('docs/guides/developer-guide/entity-interceptors/index.mdx'),
+                },
+                {
                     title: 'Importing Data',
                     slug: 'importing-data',
                     file: file('docs/guides/developer-guide/importing-data/index.mdx'),

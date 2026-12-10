@@ -76,9 +76,9 @@ Parameters
 
 <GenerationInfo sourceFile="packages/core/src/config/order/default-order-seller-strategy.ts" sourceLine="53" packageName="@vendure/core" since="2.0.0" />
 
-The DefaultOrderSellerStrategy splits an Order with lines of a [Seller](/reference/typescript-api/entities/seller#seller)'s offer into one
-seller Order for each Seller (see [splitOrderBySeller](/reference/typescript-api/orders/order-seller-strategy#splitorderbyseller)), in the state the aggregate Order is
-placed in. An Order with only the shop's own lines is not split.
+Splits an Order into one seller Order per [Seller](/reference/typescript-api/entities/seller#seller) whose offers appear in the Order's
+lines (see [splitOrderBySeller](/reference/typescript-api/orders/order-seller-strategy#splitorderbyseller)). Each seller Order starts in the same state as the
+aggregate Order. An Order with only the shop's own lines is not split.
 
 ```ts title="Signature"
 class DefaultOrderSellerStrategy implements OrderSellerStrategy {

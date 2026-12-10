@@ -490,9 +490,9 @@ When preparing for a production deployment, run the production profile to surfac
 npx vendure doctor --profile production
 ```
 
-This adds a **Production** check that warns about settings such as `disableAuth`, default superadmin
+This adds a **Production** check that reports unsafe settings such as default superadmin
 credentials, a missing cookie secret, enabled introspection/playground/debug, overly broad CORS,
-in-memory job queue/cache/session strategies, and missing asset storage.
+in-memory job queue/cache/session strategies, missing asset storage, and `synchronize: true`.
 
 ### Using in CI
 

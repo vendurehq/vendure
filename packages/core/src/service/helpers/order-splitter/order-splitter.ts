@@ -101,12 +101,6 @@ export class OrderSplitter {
             );
 
             await this.duplicateOrderLineGroups(ctx, sellerOrder, partialOrder.lines, lines);
-            await this.connection
-                .getRepository(ctx, Order)
-                .createQueryBuilder()
-                .relation('sellerOrders')
-                .of(order)
-                .add(sellerOrder);
             // OrderService prices a seller Order as a split run, in the Store and Market of the
             // Order, with the discounts copied from the aggregate Order: see its `priceAndSave()`.
             await this.orderService.repriceOrder(ctx, sellerOrder, {

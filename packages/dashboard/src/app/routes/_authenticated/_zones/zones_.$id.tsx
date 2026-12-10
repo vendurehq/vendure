@@ -18,13 +18,34 @@ import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
-import { ZoneCountriesTable } from './components/zone-countries-table.js';
+import { ZoneCountriesTable, zoneCountriesRowCountKey } from './components/zone-countries-table.js';
 import { createZoneDocument, updateZoneDocument, zoneDetailDocument } from './zones.graphql.js';
 
 const pageId = 'zone-detail';
 
 export const Route = createFileRoute('/_authenticated/_zones/zones_/$id')({
     component: ZoneDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form' },
+                { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Zone' },
+                {
+                    column: 'main',
+                    blockId: 'countries',
+                    content: 'table',
+                    // The columns and the row count of ZoneCountriesTable, so the card
+                    // does not change when the zone arrives.
+                    table: {
+                        columns: [{}, { width: '8rem' }, { width: '8rem', contentInset: 'status-badge' }],
+                        selectable: true,
+                        rowCountKey: params => zoneCountriesRowCountKey(params.id),
+                    },
+                },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: zoneDetailDocument,

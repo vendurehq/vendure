@@ -1,18 +1,20 @@
 import { Column } from '@tanstack/react-table';
+import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
 import { FilterIcon, XIcon } from 'lucide-react';
 import * as React from 'react';
 
-import { Checkbox } from '@/vdb/components/ui/checkbox.js';
+import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
+import { Button } from '@/vdb/components/ui/button.js';
 import {
-    Command,
-    CommandEmpty,
-    CommandGroup,
-    CommandInput,
-    CommandItem,
-    CommandList,
-    CommandSeparator,
-} from '@/vdb/components/ui/command.js';
-import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
+    Combobox,
+    ComboboxContent,
+    ComboboxEmpty,
+    ComboboxInput,
+    ComboboxItem,
+    ComboboxList,
+    useComboboxAnchor,
+} from '@/vdb/components/ui/combobox.js';
+import { PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 
@@ -34,57 +36,103 @@ export interface DataTableFacetedFilterProps<TData, TValue> {
      */
     defaultOpen?: boolean;
     onOpenChange?: (open: boolean) => void;
+    /**
+     * @description
+     * Set by the data table: the filter's popup opens from its applied-filter chip
+     * (or from the Filter menu), so the component renders no trigger of its own.
+     * The popup lines up with `anchor` and is open while `open` is true.
+     *
+     * @since 4.0.0
+     */
+    anchor?: React.RefObject<HTMLElement | null>;
+    open?: boolean;
+    /**
+     * @description
+     * Reports the text that names the selected values, e.g. "Draft, Active" or
+     * "3 selected". The data table shows it in the filter's chip.
+     *
+     * @since 4.0.0
+     */
+    onValueLabelChange?: (label: string | undefined) => void;
 }
 
 /**
- * The chip that represents a faceted filter in the toolbar's active-filter row.
- * Styled to match {@link DataTableFilterBadge} so faceted and column filters
- * read as one system. Must be rendered inside a `<Popover>` — the chip body is
- * the popover trigger; the ✕ segment clears the filter.
+ * Where focus goes when an anchored filter popup closes: the chip's edit
+ * button, or the anchor itself (the Filter menu button).
+ */
+export function facetedFilterFinalFocus(anchor: React.RefObject<HTMLElement | null>) {
+    return () => anchor.current?.querySelector<HTMLElement>('button') ?? anchor.current ?? true;
+}
+
+/** Reports a faceted filter's value label to the data table. */
+export function useReportValueLabel(
+    label: string | undefined,
+    onChange?: (label: string | undefined) => void,
+) {
+    React.useEffect(() => {
+        onChange?.(label);
+    }, [label, onChange]);
+}
+
+/**
+ * A faceted filter's own trigger, used when the filter is rendered outside the
+ * data table (without `anchor`). The data table draws its applied filters as
+ * chips instead. The chip body opens the filter; the ✕ segment clears it.
+ * By default it must be rendered inside a `<Popover>`. With `triggerType="combobox"`
+ * it must be rendered inside a `<Combobox>`, whose search input sits in the popup.
  */
 export function FacetedFilterChip({
     icon: Icon,
     title,
     valueLabel,
     onClear,
+    triggerType = 'popover',
 }: Readonly<{
     icon?: React.ComponentType<{ className?: string }>;
     title?: string;
     valueLabel?: string;
     onClear?: () => void;
+    /**
+     * The component the chip opens: a `<Popover>` (the default) or a `<Combobox>`.
+     */
+    triggerType?: 'popover' | 'combobox';
 }>) {
+    const { t } = useLingui();
     const TriggerIcon = Icon ?? FilterIcon;
     const hasValue = valueLabel != null;
-    return (
-        <div
-            className={cn(
-                'inline-flex items-center h-8 rounded-md border border-input bg-background text-sm',
-                !hasValue && 'border-dashed',
-            )}
+    const Trigger = triggerType === 'combobox' ? ComboboxPrimitive.Trigger : PopoverTrigger;
+    // A combobox trigger takes no name from its content.
+    const labelId = React.useId();
+    const valueId = React.useId();
+    const trigger = (
+        <Trigger
+            render={<Button variant="outline" size="sm" className={cn(!hasValue && 'border-dashed')} />}
+            aria-labelledby={
+                triggerType === 'combobox' ? (hasValue ? `${labelId} ${valueId}` : labelId) : undefined
+            }
         >
-            <PopoverTrigger
-                render={
-                    <button
-                        className={cn(
-                            'flex gap-1 items-center cursor-pointer px-2 py-1 hover:bg-accent/50 rounded-l-md transition-colors',
-                            !hasValue && 'rounded-r-md',
-                        )}
-                    />
-                }
-            >
-                <TriggerIcon className="size-3 text-muted-foreground flex-shrink-0" />
-                <span className="max-w-[200px] truncate">{title}</span>
-                {hasValue && <span className="max-w-[200px] truncate text-muted-foreground">{valueLabel}</span>}
-            </PopoverTrigger>
-            {hasValue && onClear && (
-                <button
-                    className="flex items-center justify-center h-full px-1.5 border-l border-input hover:bg-accent/50 rounded-r-md transition-colors"
-                    onClick={onClear}
-                >
-                    <XIcon className="h-3.5 w-3.5 text-muted-foreground" />
-                </button>
+            <TriggerIcon />
+            <span id={labelId} className="max-w-[200px] truncate">
+                {title}
+            </span>
+            {hasValue && (
+                <span id={valueId} className="max-w-[200px] truncate text-muted-foreground">
+                    {valueLabel}
+                </span>
             )}
-        </div>
+        </Trigger>
+    );
+    // The group wraps the trigger with or without a value, so the trigger keeps its element
+    // when the first value is picked and focus stays in the open popup.
+    return (
+        <ButtonGroup>
+            {trigger}
+            {hasValue && onClear && (
+                <Button variant="outline" size="icon-sm" aria-label={t`Remove filter`} onClick={onClear}>
+                    <XIcon />
+                </Button>
+            )}
+        </ButtonGroup>
     );
 }
 
@@ -96,8 +144,13 @@ export function DataTableFacetedFilter<TData, TValue>({
     optionsFn,
     defaultOpen,
     onOpenChange,
+    anchor: externalAnchor,
+    open,
+    onValueLabelChange,
 }: DataTableFacetedFilterProps<TData, TValue>) {
     const { t } = useLingui();
+    const ownAnchor = useComboboxAnchor();
+    const anchor = externalAnchor ?? ownAnchor;
     const facets = column?.getFacetedUniqueValues();
     const filterValue = column?.getFilterValue();
 
@@ -127,109 +180,86 @@ export function DataTableFacetedFilter<TData, TValue>({
             setResolvedOptions(options);
         }
     }, [optionsFn]);
-    const isBoolean = (column?.columnDef?.meta as any)?.fieldInfo.type === 'Boolean';
+    const isBoolean = (column?.columnDef?.meta as any)?.fieldInfo?.type === 'Boolean';
 
-    const selectedLabels = resolvedOptions
-        .filter(option => selectedValues.has(option.value))
-        .map(option => option.label);
+    const selectedOptions = resolvedOptions.filter(option => selectedValues.has(option.value));
     let valueLabel: string | undefined;
     if (selectedValues.size > 0) {
         valueLabel =
-            selectedValues.size > 2 || selectedLabels.length === 0
+            selectedValues.size > 2 || selectedOptions.length === 0
                 ? t`${selectedValues.size} selected`
-                : selectedLabels.join(', ');
+                : selectedOptions.map(option => option.label).join(', ');
     }
+    useReportValueLabel(valueLabel, onValueLabelChange);
 
     return (
-        <Popover defaultOpen={defaultOpen} onOpenChange={onOpenChange}>
-            <FacetedFilterChip
-                icon={icon}
-                title={title}
-                valueLabel={valueLabel}
-                onClear={() => column?.setFilterValue(undefined)}
-            />
-            <PopoverContent className="w-auto min-w-50 max-w-75 p-0" align="start">
-                <Command>
-                    {resolvedOptions.length > 2 ? <CommandInput placeholder={title} /> : null}
-                    <CommandList>
-                        <CommandEmpty>No results found.</CommandEmpty>
-                        <CommandGroup>
-                            {resolvedOptions.map(option => {
-                                const isSelected = selectedValues.has(option.value);
-                                return (
-                                    <CommandItem
-                                        key={option.value}
-                                        onSelect={() => {
-                                            if (isBoolean) {
-                                                // Radio button behavior: single selection only
-                                                if (isSelected) {
-                                                    // Deselect if clicking the same option
-                                                    column?.setFilterValue(undefined);
-                                                } else {
-                                                    // Select only this option
-                                                    column?.setFilterValue({ eq: option.value });
-                                                }
-                                            } else {
-                                                // Checkbox behavior: multi-selection
-                                                if (isSelected) {
-                                                    selectedValues.delete(option.value);
-                                                } else {
-                                                    selectedValues.add(option.value);
-                                                }
-                                                const filterValues = Array.from(selectedValues);
-                                                column?.setFilterValue(
-                                                    filterValues.length ? filterValues : undefined,
-                                                );
-                                            }
-                                        }}
-                                    >
-                                        {isBoolean ? (
-                                            <div
-                                                className={cn(
-                                                    'mr-2 flex h-4 w-4 items-center justify-center rounded-full border border-primary',
-                                                    isSelected ? 'bg-primary text-primary-foreground' : '',
-                                                )}
-                                            >
-                                                {isSelected && (
-                                                    <div className="h-2 w-2 rounded-full bg-primary-foreground" />
-                                                )}
-                                            </div>
-                                        ) : (
-                                            <Checkbox
-                                                checked={isSelected}
-                                                className="mr-2 pointer-events-none"
-                                                tabIndex={-1}
-                                            />
-                                        )}
-                                        {option.icon && (
-                                            <option.icon className="mr-2 h-4 w-4 text-muted-foreground" />
-                                        )}
-                                        <span>{option.label}</span>
-                                        {facets?.get(option.value) && (
-                                            <span className="ml-auto flex h-4 w-4 items-center justify-center font-mono text-xs">
-                                                {facets.get(option.value)}
-                                            </span>
-                                        )}
-                                    </CommandItem>
-                                );
-                            })}
-                        </CommandGroup>
-                        {selectedValues.size > 0 && (
-                            <>
-                                <CommandSeparator />
-                                <CommandGroup>
-                                    <CommandItem
-                                        onSelect={() => column?.setFilterValue(undefined)}
-                                        className="justify-center text-center"
-                                    >
-                                        <Trans>Clear filters</Trans>
-                                    </CommandItem>
-                                </CommandGroup>
-                            </>
-                        )}
-                    </CommandList>
-                </Command>
-            </PopoverContent>
-        </Popover>
+        <Combobox
+            items={resolvedOptions}
+            multiple
+            value={selectedOptions}
+            onValueChange={(next: DataTableFacetedFilterOption[]) => {
+                if (isBoolean) {
+                    // Radio behaviour: the option just picked replaces the current one,
+                    // and picking the current one again clears the filter.
+                    const picked = next.find(option => !selectedValues.has(option.value));
+                    column?.setFilterValue(picked ? { eq: picked.value } : undefined);
+                    return;
+                }
+                column?.setFilterValue(next.length ? next.map(option => option.value) : undefined);
+            }}
+            itemToStringLabel={(option: DataTableFacetedFilterOption) => option.label}
+            isItemEqualToValue={(a: DataTableFacetedFilterOption, b: DataTableFacetedFilterOption) =>
+                a.value === b.value
+            }
+            defaultOpen={defaultOpen}
+            {...(externalAnchor ? { open: !!open } : {})}
+            onOpenChange={next => onOpenChange?.(next)}
+            isLoading={isLoading}
+        >
+            {!externalAnchor && (
+                <span ref={ownAnchor} className="inline-flex">
+                    <FacetedFilterChip
+                        icon={icon}
+                        title={title}
+                        valueLabel={valueLabel}
+                        onClear={() => column?.setFilterValue(undefined)}
+                        triggerType="combobox"
+                    />
+                </span>
+            )}
+            {/* The popup has no trigger interaction to return focus to when it closes,
+                so it returns focus to the chip. */}
+            <ComboboxContent anchor={anchor} finalFocus={facetedFilterFinalFocus(anchor)}>
+                <ComboboxInput aria-label={title} placeholder={title} showTrigger={false} />
+                <ComboboxEmpty>
+                    <Trans>No results found.</Trans>
+                </ComboboxEmpty>
+                <ComboboxList>
+                    {(option: DataTableFacetedFilterOption) => (
+                        <ComboboxItem key={String(option.value)} value={option}>
+                            {option.icon && <option.icon className="text-muted-foreground" />}
+                            <span className="truncate">{option.label}</span>
+                            {facets?.get(option.value) && (
+                                <span className="ms-auto font-mono text-xs text-muted-foreground">
+                                    {facets.get(option.value)}
+                                </span>
+                            )}
+                        </ComboboxItem>
+                    )}
+                </ComboboxList>
+                {selectedValues.size > 0 && (
+                    <div className="border-t p-1">
+                        <Button
+                            variant="ghost"
+                            size="sm"
+                            className="w-full"
+                            onClick={() => column?.setFilterValue(undefined)}
+                        >
+                            <Trans>Clear filters</Trans>
+                        </Button>
+                    </div>
+                )}
+            </ComboboxContent>
+        </Combobox>
     );
 }

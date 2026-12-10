@@ -306,6 +306,14 @@ jobs:
             - name: Dashboard e2e tests
               run: bun run e2e:pw -- --shard=${{ matrix.shard }}/4
               working-directory: packages/dashboard
+            # The screenshots, page snapshots and traces of the failed tests.
+            - name: Upload the Dashboard e2e results
+              if: failure()
+              uses: actions/upload-artifact@v7.0.1
+              with:
+                  name: dashboard-e2e-results-${{ matrix.shard }}
+                  path: packages/dashboard/test-results
+                  retention-days: 7
     sonarqube:
         name: SonarQube
         needs: detect-changes

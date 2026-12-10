@@ -237,6 +237,19 @@ A recipe leaves a row it can't place as it is, and lists it in its result. `migr
 
 The code of each shape, and its decorators, are in [Plugin entities scoped to Stores](/developer-guide/migrating-from-v3/breaking-api-changes#plugin-entities-scoped-to-stores).
 
+### Custom tables and foreign keys pointing at `Channel`
+
+The codemod and `vendure-v4-entities.json` handle `ChannelAware` plugin entities (many-to-many `channels` relations, such as `banner`, `faq`, or `homescreen_banner`). Pick one of the five shapes above: `StoreAware` when a banner is shared across selected Stores, or `StoreRecord` when it belongs to one Store.
+
+Other plugin schemas that point at `Channel` need a manual change:
+
+- **One-to-one or many-to-one tables with a `Channel` foreign key** (such as a `channel_location` table holding a branch's address, opening hours, or ERP branch code): point the relation at the v4 entity that owns the data. Use `Store` for branch or shop metadata, `Market` for regional tax or locale settings, or `SalesChannel` for storefront settings. For flat scalar fields, move them onto `customFields.Store`, `customFields.Market`, or `customFields.SalesChannel` instead of keeping a separate table.
+- **Custom field relations to `Channel`** (such as `Fulfillment.customFields.pickupLocation`): change `entity: Channel` in your `customFields` config to `entity: Store`, `Market`, `SalesChannel`, or `StockLocation` when the field represents a physical pickup point. v4 also adds `Order.collectAtStockLocation` for click-and-collect.
+
+Because `migrateChannelsFromV3` gives each Store, default Market, and default SalesChannel the same primary key as its v3 Channel (`store.id = channel.id`), existing foreign-key values stay valid when you retarget a column from `channel(id)` to `store(id)`. Order your migration so that any new foreign key to `store`, `market`, or `sales_channel` is added **after** `migrateChannelsFromV3` runs. If any v3 Channel became a pure Seller, its Store was removed: update or remove rows referencing that Channel ID before adding the constraint.
+
+While `Channel` still exists in v4.0, existing foreign keys to `channel` continue to work, so you can move them in the v4 upgrade migration or in a follow-up migration.
+
 ### Replacing `ctx.channel`
 
 The codemod flags a read of `ctx.channel` whose meaning it can't tell, such as `ctx.channel.code` or `ctx.channel.token`. Decide which job the code needs the Channel for. Three cases cover most plugins.
@@ -279,9 +292,64 @@ const price = offer?.price ?? null;
 
 `getOffers()` returns the shop's own offer (`sellerId: null`) and one for each Seller with an approved Listing of the variant in the Store. Its `price` is `null` when the offer has no price in the Market. `ctx.requireMarket()` throws in a context without a Market, such as a global one.
 
-A read that compares with the default Channel, such as `ctx.channel.code === DEFAULT_CHANNEL_CODE`, means "global data" in most code. Replace it with `ctx.isGlobal`. See [Global contexts and the single-Store rule](/developer-guide/migrating-from-v3/breaking-api-changes#global-contexts-and-the-single-store-rule).
+### Replacing `__default_channel__` as head office
+
+In v3 multi-branch setups, every Order, Customer, and Product was also assigned to `__default_channel__` so head-office administrators could view all branches together. Code often checked `ctx.channel.code === DEFAULT_CHANNEL_CODE` to detect head-office scope.
+
+In v4, a global Admin API context (`ctx.isGlobal`) replaces `__default_channel__` for head-office work:
+
+- **Permissions:** by default (`defaultChannelAssignments: 'global'`), grants on `__default_channel__` become global `RoleAssignment` rows (`storeId: null, sellerId: null`). Head-office administrators see Orders, Customers, and catalog data across every Store in a global context without duplicating Orders into a default Channel.
+- **Orders:** each Order records its single Store in `order.storeId` (plus `order.marketId` and `order.salesChannelId`). Head-office reports and exports run in a global context and group or filter by `order.storeId` instead of querying `__default_channel__`.
+- **Code checks:** replace `ctx.channel.code === DEFAULT_CHANNEL_CODE` with `ctx.isGlobal` where the intent is global scope. In an installation with several Stores, a global context has no `ctx.store`, `ctx.market`, or `ctx.salesChannel`, so reading `ctx.storeId` or `ctx.requireMarket()` throws. Rebuild a Store-scoped context with `RequestContextService.forOrder(ctx, orderId)` (or `forChannel(ctx, channel)`) when head-office code acts on a specific Order or Store. See [Global contexts and the single-Store rule](/developer-guide/migrating-from-v3/breaking-api-changes#global-contexts-and-the-single-store-rule).
+- **Customer Store links:** if `__default_channel__` was only a head-office scope and not a customer-facing storefront, leave `defaultChannelIsStorefront` at its default (`false`) so `migrateChannelsFromV3` does not link every Customer to the default Store.
+
+### Session and tax-mode changes
+
+- **`session.activeChannelId`:** the `activeChannelId` column and `activeChannel` relation remain on `Session` and `CachedSession` in v4.0 for compatibility while `Channel` exists, and `AuthGuard` still updates them. They are no longer the source of truth for permissions, Admin API scope, or customer isolation:
+  - permissions and Admin API scope come from the request scope and the user's `RoleAssignment` rows (`globalPermissions`, `storePermissions`, and `sellerPermissions` on `CachedSessionUser`);
+  - customer login isolation is enforced by `CustomerPool` (`session.user.customerPoolId`) and `customer_store` links. A customer session from another pool is treated as anonymous;
+  - in the Dashboard, `UserSettings.activeChannelId` and `setActiveChannelId()` are replaced by `activeScope` and `setActiveScope()`.
+  In custom code, stop reading `session.activeChannelId` to identify the active shop or storefront. Read `ctx.storeId`, `ctx.marketId`, and `ctx.salesChannelId` from `RequestContext` instead (or `order.storeId` and `order.marketId` on an Order).
+- **`ctx.channel.pricesIncludeTax` → `ctx.market.pricesIncludeTax`:** tax-inclusion mode moved from `Channel` to `Market` (along with `defaultTaxZone`, `defaultShippingZone`, `taxCountryCode`, and `availableLanguageCodes`). The codemod rewrites `ctx.channel.pricesIncludeTax` to `ctx.market.pricesIncludeTax`. Because `ctx.market` is `undefined` in a global multi-Store context or a Seller context, use `ctx.requireMarket().pricesIncludeTax` in pricing, shipping, and promotion code, or guard with `ctx.market?.pricesIncludeTax` where a global context is valid. In a background job or global mutation operating on an Order, call `RequestContextService.forOrder(ctx, orderId)` (or `forOrderMarket(ctx, order)`) first. Base `PriceList`s also carry their own `pricesIncludeTax` column, synced from the Store's Market in that currency.
 
 **Done when:** every entity in `vendure-v4-entities.json` has a shape, `rg "TODO\((vendure-v4|v4-channels)"` finds nothing, and `npx tsc --noEmit` passes.
+
+## Raw SQL table mapping
+
+Analytics queries, ERP syncs, and custom SQL sorting that read v3 Channel join tables must switch to the v4 tables. `removeLegacyChannelTables` drops `product_variant_price`, `user_roles_role`, `role_channels_channel`, `customer_channels_channel`, `product_channels_channel`, `collection_channels_channel`, and `api_key_channels_channel`.
+
+| v3 table | v4 table and columns | Notes |
+| --- | --- | --- |
+| `product_variant_price` | `price_list` + `price_list_entry` | Dropped. A Store's base catalog prices live in the `price_list` where `ownerStoreId = <storeId>`, `ownerSellerId IS NULL`, `currencyCode = <currency>`, and `isBase = true`. Global default prices (migrated from `__default_channel__`) live in the global list where `ownerStoreId IS NULL`, `ownerSellerId IS NULL`, `isBase = false`, and `code = 'default-<currency>'`. Variant prices are `price_list_entry` rows (`priceListId`, `productVariantId`, `type`, `price`, `minQuantity`). |
+| `order_channels_channel` | `order."storeId"` (plus `order."marketId"`, `order."salesChannelId"`) | Each Order has one `storeId`, eliminating v3 `__default_channel__` double-counting. `order_channels_channel` remains in v4.0 for compatibility, but raw SQL should filter and group on `order."storeId"`. |
+| `role_channels_channel` (and `user_roles_role`) | `role_assignment` (`userId`, `roleId`, `storeId`, `sellerId`) | Dropped. Global grants have `storeId IS NULL AND sellerId IS NULL`; Store grants set `storeId`; Seller grants set `sellerId`. |
+| `stock_location_channels_channel` | `stock_location."ownerStoreId"` + `stock_location_channels_channel` | `stock_location` now carries `ownerStoreId` and `ownerSellerId`. While `Channel` exists in v4.0, `stock_location_channels_channel` still stores assignments of shared locations to other Stores (`channelId = store.id`), so a Store's locations match `stock_location."ownerStoreId" = <storeId>` or a join row with `channelId = <storeId>`. Market and SalesChannel narrowing lives in `market_stock_locations_stock_location` and `sales_channel_stock_locations_stock_location` (empty means all of the Store's locations). |
+| `customer_channels_channel` | `customer_store` (`customerId`, `storeId`) and `customer."poolId"` | Dropped. `customer."poolId"` identifies the Customer's `CustomerPool`; `customer_store` records which Stores of that pool the Customer is linked to. |
+| `product_channels_channel`, `collection_channels_channel` | `product_store`, `collection_store` | Dropped. Stores with `store."globalCatalog" = 'ALL'` list all global Products and Collections without a row (a row with `enabled = false` hides one). |
+
+Reading a Store's base catalog price for a variant in SQL:
+
+```sql
+SELECT ple."productVariantId", ple.price, pl."currencyCode", pl."pricesIncludeTax"
+FROM price_list_entry ple
+JOIN price_list pl ON pl.id = ple."priceListId"
+WHERE pl."ownerStoreId" = $1
+  AND pl."ownerSellerId" IS NULL
+  AND pl."currencyCode" = $2
+  AND pl."isBase" = true
+  AND ple.type = 'FIXED_PRICE'
+  AND ple."minQuantity" = 1;
+```
+
+Counting orders per branch without `__default_channel__` double-counting:
+
+```sql
+SELECT s.code AS store_code, COUNT(o.id) AS order_count
+FROM "order" o
+JOIN store s ON s.id = o."storeId"
+WHERE o.active = false
+GROUP BY s.code;
+```
 
 ## Migrate the data
 

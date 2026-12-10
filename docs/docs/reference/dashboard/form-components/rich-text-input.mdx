@@ -7,11 +7,16 @@ generated: true
 A component for displaying a rich text editor. Internally uses ProseMirror (rich text editor) under the hood.
 
 ```ts title="Signature"
-function RichTextInput(props: Readonly<DashboardFormComponentProps & { placeholder?: string }>): void
+function RichTextInput(props: Readonly<
+    DashboardFormComponentProps & { id?: string; placeholder?: string } & Pick<
+            AriaAttributes,
+            'aria-labelledby' | 'aria-describedby' | 'aria-invalid'
+        >
+>): void
 ```
 Parameters
 
 ### props
 
-<MemberInfo kind="parameter" type={`Readonly<<a href='/reference/dashboard/extensions-api/form-components#dashboardformcomponentprops'>DashboardFormComponentProps</a> &#38; { placeholder?: string }>`} />
+<MemberInfo kind="parameter" type={`Readonly<     <a href='/reference/dashboard/extensions-api/form-components#dashboardformcomponentprops'>DashboardFormComponentProps</a> &#38; { id?: string; placeholder?: string } &#38; Pick<             AriaAttributes,             'aria-labelledby' | 'aria-describedby' | 'aria-invalid'         > >`} />
 

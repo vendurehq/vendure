@@ -128,35 +128,35 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      * Where the value of the field lives:
      *
      * - `'global'`: one value for the entity, stored on the entity's own table.
-     * - `'store'`: a separate value per {@link Store} ("Store-scoped"). It is only supported on
-     * entities which have an assignment entity (see `ChannelAssignment`), e.g. `Product`: the value
-     * is stored on the entity's row in each Store (e.g. `ProductStore` for a Product, the shop's
-     * `Listing` for a ProductVariant), and the `customFields` API reads and writes the value in the
-     * active Store.
+     * - `'store'`: a separate value per {@link Store} ("Store-scoped"). Supported only on entities
+     *   with a Store assignment entity (see `ChannelAssignment`), such as `Product`. Values are
+     *   stored on each Store's assignment row (for example, `ProductStore` for a Product or the
+     *   shop's `Listing` for a ProductVariant). The `customFields` API reads and writes the value
+     *   for the active Store.
      *
      * - There is no fallback between Stores: each Store has its own value, which is never read
      *   from another Store.
      * - A `defaultValue` is the column default of the assignment row, as for an ordinary custom
      *   field, so each Store starts with it, except when an assignment copies existing values
-     *   (see below). Without a `defaultValue`, a value which is not set reads `null`.
-     * - A global Product, ProductVariant or Collection is in a Store whose `globalCatalog` is
-     *   `ALL` without a row there. Setting a value in such a Store writes the row (an override
-     *   row), which keeps the entity listed. Until then, it reads the `defaultValue`. The row is
-     *   explicit membership, and stays: if the Store later switches to `SELECTED`, the entity
-     *   is still in it.
+     *   (see below). Without a `defaultValue`, an unset value reads as `null`.
+     * - A global Product, ProductVariant, or Collection belongs to any Store whose `globalCatalog`
+     *   is `ALL` without needing an assignment row. Setting a custom field value in such a Store
+     *   creates an override row. Until then, the field reads as `defaultValue`. That override row
+     *   persists; if the Store later switches `globalCatalog` to `SELECTED`, the entity remains
+     *   listed in that Store.
      * - When the entity is assigned to another Store with `ChannelService.assignToChannels()`,
-     *   the new Store starts with a copy of the values of an existing assignment: the active
-     *   Store's if the entity is assigned to it, otherwise the default Store's, otherwise any.
-     *   Later changes in one Store are not copied to the other.
+     *   the new Store starts with a copy of an existing assignment's values: from the active Store
+     *   if assigned there, otherwise from the default Store, otherwise from any existing Store
+     *   assignment. Later changes in one Store are not copied to other Stores.
      * - An entity which is not in the active Store reads `null`.
      * - Removing the entity from a Store deletes its values in that Store.
      *
      * In TypeScript code, declare their types on the entity's custom fields interface (e.g.
-     * `CustomProductFields`), like other custom fields. An entity loaded with a RequestContext (by an
-     * entity service, or with `TransactionalConnection.getRepository(ctx, ...)`) has the values of
-     * that RequestContext's Store on `customFields`, and saving it with such a repository writes
-     * changed values to that Store. To read another Store's values, relation fields, or the values
-     * of an entity loaded without a RequestContext, use the entity's `getChannelCustomFields(ctx)`.
+     * `CustomProductFields`), like other custom fields. When you load an entity through an entity
+     * service or `TransactionalConnection.getRepository(ctx, ...)`, `entity.customFields` contains
+     * the values for `ctx.store`. Saving the entity through that repository writes changes back to
+     * `ctx.store`. To read another Store's values, relation fields, or the values of an entity
+     * loaded without a RequestContext, use the entity's `getChannelCustomFields(ctx)`.
      *
      * A `unique` Store-scoped field is unique within each Store: the same value can be used in
      * different Stores.

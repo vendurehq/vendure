@@ -1,112 +1,92 @@
 import { I18n, Messages, setupI18n } from '@lingui/core';
-import { I18nProvider } from '@lingui/react';
-import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act } from 'react';
-import { createRoot } from 'react-dom/client';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { renderWithProviders } from './permissions-spec-setup.js';
 import { RolePermissionsDisplay } from './role-permissions-display.js';
 
-(globalThis as typeof globalThis & { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+const roles = vi.hoisted(() => ({ current: [] as Array<{ id: string; permissions: string[] }> }));
 
 vi.mock('@/vdb/graphql/api.js', () => ({
     api: {
-        query: vi.fn().mockResolvedValue({
-            roles: {
-                items: [
-                    {
-                        id: '1',
-                        code: 'catalog-manager',
-                        permissions: ['ManagePlugins'],
-                    },
-                ],
-            },
-        }),
+        query: () =>
+            Promise.resolve({
+                roles: {
+                    items: roles.current.map(role => ({ ...role, code: role.id, description: role.id })),
+                },
+            }),
     },
 }));
-
-vi.mock('@/vdb/hooks/use-grouped-permissions.js', () => ({
-    useGroupedPermissions: () => [
-        {
-            // A permission outside the CRUD groups is listed under its own name.
-            id: 'section-plugins',
-            label: 'ManagePlugins',
-            description: 'Grants permission to manage plugins',
-            permissions: [
-                {
-                    name: 'ManagePlugins',
-                    description: 'Grants permission to manage plugins',
-                    assignable: true,
-                },
-            ],
-        },
-    ],
+vi.mock('@/vdb/hooks/use-server-config.js', () => ({
+    useServerConfig: () => ({
+        permissions: [
+            { name: 'ReadOrder', description: '', assignable: true },
+            { name: 'DeleteOrder', description: '', assignable: true },
+            { name: 'ReadLedger', description: '', assignable: false },
+            { name: 'ManagePlugins', description: '', assignable: true },
+        ],
+    }),
 }));
 
+async function renderGranted(permissions: string[], i18n?: I18n) {
+    roles.current = [{ id: '1', permissions }];
+    const container = renderWithProviders(<RolePermissionsDisplay value={['1']} />, i18n);
+    await act(() => vi.waitFor(() => expect(container.textContent).toContain('Show all permissions')));
+    return {
+        granted: Array.from(container.querySelectorAll('[data-slot="badge"]')).map(
+            badge => badge.textContent,
+        ),
+        text: container.textContent,
+    };
+}
+
+// OSS-1804 — the SuperAdmin Role lists no permissions of its own, the server grants it every
+// assignable one.
 describe('RolePermissionsDisplay', () => {
-    let container: HTMLDivElement;
-    let root: ReturnType<typeof createRoot>;
-    let warn: ReturnType<typeof vi.spyOn>;
+    it('shows every assignable permission as granted for the SuperAdmin Role', async () => {
+        const { granted, text } = await renderGranted(['Authenticated', 'SuperAdmin']);
 
-    beforeEach(() => {
-        container = document.createElement('div');
-        document.body.appendChild(container);
-        root = createRoot(container);
-        warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        expect(granted).toEqual(['Read', 'Delete']);
+        expect(text).not.toContain('grant no permissions');
     });
 
-    afterEach(async () => {
-        await act(async () => {
-            root.unmount();
+    it('shows only the listed permissions for another Role', async () => {
+        expect((await renderGranted(['Authenticated', 'ReadOrder'])).granted).toEqual(['Read']);
+    });
+
+    // A permission outside the CRUD groups is listed under its own name.
+    describe('server-provided permission names', () => {
+        afterEach(() => {
+            vi.unstubAllEnvs();
+            vi.restoreAllMocks();
         });
-        container.remove();
-        vi.unstubAllEnvs();
-        warn.mockRestore();
-    });
 
-    function productionI18n(messages: Messages): I18n {
-        vi.stubEnv('NODE_ENV', 'production');
-        const i18n = setupI18n();
-        i18n.loadAndActivate({ locale: 'en', messages });
-        return i18n;
-    }
-
-    async function render(i18n: I18n) {
-        await act(async () => {
-            root.render(
-                <I18nProvider i18n={i18n}>
-                    <QueryClientProvider client={new QueryClient()}>
-                        <RolePermissionsDisplay value={['1']} />
-                    </QueryClientProvider>
-                </I18nProvider>,
+        async function renderInProduction(messages: Messages) {
+            vi.stubEnv('NODE_ENV', 'production');
+            const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+            const i18n = setupI18n();
+            i18n.loadAndActivate({ locale: 'en', messages });
+            const { text } = await renderGranted(['ManagePlugins'], i18n);
+            // Only the warnings about the permission name. The component's own messages are
+            // compiled by the Lingui macro, and only miss from the empty test catalog.
+            const warnings = warn.mock.calls.filter(
+                ([message]) =>
+                    String(message).includes('Uncompiled message detected') &&
+                    String(message).includes('> ManagePlugins'),
             );
+            return { text, warnings };
+        }
+
+        it('shows them as they are when the catalog has no entry', async () => {
+            const { text, warnings } = await renderInProduction({});
+            expect(text).toContain('ManagePlugins');
+            expect(warnings).toHaveLength(0);
         });
-        await act(async () => {
-            await vi.waitFor(() => expect(container.textContent).toContain('Show all permissions'));
+
+        it('translates them when the catalog has an entry', async () => {
+            const { text, warnings } = await renderInProduction({ ManagePlugins: ['Plugins verwalten'] });
+            expect(text).toContain('Plugins verwalten');
+            expect(warnings).toHaveLength(0);
         });
-    }
-
-    // The warnings about the server-provided permission name. The component's own messages are
-    // compiled by the Lingui macro, and only miss from the empty test catalog.
-    function uncompiledWarnings() {
-        return warn.mock.calls.filter(
-            ([message]) =>
-                String(message).includes('Uncompiled message detected') &&
-                String(message).includes('> ManagePlugins'),
-        );
-    }
-
-    it('shows server-provided permission names as they are when the catalog has no entry', async () => {
-        await render(productionI18n({}));
-
-        expect(container.textContent).toContain('ManagePlugins');
-        expect(uncompiledWarnings()).toHaveLength(0);
-    });
-
-    it('translates permission names that have a catalog entry', async () => {
-        await render(productionI18n({ ManagePlugins: ['Plugins verwalten'] }));
-
-        expect(container.textContent).toContain('Plugins verwalten');
-        expect(uncompiledWarnings()).toHaveLength(0);
     });
 });

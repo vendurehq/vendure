@@ -1,8 +1,10 @@
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
-import {    Page,
+import {
+    Page,
     PageActionBar,
     PageBlock,
     PageLayout,
@@ -25,7 +27,10 @@ import { EditOrderTable } from './components/edit-order-table.js';
 import { OrderAddress } from './components/order-address.js';
 import { OrderModificationPreviewDialog } from './components/order-modification-preview-dialog.js';
 import { OrderModificationSummary } from './components/order-modification-summary.js';
-import { useTransitionOrderToState } from './components/use-transition-order-to-state.js';
+import {
+    ManuallySelectNextState,
+    useTransitionOrderToState,
+} from './components/use-transition-order-to-state.js';
 import { draftOrderEligibleShippingMethodsDocument, orderDetailDocument } from './orders.graphql.js';
 import { loadModifyingOrder } from './utils/order-detail-loaders.js';
 import { AddressFragment } from './utils/order-types.js';
@@ -36,11 +41,30 @@ const pageId = 'order-modify';
 
 export const Route = createFileRoute('/_authenticated/_orders/orders_/$id_/modify')({
     component: ModifyOrderPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'order-lines', content: 'list', rows: 4, title: true },
+                { column: 'main', blockId: 'add-surcharge', rows: 1, title: true },
+                { column: 'side', blockId: 'modification-summary', content: 'list', rows: 3, title: true },
+                { column: 'side', blockId: 'customer', content: 'list', rows: 3, title: true },
+                { column: 'side', blockId: 'addresses', content: 'list', rows: 4, title: true },
+            ],
+        },
+    },
     loader: async ({ context, params }) => loadModifyingOrder(context, params),
     errorComponent: ({ error }) => <ErrorPage error={error} />,
 });
 
 function ModifyOrderPage() {
+    const params = Route.useParams();
+    // The router reuses the page when only the order ID changes. The key makes the pending
+    // modifications, and all other state on the page, belong to one order.
+    return <ModifyOrder key={params.id} />;
+}
+
+function ModifyOrder() {
     const params = Route.useParams();
     const navigate = useNavigate({ from: '/orders/$id/modify' });
     const { t } = useLingui();
@@ -68,13 +92,22 @@ function ModifyOrderPage() {
         },
     });
 
-    const { data: eligibleShippingMethods } = useQuery({
+    const {
+        data: eligibleShippingMethods,
+        isLoading: isLoadingShippingMethods,
+        error: shippingMethodsError,
+        refetch: refetchShippingMethods,
+    } = useQuery({
         queryKey: ['eligibleShippingMethods', entity?.id],
         queryFn: () => api.query(draftOrderEligibleShippingMethodsDocument, { orderId: entity?.id ?? '' }),
         enabled: !!entity?.shippingAddress?.streetLine1,
+        // The key carries the order id, so the app-wide keepPreviousData default would
+        // show one order's shipping methods on another. An explicit undefined is needed
+        // to override that default; omitting the option is not the same thing.
+        placeholderData: undefined,
     });
 
-    const { transitionToPreModifyingState, ManuallySelectNextState, selectNextState, transitionToState } =
+    const { transitionToPreModifyingState, nextStateDialogProps, selectNextState, transitionToState } =
         useTransitionOrderToState(entity?.id ?? '');
 
     const orderLineCustomFields = useCustomFieldConfig('OrderLine');
@@ -174,7 +207,7 @@ function ModifyOrderPage() {
         if (!transitionError) {
             onSuccess();
         } else {
-            selectNextState({ onSuccess });
+            selectNextState({ onSuccess, initialError: transitionError });
         }
     };
 
@@ -193,7 +226,7 @@ function ModifyOrderPage() {
                 setPreviewOpen(false);
                 await navigate({ to: `/orders/$id`, params: { id: entity?.id } });
             } else {
-                selectNextState({ onSuccess });
+                selectNextState({ onSuccess, initialError: transitionError });
             }
         }
     };
@@ -220,6 +253,9 @@ function ModifyOrderPage() {
                         eligibleShippingMethods={
                             eligibleShippingMethods?.eligibleShippingMethodsForDraftOrder ?? []
                         }
+                        isLoadingShippingMethods={isLoadingShippingMethods}
+                        shippingMethodsError={shippingMethodsError}
+                        onRetryShippingMethods={() => void refetchShippingMethods()}
                         onAddItem={addItem}
                         onAdjustLine={adjustLine}
                         onRemoveLine={removeLine}
@@ -279,9 +315,7 @@ function ModifyOrderPage() {
                             {entity?.customer?.firstName} {entity?.customer?.lastName}
                         </Button>
                     ) : (
-                        <div className="text-muted-foreground text-xs font-medium p-3 border rounded-md">
-                            <Trans>No customer</Trans>
-                        </div>
+                        <EmptyState size="sm" icon={<User />} title={<Trans>No customer</Trans>} />
                     )}
                 </PageBlock>
                 <PageBlock column="side" blockId="addresses" title={<Trans>Addresses</Trans>}>
@@ -353,7 +387,7 @@ function ModifyOrderPage() {
                     </div>
                 </PageBlock>
             </PageLayout>
-            <ManuallySelectNextState availableStates={entity.nextStates} />
+            <ManuallySelectNextState {...nextStateDialogProps} availableStates={entity.nextStates} />
         </Page>
     );
 }

@@ -2,12 +2,15 @@
 title: "UsePermissions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-permissions.ts" sourceLine="32" packageName="@vendure/dashboard" since="3.3.0" />
+## usePermissions
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-permissions.ts" sourceLine="61" packageName="@vendure/dashboard" since="3.3.0" />
 
 Returns a `hasPermissions` function that can be used to determine whether the active user
 has one of the given permissions in the active scope (see [useScope](/reference/dashboard/hooks/use-scope#usescope)): through a global
 role assignment, or one in the Store of a Store scope, or for the Seller of a Seller scope. A
-global scope checks only the global role assignments.
+global scope checks only the global role assignments. `permissionsLoaded` tells whether the
+permissions have loaded.
 
 The list is read as the server reads the permissions of an operation. An aggregate permission
 such as `UpdateSettings`, listed together with specific permissions, counts in the Store only if
@@ -17,11 +20,44 @@ role assignment, because `UpdateGlobalSettings` only applies globally.
 *Example*
 
 ```tsx
-const { hasPermissions } = usePermissions();
+const { hasPermissions, permissionsLoaded } = usePermissions();
 
-const canReadChannel = hasPermissions(['ReadChannel']);
+const canReadStore = hasPermissions(['ReadStore']);
+// false while loading, then the answer
+const showSkeleton = !permissionsLoaded;
 ```
 
 ```ts title="Signature"
-function usePermissions(): void
+function usePermissions(): UsePermissionsResult
 ```
+## UsePermissionsResult
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-permissions.ts" sourceLine="16" packageName="@vendure/dashboard" since="4.0.0" />
+
+The return value of [usePermissions](/reference/dashboard/hooks/use-permissions#usepermissions).
+
+```ts title="Signature"
+interface UsePermissionsResult {
+    hasPermissions: (permissions: string[]) => boolean;
+    permissionsLoaded: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### hasPermissions
+
+<MemberInfo kind="property" type={`(permissions: string[]) => boolean`}   />
+
+Whether the active user has any of the given permissions in the active scope.
+Answers `false` until the permissions have loaded.
+### permissionsLoaded
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+`false` until the permissions of the active user are known. Use it to tell a
+missing permission from one that has not loaded yet, e.g. to keep the place of a
+control that may appear.
+
+
+</div>

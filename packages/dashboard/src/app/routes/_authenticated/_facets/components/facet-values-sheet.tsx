@@ -20,12 +20,8 @@ export interface FacetValuesSheetProps {
 export function FacetValuesSheet({ facetName, facetId, children }: Readonly<FacetValuesSheetProps>) {
     return (
         <Sheet>
-            <SheetTrigger
-                render={<Button variant="ghost" size="sm" className="h-6 px-2 text-muted-foreground" />}
-            >
-                {children}
-            </SheetTrigger>
-            <SheetContent className="min-w-[90vw] lg:min-w-[800px]">
+            <SheetTrigger render={<Button variant="ghost" size="xs" />}>{children}</SheetTrigger>
+            <SheetContent size="xl">
                 <SheetHeader>
                     <SheetTitle>
                         <Trans>Facet values for {facetName}</Trans>

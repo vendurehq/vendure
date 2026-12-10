@@ -4,7 +4,7 @@ generated: true
 ---
 ## ListPage
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/list-page.tsx" sourceLine="535" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/list-page.tsx" sourceLine="603" packageName="@vendure/dashboard" since="3.3.0" />
 
 Auto-generates a list page with columns generated based on the provided query document fields.
 
@@ -100,7 +100,7 @@ Parameters
 
 ## ListPageProps
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/list-page.tsx" sourceLine="37" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/page/list-page.tsx" sourceLine="40" packageName="@vendure/dashboard" since="3.3.0" />
 
 Props to configure the [ListPage](/reference/dashboard/list-views/list-page#listpage) component.
 
@@ -136,6 +136,14 @@ interface ListPageProps<T extends TypedDocumentNode<U, V>, U extends ListQuerySh
     disableDragAndDrop?: boolean;
     emptyStateAction?: React.ReactNode;
     emptyStateIllustration?: React.ReactNode;
+    skeletonCells?: Record<string, React.ReactNode>;
+    rowLinks?: boolean;
+    queryEnabled?: boolean;
+    isLoading?: boolean;
+    debouncedSearchTerm?: string;
+    onSearchInputChange?: (term: string) => void;
+    onRefresh?: () => void;
+    banner?: React.ReactNode;
 }
 ```
 
@@ -157,7 +165,8 @@ component extensible.
 
 <MemberInfo kind="property" type={`string | React.ReactElement`}   />
 
-* The page title, which will display in the header area.
+* The page title. It is the page's `h1` for screen readers and is not
+ shown: the last breadcrumb names the page.
 ### listQuery
 
 <MemberInfo kind="property" type={`T`}   />
@@ -321,6 +330,7 @@ more control over how the column data is rendered.
               onClick={row.getToggleExpandedHandler()}
               disabled={!hasChildren}
               className={!hasChildren ? 'opacity-20' : ''}
+              aria-label={isExpanded ? 'Collapse' : 'Expand'}
             >
               {isExpanded ? <FolderOpen /> : <Folder />}
             </Button>
@@ -545,6 +555,51 @@ Gate it with a [PermissionGuard](/reference/dashboard/components/permission-guar
 An optional illustration rendered in the first-run empty state (no data and no
 active filters). Defaults to the generic empty-collection illustration. Pass a
 scenario illustration such as `NoProductsIllustration` when one matches.
+### skeletonCells
+
+<MemberInfo kind="property" type={`Record<string, React.ReactNode>`}  since="4.0.0"  />
+
+Loading cells by column id, for columns whose cells are taller than one
+text line (a thumbnail, a two-line cell). The loading rows then have the
+height of the loaded rows, and the list does not move when they arrive.
+### rowLinks
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}  since="4.0.0"  />
+
+Whether the rows open a detail page through a `DetailPageButton`. The
+table keeps the row link's slot after the last column while it loads, so
+the columns do not move sideways when the rows arrive. Set `false` for a
+list whose rows open nothing.
+### queryEnabled
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}  since="4.0.0"  />
+
+When false, pauses execution of the list query until prerequisite filter data is ready.
+### isLoading
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Optional external loading flag merged into the list table's loading indicator.
+### debouncedSearchTerm
+
+<MemberInfo kind="property" type={`string`}  since="4.0.0"  />
+
+Optional externally debounced search term coordinated with `onSearchInputChange`.
+### onSearchInputChange
+
+<MemberInfo kind="property" type={`(term: string) => void`}  since="4.0.0"  />
+
+Optional callback invoked whenever the raw search input text changes.
+### onRefresh
+
+<MemberInfo kind="property" type={`() => void`}  since="4.0.0"  />
+
+Optional callback invoked whenever the list is refreshed.
+### banner
+
+<MemberInfo kind="property" type={`React.ReactNode`}  since="4.0.0"  />
+
+Optional banner rendered directly above the list table (e.g. filter error or truncation notice).
 
 
 </div>

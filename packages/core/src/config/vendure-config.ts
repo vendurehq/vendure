@@ -41,6 +41,7 @@ import { CustomFields } from './custom-field/custom-field-types';
 import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
 import { EntityIdStrategy } from './entity/entity-id-strategy';
+import { EntityInterceptor } from './entity/entity-interceptor';
 import { MoneyStrategy } from './entity/money-strategy';
 import { SlugStrategy } from './entity/slug-strategy';
 import { FulfillmentHandler } from './fulfillment/fulfillment-handler';
@@ -156,17 +157,19 @@ export interface ApiOptions {
     shopApiValidationRules?: Array<(context: ValidationContext) => any>;
     /**
      * @description
-     * The name of the request header, or query parameter, which contains the token of the
-     * request's {@link SalesChannel}, and so names its Store.
+     * The request header or query parameter name that carries the token of the request's
+     * {@link SalesChannel} (and therefore identifies its Store).
      *
-     * A request which sends no token in it may send it in `channelTokenKey` instead, which is
-     * deprecated.
+     * If the request omits `salesChannelTokenKey`, Vendure reads the deprecated `channelTokenKey`
+     * instead.
      *
-     * A Shop API request which sends no token gets its Store's only SalesChannel. When the Store
-     * has several SalesChannels, such a request fails: it must name one. Admin API requests and
-     * custom routes without a token get the Store's default SalesChannel. A token in this key which
-     * names no SalesChannel and no Channel fails, also when there is a single Channel; one in the
-     * deprecated `channelTokenKey` then gives that Channel, as before v4.0.
+     * A Shop API request without a token resolves to the Store's single SalesChannel, or fails if
+     * the Store has multiple SalesChannels. Admin API requests and custom routes without a token
+     * use the Store's default SalesChannel.
+     *
+     * An unrecognized token in `salesChannelTokenKey` always fails, even when only one Channel
+     * exists. By contrast, an unrecognized token in the deprecated `channelTokenKey` falls back to
+     * that single Channel, matching pre-v4.0 behaviour.
      *
      * @default 'vendure-sales-channel-token'
      * @since 4.0.0
@@ -178,8 +181,9 @@ export interface ApiOptions {
      * active channel. This property can be included either in
      * the request header or as a query string.
      *
-     * Since v4.0, a token names a {@link SalesChannel}, and is sent in `salesChannelTokenKey`.
-     * A token in this one is still read when there is none in `salesChannelTokenKey`.
+     * Since v4.0, tokens identify a {@link SalesChannel} and should be sent in
+     * `salesChannelTokenKey`. Vendure reads `channelTokenKey` as a fallback when
+     * `salesChannelTokenKey` is omitted.
      *
      * @default 'vendure-token'
      * @deprecated Send the token in `salesChannelTokenKey`.
@@ -187,8 +191,8 @@ export interface ApiOptions {
     channelTokenKey?: string;
     /**
      * @description
-     * The name of the request header, or query parameter, which names the request's
-     * {@link Market} by its code. The {@link DefaultMarketResolutionStrategy} reads it.
+     * The request header or query parameter name that specifies the request's {@link Market} code.
+     * {@link DefaultMarketResolutionStrategy} reads this value.
      *
      * @default 'vendure-market'
      * @since 4.0.0
@@ -196,13 +200,13 @@ export interface ApiOptions {
     marketCodeKey?: string;
     /**
      * @description
-     * The name of the request header, or query parameter, which names the {@link Store} of an
-     * Admin API request by its id. The administrator must hold a role assignment which covers the
-     * Store: a global one, or one in that Store. A request which names a Store it does not cover
-     * fails with a `ForbiddenError`.
+     * The request header or query parameter name that specifies the {@link Store} ID for an Admin
+     * API request. The administrator must hold either a global role assignment or a role assignment
+     * for that Store; otherwise the request fails with a `ForbiddenError`.
      *
-     * A request without it is global for a global administrator. The deprecated `channelTokenKey`
-     * is still read when it is not sent, and gives the Store of that Channel.
+     * For a global administrator, omitting `storeHeaderKey` creates a global context. When
+     * `storeHeaderKey` is omitted, Vendure falls back to the deprecated `channelTokenKey` and
+     * resolves the Store of that Channel.
      *
      * @default 'vendure-store'
      * @since 4.0.0
@@ -210,12 +214,12 @@ export interface ApiOptions {
     storeHeaderKey?: string;
     /**
      * @description
-     * The name of the request header, or query parameter, which names the {@link Seller} of an
-     * Admin API request by its id, and so makes it a Seller context. The administrator must hold a
-     * role assignment which covers the Seller: a global one, or one for that Seller. A request
-     * which names a Seller it does not cover fails with a `ForbiddenError`.
+     * The request header or query parameter name that specifies a {@link Seller} ID for an Admin
+     * API request, placing the request in a Seller context. The administrator must hold either a
+     * global role assignment or a role assignment for that Seller; otherwise the request fails
+     * with a `ForbiddenError`.
      *
-     * An administrator whose only role assignments are for one Seller does not need to send it.
+     * An administrator whose role assignments belong to a single Seller can omit this header.
      *
      * @default 'vendure-seller'
      * @since 4.0.0
@@ -521,15 +525,6 @@ export interface CookieOptions {
 export interface AuthOptions {
     /**
      * @description
-     * Disable authentication & permissions checks.
-     * NEVER set the to true in production. It exists
-     * only to aid certain development tasks.
-     *
-     * @default false
-     */
-    disableAuth?: boolean;
-    /**
-     * @description
      * Sets the method by which the session token is delivered and read.
      *
      * * 'cookie': Upon login, a 'Set-Cookie' header will be returned to the client, setting a
@@ -716,8 +711,8 @@ export interface AuthOptions {
     entityAccessControlStrategy?: EntityAccessControlStrategy;
     /**
      * @description
-     * Determines whether an authenticated Customer is linked to the active Store of its pool when
-     * it signs in there. It is not consulted in a global context, under `disableAuth`, or when a
+     * Determines whether Vendure links an authenticated Customer to the active Store in the
+     * Customer's pool on sign-in. Vendure skips this strategy in a global context and when a
      * Customer is created in the Store. The default strategy always links.
      *
      * @default DefaultCustomerStoreLinkStrategy
@@ -1093,8 +1088,9 @@ export interface CatalogOptions {
     collectionFilters?: Array<CollectionFilter<any>>;
     /**
      * @description
-     * The types of buyer target, in addition to the public: what price lists, and other features
-     * which are only for some buyers, can target. A plugin pushes its own onto this array.
+     * Strategies defining buyer target types (in addition to public targets) that PriceLists and
+     * other buyer-scoped features can target. Plugins append custom {@link BuyerTargetStrategy}
+     * instances to this array.
      *
      * @since 4.0.0
      * @default defaultBuyerTargetStrategies
@@ -1102,10 +1098,11 @@ export interface CatalogOptions {
     buyerTargetStrategies?: BuyerTargetStrategy[];
     /**
      * @description
-     * The strategies that decide which ProductVariants each buyer may see, for example the buyer
-     * catalogs of a B2B catalogs plugin. With none, every buyer sees every variant that the Listing,
-     * Market and SalesChannel allow. With several, a variant is visible only when every strategy
-     * allows it. A plugin pushes its own onto this array. See {@link BuyerVisibilityStrategy}.
+     * Strategies that decide which ProductVariants each buyer may see, such as the buyer catalogs
+     * of a B2B plugin. When empty, every buyer sees all ProductVariants permitted by the Listing,
+     * Market, and SalesChannel. When multiple strategies are configured, a ProductVariant is
+     * visible only if every strategy permits it. Plugins append custom
+     * {@link BuyerVisibilityStrategy} instances to this array.
      *
      * @since 4.0.0
      * @default []
@@ -1131,9 +1128,10 @@ export interface CatalogOptions {
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
     /**
      * @description
-     * Selects the default offer of a ProductVariant among the shop's offer and the offers of the
-     * Sellers with an `APPROVED` Listing of it in the Store: the "buy box". The API gives it as
-     * `ProductVariant.defaultOffer`; the variant's own price stays the shop's.
+     * Selects the default offer (the "buy box") for a ProductVariant from the shop's own offer and
+     * any Seller offers with an `APPROVED` Listing in the Store. The API exposes the selected offer
+     * as `ProductVariant.defaultOffer`, while `ProductVariant.price` remains the shop's own offer
+     * price.
      *
      * @default DefaultOfferSelectionStrategy
      * @since 4.0.0
@@ -1172,9 +1170,9 @@ export interface CatalogOptions {
     stockLocationStrategy?: StockLocationStrategy;
     /**
      * @description
-     * The options of the Store catalog migration when Vendure runs it on startup, which it does
-     * only with `dbConnectionOptions.synchronize` enabled on a database upgraded from v3. A
-     * migration passes them to {@link migrateStoreCatalog} instead. See
+     * Options for the Store catalog migration that Vendure runs at startup when
+     * `dbConnectionOptions.synchronize` is enabled on a database upgraded from v3. For manual
+     * migrations, pass these options directly to {@link migrateStoreCatalog}. See
      * {@link StoreCatalogMigrationOptions}.
      *
      * @default { allStores: 'detect' }
@@ -1491,6 +1489,15 @@ export interface EntityOptions {
      * @default defaultEntityDuplicators
      */
     entityDuplicators?: Array<EntityDuplicator<any>>;
+    /**
+     * @description
+     * An array of {@link EntityInterceptor} instances which can reject the creation, update or
+     * deletion of an entity before it is saved. They run in the order of this array.
+     *
+     * @default []
+     * @since 4.0.0
+     */
+    entityInterceptors?: EntityInterceptor[];
     /**
      * @description
      * Defines the strategy used to store and round monetary values.
