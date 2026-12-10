@@ -136,6 +136,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Refund } from '../../entity/refund/refund.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Session } from '../../entity/session/session.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
@@ -205,6 +206,7 @@ import { PaymentMethodService } from './payment-method.service';
 import { PaymentService } from './payment.service';
 import { ProductVariantService } from './product-variant.service';
 import { PromotionService } from './promotion.service';
+import { SalesChannelService } from './sales-channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
 import { StockReservationService } from './stock-reservation.service';
@@ -337,6 +339,7 @@ export class OrderService implements OnApplicationBootstrap {
         private buyerVisibilityService: BuyerVisibilityService,
         private listingService: ListingService,
         private stockReservationService: StockReservationService,
+        private salesChannelService: SalesChannelService,
     ) {}
 
     /** @internal */
@@ -914,6 +917,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (!market) {
             throw new EntityNotFoundError('Market', marketId);
         }
+        await this.assertMarketAllowedInSalesChannel(ctx, order, market);
         const previousCurrencyCode = order.currencyCode;
         // The lines are checked as the Order would be in the new Market
         const target = { storeId: market.storeId, marketId: market.id, salesChannelId: order.salesChannelId };
@@ -990,6 +994,39 @@ export class OrderService implements OnApplicationBootstrap {
         }
         await this.eventBus.publish(new OrderEvent(ctx, updatedOrder, 'updated'));
         return updatedOrder;
+    }
+
+    /**
+     * Checks that `market` is allowed by the SalesChannel of a non-Admin request (or the Order's
+     * SalesChannel when the context carries none). Admin contexts may move an Order to any Market
+     * of its Store.
+     */
+    private async assertMarketAllowedInSalesChannel(
+        ctx: RequestContext,
+        order: Order,
+        market: Market,
+    ): Promise<void> {
+        if (ctx.apiType === 'admin') {
+            return;
+        }
+        const salesChannel =
+            ctx.salesChannel ??
+            (order.salesChannelId != null
+                ? await this.connection.getRepository(ctx, SalesChannel).findOne({
+                      where: { id: order.salesChannelId },
+                      relations: { allowedMarkets: true },
+                  })
+                : undefined);
+        if (!salesChannel) {
+            return;
+        }
+        const allowedMarkets = await this.salesChannelService.getAllowedMarkets(ctx, salesChannel);
+        if (allowedMarkets.length && !allowedMarkets.some(m => idsAreEqual(m.id, market.id))) {
+            throw new UserInputError('error.market-not-allowed-in-sales-channel', {
+                marketCode: market.code,
+                salesChannelCode: salesChannel.code,
+            });
+        }
     }
 
     /**
