@@ -392,11 +392,18 @@ export class RequestContext {
         this._channel = channel;
         RequestContext.assertGlobalInDefaultChannel(options.isGlobal, channel);
         this._seller = options.seller;
-        // A Seller context is never global, also in the default Channel
-        this._isGlobal = !options.seller && (options.isGlobal ?? RequestContext.isDefaultChannel(channel));
+        // A Seller context or a Shop API context is never global, also in the default Channel
+        this._isGlobal =
+            !options.seller &&
+            apiType !== 'shop' &&
+            (options.isGlobal ?? RequestContext.isDefaultChannel(channel));
         // Only a context created as global, and a Seller context, may have no Store: a context in
         // the default Channel still has the default Channel's Store, as the single-Store rule needs
-        const scope = RequestContext.scopeOf(channel, options, options.isGlobal === true || !!options.seller);
+        const scope = RequestContext.scopeOf(
+            channel,
+            options,
+            (apiType !== 'shop' && options.isGlobal === true) || !!options.seller,
+        );
         this._store = scope.store;
         this._market = scope.market;
         this._salesChannel = scope.salesChannel;
@@ -752,8 +759,10 @@ export class RequestContext {
         if (this._seller?.id != null) {
             return { sellerId: this._seller.id };
         }
+        if (this._isGlobal) {
+            return 'global';
+        }
         const storeId = this._store?.id;
-        // TODO(v4-channels P11-2): a global context has the default Channel's Store only while Channel exists; decide its target when the default Channel goes.
         return storeId != null ? { storeId } : 'global';
     }
 
@@ -916,9 +925,10 @@ export class RequestContext {
             return Object.assign(Object.create(Object.getPrototypeOf(this)), this);
         }
         const sameChannel = idsAreEqual(channel.id, this._channel?.id);
+        // Never escalate a non-global context to global when copying to the default Channel
         const isGlobal = sameChannel
             ? this._isGlobal
-            : !this._seller && RequestContext.isDefaultChannel(channel);
+            : this._isGlobal && RequestContext.isDefaultChannel(channel);
         // A global or Seller context without a Store stays without one in its own Channel, even
         // when it is given a scope whose fields are all undefined
         const keepsNoStore = sameChannel && !this._store && (this._isGlobal || !!this._seller);

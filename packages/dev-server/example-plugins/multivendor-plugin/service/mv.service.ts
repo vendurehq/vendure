@@ -313,7 +313,7 @@ export class MultivendorService {
             },
         });
         return this.requestContextService.create({
-            apiType: 'shop',
+            apiType: 'admin',
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             user: superAdminUser!,
             ctx,

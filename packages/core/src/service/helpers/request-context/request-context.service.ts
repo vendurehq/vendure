@@ -21,7 +21,11 @@ import {
     UserInputError,
 } from '../../../common/error/errors';
 import { parseAcceptLanguage } from '../../../common/parse-accept-language';
-import { holdsSomePermissionFor, PermissionTarget } from '../../../common/permission-coverage';
+import {
+    holdsAnyPermission,
+    holdsSomePermissionFor,
+    PermissionTarget,
+} from '../../../common/permission-coverage';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
@@ -155,7 +159,7 @@ export class RequestContextService {
     }): Promise<RequestContext> {
         const { req, apiType, channelOrToken, languageCode, currencyCode, user, activeOrderId, seller } =
             config;
-        const explicitlyGlobal = !seller && (config.isGlobal ?? false);
+        const explicitlyGlobal = !seller && apiType !== 'shop' && (config.isGlobal ?? false);
         let channel: Channel;
         let salesChannelOfToken: SalesChannel | undefined;
         if (channelOrToken instanceof Channel) {
@@ -210,7 +214,12 @@ export class RequestContextService {
             ...scope,
             seller,
             // Otherwise derived from the Channel: the default Channel stands for the global scope
-            isGlobal: explicitlyGlobal || undefined,
+            isGlobal: this.resolveIsGlobal({
+                apiType,
+                seller,
+                explicitIsGlobal: config.isGlobal,
+                user: session?.user,
+            }),
             languageCode:
                 languageCode ??
                 (explicitlyGlobal && !scope.store ? this.configService.defaultLanguageCode : undefined),
@@ -281,6 +290,13 @@ export class RequestContextService {
             channel,
             ...scope,
             seller,
+            isGlobal: this.resolveIsGlobal({
+                apiType,
+                seller,
+                namedByStoreHeader: ofToken.namedByStoreHeader,
+                user: session?.user,
+                requiredPermissions,
+            }),
             languageCode,
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
             session,
@@ -931,7 +947,12 @@ export class RequestContextService {
         req: Request,
         user: CachedSessionUser | undefined,
         seller: Seller | undefined,
-    ): Promise<{ channel: Channel; salesChannel?: SalesChannel; namesStore: boolean }> {
+    ): Promise<{
+        channel: Channel;
+        salesChannel?: SalesChannel;
+        namesStore: boolean;
+        namedByStoreHeader?: boolean;
+    }> {
         const { storeHeaderKey, salesChannelTokenKey } = this.configService.apiOptions;
         const storeId = user && (await this.getStoreIdOfHeader(req, user, seller));
         if (storeId != null) {
@@ -941,7 +962,7 @@ export class RequestContextService {
             }
             const salesChannelToken = this.getQueryOrHeader(req, salesChannelTokenKey);
             if (!salesChannelToken) {
-                return { channel, namesStore: true };
+                return { channel, namesStore: true, namedByStoreHeader: true };
             }
             const ofSalesChannelToken = await this.channelService.getSalesChannelFromToken(
                 undefined,
@@ -954,12 +975,22 @@ export class RequestContextService {
                     storeId: String(storeId),
                 });
             }
-            return { channel, salesChannel: ofSalesChannelToken.salesChannel, namesStore: true };
+            return {
+                channel,
+                salesChannel: ofSalesChannelToken.salesChannel,
+                namesStore: true,
+                namedByStoreHeader: true,
+            };
         }
         const { token, inSalesChannelKey } = this.getSalesChannelToken(req);
         const ofToken = await this.findToken(undefined, token, inSalesChannelKey);
-        if (!token || !seller || !user) {
+        if (!token || !user) {
             return { ...ofToken, namesStore: !!token };
+        }
+        if (!seller) {
+            // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
+            this.assertCovers(user, { storeId: ofToken.channel.id });
+            return { ...ofToken, namesStore: true };
         }
         const defaultChannel = await this.channelService.getDefaultChannel();
         if (idsAreEqual(ofToken.channel.id, defaultChannel.id)) {
@@ -1043,6 +1074,58 @@ export class RequestContextService {
         if (!holdsSomePermissionFor(user, target)) {
             throw new ForbiddenError();
         }
+    }
+
+    /**
+     * Resolves the `isGlobal` option passed to `new RequestContext(...)` for both `create()` and
+     * `fromRequest()`. Returns `false` whenever the context cannot be global: Shop API requests,
+     * Seller contexts, Admin requests explicitly naming a Store via `storeHeaderKey`, or an active
+     * user without global permissions covering the request. Returns `true` only when `create()`
+     * received `isGlobal: true` explicitly; returns `undefined` otherwise so `RequestContext`
+     * derives global status from whether the Channel is the default Channel.
+     */
+    private resolveIsGlobal(options: {
+        apiType: ApiType;
+        seller?: Seller;
+        explicitIsGlobal?: boolean;
+        namedByStoreHeader?: boolean;
+        user?: CachedSessionUser;
+        requiredPermissions?: Permission[];
+    }): boolean | undefined {
+        const { apiType, seller, explicitIsGlobal, namedByStoreHeader, user, requiredPermissions } = options;
+        if (apiType === 'shop' || seller || namedByStoreHeader) {
+            return false;
+        }
+        if (explicitIsGlobal !== undefined) {
+            return explicitIsGlobal;
+        }
+        if (user && !this.userHasGlobalPermissionForRequest(user, requiredPermissions)) {
+            return false;
+        }
+        return undefined;
+    }
+
+    /**
+     * True if the active user holds global permissions covering the request's required permissions.
+     * Used so an Admin API request to the default Channel is only global when the user actually
+     * acts under a global grant, never under a Store-1-only role assignment.
+     */
+    private userHasGlobalPermissionForRequest(
+        user: CachedSessionUser,
+        requiredPermissions?: Permission[],
+    ): boolean {
+        if (!user.globalPermissions?.length) {
+            return false;
+        }
+        if (!requiredPermissions?.length || requiredPermissions.includes(Permission.Public)) {
+            return true;
+        }
+        return holdsAnyPermission(
+            user,
+            requiredPermissions,
+            'global',
+            this.configService.authOptions?.customPermissions ?? [],
+        );
     }
 
     /**

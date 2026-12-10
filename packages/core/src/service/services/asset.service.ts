@@ -54,7 +54,6 @@ import { StoredMedia, StoredMediaService } from '../helpers/stored-media/stored-
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import {
-    canEditOwned,
     getDefaultCreateOwner,
     getReadableOwners,
     getStoreIdOfRead,
@@ -531,9 +530,18 @@ export class AssetService {
             // A Store-owned Asset is visible only in its Store, so deleting it there, or in a global
             // context, deletes it. A global Asset is removed from the active Channel only, and is
             // deleted when that was its only Channel.
-            const storeAssets = assets.filter(
-                asset => asset.ownerStoreId != null && canEditOwned(ctx, asset),
-            );
+            const storeAssets: Asset[] = [];
+            for (const asset of assets) {
+                if (
+                    asset.ownerStoreId != null &&
+                    (await this.ownerAccessChecker.canEdit(ctx, asset, [
+                        Permission.DeleteCatalog,
+                        Permission.DeleteAsset,
+                    ]))
+                ) {
+                    storeAssets.push(asset);
+                }
+            }
             const sharedAssets = assets.filter(asset => !storeAssets.includes(asset));
             await Promise.all(
                 sharedAssets.map(async asset => {

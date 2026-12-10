@@ -623,13 +623,26 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             }, 'You are not currently authorized to perform this action'),
         );
 
-        it(
-            "does not let an admin of the default Channel's Store create a Facet, which is global in the default Channel",
-            assertThrowsWithMessage(async () => {
-                await asDefaultStoreAdmin();
-                await adminClient.query(createFacetDocument, { input: facetInput('sneaky') });
-            }, 'You are not currently authorized to perform this action'),
-        );
+        it("creates a Store 1 Facet by default for an admin of the default Channel's Store, not a global Facet, and cannot read another Store's Facet", async () => {
+            await asDefaultStoreAdmin();
+            // Store 1 admin must NOT see Store A's Facet
+            const { facet: storeAFacet } = await adminClient.query(facetDocument, { id: storeAFacetId });
+            expect(storeAFacet).toBeNull();
+
+            // Creating a Facet defaults to Store 1 ownership (invisible in Store A)
+            const { createFacet } = await adminClient.query(createFacetDocument, {
+                input: facetInput('default-store-only'),
+            });
+            await asStoreAAdmin();
+            const { facet: visibleInStoreA } = await adminClient.query(facetDocument, {
+                id: createFacet.id,
+            });
+            expect(visibleInStoreA).toBeNull();
+
+            // Clean up
+            await asDefaultStoreAdmin();
+            await adminClient.query(deleteFacetDocument, { id: createFacet.id });
+        });
 
         it('lets a global admin edit a global Facet in a Store context', async () => {
             await asSuperAdminIn(STORE_A_TOKEN);

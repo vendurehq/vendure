@@ -33,8 +33,19 @@ export class StoreAdminEntityResolver {
         private salesChannelService: SalesChannelService,
     ) {}
 
+    /**
+     * The permission is checked in the parent Store, not the Store of the request, since a
+     * SalesChannel carries its token.
+     */
     @ResolveField()
     defaultSalesChannel(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<SalesChannel> {
+        if (
+            !ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadSalesChannel], {
+                storeId: store.id,
+            })
+        ) {
+            throw new ForbiddenError();
+        }
         return this.storeService.getDefaultSalesChannel(ctx, store);
     }
 

@@ -38,11 +38,7 @@ import {
 } from './fixtures/v3-channels';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
-import {
-    createAdministratorDocument,
-    createRoleDocument,
-    MeDocument,
-} from './graphql/shared-definitions';
+import { createAdministratorDocument, createRoleDocument, MeDocument } from './graphql/shared-definitions';
 import { fixturePlan } from './migration-rehearsal/rehearsal-suite';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
@@ -206,13 +202,13 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
     async function snapshotPermissions(): Promise<PermissionSnapshot> {
         await server.app.get(ConfigService).authOptions.sessionCacheStrategy.clear?.();
         const snapshot: PermissionSnapshot = {};
+        adminClient.setChannelToken(null);
         for (const identifier of ['superadmin', ...Object.values(ADMINS)]) {
             if (identifier === 'superadmin') {
                 await adminClient.asSuperAdmin();
             } else {
                 await adminClient.asUserWithCredentials(identifier, 'test');
             }
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { me } = await adminClient.query(MeDocument);
             snapshot[identifier] = byChannel(me?.channels ?? []);
         }
@@ -447,8 +443,8 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
     });
 
     // The default Channel's grants become grants in its Store, so the Role CRUD holder keeps
-    // those permissions there. A Role created in the default Channel is global, which needs
-    // CreateRole globally.
+    // those permissions in Store 1 (creating Store-1-owned roles only, never global roles) and
+    // cannot act on other Stores.
     it('RoleEditor is granted to nobody and former Role CRUD holders keep those permissions in their Store', async () => {
         expect((await getTriples()).filter(t => t.includes(`/ ${ROLE_EDITOR_ROLE_CODE} /`))).toEqual([]);
 
@@ -459,12 +455,22 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         expect(defaultChannel?.permissions).toEqual(
             expect.arrayContaining([Permission.CreateRole, Permission.UpdateRole, Permission.DeleteRole]),
         );
+        const { createRole: createdStoreRole } = await adminClient.query(createRoleDocument, {
+            input: { code: 'store-from-store-admin', description: '', permissions: [] },
+        });
+        expect((await getRoleOwners())['store-from-store-admin']).toBe(DEFAULT_CHANNEL_CODE);
+        await adminClient.query(deleteRoleDocument, { id: createdStoreRole.id });
+
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(createRoleDocument, {
-                    input: { code: 'global-from-store-admin', description: '', permissions: [] },
+                    input: {
+                        code: 'global-from-store-admin',
+                        description: '',
+                        permissions: [Permission.ReadCountry],
+                    },
                 }),
-            'Active user does not have sufficient permissions',
+            'These permissions do not apply to a role owned by a Store',
         )();
 
         adminClient.setChannelToken(channelB.token);
@@ -654,6 +660,15 @@ async function getRoleOwnerStores(queryRunner: QueryRunner): Promise<Record<stri
         rows.map(row => [row.code, row.ownerSellerId != null ? 'seller' : (row.storeCode ?? GLOBAL)]),
     );
 }
+
+const deleteRoleDocument = graphql(`
+    mutation DeleteRoleForMigration($id: ID!) {
+        deleteRole(id: $id) {
+            result
+            message
+        }
+    }
+`);
 
 const createApiKeyDocument = graphql(`
     mutation CreateApiKeyForMigration($input: CreateApiKeyInput!) {

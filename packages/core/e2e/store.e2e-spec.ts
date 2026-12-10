@@ -493,15 +493,20 @@ describe('Store Admin API', () => {
             expect(store).toBeNull();
         });
 
-        it("reads a Store's SalesChannels only with a SalesChannel permission in that Store", async () => {
+        it("reads a Store's SalesChannels and defaultSalesChannel only with a SalesChannel permission in that Store", async () => {
             await loginAs('split-admin');
             adminClient.setStoreHeader(storeA.storeId);
             const { store } = await adminClient.query(storeSalesChannelsDocument, { id: storeA.storeId });
             expect(store?.salesChannels.items.map(c => c.token)).toEqual([storeA.token]);
+            const { store: withDefault } = await adminClient.query(storeDocument, { id: storeA.storeId });
+            expect(withDefault?.defaultSalesChannel.token).toBe(storeA.token);
             // split-admin covers store B, but holds only ReadProduct there
             await expect(
                 adminClient.query(storeSalesChannelsDocument, { id: storeB.storeId }),
             ).rejects.toThrow(NOT_AUTHORIZED);
+            await expect(adminClient.query(storeDocument, { id: storeB.storeId })).rejects.toThrow(
+                NOT_AUTHORIZED,
+            );
         });
 
         it('pages and filters every Store for a global admin, without expanding the assignment', async () => {
@@ -546,13 +551,13 @@ describe('Store Admin API', () => {
             });
         });
 
-        it('is global with a header which names the default Store', async () => {
+        it('is not global with a header which names the default Store', async () => {
             const { stores } = await adminClient.query(storesDocument, {
                 options: { filter: { code: { eq: '__default_channel__' } } },
             });
             adminClient.setStoreHeader(stores.items[0].id);
             const { activeScope } = await adminClient.query(activeScopeDocument);
-            expect(activeScope).toMatchObject({ isGlobal: true, store: { id: stores.items[0].id } });
+            expect(activeScope).toMatchObject({ isGlobal: false, store: { id: stores.items[0].id } });
         });
 
         it('follows the Store and Market headers', async () => {

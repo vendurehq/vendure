@@ -10,7 +10,13 @@ import {
     TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
-import { CreatedStore, createMarket, createStore, createTestEnvironment } from '@vendure/testing';
+import {
+    CreatedStore,
+    createMarket,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -401,6 +407,7 @@ describe('Admin API Store and Seller headers', () => {
             },
         });
 
+        await createAdmin('store-admin-1', [{ roleId: storeRole.id, scope: storeScope('T_1') }]);
         await createAdmin('store-admin-a', [{ roleId: storeRole.id, scope: storeScope(storeA.storeId) }]);
         await createAdmin('store-admin-ab', [
             { roleId: storeRole.id, scope: storeScope(storeA.storeId) },
@@ -493,7 +500,7 @@ describe('Admin API Store and Seller headers', () => {
             });
         });
 
-        it('gives a global admin the Store which the header names', async () => {
+        it('gives a global admin the Store which the header names, and makes it non-global even for Store 1', async () => {
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(null);
             adminClient.setStoreHeader(storeB.storeId);
@@ -502,12 +509,55 @@ describe('Admin API Store and Seller headers', () => {
                 isGlobal: false,
                 isSellerContext: false,
             });
+            adminClient.setStoreHeader('T_1');
+            expect(await probe()).toMatchObject({
+                storeId: 'T_1',
+                isGlobal: false,
+                isSellerContext: false,
+            });
+        });
+
+        it('never treats a Store 1 admin as global, with or without headers', async () => {
+            await loginAs('store-admin-1');
+            // No headers at all
+            expect(await probe()).toMatchObject({
+                storeId: 'T_1',
+                isGlobal: false,
+                canReadAsset: true,
+            });
+            // Explicit Store 1 header
+            adminClient.setStoreHeader('T_1');
+            expect(await probe()).toMatchObject({
+                storeId: 'T_1',
+                isGlobal: false,
+                canReadAsset: true,
+            });
+            // Legacy default Channel token
+            adminClient.setStoreHeader(undefined);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            expect(await probe()).toMatchObject({
+                storeId: 'T_1',
+                isGlobal: false,
+                canReadAsset: true,
+            });
+            // Cannot read Store B's Markets
+            const { markets } = await adminClient.query(marketProbeDocument);
+            expect(markets.items.map((m: { code: string }) => m.code)).not.toContain('ch');
         });
 
         it('still accepts the deprecated Channel token header, as the Store of that Channel', async () => {
             await loginAs('store-admin-a');
             adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, storeA.token);
             expect(await probe()).toMatchObject({ storeId: storeA.storeId, canReadAsset: true });
+        });
+
+        it('refuses a Channel or SalesChannel token for a Store the admin does not cover', async () => {
+            await loginAs('store-admin-a');
+            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, storeB.token);
+            await expect(probe()).rejects.toThrow(NOT_AUTHORIZED);
+            adminClient.setHeader(DEFAULT_CHANNEL_TOKEN_KEY, null);
+            adminClient.setChannelToken(storeB.token);
+            await expect(probe()).rejects.toThrow(NOT_AUTHORIZED);
         });
 
         it('is ignored on a request without an active user, so that logging in works', async () => {

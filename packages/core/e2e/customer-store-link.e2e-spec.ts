@@ -500,6 +500,57 @@ describe('Customers linked to Stores', () => {
                 },
             );
         });
+
+        // Shop API requests on Store 1 (default Channel) must never be global, so registering and
+        // verifying a Customer on Store 1 links them to Store 1, and findOneByUserId enforces
+        // Store 1 link membership.
+        it('links a newly registered Customer on Store 1 (default Channel) to Store 1', async () => {
+            let verificationToken: string | undefined;
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(AccountRegistrationEvent)
+                .subscribe(event => {
+                    verificationToken =
+                        event.user.getNativeAuthenticationMethod().verificationToken ?? undefined;
+                });
+            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await shopClient.asAnonymousUser();
+            await shopClient.query(registerAccountDocument, {
+                input: { emailAddress: 'store1-shop-customer@test.com' },
+            });
+            await vi.waitFor(() => expect(verificationToken).toBeDefined());
+            subscription.unsubscribe();
+
+            await shopClient.query(verifyEmailDocument, {
+                token: verificationToken!,
+                password: 'test-password',
+            });
+
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { customers } = await adminClient.query(getCustomerListDocument, {
+                options: { filter: { emailAddress: { eq: 'store1-shop-customer@test.com' } } },
+            });
+            expect(customers.items).toHaveLength(1);
+            const store1Customer = customers.items[0];
+            expect(await isLinked(store1Customer.id, E2E_DEFAULT_CHANNEL_TOKEN)).toBe(true);
+
+            // A Shop API context on Store 1 must have isGlobal === false and enforce link checks
+            const shopCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'shop', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
+            expect(shopCtx.isGlobal).toBe(false);
+            const customerService = server.app.get(CustomerService);
+            // createdCustomerId is linked to SECOND_CHANNEL_TOKEN only, not Store 1
+            const unlinkedCustomer = await customerService.findOne(
+                await server.app.get(RequestContextService).create({ apiType: 'admin' }),
+                createdCustomerId.replace('T_', ''),
+                ['user'],
+            );
+            expect(
+                await customerService.findOneByUserId(shopCtx, unlinkedCustomer!.user!.id),
+            ).toBeUndefined();
+        });
     });
 
     describe('customer groups', () => {

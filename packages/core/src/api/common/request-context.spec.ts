@@ -533,7 +533,7 @@ describe('RequestContext', () => {
             expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(true);
         });
 
-        it('defaults to the global target in a global context without a Store', () => {
+        it('defaults to the global target in a global context, even when a Store is set', () => {
             const ctx = createRequestContextWithPermissions(
                 [Permission.ReadProduct],
                 true,
@@ -547,6 +547,22 @@ describe('RequestContext', () => {
             // The Store assignment does not cover the global target
             expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(false);
             expect(ctx.userHasPermissions([Permission.ReadOrder])).toBe(true);
+
+            // Even with a Store (e.g. single-Store / default Channel global context), permissionTarget is 'global'
+            const globalWithStore = new RequestContext({
+                apiType: 'admin',
+                channel: ctx.channel,
+                store: new Store({ id: ctx.channel.id, code: ctx.channel.code }),
+                isGlobal: true,
+                session: ctx.session,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            expect(globalWithStore.store?.id).toBe('995859');
+            expect(globalWithStore.isGlobal).toBe(true);
+            expect(globalWithStore.permissionTarget).toBe('global');
+            expect(globalWithStore.userHasPermissions([Permission.ReadProduct])).toBe(false);
+            expect(globalWithStore.userHasPermissions([Permission.ReadOrder])).toBe(true);
         });
 
         it('covers the global target with global permissions only', () => {
@@ -829,7 +845,7 @@ describe('RequestContext', () => {
             apiType: 'admin',
             languageCode: LanguageCode.en,
             channel,
-            isGlobal,
+            isGlobal: isGlobal ?? false,
             session,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,

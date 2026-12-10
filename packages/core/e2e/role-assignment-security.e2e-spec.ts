@@ -603,10 +603,10 @@ describe('RoleAssignment security matrix', () => {
             expect(administrators.totalItems).toBe(0);
         });
 
-        // The legacy roleIds input grants globally in the default Channel, as the v3 grants on the
-        // default Channel are migrated by default. adminA, an admin of the default Channel's
-        // Store only, may not grant globally, so it is refused there.
-        it('adminA createAdministrator with legacy roleIds in the default Channel is refused', async () => {
+        // The legacy roleIds input resolves against the caller's active scope: adminA only holds
+        // permissions in the default Channel's Store (never global), so roleIds grants in Store A
+        // only, matching adminB in Store B.
+        it("adminA createAdministrator with legacy roleIds grants in its Channel's Store only", async () => {
             const r = await attempt(() =>
                 adminClient.query(createAdministratorDocument, {
                     input: {
@@ -618,17 +618,19 @@ describe('RoleAssignment security matrix', () => {
                     },
                 }),
             );
-            const { administrators } = await adminClient.query(getAdministratorsDocument, {
-                options: { filter: { emailAddress: { eq: 'legacy-admin@sec.test' } } },
-            });
+            const userId = r.ok ? r.value.createAdministrator.user.id : undefined;
+            const after = userId ? await assignmentsOf(userId) : [];
             record(
                 S,
                 'createAdministrator(roleIds) from a default-Store admin',
-                'deny',
+                'allow',
                 r,
-                `rows=${administrators.totalItems}`,
+                `after=${after.join(',')}`,
             );
-            expect(administrators.totalItems).toBe(0);
+            expect(after).toEqual([`R1@${A}`]);
+            if (r.ok) {
+                await superClient.query(deleteAdministratorDocument, { id: r.value.createAdministrator.id });
+            }
         });
 
         it("adminB createAdministrator with legacy roleIds grants in its Channel's Store only", async () => {
@@ -666,8 +668,9 @@ describe('RoleAssignment security matrix', () => {
             record(S, 'createApiKey(roleIds) unheld permission', 'deny', r);
         });
 
-        // As createAdministrator above: global in the default Channel, beyond adminA's Store
-        it('adminA createApiKey with legacy roleIds in the default Channel is refused', async () => {
+        // As createAdministrator above: adminA only holds permissions in Store A, so legacy
+        // roleIds grants in Store A only and never globally.
+        it("adminA createApiKey with legacy roleIds grants in its Channel's Store only", async () => {
             const r = await attempt(() =>
                 adminClient.query(createApiKeyDocument, {
                     input: {
@@ -676,8 +679,17 @@ describe('RoleAssignment security matrix', () => {
                     },
                 }),
             );
-            record(S, 'createApiKey(roleIds) from a default-Store admin', 'deny', r);
-            if (!r.ok) expect(r.message).toContain(FORBIDDEN);
+            const keyId = r.ok ? r.value.createApiKey.entityId : undefined;
+            const after = keyId ? await assignmentsOf(await apiKeyUserId(keyId, A_TOKEN)) : [];
+            record(
+                S,
+                'createApiKey(roleIds) from a default-Store admin',
+                'allow',
+                r,
+                `after=${after.join(',')}`,
+            );
+            expect(after).toEqual([`R1@${A}`]);
+            if (keyId) await superClient.query(deleteApiKeysDocument, { ids: [keyId] });
         });
 
         it("adminB createApiKey with legacy roleIds grants in its Channel's Store only", async () => {
@@ -2071,10 +2083,10 @@ describe('RoleAssignment security matrix', () => {
                 const client = new SimpleGraphQLClient(config, adminApiUrl);
                 const r = await attempt(() => loginOrThrow(client, victim.email));
                 record(S, 'removed SuperAdmin: login', 'allow', r);
-                client.setChannelToken(A_TOKEN);
                 const { me } = await client.query(MeDocument);
                 const permissions = (me?.channels ?? []).flatMap(c => c.permissions);
                 expect(permissions.filter(p => p !== Permission.Authenticated)).toEqual([]);
+                client.setChannelToken(A_TOKEN);
                 const list = await attempt(() => client.query(getAdministratorsDocument, {}));
                 record(S, 'removed SuperAdmin: administrators after login', 'deny', list);
             });

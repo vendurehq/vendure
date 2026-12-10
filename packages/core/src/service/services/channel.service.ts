@@ -72,7 +72,10 @@ import {
     removeMarketsFromPriceLists,
     writeBaseLists,
 } from '../helpers/store-mirror/base-price-lists';
-import { excludePureSellerChannels } from '../helpers/store-mirror/seller-channel-record';
+import {
+    excludePureSellerChannels,
+    withoutPureSellerChannels,
+} from '../helpers/store-mirror/seller-channel-record';
 import {
     deleteStoreMirror,
     findStoreMirrorDrift,
@@ -1050,6 +1053,47 @@ export class ChannelService {
             .getRepository(ctx, Channel)
             .findOne({ where: { id }, relations: { defaultShippingZone: true, defaultTaxZone: true } })
             .then(result => result ?? undefined);
+    }
+
+    /**
+     * @description
+     * Returns the Channel with the given id if it is visible to the active user under the same
+     * scope rules as {@link findAllVisible}. Returns `undefined` otherwise so Channels outside the
+     * active user's scope (and their tokens) are not disclosed.
+     *
+     * @since 4.0.0
+     */
+    async findOneVisible(
+        ctx: RequestContext,
+        id: ID,
+        permissions?: Permission[],
+    ): Promise<Channel | undefined> {
+        const channel = await this.findOne(ctx, id);
+        if (!channel) {
+            return undefined;
+        }
+        // Match findAllVisible(): pure-seller Channels have no Store and are hidden from Channel queries
+        const [visibleChannel] = await withoutPureSellerChannels(
+            this.connection.getRepository(ctx, Channel).manager,
+            [channel],
+        );
+        if (!visibleChannel) {
+            return undefined;
+        }
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);
+        if (!visible || visible.all) {
+            return channel;
+        }
+        if (visible.storeIds.some(storeId => idsAreEqual(storeId, channel.id))) {
+            return channel;
+        }
+        if (
+            channel.sellerId != null &&
+            visible.sellerIds.some(sellerId => idsAreEqual(sellerId, channel.sellerId))
+        ) {
+            return channel;
+        }
+        return undefined;
     }
 
     /**

@@ -146,9 +146,18 @@ describe('Scope visibility', () => {
 
         expect(await codesOf(CHANNELS)).toEqual({ codes: ['visibility-a'], totalItems: 1 });
         expect(await codesOf(MY_CHANNELS)).toEqual({ codes: ['visibility-a'], totalItems: 1 });
+        // Single-entity channel(id) and seller(id) enforce the same visibility rules
+        const { channel: ownChannel } = await adminClient.query(CHANNEL_BY_ID, { id: storeA.id });
+        expect(ownChannel?.code).toBe('visibility-a');
+        const { channel: otherChannel } = await adminClient.query(CHANNEL_BY_ID, { id: storeB.id });
+        expect(otherChannel).toBeNull();
         const { sellers } = await adminClient.query(SELLERS);
         expect(sellers.items.map(s => s.id)).toEqual([sellerOne]);
         expect(sellers.totalItems).toBe(1);
+        const { seller: ownSeller } = await adminClient.query(SELLER_BY_ID, { id: sellerOne });
+        expect(ownSeller?.id).toBe(sellerOne);
+        const { seller: otherSeller } = await adminClient.query(SELLER_BY_ID, { id: sellerTwo });
+        expect(otherSeller).toBeNull();
     });
 
     // A Seller assignment does not authorize a request in a Store yet, so the services are asked
@@ -181,8 +190,12 @@ describe('Scope visibility', () => {
 
         // ReadOrder is held globally and in Store C, ReadChannel and ReadSeller in Store B only
         expect(await codesOf(CHANNELS)).toEqual({ codes: ['visibility-b'], totalItems: 1 });
+        const { channel: forbiddenChannel } = await adminClient.query(CHANNEL_BY_ID, { id: storeA.id });
+        expect(forbiddenChannel).toBeNull();
         const { sellers } = await adminClient.query(SELLERS);
         expect(sellers.items.map(s => s.id)).toEqual([sellerTwo]);
+        const { seller: forbiddenSeller } = await adminClient.query(SELLER_BY_ID, { id: sellerOne });
+        expect(forbiddenSeller).toBeNull();
         // The switcher lists every Channel where the Administrator holds any permission, which a
         // global ReadOrder gives them everywhere
         const { codes } = await codesOf(MY_CHANNELS);
@@ -210,6 +223,69 @@ describe('Scope visibility', () => {
         await adminClient.asUserWithCredentials('visibility-bare@test.com', 'test');
 
         expect(await codesOf(MY_CHANNELS)).toEqual({ codes: ['visibility-c'], totalItems: 1 });
+    });
+
+    it('refuses cross-Store and cross-Seller Seller updates upfront', async () => {
+        const { createRole: sellerUpdaterRole } = await asSuperAdmin(() =>
+            adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'visibility-seller-updater',
+                    description: '',
+                    permissions: [Permission.ReadSeller, Permission.UpdateSeller],
+                },
+            }),
+        );
+        await asSuperAdmin(() =>
+            adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: 'seller-updater-a@test.com',
+                    password: 'test',
+                    firstName: 'Updater',
+                    lastName: 'StoreA',
+                    roleAssignments: [{ roleId: sellerUpdaterRole.id, scope: storeScope(storeA.id) }],
+                },
+            }),
+        );
+        await asSuperAdmin(() =>
+            adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: 'seller-updater-s1@test.com',
+                    password: 'test',
+                    firstName: 'Updater',
+                    lastName: 'Seller1',
+                    roleAssignments: [{ roleId: sellerUpdaterRole.id, scope: sellerScope(sellerOne) }],
+                },
+            }),
+        );
+
+        // Store A admin can update Store A's Seller, but cannot overwrite Store B's Seller
+        adminClient.setChannelToken(storeA.token);
+        await adminClient.asUserWithCredentials('seller-updater-a@test.com', 'test');
+        const { updateSeller: updatedOwn } = await adminClient.query(UPDATE_SELLER, {
+            input: { id: sellerOne, name: 'Seller one renamed' },
+        });
+        expect(updatedOwn.name).toBe('Seller one renamed');
+        await expect(
+            adminClient.query(UPDATE_SELLER, {
+                input: { id: sellerTwo, name: 'Hijacked by Store A' },
+            }),
+        ).rejects.toThrow('You are not currently authorized to perform this action');
+
+        // Seller One admin cannot overwrite Seller Two
+        adminClient.setChannelToken(null);
+        await adminClient.asUserWithCredentials('seller-updater-s1@test.com', 'test');
+        await expect(
+            adminClient.query(UPDATE_SELLER, {
+                input: { id: sellerTwo, name: 'Hijacked by Seller One' },
+            }),
+        ).rejects.toThrow('You are not currently authorized to perform this action');
+
+        // Verify Seller Two is untouched and restore Seller One's name
+        await asSuperAdmin(async () => {
+            const { seller } = await adminClient.query(SELLER_BY_ID, { id: sellerTwo });
+            expect(seller?.name).toBe('Seller two');
+            await adminClient.query(UPDATE_SELLER, { input: { id: sellerOne, name: 'Seller one' } });
+        });
     });
 
     async function asSuperAdmin<T>(fn: () => Promise<T>): Promise<T> {
@@ -349,6 +425,34 @@ const CREATE_SELLER = graphql(`
     mutation VisibilityCreateSeller($input: CreateSellerInput!) {
         createSeller(input: $input) {
             id
+        }
+    }
+`);
+
+const CHANNEL_BY_ID = graphql(`
+    query VisibilityChannel($id: ID!) {
+        channel(id: $id) {
+            id
+            code
+            token
+        }
+    }
+`);
+
+const SELLER_BY_ID = graphql(`
+    query VisibilitySeller($id: ID!) {
+        seller(id: $id) {
+            id
+            name
+        }
+    }
+`);
+
+const UPDATE_SELLER = graphql(`
+    mutation VisibilityUpdateSeller($input: UpdateSellerInput!) {
+        updateSeller(input: $input) {
+            id
+            name
         }
     }
 `);

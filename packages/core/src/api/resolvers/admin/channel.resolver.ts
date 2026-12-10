@@ -50,7 +50,10 @@ export class ChannelResolver {
     @Query()
     @Allow(Permission.ReadSettings, Permission.ReadChannel)
     async channel(@Ctx() ctx: RequestContext, @Args() args: QueryChannelArgs): Promise<Channel | undefined> {
-        return this.channelService.findOne(ctx, args.id);
+        return this.channelService.findOneVisible(ctx, args.id, [
+            Permission.ReadSettings,
+            Permission.ReadChannel,
+        ]);
     }
 
     @Query()
