@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-10T14:09:54+01:00"
+              "lastModified": "2026-12-10T17:17:28+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -4496,7 +4496,7 @@
                   "title": "ChannelService",
                   "slug": "channel-service",
                   "file": "docs/reference/typescript-api/services/channel-service.mdx",
-                  "lastModified": "2026-12-10T15:53:34Z"
+                  "lastModified": "2026-12-10T17:17:28+01:00"
                 },
                 {
                   "title": "CollectionService",
@@ -4538,7 +4538,7 @@
                   "title": "CustomerStoreLinkService",
                   "slug": "customer-store-link-service",
                   "file": "docs/reference/typescript-api/services/customer-store-link-service.mdx",
-                  "lastModified": "2026-12-10T14:09:54+01:00"
+                  "lastModified": "2026-12-10T17:17:28+01:00"
                 },
                 {
                   "title": "EntitySlugService",
@@ -4610,7 +4610,7 @@
                   "title": "MarketService",
                   "slug": "market-service",
                   "file": "docs/reference/typescript-api/services/market-service.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T17:17:28+01:00"
                 },
                 {
                   "title": "OrderService",
@@ -4640,7 +4640,7 @@
                   "title": "PriceListService",
                   "slug": "price-list-service",
                   "file": "docs/reference/typescript-api/services/price-list-service.mdx",
-                  "lastModified": "2026-12-10T15:09:37Z"
+                  "lastModified": "2026-12-10T17:17:28+01:00"
                 },
                 {
                   "title": "ProductOptionGroupService",
