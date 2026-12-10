@@ -40,4 +40,5 @@ export interface UpdateViewInput {
     name?: string;
     filters?: ColumnFiltersState;
     searchTerm?: string;
+    columnConfig?: ColumnConfig;
 }
