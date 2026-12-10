@@ -319,8 +319,12 @@ export class SimpleGraphQLClient {
         `;
         try {
             await this.query(logoutMutation);
-        } catch (e: any) {
-            if (!String(e?.message).includes('You are not currently authorized')) {
+        } catch (e: unknown) {
+            const isForbidden =
+                e instanceof ClientError &&
+                Array.isArray(e.response?.errors) &&
+                e.response.errors.some((err: any) => err?.extensions?.code === 'FORBIDDEN');
+            if (!isForbidden) {
                 throw e;
             }
             const keys = [

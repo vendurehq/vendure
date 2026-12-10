@@ -626,12 +626,42 @@ export class RoleAssignmentService {
      *
      * @since 4.0.0
      */
-    async replaceRolesFromRoleIds(
+    /**
+     * @description
+     * Validates upfront that the active user holds the subject's update permission
+     * (`UpdateAdministrator` or `UpdateApiKey`) at every scope that
+     * {@link replaceRolesFromRoleIds} would touch (both requested targets and existing assignments
+     * that would be removed). Callers that perform other writes before calling
+     * `replaceRolesFromRoleIds` can call this first so a denied scope leaves no partial changes
+     * behind even outside a transaction.
+     *
+     * @since 4.0.0
+     */
+    async assertCanReplaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
+        const { target, toRemove } = await this.planReplaceRolesFromRoleIds(ctx, userId, roleIds);
+        await this.assertPermissionForRoleReplacement(ctx, userId, [...target, ...toRemove]);
+    }
+
+    async replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
+        const { target, toAdd, toRemove } = await this.planReplaceRolesFromRoleIds(ctx, userId, roleIds);
+        await this.assertPermissionForRoleReplacement(ctx, userId, [...target, ...toRemove]);
+        if (toAdd.length) {
+            await this.assign(ctx, userId, toAdd);
+        }
+        if (toRemove.length) {
+            await this.remove(ctx, userId, toRemove);
+        }
+    }
+
+    private async planReplaceRolesFromRoleIds(
         ctx: RequestContext,
         userId: ID,
         roleIds: ID[],
-        permission?: Permission,
-    ): Promise<void> {
+    ): Promise<{
+        target: RoleAssignmentPair[];
+        toAdd: RoleAssignmentPair[];
+        toRemove: RoleAssignmentPair[];
+    }> {
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
         const target = await this.getDeprecatedInputPairs(ctx, roleIds);
         // The pairs the input replaces: the global ones in the default Channel, where the v3
@@ -651,23 +681,27 @@ export class RoleAssignmentService {
             pairs.some(
                 other => idsAreEqual(other.roleId, pair.roleId) && scopesAreEqual(other.scope, pair.scope),
             );
-        const toAdd = target.filter(pair => !isIn(existing, pair));
-        const toRemove = existing.filter(pair => !isIn(target, pair));
-        const checkedPairs = [...target, ...toRemove];
-        if (checkedPairs.length) {
-            const updatePermission = permission ?? (await this.getSubjectUpdatePermission(ctx, userId));
-            this.assertActiveUserHasPermissionAtScopes(
-                ctx,
-                updatePermission,
-                checkedPairs.map(pair => pair.scope),
-            );
+        return {
+            target,
+            toAdd: target.filter(pair => !isIn(existing, pair)),
+            toRemove: existing.filter(pair => !isIn(target, pair)),
+        };
+    }
+
+    private async assertPermissionForRoleReplacement(
+        ctx: RequestContext,
+        userId: ID,
+        checkedPairs: RoleAssignmentPair[],
+    ): Promise<void> {
+        if (!checkedPairs.length) {
+            return;
         }
-        if (toAdd.length) {
-            await this.assign(ctx, userId, toAdd);
-        }
-        if (toRemove.length) {
-            await this.remove(ctx, userId, toRemove);
-        }
+        const updatePermission = await this.getSubjectUpdatePermission(ctx, userId);
+        this.assertActiveUserHasPermissionAtScopes(
+            ctx,
+            updatePermission,
+            checkedPairs.map(pair => pair.scope),
+        );
     }
 
     /**

@@ -259,7 +259,6 @@ export class ApiKeyService {
                         ctx,
                         entity.user.id,
                         input.roleIds,
-                        Permission.UpdateApiKey,
                     );
                 }
             },

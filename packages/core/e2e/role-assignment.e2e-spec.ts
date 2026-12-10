@@ -2,6 +2,7 @@ import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure
 import { ROLE_EDITOR_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
+    Administrator,
     AdministratorEvent,
     AdministratorService,
     EventBus,
@@ -2051,9 +2052,15 @@ describe('RoleAssignment', () => {
             await assertThrowsWithMessage(async () => {
                 await adminService.update(globalCtx, {
                     id: targetId,
+                    firstName: 'ShouldNotPersist',
                     roleIds: [catalogRoleId],
                 });
             }, 'error.forbidden')();
+            // Verify upfront scope check prevented partial writes outside a transaction (NGL-1)
+            const persisted = await connection.rawConnection
+                .getRepository(Administrator)
+                .findOneOrFail({ where: { id: targetId } });
+            expect(persisted.firstName).toBe('Target');
         });
     });
 

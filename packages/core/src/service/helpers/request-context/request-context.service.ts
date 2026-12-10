@@ -207,7 +207,6 @@ export class RequestContextService {
         const scope = salesChannelOfToken
             ? await this.scopeOfSalesChannel(config.ctx, mirror, salesChannelOfToken)
             : mirror;
-        const userHasGlobalPermissions = !session?.user || session.user.globalPermissions.length > 0;
         const ctx = new RequestContext({
             req,
             apiType,
@@ -215,14 +214,12 @@ export class RequestContextService {
             ...scope,
             seller,
             // Otherwise derived from the Channel: the default Channel stands for the global scope
-            isGlobal:
-                apiType === 'shop'
-                    ? false
-                    : config.isGlobal !== undefined
-                      ? explicitlyGlobal
-                      : userHasGlobalPermissions
-                        ? undefined
-                        : false,
+            isGlobal: this.resolveIsGlobal({
+                apiType,
+                seller,
+                explicitIsGlobal: config.isGlobal,
+                user: session?.user,
+            }),
             languageCode:
                 languageCode ??
                 (explicitlyGlobal && !scope.store ? this.configService.defaultLanguageCode : undefined),
@@ -287,18 +284,19 @@ export class RequestContextService {
         const languageCode = this.getLanguageCode(req, channel, scope);
         this.checkRequestedCurrency(req, scope.market);
         const translationFn = (req as any).t;
-        const canBeGlobal =
-            apiType !== 'shop' &&
-            !seller &&
-            !ofToken.namedByStoreHeader &&
-            (!scopeUser || this.userHasGlobalPermissionForRequest(scopeUser, requiredPermissions));
         const options: ConstructorParameters<typeof RequestContext>[0] = {
             req,
             apiType,
             channel,
             ...scope,
             seller,
-            isGlobal: canBeGlobal ? undefined : false,
+            isGlobal: this.resolveIsGlobal({
+                apiType,
+                seller,
+                namedByStoreHeader: ofToken.namedByStoreHeader,
+                user: scopeUser,
+                requiredPermissions,
+            }),
             languageCode,
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
             session,
@@ -1076,6 +1074,35 @@ export class RequestContextService {
         if (!holdsSomePermissionFor(user, target)) {
             throw new ForbiddenError();
         }
+    }
+
+    /**
+     * Resolves the `isGlobal` option passed to `new RequestContext(...)` for both `create()` and
+     * `fromRequest()`. Returns `false` whenever the context cannot be global: Shop API requests,
+     * Seller contexts, Admin requests explicitly naming a Store via `storeHeaderKey`, or an active
+     * user without global permissions covering the request. Returns `true` only when `create()`
+     * received `isGlobal: true` explicitly; returns `undefined` otherwise so `RequestContext`
+     * derives global status from whether the Channel is the default Channel.
+     */
+    private resolveIsGlobal(options: {
+        apiType: ApiType;
+        seller?: Seller;
+        explicitIsGlobal?: boolean;
+        namedByStoreHeader?: boolean;
+        user?: CachedSessionUser;
+        requiredPermissions?: Permission[];
+    }): boolean | undefined {
+        const { apiType, seller, explicitIsGlobal, namedByStoreHeader, user, requiredPermissions } = options;
+        if (apiType === 'shop' || seller || namedByStoreHeader) {
+            return false;
+        }
+        if (explicitIsGlobal !== undefined) {
+            return explicitIsGlobal;
+        }
+        if (user && !this.userHasGlobalPermissionForRequest(user, requiredPermissions)) {
+            return false;
+        }
+        return undefined;
     }
 
     /**

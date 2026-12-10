@@ -353,6 +353,15 @@ export class AdministratorService {
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', input.id);
         }
+        // Check role-replacement scope permissions before writing anything, so a denied scope
+        // leaves no Administrator, email or password changes behind even outside a transaction.
+        if (input.roleIds) {
+            await this.roleAssignmentService.assertCanReplaceRolesFromRoleIds(
+                ctx,
+                administrator.user.id,
+                input.roleIds,
+            );
+        }
         if (input.emailAddress) {
             const normalizedEmail = normalizeEmailAddress(input.emailAddress);
             await this.checkForDuplicateEmailAddress(ctx, normalizedEmail, input.id);
@@ -384,7 +393,6 @@ export class AdministratorService {
                 ctx,
                 administrator.user.id,
                 input.roleIds,
-                Permission.UpdateAdministrator,
             );
             updatedAdministrator = await assertFound(this.findOne(ctx, administrator.id));
         }

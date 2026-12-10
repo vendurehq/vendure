@@ -38,7 +38,7 @@ export class SellerResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: QuerySellerArgs,
     ): Promise<Translated<Seller> | undefined> {
-        return this.sellerService.findOne(ctx, args.id, [Permission.ReadSeller]);
+        return this.sellerService.findOne(ctx, args.id, { permissions: [Permission.ReadSeller] });
     }
 
     @Transaction()

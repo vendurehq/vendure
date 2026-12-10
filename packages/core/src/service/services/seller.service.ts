@@ -123,19 +123,31 @@ export class SellerService {
         return { items: items.map(seller => this.translator.translate(seller, ctx)), totalItems };
     }
 
+    /**
+     * @description
+     * Returns the Seller with the given id if visible in the current context.
+     *
+     * On the Admin API (or when `options.permissions` is specified), visibility follows the same
+     * scope rules as {@link findAllVisible}: global permission, permission on the Seller itself,
+     * or permission on a Store whose Channel names the Seller. Pass `{ includeListedStores: true }`
+     * for entity field resolvers (such as `Listing.seller` and `Order.seller`) or Store-scoped
+     * `taxOrigins` updates where a Store in which the Seller has a Listing may also read the Seller.
+     */
     async findOne(
         ctx: RequestContext,
         sellerId: ID,
-        permissions?: Permission[],
+        options?: { permissions?: Permission[]; includeListedStores?: boolean },
     ): Promise<Translated<Seller> | undefined> {
         // A Seller context reads only its own Seller
         if (ctx.isSellerContext && !idsAreEqual(ctx.sellerId, sellerId)) {
             return undefined;
         }
+        const permissions = options?.permissions;
+        const includeListedStores = options?.includeListedStores ?? false;
         if (
             (permissions || ctx.apiType === 'admin') &&
             ctx.activeUserId != null &&
-            !(await this.isVisibleTo(ctx, sellerId, permissions, !permissions))
+            !(await this.isVisibleTo(ctx, sellerId, permissions, includeListedStores))
         ) {
             return undefined;
         }
@@ -186,7 +198,7 @@ export class SellerService {
         await this.setTaxOrigins(ctx, seller.id, taxOrigins);
         this.getTaxOriginsLoader(ctx).clear(seller.id);
         this.getTaxOriginCountryCodeLoader(ctx, ctx.market?.id).clear(seller.id);
-        const updatedSeller = await assertFound(this.findOne(ctx, seller.id));
+        const updatedSeller = await assertFound(this.findOne(ctx, seller.id, { includeListedStores: true }));
         await this.customFieldRelationService.updateRelations(ctx, Seller, input, updatedSeller);
         await this.eventBus.publish(new SellerEvent(ctx, updatedSeller, 'updated', input));
         return updatedSeller;

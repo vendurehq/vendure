@@ -72,7 +72,10 @@ import {
     removeMarketsFromPriceLists,
     writeBaseLists,
 } from '../helpers/store-mirror/base-price-lists';
-import { excludePureSellerChannels } from '../helpers/store-mirror/seller-channel-record';
+import {
+    excludePureSellerChannels,
+    withoutPureSellerChannels,
+} from '../helpers/store-mirror/seller-channel-record';
 import {
     deleteStoreMirror,
     findStoreMirrorDrift,
@@ -1067,6 +1070,14 @@ export class ChannelService {
     ): Promise<Channel | undefined> {
         const channel = await this.findOne(ctx, id);
         if (!channel) {
+            return undefined;
+        }
+        // Match findAllVisible(): pure-seller Channels have no Store and are hidden from Channel queries
+        const [visibleChannel] = await withoutPureSellerChannels(
+            this.connection.getRepository(ctx, Channel).manager,
+            [channel],
+        );
+        if (!visibleChannel) {
             return undefined;
         }
         const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);

@@ -142,7 +142,7 @@ export class OrderAdminEntityResolver {
         if (order.seller?.translations) {
             return this.translator.translate(order.seller, ctx);
         }
-        return this.sellerService.findOne(ctx, order.sellerId);
+        return this.sellerService.findOne(ctx, order.sellerId, { includeListedStores: true });
     }
 
     @ResolveField()
