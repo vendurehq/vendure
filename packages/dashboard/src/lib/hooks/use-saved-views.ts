@@ -72,9 +72,14 @@ export function useSavedViews() {
                 },
             };
 
-            return api.mutate(setSettingsStoreValueDocument, {
+            const response = await api.mutate(setSettingsStoreValueDocument, {
                 input: { key: userViewsKey, value: updatedViews },
             });
+            // The server reports a failed write in the result instead of an error
+            if (!response.setSettingsStoreValue.result) {
+                throw new Error(response.setSettingsStoreValue.error ?? `Failed to save ${userViewsKey}`);
+            }
+            return response;
         },
         // Returning the promise makes mutateAsync wait until the views are fetched again
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ['saved-views-user', pageId, blockId] }),
@@ -96,9 +101,14 @@ export function useSavedViews() {
                 },
             };
 
-            return api.mutate(setSettingsStoreValueDocument, {
+            const response = await api.mutate(setSettingsStoreValueDocument, {
                 input: { key: globalViewsKey, value: updatedViews },
             });
+            // The server reports a failed write in the result instead of an error
+            if (!response.setSettingsStoreValue.result) {
+                throw new Error(response.setSettingsStoreValue.error ?? `Failed to save ${globalViewsKey}`);
+            }
+            return response;
         },
         // Returning the promise makes mutateAsync wait until the views are fetched again
         onSuccess: () => queryClient.invalidateQueries({ queryKey: ['saved-views-global', pageId, blockId] }),

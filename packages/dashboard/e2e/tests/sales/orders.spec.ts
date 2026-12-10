@@ -1215,6 +1215,32 @@ test.describe('Orders', () => {
             await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
         });
 
+        test('should show an error when the server does not save the update', async ({ page }) => {
+            const store = await mockSettingsStore(page, {
+                userViews: [seededView('failing-view', 'Failing view', {})],
+                failSavedViewWrites: true,
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Failing view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+
+            await expect(
+                page
+                    .locator('[data-sonner-toast]')
+                    .filter({ hasText: 'Failed to update view "Failing view"' }),
+            ).toBeVisible();
+            await expect(page.locator('[data-sonner-toast]').filter({ hasText: 'updated' })).toHaveCount(0);
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toBeVisible();
+            expect(savedViews(store, 'user')).toMatchObject([
+                { id: 'failing-view', searchTerm: 'saved-view-a' },
+            ]);
+        });
+
         test('should update an applied global view with the permission', async ({ page }) => {
             const store = await mockSettingsStore(page, { canManageGlobalViews: true });
             const lp = listPage(page);
@@ -2714,11 +2740,17 @@ const SAVED_VIEWS_KEYS = {
 
 /**
  * Serves the settings-store queries from an in-memory store. With `canManageGlobalViews`,
- * the current user also gets the permission to manage global views.
+ * the current user also gets the permission to manage global views. With
+ * `failSavedViewWrites`, writes of saved views fail as the server reports them.
  */
 async function mockSettingsStore(
     page: Page,
-    options: { userViews?: unknown[]; globalViews?: unknown[]; canManageGlobalViews?: boolean } = {},
+    options: {
+        userViews?: unknown[];
+        globalViews?: unknown[];
+        canManageGlobalViews?: boolean;
+        failSavedViewWrites?: boolean;
+    } = {},
 ): Promise<SettingsStore> {
     const store: SettingsStore = {};
     if (options.userViews) {
@@ -2738,6 +2770,11 @@ async function mockSettingsStore(
         }
         if (query.includes('SetSettingsStoreValue')) {
             const { key, value } = body.variables.input;
+            if (options.failSavedViewWrites && Object.values(SAVED_VIEWS_KEYS).includes(key)) {
+                return route.fulfill({
+                    json: { data: { setSettingsStoreValue: { key, result: false, error: 'Write failed' } } },
+                });
+            }
             store[key] = value;
             return route.fulfill({
                 json: { data: { setSettingsStoreValue: { key, result: true, error: null } } },
