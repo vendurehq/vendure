@@ -61,10 +61,11 @@ export const DataTableViewsTabs: React.FC = () => {
     const isUnsaved = hasActiveFilters && !activeView;
 
     // The applied view stays known while the user changes its filters, search term or
-    // columns, so that the changes can be saved to it. Applying a view sets it. It follows
-    // the matching view when the state matches another view (for example after a page load
-    // or after "Save"), and is cleared when there are no filters.
-    const rememberedView = hasActiveFilters ? allViews.find(v => v.id === appliedViewId) : undefined;
+    // columns, so that the changes can be saved to it. This includes a moment with no
+    // filters and no search, for example while the user types a new search term. Applying
+    // a view sets it, and the "All" tab clears it. It follows the matching view when the
+    // state matches another view (for example after a page load or after "Save").
+    const rememberedView = allViews.find(v => v.id === appliedViewId);
     const rememberedViewMatches =
         rememberedView !== undefined &&
         findMatchingSavedView(columnFilters, searchTerm, [rememberedView]) !== undefined;
@@ -83,7 +84,9 @@ export const DataTableViewsTabs: React.FC = () => {
     const currentColumnConfig = getSavedViewColumnConfig(
         pageId ? settings.tableSettings?.[pageId] : undefined,
     );
+    // A view without filters and search is the "All" tab, so it is not offered for an update.
     const canUpdateAppliedView =
+        hasActiveFilters &&
         appliedView !== undefined &&
         (canManageGlobalViews || !globalViews.includes(appliedView)) &&
         hasSavedViewChanges(appliedView, columnFilters, searchTerm, currentColumnConfig);

@@ -1024,7 +1024,12 @@ test.describe('Orders', () => {
             await page.keyboard.press('Escape');
         }
 
-        function seededView(id: string, name: string, columnVisibility: Record<string, boolean>) {
+        function seededView(
+            id: string,
+            name: string,
+            columnVisibility: Record<string, boolean>,
+            overrides: Record<string, unknown> = {},
+        ) {
             const now = new Date().toISOString();
             return {
                 id,
@@ -1035,6 +1040,7 @@ test.describe('Orders', () => {
                 columnConfig: { columnOrder: [], columnVisibility },
                 createdAt: now,
                 updatedAt: now,
+                ...overrides,
             };
         }
 
@@ -1152,6 +1158,61 @@ test.describe('Orders', () => {
             const views = savedViews(store, 'user');
             expect(views.find(v => v.id === 'original-view')).toMatchObject({ searchTerm: 'saved-view-a' });
             expect(views.find(v => v.id === 'copied-view')).toMatchObject({ searchTerm: 'saved-view-b' });
+        });
+
+        // Clearing the search before typing a new term keeps the applied view.
+        test('should update the applied view after its search term is cleared and replaced', async ({
+            page,
+        }) => {
+            const store = await mockSettingsStore(page, {
+                userViews: [seededView('search-view', 'Search view', {})],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Search view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('');
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Search view" updated');
+
+            expect(savedViews(store, 'user')).toMatchObject([
+                { id: 'search-view', searchTerm: 'saved-view-b' },
+            ]);
+        });
+
+        // A view without a search term clears the current search when it is applied from the sheet.
+        test('should clear the search when a view without a search term is applied from the sheet', async ({
+            page,
+        }) => {
+            await mockSettingsStore(page, {
+                userViews: [
+                    seededView(
+                        'filter-view',
+                        'Filter view',
+                        {},
+                        {
+                            filters: [{ id: 'code', value: { contains: 'saved-view' } }],
+                            searchTerm: undefined,
+                        },
+                    ),
+                ],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('stale search');
+            await applyViewFromSheet(page, 'Filter view');
+            await expect(lp.searchInput).toHaveValue('');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'Filter view' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
         });
 
         test('should update an applied global view with the permission', async ({ page }) => {
