@@ -264,7 +264,9 @@ export class McpOauthService {
         if (!ctx.activeUserId || !ctx.session?.token) {
             throw new UnauthorizedException('Admin consent requires an authenticated administrator session');
         }
-
+        if (ctx.isSellerContext) {
+            throw new ForbiddenException('Admin consent is not supported in a Seller context');
+        }
         if (!ctx.userHasPermissions([mcpServerPermission.Update])) {
             throw new ForbiddenException(
                 'Admin consent requires an administrator with the UpdateMcpServer permission',
@@ -274,11 +276,29 @@ export class McpOauthService {
         if (!approved) {
             return this.denyAuthorizationRequest(requestToken, 'admin');
         }
+        const channelId = this.resolveAdminGrantChannelId(ctx);
         return this.approveAuthorizationRequest(requestToken, 'admin', {
             actorId: ctx.activeUserId,
             actorType: 'admin',
-            channelId: ctx.store?.id ?? null,
+            channelId,
         });
+    }
+
+    /**
+     * Resolves the Store ID to bind an admin OAuth grant to, or `null` only for an explicitly
+     * global non-Seller context whose caller holds `UpdateMcpServer` globally.
+     */
+    private resolveAdminGrantChannelId(ctx: RequestContext): ID | null {
+        if (ctx.isSellerContext) {
+            throw new ForbiddenException('Admin consent is not supported in a Seller context');
+        }
+        if (ctx.store?.id != null) {
+            return ctx.store.id;
+        }
+        if (ctx.isGlobal && ctx.userHasPermissions([mcpServerPermission.Update], 'global')) {
+            return null;
+        }
+        throw new ForbiddenException('Admin consent requires a Store or global scope');
     }
 
     /** Called from the Shop API, so `ctx` already identifies the customer and store. */
@@ -343,13 +363,23 @@ export class McpOauthService {
     }
 
     async revokeGrantById(ctx: RequestContext, grantId: ID): Promise<boolean> {
+        if (ctx.isSellerContext) {
+            return false;
+        }
+        const storeId = ctx.store?.id;
+        if (
+            storeId == null &&
+            (!ctx.isGlobal ||
+                (ctx.session?.user && !ctx.userHasPermissions([mcpServerPermission.Update], 'global')))
+        ) {
+            return false;
+        }
         const grant = await this.connection
             .getRepository(ctx, McpOauthGrant)
             .findOne({ where: { id: grantId } });
         if (!grant) {
             return false;
         }
-        const storeId = ctx.store?.id;
         if (storeId != null && (grant.channelId == null || !idsAreEqual(grant.channelId, storeId))) {
             return false;
         }
@@ -410,6 +440,14 @@ export class McpOauthService {
             vendureSession = await this.grantSessions.recreateGrantSession(adminCtx, grant, user);
         }
 
+        if (
+            apiType === 'admin' &&
+            grant.channelId == null &&
+            !vendureSession.user?.globalPermissions?.length
+        ) {
+            throw new UnauthorizedException('Global MCP grant requires global permissions');
+        }
+
         let channelToken: string | undefined;
         if (grant.channelId != null) {
             const store = await this.storeService.findOne(adminCtx, grant.channelId);
@@ -436,7 +474,7 @@ export class McpOauthService {
             req,
             apiType,
             channelOrToken: channelToken,
-            isGlobal: apiType === 'admin' && !channelToken ? true : undefined,
+            isGlobal: apiType === 'admin' && grant.channelId == null,
             languageCode: getLanguageCodeFromQuery(req),
         });
         const ctx = withRequestContextOverrides(base, {

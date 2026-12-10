@@ -84,6 +84,9 @@ export class McpAdminResolver {
     @Query()
     @Allow(mcpServerPermission.Read)
     async mcpTools(@Ctx() ctx: RequestContext): Promise<McpToolInfo[]> {
+        if (ctx.isSellerContext) {
+            throw new ForbiddenError();
+        }
         const toggles = await this.registry.getToolToggles(ctx);
         return this.registry.getRegistrySnapshot().map(tool => this.toToolInfo(tool, toggles));
     }
@@ -94,6 +97,7 @@ export class McpAdminResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: { includeInactive: boolean; options?: ListQueryOptions<McpOauthGrant> },
     ): Promise<{ items: McpOauthGrant[]; totalItems: number }> {
+        const storeId = this.resolveAdminScope(ctx, mcpServerPermission.Read);
         const qb = this.listQueryBuilder.build(McpOauthGrant, args.options ?? undefined, {
             ctx,
             relations: ['oauthClient'],
@@ -104,7 +108,7 @@ export class McpAdminResolver {
                 now: new Date(),
             });
         }
-        this.scopeToStore(qb, 'mcpoauthgrant', ctx.store?.id ?? null);
+        this.scopeToStore(qb, 'mcpoauthgrant', storeId);
         this.applyDefaultOrder(qb, 'mcpoauthgrant', args.options?.sort, 'lastActivityAt');
         const [items, totalItems] = await qb.getManyAndCount();
         return { items, totalItems };
@@ -116,6 +120,7 @@ export class McpAdminResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: { options?: ListQueryOptions<McpToolCallLog> },
     ): Promise<{ items: McpToolCallLog[]; totalItems: number }> {
+        const storeId = this.resolveAdminScope(ctx, mcpServerPermission.Read);
         // Filtering or sorting by clientIp would reveal the addresses the field resolver hides.
         if (
             !ctx.userHasPermissions([Permission.ReadCustomer]) &&
@@ -127,7 +132,7 @@ export class McpAdminResolver {
             ctx,
             entityAlias: 'log',
         });
-        this.scopeToStore(qb, 'log', ctx.store?.id ?? null);
+        this.scopeToStore(qb, 'log', storeId);
         this.applyDefaultOrder(qb, 'log', args.options?.sort, 'createdAt');
         const [items, totalItems] = await qb.getManyAndCount();
         return { items, totalItems };
@@ -136,6 +141,7 @@ export class McpAdminResolver {
     @Query()
     @Allow(mcpServerPermission.Read)
     async mcpStats(@Ctx() ctx: RequestContext, @Args() args: { timeRange?: string }): Promise<McpStats> {
+        const storeId = this.resolveAdminScope(ctx, mcpServerPermission.Read);
         const timeRange = args.timeRange ?? '24h';
         const hours = STATS_TIME_RANGE_HOURS.get(timeRange);
         if (hours == null) {
@@ -143,19 +149,22 @@ export class McpAdminResolver {
                 `Invalid timeRange "${timeRange}" - use one of ${Array.from(STATS_TIME_RANGE_HOURS.keys()).join(', ')}`,
             );
         }
-        const cacheKey = `mcp:stats:${String(ctx.store?.id ?? 'global')}:${timeRange}`;
+        const cacheKey = `mcp:stats:${String(storeId ?? 'global')}:${timeRange}`;
         const cached = await this.cacheService.get<McpStats>(cacheKey);
         if (cached) {
             return cached;
         }
-        const stats = await this.computeStats(ctx, hours);
+        const stats = await this.computeStats(ctx, hours, storeId);
         await this.cacheService.set(cacheKey, stats, { ttl: STATS_CACHE_TTL_MS });
         return stats;
     }
 
     @Query()
     @Allow(mcpServerPermission.Read)
-    mcpServerConfig(): McpServerConfig {
+    mcpServerConfig(@Ctx() ctx: RequestContext): McpServerConfig {
+        if (ctx.isSellerContext) {
+            throw new ForbiddenError();
+        }
         return {
             toolExposure: this.options.toolExposure,
             shopAccess: this.options.shopAccess,
@@ -170,6 +179,11 @@ export class McpAdminResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: { toolName: string; toolset: McpToolset; enabled: boolean },
     ): Promise<McpToolInfo> {
+        // Tool toggles are stored globally for the entire MCP server, so only an administrator
+        // holding UpdateMcpServer through a global role assignment may change them.
+        if (ctx.isSellerContext || !ctx.userHasPermissions([mcpServerPermission.Update], 'global')) {
+            throw new ForbiddenError();
+        }
         const tool = this.registry
             .getRegistrySnapshot()
             .find(t => t.name === args.toolName && t.toolset === args.toolset);
@@ -190,7 +204,8 @@ export class McpAdminResolver {
     @Mutation()
     @Allow(mcpServerPermission.Update)
     async removeExpiredMcpToolCallLogs(@Ctx() ctx: RequestContext): Promise<number> {
-        return this.toolCallLogRetention.deleteExpiredToolCallLogs(ctx, ctx.store?.id ?? null);
+        const storeId = this.resolveAdminScope(ctx, mcpServerPermission.Update);
+        return this.toolCallLogRetention.deleteExpiredToolCallLogs(ctx, storeId);
     }
 
     @Mutation()
@@ -214,10 +229,10 @@ export class McpAdminResolver {
         };
     }
 
-    private async computeStats(ctx: RequestContext, hours: number): Promise<McpStats> {
+    private async computeStats(ctx: RequestContext, hours: number, storeId: ID | null): Promise<McpStats> {
         const since = new Date(Date.now() - hours * 3_600_000);
 
-        const statusRows = await this.windowedQuery(ctx, since)
+        const statusRows = await this.windowedQuery(ctx, since, storeId)
             .select('log.status', 'status')
             .addSelect('COUNT(*)', 'count')
             .groupBy('log.status')
@@ -233,7 +248,7 @@ export class McpAdminResolver {
             }
         }
 
-        const topToolRows = await this.windowedQuery(ctx, since)
+        const topToolRows = await this.windowedQuery(ctx, since, storeId)
             .select('log.toolName', 'toolName')
             .addSelect('COUNT(*)', 'count')
             .groupBy('log.toolName')
@@ -244,10 +259,15 @@ export class McpAdminResolver {
             .getRawMany<{ toolName: string; count: string | number }>();
         const topTools = topToolRows.map(row => ({ toolName: row.toolName, count: Number(row.count) }));
 
-        const durationCount = await this.windowedQuery(ctx, since)
+        const durationCount = await this.windowedQuery(ctx, since, storeId)
             .andWhere('log.durationMs IS NOT NULL')
             .getCount();
-        const { p50LatencyMs, p95LatencyMs } = await this.durationPercentiles(ctx, since, durationCount);
+        const { p50LatencyMs, p95LatencyMs } = await this.durationPercentiles(
+            ctx,
+            since,
+            durationCount,
+            storeId,
+        );
 
         return {
             totalCalls,
@@ -265,6 +285,7 @@ export class McpAdminResolver {
         ctx: RequestContext,
         since: Date,
         total: number,
+        storeId: ID | null,
     ): Promise<{ p50LatencyMs: number | null; p95LatencyMs: number | null }> {
         if (total === 0) {
             return { p50LatencyMs: null, p95LatencyMs: null };
@@ -284,7 +305,7 @@ export class McpAdminResolver {
                     .select('log.durationMs', 'duration_ms')
                     .addSelect('ROW_NUMBER() OVER (ORDER BY log.durationMs ASC)', 'row_position')
                     .from(McpToolCallLog, 'log');
-                return this.limitToWindow(ranked, ctx, since).andWhere('log.durationMs IS NOT NULL');
+                return this.limitToWindow(ranked, since, storeId).andWhere('log.durationMs IS NOT NULL');
             }, 'ranked')
             .where('ranked.row_position IN (:...positions)', { positions: [p50Position, p95Position] })
             .getRawMany<{ duration_ms: string | number; row_position: string | number }>();
@@ -295,19 +316,36 @@ export class McpAdminResolver {
         return { p50LatencyMs: durationAt(p50Position), p95LatencyMs: durationAt(p95Position) };
     }
 
-    private windowedQuery(ctx: RequestContext, since: Date) {
+    private windowedQuery(ctx: RequestContext, since: Date, storeId: ID | null) {
         const qb = this.connection.getRepository(ctx, McpToolCallLog).createQueryBuilder('log');
-        return this.limitToWindow(qb, ctx, since);
+        return this.limitToWindow(qb, since, storeId);
     }
 
     private limitToWindow<T extends ObjectLiteral>(
         qb: SelectQueryBuilder<T>,
-        ctx: RequestContext,
         since: Date,
+        storeId: ID | null,
     ) {
         qb.where('log.createdAt >= :since', { since });
-        this.scopeToStore(qb, 'log', ctx.store?.id ?? null);
+        this.scopeToStore(qb, 'log', storeId);
         return qb;
+    }
+
+    /**
+     * Resolves the active Store ID for Store-scoped requests, or `null` only when the context is
+     * explicitly global (never a Seller context) and the caller holds `globalPermission` globally.
+     */
+    private resolveAdminScope(ctx: RequestContext, globalPermission: Permission): ID | null {
+        if (ctx.isSellerContext) {
+            throw new ForbiddenError();
+        }
+        if (ctx.store?.id != null) {
+            return ctx.store.id;
+        }
+        if (ctx.isGlobal && ctx.userHasPermissions([globalPermission], 'global')) {
+            return null;
+        }
+        throw new ForbiddenError();
     }
 
     // Shared by the grants list, the tool-call log list and the statistics window.

@@ -9,6 +9,11 @@ export interface AdminProvisioningContext {
     channelId: string;
 }
 
+export type AdminRoleAssignmentScope =
+    | { kind: 'GLOBAL' }
+    | { kind: 'STORE'; storeId: string }
+    | { kind: 'SELLER'; sellerId: string };
+
 /**
  * Creates an administrator with exactly these permissions and returns its login token. `key` names
  * the role, the administrator's first name and its email address.
@@ -20,8 +25,10 @@ export async function provisionAdmin(
     context: AdminProvisioningContext,
     key: string,
     permissions: string[],
+    scope?: AdminRoleAssignmentScope,
 ): Promise<string> {
     const { adminClient, adminApiUrl, channelId } = context;
+    const roleScope: AdminRoleAssignmentScope = scope ?? { kind: 'STORE', storeId: channelId };
     const email = `${key}@example.test`;
     const role = await adminClient.query(
         gql`
@@ -53,10 +60,7 @@ export async function provisionAdmin(
                 lastName: 'Admin',
                 emailAddress: email,
                 password: 'test',
-                // A Store has the id of its Channel
-                roleAssignments: [
-                    { roleId: role.createRole.id, scope: { kind: 'STORE', storeId: channelId } },
-                ],
+                roleAssignments: [{ roleId: role.createRole.id, scope: roleScope }],
             },
         },
     );

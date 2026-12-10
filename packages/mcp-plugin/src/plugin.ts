@@ -150,6 +150,7 @@ import { McpPluginOptions } from './types';
                 {
                     name: MCP_TOOL_TOGGLES_FIELD_NAME,
                     scope: SettingsStoreScopes.global,
+                    readonly: true,
                     requiresPermission: { read: mcpServerPermission.Read, write: mcpServerPermission.Update },
                     validate: value =>
                         value == null || typeof value === 'object'

@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import {
     ActiveOrderService,
     AssetService,
+    BuyerVisibilityService,
     ChannelAssignmentService,
     ChannelEnabledChecker,
     CollectionService,
@@ -57,13 +58,13 @@ import { McpToolSerializerService } from './serializer.service';
 import { shopToolProviders } from './shop';
 import { metadataFor } from './spec-helpers';
 
-const shopToolNames = shopToolProviders.map(provider => metadataFor(provider).name).sort((a, b) =>
-    a.localeCompare(b),
-);
+const shopToolNames = shopToolProviders
+    .map(provider => metadataFor(provider).name)
+    .sort((a, b) => a.localeCompare(b));
 
-const adminToolNames = adminToolProviders.map(provider => metadataFor(provider).name).sort((a, b) =>
-    a.localeCompare(b),
-);
+const adminToolNames = adminToolProviders
+    .map(provider => metadataFor(provider).name)
+    .sort((a, b) => a.localeCompare(b));
 
 describe('built-in registry discovery', () => {
     async function bootRegistry() {
@@ -80,6 +81,7 @@ describe('built-in registry discovery', () => {
                 McpCustomFieldInputService,
                 { provide: ActiveOrderService, useValue: {} },
                 { provide: AssetService, useValue: {} },
+                { provide: BuyerVisibilityService, useValue: {} },
                 { provide: StoreService, useValue: {} },
                 { provide: ChannelEnabledChecker, useValue: {} },
                 { provide: ChannelAssignmentService, useValue: {} },
