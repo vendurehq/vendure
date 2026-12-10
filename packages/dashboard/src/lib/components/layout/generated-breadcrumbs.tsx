@@ -106,11 +106,11 @@ export function GeneratedBreadcrumbs() {
     // navigation, the matches are still those of the previous page until it loads.
     const router = useRouter();
     const pendingBreadcrumb = React.useMemo(() => {
-        const { foundRoute, routeParams } = router.getMatchedRoutes(currentPath);
+        const page = router.matchRoutes(currentPath).at(-1);
         // A new entity has nothing to load: its trail comes from the loader at once.
-        return routeParams.id === NEW_ENTITY_PATH
+        return (page?.params as { id?: string } | undefined)?.id === NEW_ENTITY_PATH
             ? undefined
-            : foundRoute?.options.staticData?.pendingBreadcrumb;
+            : page?.staticData?.pendingBreadcrumb;
     }, [router, currentPath]);
     const { i18n } = useLingui();
     const navMenuConfig = getNavMenuConfig();
