@@ -5,6 +5,7 @@ import {
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
 } from '@vendure/common/lib/shared-constants';
 import {
+    ChannelService,
     Ctx,
     mergeConfig,
     OrderService,
@@ -409,8 +410,22 @@ describe('SalesChannels', () => {
             await expectRejects(() => probe(), 'has no Market with the code "__default_channel__"');
         });
 
-        it("forbid setOrderMarket to a Market outside the SalesChannel's allowedMarkets", async () => {
-            shopClient.setChannelToken(pos.token);
+        it("forbid setOrderMarket to a Market outside the SalesChannel's allowedMarkets, allow allowed Markets, and leave Admin unrestricted", async () => {
+            const { id: chMarketId } = await createMarket(adminClient, {
+                code: 'ch',
+                currencyCode: CurrencyCode.USD,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
+            });
+            const { createSalesChannel: multiPos } = await adminClient.query(createSalesChannelDocument, {
+                input: {
+                    code: 'multi-pos',
+                    token: 'multi-pos-token',
+                    allowedMarketIds: [atMarketId, chMarketId],
+                },
+            });
+
+            shopClient.setChannelToken(multiPos.token);
             shopClient.setMarketCode(null);
             await shopClient.asAnonymousUser();
             const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
@@ -420,25 +435,48 @@ describe('SalesChannels', () => {
             const order = addItemToOrder as { id: string; code?: string };
             expect(order.id).toBeDefined();
 
+            // Switching to another Market inside allowedMarkets succeeds
+            const { setOrderMarket: moved } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: 'ch',
+            });
+            expect(moved).toMatchObject({ id: order.id, currencyCode: CurrencyCode.USD });
+
+            // Switching to a Market outside allowedMarkets is rejected with the single service error
             await expectRejects(
                 () =>
                     shopClient.query(setOrderMarketDocument, {
                         marketCode: '__default_channel__',
                     }),
-                'has no Market with the code "__default_channel__"',
+                'is not one of the allowed Markets of the SalesChannel "multi-pos"',
             );
 
-            // Direct OrderService.setOrderMarket() call in a Shop context must also enforce allowedMarkets
-            const ctx = await server.app.get(RequestContextService).create({
+            // Direct OrderService.setOrderMarket() call in a Shop context also enforces allowedMarkets
+            const shopCtx = await server.app.get(RequestContextService).create({
                 apiType: 'shop',
-                channelOrToken: pos.token,
+                channelOrToken: multiPos.token,
             });
+            const storeMarkets = await server.app
+                .get(ChannelService)
+                .getStoreMarkets(shopCtx, shopCtx.storeId);
+            const defaultMarket = storeMarkets.find(m => m.code === '__default_channel__');
+            if (!defaultMarket) {
+                throw new Error('Expected default Market to exist');
+            }
             const numericOrderId = Number(order.id.replace('T_', ''));
-            const defaultMarketId = Number(defaultStoreId.replace('T_', ''));
             await expectRejects(
-                () => server.app.get(OrderService).setOrderMarket(ctx, numericOrderId, defaultMarketId),
+                () => server.app.get(OrderService).setOrderMarket(shopCtx, numericOrderId, defaultMarket.id),
                 'error.market-not-allowed-in-sales-channel',
             );
+
+            // Admin context is unrestricted by SalesChannel.allowedMarkets
+            const adminCtx = await server.app.get(RequestContextService).create({
+                apiType: 'admin',
+                channelOrToken: multiPos.token,
+            });
+            const adminMoved = await server.app
+                .get(OrderService)
+                .setOrderMarket(adminCtx, numericOrderId, defaultMarket.id);
+            expect('id' in adminMoved && String(adminMoved.marketId)).toBe(String(defaultMarket.id));
         });
 
         it('leave Admin API requests in any Market of the Store', async () => {

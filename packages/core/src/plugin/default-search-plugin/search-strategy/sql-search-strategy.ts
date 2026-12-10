@@ -10,6 +10,7 @@ import { getContextDefaultLanguageCode } from '../../../common/language-fallback
 import { ConfigService } from '../../../config/config.service';
 import { getDatabaseType } from '../../../connection/database-type';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { SalesChannel, SalesChannelAssortment } from '../../../entity/sales-channel/sales-channel.entity';
 import { isReadableOwned, readsEveryOwner } from '../../../service/helpers/utils/owner-scope';
 import { BuyerVisibilityService } from '../../../service/services/buyer-visibility.service';
@@ -520,6 +521,21 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
     }
 
     /**
+     * Whether a loaded FacetValue is visible in `ctx`: requires its parent Facet to be present,
+     * readable by owner, and public (`isPrivate = false`) on the Shop API. Fails closed when
+     * `facet` is missing.
+     */
+    private isVisibleFacetValue(ctx: RequestContext, fv: FacetValue): boolean {
+        if (!fv.facet) {
+            return false;
+        }
+        if (ctx.apiType === 'shop' && fv.facet.isPrivate) {
+            return false;
+        }
+        return isReadableOwned(ctx, fv.facet);
+    }
+
+    /**
      * The FacetValues the results must have: one of each group. Validates visibility to the
      * context (Store assignment, owner readability, and public Facet for Shop API). Returns
      * undefined when a group can match nothing.
@@ -543,18 +559,13 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         if (!rawGroups.length) {
             return [];
         }
-        if (readsEveryOwner(ctx) && !ctx.store) {
+        if (readsEveryOwner(ctx)) {
             return rawGroups;
         }
-        const isShop = ctx.apiType === 'shop';
         const allIds = unique(rawGroups.flat());
         const visible = await this.facetValueService.findByIds(ctx, allIds);
         const allowedIds = new Set(
-            visible
-                .filter(
-                    fv => (!isShop || !fv.facet?.isPrivate) && (!fv.facet || isReadableOwned(ctx, fv.facet)),
-                )
-                .map(fv => String(fv.id)),
+            visible.filter(fv => this.isVisibleFacetValue(ctx, fv)).map(fv => String(fv.id)),
         );
         const groups = rawGroups.map(group => group.filter(id => allowedIds.has(String(id))));
         return groups.every(group => group.length) ? groups : undefined;
@@ -565,7 +576,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
      * to the context: in the Store (and listed + public for Shop API) and readable by owner.
      */
     private async filterResultIds(ctx: RequestContext, items: SearchResult[]): Promise<SearchResult[]> {
-        if (!items.length || (readsEveryOwner(ctx) && !ctx.store)) {
+        if (!items.length || readsEveryOwner(ctx)) {
             return items;
         }
         const isShop = ctx.apiType === 'shop';
@@ -582,9 +593,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         );
         const facetIdByValueId = new Map(
             visibleFacetValues
-                .filter(
-                    fv => (!isShop || !fv.facet?.isPrivate) && (!fv.facet || isReadableOwned(ctx, fv.facet)),
-                )
+                .filter(fv => this.isVisibleFacetValue(ctx, fv))
                 .map(fv => [String(fv.id), String(fv.facetId)]),
         );
         for (const item of items) {
@@ -631,7 +640,7 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
         }
         const groups: ID[][] = [];
         if (idGroups.length) {
-            if (readsEveryOwner(ctx) && !ctx.store) {
+            if (readsEveryOwner(ctx)) {
                 groups.push(...idGroups);
             } else {
                 const allIds = unique(idGroups.flat());

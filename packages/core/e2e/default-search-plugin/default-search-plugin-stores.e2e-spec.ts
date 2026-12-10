@@ -38,6 +38,19 @@ const adminSearchDocument = graphql(`
                 productId
                 productName
                 storeIds
+            }
+        }
+    }
+`);
+
+const adminSearchWithIdsDocument = graphql(`
+    query StoresAdminSearchWithIds($input: SearchInput!) {
+        search(input: $input) {
+            totalItems
+            items {
+                productId
+                productName
+                storeIds
                 collectionIds
                 facetIds
                 facetValueIds
@@ -65,9 +78,6 @@ const shopSearchDocument = shopGraphql(`
             items {
                 productId
                 productName
-                collectionIds
-                facetIds
-                facetValueIds
                 currencyCode
                 priceWithTax {
                     ... on SinglePrice {
@@ -83,6 +93,27 @@ const shopSearchDocument = shopGraphql(`
                     reason
                 }
             }
+            prices {
+                rangeWithTax {
+                    min
+                    max
+                }
+            }
+        }
+    }
+`);
+
+const shopSearchWithIdsDocument = shopGraphql(`
+    query StoresShopSearchWithIds($input: SearchInput!) {
+        search(input: $input) {
+            totalItems
+            items {
+                productId
+                productName
+                collectionIds
+                facetIds
+                facetValueIds
+            }
             collections {
                 collection {
                     id
@@ -94,12 +125,6 @@ const shopSearchDocument = shopGraphql(`
                     id
                 }
                 count
-            }
-            prices {
-                rangeWithTax {
-                    min
-                    max
-                }
             }
         }
     }
@@ -158,6 +183,14 @@ describe('Default search plugin with several Stores', () => {
     async function shopSearch(token: string, term: string, input: Record<string, unknown> = {}) {
         shopClient.setChannelToken(token);
         const { search } = await shopClient.query(shopSearchDocument, {
+            input: { term, take: 100, ...input },
+        });
+        return search;
+    }
+
+    async function shopSearchWithIds(token: string, term: string, input: Record<string, unknown> = {}) {
+        shopClient.setChannelToken(token);
+        const { search } = await shopClient.query(shopSearchWithIdsDocument, {
             input: { term, take: 100, ...input },
         });
         return search;
@@ -222,14 +255,14 @@ describe('Default search plugin with several Stores', () => {
 
         const search = await shopSearch(m.megaMart.token, 'kettle');
         expect(search.items).toEqual([
-            expect.objectContaining({
+            {
                 productId: m.kettle.productId,
                 productName: 'Kettle',
                 currencyCode: 'EUR',
                 priceWithTax: { value: MARKETPLACE_PRICES.acme },
                 offerPriceRangeWithTax: { min: MARKETPLACE_PRICES.acme, max: MARKETPLACE_PRICES.shop },
                 purchasable: { isPurchasable: true, reason: null },
-            }),
+            },
         ]);
     });
 
@@ -482,13 +515,19 @@ describe('Default search plugin with several Stores', () => {
                 filters: variantFilter,
             },
         });
+        // Remove the default Store's CollectionStore row so megaMartCol belongs exclusively to MegaMart
+        // (and is NOT a member of the default Store)
+        await repository(CollectionStore).delete({
+            collectionId: numericId(megaMartCol.id),
+            storeId: 1,
+        });
 
         await awaitRunningJobs(adminClient);
         await reindex();
 
         // Shop API in default Store:
         // - Private FacetValue filter returns nothing
-        const byPrivateFacet = await shopSearch(E2E_DEFAULT_CHANNEL_TOKEN, 'kettle', {
+        const byPrivateFacet = await shopSearchWithIds(E2E_DEFAULT_CHANNEL_TOKEN, 'kettle', {
             facetValueFilters: [{ and: privateFacetValueId }],
         });
         expect(byPrivateFacet.items).toEqual([]);
@@ -500,18 +539,24 @@ describe('Default search plugin with several Stores', () => {
             { collectionSlug: 'private-kettles' },
             { collectionSlugs: ['private-kettles'] },
         ]) {
-            const res = await shopSearch(E2E_DEFAULT_CHANNEL_TOKEN, 'kettle', filter);
+            const res = await shopSearchWithIds(E2E_DEFAULT_CHANNEL_TOKEN, 'kettle', filter);
             expect(res.items).toEqual([]);
         }
 
         // - Hidden-in-Store global Collection is excluded from Shop search filter, search.collections, and item.collectionIds
-        const byHiddenCol = await shopSearch(E2E_DEFAULT_CHANNEL_TOKEN, 'kettle', {
+        const byHiddenCol = await shopSearchWithIds(E2E_DEFAULT_CHANNEL_TOKEN, 'kettle', {
             collectionId: hiddenGlobalCol.id,
         });
         expect(byHiddenCol.items).toEqual([]);
 
-        // - Returned ID arrays on SearchResult exclude private facet/collection and hidden collection
-        const defaultShopRes = await shopSearch(E2E_DEFAULT_CHANNEL_TOKEN, 'kettle');
+        // - MegaMart-only Collection (not in default Store) cannot be used to filter in default Store Shop API
+        const byMegaMartOnlyCol = await shopSearchWithIds(E2E_DEFAULT_CHANNEL_TOKEN, 'kettle', {
+            collectionId: megaMartCol.id,
+        });
+        expect(byMegaMartOnlyCol.items).toEqual([]);
+
+        // - Returned ID arrays on SearchResult exclude private facet/collection, hidden collection, and MegaMart-only collection
+        const defaultShopRes = await shopSearchWithIds(E2E_DEFAULT_CHANNEL_TOKEN, 'kettle');
         const defaultKettle = defaultShopRes.items.find(i => i.productId === m.kettle.productId);
         expect(defaultKettle?.facetValueIds).not.toContain(privateFacetValueId);
         expect(defaultKettle?.facetIds).not.toContain(privateFacet.id);
@@ -519,27 +564,29 @@ describe('Default search plugin with several Stores', () => {
         expect(defaultKettle?.collectionIds).toContain(defaultOnlyCol.id);
         expect(defaultKettle?.collectionIds).not.toContain(privateCol.id);
         expect(defaultKettle?.collectionIds).not.toContain(hiddenGlobalCol.id);
+        expect(defaultKettle?.collectionIds).not.toContain(megaMartCol.id);
         expect(defaultShopRes.collections.map(c => c.collection.id)).toContain(defaultOnlyCol.id);
         expect(defaultShopRes.collections.map(c => c.collection.id)).not.toContain(hiddenGlobalCol.id);
         expect(defaultShopRes.collections.map(c => c.collection.id)).not.toContain(privateCol.id);
+        expect(defaultShopRes.collections.map(c => c.collection.id)).not.toContain(megaMartCol.id);
 
         // Shop API & Store Admin in MegaMart:
         // - Default Store's Collection (not assigned to MegaMart) cannot be used to filter or leaked in item IDs
-        const megaByDefaultCol = await shopSearch(m.megaMart.token, 'kettle', {
+        const megaByDefaultCol = await shopSearchWithIds(m.megaMart.token, 'kettle', {
             collectionId: defaultOnlyCol.id,
         });
         expect(megaByDefaultCol.items).toEqual([]);
-        const megaByDefaultCols = await shopSearch(m.megaMart.token, 'kettle', {
+        const megaByDefaultCols = await shopSearchWithIds(m.megaMart.token, 'kettle', {
             collectionIds: [defaultOnlyCol.id],
         });
         expect(megaByDefaultCols.items).toEqual([]);
 
         // - Default Store's FacetValue (not assigned to MegaMart) cannot be used to filter or leaked in item IDs
-        const megaByDefaultFacet = await shopSearch(m.megaMart.token, 'kettle', {
+        const megaByDefaultFacet = await shopSearchWithIds(m.megaMart.token, 'kettle', {
             facetValueFilters: [{ and: defaultOnlyFacetValueId }],
         });
         expect(megaByDefaultFacet.items).toEqual([]);
-        const megaShopRes = await shopSearch(m.megaMart.token, 'kettle');
+        const megaShopRes = await shopSearchWithIds(m.megaMart.token, 'kettle');
         const megaKettle = megaShopRes.items.find(i => i.productId === m.kettle.productId);
         expect(megaKettle?.facetValueIds).not.toContain(defaultOnlyFacetValueId);
         expect(megaKettle?.facetIds).not.toContain(defaultOnlyFacet.id);
@@ -550,15 +597,15 @@ describe('Default search plugin with several Stores', () => {
 
         // Store Admin in MegaMart also cannot filter by or see Default Store's unassigned Collection/FacetValue
         adminClient.setChannelToken(m.megaMart.token);
-        const { search: megaAdminByDefaultCol } = await adminClient.query(adminSearchDocument, {
+        const { search: megaAdminByDefaultCol } = await adminClient.query(adminSearchWithIdsDocument, {
             input: { term: 'kettle', collectionId: defaultOnlyCol.id },
         });
         expect(megaAdminByDefaultCol.items).toEqual([]);
-        const { search: megaAdminByDefaultFacet } = await adminClient.query(adminSearchDocument, {
+        const { search: megaAdminByDefaultFacet } = await adminClient.query(adminSearchWithIdsDocument, {
             input: { term: 'kettle', facetValueFilters: [{ and: defaultOnlyFacetValueId }] },
         });
         expect(megaAdminByDefaultFacet.items).toEqual([]);
-        const { search: megaAdminRes } = await adminClient.query(adminSearchDocument, {
+        const { search: megaAdminRes } = await adminClient.query(adminSearchWithIdsDocument, {
             input: { term: 'kettle' },
         });
         const megaAdminKettle = megaAdminRes.items.find(i => i.productId === m.kettle.productId);
@@ -566,9 +613,9 @@ describe('Default search plugin with several Stores', () => {
         expect(megaAdminKettle?.facetValueIds).not.toContain(defaultOnlyFacetValueId);
         expect(megaAdminKettle?.facetIds).not.toContain(defaultOnlyFacet.id);
 
-        // Admin API in default Store still sees private Facet and private Collection
+        // Global Admin in default Channel sees private Facet, private Collection, AND MegaMart-only Collection
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { search: adminPrivateRes } = await adminClient.query(adminSearchDocument, {
+        const { search: adminPrivateRes } = await adminClient.query(adminSearchWithIdsDocument, {
             input: {
                 term: 'kettle',
                 facetValueFilters: [{ and: privateFacetValueId }],
@@ -579,6 +626,15 @@ describe('Default search plugin with several Stores', () => {
         const adminKettle = adminPrivateRes.items.find(i => i.productId === m.kettle.productId);
         expect(adminKettle?.facetValueIds).toContain(privateFacetValueId);
         expect(adminKettle?.collectionIds).toContain(privateCol.id);
+        expect(adminKettle?.collectionIds).toContain(megaMartCol.id);
+
+        const { search: adminByMegaMartOnlyCol } = await adminClient.query(adminSearchWithIdsDocument, {
+            input: {
+                term: 'kettle',
+                collectionId: megaMartCol.id,
+            },
+        });
+        expect(adminByMegaMartOnlyCol.items.map(i => i.productId)).toContain(m.kettle.productId);
     });
 
     it('forbids Seller contexts from pendingSearchIndexUpdates and runPendingSearchIndexUpdates', async () => {

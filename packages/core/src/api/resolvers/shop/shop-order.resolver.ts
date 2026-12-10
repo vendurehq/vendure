@@ -405,12 +405,9 @@ export class ShopOrderResolver {
             args[ACTIVE_ORDER_INPUT_FIELD_NAME],
             true,
         );
-        const allowedMarkets = ctx.salesChannel?.allowedMarkets ?? [];
         const market = ctx.store
             ? (await this.channelService.getStoreMarkets(ctx, ctx.store.id)).find(
-                  m =>
-                      m.code === args.marketCode &&
-                      (!allowedMarkets.length || allowedMarkets.some(a => idsAreEqual(a.id, m.id))),
+                  m => m.code === args.marketCode,
               )
             : undefined;
         if (!market) {
