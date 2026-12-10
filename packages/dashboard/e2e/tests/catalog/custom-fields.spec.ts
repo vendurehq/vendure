@@ -663,7 +663,7 @@ test.describe('Custom Fields', () => {
             const item = dp.formItem(label);
             await expect(item).toContainText(asset.name);
             // A readonly value is never saved, so the input cannot be changed.
-            await expect(item.getByRole('button', { name: 'Change selection' })).toBeDisabled();
+            await expect(item.getByRole('combobox', { name: 'Change selection' })).toBeDisabled();
         }
         expect(objectLookups).toEqual([]);
     });
@@ -845,10 +845,12 @@ test.describe('Form error summary', () => {
 
         // Leave and re-enter: the cached product renders first, then the stale query refetches.
         // Suspense queries count as fresh for their first second, so wait that out on the list.
+        // The "Products" crumb is a menu of the section's pages
         await page
             .getByRole('navigation', { name: 'breadcrumb' })
-            .getByRole('link', { name: 'Products' })
+            .getByRole('button', { name: /Products/ })
             .click();
+        await page.getByRole('menuitemradio', { name: 'Products', exact: true }).click();
         const lp = listPage(page);
         await lp.expectLoaded();
         await lp.search('Laptop');

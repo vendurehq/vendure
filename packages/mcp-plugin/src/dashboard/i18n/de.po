@@ -124,6 +124,7 @@ msgstr "Dieses Ziel liegt auf dem lokalen Rechner. Jede auf diesem Rechner laufe
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Dadurch wird der Zugriff des Clients sofort widerrufen. Der Client muss sich erneut autorisieren, um die Verbindung wiederherzustellen."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Zeit"
 

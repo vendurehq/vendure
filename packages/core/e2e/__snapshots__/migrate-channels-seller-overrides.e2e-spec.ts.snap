@@ -672,12 +672,12 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
       "channelCodes": [
         "alices-wares",
       ],
-      "kind": "b2bSegmentsWithOtherProducts",
+      "kind": "branches",
       "mergeInto": null,
       "signals": [
-        "alices-wares: 25% of the default Channel's products, 1 of 1 prices differ, 1 Customer(s)",
+        "alices-wares: 1 own StockLocation(s), 2 Channel-scoped Role(s), 1 of 1 prices differ from __default_channel__",
       ],
-      "suggestion": "No automatic merge: they sell other products. Price lists and a buyer catalog plugin can replace them.",
+      "suggestion": "Nothing to merge: they stay separate Stores so each branch keeps its own StockLocation, prices and Roles.",
     },
     {
       "channelCodes": [

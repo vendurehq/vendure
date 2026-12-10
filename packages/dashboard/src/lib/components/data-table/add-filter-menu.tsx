@@ -12,7 +12,7 @@ import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js'
 import { Trans } from '@lingui/react/macro';
 import { Column, ColumnDef } from '@tanstack/react-table';
 import { PlusIcon } from 'lucide-react';
-import { useState } from 'react';
+import React, { useState } from 'react';
 import type { FacetedFilter } from './data-table.js';
 
 export interface AddFilterMenuProps {
@@ -24,31 +24,52 @@ export interface AddFilterMenuProps {
      */
     facetedFilters?: { [key: string]: FacetedFilter | undefined };
     onSelectFacetedFilter?: (key: string) => void;
+    /**
+     * @description
+     * The menu's button. A faceted filter picked from the menu has no chip
+     * until it has a value, so its popup lines up with this button.
+     *
+     * @since 4.0.0
+     */
+    triggerRef?: React.Ref<HTMLButtonElement>;
 }
 
 export function AddFilterMenu({
     columns,
     facetedFilters,
     onSelectFacetedFilter,
+    triggerRef,
 }: Readonly<AddFilterMenuProps>) {
     const [selectedColumn, setSelectedColumn] = useState<ColumnDef<any> | null>(null);
     const [isDialogOpen, setIsDialogOpen] = useState(false);
+    // A faceted filter opens its own popup, which takes focus. It opens once the menu has
+    // finished closing, and the menu does not hand focus back to its trigger: either would
+    // take focus from the popup, and the faceted filter closes when it loses focus.
+    const [pendingFacetedKey, setPendingFacetedKey] = useState<string | null>(null);
     const { getTranslatedFieldName } = useDynamicTranslations();
     const filterableColumns = columns.filter(column => column.getCanFilter());
     const facetedEntries = Object.entries(facetedFilters ?? {}).filter(([, filter]) => !!filter);
 
     return (
         <Dialog open={isDialogOpen} onOpenChange={setIsDialogOpen}>
-            <DropdownMenu>
+            <DropdownMenu
+                onOpenChangeComplete={open => {
+                    if (!open && pendingFacetedKey) {
+                        onSelectFacetedFilter?.(pendingFacetedKey);
+                        setPendingFacetedKey(null);
+                    }
+                }}
+            >
                 <DropdownMenuTrigger
-                    render={<Button variant="outline" size="sm" data-testid="dt-add-filter-trigger" />}
+                    ref={triggerRef}
+                    render={<Button variant="outline" data-testid="dt-add-filter-trigger" />}
                 >
                     <PlusIcon />
                     <Trans>Filter</Trans>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="w-[200px]">
+                <DropdownMenuContent className="w-[200px]" finalFocus={!pendingFacetedKey}>
                     {facetedEntries.map(([key, filter]) => (
-                        <DropdownMenuItem key={key} onClick={() => onSelectFacetedFilter?.(key)}>
+                        <DropdownMenuItem key={key} onClick={() => setPendingFacetedKey(key)}>
                             {filter?.title}
                         </DropdownMenuItem>
                     ))}

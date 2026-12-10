@@ -19,12 +19,14 @@ export type ToolbarItemPosition = { itemId: string; order: 'before' | 'after' | 
 /**
  * @description
  * Allows you to define custom toolbar items in the app shell header bar. Toolbar items
- * appear in the horizontal bar at the top of the dashboard, alongside the breadcrumbs,
- * Dev Mode indicator, and alerts icon.
+ * appear in the horizontal bar at the top of the dashboard, alongside the breadcrumbs and
+ * the Dev Mode indicator.
  *
- * Items can be positioned relative to existing items (including built-in ones like
- * `'alerts'` and `'dev-mode-indicator'`) using the `position` property. Items without
- * a `position` are placed before all built-in items.
+ * Items can be positioned relative to existing items (including the built-in
+ * `'dev-mode-indicator'`) using the `position` property. Items without a `position` are
+ * placed before all built-in items. The built-in `'search'` and `'alerts'` items draw
+ * nothing: search moved to the sidebar and alerts are removed. Their ids stay, so an item
+ * positioned relative to them keeps its place.
  *
  * Toolbar items should typically be compact, icon-sized components (e.g. icon buttons)
  * to ensure they fit well in the header on all screen sizes.
@@ -39,7 +41,7 @@ export type ToolbarItemPosition = { itemId: string; order: 'before' | 'after' | 
  *         {
  *             id: 'search-trigger',
  *             component: MySearchButton,
- *             position: { itemId: 'alerts', order: 'before' },
+ *             position: { itemId: 'dev-mode-indicator', order: 'after' },
  *         },
  *     ],
  * });

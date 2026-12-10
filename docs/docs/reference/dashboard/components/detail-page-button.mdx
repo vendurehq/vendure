@@ -2,12 +2,15 @@
 title: "DetailPageButton"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/detail-page-button.tsx" sourceLine="33" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/detail-page-button.tsx" sourceLine="39" packageName="@vendure/dashboard" since="3.4.0" />
 
 DetailPageButton is a reusable navigation component designed to provide consistent UX
-across list views when linking to detail pages. It renders as a ghost button with
-a chevron indicator, making it easy for users to identify clickable links that
-navigate to detail views.
+across list views when linking to detail pages.
+
+In a data table row it is the row link: a click on any point of the row opens the detail
+page, and a chevron shows at the end of the row while it is hovered or holds keyboard focus.
+Buttons, links, menus and copy chips in the row keep their own click. The label is the
+accessible name of the row. Outside a data table it renders as a ghost button with a chevron.
 
 *Example*
 

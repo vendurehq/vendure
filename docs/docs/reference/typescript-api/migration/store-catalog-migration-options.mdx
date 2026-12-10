@@ -24,9 +24,9 @@ interface StoreCatalogMigrationOptions extends CatalogAssignmentsMigrationOption
 Which Stores become `ALL`, listing every global Product and Collection without a row,
 including the global Products created later:
 
-- `'detect'`: the default Channel's Store, and each Store whose Channel had every global
-  Product which is in some Channel. Their rows of global Products and Collections are then
-  removed, unless they hold a value of their own.
+- `'detect'`: the default Channel's Store, plus any Store whose v3 Channel contained every
+  assigned global Product. Their assignment rows for global Products and Collections are
+  removed unless a row holds its own values.
 - `'defaultOnly'`: only the default Channel's Store. Every other Store is `SELECTED` and keeps
   its rows and Listings, so a new global Product is listed there only once someone lists it,
   as in v3.

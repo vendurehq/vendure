@@ -1,6 +1,7 @@
 import { Badge } from '@/vdb/components/ui/badge.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import {
@@ -18,6 +19,7 @@ import {
     StoreListingStatus,
 } from '@/vdb/utils/store-listings.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
+import type { ReactNode } from 'react';
 
 function StoreListingStatusBadge({
     status,
@@ -30,7 +32,7 @@ function StoreListingStatusBadge({
         <div className="flex items-center gap-1.5">
             <StatusBadge tone={tone}>{label}</StatusBadge>
             {implicit && (
-                <Badge variant="outline" className="text-xs">
+                <Badge variant="outline">
                     <Trans>Implicit</Trans>
                 </Badge>
             )}
@@ -114,6 +116,28 @@ function StoreListingsToolbar({
     );
 }
 
+function StoreListingsStateView({
+    state,
+    children,
+}: Readonly<{ state: { isLoading: boolean; isError: boolean; items: unknown[] }; children: ReactNode }>) {
+    if (state.isLoading) {
+        return <LoadingState variant="spinner" label={<Trans>Loading stores...</Trans>} />;
+    }
+    if (state.isError) {
+        return (
+            <ErrorState
+                size="sm"
+                title={<Trans>Failed to load Store listings.</Trans>}
+                data-testid="store-listings-error"
+            />
+        );
+    }
+    if (state.items.length === 0) {
+        return <EmptyState size="sm" title={<Trans>No stores found.</Trans>} />;
+    }
+    return children;
+}
+
 function StoreListingsPagination({
     page,
     totalPages,
@@ -192,7 +216,8 @@ export function ProductStoreListingsBlock({
     const { t } = useLingui();
     const state = useProductStoreListings(productId);
     const defaultStoreLabel = t`Default channel`;
-    const showSearch = !state.isStoreScoped && (state.totalItems > state.pageSize || state.searchTerm.length > 0);
+    const showSearch =
+        !state.isStoreScoped && (state.totalItems > state.pageSize || state.searchTerm.length > 0);
 
     return (
         <div className="flex flex-col gap-3" data-testid="product-stores-block">
@@ -201,19 +226,7 @@ export function ProductStoreListingsBlock({
                 searchTerm={state.searchTerm}
                 onSearchChange={state.setSearchTerm}
             />
-            {state.isLoading ? (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>Loading stores...</Trans>
-                </p>
-            ) : state.isError ? (
-                <p className="text-sm text-destructive" data-testid="store-listings-error">
-                    <Trans>Failed to load Store listings.</Trans>
-                </p>
-            ) : state.items.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>No stores found.</Trans>
-                </p>
-            ) : (
+            <StoreListingsStateView state={state}>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -226,7 +239,7 @@ export function ProductStoreListingsBlock({
                             <TableHead>
                                 <Trans>Variants</Trans>
                             </TableHead>
-                            <TableHead className="text-right">
+                            <TableHead className="text-end">
                                 <Trans>Actions</Trans>
                             </TableHead>
                         </TableRow>
@@ -275,7 +288,9 @@ export function ProductStoreListingsBlock({
                                                     variant="outline"
                                                     size="sm"
                                                     disabled={state.isMutating}
-                                                    onClick={() => state.approvePendingForStore?.(row.storeId)}
+                                                    onClick={() =>
+                                                        state.approvePendingForStore?.(row.storeId)
+                                                    }
                                                 >
                                                     <Trans>Approve pending</Trans>
                                                 </Button>
@@ -286,7 +301,7 @@ export function ProductStoreListingsBlock({
                         ))}
                     </TableBody>
                 </Table>
-            )}
+            </StoreListingsStateView>
             <StoreListingsPagination
                 page={state.page}
                 totalPages={state.totalPages}
@@ -328,7 +343,8 @@ export function ProductVariantStoreListingsBlock({
     const { t } = useLingui();
     const state = useProductVariantStoreListings(productVariantId);
     const defaultStoreLabel = t`Default channel`;
-    const showSearch = !state.isStoreScoped && (state.totalItems > state.pageSize || state.searchTerm.length > 0);
+    const showSearch =
+        !state.isStoreScoped && (state.totalItems > state.pageSize || state.searchTerm.length > 0);
 
     return (
         <div className="flex flex-col gap-3" data-testid="variant-stores-block">
@@ -337,19 +353,7 @@ export function ProductVariantStoreListingsBlock({
                 searchTerm={state.searchTerm}
                 onSearchChange={state.setSearchTerm}
             />
-            {state.isLoading ? (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>Loading stores...</Trans>
-                </p>
-            ) : state.isError ? (
-                <p className="text-sm text-destructive" data-testid="store-listings-error">
-                    <Trans>Failed to load Store listings.</Trans>
-                </p>
-            ) : state.items.length === 0 ? (
-                <p className="text-sm text-muted-foreground">
-                    <Trans>No stores found.</Trans>
-                </p>
-            ) : (
+            <StoreListingsStateView state={state}>
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -362,7 +366,7 @@ export function ProductVariantStoreListingsBlock({
                             <TableHead>
                                 <Trans>Seller listings</Trans>
                             </TableHead>
-                            <TableHead className="text-right">
+                            <TableHead className="text-end">
                                 <Trans>Actions</Trans>
                             </TableHead>
                         </TableRow>
@@ -387,7 +391,9 @@ export function ProductVariantStoreListingsBlock({
                                                     className="flex flex-wrap items-center gap-2 text-sm"
                                                 >
                                                     <span>
-                                                        {listing.seller?.name ?? listing.sellerId ?? listing.id}
+                                                        {listing.seller?.name ??
+                                                            listing.sellerId ??
+                                                            listing.id}
                                                     </span>
                                                     <SellerListingStatusBadge status={listing.status} />
                                                     {listing.status === 'PENDING' &&
@@ -464,7 +470,7 @@ export function ProductVariantStoreListingsBlock({
                         ))}
                     </TableBody>
                 </Table>
-            )}
+            </StoreListingsStateView>
             <StoreListingsPagination
                 page={state.page}
                 totalPages={state.totalPages}

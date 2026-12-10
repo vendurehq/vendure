@@ -29,9 +29,13 @@ vi.mock('@/vdb/components/ui/dropdown-menu.js', () => ({
 
 vi.mock('@/vdb/components/ui/sidebar.js', () => ({
     SidebarMenu: Passthrough,
-    SidebarMenuButton: Passthrough,
     SidebarMenuItem: Passthrough,
     useSidebar: () => ({ isMobile: false, state: 'expanded' }),
+}));
+
+vi.mock('@vendure-io/ui/components/atoms/sidebar', async importOriginal => ({
+    ...(await importOriginal()),
+    SidebarIdentityButton: Passthrough,
 }));
 
 vi.mock('@/vdb/components/ui/dialog.js', () => ({ Dialog: Passthrough, DialogTrigger: Passthrough }));

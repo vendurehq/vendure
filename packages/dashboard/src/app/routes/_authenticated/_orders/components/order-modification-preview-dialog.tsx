@@ -13,6 +13,7 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Textarea } from '@/vdb/components/ui/textarea.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { api } from '@/vdb/graphql/api.js';
@@ -202,7 +203,10 @@ export function OrderModificationPreviewDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="min-w-[80vw] max-h-[90vh] p-8 overflow-hidden flex flex-col">
+            <DialogContent
+                size="full"
+                className="max-h-[90vh] [--dialog-padding:--spacing(8)] overflow-hidden flex flex-col"
+            >
                 <DialogHeader>
                     <DialogTitle>
                         <Trans>Preview order modifications</Trans>
@@ -212,16 +216,14 @@ export function OrderModificationPreviewDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <div className="space-y-4 flex-1 overflow-y-auto">
-                    {loading && (
-                        <div className="text-center py-8">
-                            <Trans>Loading preview…</Trans>
-                        </div>
-                    )}
+                    {loading && <LoadingState variant="spinner" label={<Trans>Loading preview…</Trans>} />}
                     {error && (
-                        <div className="text-destructive py-2" data-testid="order-modification-error">
-                            {error}
-                            <PricingProblemList order={orderSnapshot} problems={errorProblems} />
-                        </div>
+                        <Alert tone="critical" data-testid="order-modification-error">
+                            <AlertDescription>
+                                {error}
+                                <PricingProblemList order={orderSnapshot} problems={errorProblems} />
+                            </AlertDescription>
+                        </Alert>
                     )}
                     {needsPromotionChoice && !loading && !error && kept.order && reapplied.order && (
                         <PromotionFreezeChoice
@@ -239,7 +241,7 @@ export function OrderModificationPreviewDialog({
                             {/* Refund/payment UI using Alert */}
                             {priceDifference < 0 && (
                                 <>
-                                    <Alert variant="destructive">
+                                    <Alert tone="critical">
                                         <AlertTitle>
                                             <Trans>Refund required</Trans>
                                         </AlertTitle>
@@ -382,9 +384,9 @@ export function OrderModificationPreviewDialog({
                                 </>
                             )}
                             <div className="w-full flex justify-end">
-                                <div className="max-w-l mb-2">
+                                <div className="w-full max-w-lg mb-2">
                                     {priceDifference > 0 && (
-                                        <Alert variant="destructive">
+                                        <Alert tone="critical">
                                             <AlertTitle>
                                                 <Trans>Additional payment required</Trans>
                                             </AlertTitle>
@@ -396,7 +398,7 @@ export function OrderModificationPreviewDialog({
                                         </Alert>
                                     )}
                                     {priceDifference === 0 && (
-                                        <Alert variant="default">
+                                        <Alert>
                                             <AlertTitle>
                                                 <Trans>No payment or refund required</Trans>
                                             </AlertTitle>

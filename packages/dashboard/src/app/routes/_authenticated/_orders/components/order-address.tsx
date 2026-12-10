@@ -1,6 +1,7 @@
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Trans } from '@lingui/react/macro';
 import { ResultOf } from 'gql.tada';
-import { Globe, Phone } from 'lucide-react';
+import { Globe, MapPin, Phone } from 'lucide-react';
 
 import { orderAddressFragment } from '../orders.graphql.js';
 
@@ -27,9 +28,12 @@ export function OrderAddress({ address }: Readonly<{ address?: OrderAddress }>) 
 
     if (!address || Object.values(address).every(value => !value)) {
         return (
-            <div className="text-sm text-muted-foreground">
-                <Trans>No address</Trans>
-            </div>
+            <EmptyState
+                size="sm"
+                icon={<MapPin />}
+                title={<Trans>No address</Trans>}
+                description={<Trans>The address appears here once the customer or an admin adds it to the order.</Trans>}
+            />
         );
     }
 

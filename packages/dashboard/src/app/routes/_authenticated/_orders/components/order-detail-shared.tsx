@@ -2,6 +2,7 @@ import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js'
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { DropdownMenuItem } from '@/vdb/components/ui/dropdown-menu.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -21,7 +22,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { ResultOf } from 'gql.tada';
-import { Ban, Pencil, RotateCcw, User } from 'lucide-react';
+import { Ban, CreditCard, Pencil, RotateCcw, Truck, User } from 'lucide-react';
 import { useCallback, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
 
@@ -135,6 +136,7 @@ export function OrderDetailShared({
             .map((state: string) => ({
                 label: t`Transition to ${getTranslatedOrderState(state)}`,
                 tone: orderStateDictionary.toneFor(state),
+                icon: orderStateDictionary.iconFor(state),
                 destructive: isDestructiveTransition(state),
                 onClick: async () => {
                     const transitionError = await transitionToState(state);
@@ -209,14 +211,15 @@ export function OrderDetailShared({
     const showRefundOption = canRefundOrder(entity);
     const showCancelOption = canCancelOrderWithoutRefund(entity);
     const orderStateControl = (
-        <div className="flex items-center gap-1.5" data-testid="order-state-control">
+        <div data-testid="order-state-control">
             <StateTransitionControl
                 currentState={entity.state}
                 statesTranslationFunction={getTranslatedOrderState}
                 actions={stateTransitionActions}
                 isLoading={transitionOrderToStateMutation.isPending}
-            />
-            <OrderProcessDialog currentState={entity.state} />
+            >
+                <OrderProcessDialog currentState={entity.state} />
+            </StateTransitionControl>
         </div>
     );
 
@@ -251,16 +254,16 @@ export function OrderDetailShared({
                         />
                     </ActionBarItem>
                 )}
-                {showRefundOption && (
-                    <RefundOrderDialog
-                        ref={refundDialogRef}
-                        order={entity}
-                        onSuccess={() => {
-                            void refreshPage();
-                        }}
-                    />
-                )}
             </PageActionBar>
+            {showRefundOption && (
+                <RefundOrderDialog
+                    ref={refundDialogRef}
+                    order={entity}
+                    onSuccess={() => {
+                        void refreshPage();
+                    }}
+                />
+            )}
             {showCancelOption && (
                 <CancelOrderDialog
                     orderId={entity.id}
@@ -301,17 +304,21 @@ export function OrderDetailShared({
                     </PageBlock>
                 ) : null}
                 <PageBlock column="main" blockId="payment-details" title={<Trans>Payment details</Trans>}>
-                    <div className="space-y-3">
-                        {entity?.payments?.map((payment: any) => (
-                            <div key={payment.id} className="rounded-lg bg-muted/30 p-4">
-                                <PaymentDetails
-                                    payment={payment}
-                                    currencyCode={entity.currencyCode}
-                                    onSuccess={refreshPage}
-                                />
-                            </div>
-                        ))}
-                    </div>
+                    {entity?.payments?.length ? (
+                        <div className="divide-y [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
+                            {entity.payments.map((payment: any) => (
+                                <div key={payment.id}>
+                                    <PaymentDetails
+                                        payment={payment}
+                                        currencyCode={entity.currencyCode}
+                                        onSuccess={refreshPage}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    ) : (
+                        <EmptyState size="sm" icon={<CreditCard />} title={<Trans>No payments</Trans>} />
+                    )}
                 </PageBlock>
                 <PageBlock
                     column="main"
@@ -319,9 +326,9 @@ export function OrderDetailShared({
                     title={<Trans>Fulfillment details</Trans>}
                 >
                     {entity.fulfillments?.length ? (
-                        <div className="space-y-3">
+                        <div className="divide-y [&>*]:py-4 [&>*:first-child]:pt-0 [&>*:last-child]:pb-0">
                             {entity.fulfillments.map((fulfillment: any) => (
-                                <div key={fulfillment.id} className="rounded-lg bg-muted/30 p-4">
+                                <div key={fulfillment.id}>
                                     <FulfillmentDetails
                                         order={entity}
                                         fulfillment={fulfillment}
@@ -333,9 +340,12 @@ export function OrderDetailShared({
                             ))}
                         </div>
                     ) : (
-                        <div className="text-muted-foreground text-sm">
-                            <Trans>No fulfillments</Trans>
-                        </div>
+                        <EmptyState
+                            size="sm"
+                            icon={<Truck />}
+                            title={<Trans>No fulfillments</Trans>}
+                            description={<Trans>Fulfillments appear here once items are shipped.</Trans>}
+                        />
                     )}
                 </PageBlock>
                 <PageBlock column="main" blockId="order-history" title={<Trans>Order history</Trans>}>
@@ -349,9 +359,7 @@ export function OrderDetailShared({
                             {entity.customer.firstName} {entity.customer.lastName}
                         </Button>
                     ) : (
-                        <div className="text-muted-foreground text-xs font-medium p-3 border rounded-md">
-                            <Trans>No customer</Trans>
-                        </div>
+                        <EmptyState size="sm" icon={<User />} title={<Trans>No customer</Trans>} />
                     )}
                     <div className="mt-4 divide-y">
                         {entity?.shippingAddress && (

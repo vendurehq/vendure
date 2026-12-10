@@ -40,7 +40,13 @@ function QuantityInput({
     quantity,
     onAdjust,
     onRemove,
-}: Readonly<{ quantity: number; onAdjust: (quantity: number) => void; onRemove: () => void }>) {
+    removeLabel,
+}: Readonly<{
+    quantity: number;
+    onAdjust: (quantity: number) => void;
+    onRemove: () => void;
+    removeLabel: string;
+}>) {
     const [localValue, setLocalValue] = useState<string>(String(quantity));
 
     // Sync local value when server state changes (e.g. after mutation completes)
@@ -79,7 +85,7 @@ function QuantityInput({
                 }}
                 onBlur={() => commitValue(false)}
             />
-            <Button variant="outline" type="button" size="icon" onClick={onRemove}>
+            <Button variant="outline" type="button" size="icon" onClick={onRemove} aria-label={removeLabel}>
                 <Trash2 />
             </Button>
         </>
@@ -97,6 +103,7 @@ function QuantityCell({
     onRemoveLine: OrderTableProps['onRemoveLine'];
     onAdjustLineGroup: OrderTableProps['onAdjustLineGroup'];
 }) {
+    const { t } = useLingui();
     const { kitGroup } = line;
     if (kitGroup) {
         // A kit changes as a whole: its lines change with it
@@ -106,6 +113,7 @@ function QuantityCell({
                     quantity={kitGroup.quantity}
                     onAdjust={quantity => onAdjustLineGroup({ groupId: kitGroup.id, quantity })}
                     onRemove={() => onAdjustLineGroup({ groupId: kitGroup.id, quantity: 0 })}
+                    removeLabel={t`Remove ${kitGroup.name}`}
                 />
             </div>
         );
@@ -121,6 +129,7 @@ function QuantityCell({
                     onAdjustLine({ lineId: line.id, quantity, customFields: line.customFields })
                 }
                 onRemove={() => onRemoveLine({ lineId: line.id })}
+                removeLabel={t`Remove ${line.productVariant.name}`}
             />
             {line.customFields && (
                 <OrderLineCustomFieldsForm
@@ -145,6 +154,11 @@ type ShippingMethodQuote = ResultOf<
 export interface OrderTableProps {
     order: OrderFragment;
     eligibleShippingMethods: ShippingMethodQuote[];
+    /** The request for the eligible shipping methods is running and has no answer yet */
+    isLoadingShippingMethods?: boolean;
+    /** The request for the eligible shipping methods failed */
+    shippingMethodsError?: Error | null;
+    onRetryShippingMethods?: () => void;
     onAddItem: (variant: {
         productVariantId: string;
         productVariantName: string;
@@ -170,6 +184,9 @@ export interface OrderTableProps {
 export function EditOrderTable({
     order,
     eligibleShippingMethods,
+    isLoadingShippingMethods,
+    shippingMethodsError,
+    onRetryShippingMethods,
     onAddItem,
     onAdjustLine,
     onRemoveLine,
@@ -219,13 +236,19 @@ export function EditOrderTable({
                 accessorKey: 'productVariant.sku',
             },
             {
-                header: t`Unit price`,
+                header: () => <div className="text-end">{t`Unit price`}</div>,
                 accessorKey: 'unitPriceWithTax',
                 cell: ({ row }) => {
                     const value = row.original.unitPriceWithTax;
                     const netValue = row.original.unitPrice;
                     return (
-                        <MoneyGrossNet priceWithTax={value} price={netValue} currencyCode={currencyCode} />
+                        <div className="text-end">
+                            <MoneyGrossNet
+                                priceWithTax={value}
+                                price={netValue}
+                                currencyCode={currencyCode}
+                            />
+                        </div>
                     );
                 },
             },
@@ -242,20 +265,20 @@ export function EditOrderTable({
                 ),
             },
             {
-                header: t`Total`,
+                header: () => <div className="text-end">{t`Total`}</div>,
                 accessorKey: 'linePriceWithTax',
                 cell: ({ row }) => {
                     const value = row.original.linePriceWithTax;
                     const netValue = row.original.linePrice;
                     return (
-                        <>
+                        <div className="text-end">
                             <MoneyGrossNet
                                 priceWithTax={value}
                                 price={netValue}
                                 currencyCode={currencyCode}
                             />
                             <OrderCharges charges={row.original.charges} currencyCode={currencyCode} />
-                        </>
+                        </div>
                     );
                 },
             },
@@ -311,7 +334,7 @@ export function EditOrderTable({
                               ))
                             : null}
                         <TableRow>
-                            <TableCell colSpan={columns.length} className="h-12">
+                            <TableCell colSpan={columns.length}>
                                 <div className="my-4 flex justify-center">
                                     <div className="max-w-lg">
                                         <ProductVariantSelector onProductVariantSelect={onAddItem} />
@@ -320,9 +343,12 @@ export function EditOrderTable({
                             </TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell colSpan={columns.length} className="h-12">
+                            <TableCell colSpan={columns.length}>
                                 <ShippingMethodSelector
                                     eligibleShippingMethods={eligibleShippingMethods}
+                                    isLoading={isLoadingShippingMethods}
+                                    error={shippingMethodsError}
+                                    onRetry={onRetryShippingMethods}
                                     selectedShippingMethodId={order.shippingLines?.[0]?.shippingMethod?.id}
                                     selectedShippingOptionCode={order.shippingLines?.[0]?.shippingOptionCode}
                                     currencyCode={currencyCode}
@@ -331,26 +357,26 @@ export function EditOrderTable({
                             </TableCell>
                         </TableRow>
                         <TableRow>
-                            <TableCell colSpan={columns.length} className="h-12">
+                            <TableCell colSpan={columns.length}>
                                 <div className="flex gap-4">
                                     {order.couponCodes?.length > 0 && (
                                         <div className="flex flex-wrap gap-2">
-                                            {order.couponCodes.map(code => (
+                                            {order.couponCodes.map(name => (
                                                 <div
-                                                    key={code}
+                                                    key={name}
                                                     className="flex items-center gap-2 px-3 py-1 text-sm border rounded-md"
                                                 >
-                                                    <span>{code}</span>
+                                                    <span>{name}</span>
                                                     <Button
                                                         type="button"
                                                         variant="ghost"
-                                                        size="sm"
-                                                        className="h-6 w-6 p-0"
+                                                        size="icon-xs"
+                                                        aria-label={t`Remove ${name}`}
                                                         onClick={() =>
-                                                            onRemoveCouponCode({ couponCode: code })
+                                                            onRemoveCouponCode({ couponCode: name })
                                                         }
                                                     >
-                                                        <Trash2 className="h-4 w-4" />
+                                                        <Trash2 className="size-4" />
                                                     </Button>
                                                 </div>
                                             ))}

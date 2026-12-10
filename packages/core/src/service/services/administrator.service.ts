@@ -371,6 +371,9 @@ export class AdministratorService {
                 const nativeAuthMethod = user.getNativeAuthenticationMethod();
                 nativeAuthMethod.passwordHash = await this.passwordCipher.hash(input.password);
                 await this.connection.getRepository(ctx, NativeAuthenticationMethod).save(nativeAuthMethod);
+                await this.userService.deleteSessionsAfterPasswordChange(ctx, user.id, {
+                    keepCurrentSession: true,
+                });
             }
         }
         // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles in the request's Store, or

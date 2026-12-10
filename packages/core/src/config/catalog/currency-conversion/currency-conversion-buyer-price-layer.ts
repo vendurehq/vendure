@@ -40,9 +40,11 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
 
 /**
  * @description
- * A {@link StrategyLayer} over the {@link ProductVariantBuyerPriceStrategy} which converts the buyer
- * price from another currency, when a variant has no price in the currency of the Market. It is off
- * unless you add it to the strategy.
+ * A {@link StrategyLayer} over the {@link ProductVariantBuyerPriceStrategy} that converts the buyer
+ * price from another currency when a variant has no price in the Market's currency. For example, a
+ * European merchant maintaining prices in EUR can launch in Switzerland (CHF) or Norway (NOK) by
+ * converting EUR prices on the fly, while still overriding specific SKUs with explicit local
+ * PriceList entries. This layer is inactive unless you add it to the strategy.
  *
  * The layer converts only when the variant has no catalog price in the currency and the inner
  * strategy gives no price either. So a price list in the Market's currency always wins, and a
@@ -53,8 +55,9 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
  * {@link MoneyStrategy}. A tax-inclusive price whose tax rate differs from that of the request is
  * converted without its tax, so that the tax of the request applies.
  *
- * The result's `metadata` has `convertedFrom` (the source currency) and `rate`. It has no
- * `appliedPriceList`, as the price is not the price of that list.
+ * The result's `metadata` contains `convertedFrom` (the source currency) and `rate`. The result
+ * omits `appliedPriceList` because the price was converted rather than taken directly from a
+ * PriceList.
  *
  * A converted price is a buyer price only. The catalog price (`ProductVariant.price`, the prices of
  * offers and the search index) stays empty, so a storefront reads `buyerPrice` or `buyerPrices`.
@@ -100,7 +103,7 @@ export class CurrencyConversionBuyerPriceLayer
     private productPriceApplicator: ProductPriceApplicator;
 
     async init(injector: Injector) {
-        // Imported here, as they import the config themselves
+        // Dynamic import breaks a circular dependency with VendureConfig.
         const { RequestContextCacheService } =
             await import('../../../cache/request-context-cache.service.js');
         const { RequestContextService } =

@@ -94,7 +94,7 @@ test.describe('Listings', () => {
                         const dialog = sellerPage.getByRole('dialog', { name: 'New listing' });
                         await expect(dialog).toBeVisible();
 
-                        await dialog.getByRole('button', { name: /Select variant/i }).click();
+                        await dialog.getByRole('combobox', { name: /Select variant/i }).click();
                         await sellerPage.getByPlaceholder('Search variants...').fill('B3 Listing Mug');
                         await sellerPage.getByRole('option', { name: /B3 Listing Mug/i }).click();
 
@@ -184,9 +184,9 @@ test.describe('Listings', () => {
                 await page.goto('/');
                 await setScope({ kind: 'SELLER', sellerId });
                 await page.goto('/listings');
-                await expect(
-                    page.getByRole('heading', { name: 'My listings', exact: true }),
-                ).toBeVisible({ timeout: 15_000 });
+                await expect(page.getByRole('heading', { name: 'My listings', exact: true })).toBeVisible({
+                    timeout: 15_000,
+                });
                 await expect(page.locator('thead th').filter({ hasText: /^Seller$/ })).toHaveCount(0);
                 await expect(page.locator('thead th').filter({ hasText: /^Store$/ })).toBeVisible();
 

@@ -124,6 +124,7 @@ msgstr "Bu manzil mahalliy kompyuterda joylashgan. O'sha kompyuterda ishlayotgan
 msgid "This immediately revokes the client's access. The client will need to authorize again to reconnect."
 msgstr "Bu mijozning kirish huquqini darhol bekor qiladi. Qayta ulanish uchun mijoz qaytadan avtorizatsiyadan o'tishi kerak bo'ladi."
 
+msgctxt "When the tool was called"
 msgid "Time"
 msgstr "Vaqt"
 

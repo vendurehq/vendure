@@ -1,7 +1,9 @@
 import { Button } from '@/vdb/components/ui/button.js';
+import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
+import { Store } from 'lucide-react';
 
 import { ListingStatusActions } from '../../_listings/components/listing-status-actions.js';
 import { ListingStatusBadge } from '../../_listings/components/listing-status-badge.js';
@@ -34,27 +36,27 @@ export function SellerListingsBlock({ sellerId }: Readonly<SellerListingsBlockPr
     }
 
     if (isLoading) {
-        return (
-            <div className="animate-pulse space-y-2">
-                <div className="h-10 bg-muted rounded-md" />
-                <div className="h-10 bg-muted rounded-md" />
-            </div>
-        );
+        return <LoadingState rows={2} />;
     }
 
     if (error) {
         return (
-            <p className="text-sm text-destructive" data-testid="seller-listings-error">
-                <Trans>Failed to load listings</Trans>
-            </p>
+            <ErrorState
+                size="sm"
+                title={<Trans>Failed to load listings</Trans>}
+                data-testid="seller-listings-error"
+            />
         );
     }
 
     if (!items.length) {
         return (
-            <p className="text-sm text-muted-foreground" data-testid="seller-listings-empty">
-                <Trans>No listings</Trans>
-            </p>
+            <EmptyState
+                size="sm"
+                icon={<Store />}
+                title={<Trans>No listings</Trans>}
+                data-testid="seller-listings-empty"
+            />
         );
     }
 

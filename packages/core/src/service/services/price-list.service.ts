@@ -9,8 +9,8 @@ import {
     PriceListTargetInput,
     UpdatePriceListInput,
 } from '@vendure/common/lib/generated-types';
-import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { In, IsNull } from 'typeorm';
+import { DeepPartial, ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { In, IsNull, Repository } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -43,6 +43,13 @@ import { patchEntity } from '../helpers/utils/patch-entity';
 import { BuyerTargetService } from './buyer-target.service';
 import { ListingService } from './listing.service';
 import { ProductVariantService } from './product-variant.service';
+
+/** Maximum rows per bulk upsert statement. */
+const UPSERT_ENTRIES_MAX_CHUNK_SIZE = 200;
+/** Upper bound on bound parameters per upsert statement across Postgres, MySQL and SQLite. */
+const UPSERT_ENTRIES_MAX_PARAMS = 2000;
+/** Maximum IDs per `IN (...)` query. */
+const ID_CHUNK_SIZE = 500;
 
 /**
  * @description
@@ -348,42 +355,72 @@ export class PriceListService {
         const list = await this.getEditableOrThrow(ctx, priceListId);
         const entries = inputs.map(input => ({ ...input, minQuantity: input.minQuantity ?? 1 }));
         assertPriceListEntryRules({ isBase: list.isBase, isGlobal: isGlobalList(list) }, entries);
-        await this.assertVariantsAllowed(
-            ctx,
-            list,
-            entries.map(e => e.productVariantId),
-        );
+        const uniqueVariantIds = deduplicateIds(entries.map(e => e.productVariantId));
+        await this.assertVariantsAllowed(ctx, list, uniqueVariantIds);
+        if (!entries.length) {
+            await this.eventBus.publish(new PriceListEntryEvent(ctx, list, [], 'upserted'));
+            return [];
+        }
+
         const repository = this.connection.getRepository(ctx, PriceListEntry);
-        const existing = entries.length
-            ? await repository.find({
-                  where: {
-                      priceListId: list.id,
-                      productVariantId: In(entries.map(e => e.productVariantId)),
-                  },
-              })
-            : [];
-        const saved: PriceListEntry[] = [];
-        for (const input of entries) {
-            const match = existing.find(
-                e =>
-                    idsAreEqual(e.productVariantId, input.productVariantId) &&
-                    e.minQuantity === input.minQuantity,
-            );
+        const scalarCustomFieldColumns = getScalarCustomFieldColumns(repository);
+        const hasCustomFieldInput =
+            scalarCustomFieldColumns.length > 0 && entries.some(e => e.customFields != null);
+        // Only pre-load existing rows when scalar custom fields are being written, so partial
+        // customFields inputs (or entries without customFields in a mixed batch) merge with
+        // existing values rather than overwriting them with NULL.
+        const existingByKey = hasCustomFieldInput
+            ? await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds)
+            : new Map<string, PriceListEntry>();
+
+        const now = new Date();
+        const payloads: Array<DeepPartial<PriceListEntry>> = entries.map(input => {
             const isFixed = input.type === PriceListEntryType.FIXED_PRICE;
-            const entry = match ?? new PriceListEntry({ priceListId: list.id });
-            Object.assign(entry, {
+            const payload: DeepPartial<PriceListEntry> = {
+                priceListId: list.id,
                 productVariantId: input.productVariantId,
                 minQuantity: input.minQuantity,
                 type: input.type,
                 price: isFixed ? input.price : null,
                 percentage: isFixed ? null : input.percentage,
-            });
-            if (input.customFields) {
-                entry.customFields = { ...entry.customFields, ...input.customFields };
+                updatedAt: now,
+            };
+            if (hasCustomFieldInput) {
+                const match = existingByKey.get(entryKey(input.productVariantId, input.minQuantity));
+                const mergedCustomFields = mergeScalarCustomFields(
+                    scalarCustomFieldColumns,
+                    match?.customFields as Record<string, any> | undefined,
+                    input.customFields as Record<string, any> | undefined,
+                );
+                if (mergedCustomFields) {
+                    payload.customFields = mergedCustomFields;
+                }
             }
-            const result = await repository.save(entry);
-            await this.customFieldRelationService.updateRelations(ctx, PriceListEntry, input, result);
-            saved.push(result);
+            return payload;
+        });
+
+        const columnsPerRow = 7 + (hasCustomFieldInput ? scalarCustomFieldColumns.length : 0);
+        const upsertChunkSize = Math.min(
+            UPSERT_ENTRIES_MAX_CHUNK_SIZE,
+            Math.max(1, Math.floor(UPSERT_ENTRIES_MAX_PARAMS / columnsPerRow)),
+        );
+        for (const chunk of chunkArray(payloads, upsertChunkSize)) {
+            await repository.upsert(chunk as any, ['priceListId', 'productVariantId', 'minQuantity']);
+        }
+
+        const savedByKey = await this.findEntriesByVariantIds(repository, list.id, uniqueVariantIds);
+        const saved: PriceListEntry[] = [];
+        for (const input of entries) {
+            const entry = savedByKey.get(entryKey(input.productVariantId, input.minQuantity));
+            if (!entry) {
+                throw new Error(
+                    `Upserted PriceListEntry not found for variant ${String(input.productVariantId)} and minQuantity ${input.minQuantity}`,
+                );
+            }
+            if (input.customFields) {
+                await this.customFieldRelationService.updateRelations(ctx, PriceListEntry, input, entry);
+            }
+            saved.push(entry);
         }
         await this.eventBus.publish(new PriceListEntryEvent(ctx, list, saved, 'upserted'));
         return this.withVariants(ctx, saved);
@@ -410,14 +447,39 @@ export class PriceListService {
         return { result: DeletionResult.DELETED };
     }
 
-    /** Loads the ProductVariants of the entries in one query, as `ProductVariantService.findByIds()` does. */
+    private async findEntriesByVariantIds(
+        repository: Repository<PriceListEntry>,
+        priceListId: ID,
+        variantIds: ID[],
+    ): Promise<Map<string, PriceListEntry>> {
+        const byKey = new Map<string, PriceListEntry>();
+        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
+            const rows = await repository.find({
+                where: {
+                    priceListId,
+                    productVariantId: In(idChunk),
+                },
+            });
+            for (const row of rows) {
+                byKey.set(entryKey(row.productVariantId, row.minQuantity), row);
+            }
+        }
+        return byKey;
+    }
+
+    /** Loads the ProductVariants of the entries in batched queries, as `ProductVariantService.findByIds()` does. */
     private async withVariants(ctx: RequestContext, entries: PriceListEntry[]): Promise<PriceListEntry[]> {
-        const ids = Array.from(new Set(entries.map(e => String(e.productVariantId))));
+        const ids = deduplicateIds(entries.map(e => e.productVariantId));
         if (!ids.length) {
             return entries;
         }
-        const variants = await this.productVariantService.findByIds(ctx, ids);
-        const byId = new Map(variants.map(v => [String(v.id), v]));
+        const byId = new Map<string, ProductVariant>();
+        for (const idChunk of chunkArray(ids, ID_CHUNK_SIZE)) {
+            const variants = await this.productVariantService.findByIds(ctx, idChunk);
+            for (const variant of variants) {
+                byId.set(String(variant.id), variant);
+            }
+        }
         for (const entry of entries) {
             const variant = byId.get(String(entry.productVariantId));
             if (variant) {
@@ -568,33 +630,45 @@ export class PriceListService {
         sellerId: ID,
         variantIds: ID[],
     ): Promise<Set<string>> {
-        const listings = await this.connection.getRepository(ctx, Listing).find({
-            where: { sellerId, productVariantId: In(variantIds) },
-            select: { id: true, productVariantId: true },
-        });
-        return new Set(listings.map(listing => String(listing.productVariantId)));
+        const listed = new Set<string>();
+        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
+            const listings = await this.connection.getRepository(ctx, Listing).find({
+                where: { sellerId, productVariantId: In(idChunk) },
+                select: { id: true, productVariantId: true },
+            });
+            for (const listing of listings) {
+                listed.add(String(listing.productVariantId));
+            }
+        }
+        return listed;
     }
 
     private async assertVariantsAllowed(ctx: RequestContext, list: PriceList, variantIds: ID[]) {
         if (!variantIds.length) {
             return;
         }
-        const variants = await this.connection
-            .getRepository(ctx, ProductVariant)
-            .createQueryBuilder('variant')
-            .innerJoin('variant.product', 'product')
-            .select('variant.id', 'id')
-            .addSelect('product.ownerStoreId', 'ownerStoreId')
-            .addSelect('product.ownerSellerId', 'ownerSellerId')
-            .where('variant.id IN (:...ids)', { ids: variantIds })
-            .andWhere('variant.deletedAt IS NULL')
-            .getRawMany<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
+        const variantsById = new Map<string, { id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
+        for (const idChunk of chunkArray(variantIds, ID_CHUNK_SIZE)) {
+            const variants = await this.connection
+                .getRepository(ctx, ProductVariant)
+                .createQueryBuilder('variant')
+                .innerJoin('variant.product', 'product')
+                .select('variant.id', 'id')
+                .addSelect('product.ownerStoreId', 'ownerStoreId')
+                .addSelect('product.ownerSellerId', 'ownerSellerId')
+                .where('variant.id IN (:...ids)', { ids: idChunk })
+                .andWhere('variant.deletedAt IS NULL')
+                .getRawMany<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>();
+            for (const variant of variants) {
+                variantsById.set(String(variant.id), variant);
+            }
+        }
         const listedBySeller =
             list.ownerSellerId == null
                 ? new Set<string>()
                 : await this.getVariantIdsListedBySeller(ctx, list.ownerSellerId, variantIds);
         for (const id of variantIds) {
-            const variant = variants.find(v => idsAreEqual(v.id, id));
+            const variant = variantsById.get(String(id));
             const allowed =
                 variant != null &&
                 (list.ownerSellerId == null
@@ -644,4 +718,72 @@ function mergeTargets(current: PriceListTarget[], next: PriceListTarget[]): Pric
     return next.map(
         target => current.find(c => c.type === target.type && c.targetId === target.targetId) ?? target,
     );
+}
+
+function entryKey(productVariantId: ID, minQuantity: number): string {
+    return `${String(productVariantId)}:${minQuantity}`;
+}
+
+function deduplicateIds(ids: ID[]): ID[] {
+    const seen = new Set<string>();
+    const result: ID[] = [];
+    for (const id of ids) {
+        const key = String(id);
+        if (!seen.has(key)) {
+            seen.add(key);
+            result.push(id);
+        }
+    }
+    return result;
+}
+
+function chunkArray<T>(items: T[], size: number): T[][] {
+    const chunks: T[][] = [];
+    for (let i = 0; i < items.length; i += size) {
+        chunks.push(items.slice(i, i + size));
+    }
+    return chunks;
+}
+
+/**
+ * Returns the embedded `customFields` columns on `PriceListEntry` that are not relation join
+ * columns (relation custom fields are resolved and persisted by `CustomFieldRelationService`).
+ */
+function getScalarCustomFieldColumns(
+    repository: Repository<PriceListEntry>,
+): Array<{ propertyName: string }> {
+    const metadata = repository.metadata;
+    if (!metadata) {
+        return [];
+    }
+    const relationJoinDbNames = new Set(
+        metadata.relations
+            .filter(r => r.propertyPath.startsWith('customFields.'))
+            .flatMap(r => r.joinColumns.map(jc => jc.databaseName)),
+    );
+    return metadata.columns.filter(
+        col =>
+            col.embeddedMetadata?.propertyName === 'customFields' &&
+            !relationJoinDbNames.has(col.databaseName),
+    );
+}
+
+function mergeScalarCustomFields(
+    scalarColumns: Array<{ propertyName: string }>,
+    existingCf: Record<string, any> | undefined,
+    inputCf: Record<string, any> | undefined,
+): Record<string, any> | undefined {
+    const merged: Record<string, any> = {};
+    let hasValue = false;
+    for (const col of scalarColumns) {
+        const prop = col.propertyName;
+        if (inputCf && Object.prototype.hasOwnProperty.call(inputCf, prop) && inputCf[prop] !== undefined) {
+            merged[prop] = inputCf[prop];
+            hasValue = true;
+        } else if (existingCf && Object.prototype.hasOwnProperty.call(existingCf, prop)) {
+            merged[prop] = existingCf[prop];
+            hasValue = true;
+        }
+    }
+    return hasValue ? merged : undefined;
 }

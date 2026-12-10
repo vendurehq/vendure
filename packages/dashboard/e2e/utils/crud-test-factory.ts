@@ -123,6 +123,19 @@ export function createCrudTestSuite(config: CrudTestConfig) {
         }
     }
 
+    /**
+     * Opens the created entity. The updated name usually contains the created one ("X" → "X Updated"),
+     * and a retry runs the whole group again, so an entity that a failed attempt already updated is
+     * still listed and matches too. Skip the rows that show the updated name.
+     */
+    async function openCreatedEntity(listPage: BaseListPage) {
+        let links = listPage.dataTable.locator('[data-slot="data-table-row-link"]', { hasText: searchTerm });
+        if (updatedSearchTerm !== searchTerm && updatedSearchTerm.includes(searchTerm)) {
+            links = links.filter({ hasNotText: updatedSearchTerm });
+        }
+        await links.first().click();
+    }
+
     // Tests are serial because each step depends on the previous one
     // (create → search → update → delete).
     test.describe(`${entityNamePlural} CRUD`, () => {
@@ -210,7 +223,7 @@ export function createCrudTestSuite(config: CrudTestConfig) {
                 await listPage.goto();
                 await listPage.expectLoaded();
                 await narrowList(listPage, searchTerm);
-                await listPage.clickEntity(searchTerm);
+                await openCreatedEntity(listPage);
                 await expect(page).toHaveURL(new RegExp(`${listPath}/[^/]+$`));
             }),
         );
@@ -227,7 +240,7 @@ export function createCrudTestSuite(config: CrudTestConfig) {
                 await listPage.goto();
                 await listPage.expectLoaded();
                 await narrowList(listPage, searchTerm);
-                await listPage.clickEntity(searchTerm);
+                await openCreatedEntity(listPage);
                 await expect(page).toHaveURL(new RegExp(`${listPath}/[^/]+$`));
 
                 // Update the fields
@@ -280,11 +293,14 @@ export function createCrudTestSuite(config: CrudTestConfig) {
                         const targetRow = listPage.getRows().filter({ hasText: updatedSearchTerm });
                         await expect(targetRow.first()).toBeVisible();
                         await targetRow.first().getByRole('checkbox').click();
-                        await page.getByRole('button', { name: /Actions/i }).click();
+                        await page
+                            .getByRole('toolbar', { name: 'Bulk actions' })
+                            .getByRole('button', { name: 'Actions', exact: true })
+                            .click();
                         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
                         await page
                             .locator('[role="alertdialog"]')
-                            .getByRole('button', { name: 'Continue' })
+                            .getByRole('button', { name: 'Delete' })
                             .click();
                     }
                     await listPage.expectSuccessToast();

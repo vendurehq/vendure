@@ -1,9 +1,8 @@
 import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
-import { NumberInput } from '@/vdb/components/data-input/number-input.js';
+import { applyControlProps } from '@/vdb/components/shared/apply-control-props.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { CustomFieldsForm } from '@/vdb/components/shared/custom-fields-form.js';
-import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
@@ -12,11 +11,15 @@ import { ProductVariantStoreListingsBlock } from '@/vdb/components/shared/store-
 import { TaxCategorySelector } from '@/vdb/components/shared/tax-category-selector.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field, FieldDescription, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Separator } from '@/vdb/components/ui/separator.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
@@ -40,6 +43,7 @@ import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { VariablesOf } from 'gql.tada';
 import { Settings2, Trash } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -47,6 +51,7 @@ import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
 
 import { variantPriceListEntriesQueryKey } from '../_price-lists/hooks/use-variant-price-lists.js';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';
@@ -62,12 +67,40 @@ import {
 } from './product-variants.graphql.js';
 import { findConflictingVariant } from './utils/combination-validation.js';
 import { getChangedStockLevels, StockLevelInput } from './utils/stock-levels.js';
-import { resolveEffectiveStockSettings } from './utils/stock-settings.js';
+import { getSaleableStock, resolveEffectiveStockSettings } from './utils/stock-settings.js';
 
 const pageId = 'product-variant-detail';
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants_/$id')({
     component: ProductVariantDetailPage,
+    staticData: {
+        // OSS-1725: the trail while the variant loads. The breadcrumb of the loader fills in
+        // the product and the variant.
+        pendingBreadcrumb: {
+            leading: [{ path: '/products', label: <Trans>Products</Trans> }],
+            entityCrumbs: 2,
+        },
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'side', blockId: 'options', content: 'list', rows: 4, title: true },
+                // The assets are in the main-form card, under the name and SKU.
+                { column: 'main', blockId: 'main-form', media: true },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'ProductVariant',
+                },
+                { column: 'main', blockId: 'price-and-tax', rows: 2, title: true },
+                { column: 'main', blockId: 'variant-price-lists', rows: 2, title: true },
+                { column: 'main', blockId: 'stock', rows: 4, title: true },
+                { column: 'main', blockId: 'variant-stores', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'purchasable', content: 'list', rows: 1, title: true },
+                { column: 'side', blockId: 'facet-values', content: 'field', title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: () =>
@@ -102,7 +135,7 @@ function ProductVariantDetailPage() {
     const queryClient = useQueryClient();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { isGlobal, scope, store, market } = useScope();
+    const { isGlobal, scope, store, market, isLoading: isScopeLoading } = useScope();
     const { markets } = useMarketPicker();
     // The purchasable status exists per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
@@ -224,28 +257,36 @@ function ProductVariantDetailPage() {
     }, [markets, market?.currencyCode]);
     const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
     const defaultCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
-    const [prices, taxCategoryId, stockLevels, trackInventory, useGlobalOutOfStockThreshold] = form.watch([
+    const [
+        prices,
+        taxCategoryId,
+        stockLevels,
+        trackInventory,
+        useGlobalOutOfStockThreshold,
+        outOfStockThreshold,
+    ] = form.watch([
         'prices',
         'taxCategoryId',
         'stockLevels',
         'trackInventory',
         'useGlobalOutOfStockThreshold',
+        'outOfStockThreshold',
     ]);
 
     const optionGroups = entity?.product.optionGroups ?? [];
 
     // Seed the per-group free-text values from the variant's currently assigned options
-    // whenever the entity (re)loads.
-    useEffect(() => {
-        if (!entity) {
-            return;
-        }
+    // whenever the entity (re)loads. This happens during render, not in an effect, so the
+    // first paint shows the options and not empty, invalid inputs.
+    const [seededEntity, setSeededEntity] = useState<typeof entity>(undefined);
+    if (entity && entity !== seededEntity) {
+        setSeededEntity(entity);
         const initial: Record<string, string> = {};
         for (const group of entity.product.optionGroups) {
             initial[group.id] = entity.options.find(o => o.group.id === group.id)?.name ?? '';
         }
         setOptionTextByGroup(initial);
-    }, [entity]);
+    }
 
     // Resolves a group's free text to an existing option, a to-be-created new option, or empty.
     const resolveGroupOption = (
@@ -432,14 +473,26 @@ function ProductVariantDetailPage() {
     const effectiveStock = resolveEffectiveStockSettings({
         trackInventory: (trackInventory ?? 'INHERIT') as 'INHERIT' | 'TRUE' | 'FALSE',
         useGlobalOutOfStockThreshold: useGlobalOutOfStockThreshold ?? false,
-        outOfStockThreshold: form.getValues('outOfStockThreshold'),
+        outOfStockThreshold,
         channelTrackInventory: store?.trackInventory,
         channelOutOfStockThreshold: store?.outOfStockThreshold,
     });
 
+    // Until the scope's Store loads, an inherited value shows as a skeleton in its place,
+    // not as a shorter label that then grows.
+    const withPendingChannelValue = (label: string) =>
+        isScopeLoading ? (
+            <>
+                {label} <Skeleton className="inline-block h-[0.8lh] w-24 align-middle" aria-hidden="true" />
+                <span className="sr-only">{t`Loading…`}</span>
+            </>
+        ) : (
+            label
+        );
+
     const inheritTrackInventoryLabel =
         effectiveStock.inheritedTrackInventory === undefined
-            ? t`Inherit from channel`
+            ? withPendingChannelValue(t`Inherit from channel`)
             : effectiveStock.inheritedTrackInventory
               ? t`Inherit from channel (Track)`
               : t`Inherit from channel (Do not track)`;
@@ -448,10 +501,36 @@ function ProductVariantDetailPage() {
     // Channel.
     const inheritStockLevelLabel =
         effectiveStock.effectiveTrackInventory === undefined
-            ? t`Inherit from variant`
+            ? withPendingChannelValue(t`Inherit from variant`)
             : effectiveStock.effectiveTrackInventory
               ? t`Inherit from variant (Track)`
               : t`Inherit from variant (Do not track)`;
+
+    // Until the scope's Store loads, the inherited threshold is unknown: the label shows a
+    // skeleton in its place, as the tracking select does.
+    const channelOutOfStockThreshold = store?.outOfStockThreshold;
+    const channelThresholdLabel =
+        channelOutOfStockThreshold == null
+            ? withPendingChannelValue(t`Channel default`)
+            : t`Channel default (${channelOutOfStockThreshold})`;
+
+    const pricesIncludeTax = market?.pricesIncludeTax ?? store?.defaultMarket?.pricesIncludeTax ?? false;
+    // The variant's prices are the base prices of the scope, one per currency: the Store's base
+    // lists in a Store scope, the global default lists in a global one.
+    const basePriceLabel = isGlobal ? <Trans>Default price</Trans> : <Trans>Base price</Trans>;
+
+    const taxCategoryField = (
+        <FormFieldWrapper
+            control={form.control}
+            name="taxCategoryId"
+            label={<Trans>Tax category</Trans>}
+            render={({ field }) => (
+                <fieldset disabled={isReadOnly} className="contents">
+                    <TaxCategorySelector value={field.value} onChange={field.onChange} />
+                </fieldset>
+            )}
+        />
+    );
 
     // Filter out deleted prices for display
     const activePrices = prices?.filter(p => !p.delete) ?? [];
@@ -461,7 +540,9 @@ function ProductVariantDetailPage() {
     const unusedCurrencies = availableCurrencies.filter(c => !usedCurrencies.includes(c));
 
     // Get used stock location IDs
+    const stockLocations = stockLocationsData?.stockLocations.items ?? [];
     const usedStockLocationIds = stockLevels?.map(sl => sl.stockLocationId) ?? [];
+    const hasUnusedStockLocations = stockLocations.some(sl => !usedStockLocationIds.includes(sl.id));
 
     const handleAddCurrency = (currencyCode: string) => {
         const currentPrices = form.getValues('prices') || [];
@@ -533,23 +614,25 @@ function ProductVariantDetailPage() {
                             control={form.control}
                             name="enabled"
                             render={({ field }) => (
-                                <div
-                                    className="flex items-center gap-2"
-                                    title={t`When enabled, this variant is available in every Store where it is listed`}
-                                    data-testid="variant-enabled-switch"
-                                >
-                                    <label
-                                        htmlFor="variant-enabled-switch-input"
-                                        className="text-sm font-medium"
-                                    >
+                                <div className="flex items-center gap-2" data-testid="variant-enabled-switch">
+                                    <Label htmlFor="variant-enabled-switch-input">
                                         <Trans>Enabled</Trans>
-                                    </label>
-                                    <Switch
-                                        id="variant-enabled-switch-input"
-                                        disabled={isReadOnly}
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                    />
+                                    </Label>
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={
+                                                <Switch
+                                                    id="variant-enabled-switch-input"
+                                                    disabled={isReadOnly}
+                                                    checked={field.value ?? false}
+                                                    onCheckedChange={field.onChange}
+                                                />
+                                            }
+                                        />
+                                        <TooltipContent>
+                                            {t`When enabled, this variant is available in every Store where it is listed`}
+                                        </TooltipContent>
+                                    </Tooltip>
                                 </div>
                             )}
                         />
@@ -595,11 +678,9 @@ function ProductVariantDetailPage() {
                                     }
                                 />
                             ))}
-                            {duplicateOptionsError && (
-                                <p className="text-sm text-destructive">{duplicateOptionsError}</p>
-                            )}
+                            {duplicateOptionsError && <FieldError>{duplicateOptionsError}</FieldError>}
                             {optionCreatePermissionError && (
-                                <p className="text-sm text-destructive">{optionCreatePermissionError}</p>
+                                <FieldError>{optionCreatePermissionError}</FieldError>
                             )}
                             <Link
                                 to={`/products/${entity.product.id}/variants`}
@@ -628,6 +709,12 @@ function ProductVariantDetailPage() {
                             render={({ field }) => <Input {...field} disabled={isReadOnly} />}
                         />
                     </DetailFormGrid>
+                    <MainFormAssetsField
+                        assets={entity?.assets}
+                        featuredAsset={entity?.featuredAsset}
+                        form={form}
+                        updatePermissions={!isReadOnly}
+                    />
                 </PageBlock>
                 <CustomFieldsPageBlock
                     column="main"
@@ -637,91 +724,92 @@ function ProductVariantDetailPage() {
                 />
 
                 <PageBlock column="main" blockId="price-and-tax" title={<Trans>Price and tax</Trans>}>
-                    <DetailFormGrid>
-                        <FormFieldWrapper
-                            control={form.control}
-                            name="taxCategoryId"
-                            label={<Trans>Tax category</Trans>}
-                            render={({ field }) => (
-                                <fieldset disabled={isReadOnly} className="contents">
-                                    <TaxCategorySelector value={field.value} onChange={field.onChange} />
-                                </fieldset>
-                            )}
-                        />
-                    </DetailFormGrid>
-                    {activePrices.map((price, displayIndex) => {
-                        // Find the actual index in the full prices array
-                        const actualIndex = prices?.indexOf(price) ?? displayIndex;
-
-                        const currencyCodeLabel = (
-                            <div className="uppercase text-muted-foreground">{price.currencyCode}</div>
-                        );
-                        // The variant's prices are the base prices of the scope, one per currency: the
-                        // Store's base lists in a Store scope, the global default lists in a global one
-                        const priceLabel = (
-                            <div className="flex gap-1 items-center justify-between">
-                                {isGlobal ? <Trans>Default price</Trans> : <Trans>Base price</Trans>}{' '}
-                                {currencyCodeLabel}
-                            </div>
-                        );
-                        return (
-                            <div key={price.currencyCode} className="space-y-6">
-                                {displayIndex > 0 && <Separator className="my-4" />}
-                                <DetailFormGrid key={price.currencyCode}>
-                                    <div className="flex gap-1 items-end">
+                    <div>
+                        {activePrices.map((price, displayIndex) => {
+                            // Find the actual index in the full prices array
+                            const actualIndex = prices?.indexOf(price) ?? displayIndex;
+                            const priceName = `prices.${actualIndex}.price` as const;
+                            return (
+                                <div key={price.currencyCode}>
+                                    <DetailFormGrid>
                                         <FormFieldWrapper
                                             control={form.control}
-                                            name={`prices.${actualIndex}.price`}
-                                            label={priceLabel}
+                                            name={priceName}
+                                            label={
+                                                <>
+                                                    {basePriceLabel}{' '}
+                                                    <span className="uppercase text-muted-foreground">
+                                                        {price.currencyCode}
+                                                    </span>
+                                                </>
+                                            }
+                                            description={
+                                                <VariantPriceDetail
+                                                    priceIncludesTax={pricesIncludeTax}
+                                                    price={price.price}
+                                                    currencyCode={price.currencyCode ?? defaultCurrencyCode}
+                                                    taxCategoryId={taxCategoryId}
+                                                />
+                                            }
+                                            renderFormControl={false}
                                             render={({ field }) => (
-                                                <MoneyInput {...field} currency={price.currencyCode} />
+                                                <div className="flex items-center gap-1">
+                                                    <div className="min-w-0 flex-1">
+                                                        {/* The id links the input to the label, as FormFieldWrapper does for a bare control. */}
+                                                        {applyControlProps(
+                                                            <MoneyInput
+                                                                {...field}
+                                                                currency={price.currencyCode}
+                                                                suffix={
+                                                                    pricesIncludeTax
+                                                                        ? t`incl. tax`
+                                                                        : t`excl. tax`
+                                                                }
+                                                            />,
+                                                            { id: `field-${priceName}` },
+                                                        )}
+                                                    </div>
+                                                    {activePrices.length > 1 && (
+                                                        <Button
+                                                            type="button"
+                                                            variant="ghost"
+                                                            size="icon"
+                                                            onClick={() => handleRemoveCurrency(actualIndex)}
+                                                            aria-label={t`Remove ${price.currencyCode} price`}
+                                                        >
+                                                            <Trash />
+                                                        </Button>
+                                                    )}
+                                                </div>
                                             )}
                                         />
-                                        {activePrices.length > 1 && (
-                                            <Button
-                                                type="button"
-                                                variant="ghost"
-                                                size="sm"
-                                                onClick={() => handleRemoveCurrency(actualIndex)}
-                                                className="h-6 w-6 p-0 mb-2 hover:text-destructive hover:bg-destructive-100"
-                                            >
-                                                <Trash className="size-4" />
-                                            </Button>
-                                        )}
-                                    </div>
-                                    <VariantPriceDetail
-                                        priceIncludesTax={
-                                            market?.pricesIncludeTax ??
-                                            store?.defaultMarket?.pricesIncludeTax ??
-                                            false
-                                        }
-                                        price={price.price}
-                                        currencyCode={price.currencyCode ?? defaultCurrencyCode}
-                                        taxCategoryId={taxCategoryId}
+                                        {/* The tax category is per variant, so it shows once, beside the first price. */}
+                                        {displayIndex === 0 && taxCategoryField}
+                                    </DetailFormGrid>
+                                    {/* Custom fields for ProductVariantPrice */}
+                                    <CustomFieldsForm
+                                        entityType="ProductVariantPrice"
+                                        control={form.control}
+                                        formPathPrefix={`prices.${actualIndex}`}
                                     />
-                                </DetailFormGrid>
-                                {/* Custom fields for ProductVariantPrice */}
-                                <CustomFieldsForm
-                                    entityType="ProductVariantPrice"
-                                    control={form.control}
-                                    formPathPrefix={`prices.${actualIndex}`}
-                                />
-                            </div>
-                        );
-                    })}
-                    {unusedCurrencies.length ? (
-                        <AddCurrencyDropdown
-                            onCurrencySelect={handleAddCurrency}
-                            unusedCurrencies={unusedCurrencies}
-                        />
-                    ) : null}
-                    {entity && (
-                        <p className="text-sm text-muted-foreground mt-4">
-                            <a href="#variant-price-lists" className="underline">
-                                <Trans>Prices in other price lists</Trans>
-                            </a>
-                        </p>
-                    )}
+                                </div>
+                            );
+                        })}
+                        {activePrices.length === 0 && <DetailFormGrid>{taxCategoryField}</DetailFormGrid>}
+                        {unusedCurrencies.length ? (
+                            <AddCurrencyDropdown
+                                onCurrencySelect={handleAddCurrency}
+                                unusedCurrencies={unusedCurrencies}
+                            />
+                        ) : null}
+                        {entity && (
+                            <p className="text-sm mt-4">
+                                <TextLink href="#variant-price-lists">
+                                    <Trans>Prices in other price lists</Trans>
+                                </TextLink>
+                            </p>
+                        )}
+                    </div>
                 </PageBlock>
                 {entity && (
                     <PageBlock column="main" blockId="variant-price-lists" title={<Trans>Price lists</Trans>}>
@@ -735,7 +823,7 @@ function ProductVariantDetailPage() {
                         <FormFieldWrapper
                             control={form.control}
                             name="trackInventory"
-                            label={<Trans>Stock levels</Trans>}
+                            label={<Trans>Track inventory</Trans>}
                             renderFormControl={false}
                             render={({ field }) => (
                                 <Select
@@ -752,8 +840,8 @@ function ProductVariantDetailPage() {
                                     value={field.value}
                                     disabled={isReadOnly}
                                 >
-                                    <SelectTrigger className="">
-                                        <SelectValue placeholder="Track inventory" />
+                                    <SelectTrigger id="field-trackInventory">
+                                        <SelectValue />
                                     </SelectTrigger>
                                     <SelectContent>
                                         <SelectItem value="INHERIT">{inheritTrackInventoryLabel}</SelectItem>
@@ -767,120 +855,242 @@ function ProductVariantDetailPage() {
                                 </Select>
                             )}
                         />
+                        {/* One field for the threshold: the select chooses the Channel's value or the
+                            variant's own (useGlobalOutOfStockThreshold), and "Custom" shows the
+                            variant's own value (outOfStockThreshold) beside it. */}
                         <FormFieldWrapper
                             control={form.control}
                             name="useGlobalOutOfStockThreshold"
-                            label={<Trans>Use the channel's out-of-stock threshold</Trans>}
-                            description={
-                                <Trans>
-                                    When enabled, this variant uses the out-of-stock threshold set on the
-                                    channel instead of its own value.
-                                </Trans>
-                            }
-                            render={({ field }) => (
-                                <Switch
-                                    checked={field.value}
-                                    onCheckedChange={field.onChange}
-                                    disabled={isReadOnly}
-                                />
-                            )}
-                        />
-                        <FormFieldWrapper
-                            control={form.control}
-                            name="outOfStockThreshold"
                             label={<Trans>Out-of-stock threshold</Trans>}
-                            description={
-                                <Trans>
-                                    Sets the stock level at which this variant is considered to be out of
-                                    stock. Using a negative value enables backorder support.
-                                </Trans>
-                            }
+                            description={<Trans>Negative values allow backorders.</Trans>}
+                            renderFormControl={false}
                             render={({ field }) => (
-                                <Input
-                                    type="number"
-                                    disabled={isReadOnly || effectiveStock.thresholdDisabled}
-                                    value={
-                                        effectiveStock.thresholdDisabled
-                                            ? effectiveStock.displayedThreshold
-                                            : field.value
-                                    }
-                                    onChange={e => field.onChange(e.target.valueAsNumber)}
-                                />
+                                <div className="flex gap-2">
+                                    <Select
+                                        items={{
+                                            CHANNEL: channelThresholdLabel,
+                                            CUSTOM: t`Custom`,
+                                        }}
+                                        onValueChange={val => {
+                                            if (val) {
+                                                field.onChange(val === 'CHANNEL');
+                                            }
+                                        }}
+                                        value={field.value ? 'CHANNEL' : 'CUSTOM'}
+                                        disabled={isReadOnly}
+                                    >
+                                        <SelectTrigger
+                                            id="field-useGlobalOutOfStockThreshold"
+                                            className="min-w-0 flex-1"
+                                        >
+                                            <SelectValue />
+                                        </SelectTrigger>
+                                        <SelectContent>
+                                            <SelectItem value="CHANNEL">{channelThresholdLabel}</SelectItem>
+                                            <SelectItem value="CUSTOM">
+                                                <Trans>Custom</Trans>
+                                            </SelectItem>
+                                        </SelectContent>
+                                    </Select>
+                                    {!field.value && (
+                                        <div className="w-28 shrink-0">
+                                            <FormFieldWrapper
+                                                control={form.control}
+                                                name="outOfStockThreshold"
+                                                render={({ field: thresholdField }) => (
+                                                    <Input
+                                                        type="number"
+                                                        aria-label={t`Custom out-of-stock threshold`}
+                                                        disabled={isReadOnly}
+                                                        name={thresholdField.name}
+                                                        ref={thresholdField.ref}
+                                                        onBlur={thresholdField.onBlur}
+                                                        value={thresholdField.value ?? ''}
+                                                        onChange={e =>
+                                                            thresholdField.onChange(
+                                                                Number.isNaN(e.target.valueAsNumber)
+                                                                    ? null
+                                                                    : e.target.valueAsNumber,
+                                                            )
+                                                        }
+                                                    />
+                                                )}
+                                            />
+                                        </div>
+                                    )}
+                                </div>
                             )}
                         />
                     </DetailFormGrid>
-                    {stockLevels?.map((stockLevel, index) => {
-                        const stockAllocated =
-                            entity?.stockLevels.find(sl => sl.stockLocation.id === stockLevel.stockLocationId)
-                                ?.stockAllocated ?? 0;
-                        const stockLocationName = stockLocationsData?.stockLocations.items?.find(
-                            sl => sl.id === stockLevel.stockLocationId,
-                        )?.name;
-                        const stockLocationNameLabel =
-                            stockLevels.length > 1 ? (
-                                <div className="text-muted-foreground">{stockLocationName}</div>
-                            ) : null;
-                        const stockLabel = (
-                            <>
-                                <Trans>Stock level</Trans>
-                                {stockLocationNameLabel}
-                            </>
-                        );
-                        return (
-                            <DetailFormGrid key={stockLevel.stockLocationId}>
-                                <FormFieldWrapper
-                                    control={form.control}
-                                    name={`stockLevels.${index}.stockOnHand`}
-                                    label={stockLabel}
-                                    render={({ field }) => <NumberInput {...field} value={field.value} />}
+                    {stockLevels?.length || hasUnusedStockLocations ? (
+                        <>
+                            <Separator className="my-6" />
+                            <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
+                                <h3 className="text-style-card-title">
+                                    <Trans>Stock by location</Trans>
+                                </h3>
+                                <AddStockLocationDropdown
+                                    availableStockLocations={stockLocations}
+                                    usedStockLocationIds={usedStockLocationIds}
+                                    onStockLocationSelect={handleAddStockLocation}
                                 />
-                                <FormFieldWrapper
-                                    control={form.control}
-                                    name={`stockLevels.${index}.trackInventory`}
-                                    label={<Trans>Track inventory at this location</Trans>}
-                                    renderFormControl={false}
-                                    render={({ field }) => (
-                                        <Select
-                                            items={{
-                                                INHERIT: inheritStockLevelLabel,
-                                                TRUE: t`Track`,
-                                                FALSE: t`Do not track`,
-                                            }}
-                                            onValueChange={val => {
-                                                if (val) {
-                                                    field.onChange(val);
-                                                }
-                                            }}
-                                            value={field.value ?? 'INHERIT'}
-                                        >
-                                            <SelectTrigger>
-                                                <SelectValue />
-                                            </SelectTrigger>
-                                            <SelectContent>
-                                                <SelectItem value="INHERIT">
-                                                    {inheritStockLevelLabel}
-                                                </SelectItem>
-                                                <SelectItem value="TRUE">
-                                                    <Trans>Track</Trans>
-                                                </SelectItem>
-                                                <SelectItem value="FALSE">
-                                                    <Trans>Do not track</Trans>
-                                                </SelectItem>
-                                            </SelectContent>
-                                        </Select>
-                                    )}
-                                />
-                                <div>
-                                    <Field>
-                                        <FieldLabel>
-                                            <Trans>Allocated</Trans>
-                                        </FieldLabel>
-                                        <div className="text-sm pt-1.5">{stockAllocated}</div>
-                                    </Field>
-                                </div>
-                            </DetailFormGrid>
-                        );
-                    })}
+                            </div>
+                            {stockLevels?.length ? (
+                                <Table>
+                                    <TableHeader>
+                                        <TableRow>
+                                            <TableHead>
+                                                <Trans>Location</Trans>
+                                            </TableHead>
+                                            <TableHead className="w-28 text-end">
+                                                <Trans>On hand</Trans>
+                                            </TableHead>
+                                            <TableHead className="w-24 text-end">
+                                                <Trans>Allocated</Trans>
+                                            </TableHead>
+                                            <TableHead className="w-24 text-end">
+                                                <Trans>Saleable</Trans>
+                                            </TableHead>
+                                            <TableHead>
+                                                <Trans>Tracking</Trans>
+                                            </TableHead>
+                                        </TableRow>
+                                    </TableHeader>
+                                    <TableBody>
+                                        {stockLevels.map((stockLevel, index) => {
+                                            const savedStockLevel = entity?.stockLevels.find(
+                                                sl => sl.stockLocation.id === stockLevel.stockLocationId,
+                                            );
+                                            const stockAllocated = savedStockLevel?.stockAllocated ?? 0;
+                                            // The saved row carries its location name, so the column does not
+                                            // change width when the stock locations load. A row added on this
+                                            // page is not saved yet and takes the name from that list.
+                                            const stockLocationName =
+                                                savedStockLevel?.stockLocation.name ??
+                                                stockLocations.find(
+                                                    sl => sl.id === stockLevel.stockLocationId,
+                                                )?.name ??
+                                                '';
+                                            const tracked =
+                                                (stockLevel.trackInventory ?? 'INHERIT') === 'INHERIT'
+                                                    ? effectiveStock.effectiveTrackInventory
+                                                    : stockLevel.trackInventory === 'TRUE';
+                                            const saleable = getSaleableStock({
+                                                stockOnHand: stockLevel.stockOnHand,
+                                                stockAllocated,
+                                                threshold: effectiveStock.effectiveThreshold,
+                                                tracked,
+                                            });
+                                            return (
+                                                <TableRow key={stockLevel.stockLocationId}>
+                                                    <TableCell className="font-medium">
+                                                        {stockLocationName}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <FormFieldWrapper
+                                                            control={form.control}
+                                                            name={`stockLevels.${index}.stockOnHand`}
+                                                            render={({ field }) => (
+                                                                <Input
+                                                                    type="number"
+                                                                    className="text-end tabular-nums"
+                                                                    aria-label={t`On hand at ${stockLocationName}`}
+                                                                    name={field.name}
+                                                                    ref={field.ref}
+                                                                    onBlur={field.onBlur}
+                                                                    value={field.value ?? ''}
+                                                                    onChange={e =>
+                                                                        field.onChange(
+                                                                            Number.isNaN(
+                                                                                e.target.valueAsNumber,
+                                                                            )
+                                                                                ? null
+                                                                                : e.target.valueAsNumber,
+                                                                        )
+                                                                    }
+                                                                />
+                                                            )}
+                                                        />
+                                                    </TableCell>
+                                                    <TableCell className="text-end tabular-nums">
+                                                        {stockAllocated}
+                                                    </TableCell>
+                                                    <TableCell className="text-end tabular-nums">
+                                                        {/* Without a Store in scope, an inherited setting stays unknown: it shows as not known, not as loading. */}
+                                                        {saleable === undefined && isScopeLoading ? (
+                                                            <>
+                                                                <Skeleton
+                                                                    className="ms-auto h-[0.8lh] w-8"
+                                                                    aria-hidden="true"
+                                                                />
+                                                                <span className="sr-only">{t`Loading…`}</span>
+                                                            </>
+                                                        ) : saleable === undefined ? (
+                                                            <>
+                                                                <span aria-hidden="true">—</span>
+                                                                <span className="sr-only">{t`Unknown`}</span>
+                                                            </>
+                                                        ) : saleable === null ? (
+                                                            <>
+                                                                <span aria-hidden="true">—</span>
+                                                                <span className="sr-only">{t`Not tracked`}</span>
+                                                            </>
+                                                        ) : (
+                                                            saleable
+                                                        )}
+                                                    </TableCell>
+                                                    <TableCell>
+                                                        <FormFieldWrapper
+                                                            control={form.control}
+                                                            name={`stockLevels.${index}.trackInventory`}
+                                                            renderFormControl={false}
+                                                            render={({ field }) => (
+                                                                // A fixed width, so the columns do not move when the inherited value
+                                                                // loads. The wrapper keeps the Field from stretching the select.
+                                                                <div>
+                                                                    <Select
+                                                                        items={{
+                                                                            INHERIT: inheritStockLevelLabel,
+                                                                            TRUE: t`Track`,
+                                                                            FALSE: t`Do not track`,
+                                                                        }}
+                                                                        onValueChange={val => {
+                                                                            if (val) {
+                                                                                field.onChange(val);
+                                                                            }
+                                                                        }}
+                                                                        value={field.value ?? 'INHERIT'}
+                                                                    >
+                                                                        <SelectTrigger
+                                                                            className="w-56"
+                                                                            aria-label={t`Tracking at ${stockLocationName}`}
+                                                                        >
+                                                                            <SelectValue />
+                                                                        </SelectTrigger>
+                                                                        <SelectContent>
+                                                                            <SelectItem value="INHERIT">
+                                                                                {inheritStockLevelLabel}
+                                                                            </SelectItem>
+                                                                            <SelectItem value="TRUE">
+                                                                                <Trans>Track</Trans>
+                                                                            </SelectItem>
+                                                                            <SelectItem value="FALSE">
+                                                                                <Trans>Do not track</Trans>
+                                                                            </SelectItem>
+                                                                        </SelectContent>
+                                                                    </Select>
+                                                                </div>
+                                                            )}
+                                                        />
+                                                    </TableCell>
+                                                </TableRow>
+                                            );
+                                        })}
+                                    </TableBody>
+                                </Table>
+                            ) : null}
+                        </>
+                    ) : null}
                     <DetailFormGrid>
                         <Field>
                             <FieldLabel>
@@ -895,11 +1105,6 @@ function ProductVariantDetailPage() {
                             </FieldDescription>
                         </Field>
                     </DetailFormGrid>
-                    <AddStockLocationDropdown
-                        availableStockLocations={stockLocationsData?.stockLocations.items ?? []}
-                        usedStockLocationIds={usedStockLocationIds}
-                        onStockLocationSelect={handleAddStockLocation}
-                    />
                 </PageBlock>
                 {entity && (
                     <PageBlock column="main" blockId="variant-stores" title={<Trans>Stores</Trans>}>
@@ -921,7 +1126,7 @@ function ProductVariantDetailPage() {
                         )}
                     </PageBlock>
                 )}
-                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet Values</Trans>}>
+                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet values</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
                         name="facetValueIds"
@@ -935,27 +1140,7 @@ function ProductVariantDetailPage() {
                     />
                 </PageBlock>
 
-                <PageBlock column="side" blockId="assets" title={<Trans>Assets</Trans>}>
-                    <Field>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            updatePermissions={!isReadOnly}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <AssetsBlockAnchor column="side" blockId="assets" />
             </PageLayout>
         </Page>
     );

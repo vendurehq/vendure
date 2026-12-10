@@ -5,9 +5,9 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { api } from '@/vdb/graphql/api.js';
 import { duplicateEntityDocument } from '@/vdb/graphql/common-operations.js';
+import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { DuplicateEntityDialog } from './duplicate-entity-dialog.js';
 
@@ -18,6 +18,11 @@ interface DuplicateBulkActionProps {
     entityName: string;
     onSuccess?: () => void;
     selection: any[];
+    /**
+     * The id of every selected item, also items on other pages. The action
+     * duplicates these. Defaults to the ids of `selection`.
+     */
+    selectedRowIds?: string[];
     table: any;
 }
 
@@ -28,12 +33,17 @@ export function DuplicateBulkAction({
     entityName,
     onSuccess,
     selection,
+    selectedRowIds,
     table,
 }: Readonly<DuplicateBulkActionProps>) {
+    // Rows on other pages are not loaded: they are duplicated by id, and named by id.
+    const loadedById = new Map(selection.map(item => [String(item.id), item]));
+    const entities: Array<{ id: string; name?: string }> = (
+        selectedRowIds ?? selection.map(item => String(item.id))
+    ).map(id => loadedById.get(id) ?? { id });
     const { refetchPaginatedList } = usePaginatedList();
     const { t } = useLingui();
     const [isDuplicating, setIsDuplicating] = useState(false);
-    const [progress, setProgress] = useState({ completed: 0, total: 0 });
     const [dialogOpen, setDialogOpen] = useState(false);
 
     const { mutateAsync } = useMutation({
@@ -49,7 +59,18 @@ export function DuplicateBulkAction({
         if (isDuplicating) return;
 
         setIsDuplicating(true);
-        setProgress({ completed: 0, total: selection.length });
+        // One loading toast shows the progress, and the first result toast replaces it.
+        const progressMessage = (progress: { completed: number; total: number }) =>
+            t`Duplicating... (${progress.completed}/${progress.total})`;
+        const progressToastId = toast.loading(progressMessage({ completed: 0, total: entities.length }));
+        let progressToastReplaced = false;
+        const replaceProgressToast = () => {
+            if (progressToastReplaced) {
+                return {};
+            }
+            progressToastReplaced = true;
+            return { id: progressToastId };
+        };
 
         const results = {
             success: 0,
@@ -59,8 +80,8 @@ export function DuplicateBulkAction({
 
         try {
             // Process entities sequentially to avoid overwhelming the server
-            for (let i = 0; i < selection.length; i++) {
-                const entity = selection[i];
+            for (let i = 0; i < entities.length; i++) {
+                const entity = entities[i];
 
                 try {
                     const result = await mutateAsync({
@@ -88,13 +109,15 @@ export function DuplicateBulkAction({
                     );
                 }
 
-                setProgress({ completed: i + 1, total: selection.length });
+                toast.loading(progressMessage({ completed: i + 1, total: entities.length }), {
+                    id: progressToastId,
+                });
             }
 
             // Show results
             if (results.success > 0) {
                 const count = results.success;
-                toast.success(t`Successfully duplicated ${count} ${entityName}`);
+                toast.success(t`Successfully duplicated ${count} ${entityName}`, replaceProgressToast());
             }
             if (results.failed > 0) {
                 const errorMessage =
@@ -103,6 +126,7 @@ export function DuplicateBulkAction({
                         : results.errors.join(', ');
                 toast.error(
                     `Failed to duplicate ${results.failed} ${entityName.toLowerCase()}s: ${errorMessage}`,
+                    replaceProgressToast(),
                 );
             }
 
@@ -112,8 +136,10 @@ export function DuplicateBulkAction({
                 onSuccess?.();
             }
         } finally {
+            if (!progressToastReplaced) {
+                toast.dismiss(progressToastId);
+            }
             setIsDuplicating(false);
-            setProgress({ completed: 0, total: 0 });
         }
     };
 
@@ -122,24 +148,15 @@ export function DuplicateBulkAction({
             <DataTableBulkActionItem
                 requiresPermission={requiredPermissions}
                 onClick={handleStartDuplication}
-                label={
-                    isDuplicating ? (
-                        <Trans>
-                            Duplicating... ({progress.completed}/{progress.total})
-                        </Trans>
-                    ) : (
-                        <Trans>Duplicate</Trans>
-                    )
-                }
+                label={<Trans>Duplicate</Trans>}
                 icon={CopyIcon}
-                closeOnClick={false}
             />
             <DuplicateEntityDialog
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
                 entityType={entityType}
                 entityName={entityName}
-                entities={selection}
+                entities={entities}
                 duplicatorCode={duplicatorCode}
                 onConfirm={handleConfirmDuplication}
             />

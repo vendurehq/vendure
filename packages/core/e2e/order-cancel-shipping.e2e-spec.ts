@@ -16,6 +16,7 @@ import {
     getCustomerListDocument,
     getOrderDocument,
     updateChannelDocument,
+    updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, testOrderFragment, updatedOrderFragment } from './graphql/shop-definitions';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
@@ -152,6 +153,37 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
             expect(cancelledOrder!.shippingWithTax).toBe(0);
             expect(cancelledOrder!.total).toBe(0);
             expect(cancelledOrder!.totalWithTax).toBe(0);
+        });
+    });
+
+    // OSS-1836: a tool that reads the orders priced since a point in time relies on the order's
+    // updatedAt moving whenever a line changes, even when the totals don't.
+    describe('cancelling units of a free line', () => {
+        const updatedAtOf = async (id: string) =>
+            (await adminClient.query(getOrderDocument, { id })).order!.updatedAt;
+        beforeAll(async () => {
+            await adminClient.query(updateProductVariantsDocument, { input: [{ id: 'T_2', price: 0 }] });
+        });
+
+        it('moves updatedAt', async () => {
+            await shopClient.asUserWithCredentials(customerEmail, password);
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_2', quantity: 2 });
+            await proceedToArrangingPayment(shopClient, 0);
+            const order = await addPaymentToOrder(shopClient, failsToSettlePaymentMethod);
+            shopOrderGuard.assertSuccess(order);
+            const freeLine = order.lines.find(l => l.productVariant.id === 'T_2')!;
+            const before = await updatedAtOf(order.id);
+            await new Promise(resolve => setTimeout(resolve, 1100));
+
+            const { cancelOrder } = await adminClient.query(cancelOrderDocument, {
+                input: { orderId: order.id, lines: [{ orderLineId: freeLine.id, quantity: 1 }] },
+            });
+            canceledOrderGuard.assertSuccess(cancelOrder);
+            expect(cancelOrder.state).toBe('PaymentAuthorized');
+
+            const after = await updatedAtOf(order.id);
+            expect(new Date(after).getTime()).toBeGreaterThan(new Date(before).getTime());
         });
     });
 });

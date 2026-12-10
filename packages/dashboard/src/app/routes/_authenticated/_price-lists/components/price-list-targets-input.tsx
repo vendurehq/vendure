@@ -47,11 +47,11 @@ export function PriceListTargetsInput({ value, onChange }: Readonly<PriceListTar
                     <Button
                         type="button"
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         aria-label={t`Remove target`}
                         onClick={() => onChange(targets.filter((_, i) => i !== index))}
                     >
-                        <Trash className="size-4" />
+                        <Trash />
                     </Button>
                 </div>
             ))}
@@ -62,7 +62,7 @@ export function PriceListTargetsInput({ value, onChange }: Readonly<PriceListTar
                     size="sm"
                     onClick={() => onChange([...targets, { type: 'customerGroup', targetId: null }])}
                 >
-                    <PlusIcon className="size-4" />
+                    <PlusIcon />
                     <Trans>Add target</Trans>
                 </Button>
             </div>

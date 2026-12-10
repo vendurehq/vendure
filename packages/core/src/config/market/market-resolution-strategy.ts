@@ -54,20 +54,22 @@ export interface MarketResolutionInput {
 /**
  * @description
  * Picks the {@link Market} of each Shop API and Admin API request which has a Store. A Market
- * holds the currency, languages and tax settings of a region, so this decides, for example,
- * which country's storefront a request is for.
+ * holds the currency, languages, and tax settings of a region. For example, a custom strategy can
+ * select the Market from the request's domain (`shop.example.de` vs. `shop.example.fr`), URL path,
+ * or GeoIP headers so a single Store serves multiple regional storefronts without requiring a
+ * `vendure-market` header on every request.
  *
  * The default, {@link DefaultMarketResolutionStrategy}, reads the code in the Market header and
  * falls back to the SalesChannel's default Market, then the Store's. A custom strategy can pick
  * the Market from the domain, the shipping country or the locale instead.
  *
- * It must return one of the given `markets`, or `undefined` for the Store's default Market. A
- * Market of another Store is an error, and so is a Market which the request's SalesChannel
- * doesn't allow. A strategy which can't accept the request, such as one
- * which names a Market the Store doesn't have, throws an error, which the request then fails with.
+ * `resolveMarket()` must return one of the given `markets`, or `undefined` to use the Store's
+ * default Market. Returning a Market from another Store, or a Market disallowed by the request's
+ * SalesChannel, throws an error. Throw an error to reject an invalid request, such as a request
+ * naming a Market the Store does not have.
  *
- * It runs for every request, so it should not query the database: the Store's Markets are given,
- * and they are cached.
+ * Vendure calls `resolveMarket()` on every request, so avoid database queries; `input.markets`
+ * already provides the cached Markets for the Store.
  *
  * :::info
  *

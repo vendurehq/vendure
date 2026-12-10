@@ -1,5 +1,7 @@
 import { DataTableSettingsMenu } from '@/vdb/components/data-table/data-table-settings-menu.js';
 import { DataTableViewsTabs } from '@/vdb/components/data-table/data-table-views-tabs.js';
+import { getRowLabel } from '@/vdb/components/data-table/row-label.js';
+import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { CardTitle } from '@/vdb/components/ui/card.js';
 import { EmptyCollectionIllustration, NoResultsIllustration } from '@/vdb/components/ui/illustrations.js';
@@ -8,9 +10,10 @@ import { toast } from '@/vdb/components/ui/sonner.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { TableCell, TableRow } from '@/vdb/components/ui/table.js';
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useDragAndDrop } from '@/vdb/hooks/use-drag-and-drop.js';
+import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { closestCenter, DndContext } from '@dnd-kit/core';
 import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
@@ -29,86 +32,111 @@ import {
     VisibilityState,
 } from '@tanstack/react-table';
 import { RowSelectionState, TableOptions } from '@tanstack/table-core';
-import { DataTable as UiDataTable } from '@vendure-io/ui/components/molecules/data-table/data-table';
+import {
+    DataTable as UiDataTable,
+    useRememberedListTotal,
+} from '@vendure-io/ui/components/molecules/data-table/data-table';
+import type {
+    DataTableFilterColumn,
+    DataTableRowCellProps,
+    DataTableRowRipple,
+    DataTableRowSelectProps,
+} from '@vendure-io/ui/components/molecules/data-table/data-table-types';
 import { GripVertical } from 'lucide-react';
 import React, { Suspense, useEffect, useMemo, useRef } from 'react';
 import { AddFilterMenu } from './add-filter-menu.js';
-import { ActiveFiltersPopover } from './data-table-active-filters-popover.js';
 import { DataTableBulkActions, getRowItemId } from './data-table-bulk-actions.js';
 import { DataTableProvider } from './data-table-context.js';
-import { createPaginationState, syncPaginationState } from './data-table-pagination-state.js';
 import {
     DataTableFacetedFilter,
     DataTableFacetedFilterOption,
     DataTableFacetedFilterProps,
 } from './data-table-faceted-filter.js';
-import { DataTableFilterBadgeEditable } from './data-table-filter-badge-editable.js';
+import { DataTableFilterChipLabel } from './data-table-filter-chip-label.js';
+import { DataTableFilterEditor } from './data-table-filter-editor.js';
+import { createPaginationState, syncPaginationState } from './data-table-pagination-state.js';
+import { SORTING_TABLE_OPTIONS } from './data-table-utils.js';
 
 // Skeleton rows are capped so a large pageSize doesn't bloat the DOM during
 // the initial fetch.
-const MAX_SKELETON_ROWS = 10;
+// The items before the first load. One array, so the row model does not rebuild
+// on every render.
+const NO_ITEMS: never[] = [];
+const NO_COLUMN_FILTERS: ColumnFiltersState = [];
+
+const DRAG_HANDLE_COLUMN_ID = '__drag_handle__';
+// The drag handle's loading cell: an empty box of the grip icon's size, so the handle
+// column has one width while the rows load and once they arrive.
+const DRAG_HANDLE_SKELETON = <span className="block size-4" />;
 
 interface DraggableRowProps<TData> {
     row: Row<TData>;
-    isDragDisabled: boolean;
     getRowCanDrag?: (row: Row<TData>) => boolean;
-    getCellClassName?: (columnId: string) => string | undefined;
+    /** The select-all ripple timing of this row, from the table. */
+    ripple: DataTableRowRipple;
+    /** The built-in body cell props of a column, from the table. */
+    cellProps: (columnId: string) => DataTableRowCellProps;
+    /** Click-to-select while rows are selected, from the table. */
+    selectProps: DataTableRowSelectProps;
 }
 
 function DraggableRow<TData>({
     row,
-    isDragDisabled,
     getRowCanDrag,
-    getCellClassName,
+    ripple,
+    cellProps,
+    selectProps,
 }: Readonly<DraggableRowProps<TData>>) {
-    // Check if this specific row can be dragged
+    const { t } = useLingui();
     const rowCanDrag = getRowCanDrag ? getRowCanDrag(row) : true;
-    const isRowDragDisabled = isDragDisabled || !rowCanDrag;
 
     const { attributes, listeners, setNodeRef, transform, transition, isDragging } = useSortable({
         id: row.id,
-        disabled: isRowDragDisabled,
+        disabled: !rowCanDrag,
     });
 
-    const style = {
-        transform: CSS.Transform.toString(transform),
-        transition,
-        opacity: isDragging ? 0.5 : 1,
-    };
+    const rowLabel = getRowLabel(row.original);
 
     return (
         <TableRow
+            {...selectProps}
             ref={setNodeRef}
-            style={style}
-            data-state={row.getIsSelected() && 'selected'}
-            className="group/row animate-in fade-in duration-100"
+            style={{
+                ...ripple.style,
+                transform: CSS.Transform.toString(transform),
+                transition,
+                opacity: isDragging ? 0.5 : 1,
+            }}
+            data-state={row.getIsSelected() ? 'selected' : undefined}
+            className={cn('group/row', ripple.className)}
         >
-            {!isDragDisabled && (
-                <TableCell className="w-[40px] h-12">
-                    {rowCanDrag ? (
-                        <div
-                            {...attributes}
-                            {...listeners}
-                            className="cursor-move text-muted-foreground hover:text-foreground transition-colors"
-                        >
-                            <GripVertical className="h-4 w-4" />
-                        </div>
-                    ) : null}
-                </TableCell>
-            )}
-            {row
-                .getVisibleCells()
-                .filter(cell => cell.column.id !== '__drag_handle__')
-                .map(cell => (
-                    <TableCell key={cell.id} className={getCellClassName?.(cell.column.id) ?? 'h-12'}>
+            {row.getVisibleCells().map(cell => {
+                const props = cellProps(cell.column.id);
+                if (cell.column.id === DRAG_HANDLE_COLUMN_ID) {
+                    return (
+                        <TableCell key={cell.id} {...props} className={cn(props.className, 'w-10')}>
+                            {rowCanDrag ? (
+                                <div
+                                    {...attributes}
+                                    {...listeners}
+                                    aria-label={rowLabel ? t`Reorder ${rowLabel}` : t`Reorder row`}
+                                    className="cursor-move text-muted-foreground hover:text-foreground transition-colors"
+                                >
+                                    <GripVertical className="size-4" />
+                                </div>
+                            ) : null}
+                        </TableCell>
+                    );
+                }
+                return (
+                    <TableCell key={cell.id} {...props}>
                         {flexRender(cell.column.columnDef.cell, cell.getContext())}
                     </TableCell>
-                ))}
+                );
+            })}
         </TableRow>
     );
 }
-
-const INLINE_FILTER_BADGE_LIMIT = 2;
 
 export interface FacetedFilter {
     title: string;
@@ -129,13 +157,26 @@ export interface FacetedFilter {
 interface DataTableProps<TData> {
     children?: React.ReactNode;
     columns: ColumnDef<TData, any>[];
-    data: TData[];
-    totalItems: number;
+    /**
+     * The items of the current page. `undefined` until the first load finishes: the
+     * table shows skeleton rows. `[]` is a loaded empty list.
+     */
+    data: TData[] | undefined;
+    /**
+     * The number of items on all pages. `null` while it is not known (the first page
+     * has not loaded yet). Do not pass 0 for "not known": 0 means the list is empty.
+     */
+    totalItems: number | null;
     isLoading?: boolean;
     page?: number;
     itemsPerPage?: number;
     sorting?: SortingState;
     columnFilters?: ColumnFiltersState;
+    /**
+     * Use columnFilters as the current filters. Handle edits and any pagination
+     * reset in onFilterChange.
+     */
+    controlledColumnFilters?: boolean;
     onPageChange?: (table: TableType<TData>, page: number, itemsPerPage: number) => void;
     onSortChange?: (table: TableType<TData>, sorting: SortingState) => void;
     onFilterChange?: (table: TableType<TData>, columnFilters: ColumnFilter[]) => void;
@@ -175,6 +216,47 @@ interface DataTableProps<TData> {
      * Called when row selection changes, including selections retained across pages.
      */
     onSelectionChange?: (selection: TData[]) => void;
+    /**
+     * @description
+     * Keeps the row selection in session storage under this key, so it survives
+     * opening an item and going back, and a reload in the same tab. Name the list
+     * and anything that scopes its rows, such as the Store or Seller. Without it the
+     * selection lasts until the table unmounts.
+     *
+     * @since 4.0.0
+     */
+    selectionStorageKey?: string;
+    /**
+     * @description
+     * Remembers the list's total item count, in local storage under this key. The
+     * next first load draws as many skeleton rows as the page will have, so the
+     * table keeps its height when the rows arrive, also after a reload. The total
+     * is read once, when the table mounts, so the key must be known then: name the
+     * list, and leave out anything that loads later, such as the active scope.
+     * Without it the first load draws one full page of skeleton rows.
+     *
+     * @since 4.0.0
+     */
+    rowCountKey?: string;
+    /**
+     * @description
+     * Loading cells by column id, for cells taller than one text line (a
+     * thumbnail, a two-line cell), so a skeleton row has the height of a
+     * loaded row. A missing entry draws one text line.
+     *
+     * @since 4.0.0
+     */
+    skeletonCells?: Record<string, React.ReactNode>;
+    /**
+     * @description
+     * The rows open a detail page through a `DetailPageButton`. The table
+     * keeps the row link's slot after the last column while it loads and when it
+     * is empty, so the columns do not move when the rows arrive.
+     *
+     * @default false
+     * @since 4.0.0
+     */
+    rowLinks?: boolean;
     enableViews?: boolean;
     /**
      * @description
@@ -271,7 +353,8 @@ export function DataTable<TData>({
     page,
     itemsPerPage,
     sorting: sortingInitialState,
-    columnFilters: filtersInitialState,
+    columnFilters: columnFiltersProp,
+    controlledColumnFilters = false,
     onPageChange,
     onSortChange,
     onFilterChange,
@@ -285,6 +368,10 @@ export function DataTable<TData>({
     bulkActions,
     selectedItems,
     onSelectionChange,
+    selectionStorageKey,
+    rowCountKey,
+    skeletonCells,
+    rowLinks,
     setTableOptions,
     onRefresh,
     onReorder,
@@ -297,7 +384,12 @@ export function DataTable<TData>({
     footerRows,
 }: Readonly<DataTableProps<TData>>) {
     const [sorting, setSorting] = React.useState<SortingState>(sortingInitialState || []);
-    const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(filtersInitialState || []);
+    const [localColumnFilters, setLocalColumnFilters] = React.useState(
+        columnFiltersProp ?? NO_COLUMN_FILTERS,
+    );
+    const columnFilters = controlledColumnFilters
+        ? (columnFiltersProp ?? NO_COLUMN_FILTERS)
+        : localColumnFilters;
     const [searchTerm, setSearchTerm] = React.useState<string>('');
     const { market, store } = useScope();
     const { pageId } = usePage();
@@ -314,12 +406,13 @@ export function DataTable<TData>({
     const [columnVisibility, setColumnVisibility] = React.useState<VisibilityState>(
         defaultColumnVisibility ?? {},
     );
+    const items: TData[] = data ?? NO_ITEMS;
+    // The list's total from the last visit sets the skeleton rows of the first load.
+    const expectedTotal = useRememberedListTotal(rowCountKey, isLoading ? null : totalItems);
     const [rowSelection, setRowSelection] = React.useState<RowSelectionState>({});
-    const rowSelectionRef = useRef<RowSelectionState>(rowSelection);
     const selectedItemsCache = useRef<Map<string, TData>>(new Map());
-    // The faceted filter the user is currently interacting with — launched from
-    // the unified Filter menu or reopened from its chip. Keeps the chip mounted
-    // while its popover is open even when no values are selected yet.
+    // The faceted filter picked from the unified Filter menu, while its popup
+    // is open. Once it has a value, its chip opens it again.
     const [openFacetedFilterKey, setOpenFacetedFilterKey] = React.useState<string | null>(null);
     const prevSearchTermRef = useRef(searchTerm);
     const prevColumnFiltersRef = useRef(columnFilters);
@@ -328,6 +421,14 @@ export function DataTable<TData>({
     // molecule. The ref feeds change callbacks without causing renders; the state
     // copy feeds the DataTableProvider so saved-view components can reach it.
     const tableRef = useRef<TableType<TData>>(undefined as any);
+    const setColumnFilters: React.Dispatch<React.SetStateAction<ColumnFiltersState>> = update => {
+        if (controlledColumnFilters) {
+            const filters = typeof update === 'function' ? update(columnFilters) : update;
+            onFilterChange?.(tableRef.current, filters);
+        } else {
+            setLocalColumnFilters(update);
+        }
+    };
     const [tableInstance, setTableInstance] = React.useState<TableType<TData>>();
     const handleTableReady = (table: TableType<TData>) => {
         tableRef.current = table;
@@ -343,14 +444,11 @@ export function DataTable<TData>({
             selectedItemsCache.current.set(getRowItemId(item), item);
         });
         const nextSelection = Object.fromEntries(selectedItems.map(item => [getRowItemId(item), true]));
-        rowSelectionRef.current = nextSelection;
         setRowSelection(nextSelection);
     }, [selectedItemIds]);
 
-    const handleRowSelectionChange = (updater: RowSelectionState | ((previous: RowSelectionState) => RowSelectionState)) => {
-        const nextSelection = typeof updater === 'function' ? updater(rowSelectionRef.current) : updater;
-
-        data.forEach(item => {
+    const handleRowSelectionChange = (nextSelection: RowSelectionState) => {
+        items.forEach(item => {
             const id = getRowItemId(item);
             if (nextSelection[id]) {
                 selectedItemsCache.current.set(id, item);
@@ -361,7 +459,6 @@ export function DataTable<TData>({
                 selectedItemsCache.current.delete(id);
             }
         }
-        rowSelectionRef.current = nextSelection;
         setRowSelection(nextSelection);
         onSelectionChange?.(
             Object.keys(nextSelection)
@@ -371,7 +468,7 @@ export function DataTable<TData>({
     };
 
     const { sensors, localData, handleDragEnd, itemIds } = useDragAndDrop({
-        data,
+        data: items,
         onReorder,
         disabled: disableDragAndDrop,
         onError: error => {
@@ -395,17 +492,19 @@ export function DataTable<TData>({
 
     // Sync external updates to `columnFilters` (e.g. a page clearing or stripping a
     // scope-unavailable filter) into DataTable's internal state so toolbar chips,
-    // saved views, and URL sync via `onFilterChange` stay consistent.
-    const lastAppliedFiltersRef = useRef<string>(JSON.stringify(filtersInitialState || []));
+    // saved views, and URL sync via `onFilterChange` stay consistent. Controlled
+    // filters are read from the prop directly and need no sync.
+    const lastAppliedFiltersRef = useRef<string>(JSON.stringify(columnFiltersProp ?? []));
     useEffect(() => {
-        const next = filtersInitialState || [];
+        if (controlledColumnFilters) return;
+        const next = columnFiltersProp ?? NO_COLUMN_FILTERS;
         const serialized = JSON.stringify(next);
         if (lastAppliedFiltersRef.current === serialized) return;
         lastAppliedFiltersRef.current = serialized;
         if (JSON.stringify(prevColumnFiltersRef.current) !== serialized) {
-            setColumnFilters(next);
+            setLocalColumnFilters(next);
         }
-    }, [filtersInitialState]);
+    }, [columnFiltersProp, controlledColumnFilters]);
 
     const isDragDisabled = disableDragAndDrop || !onReorder;
     const isDraggableEnabled = !isDragDisabled;
@@ -420,10 +519,12 @@ export function DataTable<TData>({
         const dataColumns = hasSelectionColumn ? columns.filter(c => c.id !== 'selection') : columns;
         if (isDraggableEnabled) {
             const dragHandleColumn: ColumnDef<TData, any> = {
-                id: '__drag_handle__',
+                id: DRAG_HANDLE_COLUMN_ID,
                 header: '',
                 cell: () => null, // Rendered by DraggableRow
-                size: 40,
+                // The handle's column has this width while the rows load too; a column
+                // without one takes a share of the spare width until the rows arrive.
+                meta: { width: '2.5rem' },
                 enableSorting: false,
                 enableHiding: false,
             };
@@ -456,6 +557,9 @@ export function DataTable<TData>({
     }, [onPageChange, searchTerm]);
 
     useEffect(() => {
+        if (controlledColumnFilters) {
+            return;
+        }
         onFilterChange?.(tableRef.current, columnFilters);
         if (
             page &&
@@ -482,12 +586,16 @@ export function DataTable<TData>({
             .map(c => c.id ?? ('accessorKey' in c && c.accessorKey ? String(c.accessorKey) : undefined))
             .filter((id): id is string => Boolean(id)),
     );
-    const activeColumnFilters = columnFilters.filter(
+    // A filter on a column the table does not have (e.g. one the page strips when the scope
+    // changes) gets no chip and does not count as an active filter.
+    const knownColumnFilters = columnFilters.filter(
         f => !!facetedFilters?.[f.id] || knownColumnIds.has(f.id),
     );
-    const nonFacetedFilters = activeColumnFilters.filter(f => !facetedFilters?.[f.id]);
+    // The same array when nothing is hidden, so the table state keeps its identity.
+    const activeColumnFilters =
+        knownColumnFilters.length === columnFilters.length ? columnFilters : knownColumnFilters;
     const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
-    const clearNonFacetedFilters = () => setColumnFilters(old => old.filter(f => !!facetedFilters?.[f.id]));
+    const { getTranslatedFieldName } = useDynamicTranslations();
     // Distinguishes the two empty states: `hasActiveFilters` means data may
     // exist but the current query hides it (offer clear-filters), otherwise
     // it's a genuine first-run empty (neutral message; the surrounding page
@@ -498,40 +606,46 @@ export function DataTable<TData>({
         handleSearchChange('');
     };
 
-    // Cell classes for DraggableRow, which renders its own cells instead of the
-    // molecule's defaults: the selection checkbox floats over a zero-width cell
-    // (`pl-0!` opts out of the card's edge-cell padding), and the gutter it
-    // needs is folded into the leading data column's left padding.
-    const getDraggableCellClassName = (table: TableType<TData>) => (columnId: string) => {
-        const leadingColumnId = hasSelectionColumn
-            ? table
-                  .getVisibleLeafColumns()
-                  .find(column => column.id !== 'selection' && column.id !== '__drag_handle__')?.id
-            : undefined;
-        if (columnId === 'selection') return 'relative w-0 p-0 pl-0!';
-        return cn('h-12', columnId === leadingColumnId && 'pl-8');
-    };
+    // The text a faceted filter reports for its selected values ("Draft, Active"),
+    // shown in its chip.
+    const [facetedValueLabels, setFacetedValueLabels] = React.useState<Record<string, string | undefined>>(
+        {},
+    );
+    const reportFacetedValueLabel = React.useCallback((key: string, label: string | undefined) => {
+        setFacetedValueLabels(old => (old[key] === label ? old : { ...old, [key]: label }));
+    }, []);
+    // Keyed on the filter keys: pages pass a new `facetedFilters` object each render.
+    const facetedKeys = Object.keys(facetedFilters ?? {}).join('\n');
+    const facetedValueLabelReporters = useMemo(
+        () =>
+            Object.fromEntries(
+                facetedKeys
+                    .split('\n')
+                    .filter(Boolean)
+                    .map(key => [key, (label: string | undefined) => reportFacetedValueLabel(key, label)]),
+            ),
+        [facetedKeys, reportFacetedValueLabel],
+    );
+    // A faceted filter picked from the Filter menu has no chip until it has a
+    // value, so its popup lines up with the menu's button.
+    const addFilterTriggerRef = useRef<HTMLButtonElement>(null);
 
-    // Everything TanStack-related that the dashboard renders its own UI for
-    // (sort headers, add-filter menu, editable filter badges, view options) is
-    // wired directly into the table options instead of the molecule's capability
-    // configs — passing those configs would make the molecule render a second,
-    // parallel UI for each feature. The consumer's setTableOptions is applied
-    // last, preserving its full-control contract.
+    // Sorting and column visibility, which the dashboard renders its own UI for
+    // (sort headers, view options), are wired directly into the table options
+    // instead of the molecule's capability configs — passing those configs would
+    // make the molecule render a second, parallel UI. Filters go through the
+    // molecule's `filters` config: it draws the applied-filter chips. The
+    // consumer's setTableOptions is applied last, preserving its full-control
+    // contract.
     const bridgeSetTableOptions = (options: TableOptions<TData>): TableOptions<TData> => {
         let merged: TableOptions<TData> = {
             ...options,
-            enableSorting: true,
-            enableFilters: true,
-            manualSorting: true,
-            manualFiltering: true,
+            ...SORTING_TABLE_OPTIONS,
             onSortingChange: setSorting,
-            onColumnFiltersChange: setColumnFilters,
             onColumnVisibilityChange: setColumnVisibility,
             state: {
                 ...options.state,
                 sorting,
-                columnFilters,
                 columnVisibility,
             },
         };
@@ -543,128 +657,151 @@ export function DataTable<TData>({
 
     const showViewsControls = !!enableViews && !!pageId && !!onFilterChange;
     const hasHeaderControls = actions != null || !disableViewOptions || onRefresh != null;
-    // With a title, the icon controls and CTAs move up next to it (header band
-    // line 1) and the toolbar row carries only search/filters. Without a title,
-    // everything shares the single controls row, as before.
-    const showControlsInToolbar = title == null;
-    const hasToolbarContent =
-        onSearchTermChange != null ||
-        Object.keys(facetedFilters ?? {}).length > 0 ||
-        onFilterChange != null ||
-        (showControlsInToolbar && hasHeaderControls);
+    const hasFacetedFilters = Object.keys(facetedFilters ?? {}).length > 0;
+    const hasSearchOrFilter = onSearchTermChange != null || onFilterChange != null || hasFacetedFilters;
+    // With a title (a table embedded in a detail-page card), every tool sits in
+    // one group on the right of the title. Without a title, the tools share the
+    // toolbar row with the view tabs. The molecule draws the applied-filter
+    // chips below either.
+    const toolsInHeader = title != null;
+    const hasToolbarContent = !toolsInHeader && (hasSearchOrFilter || showViewsControls || hasHeaderControls);
 
-    const renderHeaderControls = (table: TableType<TData> | undefined) => (
-        <div className="flex items-center gap-2 flex-shrink-0">
-            {actions}
-            {table && (
-                <DataTableSettingsMenu
-                    table={table}
-                    disableViewOptions={disableViewOptions}
-                    onRefresh={onRefresh}
-                    isLoading={isLoading}
+    const renderFacetedEditor = (
+        key: string,
+        props: {
+            anchor: React.RefObject<HTMLElement | null>;
+            open: boolean;
+            onOpenChange: (open: boolean) => void;
+        },
+    ) => {
+        const filter = facetedFilters?.[key];
+        const table = tableInstance;
+        if (!filter || !table) return null;
+        const FilterComponent = filter.component ?? DataTableFacetedFilter;
+        return (
+            <Suspense>
+                <FilterComponent
+                    column={table.getColumn(key) as any}
+                    title={filter.title}
+                    options={filter.options}
+                    optionsFn={filter.optionsFn}
+                    icon={filter.icon}
+                    anchor={props.anchor}
+                    open={props.open}
+                    onOpenChange={props.onOpenChange}
+                    onValueLabelChange={facetedValueLabelReporters[key]}
                 />
-            )}
-        </div>
-    );
+            </Suspense>
+        );
+    };
+
+    // Until a faceted filter reports its label (a custom component may never do so),
+    // its chip names the value or counts the values.
+    const facetedValueFallback = (value: unknown) => {
+        if (Array.isArray(value)) return value.length === 1 ? String(value[0]) : t`${value.length} selected`;
+        if (value && typeof value === 'object') return Object.values(value).map(String).join(', ');
+        return '';
+    };
+
+    // One entry per applied filter: the chip text and the editor its chip opens.
+    const filterColumns: DataTableFilterColumn<TData>[] = activeColumnFilters.map(filter => {
+        const faceted = facetedFilters?.[filter.id];
+        if (faceted) {
+            return {
+                id: filter.id,
+                label: faceted.title,
+                formatChip: () => (
+                    <>
+                        {faceted.title}{' '}
+                        <span className="text-muted-foreground">
+                            {facetedValueLabels[filter.id] ?? facetedValueFallback(filter.value)}
+                        </span>
+                    </>
+                ),
+                renderEditor: ctx => renderFacetedEditor(filter.id, ctx),
+            };
+        }
+        const column = tableInstance?.getColumn(filter.id);
+        return {
+            id: filter.id,
+            label: getTranslatedFieldName(filter.id),
+            formatChip: () => (
+                <DataTableFilterChipLabel
+                    filter={filter}
+                    currencyCode={currencyCode}
+                    dataType={(column?.columnDef.meta as any)?.fieldInfo?.type ?? 'String'}
+                />
+            ),
+            renderEditor: ctx => (
+                <DataTableFilterEditor column={column} open={ctx.open} onOpenChange={ctx.onOpenChange} />
+            ),
+        };
+    });
+
+    const renderTools = (table: TableType<TData> | undefined) => {
+        const showFilterMenu = !!table && (onFilterChange != null || hasFacetedFilters);
+        const showSettings = !!table && hasHeaderControls;
+        return (
+            <div className="flex flex-wrap items-center justify-end gap-2">
+                {onSearchTermChange && (
+                    <Input
+                        placeholder={searchPlaceholder ?? t`Search...`}
+                        value={searchTerm}
+                        onChange={event => handleSearchChange(event.target.value)}
+                        className="w-full @sm/table:w-64"
+                    />
+                )}
+                {/* The tools of one kind (filter, page actions, settings) are one joined group. */}
+                {(showFilterMenu || showSettings || actions != null) && (
+                    <ButtonGroup>
+                        {table && showFilterMenu && (
+                            <AddFilterMenu
+                                columns={onFilterChange ? table.getAllColumns() : []}
+                                facetedFilters={facetedFilters}
+                                onSelectFacetedFilter={setOpenFacetedFilterKey}
+                                triggerRef={addFilterTriggerRef}
+                            />
+                        )}
+                        {actions}
+                        {table && showSettings && (
+                            <DataTableSettingsMenu
+                                table={table}
+                                disableViewOptions={disableViewOptions}
+                                onRefresh={onRefresh}
+                                isLoading={isLoading}
+                            />
+                        )}
+                    </ButtonGroup>
+                )}
+                {/* A faceted filter picked from the Filter menu. Its popup has no
+                trigger of its own and stays open while the first values are
+                picked, after its chip appears. */}
+                {openFacetedFilterKey &&
+                    renderFacetedEditor(openFacetedFilterKey, {
+                        anchor: addFilterTriggerRef,
+                        open: true,
+                        onOpenChange: open => {
+                            if (!open) setOpenFacetedFilterKey(null);
+                        },
+                    })}
+            </div>
+        );
+    };
 
     const renderToolbar = (table: TableType<TData>) => {
-        const hasFacetedFilters = Object.keys(facetedFilters ?? {}).length > 0;
-        // A faceted filter's chip is only rendered while it has selected values
-        // or the user is interacting with it — dormant filters live in the
-        // unified Filter menu instead of permanently occupying the toolbar.
-        const visibleFacetedEntries = Object.entries(facetedFilters ?? {}).filter(
-            ([key]) => columnFilters.some(f => f.id === key) || openFacetedFilterKey === key,
-        );
-        const showFilterRow = visibleFacetedEntries.length > 0 || nonFacetedFilters.length > 0;
         return (
             <div className="flex flex-col gap-2 w-full">
                 {/* One band: view tabs anchor the left, search/filter/settings group
                     on the right — mirroring the tabs-left, tools-right layout of
                     index tables elsewhere, and avoiding a dead middle. */}
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                    <div className="min-w-0 flex-1">{showViewsControls && <DataTableViewsTabs />}</div>
-                    <div className="flex flex-wrap items-center justify-end gap-2">
-                        {onSearchTermChange && (
-                            <Input
-                                placeholder={searchPlaceholder ?? t`Search...`}
-                                value={searchTerm}
-                                onChange={event => handleSearchChange(event.target.value)}
-                                className="h-8 w-full @sm/table:w-64"
-                            />
-                        )}
-                        {(onFilterChange != null || hasFacetedFilters) && (
-                            <AddFilterMenu
-                                columns={onFilterChange ? table.getAllColumns() : []}
-                                facetedFilters={facetedFilters}
-                                onSelectFacetedFilter={setOpenFacetedFilterKey}
-                            />
-                        )}
-                        {showControlsInToolbar && renderHeaderControls(table)}
-                    </div>
-                </div>
-                {showFilterRow && (
-                    <div className="flex flex-wrap items-center gap-2">
-                        <Suspense>
-                            {visibleFacetedEntries.map(([key, filter]) => {
-                                const FilterComponent = filter?.component ?? DataTableFacetedFilter;
-                                return (
-                                    <FilterComponent
-                                        key={key}
-                                        column={table.getColumn(key) as any}
-                                        title={filter?.title}
-                                        options={filter?.options}
-                                        optionsFn={filter?.optionsFn}
-                                        icon={filter?.icon}
-                                        defaultOpen={openFacetedFilterKey === key}
-                                        onOpenChange={(open: boolean) =>
-                                            setOpenFacetedFilterKey(prev =>
-                                                open ? key : prev === key ? null : prev,
-                                            )
-                                        }
-                                    />
-                                );
-                            })}
-                        </Suspense>
-                        {nonFacetedFilters.length > 0 &&
-                            (nonFacetedFilters.length <= INLINE_FILTER_BADGE_LIMIT ? (
-                                nonFacetedFilters.map(f => {
-                                    const column = table.getColumn(f.id);
-                                    return (
-                                        <DataTableFilterBadgeEditable
-                                            key={f.id}
-                                            filter={f}
-                                            column={column}
-                                            currencyCode={currencyCode}
-                                            dataType={
-                                                (column?.columnDef.meta as any)?.fieldInfo?.type ?? 'String'
-                                            }
-                                            onRemove={() =>
-                                                setColumnFilters(old => old.filter(x => x.id !== f.id))
-                                            }
-                                        />
-                                    );
-                                })
-                            ) : (
-                                <ActiveFiltersPopover
-                                    filters={nonFacetedFilters}
-                                    table={table}
-                                    currencyCode={currencyCode}
-                                    onRemoveFilter={id =>
-                                        setColumnFilters(old => old.filter(x => x.id !== id))
-                                    }
-                                    onClearAll={clearNonFacetedFilters}
-                                />
-                            ))}
-                        {activeColumnFilters.length > 0 && (
-                            <Button
-                                variant="ghost"
-                                size="sm"
-                                onClick={() => setColumnFilters([])}
-                                className="text-xs opacity-60 hover:opacity-100"
-                            >
-                                <Trans>Clear all</Trans>
-                            </Button>
-                        )}
+                {!toolsInHeader && (
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                        {/* As tall as the view tabs, also before the saved views load
+                            and when the server has none, so the toolbar keeps its height. */}
+                        <div className={cn('min-w-0 flex-1', showViewsControls && 'min-h-9')}>
+                            {showViewsControls && <DataTableViewsTabs />}
+                        </div>
+                        {renderTools(table)}
                     </div>
                 )}
             </div>
@@ -673,7 +810,6 @@ export function DataTable<TData>({
 
     const emptyState = hasActiveFilters ? (
         <EmptyState
-            className="border-0 rounded-none bg-transparent"
             illustration={<NoResultsIllustration />}
             title={<Trans>No results</Trans>}
             description={<Trans>No items match your current filters. Try clearing them to see more.</Trans>}
@@ -684,7 +820,6 @@ export function DataTable<TData>({
         </EmptyState>
     ) : (
         <EmptyState
-            className="border-0 rounded-none bg-transparent"
             illustration={emptyStateIllustration ?? <EmptyCollectionIllustration />}
             title={<Trans>No results</Trans>}
             description={<Trans>There are no items to display yet.</Trans>}
@@ -703,6 +838,7 @@ export function DataTable<TData>({
             setSorting={setSorting}
             pageId={pageId}
             onFilterChange={onFilterChange}
+            controlledColumnFilters={controlledColumnFilters}
             onSearchTermChange={onSearchTermChange}
             onRefresh={onRefresh}
             isLoading={isLoading}
@@ -717,15 +853,21 @@ export function DataTable<TData>({
                 <SortableContext items={itemIds} strategy={verticalListSortingStrategy}>
                     <UiDataTable<TData>
                         className="@container/table"
-                        rows={localData}
+                        rows={data === undefined ? undefined : localData}
                         columns={bridgeColumns}
                         getRowId={row => (row as { id: string }).id}
                         onTableReady={handleTableReady}
                         isLoading={isLoading}
-                        skeletonRowCount={Math.min(pagination.pageSize, MAX_SKELETON_ROWS)}
+                        expectedTotal={expectedTotal}
+                        skeletonCells={
+                            isDraggableEnabled
+                                ? { [DRAG_HANDLE_COLUMN_ID]: DRAG_HANDLE_SKELETON, ...skeletonCells }
+                                : skeletonCells
+                        }
+                        rowLinks={rowLinks}
                         frame={frame}
                         pagination={
-                            onPageChange && totalItems != null
+                            onPageChange
                                 ? {
                                       page: pagination.pageIndex + 1,
                                       pageSize: pagination.pageSize,
@@ -741,44 +883,67 @@ export function DataTable<TData>({
                                   }
                                 : undefined
                         }
+                        selectionStorageKey={hasSelectionColumn ? selectionStorageKey : undefined}
                         rowSelection={
                             hasSelectionColumn
                                 ? {
                                       value: rowSelection,
-                                      onChange: handleRowSelectionChange,
+                                      onValueChange: handleRowSelectionChange,
                                       selectColumnId: 'selection',
                                   }
                                 : undefined
                         }
                         header={
                             title != null ? (
-                                <div className="flex flex-wrap items-start justify-between gap-2">
+                                <div className="flex flex-wrap items-center justify-between gap-2">
                                     <CardTitle>{title}</CardTitle>
-                                    {hasHeaderControls && renderHeaderControls(tableInstance)}
+                                    {(hasHeaderControls || hasSearchOrFilter) && renderTools(tableInstance)}
                                 </div>
                             ) : undefined
                         }
                         toolbar={hasToolbarContent ? renderToolbar : undefined}
+                        filters={{
+                            value: activeColumnFilters,
+                            // Filters on columns the table does not have are kept, not shown.
+                            onValueChange: next =>
+                                setColumnFilters([
+                                    ...next,
+                                    ...columnFilters.filter(f => !activeColumnFilters.includes(f)),
+                                ]),
+                            columns: filterColumns,
+                            // The dashboard's own Filter menu adds filters.
+                            showAddFilter: false,
+                            // Clears the hidden filters too.
+                            clearFilters: { onClear: () => setColumnFilters([]) },
+                        }}
                         bulkActions={
                             hasSelectionColumn && bulkActions !== false
                                 ? ctx => (
                                       <DataTableBulkActions
                                           bulkActions={bulkActions ?? []}
                                           table={ctx.table}
-                                          selectedItems={selectedItems}
+                                          selectedItems={
+                                              selectedItems
+                                                  ? [...ctx.selection, ...selectedItems]
+                                                  : ctx.selection
+                                          }
+                                          selectedRowIds={ctx.selectedRowIds}
                                       />
                                   )
                                 : undefined
                         }
                         emptyState={emptyState}
-                        renderRow={(row, { table, columnCount, defaultRow }) => {
+                        renderRow={(
+                            row,
+                            { table, columnCount, defaultRow, ripple, cellProps, selectProps },
+                        ) => {
                             const tableMeta = table.options.meta as any;
                             // Utility rows (e.g. the draft order's "add item" row) span
                             // the full visible width and render custom content.
                             if (tableMeta?.isUtilityRow?.(row) && tableMeta.renderUtilityRow) {
                                 return (
-                                    <TableRow className="animate-in fade-in duration-100">
-                                        <TableCell colSpan={columnCount} className="h-12">
+                                    <TableRow>
+                                        <TableCell colSpan={columnCount}>
                                             {tableMeta.renderUtilityRow(row)}
                                         </TableCell>
                                     </TableRow>
@@ -788,9 +953,10 @@ export function DataTable<TData>({
                                 return (
                                     <DraggableRow
                                         row={row}
-                                        isDragDisabled={isDragDisabled}
                                         getRowCanDrag={tableMeta?.getRowCanDrag}
-                                        getCellClassName={getDraggableCellClassName(table)}
+                                        ripple={ripple}
+                                        cellProps={cellProps}
+                                        selectProps={selectProps}
                                     />
                                 );
                             }
@@ -800,7 +966,12 @@ export function DataTable<TData>({
                         setTableOptions={bridgeSetTableOptions}
                         labels={{
                             selectAllRows: t`Select all rows`,
+                            selectAllOnPage: t`Select all on this page`,
+                            clearPageSelection: t`Clear selection on this page`,
                             selectRow: () => t`Select row`,
+                            clearFilters: t`Clear filters`,
+                            removeFilter: label => t`Remove ${label} filter`,
+                            filtersCollapsed: count => t`${count} filters`,
                             pagination: {
                                 navLabel: t`Pagination`,
                                 previousLabel: t`Go to previous page`,

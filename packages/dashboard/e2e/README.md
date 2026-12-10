@@ -14,9 +14,11 @@ CI=true npx playwright test --config e2e/playwright.config.ts e2e/tests/componen
 
 The ports come from the e2e slot that the run leases (see `e2e-common/e2e-slot.js`), so the e2e
 tests of several checkouts, such as git worktrees, can run at the same time. The run holds the slot
-until Playwright exits, so `--ui` holds it the whole time. `VITE_TEST_PORT` still sets the Vite
-port, and only then does Playwright reuse a server that already runs on it, but a fixed value makes
-two runs clash.
+until Playwright exits, so `--ui` holds it the whole time. `E2E_VENDURE_PORT` sets the Vendure port
+and `VITE_TEST_PORT` sets the Vite port, but a fixed value makes two runs clash. Only with
+`VITE_TEST_PORT` set (and without `CI`) does Playwright reuse a server that already runs on that port,
+which can be another worktree's build. The run then prints
+`Reusing the server on http://localhost:<port>` before the tests start.
 
 ## How it works
 
@@ -26,16 +28,16 @@ The E2E test infrastructure has two independent servers:
    Runs on the port defined in `constants.ts`. Seeded with test data (products,
    customers, etc.) and configured with custom fields and test plugins.
 
-2. **Vite dev server** — started by Playwright's `webServer` option (see
-   `playwright.config.ts`). Serves the dashboard frontend. This is the server
-   that Playwright navigates to in tests.
+2. **Vite preview server** — started by Playwright's `webServer` option (see
+   `playwright.config.ts`). Builds the dashboard and serves the built bundle with
+   `vite preview`. This is the server that Playwright navigates to in tests.
 
 These two servers use separate configurations:
 
-| Server | Config | Purpose |
-|--------|--------|---------|
-| Vendure backend | `global-setup.ts` (imports `e2e-shared-config.ts`) | Starts the Vendure server with test DB, CORS, custom fields, and server-only plugins |
-| Vite dev server | `fixtures/e2e-vendure-config.ts` (via `VENDURE_CONFIG_PATH`) | Tells the Vite plugin which dashboard extensions to load |
+| Server              | Config                                                       | Purpose                                                                              |
+| ------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------------------ |
+| Vendure backend     | `global-setup.ts` (imports `e2e-shared-config.ts`)           | Starts the Vendure server with test DB, CORS, custom fields, and server-only plugins |
+| Vite preview server | `fixtures/e2e-vendure-config.ts` (via `VENDURE_CONFIG_PATH`) | Tells the Vite plugin which dashboard extensions to load                             |
 
 **Important:** Custom fields belong only in `global-setup.ts` (via
 `e2e-shared-config.ts`), NOT in `e2e-vendure-config.ts`. The Vite plugin
@@ -65,11 +67,27 @@ e2e/
 │   ├── sales/         # Orders and order modification
 │   ├── settings/      # Channels, roles, payment methods, etc.
 │   └── system/        # Jobs, health checks, scheduled tasks
+├── layout-stability/  # Layout shift specs (see below)
 ├── global-setup.ts
 ├── global-teardown.ts
 ├── playwright.config.ts
 └── constants.ts
 ```
+
+## Layout stability
+
+The specs in `layout-stability/` check that a page does not move while it loads, between its loading, empty and filled states, or in an interaction. Run them with:
+
+```bash
+bun run e2e:pw -- layout-stability
+```
+
+- **Held network.** Every Admin API operation is held until the spec releases it (`harness/network.ts`). A scenario runs once per release order: all orders for up to 4 operations, else 10 orders shuffled from a seed. The seed is printed on failure; `LAYOUT_SEED=<n>` replays it.
+- **Response variants.** `harness/variants.ts` rewrites a real list response: 0 rows, 1 row, a full page, long names, no images, a large total.
+- **Continuous measurement.** A recorder (`harness/recorder.ts`) samples the tracked elements on every animation frame, labelled with the step ("held: ProductList", "released: ProductList"). It records layout-shift entries in the same timeline. Each element must keep its position and size in every frame, to the pixel, unless the scenario declares the change (`allow`). CLS must be 0. In a document the scenario loaded, layout shifts count from its start.
+- **Snapshots.** The Product list specs answer each list query with the first response for its variables, so other specs that change products do not change the rows mid-scenario.
+- **On failure** the message names the element, the change, the step and the release order, then the first bad frame and the layout-shift sources. The full timeline is written as JSON to the test output folder.
+- **Sweep.** `list-sweep.spec.ts` loads every list page (a cold reload, then the next page) and writes the CLS and the element that moved most to `test-results/layout-sweep/table.md`. It never fails, and it runs only on request: `LAYOUT_SWEEP=1 bun run e2e:pw -- list-sweep`.
 
 ## Adding test pages via dashboard extensions
 
@@ -130,9 +148,7 @@ export function MyTestPage() {
         <Page pageId="my-test-page">
             <PageTitle>My Test Page</PageTitle>
             <PageLayout>
-                <FullWidthPageBlock blockId="my-test-page">
-                    {/* test content */}
-                </FullWidthPageBlock>
+                <FullWidthPageBlock blockId="my-test-page">{/* test content */}</FullWidthPageBlock>
             </PageLayout>
         </Page>
     );

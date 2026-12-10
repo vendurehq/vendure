@@ -4,9 +4,12 @@ generated: true
 ---
 ## PageActionBar
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="407" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/page-layout.tsx" sourceLine="566" packageName="@vendure/dashboard" since="3.3.0" />
 
 A component for displaying the main actions for a page. This should be used inside the [Page](/reference/dashboard/page-layout/page#page) component.
+
+The actions render at the right end of the header bar. A submit button among them
+still submits the page form: it gets the form's id in its `form` attribute.
 
 You can add action bar items by including [ActionBarItem](/reference/dashboard/page-layout/page-action-bar#actionbaritem) components as direct children.
 
@@ -42,7 +45,7 @@ Parameters
 
 ## ActionBarItemProps
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/action-bar-item-wrapper.tsx" sourceLine="103" packageName="@vendure/dashboard" since="3.5.2" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/action-bar-item-wrapper.tsx" sourceLine="96" packageName="@vendure/dashboard" since="3.5.2" />
 
 Props for the ActionBarItem component.
 
@@ -77,11 +80,16 @@ field to target this item.
 If provided, the logged-in user must have one or more of the specified
 permissions in order for the item to render.
 
+While the permissions load, the item renders invisibly and inert, so the bar
+keeps its place. Its component mounts then even for a user without the
+permission: keep requests that need it out of the item, or check
+`usePermissions` inside.
+
 
 </div>
 ## ActionBarItem
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/action-bar-item-wrapper.tsx" sourceLine="153" packageName="@vendure/dashboard" since="3.5.2" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/layout-engine/action-bar-item-wrapper.tsx" sourceLine="151" packageName="@vendure/dashboard" since="3.5.2" />
 
 A component for wrapping action bar items with a unique ID. This should be used as a child
 of the [PageActionBar](/reference/dashboard/page-layout/page-action-bar#pageactionbar) component. Each item is given an `itemId` which allows
@@ -89,8 +97,8 @@ extensions to position their items relative to it using `position.itemId`.
 
 **Mobile behavior:** On mobile viewports, only the **last** inline `ActionBarItem` is
 visible (treated as the primary action, e.g. Save/Update/Create). All other inline items
-and extension items are hidden. Place your primary action as the last `ActionBarItem`
-child of [PageActionBar](/reference/dashboard/page-layout/page-action-bar#pageactionbar).
+are hidden, while extension buttons remain visible alongside the primary action.
+Place your primary action as the last `ActionBarItem` child of [PageActionBar](/reference/dashboard/page-layout/page-action-bar#pageactionbar).
 
 In developer mode, hovering over the item will show a popover with the `pageId` and `itemId`,
 making it easy to discover the correct IDs for extension positioning.

@@ -9,9 +9,9 @@ import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Loader2 } from 'lucide-react';
 import * as React from 'react';
 import { Controller, useForm } from 'react-hook-form';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 
 import { useLoginExtensions } from '../../framework/extension-api/use-login-extensions.js';
 import { LogoMark } from '../shared/logo-mark.js';
@@ -112,7 +112,7 @@ export function ResetPasswordForm({ className, token, onSuccess, ...props }: Res
                     {showTokenError ? (
                         <div className="flex flex-col items-center text-center gap-6">
                             <div className="flex flex-col items-center text-center gap-1">
-                                <h1 className="text-2xl font-semibold tracking-tight">
+                                <h1 className="text-style-page-title">
                                     <Trans>This link is invalid or has expired</Trans>
                                 </h1>
                                 <p className="text-sm text-muted-foreground">
@@ -139,7 +139,7 @@ export function ResetPasswordForm({ className, token, onSuccess, ...props }: Res
                                 )}
                             >
                                 <div className="flex flex-col items-center text-center gap-1">
-                                    <h1 className="text-2xl font-semibold tracking-tight">
+                                    <h1 className="text-style-page-title">
                                         <Trans>Reset your password</Trans>
                                     </h1>
                                     <p className="text-sm text-muted-foreground">
@@ -184,7 +184,7 @@ export function ResetPasswordForm({ className, token, onSuccess, ...props }: Res
                                     <Button type="submit" className="w-full" disabled={isPending}>
                                         {isPending ? (
                                             <>
-                                                <Loader2 className="animate-spin" />
+                                                <Spinner />
                                                 <Trans>Please wait</Trans>
                                             </>
                                         ) : (

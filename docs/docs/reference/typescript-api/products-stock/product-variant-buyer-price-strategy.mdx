@@ -6,19 +6,19 @@ generated: true
 
 <GenerationInfo sourceFile="packages/core/src/config/catalog/default-product-variant-buyer-price-strategy.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
 
-The default [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy). It resolves the buyer's price from the
-[PriceList](/reference/typescript-api/entities/price-list#pricelist)s of the Store, as the catalog price is resolved, but at the line's quantity and
-with the lists that target the buyer: the keys that the [BuyerTargetService](/reference/typescript-api/services/buyer-target-service#buyertargetservice) gives for it,
-such as its Customer, the Customer's groups and the SalesChannel of the context, and the targets
-of plugins. So quantity tiers and buyer-specific lists apply. Without any, the price is the
-catalog price (`listPrice`). The result's `metadata` names the list that the price comes from, as
+The default [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) resolves a buyer's price from the Store's
+[PriceList](/reference/typescript-api/entities/price-list#pricelist)s for the requested quantity. It includes PriceLists matching the target keys
+returned by [BuyerTargetService](/reference/typescript-api/services/buyer-target-service#buyertargetservice) (the Customer, Customer groups, active SalesChannel, and
+plugin targets). When no matching buyer-specific PriceList or quantity tier applies, it returns
+the catalog price (`listPrice`). The result's `metadata` identifies the applied list as
 `appliedPriceList: { id, code }`.
 
-For a Seller's offer (`sellerId`), the lists are the Seller's own, and the base is the Seller's
-base list.
+For a Seller's offer (`sellerId`), the strategy resolves from the Seller's own PriceLists and
+uses the Seller's base list.
 
-It needs no query for a quantity of 1 when no list of the Store, or of the Seller, targets a
-buyer. Otherwise the buyer prices of one tick are resolved in one query.
+No database query runs for a quantity of 1 when no PriceList in the Store (or for the Seller)
+targets a specific buyer. Otherwise, Vendure batches buyer price lookups within the same
+event-loop tick into a single query.
 
 ```ts title="Signature"
 class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPriceStrategy {
@@ -47,11 +47,16 @@ class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPric
 </div>
 ## ProductVariantBuyerPriceStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="123" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="129" packageName="@vendure/core" since="4.0.0" />
 
 The ProductVariantBuyerPriceStrategy calculates the unit price of a ProductVariant for a buyer and
 a quantity. By default the [DefaultProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#defaultproductvariantbuyerpricestrategy) is used, which resolves the
 price from the [PriceList](/reference/typescript-api/entities/price-list#pricelist)s that apply to the buyer and the quantity.
+
+For example, a B2B supplier can look up real-time customer contract prices or packaging-unit
+prices (single unit, case, or pallet) from an external ERP, or return `undefined` for unapproved
+buyers to display "Log in to see price" or "Price on request" consistently on product pages and
+in the cart.
 
 :::info
 
@@ -65,7 +70,7 @@ your VendureConfig.
 * The [DefaultOrderItemPriceCalculationStrategy](/reference/typescript-api/orders/default-order-item-price-calculation-strategy#defaultorderitempricecalculationstrategy) calls it for the unit price of each OrderLine,
   for the Customer of the Order, through `ProductVariantService.calculateBuyerPriceForOrder()`.
 * The Shop API `buyerPrice` and `buyerPrices` queries call it for the active Customer, without an Order.
-  Thus a storefront can show the base unit price of the buyer.
+  This lets a storefront display the buyer's base unit price.
 
 ### ProductVariantBuyerPriceStrategy vs ProductVariantPriceCalculationStrategy
 
@@ -80,18 +85,19 @@ Customer, a Customer group or a SalesChannel, and quantity tiers. A custom strat
 example, a base price from an external system, and call the default for the rest.
 
 `listPrice` is `null` when the variant has a price in the Store, but not in the currency of the
-context. The calculation strategy is not called for it. A strategy that returns a price for such a
-variant makes it purchasable, for example by converting the price from another currency. Otherwise
-its reason is `PRICE_MISSING`. A variant with no price at all in the Store is not available
-there, and the strategy does not run for it.
+context. Vendure does not call `ProductVariantPriceCalculationStrategy` for that variant. A
+strategy that returns a price for such a variant makes it purchasable, for example by converting
+the price from another currency. Otherwise its reason is `PRICE_MISSING`. A variant with no price
+at all in the Store is not available there, and the strategy does not run for it.
 
 ### The buyer
 
 The `buyer` argument tells the strategy who the price is for. In the cart it gives the Customer of
 the Order, and for the `buyerPrice` and `buyerPrices` queries the Customer of the active User. A caller can pass its own
 Buyer to `ProductVariantService.calculateBuyerPriceForOrder()` and `calculateBuyerPrice()`, for
-example an order item layer that prices a shared cart for a company. It loads nothing until the
-strategy calls it. A strategy that caches its results must include the buyer in the cache key.
+example an order item layer that prices a shared cart for a company. `Buyer` loads nothing until
+the strategy calls one of its methods. A strategy that caches its results must include the buyer
+in the cache key.
 
 ### Pricing data
 
@@ -121,10 +127,10 @@ needs pricing data in a different shape changes the custom fields that it passes
 
 ### The buyer price and the cart price
 
-The `buyerPrice` query gives the base unit price of the buyer, not a guarantee of the final
-cart price. The cart can differ because of logic in the OrderItemPriceCalculationStrategy, a guest
-Order (the session has no Customer, but the Order has a guest Customer), the tax zone of the Order,
-or a custom [TaxLineCalculationStrategy](/reference/typescript-api/tax/tax-line-calculation-strategy#taxlinecalculationstrategy).
+The `buyerPrice` query returns the buyer's base unit price. The final cart price can differ
+because of logic in the OrderItemPriceCalculationStrategy, a guest Order (the session has no
+Customer, but the Order has a guest Customer), the tax zone of the Order, or a custom
+[TaxLineCalculationStrategy](/reference/typescript-api/tax/tax-line-calculation-strategy#taxlinecalculationstrategy).
 
 ### No price and metadata
 
@@ -184,7 +190,7 @@ is `null` when the variant has no catalog price in the currency.
 </div>
 ## ProductVariantBuyerPriceArgs
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="147" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="153" packageName="@vendure/core" since="4.0.0" />
 
 The arguments passed to the `calculateUnitPrice` method of the configured
 [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy).
@@ -238,7 +244,7 @@ is the price of the Seller's lists), and the [DefaultProductVariantBuyerPriceStr
 </div>
 ## Buyer
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="196" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="202" packageName="@vendure/core" since="4.0.0" />
 
 The buyer that a [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) calculates the price for. It loads nothing
 until a method is called, and each Customer is loaded once for each request. The
@@ -259,8 +265,8 @@ interface Buyer {
 <MemberInfo kind="method" type={`() => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a> | undefined>`}   />
 
 Returns the ID of the Customer, or `undefined` for a buyer without a Customer. The
-[BuyerIdentityService](/reference/typescript-api/services/buyer-identity-service#buyeridentityservice) also gives `undefined` for a Customer that is deleted or not in the
-active Channel, as `getCustomer()` does.
+[BuyerIdentityService](/reference/typescript-api/services/buyer-identity-service#buyeridentityservice) also returns `undefined` for a Customer that is deleted or not
+in the active Store, matching `getCustomer()`.
 ### getCustomer
 
 <MemberInfo kind="method" type={`() => Promise<<a href='/reference/typescript-api/entities/customer#customer'>Customer</a> | undefined>`}   />
@@ -270,14 +276,14 @@ Returns the Customer, or `undefined` for a buyer without a Customer.
 
 <MemberInfo kind="method" type={`() => Promise<<a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyercompany'>BuyerCompany</a> | undefined>`}   />
 
-Returns the Company that the buyer buys for, or `undefined`. Core has no Company yet, so the
-Buyers of the [BuyerIdentityService](/reference/typescript-api/services/buyer-identity-service#buyeridentityservice) always give `undefined`.
+Returns the Company that the buyer buys for, or `undefined`. Vendure core has no Company
+entity, so [BuyerIdentityService](/reference/typescript-api/services/buyer-identity-service#buyeridentityservice) always returns `undefined`.
 
 
 </div>
 ## BuyerCompany
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="225" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/product-variant-buyer-price-strategy.ts" sourceLine="231" packageName="@vendure/core" since="4.0.0" />
 
 The Company of a [Buyer](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer).
 

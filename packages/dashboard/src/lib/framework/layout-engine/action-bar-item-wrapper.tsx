@@ -1,11 +1,12 @@
-import { CopyableText } from '@/vdb/components/shared/copyable-text.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
+import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
 import { DevModeButton } from './dev-mode-button.js';
+import { DevModeDetail, devModeOutlineClassName, useDevModeButtonPlacement } from './location-wrapper.js';
 
 // Singleton state for hover tracking across all action bar items
 let globalHoveredActionBarItemId: string | null = null;
@@ -29,6 +30,7 @@ function DevModeActionBarWrapper({
 }>) {
     const page = usePage();
     const [isPopoverOpen, setIsPopoverOpen] = useState(false);
+    const { anchorStyle, buttonProps } = useDevModeButtonPlacement('item', 'sm');
     const [hoveredId, setHoveredId] = useState<string | null>(globalHoveredActionBarItemId);
 
     // Generate a unique tracking ID that includes the page context
@@ -56,33 +58,24 @@ function DevModeActionBarWrapper({
 
     return (
         <div
-            className={cn(
-                'ring-1 ring-transparent rounded transition-all delay-50 relative',
-                isHovered || isPopoverOpen ? 'ring-dev-mode ring-offset-1 ring-offset-background' : '',
-            )}
+            // Matches the radius of a default-size Button.
+            className={cn('rounded-xl', devModeOutlineClassName(isHovered || isPopoverOpen, 'item'))}
+            style={anchorStyle}
             onMouseEnter={handleMouseEnter}
             onMouseLeave={handleMouseLeave}
         >
             <div
                 className={cn(
-                    'absolute -top-1 -right-1 transition-all delay-50 z-10',
+                    'absolute top-0 end-0 transition-[visibility] duration-fast ease-default z-10',
                     isHovered || isPopoverOpen ? 'visible' : 'invisible',
                 )}
             >
                 <Popover open={isPopoverOpen} onOpenChange={setIsPopoverOpen}>
-                    <PopoverTrigger render={<DevModeButton className="h-5 w-5 top-0 -start-4" />} />
+                    <PopoverTrigger render={<DevModeButton {...buttonProps} />} />
                     <PopoverContent className="w-40 p-2">
                         <div className="space-y-1.5">
-                            {page.pageId && (
-                                <div className="text-xs">
-                                    <div className="text-muted-foreground mb-0.5">pageId</div>
-                                    <CopyableText value={page.pageId} />
-                                </div>
-                            )}
-                            <div className="text-xs">
-                                <div className="text-muted-foreground mb-0.5">itemId</div>
-                                <CopyableText value={itemId} />
-                            </div>
+                            {page.pageId && <DevModeDetail label="pageId" value={page.pageId} />}
+                            <DevModeDetail label="itemId" value={itemId} />
                         </div>
                     </PopoverContent>
                 </Popover>
@@ -119,6 +112,11 @@ export interface ActionBarItemProps {
      * @description
      * If provided, the logged-in user must have one or more of the specified
      * permissions in order for the item to render.
+     *
+     * While the permissions load, the item renders invisibly and inert, so the bar
+     * keeps its place. Its component mounts then even for a user without the
+     * permission: keep requests that need it out of the item, or check
+     * `usePermissions` inside.
      */
     requiresPermission?: string | string[];
 }
@@ -131,8 +129,8 @@ export interface ActionBarItemProps {
  *
  * **Mobile behavior:** On mobile viewports, only the **last** inline `ActionBarItem` is
  * visible (treated as the primary action, e.g. Save/Update/Create). All other inline items
- * and extension items are hidden. Place your primary action as the last `ActionBarItem`
- * child of {@link PageActionBar}.
+ * are hidden, while extension buttons remain visible alongside the primary action.
+ * Place your primary action as the last `ActionBarItem` child of {@link PageActionBar}.
  *
  * In developer mode, hovering over the item will show a popover with the `pageId` and `itemId`,
  * making it easy to discover the correct IDs for extension positioning.
@@ -152,11 +150,18 @@ export interface ActionBarItemProps {
  */
 export function ActionBarItem({ children, itemId, requiresPermission }: Readonly<ActionBarItemProps>) {
     const { settings } = useUserSettings();
+    const { permissionsLoaded } = usePermissions();
 
-    const content = requiresPermission ? (
+    // Until the permissions load, the item holds its place, hidden and inert, so the
+    // bar does not grow when it appears. Without the permission it then goes away.
+    const content = !requiresPermission ? (
+        children
+    ) : permissionsLoaded ? (
         <PermissionGuard requires={requiresPermission}>{children}</PermissionGuard>
     ) : (
-        children
+        <span className="contents invisible" aria-hidden inert>
+            {children}
+        </span>
     );
 
     if (settings.devMode) {

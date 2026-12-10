@@ -100,9 +100,8 @@ export function ConfigurableOperationInput({
                         <div className="flex items-center shrink-0">
                             <Button
                                 variant="ghost"
-                                size="sm"
+                                size="icon"
                                 onClick={() => setExpanded(!expanded)}
-                                className="h-8 w-8 p-0 text-muted-foreground"
                                 aria-label={t`Edit as form`}
                                 aria-expanded={expanded}
                             >
@@ -114,14 +113,8 @@ export function ConfigurableOperationInput({
                                 />
                             </Button>
                             {removable !== false && (
-                                <Button
-                                    variant="ghost"
-                                    size="sm"
-                                    onClick={onRemove}
-                                    className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive"
-                                    aria-label={t`Remove`}
-                                >
-                                    <X className="h-3.5 w-3.5" />
+                                <Button variant="ghost" size="icon-sm" onClick={onRemove} aria-label={t`Remove`}>
+                                    <X />
                                 </Button>
                             )}
                         </div>
@@ -166,12 +159,12 @@ export function ConfigurableOperationInput({
                         {removable !== false && (
                             <Button
                                 variant="ghost"
-                                size="sm"
+                                size="icon-sm"
                                 onClick={onRemove}
-                                className="h-8 w-8 p-0 hover:bg-destructive/10 hover:text-destructive"
                                 disabled={readonly}
+                                aria-label={t`Remove`}
                             >
-                                <X className="h-3.5 w-3.5" />
+                                <X />
                             </Button>
                         )}
                     </div>
@@ -212,7 +205,7 @@ function ArgsFormGrid({ operationDefinition, value, readonly, onArgChange }: Rea
                     const argValue = value.arguments.find(a => a.name === arg.name)?.value || '';
                     return (
                         <Field key={arg.name} className="gap-2">
-                            <FieldLabel className="text-sm font-medium text-foreground">
+                            <FieldLabel>
                                 {arg.label || arg.name}
                                 {arg.required && !arg.list && (
                                     <span className="text-destructive ml-1">*</span>

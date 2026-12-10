@@ -117,9 +117,12 @@ test.describe('Administrators', () => {
         // Select the test admin row (not the first row which is the superadmin)
         const testAdminRow = lp.getRows().filter({ hasText: 'Updated Admin' });
         await testAdminRow.getByRole('checkbox').click();
-        await page.getByRole('button', { name: /Actions/i }).click();
+        await page
+            .getByRole('toolbar', { name: 'Bulk actions' })
+            .getByRole('button', { name: 'Actions', exact: true })
+            .click();
         await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
-        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+        await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
         await lp.expectSuccessToast();
 
         // Verify the admin is gone
@@ -203,7 +206,7 @@ test.describe('Administrator role assignments at scale', () => {
         await expect(page.getByRole('combobox', { name: 'Select a role' })).toHaveCount(0);
         await page.getByRole('button', { name: 'Add role', exact: true }).click();
         await pickRole(page, roleDescription);
-        await page.getByRole('button', { name: 'Select Stores' }).click();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
         // The search goes to the server, so a Store past the first page is found
         await page.getByPlaceholder('Search Stores...').fill(storeCodes[STORE_COUNT - 1]);
         await expect(page.getByRole('option', { name: storeCodes[STORE_COUNT - 1] })).toBeVisible();
@@ -291,7 +294,7 @@ test.describe('Administrator role assignment scopes', () => {
         // A shared role starts on the active Store, the default one
         await expect(scopeSelect(page)).toHaveValue('STORE');
         await page.getByRole('button', { name: 'Remove Default channel' }).click();
-        await page.getByRole('button', { name: 'Select Stores' }).click();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await page.getByPlaceholder('Search Stores...').fill(storeCode);
         // The search is debounced, so wait for the unfiltered page of Stores to go
         await expect(page.getByRole('option', { name: /^scale-/ })).toHaveCount(0);
@@ -308,7 +311,7 @@ test.describe('Administrator role assignment scopes', () => {
     test('assigns a role for a Seller', async ({ page }) => {
         await openAddRow(page);
         await scopeSelect(page).selectOption('SELLER');
-        await page.getByRole('button', { name: 'Select Sellers' }).click();
+        await page.getByRole('combobox', { name: 'Select Sellers' }).click();
         await page.getByPlaceholder('Search Sellers...').fill(sellerName);
         await expect(page.getByRole('option', { name: 'Default Seller' })).toHaveCount(0);
         await page.getByRole('option', { name: sellerName }).click();
@@ -411,7 +414,7 @@ test.describe('Role assignment scopes for a Store administrator', () => {
         const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
         await expect(scopeSelect).toHaveValue('STORE');
         await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
-        await page.getByRole('button', { name: 'Select Stores' }).click();
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
         const refused = page.getByRole('option', { name: new RegExp(storeA) });
         await expect(refused).toContainText('You do not hold every permission of the role here');
         await expect(refused).toHaveAttribute('aria-disabled', 'true');

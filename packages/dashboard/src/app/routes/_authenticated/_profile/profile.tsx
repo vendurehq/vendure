@@ -41,6 +41,22 @@ const pageId = 'profile';
 
 export const Route = createFileRoute('/_authenticated/_profile/profile')({
     component: ProfilePage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form', rows: 2 },
+                { column: 'main', blockId: 'profile-picture', content: 'list', rows: 3, title: true },
+                {
+                    column: 'main',
+                    blockId: 'custom-fields',
+                    content: 'custom-fields',
+                    entityType: 'Administrator',
+                },
+                { column: 'side', blockId: 'auth-methods', content: 'list', rows: 2, title: true },
+            ],
+        },
+    },
     loader: async ({ context }) => {
         const { extendedQuery } = extendDetailFormQuery(addCustomFields(activeAdministratorDocument), pageId);
         await context.queryClient.ensureQueryData(
@@ -164,7 +180,7 @@ function ProfilePage() {
                         />
                     </DetailFormGrid>
                 </PageBlock>
-                <PageBlock column="side" blockId="profile-picture" title={<Trans>Profile picture</Trans>}>
+                <PageBlock column="main" blockId="profile-picture" title={<Trans>Profile picture</Trans>}>
                     <div className="flex items-center gap-4">
                         <AdministratorAvatar
                             preview={user?.avatar?.preview}

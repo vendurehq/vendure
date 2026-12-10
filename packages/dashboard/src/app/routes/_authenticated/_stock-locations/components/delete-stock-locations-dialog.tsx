@@ -11,6 +11,7 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
+import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
@@ -154,7 +155,7 @@ export function DeleteStockLocationsDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[425px]">
+            <DialogContent>
                 <DialogHeader>
                     <DialogTitle>
                         <Trans>Delete stock locations</Trans>
@@ -169,10 +170,10 @@ export function DeleteStockLocationsDialog({
                     </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
-                    <div className="grid gap-2">
-                        <label id={selectLabelId} className="text-sm font-medium">
+                    <Field>
+                        <FieldLabel id={selectLabelId}>
                             <Trans>Remaining stock</Trans>
-                        </label>
+                        </FieldLabel>
                         <Select
                             items={selectItems}
                             value={transferTarget}
@@ -203,7 +204,7 @@ export function DeleteStockLocationsDialog({
                                 </SelectItem>
                             </SelectContent>
                         </Select>
-                    </div>
+                    </Field>
                 </div>
                 <DialogFooter>
                     <Button variant="outline" onClick={() => onOpenChange(false)}>

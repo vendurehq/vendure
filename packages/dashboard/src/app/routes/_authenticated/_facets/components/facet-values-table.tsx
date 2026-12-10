@@ -66,11 +66,7 @@ export function FacetValuesTable({
             title={title}
             actions={
                 readOnly ? undefined : (
-                    <Button
-                        render={<Link to={`/facets/${facetId}/values/new`} />}
-                        variant="outline"
-                        size="sm"
-                    >
+                    <Button render={<Link to={`/facets/${facetId}/values/new`} />} variant="outline">
                         <PlusIcon />
                         <Trans>Add facet value</Trans>
                     </Button>

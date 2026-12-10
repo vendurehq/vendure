@@ -1,16 +1,17 @@
 import { Button } from '@/vdb/components/ui/button.js';
-import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
     DropdownMenuItem,
+    DropdownMenuRadioGroup,
+    DropdownMenuRadioItem,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
+import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
+import { defineStateEntries, StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { api } from '@/vdb/graphql/api.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { defineStateEntries } from '@/vdb/components/ui/status-badge.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
@@ -20,8 +21,8 @@ import {
     ChevronDown,
     CircleXIcon,
     ClockIcon,
+    EllipsisIcon,
     LoaderIcon,
-    MoreVertical,
     RefreshCw,
     RotateCcw,
 } from 'lucide-react';
@@ -60,7 +61,7 @@ function formatDuration(ms: number): string {
 
 // Job-queue state dictionary. PENDING is a queued job waiting on the worker
 // (neutral, not warning); RUNNING is actively executing (progress — renders a
-// pulsing dot); RETRYING needs attention (warning); FAILED is a hard failure
+// spinner); RETRYING needs attention (warning); FAILED is a hard failure
 // (critical); CANCELLED is a terminal outcome, not a failure (neutral).
 const jobStateDictionary = defineStateEntries({
     PENDING: { tone: 'neutral', defaultLabel: 'Pending' },
@@ -109,6 +110,11 @@ const STATES = [
     },
 ];
 
+// A per-row action that shows only while its row is hovered or holds keyboard focus, and
+// always on touch screens, so the list reads as data at rest.
+const ROW_ACTION_REVEAL_CLASS =
+    'opacity-0 transition-opacity duration-quick ease-soft group-hover/row:opacity-100 group-focus-within/row:opacity-100 has-[[aria-expanded=true]]:opacity-100 [@media(hover:none)]:opacity-100';
+
 const REFRESH_INTERVALS = [
     { label: <Trans>Off</Trans>, value: 0 },
     { label: <Trans>Every 5 seconds</Trans>, value: 5000 },
@@ -120,9 +126,16 @@ const REFRESH_INTERVALS = [
 function JobQueuePage() {
     const refreshRef = useRef<() => void>(() => {});
     const { t } = useLingui();
-    const { formatRelativeDate } = useLocalFormat();
     const [refreshInterval, setRefreshInterval] = useState(10000);
     const isActionMenuOpenRef = useRef(false);
+    const stateLabels: Record<string, string> = {
+        PENDING: t`Pending`,
+        RUNNING: t`Running`,
+        RETRYING: t`Retrying`,
+        COMPLETED: t`Completed`,
+        FAILED: t`Failed`,
+        CANCELLED: t`Cancelled`,
+    };
 
     useEffect(() => {
         if (refreshInterval === 0) return;
@@ -143,29 +156,31 @@ function JobQueuePage() {
     return (
         <ListPage
             pageId="job-queue-list"
+            // A job has no detail page.
+            rowLinks={false}
             title={<Trans>Job Queue</Trans>}
             defaultSort={[{ id: 'createdAt', desc: true }]}
             listQuery={jobListDocument}
             route={Route}
             customizeColumns={{
                 createdAt: {
-                    cell: ({ row }) => (
-                        <div title={row.original.createdAt}>{formatRelativeDate(row.original.createdAt)}</div>
-                    ),
+                    cell: ({ row }) => <RelativeTime value={row.original.createdAt} />,
                 },
                 data: {
                     cell: ({ row }) => (
-                        <PayloadDialog
-                            payload={row.original.data}
-                            title={<Trans>View job data</Trans>}
-                            onOpenChange={open => (isActionMenuOpenRef.current = open)}
-                            description={<Trans>The data that has been passed to the job</Trans>}
-                            trigger={
-                                <Button size="sm" variant="secondary">
-                                    <Trans>View data</Trans>
-                                </Button>
-                            }
-                        />
+                        <span className={ROW_ACTION_REVEAL_CLASS}>
+                            <PayloadDialog
+                                payload={row.original.data}
+                                title={<Trans>View job data</Trans>}
+                                onOpenChange={open => (isActionMenuOpenRef.current = open)}
+                                description={<Trans>The data that has been passed to the job</Trans>}
+                                trigger={
+                                    <Button size="sm" variant="secondary">
+                                        <Trans>View data</Trans>
+                                    </Button>
+                                }
+                            />
+                        </span>
                     ),
                 },
                 queueName: {
@@ -173,26 +188,29 @@ function JobQueuePage() {
                 },
                 result: {
                     cell: ({ row }) => {
+                        // A job without a result leaves the cell blank.
                         return row.original.result ? (
-                            <PayloadDialog
-                                payload={row.original.result}
-                                title={<Trans>View job result</Trans>}
-                                onOpenChange={open => (isActionMenuOpenRef.current = open)}
-                                description={<Trans>The result of the job</Trans>}
-                                trigger={
-                                    <Button size="sm" variant="secondary">
-                                        <Trans>View result</Trans>
-                                    </Button>
-                                }
-                            />
-                        ) : (
-                            <div className="text-muted-foreground">
-                                <Trans>No result yet</Trans>
-                            </div>
-                        );
+                            <span className={ROW_ACTION_REVEAL_CLASS}>
+                                <PayloadDialog
+                                    payload={row.original.result}
+                                    title={<Trans>View job result</Trans>}
+                                    onOpenChange={open => (isActionMenuOpenRef.current = open)}
+                                    description={<Trans>The result of the job</Trans>}
+                                    trigger={
+                                        <Button size="sm" variant="secondary">
+                                            <Trans>View result</Trans>
+                                        </Button>
+                                    }
+                                />
+                            </span>
+                        ) : null;
                     },
                 },
+                id: {
+                    meta: { width: '9rem' },
+                },
                 state: {
+                    meta: { width: '10rem' },
                     cell: ({ row, table }) => {
                         const cancelJobMutation = useMutation({
                             mutationFn: (jobId: string) => api.mutate(cancelJobDocument, { jobId }),
@@ -203,26 +221,37 @@ function JobQueuePage() {
                         const state = STATES.find(s => s.value === row.original.state);
                         return (
                             <div className="flex items-center gap-2">
-                                <StatusBadge tone={jobStateDictionary.toneFor(row.original.state)}>
-                                    {/* RUNNING renders the progress tone's pulsing dot, so the
-                                        static state icon would be redundant — omit it there. */}
-                                    {state && row.original.state !== 'RUNNING' && (
-                                        <state.icon className="size-3" />
-                                    )}
-                                    {row.original.state}
+                                {/* In a list the state is an icon and a label. Completed is the normal
+                                    state, so it shows only while the row is hovered or focused. */}
+                                <StatusBadge
+                                    appearance="icon"
+                                    tone={jobStateDictionary.toneFor(row.original.state)}
+                                    // RUNNING keeps the progress tone's spinner.
+                                    icon={
+                                        state && row.original.state !== 'RUNNING' ? <state.icon /> : undefined
+                                    }
+                                    reveal={row.original.state === 'COMPLETED' ? 'row' : 'always'}
+                                >
+                                    {stateLabels[row.original.state] ?? row.original.state}
                                 </StatusBadge>
                                 {row.original.state === 'RUNNING' && (
                                     <DropdownMenu onOpenChange={open => (isActionMenuOpenRef.current = open)}>
                                         <DropdownMenuTrigger
-                                            render={<Button variant="ghost" size="icon-xs" />}
+                                            render={
+                                                <Button
+                                                    variant="ghost"
+                                                    size="icon-xs"
+                                                    aria-label={t`Actions for job ${row.original.id}`}
+                                                />
+                                            }
                                         >
-                                            <MoreVertical />
+                                            <EllipsisIcon />
                                         </DropdownMenuTrigger>
-                                        <DropdownMenuContent align="end">
+                                        <DropdownMenuContent>
                                             <DropdownMenuItem
                                                 onClick={() => cancelJobMutation.mutate(row.original.id)}
                                                 disabled={cancelJobMutation.isPending}
-                                                className="text-destructive focus:text-destructive"
+                                                variant="destructive"
                                             >
                                                 <Ban />
                                                 <Trans>Cancel Job</Trans>
@@ -285,16 +314,20 @@ function JobQueuePage() {
                         </span>
                         <ChevronDown className="h-4 w-4" />
                     </DropdownMenuTrigger>
-                    <DropdownMenuContent align="end">
-                        {REFRESH_INTERVALS.map(interval => (
-                            <DropdownMenuItem
-                                key={interval.value}
-                                onClick={() => setRefreshInterval(interval.value)}
-                                className={refreshInterval === interval.value ? 'bg-accent' : ''}
-                            >
-                                {interval.label}
-                            </DropdownMenuItem>
-                        ))}
+                    <DropdownMenuContent>
+                        <DropdownMenuRadioGroup value={refreshInterval}>
+                            {REFRESH_INTERVALS.map(interval => (
+                                <DropdownMenuRadioItem
+                                    key={interval.value}
+                                    value={interval.value}
+                                    // A radio item keeps the menu open by default; this menu closes on select.
+                                    closeOnClick
+                                    onClick={() => setRefreshInterval(interval.value)}
+                                >
+                                    {interval.label}
+                                </DropdownMenuRadioItem>
+                            ))}
+                        </DropdownMenuRadioGroup>
                     </DropdownMenuContent>
                 </DropdownMenu>
             </ActionBarItem>

@@ -61,6 +61,10 @@ export interface FixtureDefinition {
     customerGroups?: Array<{ name: string; members: Array<{ channel: string; emailAddress: string }> }>;
     collections?: Array<{ name: string; channels: string[] }>;
     promotions?: Array<{ name: string; channels: string[] }>;
+    /** Shared shipping methods created on the default Channel and assigned to each listed Channel. */
+    shippingMethods?: Array<{ code: string; channels: string[] }>;
+    /** Shared payment methods created on the default Channel and assigned to each listed Channel. */
+    paymentMethods?: Array<{ code: string; channels: string[] }>;
     /** Each order is placed and paid through the Shop API. */
     orders?: Array<{
         channel: string;

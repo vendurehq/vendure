@@ -7,10 +7,37 @@ import { useScope } from './use-scope.js';
 
 /**
  * @description
+ * The return value of {@link usePermissions}.
+ *
+ * @docsCategory hooks
+ * @docsPage usePermissions
+ * @since 4.0.0
+ */
+export interface UsePermissionsResult {
+    /**
+     * @description
+     * Whether the active user has any of the given permissions in the active scope.
+     * Answers `false` until the permissions have loaded.
+     */
+    hasPermissions: (permissions: string[]) => boolean;
+    /**
+     * @description
+     * `false` until the permissions of the active user are known. Use it to tell a
+     * missing permission from one that has not loaded yet, e.g. to keep the place of a
+     * control that may appear.
+     *
+     * @since 4.0.0
+     */
+    permissionsLoaded: boolean;
+}
+
+/**
+ * @description
  * Returns a `hasPermissions` function that can be used to determine whether the active user
  * has one of the given permissions in the active scope (see {@link useScope}): through a global
  * role assignment, or one in the Store of a Store scope, or for the Seller of a Seller scope. A
- * global scope checks only the global role assignments.
+ * global scope checks only the global role assignments. `permissionsLoaded` tells whether the
+ * permissions have loaded.
  *
  * The list is read as the server reads the permissions of an operation. An aggregate permission
  * such as `UpdateSettings`, listed together with specific permissions, counts in the Store only if
@@ -19,9 +46,11 @@ import { useScope } from './use-scope.js';
  *
  * @example
  * ```tsx
- * const { hasPermissions } = usePermissions();
+ * const { hasPermissions, permissionsLoaded } = usePermissions();
  *
  * const canReadStore = hasPermissions(['ReadStore']);
+ * // false while loading, then the answer
+ * const showSkeleton = !permissionsLoaded;
  * ```
  *
  * @docsCategory hooks
@@ -29,7 +58,7 @@ import { useScope } from './use-scope.js';
  * @docsWeight 0
  * @since 3.3.0
  */
-export function usePermissions() {
+export function usePermissions(): UsePermissionsResult {
     const { scopes } = useAuth();
     const { scope } = useScope();
     const scopesByName = usePermissionScopesByName();
@@ -48,5 +77,9 @@ export function usePermissions() {
         [scopes, kind, storeId, sellerId, scopesByName],
     );
 
-    return { hasPermissions };
+    // `hasPermissions` answers false until the scopes of the administrator have loaded.
+    // This tells that apart from a missing permission.
+    const permissionsLoaded = scopes !== undefined;
+
+    return { hasPermissions, permissionsLoaded };
 }

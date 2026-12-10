@@ -222,9 +222,12 @@ test('should recover the active store after deleting the current one', async ({ 
             await expect(lp.getRows()).toHaveCount(1);
             await expect(lp.newButton).toHaveCount(0);
             await lp.getRows().filter({ hasText: storeCode }).getByRole('checkbox').click();
-            await page.getByRole('button', { name: /Actions/i }).click();
+            await page
+                .getByRole('toolbar', { name: 'Bulk actions' })
+                .getByRole('button', { name: 'Actions', exact: true })
+                .click();
             await page.locator('[role="menu"]').getByText('Delete', { exact: true }).click();
-            await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Continue' }).click();
+            await page.locator('[role="alertdialog"]').getByRole('button', { name: 'Delete' }).click();
             await lp.expectSuccessToast();
 
             await expect(switcher).not.toContainText(storeCode, { timeout: 10_000 });

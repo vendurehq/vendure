@@ -84,6 +84,12 @@ const updateArticleDocument = graphql(`
 
 export const articleDetail: DashboardRouteDefinition = {
     path: '/articles/$id',
+    staticData: {
+        pendingBreadcrumb: {
+            leading: [{ path: '/articles', label: 'Articles' }],
+            entityCrumbs: 1,
+        },
+    },
     loader: detailPageRouteLoader({
         queryDocument: articleDetailDocument,
         breadcrumb: (isNew, entity) => [
@@ -137,6 +143,14 @@ You should now be able to click on the "New article" button in the list view, an
 Congratulations! You can now add, edit and delete articles in the dashboard.
 
 ![List view with entries](../getting-started/list-view-full.webp)
+
+### Breadcrumbs while loading
+
+When an existing article opens, `staticData.pendingBreadcrumb` shows the Articles link and one
+placeholder for the article title. The loader replaces that placeholder with the title. For a nested
+detail page, list the links you already know in `leading` and set `entityCrumbs` to the number of
+remaining labels that depend on the loaded data. The `/articles/new` route uses the loader's
+"New article" label immediately.
 
 ## Customizing the detail page
 
@@ -309,3 +323,10 @@ In the above example, we have:
 - Used [FormFieldWrapper](/reference/dashboard/form-components/form-field-wrapper) around form components for consistent styling and
   layout of inputs.
 - Used custom form components (such as the [RichTextInput](/reference/dashboard/form-components/rich-text-input)) to better represent the data.
+
+The blocks follow the column rule of the Dashboard's own detail pages
+(see [What goes in which column](/extending-the-dashboard/creating-pages/#what-goes-in-which-column)):
+
+- The `main` column holds the article itself: its title, slug and content.
+- The `side` column holds how it connects to other things, such as tags or channels.
+- State, such as the `isPublished` switch, also goes in the `side` column, above the connections.

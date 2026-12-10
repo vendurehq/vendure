@@ -125,7 +125,7 @@ test.describe('price lists', () => {
         // Who the list is for: the customer group instead of the public target
         const targets = page.getByTestId('price-list-targets');
         await targets.getByLabel('Target type').selectOption('customerGroup');
-        await targets.getByRole('button', { name: 'Add customer groups' }).click();
+        await targets.getByRole('combobox', { name: 'Add customer groups' }).click();
         await page.getByRole('option', { name: groupName }).click();
         await page.keyboard.press('Escape');
         await expect(targets.getByTestId('price-list-target-picked')).toHaveText(groupName);
@@ -166,11 +166,7 @@ test.describe('price lists', () => {
             await table.getByRole('button', { name: 'Add price' }).click();
             await dialog.getByText('Pick a variant').click();
             await page.getByPlaceholder('Search variants...').fill('Laptop 13');
-            await page
-                .locator('[cmdk-item], [data-slot="command-item"]')
-                .filter({ hasText: 'Laptop' })
-                .first()
-                .click();
+            await page.getByRole('option').filter({ hasText: 'Laptop' }).first().click();
             await expect(dialog.getByTestId('price-list-entry-variant')).toContainText('Laptop');
             // Close the variant picker
             await dialog.getByRole('heading', { name: 'Add price' }).click();

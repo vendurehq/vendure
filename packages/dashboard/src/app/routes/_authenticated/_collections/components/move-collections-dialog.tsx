@@ -13,10 +13,19 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
-import { Input } from '@/vdb/components/ui/input.js';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
 import { api } from '@/vdb/graphql/api.js';
 import { Plural, Trans, useLingui } from '@lingui/react/macro';
-import { ChevronRight, Folder, FolderOpen, Search } from 'lucide-react';
+import {
+    ListRow,
+    ListRowContent,
+    ListRowLeading,
+    ListRowLink,
+    ListRowMeta,
+    ListRowTitle,
+    ListRowTrailing,
+} from '@vendure-io/ui/components/molecules/list-row';
+import { Check, ChevronRight, Folder, FolderOpen, Search } from 'lucide-react';
 
 import { collectionListForMoveDocument, moveCollectionDocument } from '../collections.graphql.js';
 import { usePaginatedChildCollections } from '../hooks/use-paginated-child-collections.js';
@@ -74,8 +83,10 @@ function TargetAlert({
 }: Readonly<TargetAlertProps>) {
     const destination = selectedCollectionId && collectionNameCache.current.get(selectedCollectionId);
     return (
-        <Alert className={selectedCollectionId ? 'border-primary/30 bg-primary/10' : 'opacity-50'}>
-            <Folder className="h-4 w-4" />
+        <Alert
+            className={selectedCollectionId ? 'border-primary/30 bg-primary/10' : 'opacity-50'}
+            icon={<Folder />}
+        >
             <AlertDescription>
                 {!selectedCollectionId ? (
                     <Trans>Select a destination collection</Trans>
@@ -108,22 +119,37 @@ function MoveToTopLevel({
     topLevelCollectionId,
     onSelect,
 }: Readonly<MoveToTopLevelProps>) {
+    const isSelected = selectedCollectionId === topLevelCollectionId;
     return (
-        <button
-            type="button"
-            className={`flex items-center gap-2 py-2 px-3 hover:bg-accent rounded-sm cursor-pointer w-full text-left ${
-                selectedCollectionId === topLevelCollectionId ? 'bg-accent' : ''
-            }`}
-            onClick={() => onSelect(topLevelCollectionId)}
-        >
-            <div className="w-3 h-3" />
-            <div className="flex items-center gap-2">
-                <Folder className="h-4 w-4 text-muted-foreground" />
-                <span className="text-sm font-medium">
+        <ListRow role="listitem">
+            <TreeIndent depth={0} />
+            <ListRowLeading>
+                <Folder />
+            </ListRowLeading>
+            <ListRowContent>
+                <ListRowLink aria-pressed={isSelected} onClick={() => onSelect(topLevelCollectionId)}>
                     <Trans>Move to the top level</Trans>
-                </span>
-            </div>
-        </button>
+                </ListRowLink>
+            </ListRowContent>
+            {isSelected && <SelectedMark />}
+        </ListRow>
+    );
+}
+
+/** Indents a tree row by its depth, and holds the expand button's place on a row without children. */
+function TreeIndent({ depth, children }: Readonly<{ depth: number; children?: React.ReactNode }>) {
+    return (
+        <div className="flex shrink-0 items-center" style={{ paddingInlineStart: depth * 20 }}>
+            {children || <div className="size-6" />}
+        </div>
+    );
+}
+
+function SelectedMark() {
+    return (
+        <ListRowTrailing>
+            <Check className="size-4 text-primary" aria-hidden="true" />
+        </ListRowTrailing>
     );
 }
 
@@ -139,6 +165,7 @@ function CollectionTreeNode({
     childTotalsByParentId,
     onLoadMoreChildren,
 }: Readonly<CollectionTreeNodeProps>) {
+    const { t } = useLingui();
     const hasChildren = collection.children && collection.children.length > 0;
     const isExpanded = expanded[collection.id];
     const isSelected = selectedCollectionId === collection.id;
@@ -152,59 +179,44 @@ function CollectionTreeNode({
     const hasMoreChildren = (childTotalsByParentId[collection.id] ?? 0) > childCollections.length;
 
     return (
-        <div className="my-0.5">
-            <div className="flex items-center" style={{ marginLeft: depth * 20 }}>
-                {hasChildren && (
-                    <Button
-                        size="icon"
-                        variant="ghost"
-                        className="h-4 w-4 p-0 mr-1"
-                        onClick={() => onToggleExpanded(collection.id)}
-                    >
-                        {isExpanded ? (
-                            <ChevronRight className="h-3 w-3 rotate-90" />
-                        ) : (
-                            <ChevronRight className="h-3 w-3" />
-                        )}
-                    </Button>
-                )}
-                {!hasChildren && <div className="w-5 h-4 mr-1" />}
-                <button
-                    type="button"
-                    className={`flex items-center gap-2 py-2 px-3 hover:bg-accent rounded-sm cursor-pointer w-full text-left ${
-                        isSelected ? 'bg-accent' : ''
-                    } ${!isSelectable ? 'opacity-50 cursor-not-allowed' : ''}`}
-                    onClick={() => {
-                        if (isSelectable) {
-                            onSelect(collection);
-                        }
-                    }}
-                    disabled={!isSelectable}
-                >
-                    <div className="flex items-center gap-2">
-                        {hasChildren &&
-                            (isExpanded ? (
-                                <FolderOpen className="h-4 w-4 text-muted-foreground" />
-                            ) : (
-                                <Folder className="h-4 w-4 text-muted-foreground" />
-                            ))}
-                        {!hasChildren && <div className="w-4 h-4" />}
-                        <div className="flex flex-col">
-                            <span className="text-sm">{collection.name}</span>
-                            {collection.breadcrumbs.length > 1 && (
-                                <span className="text-xs text-muted-foreground">
-                                    {collection.breadcrumbs
-                                        .slice(1)
-                                        .map(b => b.name)
-                                        .join(' / ')}
-                                </span>
-                            )}
-                        </div>
-                    </div>
-                </button>
-            </div>
+        <>
+            <ListRow role="listitem">
+                <TreeIndent depth={depth}>
+                    {hasChildren && (
+                        <Button
+                            type="button"
+                            size="icon-xs"
+                            variant="ghost"
+                            onClick={() => onToggleExpanded(collection.id)}
+                            aria-label={isExpanded ? t`Collapse ${collection.name}` : t`Expand ${collection.name}`}
+                            aria-expanded={isExpanded}
+                        >
+                            <ChevronRight className={isExpanded ? 'rotate-90' : undefined} />
+                        </Button>
+                    )}
+                </TreeIndent>
+                <ListRowLeading>{isExpanded ? <FolderOpen /> : <Folder />}</ListRowLeading>
+                <ListRowContent className={isSelectable ? undefined : 'opacity-50'}>
+                    {isSelectable ? (
+                        <ListRowLink aria-pressed={isSelected} onClick={() => onSelect(collection)}>
+                            {collection.name}
+                        </ListRowLink>
+                    ) : (
+                        <ListRowTitle>{collection.name}</ListRowTitle>
+                    )}
+                    {collection.breadcrumbs.length > 1 && (
+                        <ListRowMeta>
+                            {collection.breadcrumbs
+                                .slice(1)
+                                .map(b => b.name)
+                                .join(' / ')}
+                        </ListRowMeta>
+                    )}
+                </ListRowContent>
+                {isSelected && <SelectedMark />}
+            </ListRow>
             {hasChildren && isExpanded && (
-                <div>
+                <>
                     {childCollections.map((childCollection: Collection) => (
                         <CollectionTreeNode
                             key={childCollection.id}
@@ -221,18 +233,21 @@ function CollectionTreeNode({
                         />
                     ))}
                     {hasMoreChildren && (
-                        <button
-                            type="button"
-                            className="text-xs text-muted-foreground hover:text-foreground py-1.5 px-3"
-                            style={{ marginLeft: (depth + 1) * 20 }}
-                            onClick={() => onLoadMoreChildren(collection.id)}
-                        >
-                            <Trans>Load more</Trans>
-                        </button>
+                        <ListRow role="listitem">
+                            <TreeIndent depth={depth + 1} />
+                            <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                onClick={() => onLoadMoreChildren(collection.id)}
+                            >
+                                <Trans>Load more</Trans>
+                            </Button>
+                        </ListRow>
                     )}
-                </div>
+                </>
             )}
-        </div>
+        </>
     );
 }
 
@@ -370,13 +385,14 @@ export function MoveCollectionsDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
-                className="sm:max-w-[600px] h-[90vh] flex flex-col p-0 gap-0"
-                // The "Move" menu item keeps its DropdownMenu open (closeOnClick={false}) so
-                // this dialog can open on top of it. React bubbles synthetic keyboard events
-                // through the component tree, not the DOM tree. Without stopping propagation
-                // here, the still-open menu's own keydown handling (typeahead and roving
-                // focus) intercepts every keystroke typed into this dialog, including the
-                // filter input below (#5393). Escape-to-close is unaffected: Base UI merges
+                size="xl"
+                className="h-[90vh] flex flex-col [--dialog-padding:0px] gap-0"
+                // The "Move" menu item renders this dialog, so it sits inside the bulk-action
+                // menu popup in the React tree (the menu closes but stays mounted). React
+                // bubbles synthetic keyboard events through the component tree, not the DOM
+                // tree. Without stopping propagation here, the menu's own keydown handling
+                // (typeahead and roving focus) could intercept keystrokes typed into this
+                // dialog, including the filter input below (#5393). Escape-to-close is unaffected: Base UI merges
                 // its own dismiss handler onto this same element, and that handler still runs.
                 onKeyDown={e => e.stopPropagation()}
             >
@@ -407,22 +423,23 @@ export function MoveCollectionsDialog({
                 </div>
                 <div className="flex-1 min-h-0 overflow-auto px-6 py-4">
                     <div className="h-full flex flex-col gap-3">
-                        <div className="relative shrink-0">
-                            <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 h-4 w-4 text-muted-foreground" />
-                            <Input
+                        <InputGroup className="shrink-0">
+                            <InputGroupAddon>
+                                <Search />
+                            </InputGroupAddon>
+                            <InputGroupInput
                                 placeholder={t`Filter by collection name`}
                                 value={searchTerm}
                                 onChange={e => setSearchTerm(e.target.value)}
-                                className="pl-10"
                             />
-                        </div>
-                        <div className="space-y-1">
+                        </InputGroup>
+                        <div>
                             {isLoading ? (
                                 <div className="flex items-center justify-center py-8">
                                     <Trans>Loading collections...</Trans>
                                 </div>
                             ) : (
-                                <>
+                                <div role="list">
                                     {!debouncedSearchTerm && !selectionHasTopLevelParent && (
                                         <MoveToTopLevel
                                             selectedCollectionId={selectedCollectionId}
@@ -445,7 +462,7 @@ export function MoveCollectionsDialog({
                                             onLoadMoreChildren={handleLoadMoreChildren}
                                         />
                                     ))}
-                                </>
+                                </div>
                             )}
                         </div>
                         <div className="shrink-0">

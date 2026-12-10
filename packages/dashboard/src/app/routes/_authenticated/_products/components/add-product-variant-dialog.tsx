@@ -10,6 +10,7 @@ import {
     DialogTitle,
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
+import { FieldError, FieldLegend, FieldSet } from '@/vdb/components/ui/field.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
@@ -88,7 +89,7 @@ export function AddProductVariantDialog({
                 <Plus className="mr-2 h-4 w-4" />
                 <Trans>Add variant</Trans>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent showCloseButton>
                 <DialogHeader>
                     <DialogTitle>
                         <Trans>Add product variant</Trans>
@@ -259,7 +260,13 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                 ],
             });
         },
-        [createProductVariantMutation, productData?.product, duplicateVariantError, productId, defaultLanguageCode],
+        [
+            createProductVariantMutation,
+            productData?.product,
+            duplicateVariantError,
+            productId,
+            defaultLanguageCode,
+        ],
     );
 
     if (!isFetchedAfterMount || !productData?.product) {
@@ -279,44 +286,42 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                 }}
                 className="space-y-4"
             >
-                {(productData?.product?.optionGroups.length ?? 0) > 0 && (
-                    <div className="flex flex-col gap-2">
-                        <div className="flex justify-between items-center">
-                            <label className="text-sm font-medium">
-                                <Trans>Product options</Trans>
-                            </label>
-                        </div>
+                <FieldSet>
+                    {(productData?.product?.optionGroups.length ?? 0) > 0 && (
+                        <FieldLegend variant="label">
+                            <Trans>Product options</Trans>
+                        </FieldLegend>
+                    )}
+                    <div className="grid grid-cols-2 gap-4">
+                        {productData?.product?.optionGroups.map(group => (
+                            <ProductOptionSelect
+                                key={group.id}
+                                group={group}
+                                value={form.watch(`options.${group.id}`)}
+                                onChange={value => {
+                                    form.setValue(`options.${group.id}`, value, {
+                                        shouldDirty: true,
+                                        shouldValidate: true,
+                                    });
+                                }}
+                                onCreateOption={name => {
+                                    createProductOptionMutation.mutate({
+                                        input: {
+                                            productOptionGroupId: group.id,
+                                            code: name.toLowerCase().replace(/\s+/g, '-'),
+                                            translations: [
+                                                {
+                                                    languageCode: defaultLanguageCode,
+                                                    name,
+                                                },
+                                            ],
+                                        },
+                                    });
+                                }}
+                            />
+                        ))}
                     </div>
-                )}
-                <div className="grid grid-cols-2 gap-4">
-                    {productData?.product?.optionGroups.map(group => (
-                        <ProductOptionSelect
-                            key={group.id}
-                            group={group}
-                            value={form.watch(`options.${group.id}`)}
-                            onChange={value => {
-                                form.setValue(`options.${group.id}`, value, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                            onCreateOption={name => {
-                                createProductOptionMutation.mutate({
-                                    input: {
-                                        productOptionGroupId: group.id,
-                                        code: name.toLowerCase().replace(/\s+/g, '-'),
-                                        translations: [
-                                            {
-                                                languageCode: defaultLanguageCode,
-                                                name,
-                                            },
-                                        ],
-                                    },
-                                });
-                            }}
-                        />
-                    ))}
-                </div>
+                </FieldSet>
                 <FormFieldWrapper
                     control={form.control}
                     name="name"
@@ -360,9 +365,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                     render={({ field }) => <Input type="number" {...field} />}
                 />
                 <DialogFooter className="flex flex-col items-end gap-2">
-                    {duplicateVariantError && (
-                        <p className="text-sm text-destructive">{duplicateVariantError}</p>
-                    )}
+                    {duplicateVariantError && <FieldError>{duplicateVariantError}</FieldError>}
                     <Button
                         type="submit"
                         disabled={createProductVariantMutation.isPending || !!duplicateVariantError}
