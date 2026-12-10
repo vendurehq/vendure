@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { parseNumberFilter, toFilterInputText } from './filter-input-values.js';
+import { parseFilterInputList, parseNumberFilter, toFilterInputText } from './filter-input-values.js';
 
 describe('toFilterInputText', () => {
     it('joins an in/notIn array into comma-separated text', () => {
@@ -12,6 +12,20 @@ describe('toFilterInputText', () => {
 
     it('starts empty for an isNull value', () => {
         expect(toFilterInputText(true)).toBe('');
+    });
+});
+
+describe('parseFilterInputList', () => {
+    it('splits comma-separated text into trimmed values', () => {
+        expect(parseFilterInputList('1, 2,3')).toEqual(['1', '2', '3']);
+    });
+
+    it('drops empty values', () => {
+        expect(parseFilterInputList(' , 1,, ')).toEqual(['1']);
+    });
+
+    it('reverses toFilterInputText', () => {
+        expect(parseFilterInputList(toFilterInputText(['Laptop', 'Tablet']))).toEqual(['Laptop', 'Tablet']);
     });
 });
 

@@ -4,7 +4,7 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { SelectContent } from '@/vdb/components/ui/select.js';
 import { useEffect, useState } from 'react';
 import { HumanReadableOperator } from '../human-readable-operator.js';
-import { toFilterInputText } from './filter-input-values.js';
+import { parseFilterInputList, toFilterInputText } from './filter-input-values.js';
 
 export interface DataTableStringFilterProps {
     value: Record<string, any> | undefined;
@@ -35,12 +35,7 @@ export function DataTableStringFilter({
         if (operator === 'isNull') {
             onChange({ [operator]: true });
         } else if (operator === 'in' || operator === 'notIn') {
-            // Split by comma and trim whitespace
-            const values = value
-                .split(',')
-                .map(v => v.trim())
-                .filter(v => v);
-            onChange({ [operator]: values });
+            onChange({ [operator]: parseFilterInputList(value) });
         } else {
             onChange({ [operator]: value });
         }

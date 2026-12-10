@@ -16,6 +16,17 @@ export function toFilterInputText(value: unknown): string {
     return '';
 }
 
+/**
+ * Turns the comma-separated text of an `in` or `notIn` input into the list it stores.
+ * Splits on the comma that {@link toFilterInputText} joins with, trims each value and drops empty ones.
+ */
+export function parseFilterInputList(text: string): string[] {
+    return text
+        .split(',')
+        .map(v => v.trim())
+        .filter(v => v);
+}
+
 export interface ParsedNumberFilter {
     operator: string;
     value: string;
