@@ -1,0 +1,38 @@
+---
+title: "TaxRateLine"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/common/order-pricing/order-price-snapshot-types.ts" sourceLine="12" packageName="@vendure/core" since="4.0.0" />
+
+A tax rate that applies to a part of an Order, without the tax amount. A
+[TaxLineCalculationStrategy](/reference/typescript-api/tax/tax-line-calculation-strategy#taxlinecalculationstrategy) returns these from `calculate()`, and
+[TaxRate](/reference/typescript-api/entities/tax-rate#taxrate)`.apply()` returns one. The tax amounts are set when the Order is priced.
+
+```ts title="Signature"
+interface TaxRateLine {
+    description: string;
+    taxRate: number;
+    code?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### description
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### taxRate
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>

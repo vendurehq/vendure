@@ -1,12 +1,19 @@
-import { Adjustment, AdjustmentType, ConfigurableOperation } from '@vendure/common/lib/generated-types';
-import { DeepPartial } from '@vendure/common/lib/shared-types';
+import {
+    Adjustment,
+    AdjustmentType,
+    ConfigurableOperation,
+    OwnerKind,
+} from '@vendure/common/lib/generated-types';
+import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
+import { orderViewOfLines } from '../../common/order-pricing/order-lines-view';
 import { roundMoney } from '../../common/round-money';
 import { AdjustmentSource } from '../../common/types/adjustment-source';
-import { ChannelAware, SoftDeletable } from '../../common/types/common-types';
+import { ChannelAware, Owned, SoftDeletable } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
+import { idsAreEqual } from '../../common/utils';
 import { getConfig } from '../../config/config-helpers';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import {
@@ -26,7 +33,10 @@ import { Channel } from '../channel/channel.entity';
 import { CustomPromotionFields } from '../custom-entity-fields';
 import { OrderLine } from '../order-line/order-line.entity';
 import { Order } from '../order/order.entity';
+import { OwnerColumns } from '../owner/owner-columns.decorator';
+import { Seller } from '../seller/seller.entity';
 import { ShippingLine } from '../shipping-line/shipping-line.entity';
+import { Store } from '../store/store.entity';
 
 import { PromotionTranslation } from './promotion-translation.entity';
 
@@ -61,12 +71,20 @@ export type PromotionTestResult = boolean | PromotionState;
  * Each assigned {@link PromotionCondition} is checked against the Order, and if they all return `true`,
  * then each assign {@link PromotionItemAction} / {@link PromotionLineAction} / {@link PromotionOrderAction} / {@link PromotionShippingAction} is applied to the Order.
  *
+ * A Promotion is owned by a Store or a Seller, never globally. A Store's Promotion sees every line
+ * of the Order. A Seller's Promotion sees only that Seller's lines: its conditions test, and its
+ * actions discount, a view of the Order made of those lines (see {@link Promotion.viewOfOrder}).
+ * It applies only to an Order with lines of its Seller.
+ *
+ * Each discount records the owner of its Promotion as its `funder`.
+ *
  * @docsCategory entities
  */
+@OwnerColumns()
 @Entity()
 export class Promotion
     extends AdjustmentSource
-    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable
+    implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned
 {
     type = AdjustmentType.PROMOTION;
     private readonly allConditions: { [code: string]: PromotionCondition } = {};
@@ -92,6 +110,11 @@ export class Promotion
         this.allConditions = conditions.reduce((hash, o) => ({ ...hash, [o.code]: o }), {});
         this.allActions = actions.reduce((hash, o) => ({ ...hash, [o.code]: o }), {});
     }
+
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
 
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
@@ -134,7 +157,7 @@ export class Promotion
 
     /**
      * @description
-     * Returns the values of the Promotion's channel-scoped custom fields in a Channel, or `undefined` if
+     * Returns the values of the Promotion's Store-scoped custom fields in a Channel, or `undefined` if
      * it is not assigned to that Channel. A Promotion loaded with a RequestContext already has the
      * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.
@@ -188,6 +211,11 @@ export class Promotion
     ): Promise<Adjustment | undefined> {
         let amount = 0;
         state = state || {};
+        const scopedArgs = this.scopeArgs(args);
+        if (!scopedArgs) {
+            return;
+        }
+        args = scopedArgs;
 
         for (const action of this.actions) {
             const promotionAction = this.allActions[action.code];
@@ -234,14 +262,79 @@ export class Promotion
             }
         }
         if (amount !== 0) {
+            const funder = this.funder;
             return {
                 amount,
                 type: this.type,
                 description: this.name,
                 adjustmentSource: this.getSourceId(),
                 data: {},
+                ...(funder ? { funder } : {}),
             };
         }
+    }
+
+    /**
+     * @description
+     * Whether the Promotion may test and discount the line: every line for a Store's Promotion,
+     * and only the Seller's own lines for a Seller's Promotion.
+     *
+     * @since 4.0.0
+     */
+    appliesToLine(line: OrderLine): boolean {
+        return this.ownerSellerId == null || idsAreEqual(line.sellerId, this.ownerSellerId);
+    }
+
+    /**
+     * @description
+     * The Order as this Promotion sees it: the Order itself for a Store's Promotion, and a view of
+     * the Seller's own lines for a Seller's Promotion (see {@link orderViewOfLines}). Conditions
+     * and actions get this view, and an order discount is shared over its lines only.
+     *
+     * @since 4.0.0
+     */
+    viewOfOrder(order: Order): Order {
+        if (this.ownerSellerId == null) {
+            return order;
+        }
+        return orderViewOfLines(
+            order,
+            (order.lines ?? []).filter(line => this.appliesToLine(line)),
+        );
+    }
+
+    /**
+     * The owner of the Promotion, which funds its discounts. A Promotion with no owner, which only
+     * an unmigrated row can be, records none.
+     */
+    private get funder(): Adjustment['funder'] {
+        if (this.ownerSellerId != null) {
+            return { kind: OwnerKind.SELLER, sellerId: this.ownerSellerId };
+        }
+        if (this.ownerStoreId != null) {
+            return { kind: OwnerKind.STORE, storeId: this.ownerStoreId };
+        }
+        return undefined;
+    }
+
+    /** The args narrowed to what the Promotion sees, or undefined when it can't discount the part. */
+    private scopeArgs(
+        args: ApplyOrderActionArgs | ApplyOrderItemActionArgs | ApplyShippingActionArgs,
+    ): ApplyOrderActionArgs | ApplyOrderItemActionArgs | ApplyShippingActionArgs | undefined {
+        if (this.ownerSellerId == null) {
+            return args;
+        }
+        if (this.isOrderItemArg(args)) {
+            return this.appliesToLine(args.orderLine) ? args : undefined;
+        }
+        if (this.isShippingArg(args)) {
+            const { shippingLine } = args;
+            const view = this.viewOfOrder(args.order);
+            // Only a ShippingLine that ships the Seller's lines alone
+            const shipsOwnLines = view.shippingLines.some(l => idsAreEqual(l.id, shippingLine.id));
+            return shipsOwnLines ? { shippingLine, order: view } : undefined;
+        }
+        return { order: this.viewOfOrder(args.order) };
     }
 
     async test(ctx: RequestContext, order: Order): Promise<PromotionTestResult> {
@@ -252,6 +345,11 @@ export class Promotion
             return false;
         }
         if (this.couponCode && !order.couponCodes.some(cc => couponCodesMatch(cc, this.couponCode))) {
+            return false;
+        }
+        // A Seller's Promotion tests only the Seller's lines, and needs at least one
+        order = this.viewOfOrder(order);
+        if (this.ownerSellerId != null && !order.lines?.length) {
             return false;
         }
         const promotionState: PromotionState = {};

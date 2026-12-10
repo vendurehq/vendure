@@ -9,12 +9,12 @@ import {
 import { api } from '@/vdb/graphql/api.js';
 import { AssetFragment, assetFragment } from '@/vdb/graphql/fragments.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { Trans, useLingui } from '@lingui/react/macro';
 import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
 import { Plus } from 'lucide-react';
-import { useId, useRef, useState } from 'react';
+import { type ReactNode, useId, useRef, useState } from 'react';
 import { Button } from '../ui/button.js';
 import { VendureImage } from './vendure-image.js';
 
@@ -53,9 +53,25 @@ export interface ProductVariantSelectorProps {
         price?: number;
         priceWithTax?: number;
     }) => void;
+    /**
+     * The label of the button that opens the picker. Defaults to "Add item to order".
+     *
+     * @since 4.0.0
+     */
+    label?: ReactNode;
+    /**
+     * The placeholder of the search input. Defaults to "Add item to order...".
+     *
+     * @since 4.0.0
+     */
+    searchPlaceholder?: string;
 }
 
-export function ProductVariantSelector({ onProductVariantSelect }: Readonly<ProductVariantSelectorProps>) {
+export function ProductVariantSelector({
+    onProductVariantSelect,
+    label,
+    searchPlaceholder,
+}: Readonly<ProductVariantSelectorProps>) {
     const { t } = useLingui();
     const [search, setSearch] = useState('');
     const [open, setOpen] = useState(false);
@@ -95,8 +111,8 @@ export function ProductVariantSelector({ onProductVariantSelect }: Readonly<Prod
                     productVariantName: variant.name,
                     sku: variant.sku,
                     productAsset: variant.featuredAsset ?? variant.product.featuredAsset ?? null,
-                    price: variant.price,
-                    priceWithTax: variant.priceWithTax,
+                    price: variant.price ?? undefined,
+                    priceWithTax: variant.priceWithTax ?? undefined,
                 });
                 setOpen(false);
             }}
@@ -113,15 +129,13 @@ export function ProductVariantSelector({ onProductVariantSelect }: Readonly<Prod
                 aria-labelledby={labelId}
                 render={<Button variant="outline" type="button" className="w-full" />}
             >
-                <span id={labelId}>
-                    <Trans>Add item to order</Trans>
-                </span>
+                <span id={labelId}>{label ?? <Trans>Add item to order</Trans>}</span>
                 <Plus className="opacity-50" />
             </ComboboxPrimitive.Trigger>
             <ComboboxContent anchor={anchor} className="w-80">
                 <ComboboxInput
-                    aria-label={t`Add item to order`}
-                    placeholder={t`Add item to order...`}
+                    aria-label={searchPlaceholder ?? t`Add item to order`}
+                    placeholder={searchPlaceholder ?? t`Add item to order...`}
                     showTrigger={false}
                 />
                 <ComboboxEmpty>

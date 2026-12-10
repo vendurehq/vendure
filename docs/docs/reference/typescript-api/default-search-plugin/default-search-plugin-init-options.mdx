@@ -2,14 +2,13 @@
 title: "DefaultSearchPluginInitOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/types.ts" sourceLine="15" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/types.ts" sourceLine="16" packageName="@vendure/core" />
 
 Options which configure the behaviour of the DefaultSearchPlugin
 
 ```ts title="Signature"
 interface DefaultSearchPluginInitOptions {
     indexStockStatus?: boolean;
-    indexCurrencyCode?: boolean;
     bufferUpdates?: boolean;
     searchStrategy?: SearchStrategy;
 }
@@ -23,17 +22,11 @@ interface DefaultSearchPluginInitOptions {
 
 If set to `true`, the stock status of a ProductVariant (inStock: Boolean) will
 be exposed in the `search` query results, and the `search` query can filter by it.
-This adds the `inStock` and `productInStock` columns to the search index table.
-### indexCurrencyCode
-
-<MemberInfo kind="property" type={`boolean`} default={`true`}  since="3.6.0"  />
-
-If set to `true`, the search index holds a row for every currency available in a
-Channel, and the `search` query results report prices in the currency of the request.
-This adds a `currencyCode` column to the primary key of the search index table.
-
-When `false`, results always report the Channel's default currency, which is wrong
-for Channels with more than one currency.
+The index always records whether the default offer of each variant has saleable stock in the
+stock locations of each Market, as `purchasable` depends on it; this option only adds the field
+and the filter. The narrowing of a SalesChannel's stock locations is not applied in
+the search: the add-to-cart and checkout checks still apply it. A result grouped by product
+is in stock when one of its variants is. Without a Market, a result's `inStock` is `null`.
 ### bufferUpdates
 
 <MemberInfo kind="property" type={`boolean`} default={`false`}  since="1.3.0"  />
@@ -53,77 +46,18 @@ the worker.
 Set a custom search strategy that implements [SearchStrategy](/reference/typescript-api/default-search-plugin/search-strategy#searchstrategy) or extends an existing search strategy
 such as [MysqlSearchStrategy](/reference/typescript-api/default-search-plugin/mysql-search-strategy#mysqlsearchstrategy), [PostgresSearchStrategy](/reference/typescript-api/default-search-plugin/postgres-search-strategy#postgressearchstrategy) or [SqliteSearchStrategy](/reference/typescript-api/default-search-plugin/sqlite-search-strategy#sqlitesearchstrategy).
 
+Since v4.0, a strategy implements a single `search()` method, which returns the page, the total
+and the FacetValue and Collection counts of a search. The SQL strategies extend
+[SqlSearchStrategy](/reference/typescript-api/default-search-plugin/sql-search-strategy#sqlsearchstrategy).
+
 *Example*
 
 ```ts
-export class MySearchStrategy implements SearchStrategy {
-    private readonly minTermLength = 2;
-    private connection: TransactionalConnection;
-    private options: DefaultSearchPluginInitOptions;
-
-    async init(injector: Injector) {
-        this.connection = injector.get(TransactionalConnection);
-        this.options = injector.get(PLUGIN_INIT_OPTIONS);
-    }
-
-    async getFacetValueIds(
-        ctx: RequestContext,
-        input: SearchInput,
-        enabledOnly: boolean,
-    ): Promise<Map<ID, number>> {
+export class MySearchStrategy extends PostgresSearchStrategy {
+    async search(ctx: RequestContext, input: SearchInput, options: SearchStrategyOptions) {
+        const result = await super.search(ctx, input, options);
         // ...
-        return createFacetIdCountMap(facetValuesResult);
-    }
-
-    async getCollectionIds(
-        ctx: RequestContext,
-        input: SearchInput,
-        enabledOnly: boolean,
-    ): Promise<Map<ID, number>> {
-        // ...
-        return createCollectionIdCountMap(collectionsResult);
-    }
-
-    async getSearchResults(
-        ctx: RequestContext,
-        input: SearchInput,
-        enabledOnly: boolean,
-    ): Promise<SearchResult[]> {
-        const take = input.take || 25;
-        const skip = input.skip || 0;
-        const sort = input.sort;
-        const qb = this.connection
-            .getRepository(SearchIndexItem)
-            .createQueryBuilder('si')
-            .select(this.createMysqlSelect(!!input.groupByProduct));
-        // ...
-
-        return qb
-            .take(take)
-            .skip(skip)
-            .getRawMany()
-            .then(res => res.map(r => mapToSearchResult(r, ctx.channel.defaultCurrencyCode)));
-    }
-
-    async getTotalCount(ctx: RequestContext, input: SearchInput, enabledOnly: boolean): Promise<number> {
-        const innerQb = this.applyTermAndFilters(
-            ctx,
-            this.connection
-                .getRepository(SearchIndexItem)
-                .createQueryBuilder('si')
-                .select(this.createMysqlSelect(!!input.groupByProduct)),
-            input,
-        );
-        if (enabledOnly) {
-            innerQb.andWhere('si.enabled = :enabled', { enabled: true });
-        }
-
-        const totalItemsQb = this.connection.rawConnection
-            .createQueryBuilder()
-            .select('COUNT(*) as total')
-            .from(`(${innerQb.getQuery()})`, 'inner')
-            .setParameters(innerQb.getParameters());
-        return totalItemsQb.getRawOne().then(res => res.total);
+        return result;
     }
 }
 ```

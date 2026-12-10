@@ -6,6 +6,18 @@ import { Logger } from '../../config/logger/vendure-logger';
 
 import { StoreReadinessService } from './store-readiness.service';
 
+// The variant queries limit the variants to the Store with SQL subqueries, which the query builder
+// stand-in below does not build. The e2e tests cover that condition.
+vi.mock('../helpers/channel-assignment/store-catalog-membership', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/channel-assignment/store-catalog-membership')>()),
+    restrictToChannel: vi.fn(),
+}));
+// No Channel here was made a pure Seller by the v3 data migration
+vi.mock('../helpers/store-mirror/seller-channel-record', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/store-mirror/seller-channel-record')>()),
+    withoutPureSellerChannels: (_manager: unknown, channels: unknown[]) => Promise.resolve(channels),
+}));
+
 const channel = {
     id: 1,
     code: 'default',
@@ -27,6 +39,7 @@ function build(overrides: Record<string, unknown> = {}) {
             get: (_target, prop) => {
                 if (prop === 'getCount') return () => Promise.resolve(0);
                 if (prop === 'getRawMany') return () => Promise.resolve([]);
+                if (prop === 'getQuery') return () => '(subquery)';
                 if (prop === 'getOne') return () => Promise.resolve({ id: 'v1', passwordHash: 'hash' });
                 return () => queryBuilder;
             },
@@ -34,7 +47,11 @@ function build(overrides: Record<string, unknown> = {}) {
     );
     const deps: Record<string, any> = {
         connection: {
-            getRepository: () => ({ createQueryBuilder: () => queryBuilder }),
+            getRepository: () => ({
+                createQueryBuilder: () => queryBuilder,
+                find: () =>
+                    Promise.resolve([{ id: 1, code: 'main', defaultTaxZoneId: 1, stockLocations: [] }]),
+            }),
             rawConnection: { hasMetadata: () => false },
         },
         configService: {
@@ -49,12 +66,16 @@ function build(overrides: Record<string, unknown> = {}) {
         zoneService: { getAllWithMembers: () => Promise.resolve([]) },
         taxRateService: { findOverlappingZoneRates: () => Promise.resolve([]) },
         shippingMethodService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
-        paymentMethodService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
+        paymentMethodService: {
+            findAll: () => Promise.resolve({ items: [], totalItems: 1 }),
+            getEnabledStorePaymentMethods: () => Promise.resolve([{}]),
+        },
         stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
         orderTestingService: { testEligibleShippingMethods: () => Promise.resolve([{ id: 'm1' }]) },
         requestContextService: { create: vi.fn(() => Promise.resolve({ channelId: 1 })) },
-        roleService: { userHasPermissionOnChannel: vi.fn(() => Promise.resolve(true)) },
+        roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
+        priceListResolver: {},
         ...overrides,
     };
     const service = new StoreReadinessService(
@@ -70,6 +91,7 @@ function build(overrides: Record<string, unknown> = {}) {
         deps.requestContextService,
         deps.roleService,
         deps.passwordCipher,
+        deps.priceListResolver,
     );
     return { service, deps };
 }
@@ -90,7 +112,9 @@ describe('StoreReadinessService', () => {
         const errorSpy = vi.spyOn(Logger, 'error').mockImplementation(() => undefined);
         try {
             const { service } = build({
-                paymentMethodService: { findAll: () => Promise.reject(new Error('database is down')) },
+                paymentMethodService: {
+                    getEnabledStorePaymentMethods: () => Promise.reject(new Error('database is down')),
+                },
                 stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 0 }) },
             });
             const report = await service.check(superadminCtx);
@@ -107,7 +131,7 @@ describe('StoreReadinessService', () => {
     });
 
     it('skips channels the caller may not read, and refuses them when asked for by ID', async () => {
-        const denied = build({ roleService: { userHasPermissionOnChannel: () => Promise.resolve(false) } });
+        const denied = build({ roleService: { userHasPermissionOn: () => Promise.resolve(false) } });
         expect(await denied.service.check(superadminCtx)).toEqual({ ready: true, findings: [] });
         expect(denied.deps.requestContextService.create).not.toHaveBeenCalled();
 

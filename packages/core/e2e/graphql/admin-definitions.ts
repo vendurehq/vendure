@@ -33,8 +33,12 @@ export const getOrderWithSellerOrdersDocument = graphql(`
             sellerOrders {
                 id
                 aggregateOrderId
+                storeId
+                marketId
+                sellerId
                 lines {
                     id
+                    sellerId
                     productVariant {
                         id
                         name
@@ -48,8 +52,11 @@ export const getOrderWithSellerOrdersDocument = graphql(`
                     }
                 }
             }
+            storeId
+            marketId
             lines {
                 id
+                sellerId
                 productVariant {
                     id
                     name

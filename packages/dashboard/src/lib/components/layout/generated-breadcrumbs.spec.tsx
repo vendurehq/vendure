@@ -20,7 +20,6 @@ vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => {
     let ctx: unknown;
     return {
         useDashboardUserContext: () => {
-            const channel = { id: '1', token: 'default', code: 'default', permissions: [] };
             ctx ??= buildDashboardUserContext({
                 administrator: {
                     id: '1',
@@ -29,8 +28,7 @@ vi.mock('@/vdb/hooks/use-dashboard-user-context.js', () => {
                     emailAddress: 'test@example.com',
                     user: { id: '1', identifier: 'test', roles: [] },
                 },
-                channels: [channel],
-                activeChannel: channel,
+                scope: { kind: 'STORE', storeId: '1' },
                 customFields: undefined,
                 hasPermissions: (permissions: string[]) => hasPermissions(permissions),
             });

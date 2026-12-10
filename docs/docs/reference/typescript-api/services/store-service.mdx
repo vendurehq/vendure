@@ -1,0 +1,117 @@
+---
+title: "StoreService"
+generated: true
+---
+## FindCoveredStoresOptions
+
+<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="38" packageName="@vendure/core" since="4.0.0" />
+
+Options of [StoreService](/reference/typescript-api/services/store-service#storeservice).findCovered().
+
+```ts title="Signature"
+interface FindCoveredStoresOptions {
+    permissions?: Permission[];
+    contextStoreOnly?: boolean;
+    relations?: RelationPaths<Store>;
+}
+```
+
+<div className="members-wrapper">
+
+### permissions
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}   />
+
+
+### contextStoreOnly
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### relations
+
+<MemberInfo kind="property" type={`RelationPaths<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}   />
+
+
+
+
+</div>
+## StoreService
+
+<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="64" packageName="@vendure/core" since="4.0.0" />
+
+Contains methods relating to [Store](/reference/typescript-api/entities/store#store) entities.
+
+Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, each Store is the mirror
+of a Channel and has its primary key. So a Store is created, updated and deleted through the
+[ChannelService](/reference/typescript-api/services/channel-service#channelservice), whose permission checks, events and mirror writes apply, and only the
+Store's own columns which no Channel field mirrors are written here.
+
+```ts title="Signature"
+class StoreService {
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService)
+    findCovered(ctx: RequestContext, listOptions?: ListQueryOptions<Store>, options: FindCoveredStoresOptions = {}) => Promise<PaginatedList<Store>>;
+    findOne(ctx: RequestContext, id: ID, options: FindCoveredStoresOptions = {}) => Promise<Store | undefined>;
+    getCoveredStoreIds(ctx: RequestContext, options: Omit<FindCoveredStoresOptions, 'relations'> = {}) => Promise<ID[] | undefined>;
+    getDefaultMarket(ctx: RequestContext, store: Store) => Promise<Market>;
+    getDefaultSalesChannel(ctx: RequestContext, store: Store) => Promise<SalesChannel>;
+    create(ctx: RequestContext, input: CreateStoreInput) => Promise<Store>;
+    update(ctx: RequestContext, input: UpdateStoreInput) => Promise<Store>;
+    delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
+}
+```
+
+<div className="members-wrapper">
+
+### findCovered
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, listOptions?: ListQueryOptions<<a href='/reference/typescript-api/entities/store#store'>Store</a>>, options: <a href='/reference/typescript-api/services/store-service#findcoveredstoresoptions'>FindCoveredStoresOptions</a> = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/store#store'>Store</a>>>`}   />
+
+Returns a page of the Stores which the active user covers: those in which they hold any
+permission (or one of `options.permissions`), and every Store when they hold it globally.
+A Seller assignment covers no Store. A global assignment is not expanded into the Stores: the
+paging, the filter and the totals run in the database. A context with no active user, such
+as that of a server-side task, covers every Store.
+### findOne
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: <a href='/reference/typescript-api/services/store-service#findcoveredstoresoptions'>FindCoveredStoresOptions</a> = {}) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a> | undefined>`}   />
+
+Returns the Store if the active user covers it, as findCovered() decides.
+### getCoveredStoreIds
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: Omit<<a href='/reference/typescript-api/services/store-service#findcoveredstoresoptions'>FindCoveredStoresOptions</a>, 'relations'> = {}) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[] | undefined>`}   />
+
+Returns the ids of the Stores which the active user covers, as findCovered() decides, or
+`undefined` when they cover every Store. Use it to narrow a query of Store-keyed rows (for
+example a Listing per Store) to the covered Stores without loading them.
+### getDefaultMarket
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, store: <a href='/reference/typescript-api/entities/store#store'>Store</a>) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}   />
+
+Returns the Store's default Market.
+### getDefaultSalesChannel
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, store: <a href='/reference/typescript-api/entities/store#store'>Store</a>) => Promise<<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>>`}   />
+
+Returns the Store's default SalesChannel.
+### create
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateStoreInput) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}   />
+
+Creates a Store with its default Market and its default SalesChannel. While [Channel](/reference/typescript-api/entities/channel#channel)still exists, this creates the Store's Channel, which writes the three.
+### update
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateStoreInput) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}   />
+
+Updates a Store. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, its mirrored settings are written
+through the Channel, so that the Store's default Market and SalesChannel follow them.
+### delete
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
+
+Deletes a Store with its Markets and SalesChannels. While [Channel](/reference/typescript-api/entities/channel#channel) still exists,
+this deletes the Store's Channel, which refuses a Store that still owns entities, and the
+first Store of the install.
+
+
+</div>

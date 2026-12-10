@@ -1,0 +1,25 @@
+---
+title: "PreviewOrderPricingBackfill"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="1570" packageName="@vendure/core" since="4.0.0" />
+
+Reports what [backfillOrderPricingSnapshot](/reference/typescript-api/migration/backfill-order-pricing-snapshot#backfillorderpricingsnapshot) would do, and writes nothing: the orders, the
+imported orders, the orders that would get a difference surcharge and the orders whose stored
+values break an invariant of the snapshot. It also writes a sample of `sampleOrders` orders,
+rolls it back, and estimates from it how long the backfill takes. Run it on a copy of the
+production database, with the options the migration will use.
+
+```ts title="Signature"
+function previewOrderPricingBackfill(queryRunner: QueryRunner, options: OrderPricingBackfillOptions & { sampleOrders?: number } = {}): Promise<OrderPricingBackfillPreview>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/order-pricing-backfill-options#orderpricingbackfilloptions'>OrderPricingBackfillOptions</a> &#38; { sampleOrders?: number }`} />
+

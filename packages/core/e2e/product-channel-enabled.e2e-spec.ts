@@ -15,21 +15,24 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 import type { ErrorResultGuard } from '@vendure/testing';
-import { createErrorResultGuard, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
 
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql } from './graphql/graphql-admin';
+import { graphql } from './graphql/graphql-admin';
 import { FragmentOf as ShopFragmentOf, graphql as shopGraphql } from './graphql/graphql-shop';
 import {
     assignCollectionsToChannelDocument,
     assignProductToChannelDocument,
     assignProductVariantToChannelDocument,
-    createChannelDocument,
     createCollectionDocument,
     createProductDocument,
     updateProductDocument,
@@ -139,9 +142,6 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
         }),
     );
 
-    const channelGuard: ErrorResultGuard<FragmentOf<typeof channelFragment>> = createErrorResultGuard(
-        input => !!input.id,
-    );
     const orderResultGuard: ErrorResultGuard<ShopFragmentOf<typeof updatedOrderFragment>> =
         createErrorResultGuard(input => !!input.lines);
     let channelCId: string;
@@ -193,20 +193,17 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             ['channel-b', CHANNEL_B_TOKEN],
             ['channel-c', CHANNEL_C_TOKEN],
         ]) {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code,
-                    token,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+            const { storeId } = await createStore(adminClient, {
+                code,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            channelGuard.assertSuccess(createChannel);
             if (code === 'channel-c') {
-                channelCId = createChannel.id;
+                channelCId = storeId;
             }
         }
         // Product T_1 (Laptop, variants T_1..T_4) and T_2 (Curvy Monitor, T_5..T_6) go into channel B
@@ -283,7 +280,12 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
 
         it('cannot add its variant to a channel B order, can in the default channel', async () => {
             asChannel(CHANNEL_B_TOKEN);
-            await expect(addItemToOrder('T_1')).rejects.toThrow('No ProductVariant with the id');
+            expect(await addItemToOrder('T_1')).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
 
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             const result = await addItemToOrder('T_1');
@@ -384,13 +386,23 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
 
         it('addItemToOrder rejects a variant disabled in the active channel', async () => {
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
-            await expect(addItemToOrder('T_2')).rejects.toThrow('No ProductVariant with the id');
+            expect(await addItemToOrder('T_2')).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
         });
 
         it('addItemToOrder rejects a variant which is not assigned to the active channel', async () => {
             // T_7 belongs to product T_3, which is only in the default channel
             asChannel(CHANNEL_B_TOKEN);
-            await expect(addItemToOrder('T_7')).rejects.toThrow('No ProductVariant with the id');
+            expect(await addItemToOrder('T_7')).toEqual(
+                expect.objectContaining({
+                    errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
+                    reason: 'UNAVAILABLE',
+                }),
+            );
         });
 
         it('Shop API Collection.productVariants is filtered per channel; Admin API is not', async () => {
@@ -500,11 +512,11 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
     describe('schema synchronization', () => {
         it('keeps the per-channel values', async () => {
             const dataSource = server.app.get(TransactionalConnection).rawConnection;
-            const repo = dataSource.getRepository('ProductVariantChannel');
+            const repo = dataSource.getRepository('Listing');
             const disabled = () =>
                 repo.find({
-                    where: { enabled: false },
-                    order: { productVariantId: 'ASC', channelId: 'ASC' },
+                    where: { status: 'PAUSED' },
+                    order: { productVariantId: 'ASC', storeId: 'ASC' },
                 });
             const disabledBefore = await disabled();
             expect(disabledBefore.length).toBeGreaterThan(0);

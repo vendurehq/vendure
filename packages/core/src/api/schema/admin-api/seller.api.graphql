@@ -14,6 +14,24 @@ type Mutation {
   deleteSellers(ids: [ID!]!): [DeletionResponse!]!
 }
 
+extend type Seller {
+    "The country the Seller's goods are taxed from, as an ISO 3166-1 alpha-2 code: its default tax origin. Since 4.0.0"
+    countryCode: String
+    "The Seller's tax origins in single Markets, which override countryCode there. Since 4.0.0"
+    taxOrigins: [SellerTaxOrigin!]!
+}
+
+"""
+The tax origin of a Seller in one Market: the country the Seller's goods are taxed from when they
+are sold there.
+
+@since 4.0.0
+"""
+type SellerTaxOrigin {
+    market: Market!
+    countryCode: String!
+}
+
 type SellerList implements PaginatedList {
     items: [Seller!]!
     totalItems: Int!
@@ -26,13 +44,32 @@ input SellerTranslationInput {
     languageCode: LanguageCode!
 }
 
+"""
+Sets the tax origin of a Seller in one Market. A countryCode of null removes it, so that the
+Seller's own countryCode applies there.
+
+@since 4.0.0
+"""
+input SellerTaxOriginInput {
+    marketId: ID!
+    countryCode: String
+}
+
 input CreateSellerInput {
     name: String!
     translations: [SellerTranslationInput!]
+    "Since 4.0.0"
+    countryCode: String
+    "Since 4.0.0"
+    taxOrigins: [SellerTaxOriginInput!]
 }
 
 input UpdateSellerInput {
     id: ID!
     name: String
     translations: [SellerTranslationInput!]
+    "Null clears it. Since 4.0.0"
+    countryCode: String
+    "Sets or removes the tax origins of the given Markets. The others are unchanged. Since 4.0.0"
+    taxOrigins: [SellerTaxOriginInput!]
 }

@@ -2,7 +2,7 @@
 title: "ShippingLineAssignmentStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-line-assignment-strategy.ts" sourceLine="52" packageName="@vendure/core" since="2.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-line-assignment-strategy.ts" sourceLine="56" packageName="@vendure/core" since="2.0.0" />
 
 This strategy is used to assign a given [ShippingLine](/reference/typescript-api/entities/shipping-line#shippingline) to one or more [OrderLine](/reference/typescript-api/entities/order-line#orderline)s of the Order.
 This allows you to set multiple shipping methods for a single order, each assigned a different subset of
@@ -10,6 +10,10 @@ OrderLines.
 
 The [DefaultShippingLineAssignmentStrategy](/reference/typescript-api/shipping/default-shipping-line-assignment-strategy#defaultshippinglineassignmentstrategy) simply assigns _all_ OrderLines, so is suitable for the
 most common scenario of a single shipping method per Order.
+
+The ShippingLines are assigned in the order of the selected ShippingMethods. An OrderLine
+which the strategy returns for more than one ShippingLine goes to the first of them (since
+4.0.0; before, the last one). A ShippingLine left with no OrderLines is removed.
 
 :::info
 

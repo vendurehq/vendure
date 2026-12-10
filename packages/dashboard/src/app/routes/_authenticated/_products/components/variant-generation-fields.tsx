@@ -3,6 +3,9 @@ import { Field, FieldError } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { TableCell } from '@/vdb/components/ui/table.js';
 import { VariablesOf } from '@/vdb/graphql/graphql.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
+import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { z } from '@/vdb/lib/zod.js';
 import { useLingui } from '@lingui/react/macro';
 import { Control, Controller } from 'react-hook-form';
@@ -10,7 +13,37 @@ import { createProductVariantsDocument } from '../products.graphql.js';
 import { GeneratedVariant } from '../utils/variant-combinations.js';
 
 type CreateProductVariantInput = VariablesOf<typeof createProductVariantsDocument>['input'][number];
-type VariantTranslationLanguageCode = NonNullable<CreateProductVariantInput['translations']>[number]['languageCode'];
+export type VariantTranslationLanguageCode = NonNullable<
+    CreateProductVariantInput['translations']
+>[number]['languageCode'];
+
+export function resolveVariantLanguageCode(input: {
+    marketLanguageCode?: VariantTranslationLanguageCode;
+    storeLanguageCode?: VariantTranslationLanguageCode;
+    contentLanguage?: string;
+    availableLanguages?: readonly string[];
+}): VariantTranslationLanguageCode {
+    const fallback = (input.contentLanguage ||
+        input.availableLanguages?.[0] ||
+        'en') as VariantTranslationLanguageCode;
+    return input.marketLanguageCode ?? input.storeLanguageCode ?? fallback;
+}
+
+export function useVariantGenerationDefaults() {
+    const { market, store } = useScope();
+    const {
+        settings: { contentLanguage },
+    } = useUserSettings();
+    const serverConfig = useServerConfig();
+    const defaultLanguageCode = resolveVariantLanguageCode({
+        marketLanguageCode: market?.defaultLanguageCode,
+        storeLanguageCode: store?.defaultLanguageCode,
+        contentLanguage,
+        availableLanguages: serverConfig?.availableLanguages,
+    });
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
+    return { defaultLanguageCode, currencyCode };
+}
 
 const variantFieldSchema = z
     .object({

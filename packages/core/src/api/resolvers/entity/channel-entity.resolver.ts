@@ -3,6 +3,8 @@ import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Translated } from '../../../common/types/locale-types';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import { ChannelService } from '../../../service/services/channel.service';
 import { SellerService } from '../../../service/services/seller.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
@@ -20,5 +22,20 @@ export class ChannelEntityResolver {
         // memory without sellerId being populated, so fall back to the relation's own id.
         const sellerId = channel.sellerId ?? channel.seller?.id;
         return sellerId ? this.sellerService.findOne(ctx, sellerId) : undefined;
+    }
+}
+
+@Resolver('Channel')
+export class ChannelAdminEntityResolver {
+    constructor(private channelService: ChannelService) {}
+
+    // TODO(v4-channels P11-2): Channel.globalCatalog goes with Channel; Store.globalCatalog replaces it.
+    @ResolveField()
+    async globalCatalog(
+        @Ctx() ctx: RequestContext,
+        @Parent() channel: Channel,
+    ): Promise<StoreGlobalCatalog | null> {
+        const { store } = await this.channelService.getStoreMirror(ctx, channel.id);
+        return store?.globalCatalog ?? null;
     }
 }

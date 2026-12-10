@@ -1,0 +1,19 @@
+"""
+Units of a ProductVariant which are held for a limited time, so that they cannot be sold to someone
+else: for the line of an active Order, or for a hold made by a plugin. Since 4.0.0
+"""
+type StockReservation implements Node {
+    id: ID!
+    createdAt: DateTime!
+    updatedAt: DateTime!
+    productVariantId: ID!
+    "The Seller of the offer whose stock is reserved, or null for the shop's own offer"
+    sellerId: ID
+    "The Order of the line which holds the reservation, or null for a hold made by a plugin"
+    orderId: ID
+    orderLineId: ID
+    "The key of a hold made by a plugin, for example `quote:42`, or null for the reservation of an OrderLine"
+    holder: String
+    quantity: Int!
+    expiresAt: DateTime!
+}

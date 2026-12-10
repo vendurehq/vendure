@@ -127,6 +127,14 @@ export interface DetailPageOptions<
     transformCreateInput?: (input: VariablesOf<C>[VarNameCreate]) => VariablesOf<C>[VarNameCreate];
     /**
      * @description
+     * Request headers for the create mutation, for example the scope headers of the Store or
+     * Seller which is to own the new entity. Without them, it is sent in the active scope.
+     *
+     * @since 4.0.0
+     */
+    createRequestHeaders?: () => HeadersInit | undefined;
+    /**
+     * @description
      * Adjusts the full set of variables sent to the create mutation, for a create mutation which
      * takes more than the input object, such as `createCustomer(input:, password:)`. Runs after
      * `transformCreateInput`, which has already shaped `variables.input`.
@@ -334,6 +342,7 @@ export function useDetailPage<
         setValuesForUpdate,
         setValuesForCreate,
         transformCreateInput,
+        createRequestHeaders,
         transformCreateVariables,
         transformUpdateInput,
         extendSchema,
@@ -377,7 +386,9 @@ export function useDetailPage<
     );
 
     const createMutation = useMutation({
-        mutationFn: createDocument ? api.mutate(createDocument) : undefined,
+        mutationFn: createDocument
+            ? (variables: VariablesOf<C>) => api.mutate(createDocument, variables, createRequestHeaders?.())
+            : undefined,
         onSuccess: data => {
             if (createDocument) {
                 const createMutationName = getMutationName(createDocument);

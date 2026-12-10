@@ -16,6 +16,8 @@ export class CustomFacetValueFieldsTranslation {}
 export class CustomFulfillmentFields {}
 export class CustomGlobalSettingsFields {}
 export class CustomHistoryEntryFields {}
+export class CustomListingFields {}
+export class CustomMarketFields {}
 export class CustomOrderFields {}
 export class CustomOrderLineFields {}
 export class CustomPaymentFields {}
@@ -29,13 +31,15 @@ export class CustomProductOptionGroupFields {}
 export class CustomProductOptionGroupFieldsTranslation {}
 export class CustomProductVariantFields {}
 export class CustomProductVariantFieldsTranslation {}
-export class CustomProductVariantPriceFields {}
+export class CustomPriceListFields {}
+export class CustomPriceListEntryFields {}
 export class CustomPromotionFields {}
 export class CustomPromotionFieldsTranslation {}
 export class CustomRefundFields {}
 export class CustomRegionFields {}
 export class CustomRegionFieldsTranslation {}
 export class CustomRoleFields {}
+export class CustomSalesChannelFields {}
 export class CustomSellerFields {}
 export class CustomSellerFieldsTranslation {}
 export class CustomSessionFields {}
@@ -45,6 +49,7 @@ export class CustomShippingMethodFieldsTranslation {}
 export class CustomStockLevelFields {}
 export class CustomStockLocationFields {}
 export class CustomStockMovementFields {}
+export class CustomStoreFields {}
 export class CustomTaxCategoryFields {}
 export class CustomTaxRateFields {}
 export class CustomUserFields {}

@@ -1,0 +1,4 @@
+name       ,slug       ,description,assets,facets      ,optionGroups,optionValues,sku ,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets
+Camera kit ,camera-kit ,           ,      ,promo:kit   ,            ,            ,KIT ,100.00,standard  ,0          ,false         ,             ,
+Camera body,camera-body,           ,      ,            ,            ,            ,BODY,80.00,standard   ,100        ,false         ,             ,
+Battery    ,battery    ,           ,      ,promo:battery,           ,            ,BAT ,10.00,standard   ,100        ,false         ,             ,

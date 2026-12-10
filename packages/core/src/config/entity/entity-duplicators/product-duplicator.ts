@@ -2,17 +2,26 @@ import {
     CreateProductInput,
     CreateProductVariantInput,
     LanguageCode,
+    OwnerKind,
     Permission,
     ProductTranslationInput,
 } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { IsNull } from 'typeorm';
 
-import { idsAreEqual } from '../../../common';
+import { RequestContext } from '../../../api/common/request-context';
 import { Injector } from '../../../common/injector';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
+import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
+import { OwnerAccessChecker } from '../../../service/helpers/owner-access-checker/owner-access-checker';
+import { getStoreIdOfRead, isOwnedBySameOwnerOrGlobal } from '../../../service/helpers/utils/owner-scope';
+import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
+import { ProductOptionService } from '../../../service/services/product-option.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { ProductService } from '../../../service/services/product.service';
 import { EntityDuplicator } from '../entity-duplicator';
@@ -21,6 +30,45 @@ let channelAssignmentService: ChannelAssignmentService;
 let connection: TransactionalConnection;
 let productService: ProductService;
 let productVariantService: ProductVariantService;
+let productOptionGroupService: ProductOptionGroupService;
+let productOptionService: ProductOptionService;
+let ownerAccessChecker: OwnerAccessChecker;
+
+/** How many numbered SKUs of each variant one query checks */
+const SKU_NUMBERS_PER_QUERY = 10;
+
+/**
+ * The SKUs of the copied variants: `ABC-copy`, or `ABC-copy-2` and so on where that is taken,
+ * because a SKU is unique per owner. The candidates of all variants are checked together, in
+ * batches of numbers.
+ */
+async function getCopySkus(ctx: RequestContext, owner: Product, sourceSkus: string[]): Promise<string[]> {
+    const result: string[] = [];
+    // Lower-cased, because some databases compare SKUs without regard to case
+    const used = new Set<string>();
+    let pending = sourceSkus.map((sku, index) => ({ sku, index }));
+    for (let first = 1; pending.length; first += SKU_NUMBERS_PER_QUERY) {
+        const candidatesOf = (sku: string) =>
+            Array.from({ length: SKU_NUMBERS_PER_QUERY }, (_, i) =>
+                first + i === 1 ? `${sku}-copy` : `${sku}-copy-${first + i}`,
+            );
+        const taken = await productVariantService.findTakenSkus(
+            ctx,
+            owner,
+            unique(pending.flatMap(({ sku }) => candidatesOf(sku))),
+        );
+        taken.forEach(sku => used.add(sku.toLowerCase()));
+        pending = pending.filter(({ sku, index }) => {
+            const free = candidatesOf(sku).find(candidate => !used.has(candidate.toLowerCase()));
+            if (free) {
+                used.add(free.toLowerCase());
+                result[index] = free;
+            }
+            return !free;
+        });
+    }
+    return result;
+}
 
 /**
  * @description
@@ -48,10 +96,13 @@ export const productDuplicator = new EntityDuplicator({
         channelAssignmentService = injector.get(ChannelAssignmentService);
         productService = injector.get(ProductService);
         productVariantService = injector.get(ProductVariantService);
+        productOptionGroupService = injector.get(ProductOptionGroupService);
+        productOptionService = injector.get(ProductOptionService);
+        ownerAccessChecker = injector.get(OwnerAccessChecker);
     },
     async duplicate({ ctx, id, args }) {
         const product = await connection.getEntityOrThrow(ctx, Product, id, {
-            channelId: ctx.channelId,
+            storeId: getStoreIdOfRead(ctx),
             relations: {
                 featuredAsset: true,
                 assets: true,
@@ -60,7 +111,10 @@ export const productDuplicator = new EntityDuplicator({
                     facet: true,
                 },
                 optionGroups: {
-                    options: true,
+                    translations: true,
+                    options: {
+                        translations: true,
+                    },
                 },
             },
         });
@@ -73,7 +127,18 @@ export const productDuplicator = new EntityDuplicator({
                 customFields: translation.customFields,
             };
         });
+        // The copy keeps the owner of the source when the caller may create for that owner.
+        // Otherwise it belongs to the caller's context.
+        const keepsOwner = await ownerAccessChecker.canCreateFor(ctx, product, [
+            Permission.CreateCatalog,
+            Permission.CreateProduct,
+        ]);
         const productInput: CreateProductInput = {
+            owner: keepsOwner
+                ? product.ownerStoreId != null
+                    ? { kind: OwnerKind.STORE, storeId: product.ownerStoreId }
+                    : { kind: OwnerKind.GLOBAL }
+                : undefined,
             featuredAssetId: product.featuredAsset?.id,
             enabled: false,
             assetIds: product.assets.map(value => value.assetId),
@@ -82,17 +147,13 @@ export const productDuplicator = new EntityDuplicator({
             customFields: await channelAssignmentService.getCustomFieldsToCopy(ctx, Product, product),
         };
 
-        const duplicatedProduct = await productService.create(ctx, productInput);
+        const duplicatedProduct = await productService.create(ctx, productInput, { generatedSlugs: true });
 
         if (args.includeVariants) {
-            const productVariants = await connection.getRepository(ctx, ProductVariant).find({
+            const allVariants = await connection.getRepository(ctx, ProductVariant).find({
                 where: {
                     productId: id,
                     deletedAt: IsNull(),
-                    // A Product can be assigned to a channel without all of its variants
-                    // being assigned too, so the variants are scoped to the active channel
-                    // as well as the parent Product.
-                    channels: { id: ctx.channelId },
                 },
                 relations: {
                     options: {
@@ -100,34 +161,114 @@ export const productDuplicator = new EntityDuplicator({
                     },
                     assets: true,
                     featuredAsset: true,
-                    stockLevels: true,
+                    stockLevels: { stockLocation: true },
                     facetValues: true,
-                    productVariantPrices: true,
                     taxCategory: true,
                 },
             });
-            // Share option groups with the duplicated product instead of copying them
-            if (product.optionGroups?.length) {
-                for (const optionGroup of product.optionGroups) {
-                    await productService.addOptionGroupToProduct(ctx, duplicatedProduct.id, optionGroup.id);
+            // A Store can list a Product without all of its variants, so only the variants which the
+            // active Store lists, with or without a Listing, are copied. A variant which only a
+            // Seller sells there is the Seller's offer, not the shop's, so it is not copied.
+            const inStore = await channelAssignmentService.getStoreIdsOfMembers(
+                ctx,
+                ProductVariant,
+                allVariants.map(v => v.id),
+                [ctx.storeId],
+                { sellerOffers: false },
+            );
+            const productVariants = allVariants.filter(v => !!inStore.get(String(v.id))?.length);
+            // Share option groups with the duplicated product instead of copying them. A product
+            // uses only global groups or its owner's, so a group of another owner is copied, with
+            // its options. Each duplicate makes its own copies: a second duplicate of the same
+            // product copies those groups again, under the same codes.
+            const copiedOptionIds = new Map<string, ID>();
+            for (const optionGroup of product.optionGroups ?? []) {
+                if (optionGroup.deletedAt) {
+                    continue;
                 }
+                if (isOwnedBySameOwnerOrGlobal(optionGroup, duplicatedProduct)) {
+                    await productService.addOptionGroupToProduct(ctx, duplicatedProduct.id, optionGroup.id);
+                    continue;
+                }
+                const groupCopy = await productOptionGroupService.create(ctx, {
+                    code: optionGroup.code,
+                    translations: optionGroup.translations.map(t => ({
+                        languageCode: t.languageCode,
+                        name: t.name,
+                        customFields: t.customFields,
+                    })),
+                    customFields: await channelAssignmentService.getCustomFieldsToCopy(
+                        ctx,
+                        ProductOptionGroup,
+                        optionGroup,
+                    ),
+                });
+                for (const option of optionGroup.options.filter(o => !o.deletedAt)) {
+                    const optionCopy = await productOptionService.create(ctx, groupCopy.id, {
+                        code: option.code,
+                        translations: option.translations.map(t => ({
+                            languageCode: t.languageCode,
+                            name: t.name,
+                            customFields: t.customFields,
+                        })),
+                        customFields: await channelAssignmentService.getCustomFieldsToCopy(
+                            ctx,
+                            ProductOption,
+                            option,
+                        ),
+                    });
+                    copiedOptionIds.set(option.id.toString(), optionCopy.id);
+                }
+                await productService.addOptionGroupToProduct(ctx, duplicatedProduct.id, groupCopy.id);
             }
-            // Read in the same tick, so that the channel-scoped values of all variants take one query
+            // Read in the same tick, so that the Store-scoped values of all variants take one query
             const variantCustomFields = await Promise.all(
                 productVariants.map(variant =>
                     channelAssignmentService.getCustomFieldsToCopy(ctx, ProductVariant, variant),
                 ),
             );
+            const skus = await getCopySkus(
+                ctx,
+                duplicatedProduct,
+                productVariants.map(variant => variant.sku),
+            );
+            // The base prices of the context, in every currency
+            const basePrices = await Promise.all(
+                productVariants.map(variant =>
+                    productVariantService.getProductVariantPrices(ctx, variant.id),
+                ),
+            );
+            // Only the owner of a StockLocation sets its stock, so the copy gets no stock elsewhere.
+            const editableStockLevels = await Promise.all(
+                productVariants.map(async variant => {
+                    const levels = [];
+                    for (const stockLevel of variant.stockLevels) {
+                        const permissions = [Permission.UpdateStockLocation];
+                        if (
+                            await ownerAccessChecker.canEditOrUnmigrated(
+                                ctx,
+                                stockLevel.stockLocation,
+                                permissions,
+                            )
+                        ) {
+                            levels.push(stockLevel);
+                        }
+                    }
+                    return levels;
+                }),
+            );
             const variantInput: CreateProductVariantInput[] = productVariants.map((variant, i) => {
-                // Since we share option groups, variants reference the same option IDs
-                const optionIds = variant.options.map(o => o.id);
-                const price =
-                    variant.productVariantPrices.find(p => idsAreEqual(p.channelId, ctx.channelId))?.price ??
-                    variant.productVariantPrices[0]?.price;
+                // Shared option groups keep their option ids; copied groups have new ones
+                const optionIds = variant.options.map(o => copiedOptionIds.get(o.id.toString()) ?? o.id);
                 return {
                     productId: duplicatedProduct.id,
-                    price: price ?? variant.price,
-                    sku: `${variant.sku}-copy`,
+                    // A variant with no base price is copied without one
+                    prices: basePrices[i].map(p => ({
+                        price: p.price,
+                        currencyCode: p.currencyCode,
+                        customFields: p.customFields,
+                    })),
+                    sku: skus[i],
                     stockOnHand: 1,
                     featuredAssetId: variant.featuredAsset?.id,
                     taxCategoryId: variant.taxCategory?.id,
@@ -143,7 +284,7 @@ export const productDuplicator = new EntityDuplicator({
                     }),
                     optionIds,
                     facetValueIds: variant.facetValues.map(value => value.id),
-                    stockLevels: variant.stockLevels.map(stockLevel => ({
+                    stockLevels: editableStockLevels[i].map(stockLevel => ({
                         stockLocationId: stockLevel.stockLocationId,
                         stockOnHand: stockLevel.stockOnHand,
                         trackInventory: stockLevel.trackInventory,

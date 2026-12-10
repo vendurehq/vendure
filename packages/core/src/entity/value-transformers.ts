@@ -18,6 +18,19 @@ export class DecimalTransformer implements ValueTransformer {
 }
 
 /**
+ * Like {@link DecimalTransformer}, for a nullable column: `null` stays `null`.
+ */
+export class NullableDecimalTransformer implements ValueTransformer {
+    to(value: any): any {
+        return value;
+    }
+
+    from(value: any): any {
+        return value == null ? null : Number.parseFloat(value);
+    }
+}
+
+/**
  * Encrypts a column value on write and decrypts it on read, using the configured
  * {@link EncryptionStrategy}. Used for custom fields marked as `secret`. The strategy is resolved
  * lazily via `getStrategy` because the transformer is created during entity registration, before

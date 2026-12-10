@@ -58,8 +58,33 @@ export interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<
      * @description
      * An optional channelId to limit results to entities assigned to the given Channel. Should
      * only be used when getting entities that implement the {@link ChannelAware} interface.
+     *
+     * @deprecated Use `storeId` for an entity which is assigned to Stores.
      */
     channelId?: ID;
+    /**
+     * @description
+     * Limits the result to an entity in the given Store, as
+     * {@link TransactionalConnection}`.findOneInStore()` does. Only use it with {@link StoreAware}
+     * entities and {@link StoreRecord}s, and not together with `channelId` or `owners`.
+     *
+     * @since 4.0.0
+     */
+    storeId?: ID;
+    /**
+     * @description
+     * Limits the result to an {@link Owned} entity with one of the given owners, as
+     * {@link TransactionalConnection}`.findOneOwnedBy()` does. An empty array finds nothing, so
+     * the entity is reported as not found. Only use it with entities declared with
+     * {@link OwnerColumns}, and not together with `channelId` or `storeId`.
+     *
+     * Owner scoping is opt-in for each call: the owners are not derived from the active
+     * RequestContext here. Deriving them from the scope of the active user's role belongs with
+     * the permission checks, not with this data-access method.
+     *
+     * @since 4.0.0
+     */
+    owners?: readonly EntityOwner[];
     /**
      * @description
      * If set to a positive integer, it will retry getting the entity in case it is initially not
@@ -87,3 +112,16 @@ export interface GetEntityOrThrowOptions<T = any> extends VendureFindOneOptions<
      */
     includeSoftDeleted?: boolean;
 }
+
+/**
+ * @description
+ * An owner of an {@link Owned} entity, used to limit queries to entities with given owners:
+ * entities owned globally (both owner columns null), by a Store, or by a Seller.
+ *
+ * @docsCategory data-access
+ * @since 4.0.0
+ */
+export type EntityOwner =
+    | { kind: 'global' }
+    | { kind: 'store'; storeId: ID }
+    | { kind: 'seller'; sellerId: ID };

@@ -1,7 +1,7 @@
 // this file relies on definitions that are only available at runtime, therefore we use gql here.
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { mergeConfig, Product, ProductVariant, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -86,28 +86,15 @@ describe('Relation custom fields and Channels', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        await adminClient.query(
-            gql`
-                mutation ($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        ... on Channel {
-                            id
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    code: 'second',
-                    token: SECOND_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            },
-        );
+        await createStore(adminClient, {
+            code: 'second',
+            token: SECOND_CHANNEL_TOKEN,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.USD,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
+        });
         // Created in the second Channel, so it is in both the second and the default Channel.
         // The products from the CSV are only in the default Channel.
         const { createProduct } = await inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>

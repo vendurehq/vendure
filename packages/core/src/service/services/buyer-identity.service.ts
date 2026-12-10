@@ -40,12 +40,22 @@ export class BuyerIdentityService {
      * Customer. For a Customer that is deleted or not in the active Channel, `getCustomerId()` and
      * `getCustomer()` both give `undefined`. So `getCustomerId()` loads the Customer too: one query
      * for each Customer and request, shared with `getCustomer()`.
+     *
+     * With the `companyId` option, `getCompany()` gives that Company, for a Customer who buys for one
+     * of several. Core has no Company yet, so it does not check that the Customer belongs to it: a
+     * strategy that reads the Company must check this.
      */
-    forCustomer(ctx: RequestContext, customerId: ID | null | undefined): Buyer {
+    forCustomer(
+        ctx: RequestContext,
+        customerId: ID | null | undefined,
+        options: { companyId?: ID | null } = {},
+    ): Buyer {
         const id = customerId ?? undefined;
         return {
             getCustomerId: async () => (await this.getCustomer(ctx, id))?.id,
             getCustomer: () => this.getCustomer(ctx, id),
+            getCompany: () =>
+                Promise.resolve(options.companyId == null ? undefined : { id: options.companyId }),
         };
     }
 
@@ -58,6 +68,7 @@ export class BuyerIdentityService {
         return {
             getCustomerId: () => this.getActiveCustomerId(ctx),
             getCustomer: async () => this.getCustomer(ctx, await this.getActiveCustomerId(ctx)),
+            getCompany: () => Promise.resolve(undefined),
         };
     }
 

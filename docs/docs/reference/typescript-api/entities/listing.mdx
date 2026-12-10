@@ -1,0 +1,106 @@
+---
+title: "Listing"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/listing/listing.entity.ts" sourceLine="52" packageName="@vendure/core" since="4.0.0" />
+
+An offer of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) in a [Store](/reference/typescript-api/entities/store#store): one row per (variant, Store, Seller).
+A Listing with no Seller is the shop's own offer. Its `status` says whether the variant is on
+sale in the Store.
+
+A Store lists some variants without a row:
+
+- the variants of a global Product, in a Store whose `globalCatalog` is `ALL`;
+- the variants of a Product the Store owns, in that Store.
+
+Such a variant is listed as if it had an `APPROVED` Listing. Pausing it there writes a row with
+`PAUSED`. In a Store whose `globalCatalog` is `SELECTED`, a global variant is listed only with a
+Listing row.
+
+The shop's Listing also holds the values of the variant's Store-scoped custom fields in the
+Store, in `customFields`.
+
+```ts title="Signature"
+class Listing extends VendureEntity {
+    constructor(input?: DeepPartial<Listing>)
+    @ManyToOne(type => ProductVariant, { onDelete: 'CASCADE' })
+    productVariant: ProductVariant;
+    @EntityId()
+    productVariantId: ID;
+    @ManyToOne(type => Store, { onDelete: 'CASCADE' })
+    store: Store;
+    @EntityId()
+    storeId: ID;
+    @Index()
+    @ManyToOne(type => Seller, { nullable: true, onDelete: 'RESTRICT' })
+    seller: Seller | null;
+    @EntityId({ nullable: true })
+    sellerId: ID | null;
+    @ScopeKeyColumn(['sellerId'])
+    readonly sellerScopeKey: string;
+    @Column('varchar', { length: 16, default: ListingStatus.APPROVED })
+    status: ListingStatus;
+    @Column(type => CustomListingFields)
+    customFields: CustomListingFields & Partial<CustomProductVariantFields>;
+}
+```
+* Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
+
+
+
+<div className="members-wrapper">
+
+### productVariant
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>`}   />
+
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
+The Seller of the offer, or `null` for the shop's own offer.
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### sellerScopeKey
+
+<MemberInfo kind="property" type={`string`}   />
+
+The Seller as one key, so that a Listing is unique per (variant, Store, Seller), also with no
+Seller. See [ScopeKeyColumn](/reference/typescript-api/entities/scope-key-column#scopekeycolumn).
+### status
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>`} default={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.APPROVED`}   />
+
+Whether the variant is on sale in the Store. It is available there only if it is also enabled
+globally (`ProductVariant.enabled`).
+### customFields
+
+<MemberInfo kind="property" type={`CustomListingFields &#38; Partial<CustomProductVariantFields>`}   />
+
+The Listing's own custom fields, declared as `customFields.Listing` in the config: the
+details of an offer, such as a Seller's own SKU, condition or lead time. A shop Listing also
+holds here the values of the ProductVariant's Store-scoped custom fields in this Store (see
+[ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment)). The names of the two can't overlap, which Vendure checks at
+startup.
+
+
+</div>

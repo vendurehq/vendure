@@ -1,10 +1,9 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Permission } from '@vendure/common/lib/generated-types';
 
-import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerGroup } from '../../../entity/customer-group/customer-group.entity';
 import { TaxRate } from '../../../entity/tax-rate/tax-rate.entity';
-import { RoleService } from '../../../service/services/role.service';
+import { toOwnerResult } from '../../../service/helpers/utils/owner-scope';
 import { TaxRateService } from '../../../service/services/tax-rate.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
@@ -25,5 +24,13 @@ export class TaxRateEntityResolver {
         }
 
         return (await this.taxRateService.findOne(ctx, taxRate.id))?.customerGroup;
+    }
+}
+
+@Resolver('TaxRate')
+export class TaxRateAdminEntityResolver {
+    @ResolveField()
+    owner(@Parent() taxRate: TaxRate) {
+        return toOwnerResult(taxRate);
     }
 }

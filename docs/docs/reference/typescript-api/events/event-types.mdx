@@ -104,27 +104,6 @@ class ApiKeyEvent extends VendureEntityEvent<ApiKey, ApiKeyInputTypes> {
 
 
 </div>
-## AssetChannelEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/asset-channel-event.ts" sourceLine="15" packageName="@vendure/core" />
-
-This event is fired whenever an [Asset](/reference/typescript-api/entities/asset#asset) is assigned or removed
-From a channel.
-
-```ts title="Signature"
-class AssetChannelEvent extends VendureEvent {
-    constructor(ctx: RequestContext, asset: Asset, channelId: ID, type: 'assigned' | 'removed')
-}
-```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
 ## AssetEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/asset-event.ts" sourceLine="18" packageName="@vendure/core" since="1.4" />
@@ -192,15 +171,39 @@ class BootstrappedEvent extends VendureEvent {
 
 
 </div>
-## ChangeChannelEvent
+## BuyerVisibilityChangeEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/change-channel-event.ts" sourceLine="17" packageName="@vendure/core" since="1.4" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/buyer-visibility-change-event.ts" sourceLine="17" packageName="@vendure/core" since="4.0.0" />
 
-This event is fired whenever an [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entity is assigned or removed
-from a channel. The entity property contains the value before updating the channels.
+This event is fired when `BuyerVisibilityService.invalidate()` clears cached buyer visibility:
+for some Customers, for a Store, or for everyone when neither is given. Vendure calls it when a
+Customer's groups or Store links change, and a plugin that implements a [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy)calls it when its own data changes.
 
 ```ts title="Signature"
-class ChangeChannelEvent<T extends ChannelAware & VendureEntity> extends VendureEvent {
+class BuyerVisibilityChangeEvent extends VendureEvent {
+    constructor(ctx: RequestContext, customerIds: ID[] | undefined, storeId: ID | undefined)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## ChangeChannelEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/change-channel-event.ts" sourceLine="21" packageName="@vendure/core" since="1.4" />
+
+This event is fired whenever an [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entity, or a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant), is
+assigned or removed from a channel. The entity property contains the value before updating the
+channels. A ProductVariant is assigned to the Store of the Channel with a [Listing](/reference/typescript-api/entities/listing#listing), which
+[ListingEvent](/reference/typescript-api/events/event-types#listingevent) reports too.
+
+```ts title="Signature"
+class ChangeChannelEvent<T extends StoreListed> extends VendureEvent {
     constructor(ctx: RequestContext, entity: T, channelIds: ID[], type: 'assigned' | 'removed', entityType?: Type<T>)
 }
 ```
@@ -225,70 +228,6 @@ class ChannelEvent extends VendureEntityEvent<Channel, ChannelInputTypes> {
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`Channel`](/reference/typescript-api/entities/channel#channel)`, ChannelInputTypes>`
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
-## ChannelStockSetting
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/channel-stock-settings-event.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
-
-The Channel settings which decide which of its ProductVariants are in stock, as reported by
-[ChannelStockSettingsEvent](/reference/typescript-api/events/event-types#channelstocksettingsevent).
-
-```ts title="Signature"
-type ChannelStockSetting = 'trackInventory' | 'outOfStockThreshold'
-```
-## ChannelStockSettingsEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/channel-stock-settings-event.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
-
-This event is fired when the `trackInventory` or `outOfStockThreshold` setting of a
-[Channel](/reference/typescript-api/entities/channel#channel) changes. `trackInventory` is the default for every ProductVariant and StockLevel
-set to `INHERIT`, and `outOfStockThreshold` is used by every ProductVariant with
-`useGlobalOutOfStockThreshold`, so which of the Channel's variants are in stock can change.
-Search plugins subscribe to it to reindex the Channel.
-
-Unlike [ChannelEvent](/reference/typescript-api/events/event-types#channelevent), it is only fired when a value actually changes, not on every
-update which includes it. `changed` lists the settings which changed; `channel` holds the new
-values.
-
-```ts title="Signature"
-class ChannelStockSettingsEvent extends VendureEvent {
-    constructor(ctx: RequestContext, channel: Channel, changed: ChannelStockSetting[])
-}
-```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
-## ChannelTaxCountryEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/channel-tax-country-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
-
-This event is fired when the `taxCountryCode` of a [Channel](/reference/typescript-api/entities/channel#channel) changes. The tax country
-chooses the rate that the Channel's tax-inclusive prices include, and the tax rate of prices with
-no shipping country, so the prices of the Channel's variants can change. Search plugins subscribe
-to it to reindex the Channel.
-
-Unlike [ChannelEvent](/reference/typescript-api/events/event-types#channelevent), it is only fired when the value actually changes. `channel` holds
-the new value, and `previousTaxCountryCode` the old one.
-
-```ts title="Signature"
-class ChannelTaxCountryEvent extends VendureEvent {
-    constructor(ctx: RequestContext, channel: Channel, previousTaxCountryCode: string | null)
-}
-```
-* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
 
 
 
@@ -330,6 +269,31 @@ argument is an array of ids of all ProductVariants which:
 ```ts title="Signature"
 class CollectionModificationEvent extends VendureEvent {
     constructor(ctx: RequestContext, collection: Collection, productVariantIds: ID[])
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## CollectionStoreEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/collection-store-event.ts" sourceLine="21" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when a [Collection](/reference/typescript-api/entities/collection#collection) is assigned to a [Store](/reference/typescript-api/entities/store#store), or removed from
+it. `listed` says whether the Store lists the Collection before and after the change (see
+[StoreListingChange](/reference/typescript-api/events/event-types#storelistingchange)). It is fired for every Collection in the request, also when nothing
+changes: assigning a Collection which the Store already lists gives
+`{ before: true, after: true }`, and removing one which it does not list gives
+`{ before: false, after: false }`.
+
+```ts title="Signature"
+class CollectionStoreEvent extends VendureEvent {
+    constructor(ctx: RequestContext, collection: Collection, store: Store, listed: StoreListingChange)
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
@@ -457,6 +421,109 @@ class CustomerGroupEvent extends VendureEntityEvent<CustomerGroup, CustomerGroup
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`CustomerGroup`](/reference/typescript-api/entities/customer-group#customergroup)`, CustomerGroupInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## CustomerImpersonationEventInput
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/customer-impersonation-event.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+
+The ids which a [CustomerImpersonationEvent](/reference/typescript-api/events/event-types#customerimpersonationevent) carries.
+
+```ts title="Signature"
+interface CustomerImpersonationEventInput {
+    sessionId: ID;
+    administratorId: ID;
+    customerId: ID;
+}
+```
+
+<div className="members-wrapper">
+
+### sessionId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The id of the impersonation session.
+### administratorId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The id of the Administrator who logged in as the Customer.
+### customerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The id of the Customer.
+
+
+</div>
+## CustomerImpersonationEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/customer-impersonation-event.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when an Administrator logs in to the storefront as a Customer (`started`),
+and when that session ends (`ended`). The `reason` of an `ended` event is:
+
+- `logout`: the storefront called the `logout` mutation in the session.
+- `ended-by-administrator`: an administrator called the `endCustomerImpersonationSession` mutation.
+- `expired`: the session reached its time limit and the clean-sessions job removed it. The
+  event is fired when the job runs, so it can come later than the end of the session.
+
+```ts title="Signature"
+class CustomerImpersonationEvent extends VendureEvent {
+    constructor(ctx: RequestContext, type: 'started' | 'ended', input: CustomerImpersonationEventInput, reason?: 'logout' | 'ended-by-administrator' | 'expired')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## CustomerPoolEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/customer-pool-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool) is added, updated or deleted.
+
+It is not fired for the default pool which Vendure creates itself.
+
+```ts title="Signature"
+class CustomerPoolEvent extends VendureEntityEvent<CustomerPool, CustomerPoolInputTypes> {
+    constructor(ctx: RequestContext, entity: CustomerPool, type: 'created' | 'updated' | 'deleted', input?: CustomerPoolInputTypes)
+}
+```
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`CustomerPool`](/reference/typescript-api/entities/customer-pool#customerpool)`, CustomerPoolInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## CustomerStoreEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/customer-store-event.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [Customer](/reference/typescript-api/entities/customer#customer) is linked to a [Store](/reference/typescript-api/entities/store#store), or unlinked from
+it. See [CustomerStore](/reference/typescript-api/entities/customer-store#customerstore).
+
+```ts title="Signature"
+class CustomerStoreEvent extends VendureEvent {
+    constructor(ctx: RequestContext, customerId: ID, storeId: ID, type: 'linked' | 'unlinked')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
 
 
 
@@ -654,6 +721,72 @@ class InitializerEvent extends VendureEvent {
 
 
 </div>
+## ListingStatusChange
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+The status of a [Listing](/reference/typescript-api/entities/listing#listing) before and after a change, as reported by [ListingEvent](/reference/typescript-api/events/event-types#listingevent).
+`null` means that the Store does not list the variant. A variant which the Store lists without a
+row (see [Listing](/reference/typescript-api/entities/listing#listing)) has the status `APPROVED`. The two values can be equal: assigning a
+variant which the Store already lists gives `APPROVED` for both.
+
+```ts title="Signature"
+interface ListingStatusChange {
+    before: ListingStatus | null;
+    after: ListingStatus | null;
+}
+```
+
+<div className="members-wrapper">
+
+### before
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a> | null`}   />
+
+
+### after
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a> | null`}   />
+
+
+
+
+</div>
+## ListingEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/listing-event.ts" sourceLine="47" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when the [Listing](/reference/typescript-api/entities/listing#listing) of a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) in a [Store](/reference/typescript-api/entities/store#store) is
+written: when the variant is created, assigned to the Store or removed from it, or when its
+`enabledInChannel` changes, and when a Seller's Listing is created or its status is set
+(`ListingService`). `seller` is the Seller of the Listing, or `null` for the shop's own.
+`status` gives the Listing's status before and after the change (see
+[ListingStatusChange](/reference/typescript-api/events/event-types#listingstatuschange)). It is fired for every variant in the request, also when nothing
+changes.
+
+`variantCreated` is `true` when the Listing is written as the variant is created. Creating a
+variant publishes it only for the Stores in which the variant gets a Listing row: the active
+Store, the default Store, the other Stores of its Product and the Product's owner Store. It is not
+published for the `ALL` Stores which list a new global variant without a row. The
+[ProductVariantEvent](/reference/typescript-api/events/event-types#productvariantevent) of type `created` covers the variant in all its Stores, so a
+subscriber which reacts to both can skip these.
+
+It replaces the `ProductVariantChannelEvent`.
+
+```ts title="Signature"
+class ListingEvent extends VendureEvent {
+    constructor(ctx: RequestContext, productVariant: ProductVariant, store: Store, seller: Seller | null, status: ListingStatusChange, variantCreated:  = false)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
 ## LoginEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/login-event.ts" sourceLine="12" packageName="@vendure/core" />
@@ -683,6 +816,101 @@ This event is fired when a user logs out via the shop or admin API `logout` muta
 ```ts title="Signature"
 class LogoutEvent extends VendureEvent {
     constructor(ctx: RequestContext)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## MarketEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/market-event.ts" sourceLine="24" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [Market](/reference/typescript-api/entities/market#market) is added, updated or deleted through the
+[MarketService](/reference/typescript-api/services/market-service#marketservice). The Market of a Channel's Store which the Channel mirrors is also
+written when the Channel is, which publishes a [ChannelEvent](/reference/typescript-api/events/event-types#channelevent) instead.
+
+```ts title="Signature"
+class MarketEvent extends VendureEntityEvent<Market, MarketInputTypes> {
+    constructor(ctx: RequestContext, entity: Market, type: 'created' | 'updated' | 'deleted', input?: MarketInputTypes)
+}
+```
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`Market`](/reference/typescript-api/entities/market#market)`, MarketInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## MarketTaxSetting
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/market-tax-settings-event.ts" sourceLine="15" packageName="@vendure/core" since="4.0.0" />
+
+A tax setting of a [Market](/reference/typescript-api/entities/market#market) which can change the prices of its variants.
+
+```ts title="Signature"
+type MarketTaxSetting = 'taxCountryCode' | 'pricesIncludeTax' | 'defaultTaxZone'
+```
+## MarketTaxSettings
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/market-tax-settings-event.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+
+The tax settings of a [Market](/reference/typescript-api/entities/market#market) before a change.
+
+```ts title="Signature"
+interface MarketTaxSettings {
+    taxCountryCode: string | null;
+    pricesIncludeTax: boolean;
+    defaultTaxZoneId: ID | null;
+}
+```
+
+<div className="members-wrapper">
+
+### taxCountryCode
+
+<MemberInfo kind="property" type={`string | null`}   />
+
+
+### pricesIncludeTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### defaultTaxZoneId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+
+
+</div>
+## MarketTaxSettingsEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/market-tax-settings-event.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when a tax setting of a [Market](/reference/typescript-api/entities/market#market) changes: its `taxCountryCode`,
+`pricesIncludeTax` or default tax Zone. The tax country chooses the rate that tax-inclusive prices
+include, and the tax rate of prices with no shipping country, and the default tax Zone the rate
+of prices with no shipping address, so the prices of the Market's variants can change. Search
+plugins subscribe to it to reindex the Market's Store.
+
+Unlike [MarketEvent](/reference/typescript-api/events/event-types#marketevent), it is only fired when a value actually changes. `market` holds the
+new values, `changed` names the settings which changed, and `previous` holds the old values.
+
+It replaces the `ChannelTaxCountryEvent` of earlier v4 pre-releases: the tax settings belong to
+the Market.
+
+```ts title="Signature"
+class MarketTaxSettingsEvent extends VendureEvent {
+    constructor(ctx: RequestContext, market: Market, changed: MarketTaxSetting[], previous: MarketTaxSettings)
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
@@ -862,16 +1090,73 @@ class PaymentStateTransitionEvent extends VendureEvent {
 
 
 </div>
-## ProductChannelEvent
+## PriceListEntryEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-channel-event.ts" sourceLine="15" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/price-list-entry-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
 
-This event is fired whenever a [Product](/reference/typescript-api/entities/product#product) is added, updated
-or deleted.
+This event is fired whenever entries of a [PriceList](/reference/typescript-api/entities/price-list#pricelist) are created, updated (`upserted`)
+or deleted, once per call, with all of the entries.
+
+It extends [VendureEvent](/reference/typescript-api/events/vendure-event#vendureevent) rather than [VendureEntityEvent](/reference/typescript-api/events/vendure-entity-event#vendureentityevent), because one call writes
+many entries, and a list may have thousands: one event per call carries them all, where an
+entity event would carry one entity.
 
 ```ts title="Signature"
-class ProductChannelEvent extends VendureEvent {
-    constructor(ctx: RequestContext, product: Product, channelId: ID, type: 'assigned' | 'removed')
+class PriceListEntryEvent extends VendureEvent {
+    constructor(ctx: RequestContext, priceList: PriceList, entries: PriceListEntry[], type: 'upserted' | 'deleted')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## PriceListEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/price-list-event.ts" sourceLine="19" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [PriceList](/reference/typescript-api/entities/price-list#pricelist) is created, updated or deleted through the
+PriceListService. It is not fired for the base lists which Vendure creates with a Store.
+
+```ts title="Signature"
+class PriceListEvent extends VendureEntityEvent<PriceList, PriceListInputTypes> {
+    constructor(ctx: RequestContext, entity: PriceList, type: 'created' | 'updated' | 'deleted', input?: PriceListInputTypes)
+}
+```
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`PriceList`](/reference/typescript-api/entities/price-list#pricelist)`, PriceListInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## PriceListValidityEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/price-list-validity-event.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when the validity of [PriceList](/reference/typescript-api/entities/price-list#pricelist)s has started or ended since the last
+run of the [priceListValidityTask](/reference/typescript-api/scheduled-tasks/price-list-validity-task#pricelistvaliditytask). Nothing is written to a list when its validity starts
+or ends, so no [PriceListEvent](/reference/typescript-api/events/event-types#pricelistevent) is fired for it. Subscribe to this event to update anything
+which stores prices, such as a search index.
+
+Each list carries its owner, its `currencyCode` and its `markets`. An empty `markets` array means
+every Market of the currency within the owner's reach. A list whose validity both started and
+ended since the last run is in both arrays. Disabled lists are left out.
+
+Delivery is at least once, so the same change may be reported again.
+
+The task, and so this event, needs a scheduler strategy, such as that of the
+[DefaultSchedulerPlugin](/reference/typescript-api/scheduled-tasks/default-scheduler-plugin#defaultschedulerplugin). The default strategy runs no tasks.
+
+```ts title="Signature"
+class PriceListValidityEvent extends VendureEvent {
+    constructor(ctx: RequestContext, started: PriceList[], ended: PriceList[])
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
@@ -967,15 +1252,19 @@ class ProductOptionGroupEvent extends VendureEntityEvent<
 
 
 </div>
-## ProductVariantChannelEvent
+## ProductStoreEvent
 
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-variant-channel-event.ts" sourceLine="14" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-store-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
 
-This event is fired whenever a [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) is assigned or removed from a [Channel](/reference/typescript-api/entities/channel#channel).
+This event is fired when a [Product](/reference/typescript-api/entities/product#product) is assigned to a [Store](/reference/typescript-api/entities/store#store), or removed from it.
+`listed` says whether the Store lists the Product before and after the change (see
+[StoreListingChange](/reference/typescript-api/events/event-types#storelistingchange)). It is fired for every Product in the request, also when nothing
+changes: assigning a Product which the Store already lists gives `{ before: true, after: true }`,
+and removing one which it does not list gives `{ before: false, after: false }`.
 
 ```ts title="Signature"
-class ProductVariantChannelEvent extends VendureEvent {
-    constructor(ctx: RequestContext, productVariant: ProductVariant, channelId: ID, type: 'assigned' | 'removed')
+class ProductStoreEvent extends VendureEvent {
+    constructor(ctx: RequestContext, product: Product, store: Store, listed: StoreListingChange)
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
@@ -1008,39 +1297,16 @@ class ProductVariantEvent extends VendureEntityEvent<ProductVariant[], ProductVa
 
 
 </div>
-## ProductVariantPriceEvent
-
-<GenerationInfo sourceFile="packages/core/src/event-bus/events/product-variant-price-event.ts" sourceLine="17" packageName="@vendure/core" since="2.2.0" />
-
-This event is fired whenever a [ProductVariantPrice](/reference/typescript-api/entities/product-variant-price#productvariantprice) is added, updated or deleted.
-
-```ts title="Signature"
-class ProductVariantPriceEvent extends VendureEntityEvent<
-    ProductVariantPrice[],
-    ProductVariantInputTypes
-> {
-    constructor(ctx: RequestContext, entity: ProductVariantPrice[], type: 'created' | 'updated' | 'deleted', input?: ProductVariantInputTypes)
-}
-```
-* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<     `[`ProductVariantPrice`](/reference/typescript-api/entities/product-variant-price#productvariantprice)`[],     ProductVariantInputTypes >`
-
-
-
-<div className="members-wrapper">
-
-
-
-</div>
 ## PromotionEvent
 
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/promotion-event.ts" sourceLine="18" packageName="@vendure/core" />
 
 This event is fired whenever a [Promotion](/reference/typescript-api/entities/promotion#promotion) is added, updated
-or deleted.
+or deleted. When an update changes the owner, `previousOwner` holds the owner it had.
 
 ```ts title="Signature"
 class PromotionEvent extends VendureEntityEvent<Promotion, PromotionInputTypes> {
-    constructor(ctx: RequestContext, entity: Promotion, type: 'created' | 'updated' | 'deleted', input?: PromotionInputTypes)
+    constructor(ctx: RequestContext, entity: Promotion, type: 'created' | 'updated' | 'deleted', input?: PromotionInputTypes, previousOwner?: { ownerStoreId: ID | null; ownerSellerId: ID | null })
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`Promotion`](/reference/typescript-api/entities/promotion#promotion)`, PromotionInputTypes>`
@@ -1117,8 +1383,8 @@ class RefundStateTransitionEvent extends VendureEvent {
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/role-assignment-event.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
 
 This event is fired whenever [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment) rows of a [User](/reference/typescript-api/entities/user#user) change, i.e. when
-a Role is granted to or revoked from the User on a specific Channel. The `assignments` property
-contains only the `(roleId, channelId)` pairs which were added (`'assigned'`) or removed
+a Role is granted to or revoked from the User at a scope: globally, in a Store or for a Seller.
+The `assignments` property contains only the `(roleId, scope)` pairs which were added (`'assigned'`) or removed
 (`'removed'`) by the write; unchanged pairs are not included. A write which changes nothing
 emits no event.
 
@@ -1127,15 +1393,15 @@ and Administrators created via external authentication. It is emitted for grants
 actor or an authentication strategy (`assignRolesToUser` / `removeRolesFromUser`, the
 `roleAssignments` and deprecated `roleIds` inputs of the administrator and API-key mutations,
 SSO administrator creation, the bootstrap SuperAdmin seed). Deleting an Administrator, an API
-key or a Channel emits `'removed'` for the rows it removes. Rows written by
+key, a Channel or a Seller emits `'removed'` for the rows it removes. Rows written by
 [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) are not reported.
 
 This event replaces the `RoleChangeEvent` removed in v4.0.0, which was keyed on the
-Administrator and could not express the Channel a Role was granted on.
+Administrator and could not express where a Role was granted.
 
 ```ts title="Signature"
 class RoleAssignmentEvent extends VendureEvent {
-    constructor(ctx: RequestContext, user: User, assignments: RoleAssignmentInput[], type: 'assigned' | 'removed')
+    constructor(ctx: RequestContext, user: User, assignments: RoleAssignmentPair[], type: 'assigned' | 'removed')
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
@@ -1159,6 +1425,28 @@ class RoleEvent extends VendureEntityEvent<Role, RoleInputTypes> {
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`Role`](/reference/typescript-api/entities/role#role)`, RoleInputTypes>`
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## SalesChannelEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/sales-channel-event.ts" sourceLine="28" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired whenever a [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) is added, updated or deleted through the
+[SalesChannelService](/reference/typescript-api/services/sales-channel-service#saleschannelservice). The SalesChannel which mirrors a Channel is also written when the
+Channel is, which publishes a [ChannelEvent](/reference/typescript-api/events/event-types#channelevent) instead.
+
+```ts title="Signature"
+class SalesChannelEvent extends VendureEntityEvent<SalesChannel, SalesChannelInputTypes> {
+    constructor(ctx: RequestContext, entity: SalesChannel, type: 'created' | 'updated' | 'deleted', input?: SalesChannelInputTypes)
+}
+```
+* Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`SalesChannel`](/reference/typescript-api/entities/sales-channel#saleschannel)`, SalesChannelInputTypes>`
 
 
 
@@ -1212,11 +1500,11 @@ class SellerEvent extends VendureEntityEvent<Seller, SellerInputTypes> {
 <GenerationInfo sourceFile="packages/core/src/event-bus/events/shipping-method-event.ts" sourceLine="18" packageName="@vendure/core" />
 
 This event is fired whenever a [ShippingMethod](/reference/typescript-api/entities/shipping-method#shippingmethod) is added, updated
-or deleted.
+or deleted. When an update changes the owner, `previousOwner` holds the owner it had.
 
 ```ts title="Signature"
 class ShippingMethodEvent extends VendureEntityEvent<ShippingMethod, ShippingMethodInputTypes> {
-    constructor(ctx: RequestContext, entity: ShippingMethod, type: 'created' | 'updated' | 'deleted', input?: ShippingMethodInputTypes)
+    constructor(ctx: RequestContext, entity: ShippingMethod, type: 'created' | 'updated' | 'deleted', input?: ShippingMethodInputTypes, previousOwner?: { ownerStoreId: ID | null; ownerSellerId: ID | null })
 }
 ```
 * Extends: [`VendureEntityEvent`](/reference/typescript-api/events/vendure-entity-event#vendureentityevent)`<`[`ShippingMethod`](/reference/typescript-api/entities/shipping-method#shippingmethod)`, ShippingMethodInputTypes>`
@@ -1333,6 +1621,152 @@ Fetch them via the [OrderService](/reference/typescript-api/services/order-servi
 ```ts title="Signature"
 class StockShortfallEvent extends VendureEvent {
     constructor(ctx: RequestContext, order: Order, shortfalls: StockShortfall[])
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## StoreAssignmentEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-assignment-event.ts" sourceLine="21" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when an entity which is assigned to Stores, such as a [StoreAware](/reference/typescript-api/entities/interfaces#storeaware)
+entity, is assigned to Stores or removed from them. `storeIds` holds only the Stores whose
+assignment changed, and `entity` is the entity as it was loaded before the change.
+
+The [StoreAssignmentService](/reference/typescript-api/service-helpers/store-assignment-service#storeassignmentservice) publishes it. While Channel still exists, `ChannelService`
+also publishes it when it assigns a Product or Collection, whose `channels` relation is keyed by
+Store, alongside the deprecated [ChangeChannelEvent](/reference/typescript-api/events/event-types#changechannelevent).
+
+```ts title="Signature"
+class StoreAssignmentEvent<T extends VendureEntity = VendureEntity> extends VendureEvent {
+    constructor(ctx: RequestContext, entity: T, entityType: Type<T>, storeIds: ID[], type: 'assigned' | 'removed')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## StoreGlobalCatalogEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-global-catalog-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when the `globalCatalog` setting of a [Store](/reference/typescript-api/entities/store#store) changes. The setting
+decides which global Products the Store lists without a row of its own: all of them (`ALL`), or
+only those it has a row for (`SELECTED`). So the change can list or unlist every global Product
+in the Store at once, and no [ListingEvent](/reference/typescript-api/events/event-types#listingevent) or [ProductStoreEvent](/reference/typescript-api/events/event-types#productstoreevent) is fired for
+them. Search plugins subscribe to it to reindex the Store.
+
+It is only fired when the value actually changes. `store` holds the new value, and `previous`
+the old one.
+
+```ts title="Signature"
+class StoreGlobalCatalogEvent extends VendureEvent {
+    constructor(ctx: RequestContext, store: Store, previous: StoreGlobalCatalog)
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## StoreLinkEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-link-event.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired by the [StoreLinkService](/reference/typescript-api/service-helpers/store-link-service#storelinkservice) whenever a root is linked to a
+[Store](/reference/typescript-api/entities/store#store), or unlinked from it. `linkEntity` is the [StoreLink](/reference/typescript-api/entities/store-link#storelink) subclass, which tells
+the kinds of root apart. Customer links publish a [CustomerStoreEvent](/reference/typescript-api/events/event-types#customerstoreevent) instead.
+
+It can be published twice for one change, by two concurrent requests, so subscribers must
+tolerate a repeat.
+
+```ts title="Signature"
+class StoreLinkEvent extends VendureEvent {
+    constructor(ctx: RequestContext, linkEntity: Type<StoreLink>, rootId: ID, storeId: ID, type: 'linked' | 'unlinked')
+}
+```
+* Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)
+
+
+
+<div className="members-wrapper">
+
+
+
+</div>
+## StoreListingChange
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-listing-change.ts" sourceLine="12" packageName="@vendure/core" since="4.0.0" />
+
+Whether a [Store](/reference/typescript-api/entities/store#store) lists an entity before and after a change, as reported by
+[ProductStoreEvent](/reference/typescript-api/events/event-types#productstoreevent) and [CollectionStoreEvent](/reference/typescript-api/events/event-types#collectionstoreevent). The two values can be equal:
+assigning an entity which the Store already lists gives `true` for both, and removing one which
+it does not list gives `false` for both.
+
+```ts title="Signature"
+interface StoreListingChange {
+    before: boolean;
+    after: boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### before
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### after
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+
+
+</div>
+## StoreStockSetting
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-stock-settings-event.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+
+The Store settings which decide which of its ProductVariants are in stock, as reported by
+[StoreStockSettingsEvent](/reference/typescript-api/events/event-types#storestocksettingsevent).
+
+```ts title="Signature"
+type StoreStockSetting = 'trackInventory' | 'outOfStockThreshold'
+```
+## StoreStockSettingsEvent
+
+<GenerationInfo sourceFile="packages/core/src/event-bus/events/store-stock-settings-event.ts" sourceLine="31" packageName="@vendure/core" since="4.0.0" />
+
+This event is fired when the `trackInventory` or `outOfStockThreshold` setting of a
+[Store](/reference/typescript-api/entities/store#store) changes. `trackInventory` is the default for every ProductVariant and StockLevel
+set to `INHERIT`, and `outOfStockThreshold` is used by every ProductVariant with
+`useGlobalOutOfStockThreshold`, so which of the Store's variants are in stock can change.
+Search plugins subscribe to it to reindex the Store.
+
+It is only fired when a value actually changes. `changed` lists the settings which changed;
+`store` holds the new values.
+
+```ts title="Signature"
+class StoreStockSettingsEvent extends VendureEvent {
+    constructor(ctx: RequestContext, store: Store, changed: StoreStockSetting[])
 }
 ```
 * Extends: [`VendureEvent`](/reference/typescript-api/events/vendure-event#vendureevent)

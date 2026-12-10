@@ -16,6 +16,7 @@ import { Translated } from '../../../common/types/locale-types';
 import { CollectionFilter } from '../../../config/catalog/collection-filter';
 import { Asset, Collection, ProductVariant } from '../../../entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
+import { readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
 import { CollectionService } from '../../../service/services/collection.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -159,6 +160,7 @@ export class CollectionEntityResolver {
         } else {
             children = (await this.collectionService.getChildren(ctx, collection.id)) as any;
         }
+        // TODO(v4-channels P1-2): the Shop API shows children which the Store does not list (getChildren is not scoped to a Store).
         return children.filter(c => (apiType === 'shop' ? !c.isPrivate : true));
     }
 
@@ -168,7 +170,8 @@ export class CollectionEntityResolver {
         @Parent() collection: Collection,
     ): Promise<Asset | undefined> {
         if (collection.featuredAsset !== undefined) {
-            return collection.featuredAsset;
+            // A featured Asset owned by another Store is not shown, as in getFeaturedAsset()
+            return readableOrUndefined(ctx, collection.featuredAsset);
         }
         return this.assetService.getFeaturedAsset(ctx, collection);
     }

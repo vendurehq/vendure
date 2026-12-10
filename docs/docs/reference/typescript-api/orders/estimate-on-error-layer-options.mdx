@@ -1,0 +1,26 @@
+---
+title: "EstimateOnErrorLayerOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/config/order/estimate-on-error-layer.ts" sourceLine="26" packageName="@vendure/core" since="4.0.0" />
+
+Options of [EstimateOnErrorLayer](/reference/typescript-api/orders/estimate-on-error-layer#estimateonerrorlayer).
+
+```ts title="Signature"
+interface EstimateOnErrorLayerOptions {
+    shouldEstimate: (error: unknown) => boolean;
+}
+```
+
+<div className="members-wrapper">
+
+### shouldEstimate
+
+<MemberInfo kind="property" type={`(error: unknown) => boolean`}   />
+
+Whether an error of the strategy inside gives an estimate, for example a timeout or a
+network error of the price service. Any other error is thrown, so a bug in the strategy
+doesn't look like the service being down. Return `true` to estimate on every error.
+
+
+</div>

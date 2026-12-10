@@ -32,11 +32,11 @@ type TaxLine {
     description: String!
     taxRate: Float!
     """
-    The tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine. The amounts
-    of an item's tax lines add up to its price with tax minus its price without tax. `taxRate` is
-    the nominal rate, for display. Null only on a tax line that was never priced.
+    The tax of the whole item (OrderLine, ShippingLine, Surcharge or Charge) for this TaxLine. The
+    amounts of an item's tax lines add up to its price with tax minus its price without tax.
+    `taxRate` is the nominal rate, for display.
     """
-    amount: Money
+    amount: Money!
     "The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it."
     code: String
 }
@@ -191,6 +191,18 @@ input SearchInput {
     take: Int
     skip: Int
     sort: SearchResultSortParameter
+    "Only results whose price in the Market is in the range. A result without a price is left out. Since 4.0.0"
+    priceRange: PriceRangeInput
+    "Only results whose price with tax in the Market is in the range. A result without a price is left out. Since 4.0.0"
+    priceRangeWithTax: PriceRangeInput
+    "Only results which can be bought (true), or only those which cannot (false). See SearchResult.purchasable. Since 4.0.0"
+    purchasable: Boolean
+}
+
+"A range of prices, both inclusive. Since 4.0.0"
+input PriceRangeInput {
+    min: Money!
+    max: Money!
 }
 
 input SearchResultSortParameter {
@@ -308,11 +320,28 @@ union UpdateOrderItemsResult =
     | NegativeQuantityError
     | InsufficientStockError
     | OrderInterceptorError
+    | VariantNotPurchasableError
+    | OrderLineChangeNotAllowedError
 
-union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError
+union SetOrderMarketResult =
+    | Order
+    | OrderModificationError
+    | OrderLinesNotPurchasableError
+    | ShippingCountryNotInMarketError
+    | OrderInterceptorError
+union RemoveOrderItemsResult =
+    | Order
+    | OrderModificationError
+    | OrderInterceptorError
+    | OrderLineChangeNotAllowedError
 union SetOrderShippingMethodResult =
     | Order
     | OrderModificationError
     | IneligibleShippingMethodError
     | NoActiveOrderError
-union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError
+union ApplyCouponCodeResult =
+    | Order
+    | CouponCodeExpiredError
+    | CouponCodeInvalidError
+    | CouponCodeLimitError
+    | OrderModificationError

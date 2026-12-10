@@ -24,8 +24,8 @@ import {
     createAdministratorDocument,
     updateAdministratorDocument,
 } from './administrators.graphql.js';
-import { completeRoleAssignmentPairs, RoleAssignmentPair } from './components/role-assignments-editor.js';
 import { RolesPageBlock } from './components/roles-page-block.js';
+import { RoleAssignmentValue, toRoleAssignmentInputs } from './utils/role-assignment-scopes.js';
 
 const pageId = 'administrator-detail';
 
@@ -87,7 +87,9 @@ function AdministratorDetailPage() {
         transformCreateInput: input => {
             const transformed = {
                 ...input,
-                roleAssignments: completeRoleAssignmentPairs(input.roleAssignments),
+                roleAssignments: toRoleAssignmentInputs(
+                    input.roleAssignments as unknown as RoleAssignmentValue[] | undefined,
+                ),
             };
             delete transformed.roleIds;
             return transformed;
@@ -121,7 +123,7 @@ function AdministratorDetailPage() {
     // useDetailPage types the form on the update input, and roleAssignments is a creation
     // input only: once the administrator exists, assignments are edited through their own
     // mutations (RolesPageBlock), not through updateAdministrator.
-    const createForm = form as unknown as UseFormReturn<{ roleAssignments: RoleAssignmentPair[] }>;
+    const createForm = form as unknown as UseFormReturn<{ roleAssignments: RoleAssignmentValue[] }>;
 
     const name = `${entity?.firstName} ${entity?.lastName}`;
 

@@ -28,6 +28,7 @@ import { getClientIp } from '../get-client-ip';
 import { getLanguageCodeFromQuery } from '../get-language-code';
 import { deleteCachedVendureSession } from '../oauth/oauth-utils';
 import { McpRateLimiterService } from '../rate-limit/mcp-rate-limiter.service';
+import { withRequestContextOverrides } from '../request-context-overrides';
 import { isLoopbackHostname } from '../shared/loopback';
 
 import { hashLocalTrustSecret, LocalTrustActivation } from './local-trust-activation';
@@ -173,24 +174,22 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
 
     /**
      * The superadmin context for a local-trust MCP call. It carries the superadmin's permissions
-     * but no session row. The channel comes from the channel token, or is the default channel.
+     * but no session row. The store comes from the sales channel token, or is global when none is sent.
      */
     async createRequestContext(req: I18nRequest, channelToken: string | undefined): Promise<RequestContext> {
         const user = await this.getSuperadmin();
         const base = await this.requestContextService.create({
+            req,
             apiType: 'admin',
             user,
             channelOrToken: channelToken,
-        });
-        return new RequestContext({
-            req,
-            apiType: 'admin',
-            channel: base.channel,
-            session: base.session,
+            isGlobal: !channelToken ? true : undefined,
             languageCode: getLanguageCodeFromQuery(req),
+        });
+        return withRequestContextOverrides(base, {
+            req,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
-            translationFn: req.t,
         });
     }
 
@@ -253,7 +252,7 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
 
     private async createAdminApiSession(): Promise<string> {
         const user = await this.getSuperadmin();
-        const ctx = await this.requestContextService.create({ apiType: 'admin' });
+        const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
         const session = await this.sessionService.createNewAuthenticatedSession(
             ctx,
             user,
@@ -270,7 +269,7 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
      */
     private async deleteLeftoverSessions(): Promise<void> {
         try {
-            const ctx = await this.requestContextService.create({ apiType: 'admin' });
+            const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
             const leftovers = await this.connection
                 .getRepository(ctx, AuthenticatedSession)
                 .find({ where: { authenticationStrategy: LOCAL_TRUST_SESSION_STRATEGY } });
@@ -285,7 +284,7 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
     }
 
     private async deleteSession(token: string): Promise<void> {
-        const ctx = await this.requestContextService.create({ apiType: 'admin' });
+        const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
         await this.connection.getRepository(ctx, Session).delete({ token });
         await deleteCachedVendureSession(this.configService, token);
     }
@@ -295,7 +294,7 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
             return this.superadmin;
         }
         const { identifier } = this.configService.authOptions.superadminCredentials;
-        const ctx = await this.requestContextService.create({ apiType: 'admin' });
+        const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
         // Permissions are resolved from the user id each time a context is created, so they stay current.
         const user = await this.connection.getRepository(ctx, User).findOne({ where: { identifier } });
         if (!user || user.deletedAt) {

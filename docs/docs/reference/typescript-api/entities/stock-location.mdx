@@ -2,7 +2,7 @@
 title: "StockLocation"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/stock-location/stock-location.entity.ts" sourceLine="27" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/stock-location/stock-location.entity.ts" sourceLine="30" packageName="@vendure/core" />
 
 A StockLocation represents a physical location where stock is held. For example, a warehouse or a shop.
 
@@ -12,8 +12,12 @@ configured, the [StockLocationStrategy](/reference/typescript-api/products-stock
 a given operation.
 
 ```ts title="Signature"
-class StockLocation extends VendureEntity implements HasCustomFields, ChannelAware {
+class StockLocation extends VendureEntity implements HasCustomFields, ChannelAware, Owned {
     constructor(input: DeepPartial<StockLocation>)
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     @Column()
     name: string;
     @Column()
@@ -32,11 +36,31 @@ class StockLocation extends VendureEntity implements HasCustomFields, ChannelAwa
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: HasCustomFields, [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware)
+* Implements: HasCustomFields, [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
 <div className="members-wrapper">
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
 
 ### name
 
@@ -57,7 +81,7 @@ class StockLocation extends VendureEntity implements HasCustomFields, ChannelAwa
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomStockLocationFields>) => Promise<Partial<CustomStockLocationFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the StockLocation's channel-scoped custom fields in a Channel, or `undefined` if
+Returns the values of the StockLocation's Store-scoped custom fields in a Channel, or `undefined` if
 it is not assigned to that Channel. A StockLocation loaded with a RequestContext already has the
 values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### channels

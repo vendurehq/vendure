@@ -2,7 +2,7 @@
 title: "RoleService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/role.service.ts" sourceLine="57" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/role.service.ts" sourceLine="103" packageName="@vendure/core" />
 
 Contains methods relating to [Role](/reference/typescript-api/entities/role#role) entities.
 
@@ -16,19 +16,21 @@ class RoleService {
     getSuperAdminRole(ctx?: RequestContext) => Promise<Role>;
     getRoleEditorRole(ctx?: RequestContext) => Promise<Role>;
     getAllPermissions() => string[];
-    userHasPermissionOnChannel(ctx: RequestContext, channelId: ID, permission: Permission) => Promise<boolean>;
-    userHasAnyPermissionsOnChannel(ctx: RequestContext, channelId: ID, permissions: Permission[]) => Promise<boolean>;
-    userHasAllPermissionsOnChannel(ctx: RequestContext, channelId: ID, permissions: Permission[]) => Promise<boolean>;
-    isSharedRole(ctx: RequestContext, role: Role) => Promise<boolean>;
-    activeUserHoldsPermissionsOnAnyChannel(ctx: RequestContext, permissions: Permission[]) => Promise<boolean>;
-    canGrant(ctx: RequestContext, roleId: ID, channelId: ID) => Promise<boolean>;
-    assertActiveUserCanGrantRoles(ctx: RequestContext, pairs: RoleAssignmentInput[]) => Promise<void>;
-    getGrantableChannelIdsByRole(ctx: RequestContext) => Promise<Array<{ roleId: ID; channelIds: ID[]; everywhere: boolean }>>;
-    roleIsAssignableOnChannel(ctx: RequestContext, role: Role, channelId: ID) => Promise<boolean>;
+    userHasPermissionOn(ctx: RequestContext, target: PermissionTarget, permission: Permission) => Promise<boolean>;
+    userHasAnyPermissionsOn(ctx: RequestContext, target: PermissionTarget, permissions: Permission[]) => Promise<boolean>;
+    userHasAllPermissionsOn(ctx: RequestContext, target: PermissionTarget, permissions: Permission[]) => Promise<boolean>;
+    isGlobalRole(role: Role) => boolean;
+    getActiveUserVisibleScopes(ctx: RequestContext, permissions?: Permission[]) => Promise<{ all: true } | { all: false; storeIds: ID[]; sellerIds: ID[] } | undefined>;
+    activeUserHoldsPermissionsAtAnyScope(ctx: RequestContext, permissions: Permission[]) => Promise<boolean>;
+    canGrant(ctx: RequestContext, roleId: ID, scope: RoleAssignmentScope) => Promise<boolean>;
+    assertActiveUserCanGrantRoles(ctx: RequestContext, pairs: RoleAssignmentPair[]) => Promise<void>;
+    getGrantableScopesByRole(ctx: RequestContext) => Promise<GrantableRoleScopes[]>;
+    roleIsAssignableAt(role: Role, scope: RoleAssignmentScope) => boolean;
     create(ctx: RequestContext, input: CreateRoleInput) => Promise<Role>;
     update(ctx: RequestContext, input: UpdateRoleInput) => Promise<Role>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
-    deleteRolesOwnedByChannel(ctx: RequestContext, channelId: ID) => Promise<void>;
+    deleteRolesOwnedByStore(ctx: RequestContext, storeId: ID) => Promise<void>;
+    deleteRolesOwnedBySeller(ctx: RequestContext, sellerId: ID) => Promise<void>;
 }
 ```
 
@@ -49,8 +51,8 @@ class RoleService {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}  since="3.7.3"  />
 
 Returns the ids of all the Roles which the active user may read: the system roles, the
-Roles owned by a Channel on which the active user holds `ReadRole`, and the Roles they may
-grant somewhere (`canGrant`). Cached for the duration of the request, since a single
+Roles whose owner scope the active user holds `ReadRole` at, and the Roles they may grant
+somewhere (`canGrant`). Cached for the duration of the request, since a single
 request may resolve it many times, e.g. once per User in a list query.
 ### findOne
 
@@ -75,48 +77,66 @@ on the target Channel; no Administrator receives it automatically.
 <MemberInfo kind="method" type={`() => string[]`}   />
 
 Returns all the valid Permission values
-### userHasPermissionOnChannel
+### userHasPermissionOn
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, permission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>) => Promise<boolean>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, target: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>, permission: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>) => Promise<boolean>`}  since="4.0.0"  />
 
-Returns true if the User has the specified permission on that Channel
-### userHasAnyPermissionsOnChannel
+Returns true if the active user holds the permission for the target. See
+`RoleService.userHasAnyPermissionsOn`.
+### userHasAnyPermissionsOn
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, target: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}  since="4.0.0"  />
 
-Returns true if the User has any of the specified permissions on that Channel
-### userHasAllPermissionsOnChannel
+Returns true if the active user holds any of the permissions for the target, by the same rules
+as `RequestContext.userHasPermissions()`: `'global'` is covered by global role assignments
+only, a Store or Seller by global assignments and by those at that scope.
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}   />
+Unlike the context's check, this resolves the active user's permissions from their role
+assignments once per request, rather than reading the cached session. An assignment which
+the [RoleAssignmentService](/reference/typescript-api/services/role-assignment-service#roleassignmentservice) changes earlier in the same request already counts.
+### userHasAllPermissionsOn
 
-Returns true if the User has all the specified permissions on that Channel
-### isSharedRole
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, target: <a href='/reference/typescript-api/auth/permission-target#permissiontarget'>PermissionTarget</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}  since="4.0.0"  />
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, role: <a href='/reference/typescript-api/entities/role#role'>Role</a>) => Promise<boolean>`}  since="4.0.0"  />
+Returns true if the active user holds all of the permissions for the target, see
+`RoleService.userHasAnyPermissionsOn`.
+### isGlobalRole
 
-Whether the Role is a shared Role: owned by the default Channel, and so assignable on
-every Channel. See [Role](/reference/typescript-api/entities/role#role).
-### activeUserHoldsPermissionsOnAnyChannel
+<MemberInfo kind="method" type={`(role: <a href='/reference/typescript-api/entities/role#role'>Role</a>) => boolean`}  since="4.0.0"  />
+
+Whether the Role is a global Role, owned neither by a Store nor by a Seller, and so
+assignable at every scope. See [Role](/reference/typescript-api/entities/role#role).
+### getActiveUserVisibleScopes
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, permissions?: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<{ all: true } | { all: false; storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]; sellerIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[] } | undefined>`}  since="4.0.0"  />
+
+The scopes at which the active user holds one of the permissions, for the lists which show
+only what the actor may read: `all` when they hold one globally, otherwise the ids of the
+Stores and Sellers whose assignments include one. Without `permissions`, any permission
+counts, so it is the scopes the actor has an assignment at. Resolved from the role
+assignments once per request. Returns `undefined` when the context has no active user, such
+as a context built for a server-side task, which is not restricted.
+### activeUserHoldsPermissionsAtAnyScope
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, permissions: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<boolean>`}  since="4.0.0"  />
 
-Returns true if the active user holds all of the specified permissions on at least one
-Channel.
+Returns true if the active user holds all of the specified permissions at some scope: globally,
+in some Store, or for some Seller. Global permissions count at every scope.
 ### canGrant
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, roleId: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, roleId: <a href='/reference/typescript-api/common/id#id'>ID</a>, scope: <a href='/reference/typescript-api/auth/role-assignment-scope#roleassignmentscope'>RoleAssignmentScope</a>) => Promise<boolean>`}  since="4.0.0"  />
 
-The grant predicate: whether the active user may grant the Role on the Channel, or
-take it away again. True iff
+The grant predicate: whether the active user may grant the Role at the scope (global, a
+Store or a Seller), or take it away again. True iff
 
-- the Role may be assigned on that Channel at all: it is a shared Role (owned by the
-  default Channel), or the Channel is the Role's owning Channel, and
-- the active user holds every permission of the Role on that Channel. The Role's
+- the Role may be assigned at that scope at all (`roleIsAssignableAt`), and
+- the active user holds every permission of the Role at that scope. The Role's
   permission list is the ceiling, so an actor can only hand out what they hold
   themselves: a holder of `UpdateAdministrator` cannot grant themselves the strongest
-  Role present on their Channel, and only a SuperAdmin can grant the SuperAdmin Role.
+  Role present in their Store, only an actor holding the permissions globally can grant
+  a Role globally, and only a SuperAdmin can grant the SuperAdmin Role.
 
-An unknown Role, and a Role without an owner (see [Role](/reference/typescript-api/entities/role#role)), is never grantable.
+An unknown Role is never grantable.
 
 The same predicate decides every assignment write (`RoleAssignmentService.assign`,
 `RoleAssignmentService.remove`) and filters every assignment read
@@ -124,51 +144,52 @@ The same predicate decides every assignment write (`RoleAssignmentService.assign
 actor sees are exactly the ones they may change.
 ### assertActiveUserCanGrantRoles
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, pairs: RoleAssignmentInput[]) => Promise<void>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, pairs: <a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]) => Promise<void>`}  since="4.0.0"  />
 
-Asserts `canGrant` for every one of the given `(roleId, channelId)` pairs.
+Asserts `canGrant` for every one of the given `(roleId, scope)` pairs.
 
 The Roles are read with a shared lock held until the surrounding transaction commits.
-`update` takes an exclusive lock on the Role before checking the Channels it is
-assigned on, so a Role's permissions cannot widen between this check and the write of
+`update` takes an exclusive lock on the Role before checking the scopes it is
+assigned at, so a Role's permissions cannot widen between this check and the write of
 the assignment, nor the assignment slip past the permission check of a concurrent
 update. Call it inside the transaction which writes the assignments.
-### getGrantableChannelIdsByRole
+### getGrantableScopesByRole
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<Array<{ roleId: <a href='/reference/typescript-api/common/id#id'>ID</a>; channelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]; everywhere: boolean }>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/services/grantable-role-scopes#grantablerolescopes'>GrantableRoleScopes</a>[]>`}  since="4.0.0"  />
 
-Evaluates `canGrant` over every Role and every Channel: for each Role the active
-user may grant somewhere, the ids of the Channels they may grant it on. Roles the
-active user may grant nowhere are absent. `everywhere` is true when the Role is grantable
-on every Channel it may be assigned on, so that a query can match the Role without listing
-the Channels. This is the batch form of `canGrant` behind the filtered assignment list
-(`RoleAssignmentService.findAll`).
-### roleIsAssignableOnChannel
+Evaluates `canGrant` over every Role and every scope: for each Role the active user
+may grant somewhere, whether they may grant it globally, and the ids of the Stores and
+Sellers they may grant it in. Roles the active user may grant nowhere are absent.
+`everywhere` is true when the Role is grantable at every scope it may be assigned at, so
+that a query can match the Role without listing the Stores. This is the batch form of
+`canGrant` behind the filtered assignment list (`RoleAssignmentService.findAll`).
+### roleIsAssignableAt
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, role: <a href='/reference/typescript-api/entities/role#role'>Role</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<boolean>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(role: <a href='/reference/typescript-api/entities/role#role'>Role</a>, scope: <a href='/reference/typescript-api/auth/role-assignment-scope#roleassignmentscope'>RoleAssignmentScope</a>) => boolean`}  since="4.0.0"  />
 
-Whether the Role may be assigned on the Channel at all, whoever assigns it: a shared Role
-on any Channel, any other Role on its owning Channel only. See [Role](/reference/typescript-api/entities/role#role).
+Whether the Role may be assigned at the scope at all, whoever assigns it: a global Role at
+every scope, a Role owned by a Store or Seller at that scope only. See [Role](/reference/typescript-api/entities/role#role). The
+SuperAdmin Role may only be assigned globally.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateRoleInput) => Promise<<a href='/reference/typescript-api/entities/role#role'>Role</a>>`}   />
 
-Creates a Role owned by the active Channel. A Role created on the default Channel is a
-shared Role, which may be assigned on any Channel; a Role created on any other Channel
-may only be assigned on that Channel. See [Role](/reference/typescript-api/entities/role#role).
+Creates a Role owned by the context: a global Role in a global context, which may be
+assigned at every scope, a Role owned by the Seller in a Seller context, which may only be
+assigned for that Seller, and otherwise a Role owned by the context's Store, which may only
+be assigned in that Store. See [Role](/reference/typescript-api/entities/role#role).
 
-The active user must hold `CreateRole` and every permission of the new Role on the
-active Channel.
+The active user must hold `CreateRole` and every permission of the new Role at the scope
+which will own it: globally for a global Role.
 ### update
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateRoleInput) => Promise<<a href='/reference/typescript-api/entities/role#role'>Role</a>>`}   />
 
-Updates a Role. The active user must hold `UpdateRole` on the Role's owning Channel.
+Updates a Role. The active user must hold `UpdateRole` at the Role's owner scope.
 When the permissions change, the active user must also hold every permission of the
-new list on the owning Channel and on every Channel where the Role is assigned:
-otherwise an actor could add permissions they do not hold to a Role they hold
-themselves, or to one held on a Channel where they lack them, and so widen what its
-holders may do.
+new list at the owner scope and at every scope where the Role is assigned: otherwise an
+actor could add permissions they do not hold to a Role they hold themselves, or to one
+held at a scope where they lack them, and so widen what its holders may do.
 
 The Role is locked until the surrounding transaction commits, see
 `assertActiveUserCanGrantRoles`.
@@ -176,15 +197,21 @@ The Role is locked until the surrounding transaction commits, see
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
-Deletes a Role. The active user must hold `DeleteRole` on the Role's owning Channel.
-### deleteRolesOwnedByChannel
+Deletes a Role. The active user must hold `DeleteRole` at the Role's owner scope.
+### deleteRolesOwnedByStore
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}  since="4.0.0"  />
 
-Deletes every Role owned by the given Channel and publishes a `deleted` [RoleEvent](/reference/typescript-api/events/event-types#roleevent)for each. Performs no authorization: this is the primitive behind the Channel delete,
-which calls it after removing the Channel's assignments. A Role owned by a Channel
-other than the default one can only be assigned there, so no Role deleted here is held
-on another Channel.
+Deletes every Role owned by the given Store and publishes a `deleted` [RoleEvent](/reference/typescript-api/events/event-types#roleevent)for each, removing their assignments first. Performs no authorization: this is the
+primitive behind the Store delete, whose owner foreign key would otherwise refuse it. A
+Role owned by a Store can only be assigned there, so no Role deleted here is held
+elsewhere.
+### deleteRolesOwnedBySeller
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}  since="4.0.0"  />
+
+Deletes every Role owned by the given Seller, as `deleteRolesOwnedByStore` does for a
+Store. This is the primitive behind the Seller delete.
 
 
 </div>

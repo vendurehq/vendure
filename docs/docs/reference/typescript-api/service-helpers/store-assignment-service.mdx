@@ -1,0 +1,55 @@
+---
+title: "StoreAssignmentService"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-assignment/store-assignment.service.ts" sourceLine="33" packageName="@vendure/core" since="4.0.0" />
+
+Assigns [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entities to Stores and removes them. Each change publishes a
+[StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) with the Stores whose assignment changed.
+
+A [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord) belongs to one Store and is not assigned, so these methods throw for one.
+They also throw for Product and Collection: assigning one to a Store also checks permissions and
+slugs and updates its variants, prices, assets, filters and listing. Use
+`ProductService.assignProductsToChannel()` and `CollectionService.assignCollectionsToChannel()`.
+
+Like `ChannelService.assignToChannels()`, these methods do not check permissions: the API's
+permission guards check the users.
+
+```ts title="Signature"
+class StoreAssignmentService {
+    constructor(connection: TransactionalConnection, eventBus: EventBus)
+    assignToStore(ctx: RequestContext, entity: T, storeId: ID = ctx.storeId) => T;
+    assignToStores(ctx: RequestContext, entityType: Type<T>, entityId: ID, storeIds: ID[]) => Promise<T>;
+    removeFromStores(ctx: RequestContext, entityType: Type<T>, entityId: ID, storeIds: ID[]) => Promise<T | undefined>;
+}
+```
+
+<div className="members-wrapper">
+
+### assignToStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: T, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> = ctx.storeId) => T`}   />
+
+Adds the given Store, by default the Store of the context, to the `stores` of a new entity.
+It does not save the entity: the assignment is written when the entity is saved, and the
+entity's created event reports it, so no [StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) is published.
+
+Unlike `ChannelService.assignToCurrentChannel()`, it does not add a default Store, since there
+is none. In a global context without a Store, pass the Store.
+### assignToStores
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<T>`}   />
+
+Assigns the entity to the given Stores and saves the assignment. Stores the entity is already
+assigned to are left as they are. Throws an [EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror) if the entity or one
+of the Stores does not exist.
+### removeFromStores
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<T | undefined>`}   />
+
+Removes the entity from the given Stores and saves the change. Stores the entity is not
+assigned to are ignored. Throws an [EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror) if the entity does not exist,
+and returns `undefined` if it was in none of the Stores, so nothing was removed.
+
+
+</div>

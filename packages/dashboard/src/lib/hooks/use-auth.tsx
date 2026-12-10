@@ -4,8 +4,7 @@ import * as React from 'react';
 /**
  * @description
  * Provides access to the {@link AuthContext} which contains information
- * about the active channel.
- *
+ * about the current user and their authentication status.
  *
  * @docsCategory hooks
  * @docsPage useAuth

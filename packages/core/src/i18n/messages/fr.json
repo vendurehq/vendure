@@ -37,7 +37,6 @@
     "list-query-limit-exceeded": "Impossible de prendre plus de { limit } résultats dans une requête de liste",
     "no-active-tax-zone": "La zone fiscale active n'a pas pu être déterminée. Assurez-vous qu'une zone fiscale par défaut est définie pour le canal actuel.",
     "no-configurable-operation-def-with-code-found": "Aucun { type } avec le code \"{ code }\" n'a été trouvé",
-    "no-price-found-for-channel": "Aucune information de prix n'a été trouvée pour l'ID de la Variante de Produit \"{ variantId}\" dans le Canal \"{ channel }\".",
     "no-search-plugin-configured": "Aucun plugin de recherche n'a été configuré",
     "order-could-not-be-determined-or-created": "Aucune Commande active n'a pu être déterminée ni créée",
     "order-does-not-contain-line-with-id": "Cette commande ne contient pas de Ligne de Commande avec l'id { id }",
@@ -51,7 +50,7 @@
     "promotion-channels-can-only-be-changed-from-default-channel": "Les canaux de promotion peuvent uniquement être modifiés à partir du Canal par défaut",
     "stockonhand-cannot-be-negative": "stockOnHand ne peut pas être une valeur négative",
     "superadmin-must-have-superadmin-role": "Il n'est pas possible de retirer le rôle de SuperAdmin au seul SuperAdmin",
-    "target-customer-not-assigned-to-order-channels": "Le Client ciblé n'est pas assigné aux mêmes Canaux que la Commande. IDs de canaux manquants : { missingChannelIds }",
+    "target-customer-not-in-order-pool": "Le Client ciblé n'appartient pas au pool de clients de la Boutique { storeId } de la Commande",
     "unauthorized": "Les informations d'identification ne correspondent pas. Veuillez vérifier et réessayer"
   },
   "errorResult": {

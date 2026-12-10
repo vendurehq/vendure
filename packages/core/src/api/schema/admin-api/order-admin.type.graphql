@@ -5,6 +5,17 @@ type Order {
     aggregateOrder: Order
     aggregateOrderId: ID
     channels: [Channel!]!
+    "The Store the Order belongs to. Since 4.0.0"
+    storeId: ID
+    "The Market whose prices, currency and taxes the Order has. Since 4.0.0"
+    market: Market
+    marketId: ID
+    "The SalesChannel the Order was placed through. Since 4.0.0"
+    salesChannelId: ID
+    "The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"
+    sellerId: ID
+    "The Seller of a seller Order. Null for any other Order. Since 4.0.0"
+    seller: Seller
 }
 
 type Fulfillment {

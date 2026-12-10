@@ -3,9 +3,9 @@ import { TrashIcon } from 'lucide-react';
 import { toast } from 'sonner';
 
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
-import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { getMutationName } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { api } from '@/vdb/graphql/api.js';
+import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 
 interface DeleteBulkActionProps {
@@ -28,6 +28,11 @@ interface DeleteBulkActionProps {
     selectedRowIds?: string[];
     /** The table instance */
     table: any;
+    /**
+     * Set when the mutation deletes one entity, taking `id` and returning one DeletionResponse,
+     * for entities which have no mutation deleting several. It is sent once per selected item.
+     */
+    deletesOne?: boolean;
 }
 
 /**
@@ -85,6 +90,7 @@ export function DeleteBulkAction({
     selection,
     selectedRowIds,
     table,
+    deletesOne = false,
 }: Readonly<DeleteBulkActionProps>) {
     const ids: string[] = selectedRowIds ?? selection.map(s => s.id);
     const count = ids.length;
@@ -95,15 +101,23 @@ export function DeleteBulkAction({
     const { t } = useLingui();
     const queryClient = useQueryClient();
 
+    const mutationResultFieldName = getMutationName(mutationDocument);
     const { mutate } = useMutation({
-        mutationFn: api.mutate(mutationDocument),
+        mutationFn: deletesOne
+            ? async ({ ids }: { ids: string[] }) => {
+                  const results = [];
+                  for (const id of ids) {
+                      const result: any = await api.mutate(mutationDocument, { id });
+                      results.push(result[mutationResultFieldName]);
+                  }
+                  return { [mutationResultFieldName]: results };
+              }
+            : api.mutate(mutationDocument),
         onSuccess: (result: any) => {
             let deleted = 0;
             let failed = 0;
             const errors: string[] = [];
 
-            // Get the mutation result field name from the document
-            const mutationResultFieldName = getMutationName(mutationDocument);
             const deleteResults = result[mutationResultFieldName];
 
             for (const item of deleteResults) {

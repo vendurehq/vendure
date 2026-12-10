@@ -59,13 +59,22 @@ type Mutation {
     addItemToDraftOrder(orderId: ID!, input: AddItemToDraftOrderInput!): UpdateOrderItemsResult!
     "Adjusts a draft OrderLine. If custom fields are defined on the OrderLine entity, a third argument 'customFields' of type `OrderLineCustomFieldsInput` will be available."
     adjustDraftOrderLine(orderId: ID!, input: AdjustDraftOrderLineInput!): UpdateOrderItemsResult!
-    "Remove an OrderLine from the draft Order"
+    "Sets the quantity of a kit in a draft Order. A quantity of 0 removes the group. Since 4.0.0"
+    adjustDraftOrderLineGroup(orderId: ID!, input: OrderLineGroupInput!): UpdateOrderItemsResult!
+    "Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup."
     removeDraftOrderLine(orderId: ID!, orderLineId: ID!): RemoveOrderItemsResult!
     setCustomerForDraftOrder(
         orderId: ID!
         customerId: ID
         input: CreateCustomerInput
     ): SetCustomerForDraftOrderResult!
+    """
+    Moves a draft Order to another Market of its Store and prices every line there, in the Market's
+    currency. If some lines can't be bought in the new Market, it returns an
+    `OrderLinesNotPurchasableError` listing them and changes nothing, unless `removeUnpurchasable`
+    is true, which removes them. Since 4.0.0
+    """
+    setDraftOrderMarket(orderId: ID!, marketId: ID!, removeUnpurchasable: Boolean): SetOrderMarketResult!
     "Sets the shipping address for a draft Order"
     setDraftOrderShippingAddress(orderId: ID!, input: CreateAddressInput!): Order!
     "Sets the billing address for a draft Order"
@@ -264,6 +273,8 @@ input ModifyOrderInput {
     orderId: ID!
     addItems: [AddItemInput!]
     adjustOrderLines: [OrderLineInput!]
+    "Sets the quantity of kits. A lower quantity cancels units of each line of the group. Since 4.0.0"
+    adjustOrderLineGroups: [OrderLineGroupInput!]
     surcharges: [SurchargeInput!]
     updateShippingAddress: UpdateOrderAddressInput
     updateBillingAddress: UpdateOrderAddressInput
@@ -287,6 +298,8 @@ input ModifyOrderInput {
 input AddItemInput {
     productVariantId: ID!
     quantity: Int!
+    "The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
+    sellerId: ID
 }
 
 input OrderLineInput {
@@ -313,10 +326,17 @@ input ManualPaymentInput {
 input AddItemToDraftOrderInput {
     productVariantId: ID!
     quantity: Int!
+    "The Seller whose offer to buy, which needs its approved Listing of the variant in the Store. Leave it out for the shop's own offer. Since 4.0.0"
+    sellerId: ID
 }
 
 input AdjustDraftOrderLineInput {
     orderLineId: ID!
+    quantity: Int!
+}
+
+input OrderLineGroupInput {
+    orderLineGroupId: ID!
     quantity: Int!
 }
 
@@ -382,6 +402,47 @@ type CancelActiveOrderError implements ErrorResult {
     errorCode: ErrorCode!
     message: String!
     orderState: String!
+}
+
+"""
+Returned when a modification of a placed Order could only be priced as an estimate, for example
+because an external price service rejected an item. Nothing is changed.
+"""
+type OrderPricingEstimateError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    "The pricing problems of the modified Order."
+    problems: [OrderPricingProblem!]!
+}
+
+"""
+Returned when a Surcharge that the operation adds would make the Order's total negative, for
+example a voucher booked as a negative Surcharge that is larger than the Order. Nothing is changed.
+"""
+type OrderTotalWouldBeNegativeError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    "The totalWithTax that the Order would have with the Surcharge."
+    totalWithTax: Money!
+}
+
+"""
+Returned if a cancellation would raise the Order's totalWithTax or the value of one of its
+OrderLines, for example when an OrderPricingStrategy prices the remaining units at a worse
+price break. Nothing is cancelled. A cancellation of every unit of the line brings it to 0, so it
+can't raise its value. When the Order has other lines with units, cancel the whole line, then add
+the units the customer keeps with an Order modification, which prices them as new. This does not
+work for the Order's last line with units, because cancelling that line cancels the Order.
+"""
+type CancellationWouldIncreaseTotalError implements ErrorResult {
+    errorCode: ErrorCode!
+    message: String!
+    "The OrderLine whose value would rise. Null when the Order's totalWithTax would rise."
+    orderLineId: ID
+    "The value before the cancellation: the OrderLine's proratedLinePriceWithTax or the Order's totalWithTax."
+    before: Money!
+    "The value the cancellation would give it."
+    after: Money!
 }
 
 "Returned if an attempting to refund a Payment against OrderLines from a different Order"
@@ -525,7 +586,7 @@ type RefundDestination {
     availableForPaymentIds: [ID!]!
 }
 
-union TransitionOrderToStateResult = Order | OrderStateTransitionError
+union TransitionOrderToStateResult = Order | OrderStateTransitionError | OrderLinesNotPurchasableError
 union SettlePaymentResult =
     | Payment
     | SettlePaymentError
@@ -547,6 +608,7 @@ union CancelOrderResult =
     | MultipleOrderError
     | CancelActiveOrderError
     | OrderStateTransitionError
+    | CancellationWouldIncreaseTotalError
 union RefundOrderResult =
     | Refund
     | QuantityTooGreatError
@@ -572,9 +634,27 @@ union ModifyOrderResult =
     | OrderLimitError
     | NegativeQuantityError
     | InsufficientStockError
+    | VariantNotPurchasableError
     | CouponCodeExpiredError
     | CouponCodeInvalidError
     | CouponCodeLimitError
     | IneligibleShippingMethodError
+    | OrderTotalWouldBeNegativeError
+    | OrderPricingEstimateError
 union AddManualPaymentToOrderResult = Order | ManualPaymentStateError
 union SetCustomerForDraftOrderResult = Order | EmailAddressConflictError
+
+"The PriceList that a price comes from, by its ID and code. The list may have been deleted since."
+type AppliedPriceList {
+    id: ID!
+    code: String!
+}
+
+extend type OrderLine {
+    """
+    The PriceList that the line's price comes from. A quote records the list that it names. Null
+    when the price comes from no list, such as a price that an outer layer replaced without naming
+    a list, or for a line priced before v4.0.
+    """
+    appliedPriceList: AppliedPriceList
+}

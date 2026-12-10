@@ -41,7 +41,10 @@ test.describe('Issue #3941: Customer group member removal', () => {
 
         // Add a customer to the group
         await page.getByRole('combobox', { name: /Add customer/i }).click();
-        await page.locator('[data-slot="combobox-content"]').getByPlaceholder('Search customers...').fill('e');
+        await page
+            .locator('[data-slot="combobox-content"]')
+            .getByPlaceholder('Search customers...')
+            .fill('e');
         await expect(page.getByRole('option').first()).toBeVisible({ timeout: 5_000 });
         // Wait from before the click: the add mutation can answer before the click returns
         await Promise.all([

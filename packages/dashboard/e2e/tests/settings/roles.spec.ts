@@ -2,6 +2,9 @@ import { type Page, expect, test } from '@playwright/test';
 
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
+import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
+import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Roles have a permissions grid that doesn't fit the standard CRUD factory.
 // System roles (SuperAdmin, RoleEditor) have disabled detail links and cannot
@@ -108,5 +111,165 @@ test.describe('Roles', () => {
         await lp.expectSuccessToast();
 
         await expect(lp.getRows().filter({ hasText: 'E2E Updated Role' })).toHaveCount(0);
+    });
+
+    // Last in this serial suite, so that its roles do not push the roles above off the list's
+    // first page
+    test('offers a role beyond the first 100 in the role picker', async ({ page, browser }) => {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
+            const { roles } = await fixtures.gql(`query { roles(options: { take: 1 }) { totalItems } }`);
+            const missing = Math.max(0, 101 - (roles.totalItems as number));
+            let lastDescription = '';
+            for (let i = 0; i <= missing; i++) {
+                lastDescription = `E2E extra role ${suffix} ${i}`;
+                await fixtures.createRole({
+                    code: `e2e-extra-${suffix}-${i}`,
+                    description: lastDescription,
+                    permissions: ['ReadCatalog'],
+                });
+            }
+            // The add row is open on a new administrator
+            await page.goto('/administrators/new');
+            const roleCombobox = page.getByRole('combobox', { name: 'Select a role' });
+            await roleCombobox.click();
+            await expectPopupOpen(roleCombobox);
+            await roleCombobox.fill(lastDescription);
+            await expect(page.getByRole('option', { name: lastDescription, exact: true })).toBeVisible();
+        } finally {
+            await fixtures.cleanUp();
+        }
+    });
+});
+
+// A Role owned by a Store or a Seller can only be assigned there
+test.describe('Role owners and assignment scopes', () => {
+    test.describe.configure({ mode: 'serial' });
+
+    const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
+    const ownerStoreCode = `owner-store-${suffix}`;
+    const otherStoreCode = `other-store-${suffix}`;
+    const sellerName = `E2E Owner Seller ${suffix}`;
+    const storeRole = `E2E store-owned role ${suffix}`;
+    const sellerRole = `E2E seller-owned role ${suffix}`;
+    let fixtures: ScopeFixtures;
+    let administratorId = '';
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        await fixtures.createStore(ownerStoreCode);
+        await fixtures.createStore(otherStoreCode);
+        const sellerId = await fixtures.createSeller(sellerName);
+        await fixtures.createRole(
+            { code: `e2e-store-owned-${suffix}`, description: storeRole, permissions: ['ReadCatalog'] },
+            { storeToken: ownerStoreCode },
+        );
+        // Created in the Seller's scope, so the Seller owns it
+        await fixtures.createRole(
+            { code: `e2e-seller-owned-${suffix}`, description: sellerRole, permissions: ['ReadCatalog'] },
+            { sellerId },
+        );
+        administratorId = await fixtures.createAdministrator(`owners-${suffix}`, []);
+    });
+
+    test.afterAll(async () => {
+        await fixtures?.cleanUp();
+    });
+
+    async function pickRole(page: Page, description: string) {
+        await page.goto(`/administrators/${administratorId}`);
+        await page.getByRole('button', { name: 'Add role', exact: true }).click();
+        const roleCombobox = page.getByRole('combobox', { name: 'Select a role' });
+        await roleCombobox.click();
+        await expectPopupOpen(roleCombobox);
+        await roleCombobox.fill(description);
+        await page.getByRole('option', { name: description, exact: true }).click();
+        await expectPopupClosed(roleCombobox);
+    }
+
+    test('a Store-owned role cannot be assigned at another Store', async ({ page }) => {
+        await pickRole(page, storeRole);
+        const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
+        await expect(scopeSelect).toHaveValue('STORE');
+        await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
+        await expect(scopeSelect.locator('option[value="SELLER"]')).toBeDisabled();
+        // The owner Store is picked, and is the only Store offered
+        await expect(page.getByTestId('add-role-assignment')).toContainText(ownerStoreCode);
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await expect(page.getByRole('option', { name: ownerStoreCode })).toBeVisible();
+        await expect(page.getByRole('option', { name: otherStoreCode })).toHaveCount(0);
+    });
+
+    test('a Seller-owned role is assigned for its Seller only', async ({ page }) => {
+        await pickRole(page, sellerRole);
+        const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
+        await expect(scopeSelect).toHaveValue('SELLER');
+        await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
+        await expect(scopeSelect.locator('option[value="STORE"]')).toBeDisabled();
+        await page.getByRole('button', { name: 'Assign role', exact: true }).click();
+        await expect(
+            page
+                .getByTestId('role-assignment-row')
+                .filter({ hasText: sellerRole })
+                .getByTestId('role-assignment-scope'),
+        ).toHaveText([sellerName]);
+    });
+
+    test('a global admin creates a Seller-owned role in the Dashboard', async ({ page }) => {
+        const description = `E2E picked-owner role ${suffix}`;
+        const dp = new BaseDetailPage(page, {
+            newPath: '/roles/new',
+            pathPrefix: '/roles/',
+            newTitle: 'New role',
+        });
+        await dp.gotoNew();
+        await dp.expectNewPageLoaded();
+        await dp.fillInput('Description', description);
+        await dp.fillInput('Code', `e2e-picked-owner-${suffix}`);
+        // In the default Store, a new role is shared
+        await expect(page.getByTestId('role-owner-note')).toContainText('This role will be shared');
+
+        // A global-only permission ticked for a shared role is dropped for a Seller-owned one
+        await page
+            .getByRole('row')
+            .filter({ hasText: /Global ?settings/i })
+            .getByRole('switch')
+            .last()
+            .click();
+        await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
+        await expect(page.getByRole('row').filter({ hasText: /Global ?settings/i })).toHaveCount(0);
+        // The default Store can't own a role, so it is not offered
+        await page.getByRole('combobox', { name: 'Owner' }).selectOption('STORE');
+        await page.getByRole('combobox', { name: 'Select Stores' }).click();
+        await expect(page.getByRole('option', { name: ownerStoreCode })).toBeVisible();
+        await expect(page.getByRole('option', { name: 'Default channel' })).toHaveCount(0);
+        await page.keyboard.press('Escape');
+        await page.getByRole('combobox', { name: 'Owner' }).selectOption('SELLER');
+        await page.getByRole('combobox', { name: 'Select Sellers' }).click();
+        await page.getByRole('option', { name: sellerName, exact: true }).click();
+        await expect(page.getByTestId('role-owner-picked')).toHaveText(sellerName);
+        await expect(page.getByTestId('role-owner-note')).toContainText(
+            `This role will be owned by ${sellerName}`,
+        );
+        // The grid offers only the permissions which apply for a Seller
+        await dp.formItem('Permissions').getByRole('button', { name: 'Toggle all' }).first().click();
+        await saveScreenshot(page, 'c1c-role-owner-picker-seller');
+
+        await dp.clickCreate();
+        await dp.expectSuccessToast(/Successfully created role/);
+        await dp.expectNavigatedToExisting();
+        fixtures.roleIds.push(page.url().split('/').pop() as string);
+        await expect(page.getByTestId('role-owner-note')).toContainText(
+            `This role is owned by ${sellerName} and can only be assigned there`,
+        );
+        await saveScreenshot(page, 'c1c-role-owner-note');
+
+        // It can only be assigned for its Seller
+        await pickRole(page, description);
+        const scopeSelect = page.getByRole('combobox', { name: 'Scope' });
+        await expect(scopeSelect).toHaveValue('SELLER');
+        await expect(scopeSelect.locator('option[value="GLOBAL"]')).toBeDisabled();
+        await expect(page.getByTestId('add-role-assignment')).toContainText(sellerName);
     });
 });

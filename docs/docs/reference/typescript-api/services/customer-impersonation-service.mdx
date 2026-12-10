@@ -1,0 +1,125 @@
+---
+title: "CustomerImpersonationService"
+generated: true
+---
+## CustomerImpersonationService
+
+<GenerationInfo sourceFile="packages/core/src/service/services/customer-impersonation.service.ts" sourceLine="64" packageName="@vendure/core" since="4.0.0" />
+
+Contains the methods with which an Administrator logs in to the storefront as a Customer
+("impersonation"), and lists and ends those sessions. See [CustomerImpersonationOptions](/reference/typescript-api/auth/customer-impersonation-options#customerimpersonationoptions).
+
+```ts title="Signature"
+class CustomerImpersonationService {
+    constructor(connection: TransactionalConnection, configService: ConfigService, customerService: CustomerService, administratorService: AdministratorService, sessionService: SessionService, listQueryBuilder: ListQueryBuilder, eventBus: EventBus)
+    createCode(ctx: RequestContext, customerId: ID) => Promise<CustomerImpersonationCodeResult | CustomerHasNoUserError>;
+    startSession(ctx: RequestContext, code: string) => Promise<AuthenticatedSession | InvalidImpersonationCodeError>;
+    getActiveImpersonation(ctx: RequestContext) => Promise<{ administrator: Administrator; expiresAt: Date } | undefined>;
+    findAll(ctx: RequestContext, options?: CustomerImpersonationSessionListOptions) => Promise<PaginatedList<CustomerImpersonationSession>>;
+    endSession(ctx: RequestContext, sessionId: ID) => Promise<void>;
+    endSessionOnLogout(ctx: RequestContext, sessionId: ID) => Promise<void>;
+}
+```
+
+<div className="members-wrapper">
+
+### createCode
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, customerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<CustomerImpersonationCodeResult | CustomerHasNoUserError>`}   />
+
+Creates a one-time code with which the storefront logs in as the Customer. The code is valid
+for 60 seconds. Only its hash is stored.
+
+The code, and the session which it starts, are bound to the Store of the context. Only an
+administrator with the global `ImpersonateCustomer` permission, in a global context, creates
+a code which is valid in every Store of the Customer's pool.
+
+Throws a `ForbiddenError` if the context has no Administrator, if the Customer's User is
+also an Administrator, or if the [CustomerImpersonationStrategy](/reference/typescript-api/auth/customer-impersonation-strategy#customerimpersonationstrategy) refuses.
+### startSession
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, code: string) => Promise<<a href='/reference/typescript-api/entities/authenticated-session#authenticatedsession'>AuthenticatedSession</a> | InvalidImpersonationCodeError>`}   />
+
+Exchanges a one-time code for an impersonation session in the Store of the context. The
+code is deleted, so it can be used once only. The same error is returned whether the code is
+unknown, used, expired, for another Store, or for a Customer of another
+[CustomerPool](/reference/typescript-api/entities/customer-pool#customerpool), so that the caller learns nothing about the code.
+### getActiveImpersonation
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<{ administrator: <a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>; expiresAt: Date } | undefined>`}   />
+
+Returns the Administrator and the end of the session if the context is an impersonation
+session, else `undefined`.
+### findAll
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: CustomerImpersonationSessionListOptions) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/services/customer-impersonation-service#customerimpersonationsession'>CustomerImpersonationSession</a>>>`}   />
+
+Lists the impersonation sessions which have not expired, of the Customers which the context
+can see. Outside a global context of an administrator with the global permission, only the
+sessions bound to the Store of the context are listed.
+### endSession
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sessionId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
+
+Ends an impersonation session of a Customer which the context can see.
+### endSessionOnLogout
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sessionId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
+
+Ends the given impersonation session because the storefront logged out. The other sessions
+of the Customer stay logged in.
+
+
+</div>
+## CustomerImpersonationSession
+
+<GenerationInfo sourceFile="packages/core/src/service/services/customer-impersonation.service.ts" sourceLine="45" packageName="@vendure/core" since="4.0.0" />
+
+A session in which an Administrator is logged in to the storefront as a Customer.
+
+```ts title="Signature"
+interface CustomerImpersonationSession {
+    id: ID;
+    createdAt: Date;
+    updatedAt: Date;
+    expiresAt: Date;
+    customer: Customer;
+    administrator: Administrator;
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### createdAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+
+### updatedAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+
+### expiresAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+
+### customer
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/customer#customer'>Customer</a>`}   />
+
+
+### administrator
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a>`}   />
+
+
+
+
+</div>

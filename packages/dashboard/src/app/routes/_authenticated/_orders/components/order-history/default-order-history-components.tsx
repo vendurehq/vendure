@@ -1,7 +1,10 @@
+import { Money } from '@/vdb/components/data-display/money.js';
 import { HistoryEntry, HistoryEntryProps } from '@/vdb/framework/history-entry/history-entry.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
 import { Trans } from '@lingui/react/macro';
 import { uiConfig } from 'virtual:vendure-ui-config';
+
+import { OrderHistoryOrderDetail } from './order-history-types.js';
 
 export function OrderStateTransitionComponent(props: Readonly<HistoryEntryProps>) {
     const { entry } = props;
@@ -68,13 +71,28 @@ export function OrderFulfillmentComponent(props: Readonly<HistoryEntryProps>) {
     );
 }
 
-export function OrderModifiedComponent(props: Readonly<HistoryEntryProps>) {
+export function OrderModifiedComponent({
+    currencyCode,
+    ...props
+}: Readonly<HistoryEntryProps & { currencyCode?: string }>) {
     const { entry } = props;
+    // Entries created before v4.0 don't store the totals
+    const previousTotal = entry.data.previousTotalWithTax;
+    const total = entry.data.totalWithTax;
+    const hasTotals = currencyCode && typeof previousTotal === 'number' && typeof total === 'number';
     return (
         <HistoryEntry {...props}>
             <p className="text-xs text-muted-foreground">
                 <Trans>Order modification #{entry.data.modificationId}</Trans>
             </p>
+            {hasTotals && (
+                <p className="text-xs text-muted-foreground" data-testid="order-modified-totals">
+                    <Trans>
+                        Total changed from <Money value={previousTotal} currency={currencyCode} /> to{' '}
+                        <Money value={total} currency={currencyCode} />
+                    </Trans>
+                </p>
+            )}
             {entry.data.promotionsFrozen === true && (
                 <p className="text-xs text-muted-foreground">
                     <Trans>The discounts the order was paid with were kept</Trans>
@@ -94,8 +112,10 @@ export function OrderCustomerUpdatedComponent(props: Readonly<HistoryEntryProps>
     );
 }
 
-export function OrderCancellationComponent(props: Readonly<HistoryEntryProps>) {
-    const { entry } = props;
+export function OrderCancellationComponent(
+    props: Readonly<HistoryEntryProps & { orderLines?: NonNullable<OrderHistoryOrderDetail>['lines'] }>,
+) {
+    const { entry, orderLines } = props;
     const { getTranslatedRefundReason } = useDynamicTranslations();
 
     const lines = entry.data.lines as Array<{ orderLineId: string; quantity: number }> | undefined;
@@ -122,6 +142,15 @@ export function OrderCancellationComponent(props: Readonly<HistoryEntryProps>) {
                         <Trans>{totalQuantity} item(s) refunded</Trans>
                     </p>
                 )}
+                {orderLines && lines && lines.length > 0 && (
+                    <ul data-testid="order-cancellation-lines">
+                        {lines.map(({ orderLineId, quantity }) => (
+                            <li key={orderLineId}>
+                                {getCancelledLineName(orderLines, orderLineId)} × {quantity}
+                            </li>
+                        ))}
+                    </ul>
+                )}
                 {shippingCancelled && (
                     <p>
                         <Trans>Shipping refunded</Trans>
@@ -140,4 +169,19 @@ export function OrderCancellationComponent(props: Readonly<HistoryEntryProps>) {
             </div>
         </HistoryEntry>
     );
+}
+
+/**
+ * The name of a line of a cancellation. A line of a kit is named with its kit, for example
+ * "Battery (Camera kit)".
+ */
+function getCancelledLineName(
+    orderLines: NonNullable<OrderHistoryOrderDetail>['lines'],
+    orderLineId: string,
+) {
+    const line = orderLines.find(l => l.id === orderLineId);
+    if (!line) {
+        return orderLineId;
+    }
+    return line.group ? `${line.productVariant.name} (${line.group.name})` : line.productVariant.name;
 }

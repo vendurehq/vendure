@@ -23,6 +23,14 @@ export function orderTotalIsCovered(order: Order, state: PaymentState | PaymentS
 }
 
 /**
+ * Whether two OrderLines are of the same offer: the same Seller, or the shop's own offer for both
+ * (no Seller).
+ */
+export function isSameSeller(a: ID | null | undefined, b: ID | null | undefined): boolean {
+    return a == null ? b == null : idsAreEqual(a, b);
+}
+
+/**
  * Returns the total amount covered by all Payments (minus any refunds)
  */
 export function totalCoveredByPayments(order: Order, state?: PaymentState | PaymentState[]): number {
@@ -154,7 +162,7 @@ export async function getOrdersFromLines(
             continue;
         }
         const order = line.order;
-        if (!order.channels.some(channel => idsAreEqual(channel.id, ctx.channelId))) {
+        if (!order.channels.some(channel => idsAreEqual(channel.id, ctx.storeId))) {
             // Name the line, not the Order: the caller supplied the line id, and naming the Order
             // would confirm that an Order with that id exists in another Channel.
             throw new EntityNotFoundError('OrderLine', line.id);
@@ -187,7 +195,7 @@ export async function assertOrderIsInChannel(
         .createQueryBuilder('order')
         .innerJoin('order.channels', 'channel')
         .where('order.id = :orderId', { orderId })
-        .andWhere('channel.id = :channelId', { channelId: ctx.channelId })
+        .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
         .getExists();
     if (!orderIsInChannel) {
         throw new EntityNotFoundError(childEntityName, childEntityId);

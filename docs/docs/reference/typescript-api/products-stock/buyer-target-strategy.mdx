@@ -1,0 +1,311 @@
+---
+title: "BuyerTargetStrategy"
+generated: true
+---
+## BuyerTargetStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-target-strategy.ts" sourceLine="99" packageName="@vendure/core" since="4.0.0" />
+
+Defines one type of buyer target, such as a Customer group. The [BuyerTargetService](/reference/typescript-api/services/buyer-target-service#buyertargetservice) asks
+each strategy which targets of its type a buyer matches. Price lists use the answer, and any
+other feature which targets buyers can use the same registry.
+
+A plugin adds a type of its own to `catalogOptions.buyerTargetStrategies`:
+
+*Example*
+
+```ts
+class LoyaltyTierBuyerTargetStrategy implements BuyerTargetStrategy {
+  readonly type = 'loyaltyTier';
+  private loyaltyService: LoyaltyService;
+
+  init(injector: Injector) {
+    this.loyaltyService = injector.get(LoyaltyService);
+  }
+
+  async getTargetIds(ctx: RequestContext, buyer: Buyer) {
+    const customerId = await buyer.getCustomerId();
+    return customerId ? this.loyaltyService.getTierIds(ctx, customerId) : [];
+  }
+
+  hasTarget(ctx: RequestContext, targetId: ID) {
+    return this.loyaltyService.tierExists(ctx, targetId);
+  }
+}
+
+@VendurePlugin({
+  configuration: config => {
+    config.catalogOptions.buyerTargetStrategies?.push(new LoyaltyTierBuyerTargetStrategy());
+    return config;
+  },
+})
+export class LoyaltyPlugin {}
+```
+
+:::info
+
+This is configured via the `catalogOptions.buyerTargetStrategies` property of
+your VendureConfig.
+
+:::
+
+```ts title="Signature"
+interface BuyerTargetStrategy extends InjectableStrategy {
+    readonly type: string;
+    readonly entityIds?: boolean;
+    getTargetIds(ctx: RequestContext, buyer: Buyer): ID[] | Promise<ID[]>;
+    hasTarget(ctx: RequestContext, targetId: ID, scope: BuyerTargetScope): boolean | Promise<boolean>;
+}
+```
+* Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
+
+
+
+<div className="members-wrapper">
+
+### type
+
+<MemberInfo kind="property" type={`string`}   />
+
+The unique name of the target type: letters, digits, `-` and `_`, at most 64 characters.
+It is stored with each target, so it must not change.
+### entityIds
+
+<MemberInfo kind="property" type={`boolean`} default={`false`}   />
+
+Set when the IDs of this type are IDs of Vendure entities. The Admin API then decodes and
+encodes them with the [EntityIdStrategy](/reference/typescript-api/configuration/entity-id-strategy#entityidstrategy), as it does other IDs. Otherwise they pass
+through as they are, such as a tier code from an ERP.
+### getTargetIds
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, buyer: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>) => <a href='/reference/typescript-api/common/id#id'>ID</a>[] | Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
+
+The IDs of this type which the buyer matches. The result is cached for each request,
+Customer and Company, so it must depend only on those and on the RequestContext.
+### hasTarget
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, targetId: <a href='/reference/typescript-api/common/id#id'>ID</a>, scope: <a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetscope'>BuyerTargetScope</a>) => boolean | Promise<boolean>`}   />
+
+Whether the target exists and is within reach of the owner. It is checked when something is
+saved with the target.
+
+
+</div>
+## PUBLIC_BUYER_TARGET_TYPE
+
+<GenerationInfo sourceFile="packages/core/src/common/constants.ts" sourceLine="251" packageName="@vendure/core" since="4.0.0" />
+
+The target type which every buyer matches, with an empty `targetId`. It is built in, and has no
+[BuyerTargetStrategy](/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy).
+
+## BuyerTargetKey
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-target-strategy.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
+
+One thing a buyer is, such as `{ type: 'customerGroup', targetId: '3' }`. Something which is only
+for some buyers, such as a price list, stores the keys it targets, and applies to a buyer who
+matches one of them. Its string form is `type:targetId`.
+
+```ts title="Signature"
+interface BuyerTargetKey {
+    type: string;
+    targetId: string;
+}
+```
+
+<div className="members-wrapper">
+
+### type
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### targetId
+
+<MemberInfo kind="property" type={`string`}   />
+
+The ID as a string, or `''` for the public.
+
+
+</div>
+## BuyerTargetScope
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-target-strategy.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
+
+The owner of the thing which targets buyers.
+
+```ts title="Signature"
+interface BuyerTargetScope {
+    storeId: ID | null;
+    sellerId: ID | null;
+}
+```
+
+<div className="members-wrapper">
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+The owning Store, or `null` if the owner is not a Store.
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+The owning Seller, or `null` if the owner is not a Seller. Both are `null` for a global owner.
+
+
+</div>
+## CustomerGroupBuyerTargetStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+
+Targets the Customer groups of the buyer's Customer.
+
+```ts title="Signature"
+class CustomerGroupBuyerTargetStrategy implements BuyerTargetStrategy {
+    readonly type = 'customerGroup';
+    readonly entityIds = true;
+    init(injector: Injector) => ;
+    getTargetIds(ctx: RequestContext, buyer: Buyer) => ;
+    hasTarget(ctx: RequestContext, targetId: ID) => ;
+}
+```
+* Implements: [`BuyerTargetStrategy`](/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy)
+
+
+
+<div className="members-wrapper">
+
+### type
+
+<MemberInfo kind="property" type={``}   />
+
+
+### entityIds
+
+<MemberInfo kind="property" type={``}   />
+
+
+### init
+
+<MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
+
+
+### getTargetIds
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, buyer: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>) => `}   />
+
+
+### hasTarget
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, targetId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => `}   />
+
+
+
+
+</div>
+## CustomerBuyerTargetStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="59" packageName="@vendure/core" since="4.0.0" />
+
+Targets the buyer's Customer.
+
+```ts title="Signature"
+class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
+    readonly type = 'customer';
+    readonly entityIds = true;
+    init(injector: Injector) => ;
+    getTargetIds(_ctx: RequestContext, buyer: Buyer) => ;
+    hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) => ;
+}
+```
+* Implements: [`BuyerTargetStrategy`](/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy)
+
+
+
+<div className="members-wrapper">
+
+### type
+
+<MemberInfo kind="property" type={``}   />
+
+
+### entityIds
+
+<MemberInfo kind="property" type={``}   />
+
+
+### init
+
+<MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
+
+
+### getTargetIds
+
+<MemberInfo kind="method" type={`(_ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, buyer: <a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#buyer'>Buyer</a>) => `}   />
+
+
+### hasTarget
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, targetId: <a href='/reference/typescript-api/common/id#id'>ID</a>, { storeId, sellerId }: <a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetscope'>BuyerTargetScope</a>) => `}   />
+
+
+
+
+</div>
+## SalesChannelBuyerTargetStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="100" packageName="@vendure/core" since="4.0.0" />
+
+Targets the SalesChannel of the request, such as a point of sale.
+
+```ts title="Signature"
+class SalesChannelBuyerTargetStrategy implements BuyerTargetStrategy {
+    readonly type = 'salesChannel';
+    readonly entityIds = true;
+    init(injector: Injector) => ;
+    getTargetIds(ctx: RequestContext) => ;
+    hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) => ;
+}
+```
+* Implements: [`BuyerTargetStrategy`](/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy)
+
+
+
+<div className="members-wrapper">
+
+### type
+
+<MemberInfo kind="property" type={``}   />
+
+
+### entityIds
+
+<MemberInfo kind="property" type={``}   />
+
+
+### init
+
+<MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
+
+
+### getTargetIds
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
+
+
+### hasTarget
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, targetId: <a href='/reference/typescript-api/common/id#id'>ID</a>, { storeId, sellerId }: <a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetscope'>BuyerTargetScope</a>) => `}   />
+
+
+
+
+</div>
+## defaultBuyerTargetStrategies
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-buyer-target-strategies.ts" sourceLine="134" packageName="@vendure/core" since="4.0.0" />
+
+The built-in [BuyerTargetStrategy](/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy)s.
+

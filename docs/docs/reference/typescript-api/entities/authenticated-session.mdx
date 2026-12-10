@@ -2,7 +2,7 @@
 title: "AuthenticatedSession"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/session/authenticated-session.entity.ts" sourceLine="15" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/session/authenticated-session.entity.ts" sourceLine="18" packageName="@vendure/core" />
 
 An AuthenticatedSession is created upon successful authentication.
 
@@ -16,6 +16,15 @@ class AuthenticatedSession extends Session {
     authenticationStrategy: string;
     @Column({ type: 'varchar', nullable: true })
     apiType: ApiType | null;
+    @EntityId({ nullable: true })
+    impersonatingAdministratorId: ID | null;
+    @Index()
+    @ManyToOne(type => Administrator, { onDelete: 'CASCADE' })
+    impersonatingAdministrator: Administrator | null;
+    @EntityId({ nullable: true })
+    impersonationStoreId: ID | null;
+    @ManyToOne(type => Store, { nullable: true, onDelete: 'CASCADE' })
+    impersonationStore: Store | null;
 }
 ```
 * Extends: [`Session`](/reference/typescript-api/entities/session#session)
@@ -45,6 +54,29 @@ APIs cannot be used to mint an administrator session from the storefront.
 
 Null for sessions created before this column existed. Those are not accepted on the Admin API,
 so administrators must log in again after upgrading.
+### impersonatingAdministratorId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+The [Administrator](/reference/typescript-api/entities/administrator#administrator) who logged in as the [User](/reference/typescript-api/entities/user#user) of this session, if the session
+is an impersonation session. Null for every other session.
+### impersonatingAdministrator
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/administrator#administrator'>Administrator</a> | null`}   />
+
+
+### impersonationStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+The [Store](/reference/typescript-api/entities/store#store) to which an impersonation session is bound. The session is not accepted
+in another Store. Null for every other session, and for an impersonation session which is
+valid in every Store of the Customer's pool.
+### impersonationStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
 
 
 </div>

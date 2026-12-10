@@ -1,0 +1,6 @@
+type Asset implements Node {
+    """
+    The owner of the Asset, who may edit it. Since 4.0.0
+    """
+    owner: Owner
+}

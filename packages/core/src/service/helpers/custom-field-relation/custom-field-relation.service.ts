@@ -10,14 +10,18 @@ import { ConfigService } from '../../../config/config.service';
 import {
     CustomFieldConfig,
     CustomFields,
-    getChannelScopedCustomFields,
+    getStoreScopedCustomFields,
     HasCustomFields,
-    isChannelScopedCustomField,
+    isStoreScopedCustomField,
     RelationCustomFieldConfig,
 } from '../../../config/custom-field/custom-field-types';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { VendureEntity } from '../../../entity/base/base.entity';
+import { requireAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { getReadPoolId, restrictToPool } from '../utils/pool-scope';
+import { getReadStoreId, restrictToStore } from '../utils/store-scope';
 
 import { getRelationTargetScope } from './relation-target-scope';
 
@@ -42,12 +46,12 @@ export class CustomFieldRelationService {
         entity: T,
     ) {
         if (input.customFields) {
-            await this.updateChannelScopedFields(ctx, entityType, input.customFields, entity);
+            await this.updateStoreScopedFields(ctx, entityType, input.customFields, entity);
             const relationCustomFields = this.configService.customFields[
                 entityType.name as keyof CustomFields
             ]
                 .filter(this.isRelationalType)
-                .filter(field => !isChannelScopedCustomField(field));
+                .filter(field => !isStoreScopedCustomField(field));
 
             for (const field of relationCustomFields) {
                 const idOrIds = input.customFields[getGraphQlInputName(field)];
@@ -83,30 +87,36 @@ export class CustomFieldRelationService {
 
     /**
      * @description
-     * Writes the values of the entity's channel-scoped custom fields (see the `scope`
-     * custom field option) from `customFieldsInput` to its channel assignment row in the given
-     * Channel (defaults to the active Channel). {@link updateRelations} calls this; services which save custom field input without
-     * calling {@link updateRelations} must call it after the entity is assigned to the Channel.
+     * Writes the values of the entity's Store-scoped custom fields (see the `scope`
+     * custom field option) from `customFieldsInput` to its assignment row in the given Store
+     * (defaults to the active Store; for an entity whose assignment rows are per Channel, the
+     * active Channel). A global Product, ProductVariant or Collection which is in the Store without
+     * a row, as in a Store whose `globalCatalog` is `ALL`, gets a row. {@link updateRelations}
+     * calls this; services which save custom field input without calling {@link updateRelations}
+     * must call it after the entity is assigned to the Store.
      *
      * @since 4.0.0
      */
-    async updateChannelScopedFields(
+    async updateStoreScopedFields(
         ctx: RequestContext,
         entityType: Type<any>,
         customFieldsInput: { [key: string]: any } | undefined,
         entity: VendureEntity,
-        channelId: ID = ctx.channelId,
+        scopeId?: ID,
     ) {
-        const channelScoped = getChannelScopedCustomFields(this.configService.customFields, entityType.name);
-        if (!channelScoped.length || !customFieldsInput) {
+        const storeScoped = getStoreScopedCustomFields(this.configService.customFields, entityType.name);
+        if (!storeScoped.length || !customFieldsInput) {
             return;
         }
+        const { scopeIdProperty } = this.channelAssignmentService.getMetadataOrThrow(entityType);
+        // Read only when a value is written: it throws in a context without a Store
+        const rowScopeId = () => scopeId ?? requireAssignmentScopeId(ctx, scopeIdProperty, entityType.name);
         // Only the input's own properties: the input may be an entity's `customFields` object, on
-        // which channel-scoped names are getters which throw (see guardChannelScopedCustomFields)
+        // which Store-scoped names are getters which throw (see guardStoreScopedCustomFields)
         const input = (key: string) =>
             Object.prototype.hasOwnProperty.call(customFieldsInput, key) ? customFieldsInput[key] : undefined;
         const values: Record<string, unknown> = {};
-        for (const field of channelScoped) {
+        for (const field of storeScoped) {
             if (this.isRelationalType(field)) {
                 let idOrIds = input(getGraphQlInputName(field));
                 const byName = input(field.name);
@@ -118,8 +128,8 @@ export class CustomFieldRelationService {
                         : (byName?.id ?? byName);
                 }
                 if (idOrIds !== undefined) {
-                    // Related entities must be assigned to the Channel the value is written for
-                    const relation = await this.resolveRelationInput(ctx, field, idOrIds, channelId);
+                    // Related entities must be in the Store the value is written for
+                    const relation = await this.resolveRelationInput(ctx, field, idOrIds, rowScopeId());
                     if (relation !== undefined) {
                         values[field.name] = relation;
                     }
@@ -128,13 +138,22 @@ export class CustomFieldRelationService {
                 values[field.name] = input(field.name);
             }
         }
+        if (!Object.keys(values).length) {
+            return;
+        }
         // The values which a save() through the TransactionalConnection already wrote are left out
-        const toWrite = this.channelAssignmentService.withoutPersistedValues(ctx, entity, channelId, values);
+        const toWrite = this.channelAssignmentService.withoutPersistedValues(
+            ctx,
+            entityType,
+            entity,
+            rowScopeId(),
+            values,
+        );
         await this.channelAssignmentService.updateCustomFields(
             ctx,
             entityType,
             entity.id,
-            channelId,
+            rowScopeId(),
             toWrite,
         );
     }
@@ -148,7 +167,8 @@ export class CustomFieldRelationService {
         ctx: RequestContext,
         field: RelationCustomFieldConfig,
         idOrIds: unknown,
-        channelId: ID = ctx.channelId,
+        // The Store (or Channel) the value is written for; its targets must be in it
+        channelId?: ID,
     ): Promise<VendureEntity | VendureEntity[] | null | undefined> {
         if (idOrIds === null) {
             return null;
@@ -167,7 +187,8 @@ export class CustomFieldRelationService {
      * @description
      * Throws an {@link EntityNotFoundError} if any of the given ids does not belong to an entity
      * of the type the relation custom field points at. If that type is ChannelAware, the entity
-     * must also be assigned to the active Channel. `null` and `undefined` pass, since they clear or
+     * must also be assigned to the active Channel, and if it is StoreAware or a Store record, it
+     * must be in the active Store (except in a global admin context). `null` and `undefined` pass, since they clear or
      * leave alone the relation.
      *
      * Without this check, an unknown id on a single relation fails as a raw foreign key error from
@@ -190,16 +211,20 @@ export class CustomFieldRelationService {
     }
 
     /**
-     * Loads the target entities with the given ids, limited to the given Channel (by default the
-     * active one) if the target is ChannelAware, and throws an {@link EntityNotFoundError} for the first id which matches none. One query either way, so checking the ids costs nothing
-     * extra where the entities are needed anyway.
+     * Loads the target entities with the given ids. A ChannelAware target is limited to the given
+     * Channel, by default the active one. A StoreAware target or a Store record is limited to the
+     * Store of the given Channel, or without one to the Store a read in the context sees (see
+     * `getReadStoreId()`). A PoolScoped target is limited to the pool a read in the context sees
+     * (see `getReadPoolId()`). It throws an
+     * {@link EntityNotFoundError} for the first id which matches none. One query either way, so
+     * checking the ids costs nothing extra where the entities are needed anyway.
      */
     private async findTargetsOrThrow(
         ctx: RequestContext,
         field: RelationCustomFieldConfig,
         ids: ID[],
         idsOnly: boolean,
-        channelId: ID = ctx.channelId,
+        channelId?: ID,
     ): Promise<VendureEntity[]> {
         if (ids.length === 0) {
             return [];
@@ -211,10 +236,29 @@ export class CustomFieldRelationService {
         if (idsOnly) {
             qb.select('target.id');
         }
-        if (getRelationTargetScope(this.connection.rawConnection, field.entity).channelAware) {
-            qb.innerJoin('target.channels', 'target_channel', 'target_channel.id = :channelId', {
-                channelId,
-            });
+        const scope = getRelationTargetScope(this.connection.rawConnection, field.entity);
+        if (readsSellerRowsOnly(ctx)) {
+            // A Seller context links only its Seller's own rows
+            restrictToSellerRows(qb, ctx, 'target');
+        } else if (scope.channelAware) {
+            this.channelAssignmentService.restrictToChannel(
+                qb,
+                field.entity,
+                'target',
+                channelId ?? ctx.store?.id ?? ctx.channelId,
+            );
+        } else if (scope.storeScope) {
+            // Each Channel has a Store with the same id, so the Channel's id is its Store's id
+            const storeId = channelId ?? getReadStoreId(ctx);
+            if (storeId != null) {
+                restrictToStore(qb, scope.storeScope, 'target', storeId);
+            }
+        }
+        if (scope.poolScoped && !readsSellerRowsOnly(ctx)) {
+            const poolId = await getReadPoolId(ctx, this.connection);
+            if (poolId != null) {
+                restrictToPool(qb, 'target', poolId);
+            }
         }
         const found = await qb.getMany();
         const missing = ids.find(id => !found.some(entity => idsAreEqual(entity.id, id)));
@@ -228,7 +272,7 @@ export class CustomFieldRelationService {
      * @description
      * Returns the relation paths, such as `customFields.featuredAsset`, of the relation custom
      * fields which the input sets. Pass them when reloading the entity after an update, so that the
-     * reloaded entity holds the relations the input set. Channel-scoped fields are left out: they
+     * reloaded entity holds the relations the input set. Store-scoped fields are left out: they
      * are stored on the channel assignment entity, so they are not relations of the entity.
      */
     getRelationPathsInInput<T extends HasCustomFields & VendureEntity>(
@@ -240,7 +284,7 @@ export class CustomFieldRelationService {
         }
         return (this.configService.customFields[entityType.name as keyof CustomFields] ?? [])
             .filter(this.isRelationalType)
-            .filter(field => !isChannelScopedCustomField(field))
+            .filter(field => !isStoreScopedCustomField(field))
             .filter(field => input.customFields?.[getGraphQlInputName(field)] !== undefined)
             .map(field => `customFields.${field.name}`);
     }

@@ -1,0 +1,77 @@
+---
+title: "SqlSearchStrategy"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/sql-search-strategy.ts" sourceLine="80" packageName="@vendure/core" since="4.0.0" />
+
+The base of the SQL search strategies of the [DefaultSearchPlugin](/reference/typescript-api/default-search-plugin/#defaultsearchplugin). It searches the
+normalised index in one statement: a `hit` common table expression holds the variants which pass
+every filter, from which the page, the total and the FacetValue and Collection counts are read.
+
+```ts title="Signature"
+class SqlSearchStrategy implements SearchStrategy {
+    protected readonly minTermLength = 2;
+    protected connection: TransactionalConnection;
+    protected configService: ConfigService;
+    protected collectionService: CollectionService;
+    protected buyerVisibilityService: BuyerVisibilityService;
+    protected options: DefaultSearchPluginInitOptions;
+    protected abstract readonly dialect: SearchSqlDialect;
+    init(injector: Injector) => ;
+    search(ctx: RequestContext, input: SearchInput, { enabledOnly, include, visibility }: SearchStrategyOptions) => Promise<SearchStrategyResult>;
+}
+```
+* Implements: [`SearchStrategy`](/reference/typescript-api/default-search-plugin/search-strategy#searchstrategy)
+
+
+
+<div className="members-wrapper">
+
+### minTermLength
+
+<MemberInfo kind="property" type={``}   />
+
+
+### connection
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/data-access/transactional-connection#transactionalconnection'>TransactionalConnection</a>`}   />
+
+
+### configService
+
+<MemberInfo kind="property" type={`ConfigService`}   />
+
+
+### collectionService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/collection-service#collectionservice'>CollectionService</a>`}   />
+
+
+### buyerVisibilityService
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/services/buyer-visibility-service#buyervisibilityservice'>BuyerVisibilityService</a>`}   />
+
+
+### options
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/default-search-plugin/default-search-plugin-init-options#defaultsearchplugininitoptions'>DefaultSearchPluginInitOptions</a>`}   />
+
+
+### dialect
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/default-search-plugin/search-sql-dialect#searchsqldialect'>SearchSqlDialect</a>`}   />
+
+
+### init
+
+<MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
+
+
+### search
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SearchInput, { enabledOnly, include, visibility }: <a href='/reference/typescript-api/default-search-plugin/search-strategy-options#searchstrategyoptions'>SearchStrategyOptions</a>) => Promise<<a href='/reference/typescript-api/default-search-plugin/search-strategy-result#searchstrategyresult'>SearchStrategyResult</a>>`}   />
+
+
+
+
+</div>

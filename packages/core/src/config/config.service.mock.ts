@@ -14,6 +14,9 @@ export class MockConfigService implements MockClass<ConfigService> {
     declare settingsStoreFields: ConfigService['settingsStoreFields'];
     apiOptions = {
         channelTokenKey: 'vendure-token',
+        salesChannelTokenKey: 'vendure-sales-channel-token',
+        storeHeaderKey: 'vendure-store',
+        sellerHeaderKey: 'vendure-seller',
         adminApiPath: 'admin-api',
         shopApiPath: 'shop-api',
         port: 3000,

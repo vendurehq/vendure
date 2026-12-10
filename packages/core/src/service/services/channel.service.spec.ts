@@ -20,7 +20,7 @@ describe('ChannelService cache', () => {
     let subscribedEvent: unknown;
     let onChannelEvent: () => void;
     let queryRunnerModes: string[];
-    let queries: Array<{ source: Source; where?: any }>;
+    let queries: Array<{ source: Source; where?: any; mirror?: string }>;
     /** When set, queries on the pool never return, like when the pool is exhausted. */
     let poolStalled: boolean;
     /** The rows visible on the pool, i.e. committed data. */
@@ -32,6 +32,42 @@ describe('ChannelService cache', () => {
         const rows = () => (source === 'pool' ? committed : inTransaction);
         const stalled = () => source === 'pool' && poolStalled;
         return {
+            // The Store, Market and SalesChannel mirror rows, which share the Channel's id
+            manager: {
+                getRepository: (entity: { name: string }) => ({
+                    count: () => {
+                        queries.push({ source, mirror: `${entity.name}:count` });
+                        return Promise.resolve(rows().length);
+                    },
+                    find: ({ where }: any) => {
+                        queries.push({ source, where, mirror: `${entity.name}:find` });
+                        return Promise.resolve(
+                            rows()
+                                .filter(c => c.id === where.storeId)
+                                .map(c => ({ id: c.id, storeId: c.id, code: c.code })),
+                        );
+                    },
+                    findOne: ({ where }: any) => {
+                        queries.push({ source, where, mirror: entity.name });
+                        const row = rows().find(c => c.id === where.id);
+                        if (!row) {
+                            return Promise.resolve(null);
+                        }
+                        // A Store points at its default Market and SalesChannel, which have the
+                        // Channel's id here
+                        return Promise.resolve(
+                            entity.name === 'Store'
+                                ? {
+                                      id: row.id,
+                                      code: row.code,
+                                      defaultMarketId: row.id,
+                                      defaultSalesChannelId: row.id,
+                                  }
+                                : { id: row.id, code: row.code },
+                        );
+                    },
+                }),
+            },
             count: () => {
                 queries.push({ source });
                 return stalled() ? new Promise(() => undefined) : Promise.resolve(rows().length);
@@ -92,13 +128,48 @@ describe('ChannelService cache', () => {
             },
             getEntityOrThrow: (_ctx: any, _entity: any, id: number) =>
                 Promise.resolve(committed.find(c => c.id === id)),
-            getRepository: () => ({ delete: () => Promise.resolve() }),
+            getRepository: () => ({
+                delete: () => Promise.resolve(),
+                // ChannelService.delete() checks and reassigns Promotions and ShippingMethods
+                count: () => Promise.resolve(0),
+                metadata: { tableName: '' },
+                update: () => Promise.resolve(),
+                // ChannelService.delete() checks the Orders of the Store first: these Channels have none
+                createQueryBuilder: () => {
+                    const qb: any = {
+                        where: () => qb,
+                        andWhere: () => qb,
+                        select: () => qb,
+                        getQuery: () => '',
+                        setParameter: () => qb,
+                        orderBy: () => qb,
+                        take: () => qb,
+                        getExists: () => Promise.resolve(false),
+                        getMany: () => Promise.resolve([]),
+                    };
+                    return qb;
+                },
+                // ChannelService.delete() also deletes the Channel's Store, Market and SalesChannel,
+                // after checking that the Store owns no entities, and removes its Market from lists
+                manager: {
+                    getRepository: () => ({
+                        delete: () => Promise.resolve(),
+                        find: () => Promise.resolve([]),
+                    }),
+                    connection: { entityMetadatas: [] },
+                },
+            }),
         };
         const eventBus = {
-            ofType: (type: unknown) => {
-                subscribedEvent = type;
-                return { subscribe: (fn: () => void) => (onChannelEvent = fn) };
-            },
+            ofType: (type: unknown) => ({
+                subscribe: (fn: () => void) => {
+                    // The Market, SalesChannel and CustomerPool events clear the caches too
+                    if (type === ChannelEvent) {
+                        subscribedEvent = type;
+                        onChannelEvent = fn;
+                    }
+                },
+            }),
             publish: () => Promise.resolve(),
         };
         service = new ChannelService(
@@ -108,9 +179,10 @@ describe('ChannelService cache', () => {
             {} as any,
             eventBus as any,
             {} as any,
-            { removeAllAssignmentsOnChannel: vi.fn() } as any,
-            { deleteRolesOwnedByChannel: vi.fn() } as any,
+            { removeAllAssignmentsOnScope: vi.fn() } as any,
+            { deleteRolesOwnedByStore: vi.fn() } as any,
             undefined as any,
+            {} as any,
         );
     });
 
@@ -230,6 +302,152 @@ describe('ChannelService cache', () => {
         await expect(service.getChannelFromToken(ctx, 'second-token')).rejects.toThrow(
             'error.channel-not-found',
         );
+    });
+
+    describe('getStoreMirror', () => {
+        function mirrorQueries() {
+            return queries.filter(q => q.mirror).map(q => `${q.source}:${q.mirror}:${q.where.id}`);
+        }
+
+        it('loads the Store, Market and SalesChannel with the Channel id once', async () => {
+            const first = await service.getStoreMirror(undefined, 2);
+            const second = await service.getStoreMirror(undefined, 2);
+
+            expect(first).toEqual({
+                store: { id: 2, code: 'second', defaultMarketId: 2, defaultSalesChannelId: 2 },
+                market: { id: 2, code: 'second' },
+                salesChannel: { id: 2, code: 'second' },
+            });
+            expect(second).toBe(first);
+            expect(mirrorQueries()).toEqual(['pool:Store:2', 'pool:Market:2', 'pool:SalesChannel:2']);
+        });
+
+        it('leaves out a missing mirror row', async () => {
+            expect(await service.getStoreMirror(undefined, 99)).toEqual({
+                store: undefined,
+                market: undefined,
+                salesChannel: undefined,
+            });
+        });
+
+        // The rows may be written by a transaction which has not committed yet
+        it('does not cache a result with a missing row', async () => {
+            await service.getStoreMirror(undefined, 99);
+            await service.getStoreMirror(undefined, 99);
+
+            // Without a Store there is no default Market or SalesChannel to load
+            expect(mirrorQueries()).toEqual(['pool:Store:99', 'pool:Store:99']);
+        });
+
+        // Only a load's own cache entry is dropped
+        it('keeps a cached mirror when a load inside a transaction finds it incomplete', async () => {
+            // The transaction has removed the rows, which are still committed
+            inTransaction = inTransaction.filter(c => c.id !== 2);
+
+            // A miss inside a transaction fills the cache from the pool in the background
+            expect((await service.getStoreMirror(transactionalContext(), 2)).store).toBeUndefined();
+            await backgroundLoads();
+            const queriesBefore = mirrorQueries().length;
+            expect((await service.getStoreMirror(undefined, 2)).store).toEqual({
+                id: 2,
+                code: 'second',
+                defaultMarketId: 2,
+                defaultSalesChannelId: 2,
+            });
+            expect(mirrorQueries()).toHaveLength(queriesBefore);
+        });
+
+        it('uses a cached mirror inside a transaction', async () => {
+            await service.getStoreMirror(undefined, 2);
+            await service.getStoreMirror(transactionalContext(), 2);
+
+            expect(mirrorQueries()).toHaveLength(3);
+        });
+
+        it('clears the mirror cache when a ChannelEvent is published', async () => {
+            await service.getStoreMirror(undefined, 2);
+            onChannelEvent();
+            await service.getStoreMirror(undefined, 2);
+
+            expect(mirrorQueries()).toHaveLength(6);
+        });
+    });
+
+    // The Market of each request is resolved among these, so they must not cost a query per request
+    describe('getStoreMarkets', () => {
+        function marketQueries() {
+            return queries.filter(q => q.mirror === 'Market:find');
+        }
+
+        it('loads the Markets of a Store once', async () => {
+            const first = await service.getStoreMarkets(undefined, 2);
+            const second = await service.getStoreMarkets(undefined, 2);
+
+            expect(first).toEqual([{ id: 2, storeId: 2, code: 'second' }]);
+            expect(second).toBe(first);
+            expect(marketQueries()).toHaveLength(1);
+        });
+
+        it('clears the cache when a ChannelEvent is published', async () => {
+            await service.getStoreMarkets(undefined, 2);
+            onChannelEvent();
+            await service.getStoreMarkets(undefined, 2);
+
+            expect(marketQueries()).toHaveLength(2);
+        });
+    });
+
+    // The single-Store rule reads the Store count for every context which names no Store
+    describe('getStoreCount', () => {
+        function countQueries() {
+            return queries.filter(q => q.mirror === 'Store:count');
+        }
+
+        it('counts the Stores once', async () => {
+            expect(await service.getStoreCount()).toBe(3);
+            expect(await service.getStoreCount()).toBe(3);
+            expect(countQueries()).toHaveLength(1);
+        });
+
+        it('uses a cached count inside a transaction', async () => {
+            await service.getStoreCount();
+            expect(await service.getStoreCount(transactionalContext())).toBe(3);
+            expect(countQueries().map(q => q.source)).toEqual(['pool']);
+        });
+
+        it('counts again after the TTL expires', async () => {
+            vi.useFakeTimers();
+            await service.getStoreCount();
+            vi.advanceTimersByTime(30_001);
+            await service.getStoreCount();
+            expect(countQueries()).toHaveLength(2);
+        });
+
+        it('counts again when a Channel, and so its Store, is deleted', async () => {
+            expect(await service.getStoreCount()).toBe(3);
+            await service.delete(RequestContext.empty(), 2);
+            committed = committed.filter(c => c.id !== 2);
+
+            expect(await service.getStoreCount()).toBe(2);
+            expect(countQueries()).toHaveLength(2);
+        });
+
+        it('counts again after clearStoreCaches(), as after the startup check repairs the mirror', async () => {
+            await service.getStoreCount();
+            committed.push(new Channel({ id: 4, code: 'fourth', token: 'fourth-token' }));
+            service.clearStoreCaches();
+
+            expect(await service.getStoreCount()).toBe(4);
+            expect(countQueries()).toHaveLength(2);
+        });
+
+        it('counts again when a ChannelEvent is published', async () => {
+            await service.getStoreCount();
+            committed.push(new Channel({ id: 4, code: 'fourth', token: 'fourth-token' }));
+            onChannelEvent();
+
+            expect(await service.getStoreCount()).toBe(4);
+        });
     });
 
     it('clears the cache when a ChannelEvent is published', async () => {

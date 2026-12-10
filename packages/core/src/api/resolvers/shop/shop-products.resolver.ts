@@ -25,11 +25,8 @@ import { VendureEntity } from '../../../entity/base/base.entity';
 import { Collection } from '../../../entity/collection/collection.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
 import { Product } from '../../../entity/product/product.entity';
-import { CollectionService, FacetService } from '../../../service';
-import {
-    ChannelEnabledChecker,
-    enabledInChannelFilter,
-} from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
+import { BuyerVisibilityService, CollectionService, FacetService } from '../../../service';
+import { ChannelEnabledChecker } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { BuyerPriceResult, ProductVariantService } from '../../../service/services/product-variant.service';
 import { ProductService } from '../../../service/services/product.service';
@@ -49,6 +46,7 @@ export class ShopProductsResolver {
         private requestContextCache: RequestContextCacheService,
         private channelEnabledChecker: ChannelEnabledChecker,
         private configService: ConfigService,
+        private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     @Query()
@@ -57,7 +55,8 @@ export class ShopProductsResolver {
         @Args() args: QueryProductsArgs,
         @Relations({ entity: Product, omit: ['variants', 'assets'] }) relations: RelationPaths<Product>,
     ): Promise<PaginatedList<Translated<Product>>> {
-        const options = this.enforceGuardFilter<Product>(args.options, enabledInChannelFilter());
+        // ProductService.findAll() leaves out the Products which are not listed in the Store
+        const options = this.enforceGuardFilter<Product>(args.options, { enabled: { eq: true } });
         return this.productService.findAll(ctx, options, relations);
     }
 
@@ -78,7 +77,13 @@ export class ShopProductsResolver {
         if (!result) {
             return;
         }
-        if (!(await this.channelEnabledChecker.isEnabled(ctx, Product, result))) {
+        if (
+            // Also a Product which only a Seller sells in the Store
+            !(await this.channelEnabledChecker.isOffered(ctx, Product, result)) ||
+            !(await this.channelEnabledChecker.passesCatalogGates(ctx, Product, result.id)) ||
+            // Nor a Product with no variant which the active buyer may see
+            !(await this.buyerVisibilityService.isProductVisibleToActiveBuyer(ctx, result.id))
+        ) {
             return;
         }
         result.facetValues = result.facetValues?.filter(fv => !fv.facet.isPrivate) as any;
@@ -96,6 +101,7 @@ export class ShopProductsResolver {
                 productVariantId: args.productVariantId,
                 quantity: args.quantity ?? 1,
                 data: args.customFields ?? undefined,
+                sellerId: args.sellerId ?? null,
             },
         ]);
         return result;
@@ -122,6 +128,7 @@ export class ShopProductsResolver {
                 productVariantId: input.productVariantId,
                 quantity: input.quantity ?? 1,
                 data: input.customFields ?? undefined,
+                sellerId: input.sellerId ?? null,
             })),
         );
     }

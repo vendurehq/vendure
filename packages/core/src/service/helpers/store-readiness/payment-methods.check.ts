@@ -49,11 +49,8 @@ export async function checkPaymentMethods(
     configService: ConfigService,
 ): Promise<StoreReadinessFinding[]> {
     const { ctx, channel } = input;
-    const { totalItems } = await paymentMethodService.findAll(ctx, {
-        filter: { enabled: { eq: true } },
-        take: 1,
-    });
-    if (totalItems > 0) {
+    const active = await paymentMethodService.getEnabledStorePaymentMethods(ctx);
+    if (active.length > 0) {
         return [];
     }
     const handlerCode = configService.paymentOptions.paymentMethodHandlers[0]?.code;

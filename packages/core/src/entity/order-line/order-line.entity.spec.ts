@@ -159,19 +159,6 @@ describe('OrderLine entity', () => {
             expect(item?.amountWithTax).toBe(-400);
         });
 
-        it('applies each adjustment type on its own basis when reading a v3 row', () => {
-            const line = createOrderLine(2, 20, [
-                distributedOrderPromotionAdjustment,
-                itemPromotionAdjustment,
-            ]);
-            (line as OrderLine & { v3PlacedQuantityBasis: boolean }).v3PlacedQuantityBasis = true;
-
-            const distributed = line.discounts.find(d => d.adjustmentSource === 'PROMOTION:1');
-            const item = line.discounts.find(d => d.adjustmentSource === 'PROMOTION:2');
-            expect(distributed?.amountWithTax).toBe(-50);
-            expect(item?.amountWithTax).toBe(-400);
-        });
-
         it('is zero, not NaN, for a PROMOTION adjustment on a fully-cancelled line', () => {
             const line = createOrderLine(0, 20, [itemPromotionAdjustment]);
 
@@ -226,117 +213,6 @@ describe('OrderLine entity', () => {
 
             expect(line.quantity).toBe(0);
             expect(line.adjustments[0].amount).toBe(-29750);
-        });
-    });
-
-    // OSS-1507: absolute tax amounts from a TaxLineCalculationStrategy
-    describe('absolute tax amounts', () => {
-        function lineWithTaxAmount(listPriceIncludesTax: boolean) {
-            return new LiveOrderLine({
-                quantity: 3,
-                orderPlacedQuantity: 3,
-                listPrice: listPriceIncludesTax ? 1200 : 1000,
-                listPriceIncludesTax,
-                // The rate alone would give 600 (net) or 600 (gross) of tax.
-                taxLines: [
-                    {
-                        description: 'VAT',
-                        taxRate: 20,
-                        amount: listPriceIncludesTax ? 599 : 605,
-                        taxBase: 3600 - (listPriceIncludesTax ? 0 : 600),
-                    } as any,
-                ],
-                adjustments: [],
-            });
-        }
-
-        it('adds the amount to a net line total instead of deriving the tax from the rate', () => {
-            const line = lineWithTaxAmount(false);
-            expect(line.proratedLinePrice).toBe(3000);
-            expect(line.proratedLinePriceWithTax).toBe(3605);
-            expect(line.proratedLineTax).toBe(605);
-            expect(line.linePriceWithTax).toBe(3605);
-            expect(line.unitPriceWithTax).toBe(1202);
-            expect(line.taxRate).toBe(20);
-        });
-
-        it('subtracts the amount from a gross line total', () => {
-            const line = lineWithTaxAmount(true);
-            expect(line.proratedLinePriceWithTax).toBe(3600);
-            expect(line.proratedLinePrice).toBe(3001);
-            expect(line.proratedLineTax).toBe(599);
-        });
-
-        it('gives the remaining units their share of the amount after a partial cancellation', () => {
-            const line = lineWithTaxAmount(false);
-            line.setQuantityRescalingAdjustments(2);
-            expect(line.proratedLinePrice).toBe(2000);
-            // 605 * 2000 / 3000 = 403.33
-            expect(line.proratedLineTax).toBe(403);
-        });
-
-        it('converts discounts with the share of the amount', () => {
-            const line = lineWithTaxAmount(false);
-            line.adjustments = [{ ...itemPromotionAdjustment, amount: -300 }];
-            expect(line.discounts[0].amount).toBe(-300);
-            // -300 * (1 + 605 / 3000) = -360.5
-            expect(line.discounts[0].amountWithTax).toBe(-360);
-        });
-
-        it('refunds units of a line with a tax amount so that the refunds add up to what was paid', () => {
-            // 3 units at 1,299.00 net with 779.41 tax cost 4,676.41, but 3 × the unit price with
-            // tax of 1,558.80 is 4,676.40.
-            const line = new LiveOrderLine({
-                quantity: 3,
-                orderPlacedQuantity: 3,
-                listPrice: 129900,
-                listPriceIncludesTax: false,
-                taxLines: [{ description: 'VAT', taxRate: 20, amount: 77941, taxBase: 389700 } as any],
-                adjustments: [],
-                cancellationLines: [],
-            });
-            expect(line.proratedLinePriceWithTax).toBe(467641);
-            const refunds = [0, 1, 2].map(refunded => getLineRefundAmount(line, 1, refunded));
-            expect(refunds.reduce((sum, refund) => sum + refund, 0)).toBe(467641);
-        });
-
-        // An `amount` key stored by a custom strategy before v3.9 has no `taxBase`.
-        it('derives the tax from the rate when an amount has no recorded taxable total', () => {
-            const line = new LiveOrderLine({
-                quantity: 1,
-                listPrice: 398975,
-                listPriceIncludesTax: false,
-                taxLines: [{ description: 'VAT', taxRate: 5, amount: 19950 }],
-                adjustments: [],
-            });
-            expect(line.proratedLineTax).toBe(19949);
-        });
-
-        // A zero taxable total says nothing about the tax of the line's other prices.
-        it('derives the other prices from the rate when the amount is on a zero total', () => {
-            const line = new LiveOrderLine({
-                quantity: 1,
-                orderPlacedQuantity: 1,
-                listPrice: 50000,
-                listPriceIncludesTax: false,
-                taxLines: [{ description: 'VAT', taxRate: 5, amount: 0, taxBase: 0 } as any],
-                adjustments: [{ ...itemPromotionAdjustment, amount: -50000 }],
-            });
-            expect(line.proratedLinePriceWithTax).toBe(0);
-            expect(line.unitPriceWithTax).toBe(52500);
-            expect(line.linePriceWithTax).toBe(52500);
-            expect(line.discounts[0].amountWithTax).toBe(-52500);
-        });
-
-        it('derives the tax from the rate when the tax lines have no amount', () => {
-            const line = new LiveOrderLine({
-                quantity: 3,
-                listPrice: 1000,
-                listPriceIncludesTax: false,
-                taxLines: [{ description: 'VAT', taxRate: 20 }],
-                adjustments: [],
-            });
-            expect(line.proratedLinePriceWithTax).toBe(3600);
         });
     });
 });

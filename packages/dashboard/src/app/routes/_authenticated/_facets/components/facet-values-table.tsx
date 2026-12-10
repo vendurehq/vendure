@@ -33,9 +33,15 @@ export interface FacetValuesTableProps {
     facetId: string;
     registerRefresher?: (refresher: () => void) => void;
     title?: ReactNode;
+    readOnly?: boolean;
 }
 
-export function FacetValuesTable({ facetId, registerRefresher, title }: Readonly<FacetValuesTableProps>) {
+export function FacetValuesTable({
+    facetId,
+    registerRefresher,
+    title,
+    readOnly,
+}: Readonly<FacetValuesTableProps>) {
     const { t } = useLingui();
     const [sorting, setSorting] = useState<SortingState>([]);
     const [page, setPage] = useState(1);
@@ -59,10 +65,12 @@ export function FacetValuesTable({ facetId, registerRefresher, title }: Readonly
         <PaginatedListDataTable
             title={title}
             actions={
-                <Button render={<Link to={`/facets/${facetId}/values/new`} />} variant="outline">
-                    <PlusIcon />
-                    <Trans>Add facet value</Trans>
-                </Button>
+                readOnly ? undefined : (
+                    <Button render={<Link to={`/facets/${facetId}/values/new`} />} variant="outline">
+                        <PlusIcon />
+                        <Trans>Add facet value</Trans>
+                    </Button>
+                )
             }
             listQuery={addCustomFields(facetValueListDocument)}
             page={page}
@@ -128,11 +136,15 @@ export function FacetValuesTable({ facetId, registerRefresher, title }: Readonly
                     ),
                 },
             }}
-            bulkActions={[
-                {
-                    component: DeleteFacetValuesBulkAction,
-                },
-            ]}
+            bulkActions={
+                readOnly
+                    ? false
+                    : [
+                          {
+                              component: DeleteFacetValuesBulkAction,
+                          },
+                      ]
+            }
         />
     );
 }

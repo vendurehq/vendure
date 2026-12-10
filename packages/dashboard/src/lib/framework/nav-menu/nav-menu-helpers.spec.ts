@@ -8,9 +8,6 @@ import { resetNavMenuWarnings } from './resolve-nav-menu.js';
 
 const ctx = buildDashboardUserContext({
     administrator: undefined,
-    channels: undefined,
-    activeChannel: undefined,
-    customFields: undefined,
     hasPermissions: () => true,
 });
 
@@ -197,9 +194,6 @@ describe('keepOnlyNavEntries with a `when` predicate', () => {
     const ctxWith = (permissions: string[]) =>
         buildDashboardUserContext({
             administrator: undefined,
-            channels: undefined,
-            activeChannel: undefined,
-            customFields: undefined,
             hasPermissions: required => required.some(p => permissions.includes(p)),
         });
 

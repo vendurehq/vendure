@@ -17,11 +17,12 @@ import {
     manualFulfillmentHandler,
     mergeConfig,
     MultiChannelStockLocationStrategy,
+    NoStockReservationStrategy,
     StockLevelService,
     StockShortfallEvent,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -386,6 +387,10 @@ describe('Stock control: granular trackInventory', () => {
             catalogOptions: {
                 stockLocationStrategy: new MultiChannelStockLocationStrategy(),
             },
+            // These tests check the stock behaviour without stock reservations
+            orderOptions: {
+                stockReservationStrategy: new NoStockReservationStrategy(),
+            },
         }),
     );
 
@@ -581,20 +586,17 @@ describe('Stock control: granular trackInventory', () => {
         let channelBId: string;
 
         beforeAll(async () => {
-            const { createChannel } = await adminClient.query(CREATE_CHANNEL, {
-                input: {
-                    code: 'channel-b',
-                    token: CHANNEL_B_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                    trackInventory: false,
-                },
+            const { storeId } = await createStore(adminClient, {
+                code: 'channel-b',
+                token: CHANNEL_B_TOKEN,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+                trackInventory: false,
             });
-            channelBId = (createChannel as any).id;
-            expect((createChannel as any).trackInventory).toBe(false);
+            channelBId = storeId;
             await adminClient.query(ASSIGN_PRODUCTS, {
                 input: { channelId: channelBId, productIds: ['T_1'], priceFactor: 1 },
             });

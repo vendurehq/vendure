@@ -1,8 +1,8 @@
 import { RequestContext } from '../../api/common/request-context';
 import { PriceCalculationResult } from '../../common/types/common-types';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { Order } from '../../entity/order/order.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
+import { Order } from '../../entity/order/order.entity';
 
 /**
  * @description
@@ -28,6 +28,18 @@ export interface ChangedPriceHandlingStrategy extends InjectableStrategy {
      * (as determined by the ProductVariant price, potentially modified by the configured
      * {@link OrderItemPriceCalculationStrategy}) differs from the initial price at the time
      * that the OrderLine was created.
+     *
+     * The OrderLine records the `metadata.appliedPriceList` of the returned result as its
+     * `appliedPriceList`. `current` names the list of the latest price. To keep the line's current
+     * price, return the line's list with it, so that the line keeps its attribution:
+     *
+     * ```ts
+     * return {
+     *     price: orderLine.listPrice,
+     *     priceIncludesTax: orderLine.listPriceIncludesTax,
+     *     metadata: { appliedPriceList: orderLine.appliedPriceList },
+     * };
+     * ```
      */
     handlePriceChange(
         ctx: RequestContext,

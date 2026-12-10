@@ -2,7 +2,7 @@
 title: "ApiKey"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/api-key/api-key.entity.ts" sourceLine="34" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/api-key/api-key.entity.ts" sourceLine="31" packageName="@vendure/core" />
 
 An ApiKey is mostly used for authenticating non-interactive clients such as scripts
 or other types of services. An ApiKey is associated with a [User](/reference/typescript-api/entities/user#user) whose
@@ -11,11 +11,14 @@ permissions will apply when the ApiKey is used for authorization.
 Similar to how passwords are handled, only a hash of the API key is stored in the database
 meaning, generated API-Keys are not viewable after creation, Users are responsible for storing them.
 
+An ApiKey belongs to no Store: its scope comes only from the role assignments of its User, which
+may be global, in a Store or for a Seller. A key may hold a global role, but never SuperAdmin.
+
 Hence, if a User forgets their ApiKey, the old one must be deleted and a new one created.
 This is called "rotating" an ApiKey.
 
 ```ts title="Signature"
-class ApiKey extends VendureEntity implements HasCustomFields, ChannelAware, Translatable, SoftDeletable {
+class ApiKey extends VendureEntity implements HasCustomFields, Translatable, SoftDeletable {
     constructor(input?: DeepPartial<ApiKey>)
     @Column({ unique: true })
     lookupId: string;
@@ -35,22 +38,17 @@ class ApiKey extends VendureEntity implements HasCustomFields, ChannelAware, Tra
     user: User;
     @EntityId()
     userId: ID;
-    @ManyToMany(() => Channel)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
     @OneToMany(() => ApiKeyTranslation, t => t.base, { eager: true })
     translations: Array<Translation<ApiKey>>;
     @Column(type => CustomApiKeyFields)
     customFields: CustomApiKeyFields;
-    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomApiKeyFields>) => Promise<Partial<CustomApiKeyFields> | undefined>;
     name: LocaleString;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: HasCustomFields, [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable)
+* Implements: HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable)
 
 
 
@@ -106,11 +104,6 @@ only, so those keys are treated as Admin API keys.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
 
 
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
 ### translations
 
 <MemberInfo kind="property" type={`Array<Translation<<a href='/reference/typescript-api/entities/api-key#apikey'>ApiKey</a>>>`}   />
@@ -121,13 +114,6 @@ only, so those keys are treated as Admin API keys.
 <MemberInfo kind="property" type={`CustomApiKeyFields`}   />
 
 
-### getChannelCustomFields
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomApiKeyFields>) => Promise<Partial<CustomApiKeyFields> | undefined>`}  since="4.0.0"  />
-
-Returns the values of the ApiKey's channel-scoped custom fields in a Channel, or `undefined` if
-it is not assigned to that Channel. An ApiKey loaded with a RequestContext already has the
-values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### name
 
 <MemberInfo kind="property" type={`LocaleString`}   />

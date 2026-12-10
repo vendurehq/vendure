@@ -6,7 +6,7 @@ import type { VendureEntity } from '../base/base.entity';
 
 /**
  * @description
- * The names of the relation fields among the given channel-scoped custom fields: those whose type
+ * The names of the relation fields among the given Store-scoped custom fields: those whose type
  * is an entity or a list of entities.
  *
  * @docsCategory entities
@@ -19,7 +19,7 @@ export type ChannelCustomFieldRelations<Fields> = {
 
 /**
  * @description
- * Options for reading the channel-scoped custom fields of an entity, e.g. with
+ * Options for reading the Store-scoped custom fields of an entity, e.g. with
  * `product.getChannelCustomFields(ctx, options)`.
  *
  * @docsCategory entities
@@ -39,7 +39,7 @@ export interface ChannelCustomFieldsOptions<Fields> {
 }
 
 /**
- * Reads and writes the channel-scoped custom fields of entities. Implemented by the
+ * Reads and writes the Store-scoped custom fields of entities. Implemented by the
  * ChannelAssignmentService, which registers itself on bootstrap, so that entity classes and the
  * TransactionalConnection can use it without importing it.
  */
@@ -52,6 +52,7 @@ interface ChannelCustomFieldsStore {
     ): Promise<Record<string, unknown> | undefined>;
     applyChannelCustomFields(ctx: RequestContext, result: unknown): Promise<void>;
     persistChannelCustomFields(ctx: RequestContext, result: unknown, entityType?: unknown): Promise<void>;
+    assertChannelCustomFieldsWritable(ctx: RequestContext, input: unknown, entityType?: unknown): void;
 }
 
 /**
@@ -93,7 +94,7 @@ export async function readChannelCustomFields<Fields>(
     const store = stores[stores.length - 1];
     if (!store) {
         throw new InternalServerError(
-            `Cannot read the channel-scoped custom fields of ${entityType.name} before the app has bootstrapped`,
+            `Cannot read the Store-scoped custom fields of ${entityType.name} before the app has bootstrapped`,
         );
     }
     if (entity.id == null) {
@@ -105,7 +106,7 @@ export async function readChannelCustomFields<Fields>(
 
 /**
  * @internal
- * Sets the values of the channel-scoped custom fields in the Channel of `ctx` on the `customFields`
+ * Sets the values of the Store-scoped custom fields in the Channel of `ctx` on the `customFields`
  * of the entities in `result` (the result of a repository or QueryBuilder read, including the
  * entities of its loaded relations). Called by the TransactionalConnection after reads.
  */
@@ -118,7 +119,7 @@ export async function applyChannelCustomFields(ctx: RequestContext, result: unkn
 
 /**
  * @internal
- * Writes the channel-scoped custom field values which have changed on the `customFields` of the
+ * Writes the Store-scoped custom field values which have changed on the `customFields` of the
  * saved entities to the Channel of `ctx`. Called by the TransactionalConnection after `save()`.
  */
 export async function persistChannelCustomFields(
@@ -130,4 +131,17 @@ export async function persistChannelCustomFields(
     if (store) {
         await store.persistChannelCustomFields(ctx, result, entityType);
     }
+}
+
+/**
+ * @internal
+ * Throws if a Store-scoped custom field value changed on the entities to save and `ctx` has no
+ * Store. Called by the TransactionalConnection before `save()`, so that nothing is written then.
+ */
+export function assertChannelCustomFieldsWritable(
+    ctx: RequestContext,
+    input: unknown,
+    entityType?: unknown,
+): void {
+    stores[stores.length - 1]?.assertChannelCustomFieldsWritable(ctx, input, entityType);
 }

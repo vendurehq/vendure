@@ -1,4 +1,5 @@
-import { Session } from '@vendure/core';
+import { SortOrder } from '@vendure/common/lib/generated-types';
+import { RequestContext, Session } from '@vendure/core';
 import { describe, expect, it, vi } from 'vitest';
 
 import { resolveMcpPluginOptions } from '../resolve-options';
@@ -13,7 +14,13 @@ const ISSUER = 'https://shop.example.com';
 
 function createService(
     opts: { oauth?: McpPluginOptions['oauth']; shopAccess?: McpPluginOptions['shopAccess'] } = {},
-    customDeps: Partial<{ connection: any }> = {},
+    customDeps: Partial<{
+        connection: any;
+        requestContextService: any;
+        sessionService: any;
+        storeService: any;
+        grantSessions: any;
+    }> = {},
 ): McpOauthService {
     const options: McpPluginOptions = {
         oauth: opts.oauth === undefined ? undefined : { issuer: ISSUER, ...opts.oauth },
@@ -23,22 +30,23 @@ function createService(
     // dependency, so the deps can be omitted. The grant lookup tests pass a mocked connection.
     const deps = {
         connection: customDeps.connection ?? (undefined as any),
-        requestContextService: undefined as any,
-        sessionService: undefined as any,
-        channelService: undefined as any,
+        requestContextService: customDeps.requestContextService ?? (undefined as any),
+        sessionService: customDeps.sessionService ?? (undefined as any),
+        storeService: customDeps.storeService ?? (undefined as any),
         userService: undefined as any,
         options: resolveMcpPluginOptions(options),
         cimdClientResolver: undefined as any,
+        grantSessions: customDeps.grantSessions ?? (undefined as any),
     };
     return new McpOauthService(
         deps.connection,
         deps.requestContextService,
         deps.sessionService,
-        deps.channelService,
+        deps.storeService,
         deps.userService,
         deps.options,
         deps.cimdClientResolver,
-        undefined as any,
+        deps.grantSessions,
         new McpOauthMetadataService(deps.options),
     );
 }
@@ -171,5 +179,103 @@ describe('McpOauthService findGrantAndSessionToken', () => {
         const res = await service.findGrantAndSessionToken({} as any, 'raw-access-token');
         expect(res).toBeUndefined();
         expect(sessionRepo.findOne).not.toHaveBeenCalled();
+    });
+});
+
+describe('McpOauthService revokeGrantById scope isolation', () => {
+    function setupRevoke(grant: { id: number; channelId: number | null } | null) {
+        const findOne = vi.fn().mockResolvedValue(grant);
+        const revokeGrant = vi.fn().mockResolvedValue(undefined);
+        const service = createService(
+            { oauth: { tokenSecret: 's' } },
+            {
+                connection: { getRepository: () => ({ findOne }) },
+                grantSessions: { revokeGrant },
+            },
+        );
+        return { service, revokeGrant };
+    }
+
+    it('prevents a Store-scoped administrator from revoking a global (channelId: null) grant', async () => {
+        const { service, revokeGrant } = setupRevoke({ id: 10, channelId: null });
+        const storeScopedCtx = { store: { id: 2 } } as any;
+
+        expect(await service.revokeGrantById(storeScopedCtx, 10)).toBe(false);
+        expect(revokeGrant).not.toHaveBeenCalled();
+    });
+
+    it('prevents a Store-scoped administrator from revoking another Store grant', async () => {
+        const { service, revokeGrant } = setupRevoke({ id: 11, channelId: 1 });
+        const storeScopedCtx = { store: { id: 2 } } as any;
+
+        expect(await service.revokeGrantById(storeScopedCtx, 11)).toBe(false);
+        expect(revokeGrant).not.toHaveBeenCalled();
+    });
+
+    it('allows a Store-scoped administrator to revoke a grant belonging to their active Store', async () => {
+        const grant = { id: 12, channelId: 2 };
+        const { service, revokeGrant } = setupRevoke(grant);
+        const storeScopedCtx = { store: { id: 2 } } as any;
+
+        expect(await service.revokeGrantById(storeScopedCtx, 12)).toBe(true);
+        expect(revokeGrant).toHaveBeenCalledWith(storeScopedCtx, grant);
+    });
+
+    it('allows a global administrator in global scope to revoke a global (channelId: null) grant', async () => {
+        const grant = { id: 13, channelId: null };
+        const { service, revokeGrant } = setupRevoke(grant);
+        const globalCtx = { store: undefined } as any;
+
+        expect(await service.revokeGrantById(globalCtx, 13)).toBe(true);
+        expect(revokeGrant).toHaveBeenCalledWith(globalCtx, grant);
+    });
+});
+
+describe('McpOauthService fallback shop store ordering', () => {
+    it('sorts fallback shop stores deterministically by id ASC when grant.channelId is null', async () => {
+        const baseCtx = new RequestContext({
+            apiType: 'shop',
+            store: { id: 1, code: 'default' } as never,
+            languageCode: 'en' as never,
+            currencyCode: 'USD' as never,
+            isAuthorized: false,
+            authorizedAsOwnerOnly: true,
+        } as never);
+        const findCovered = vi.fn().mockResolvedValue({ items: [{ id: 1, code: 'default' }] });
+        const getDefaultSalesChannel = vi.fn().mockResolvedValue({ token: 'default-token' });
+        const createCtx = vi.fn().mockResolvedValue(baseCtx);
+        const service = createService(
+            { oauth: { tokenSecret: 's' } },
+            {
+                connection: { getRepository: () => ({ update: vi.fn().mockResolvedValue({}) }) },
+                requestContextService: { create: createCtx },
+                sessionService: {
+                    getSessionFromToken: vi.fn().mockResolvedValue({ id: 's1', token: 'tok' }),
+                },
+                storeService: { findCovered, getDefaultSalesChannel },
+            },
+        );
+        const shopResource = (service as any).oauthMetadata.resourceForToolset('shop');
+        vi.spyOn(service as any, 'findGrantAndSessionToken').mockResolvedValue({
+            grant: {
+                id: 5,
+                actorId: 9,
+                actorType: 'customer',
+                channelId: null,
+                resource: shopResource,
+                revokedAt: null,
+                accessTokenExpiresAt: new Date(Date.now() + 60_000),
+                expiresAt: new Date(Date.now() + 60_000),
+                lastActivityAt: new Date(),
+            },
+            sessionToken: 'tok',
+        });
+
+        await service.authenticateBearerToken('raw-token', 'shop');
+
+        expect(findCovered).toHaveBeenCalledWith(expect.anything(), {
+            take: 1,
+            sort: { id: SortOrder.ASC },
+        });
     });
 });

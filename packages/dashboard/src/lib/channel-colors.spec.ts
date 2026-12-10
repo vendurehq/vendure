@@ -21,11 +21,11 @@ describe('validateChannelColors', () => {
         expect(validateChannelColors(null)).toBeTruthy();
     });
 
-    it('uses authenticated reads and UpdateChannel writes in global scope', () => {
+    it('uses authenticated reads and UpdateStore writes in global scope', () => {
         expect(channelColorsSettingsStoreField.scope).toBe(SettingsStoreScopes.global);
         expect(channelColorsSettingsStoreField.requiresPermission).toEqual({
             read: Permission.Authenticated,
-            write: Permission.UpdateChannel,
+            write: Permission.UpdateStore,
         });
     });
 });
