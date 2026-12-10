@@ -194,7 +194,13 @@ export function resolveMarketSelection(
         return 'all';
     }
     if (typeof market.variants === 'number') {
-        return scope.selections?.[market.variants] ?? { productIds: [], variantIds: [] };
+        const selection = scope.selections?.[market.variants];
+        if (!selection) {
+            throw new Error(
+                `Invalid SearchMarketScope selection index ${market.variants} for Market ${String(market.marketId)}`,
+            );
+        }
+        return selection;
     }
     return market.variants;
 }

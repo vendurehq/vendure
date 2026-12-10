@@ -769,4 +769,15 @@ describe('mergeSearchIndexScopes()', () => {
         mergeSearchIndexScopes(a, inMarket(11, 1, { productIds: [], variantIds: [2] }));
         expect(a.markets[0].variants).toEqual({ productIds: [], variantIds: [1] });
     });
+
+    it('throws in resolveMarketSelection when a selection index is out of bounds', () => {
+        const malformed: SearchIndexScope = {
+            ...emptySearchIndexScope(),
+            selections: [{ productIds: [], variantIds: [1] }],
+            markets: [{ marketId: 11, storeId: 1, variants: 5 }],
+        };
+        expect(() => resolveMarketSelection(malformed, malformed.markets[0])).toThrow(
+            'Invalid SearchMarketScope selection index 5 for Market 11',
+        );
+    });
 });

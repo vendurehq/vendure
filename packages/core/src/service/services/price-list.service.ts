@@ -137,8 +137,8 @@ export class PriceListService {
 
     /**
      * @description
-     * Returns the ProductVariant of the entry, as {@link ProductVariantService}.findOne() does,
-     * unless it is already loaded.
+     * Returns the ProductVariant of the entry (batched via {@link ProductVariantService}.findByIds(),
+     * excluding soft-deleted variants), unless it is already loaded.
      */
     async getEntryVariant(ctx: RequestContext, entry: PriceListEntry): Promise<ProductVariant | undefined> {
         return entry.productVariant ?? (await this.getEntryVariantLoader(ctx).load(entry.productVariantId));
@@ -269,7 +269,9 @@ export class PriceListService {
                 new DataLoader<ID, ProductVariant | undefined, string>(
                     async variantIds => {
                         const variants = await this.productVariantService.findByIds(ctx, [...variantIds]);
-                        const byId = new Map(variants.map(v => [String(v.id), v]));
+                        const byId = new Map(
+                            variants.filter(v => v.deletedAt == null).map(v => [String(v.id), v]),
+                        );
                         return variantIds.map(id => byId.get(String(id)));
                     },
                     { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },

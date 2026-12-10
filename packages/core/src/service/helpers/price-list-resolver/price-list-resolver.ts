@@ -68,8 +68,10 @@ export interface PriceListBuyerPriceItem {
 
 /**
  * @description
- * The most (variant, quantity) pairs that one query resolves. Each binds two parameters, well
- * below the lowest limit of the supported engines (32,766 in SQLite, 65,535 in Postgres).
+ * The most (variant, quantity) pairs that one query resolves. Keeping each `IN (...)` list
+ * bounded to 500 elements matches `ID_CHUNK_SIZE` and DataLoader `maxBatchSize` across the
+ * codebase, avoids oversized `IN` lists in query planners, and keeps total bound parameters
+ * (each variant appears in both `allVariantIds` and `variantIds<i>`) within ~1,000 per query.
  *
  * @internal
  */

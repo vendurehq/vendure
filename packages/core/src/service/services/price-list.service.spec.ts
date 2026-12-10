@@ -392,7 +392,15 @@ describe('PriceListService DataLoader batching & deleteEntries chunking', () => 
         };
         const productVariantService = {
             findByIds: vi.fn((_ctx: RequestContext, ids: ID[]) =>
-                Promise.resolve(ids.map(id => new ProductVariant({ id }))),
+                Promise.resolve(
+                    ids.map(
+                        id =>
+                            new ProductVariant({
+                                id,
+                                deletedAt: String(id) === '203' ? new Date() : null,
+                            }),
+                    ),
+                ),
             ),
         };
         const service = new PriceListService(
@@ -414,13 +422,14 @@ describe('PriceListService DataLoader batching & deleteEntries chunking', () => 
             isSellerContext: false,
         } as unknown as RequestContext;
 
-        const [m1, m2, t1, t2, v1, v2, pl1, pl2] = await Promise.all([
+        const [m1, m2, t1, t2, v1, v2, vDeleted, pl1, pl2] = await Promise.all([
             service.getMarketIds(ctx, new PriceList({ id: 10 })),
             service.getMarketIds(ctx, new PriceList({ id: 11 })),
             service.getTargets(ctx, new PriceList({ id: 10 })),
             service.getTargets(ctx, new PriceList({ id: 11 })),
             service.getEntryVariant(ctx, new PriceListEntry({ productVariantId: 201 })),
             service.getEntryVariant(ctx, new PriceListEntry({ productVariantId: 202 })),
+            service.getEntryVariant(ctx, new PriceListEntry({ productVariantId: 203 })),
             service.getEntryPriceList(ctx, new PriceListEntry({ priceListId: 10 })),
             service.getEntryPriceList(ctx, new PriceListEntry({ priceListId: 11 })),
         ]);
@@ -431,6 +440,7 @@ describe('PriceListService DataLoader batching & deleteEntries chunking', () => 
         expect(t2.map(t => t.type)).toEqual(['customer']);
         expect(v1?.id).toBe(201);
         expect(v2?.id).toBe(202);
+        expect(vDeleted).toBeUndefined();
         expect(pl1?.id).toBe(10);
         expect(pl2?.id).toBe(11);
         expect(priceListFind).toHaveBeenCalledTimes(2); // 1 for marketIds, 1 for entryPriceList
