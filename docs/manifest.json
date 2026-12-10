@@ -4640,7 +4640,7 @@
                   "title": "PriceListService",
                   "slug": "price-list-service",
                   "file": "docs/reference/typescript-api/services/price-list-service.mdx",
-                  "lastModified": "2026-12-10T11:51:07Z"
+                  "lastModified": "2026-12-10T15:09:37Z"
                 },
                 {
                   "title": "ProductOptionGroupService",
@@ -4724,7 +4724,7 @@
                   "title": "SellerService",
                   "slug": "seller-service",
                   "file": "docs/reference/typescript-api/services/seller-service.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
+                  "lastModified": "2026-12-10T15:09:37Z"
                 },
                 {
                   "title": "SessionService",
@@ -4772,7 +4772,7 @@
                   "title": "StockLocationService",
                   "slug": "stock-location-service",
                   "file": "docs/reference/typescript-api/services/stock-location-service.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-10T15:09:37Z"
                 },
                 {
                   "title": "StockMovementService",
