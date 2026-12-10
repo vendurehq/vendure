@@ -2,7 +2,7 @@
 title: "SellerService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="47" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="48" packageName="@vendure/core" />
 
 Contains methods relating to [Seller](/reference/typescript-api/entities/seller#seller) entities.
 
@@ -73,7 +73,7 @@ Store gets those of its own Markets only, and a global context those of every Ma
 
 The country the Seller's goods are taxed from in the Market of the context: the Seller's
 [SellerTaxOrigin](/reference/typescript-api/entities/seller-tax-origin#sellertaxorigin) for that Market, otherwise its own `countryCode`. `undefined`
-when the Seller has neither. It is cached for the request.
+when the Seller has neither. It is cached and batched for the request.
 
 
 </div>
