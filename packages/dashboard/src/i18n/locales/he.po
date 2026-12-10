@@ -5625,6 +5625,10 @@ msgstr "ערוך או מחק תגיות קיימות"
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "תנאי בודק הזכאות של שיטת משלוח זו אינם מתקיימים עבור ההזמנה וכתובת המשלוח הנוכחיים."
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "הוסף קוד קופון"

@@ -5580,6 +5580,10 @@ msgstr "기존 태그 편집 또는 삭제"
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "이 배송 방법의 적격성 확인 조건이 현재 주문 및 배송지 주소에 충족되지 않습니다."
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "쿠폰 코드 추가"

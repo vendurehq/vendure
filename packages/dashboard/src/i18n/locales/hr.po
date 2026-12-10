@@ -5625,6 +5625,10 @@ msgstr "Uredi ili obriši postojeće oznake"
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "Uvjeti provjere prihvatljivosti ovog načina dostave nisu ispunjeni za trenutnu narudžbu i adresu dostave."
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "Dodaj kod kupona"

@@ -5625,6 +5625,10 @@ msgstr "Editar o eliminar etiquetas existentes"
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "Las condiciones de verificación de elegibilidad de este método de envío no se cumplen para el pedido y la dirección de envío actuales."
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "Agregar código de cupón"

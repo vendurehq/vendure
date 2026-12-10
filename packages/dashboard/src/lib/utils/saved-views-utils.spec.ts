@@ -54,6 +54,21 @@ describe('hasSavedViewChanges', () => {
         expect(hasSavedViewChanges(view, view.filters, 'acme', columnConfig)).toBe(false);
     });
 
+    // The table adds the default visibility of columns that a view does not store,
+    // for example columns added after the view was saved.
+    it('ignores the visibility of columns that the view does not store', () => {
+        const columnConfig = {
+            ...view.columnConfig,
+            columnVisibility: { id: false, code: true, createdAt: false, customerEmailAddress: false },
+        };
+        expect(hasSavedViewChanges(view, view.filters, 'acme', columnConfig)).toBe(false);
+    });
+
+    it('treats a stored column that is missing from the current visibility as visible', () => {
+        const columnConfig = { ...view.columnConfig, columnVisibility: { id: false, createdAt: false } };
+        expect(hasSavedViewChanges(view, view.filters, 'acme', columnConfig)).toBe(false);
+    });
+
     it('ignores columns when the view has no column config', () => {
         const withoutColumns = { ...view, columnConfig: undefined as any };
         const columnConfig = { columnOrder: ['total'], columnVisibility: { code: false } };

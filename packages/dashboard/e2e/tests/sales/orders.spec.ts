@@ -1016,6 +1016,28 @@ test.describe('Orders', () => {
             await expect(viewsTabs(page).getByRole('tab', { name })).toBeVisible();
         }
 
+        async function applyViewFromSheet(page: Page, name: string) {
+            await viewsTabs(page).getByRole('button', { name: 'Saved views' }).click();
+            await page.getByRole('menuitem', { name: 'Manage my views' }).click();
+            const row = page.getByRole('dialog').locator('div').filter({ hasText: name }).last();
+            await row.getByRole('button', { name: 'Apply' }).click();
+            await page.keyboard.press('Escape');
+        }
+
+        function seededView(id: string, name: string, columnVisibility: Record<string, boolean>) {
+            const now = new Date().toISOString();
+            return {
+                id,
+                name,
+                scope: 'user',
+                filters: [],
+                searchTerm: 'saved-view-a',
+                columnConfig: { columnOrder: [], columnVisibility },
+                createdAt: now,
+                updatedAt: now,
+            };
+        }
+
         test('should update an applied personal view', async ({ page }) => {
             const store = await mockSettingsStore(page);
             const lp = listPage(page);
@@ -1031,10 +1053,7 @@ test.describe('Orders', () => {
 
             // Apply the view from the "Manage my views" sheet, then change the search term.
             await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
-            await viewsTabs(page).locator('button').last().click();
-            await page.getByRole('menuitem', { name: 'Manage my views' }).click();
-            await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
-            await page.keyboard.press('Escape');
+            await applyViewFromSheet(page, 'Personal view');
             await expect(lp.searchInput).toHaveValue('saved-view-a');
             await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
 
@@ -1052,6 +1071,87 @@ test.describe('Orders', () => {
                 name: 'Personal view',
                 searchTerm: 'saved-view-b',
             });
+        });
+
+        test('should save a column change to an applied view', async ({ page }) => {
+            const store = await mockSettingsStore(page);
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('saved-view-a');
+            await saveCurrentView(page, 'Column view');
+            const customerHeader = lp.dataTable.locator('thead th').filter({ hasText: /^customer$/i });
+            await expect(customerHeader).toBeVisible();
+
+            await lp.openColumnSettings();
+            await page.getByRole('menuitemcheckbox', { name: /^customer$/i }).click();
+            await page.keyboard.press('Escape');
+            await expect(customerHeader).toBeHidden();
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Column view" updated');
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+
+            // Show the column again, then re-apply the view: the column is hidden again.
+            await lp.openColumnSettings();
+            await page.getByRole('menuitemcheckbox', { name: /^customer$/i }).click();
+            await page.keyboard.press('Escape');
+            await expect(customerHeader).toBeVisible();
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
+            await viewsTabs(page).getByRole('tab', { name: 'Column view' }).click();
+            await expect(customerHeader).toBeHidden();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+            expect(savedViews(store, 'user')).toHaveLength(1);
+        });
+
+        // A view saved before a column existed does not store the visibility of that column.
+        test('should not offer "Update view" after applying a view that stores only some columns', async ({
+            page,
+        }) => {
+            await mockSettingsStore(page, {
+                userViews: [seededView('partial-view', 'Partial view', { id: false, type: false })],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Partial view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'Partial view' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+
+        // Two views with the same filters: the update goes to the view that the user applied.
+        test('should update the view applied from the sheet when another view has the same filters', async ({
+            page,
+        }) => {
+            const store = await mockSettingsStore(page, {
+                userViews: [
+                    seededView('original-view', 'Original view', {}),
+                    seededView('copied-view', 'Copied view', {}),
+                ],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await applyViewFromSheet(page, 'Copied view');
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'Copied view' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Copied view" updated');
+
+            const views = savedViews(store, 'user');
+            expect(views.find(v => v.id === 'original-view')).toMatchObject({ searchTerm: 'saved-view-a' });
+            expect(views.find(v => v.id === 'copied-view')).toMatchObject({ searchTerm: 'saved-view-b' });
         });
 
         test('should update an applied global view with the permission', async ({ page }) => {
@@ -2557,9 +2657,12 @@ const SAVED_VIEWS_KEYS = {
  */
 async function mockSettingsStore(
     page: Page,
-    options: { globalViews?: unknown[]; canManageGlobalViews?: boolean } = {},
+    options: { userViews?: unknown[]; globalViews?: unknown[]; canManageGlobalViews?: boolean } = {},
 ): Promise<SettingsStore> {
     const store: SettingsStore = {};
+    if (options.userViews) {
+        store[SAVED_VIEWS_KEYS.user] = { 'order-list': { 'list-table': options.userViews } };
+    }
     if (options.globalViews) {
         store[SAVED_VIEWS_KEYS.global] = { 'order-list': { 'list-table': options.globalViews } };
     }

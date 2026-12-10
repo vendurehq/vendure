@@ -5625,6 +5625,10 @@ msgstr "अवस्थित ट्यागहरू सम्पादन व
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "यो ढुवानी विधिको योग्यता जाँचकर्ता शर्तहरू हालको अर्डर र ढुवानी ठेगानाको लागि पूरा भएका छैनन्।"
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "कुपन कोड थप्नुहोस्"

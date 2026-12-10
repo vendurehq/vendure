@@ -5625,6 +5625,10 @@ msgstr "Редагувати або видалити існуючі теги"
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "Умови перевірки відповідності цього способу доставки не виконано для поточного замовлення та адреси доставки."
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "Додати код купона"

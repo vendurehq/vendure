@@ -5625,6 +5625,10 @@ msgstr "编辑或删除现有标签"
 msgid "This shipping method's eligibility checker conditions are not met for the current order and shipping address."
 msgstr "此配送方式的资格检查器条件不符合当前订单和配送地址。"
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Saved views"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/edit-order-table.tsx
 msgid "Add coupon code"
 msgstr "添加优惠券代码"

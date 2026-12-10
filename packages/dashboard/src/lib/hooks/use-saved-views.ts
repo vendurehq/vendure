@@ -76,9 +76,8 @@ export function useSavedViews() {
                 input: { key: userViewsKey, value: updatedViews },
             });
         },
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: ['saved-views-user', pageId, blockId] });
-        },
+        // Returning the promise makes mutateAsync wait until the views are fetched again
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['saved-views-user', pageId, blockId] }),
     });
 
     // Save global view mutation
@@ -101,9 +100,8 @@ export function useSavedViews() {
                 input: { key: globalViewsKey, value: updatedViews },
             });
         },
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: ['saved-views-global', pageId, blockId] });
-        },
+        // Returning the promise makes mutateAsync wait until the views are fetched again
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['saved-views-global', pageId, blockId] }),
     });
 
     const saveView = async (input: SaveViewInput) => {

@@ -61,15 +61,11 @@ export function getSavedViewColumnConfig(tableSettings: TableSettings | undefine
     };
 }
 
-function getHiddenColumns(columnVisibility: Record<string, boolean>): string[] {
-    return Object.keys(columnVisibility)
-        .filter(key => columnVisibility[key] === false)
-        .sort();
-}
-
 /**
  * Checks if the current filters, search term or columns differ from a saved view.
- * Columns are compared only when the view stores them.
+ * Columns are compared only when the view stores them. For the column visibility, only the
+ * columns in the view's map are compared: the table adds its default visibility for the
+ * other columns, for example columns that were added after the view was saved.
  * @param view - The saved view to compare with
  * @param currentFilters - The current column filters
  * @param currentSearchTerm - The current search term
@@ -91,8 +87,9 @@ export function hasSavedViewChanges(
     }
     if (
         columnVisibility &&
-        JSON.stringify(getHiddenColumns(columnVisibility)) !==
-            JSON.stringify(getHiddenColumns(currentColumnConfig.columnVisibility))
+        Object.entries(columnVisibility).some(
+            ([columnId, visible]) => (currentColumnConfig.columnVisibility[columnId] ?? true) !== visible,
+        )
     ) {
         return true;
     }

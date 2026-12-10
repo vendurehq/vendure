@@ -4,7 +4,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { ChevronDown, MoreHorizontal } from 'lucide-react';
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useSavedViews } from '../../hooks/use-saved-views.js';
 import { SavedView } from '../../types/saved-views.js';
 import { ColumnConfig } from './data-table-context.js';
@@ -43,18 +43,14 @@ const INLINE_TAB_LIMIT = 5;
 export const DataTableViewsTabs: React.FC = () => {
     const { userViews, globalViews, savedViewsAreAvailable, canManageGlobalViews, updateView } =
         useSavedViews();
-    const { columnFilters, searchTerm, handleApplyView, pageId } = useDataTableContext();
+    const { columnFilters, searchTerm, handleApplyView, pageId, appliedViewId, setAppliedViewId } =
+        useDataTableContext();
     const { settings } = useUserSettings();
     const { t } = useLingui();
-    const [appliedViewId, setAppliedViewId] = useState<string | null>(null);
     const [updating, setUpdating] = useState(false);
     const [saveDialogOpen, setSaveDialogOpen] = useState(false);
     const [userSheetOpen, setUserSheetOpen] = useState(false);
     const [globalSheetOpen, setGlobalSheetOpen] = useState(false);
-
-    if (!savedViewsAreAvailable) {
-        return null;
-    }
 
     const sortedGlobalViews = [...globalViews].sort(
         (a, b) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime(),
@@ -65,17 +61,25 @@ export const DataTableViewsTabs: React.FC = () => {
     const isUnsaved = hasActiveFilters && !activeView;
 
     // The applied view stays known while the user changes its filters, search term or
-    // columns, so that the changes can be saved to it. It follows the matching view when
-    // the state matches another view, and is cleared when there are no filters.
+    // columns, so that the changes can be saved to it. Applying a view sets it. It follows
+    // the matching view when the state matches another view (for example after a page load
+    // or after "Save"), and is cleared when there are no filters.
     const rememberedView = hasActiveFilters ? allViews.find(v => v.id === appliedViewId) : undefined;
     const rememberedViewMatches =
         rememberedView !== undefined &&
         findMatchingSavedView(columnFilters, searchTerm, [rememberedView]) !== undefined;
     const appliedView = activeView && !rememberedViewMatches ? activeView : rememberedView;
-    const nextAppliedViewId = appliedView?.id ?? null;
-    if (nextAppliedViewId !== appliedViewId) {
-        setAppliedViewId(nextAppliedViewId);
+    const highlightedViewId = rememberedViewMatches || activeView ? appliedView?.id : undefined;
+    useEffect(() => {
+        if (savedViewsAreAvailable && appliedView?.id !== appliedViewId) {
+            setAppliedViewId?.(appliedView?.id);
+        }
+    }, [savedViewsAreAvailable, appliedView?.id, appliedViewId, setAppliedViewId]);
+
+    if (!savedViewsAreAvailable) {
+        return null;
     }
+
     const currentColumnConfig = getSavedViewColumnConfig(
         pageId ? settings.tableSettings?.[pageId] : undefined,
     );
@@ -85,8 +89,7 @@ export const DataTableViewsTabs: React.FC = () => {
         hasSavedViewChanges(appliedView, columnFilters, searchTerm, currentColumnConfig);
 
     const applyView = (view: SavedView) => {
-        setAppliedViewId(view.id);
-        handleApplyView(view.filters, view.columnConfig, view.searchTerm ?? '');
+        handleApplyView(view.filters, view.columnConfig, view.searchTerm ?? '', view.id);
     };
 
     const handleUpdateView = async () => {
@@ -115,9 +118,10 @@ export const DataTableViewsTabs: React.FC = () => {
     const overflowViews = allViews.slice(INLINE_TAB_LIMIT);
 
     // The active "tab" is derived from filter state rather than owned by the
-    // Tabs primitive: 'all' when unfiltered, the matching view's id, or no tab
-    // at all when the state is unsaved or matches an overflowed view.
-    const activeTabValue = !hasActiveFilters ? 'all' : (activeView?.id ?? null);
+    // Tabs primitive: 'all' when unfiltered, the applied view's id while the
+    // state matches it, or no tab at all when the state is unsaved or matches
+    // an overflowed view.
+    const activeTabValue = !hasActiveFilters ? 'all' : (highlightedViewId ?? null);
     const handleTabChange = (value: unknown) => {
         if (value === 'all') {
             applyAllTab();
@@ -151,7 +155,7 @@ export const DataTableViewsTabs: React.FC = () => {
                                 type="button"
                                 className={cn(
                                     'flex items-center gap-1 px-2 py-1 text-sm rounded-md text-muted-foreground whitespace-nowrap transition-colors hover:text-foreground',
-                                    overflowViews.some(v => v.id === activeView?.id) &&
+                                    overflowViews.some(v => v.id === highlightedViewId) &&
                                         'text-foreground font-medium',
                                 )}
                             />
@@ -199,7 +203,14 @@ export const DataTableViewsTabs: React.FC = () => {
             )}
             <DropdownMenu>
                 <DropdownMenuTrigger
-                    render={<Button variant="ghost" size="icon-sm" className="text-muted-foreground" />}
+                    render={
+                        <Button
+                            variant="ghost"
+                            size="icon-sm"
+                            className="text-muted-foreground"
+                            aria-label={t`Saved views`}
+                        />
+                    }
                 >
                     <MoreHorizontal />
                 </DropdownMenuTrigger>
