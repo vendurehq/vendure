@@ -4,7 +4,7 @@ generated: true
 ---
 ## FacetValueSelector
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/facet-value-selector.tsx" sourceLine="82" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/facet-value-selector.tsx" sourceLine="96" packageName="@vendure/dashboard" since="3.4.0" />
 
 A component for selecting facet values.
 
@@ -25,13 +25,18 @@ Parameters
 
 ## FacetValueSelectorProps
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/facet-value-selector.tsx" sourceLine="28" packageName="@vendure/dashboard" since="3.4.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/components/shared/facet-value-selector.tsx" sourceLine="30" packageName="@vendure/dashboard" since="3.4.0" />
 
 A component for selecting facet values.
 
 ```ts title="Signature"
 interface FacetValueSelectorProps {
-    onValueSelect: (value: { id: string; name: string; code: string; facet: { id: string; name: string; code: string } }) => void;
+    onValueSelect: (value: {
+        id: string;
+        name: string;
+        code: string;
+        facet: { id: string; name: string; code: string };
+    }) => void;
     disabled?: boolean;
     placeholder?: string;
     pageSize?: number;
@@ -42,7 +47,7 @@ interface FacetValueSelectorProps {
 
 ### onValueSelect
 
-<MemberInfo kind="property" type={`(value: { id: string; name: string; code: string; facet: { id: string; name: string; code: string } }) => void`}   />
+<MemberInfo kind="property" type={`(value: {         id: string;         name: string;         code: string;         facet: { id: string; name: string; code: string };     }) => void`}   />
 
 The function to call when a facet value is selected.
 
