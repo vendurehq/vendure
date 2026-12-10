@@ -1184,6 +1184,31 @@ test.describe('Orders', () => {
             ]);
         });
 
+        // "All" clears the applied view also when it is already selected because the search is empty.
+        test('should not offer "Update view" after "All" is clicked with an empty search', async ({
+            page,
+        }) => {
+            await mockSettingsStore(page, {
+                userViews: [seededView('search-view', 'Search view', {})],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Search view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('');
+            await expect(viewsTabs(page).getByRole('tab', { name: 'All' })).toHaveAttribute(
+                'aria-selected',
+                'true',
+            );
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
+            await lp.searchInput.fill('saved-view-b');
+
+            await expect(viewsTabs(page).getByText('Unsaved view')).toBeVisible();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+
         // A view without a search term clears the current search when it is applied from the sheet.
         test('should clear the search when a view without a search term is applied from the sheet', async ({
             page,

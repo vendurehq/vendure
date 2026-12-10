@@ -140,7 +140,9 @@ export const DataTableViewsTabs: React.FC = () => {
         <div className="flex flex-wrap items-center gap-1" data-testid="dt-views-tabs">
             <Tabs value={activeTabValue} onValueChange={handleTabChange}>
                 <TabsList variant="line">
-                    <TabsTrigger value="all">
+                    {/* The tab does not report a click while it is selected, for example after the
+                        user cleared the filters of a view. The click still clears the applied view. */}
+                    <TabsTrigger value="all" onClick={() => setAppliedViewId?.(undefined)}>
                         <Trans>All</Trans>
                     </TabsTrigger>
                     {inlineViews.map(view => (
