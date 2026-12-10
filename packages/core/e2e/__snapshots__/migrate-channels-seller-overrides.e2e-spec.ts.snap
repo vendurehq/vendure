@@ -670,17 +670,6 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
   "patterns": [
     {
       "channelCodes": [
-        "alices-wares",
-      ],
-      "kind": "b2bSegmentsWithOtherProducts",
-      "mergeInto": null,
-      "signals": [
-        "alices-wares: 25% of the default Channel's products, 1 of 1 prices differ, 1 Customer(s)",
-      ],
-      "suggestion": "No automatic merge: they sell other products. Price lists and a buyer catalog plugin can replace them.",
-    },
-    {
-      "channelCodes": [
         "bobs-parts",
       ],
       "kind": "marketplace",

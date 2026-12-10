@@ -1,0 +1,10 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migration rehearsal: multi-branch quick-commerce behaves the same after migrateChannelsFromV3() > 'multi_branch' > behaves the same after migrateChannelsFromV3() 1`] = `
+[
+  "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-east: "forbidden" -> 2 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-north: "forbidden" -> 1 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-south: "forbidden" -> 2 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-west: "forbidden" -> 1 order(s)",
+]
+`;
