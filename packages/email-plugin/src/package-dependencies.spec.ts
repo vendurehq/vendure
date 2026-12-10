@@ -1,5 +1,6 @@
 import fs from 'fs';
 import path from 'path';
+import { subset, validRange } from 'semver';
 import { describe, expect, it } from 'vitest';
 
 // https://github.com/vendurehq/vendure/issues/4920
@@ -41,8 +42,11 @@ describe('email-plugin published type dependencies (#4920)', () => {
         expect(pkg.devDependencies?.nodemailer).toBeUndefined();
     });
 
-    it('requires a nodemailer version that bundles its types (>=10)', () => {
-        const major = Number(/\d+/.exec(pkg.dependencies?.nodemailer ?? '')?.[0]);
-        expect(major).toBeGreaterThanOrEqual(10);
+    it('only allows nodemailer versions that bundle their types (>=10)', () => {
+        // A subset check rejects ranges such as `^10.6.3 || ^9.0.1`, which would still
+        // let a consumer install nodemailer@9 without any type declarations.
+        const range = pkg.dependencies?.nodemailer ?? '';
+        expect(validRange(range)).toBeTruthy();
+        expect(subset(range, '>=10.0.0')).toBe(true);
     });
 });
