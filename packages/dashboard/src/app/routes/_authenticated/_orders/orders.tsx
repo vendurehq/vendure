@@ -133,7 +133,6 @@ function OrderListPage() {
                 // The pinned date columns would come before the code, so the list shows when
                 // the order was placed after the totals instead.
                 updatedAt: false,
-                orderPlacedAt: true,
                 type: false,
                 currencyCode: false,
                 sellerId: false,
