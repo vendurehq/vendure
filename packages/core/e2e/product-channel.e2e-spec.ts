@@ -928,15 +928,12 @@ describe('ChannelAware Products and ProductVariants', () => {
             ]);
             expect(updateProductVariants[0]?.currencyCode).toBe('MYR');
 
+            // Replace the old default currency (MYR) with AUD while keeping GBP and EUR:
+            // base-myr relabels to base-aud without touching the GBP or EUR prices.
             await adminClient.query(updateChannelDocument, {
                 input: {
                     id: secondChannelId,
-                    availableCurrencyCodes: [
-                        CurrencyCode.MYR,
-                        CurrencyCode.GBP,
-                        CurrencyCode.EUR,
-                        CurrencyCode.AUD,
-                    ],
+                    availableCurrencyCodes: [CurrencyCode.GBP, CurrencyCode.EUR, CurrencyCode.AUD],
                     defaultCurrencyCode: CurrencyCode.AUD,
                 },
             });
