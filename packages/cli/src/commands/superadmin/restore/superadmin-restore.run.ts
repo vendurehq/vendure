@@ -90,10 +90,11 @@ function warnWithoutNativeAdminLogin(app: ProjectApp, core: ProjectCore, ctx: Co
  */
 function noteCachedSessions(app: ProjectApp, core: ProjectCore, ctx: CommandContext) {
     const ttl = app.get(core.ConfigService).authOptions.sessionCacheTTL ?? 300;
+    const duration = typeof ttl === 'number' ? `${ttl} seconds` : ttl;
     ctx.notice(
         'info',
         `A running server that keeps its session cache in memory, as it does by default, accepts the ` +
-            `administrator's old sessions for up to ${typeof ttl === 'number' ? `${ttl} seconds` : ttl} ` +
+            `administrator's old sessions for up to ${duration} ` +
             '(sessionCacheTTL). Restart it to end them now. A shared cache, such as Redis, is already cleared.',
     );
 }

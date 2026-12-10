@@ -65,7 +65,7 @@ import { OrderService } from './order.service';
 @Injectable()
 @Instrument()
 export class SessionService implements EntitySubscriberInterface, OnModuleInit, BeforeApplicationShutdown {
-    private sessionCacheStrategy: SessionCacheStrategy;
+    private readonly sessionCacheStrategy: SessionCacheStrategy;
     private cleanSessionsJobQueue: JobQueue<{ batchSize: number }>;
     private readonly sessionDurationInMs: number;
     private readonly sessionCacheTimeoutMs = 50;
@@ -131,7 +131,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit, 
         // That timer was set before the one below, so the event is delivered and its eviction
         // tracked before `unawaitedEvictions` is read.
         await new Promise(resolve => setTimeout(resolve, 0));
-        await Promise.allSettled([...this.unawaitedEvictions]);
+        await Promise.allSettled(this.unawaitedEvictions);
     }
 
     private trackEviction(eviction: Promise<unknown>): void {
