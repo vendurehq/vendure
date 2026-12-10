@@ -637,7 +637,7 @@
               "title": "Customizing Login Page",
               "slug": "customizing-login-page",
               "file": "docs/guides/extending-the-dashboard/customizing-pages/customizing-login-page.mdx",
-              "lastModified": "2026-02-12T16:47:03+01:00"
+              "lastModified": "2026-12-06T15:43:14+01:00"
             },
             {
               "title": "Page Blocks",
@@ -963,7 +963,7 @@
           "title": "Built-in Tool Reference",
           "slug": "built-in-tools",
           "file": "docs/guides/mcp-server/built-in-tools/index.mdx",
-          "lastModified": "2026-12-07T11:22:22+01:00"
+          "lastModified": "2026-12-10T10:25:49Z"
         },
         {
           "title": "OAuth Protocol Reference",
@@ -4832,7 +4832,7 @@
                   "title": "UserService",
                   "slug": "user-service",
                   "file": "docs/reference/typescript-api/services/user-service.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-10T10:25:49Z"
                 },
                 {
                   "title": "ZoneService",
@@ -5441,7 +5441,7 @@
                   "title": "BullMQJobQueueStrategy",
                   "slug": "bull-mqjob-queue-strategy",
                   "file": "docs/reference/core-plugins/job-queue-plugin/bull-mqjob-queue-strategy.mdx",
-                  "lastModified": "2026-10-15T13:00:14Z"
+                  "lastModified": "2026-12-02T20:30:39Z"
                 },
                 {
                   "title": "BullMQPluginOptions",
