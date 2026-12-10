@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-08T13:57:27+01:00"
+              "lastModified": "2026-12-10T09:47:59+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -439,6 +439,12 @@
           "slug": "db-subscribers",
           "file": "docs/guides/developer-guide/db-subscribers/index.mdx",
           "lastModified": "2026-02-12T16:47:03+01:00"
+        },
+        {
+          "title": "Entity Interceptors",
+          "slug": "entity-interceptors",
+          "file": "docs/guides/developer-guide/entity-interceptors/index.mdx",
+          "lastModified": "2026-12-10T09:47:59+01:00"
         },
         {
           "title": "Importing Data",
