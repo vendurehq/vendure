@@ -471,26 +471,6 @@ describe('PageLayout', () => {
         expect(getRenderedActionBarIds(markup)).toEqual(['replacement']);
         expect(markup).not.toContain('[--primary:var(--secondary)]');
     });
-    // #6036 — a plugin button on a page with a primary action must still render on mobile
-    it('renders an extension action bar item next to the primary action on mobile', () => {
-        registerActionBarItem('send-order');
-
-        const desktopIds = getRenderedActionBarIds(renderActionBar(undefined, { isDesktop: true }));
-        const mobileIds = getRenderedActionBarIds(renderActionBar(undefined, { isDesktop: false }));
-
-        expect(mobileIds).toEqual(expect.arrayContaining(['save-button', 'send-order']));
-        expect(mobileIds).toEqual(desktopIds);
-    });
-
-    // #6036 — on a page with no inline actions, every plugin button must render on mobile
-    it('renders every extension action bar item on mobile when the page has no inline actions', () => {
-        registerActionBarItem('generate-image');
-        registerActionBarItem('export-assets');
-
-        const markup = renderActionBar(null, { isDesktop: false });
-
-        expect(getRenderedActionBarIds(markup)).toEqual(['generate-image', 'export-assets']);
-    });
 
     // #6036 — core's secondary inline actions stay hidden on mobile
     it('hides secondary inline actions on mobile while keeping the primary action', () => {

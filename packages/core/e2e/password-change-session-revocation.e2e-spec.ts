@@ -25,9 +25,10 @@ describe('Sessions are revoked when a password changes', () => {
     const config = testConfig();
     config.authOptions.tokenMethod = ['bearer', 'api-key'];
     const { server, adminClient, shopClient } = createTestEnvironment(config);
-    const { port, adminApiPath, shopApiPath } = config.apiOptions;
-    const adminApiUrl = `http://localhost:${port}/${String(adminApiPath)}`;
-    const shopApiUrl = `http://localhost:${port}/${String(shopApiPath)}`;
+    const getAdminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
+    const getShopApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.shopApiPath)}`;
 
     let customerEmail: string;
     // The Shop API tests change the seeded Customer's password in turn, so they run in order.
@@ -105,11 +106,11 @@ describe('Sessions are revoked when a password changes', () => {
     `;
 
     function newShopClient() {
-        return new SimpleGraphQLClient(config, shopApiUrl);
+        return new SimpleGraphQLClient(config, getShopApiUrl());
     }
 
     function newAdminClient() {
-        return new SimpleGraphQLClient(config, adminApiUrl);
+        return new SimpleGraphQLClient(config, getAdminApiUrl());
     }
 
     async function isShopSessionActive(client: SimpleGraphQLClient): Promise<boolean> {
@@ -308,7 +309,6 @@ describe('Sessions are revoked when a password changes', () => {
             const connection = server.app.get(TransactionalConnection).rawConnection;
             const user = await connection.getRepository(User).findOneOrFail({
                 where: { identifier: emailAddress },
-                relations: { roles: { channels: true } },
             });
             // A context without a request creates a Shop API key, so give it one.
             const ctx = await server.app
@@ -317,14 +317,13 @@ describe('Sessions are revoked when a password changes', () => {
             const { apiKey } = await server.app.get(ApiKeyService).create(
                 ctx,
                 {
-                    roleIds: [superAdminRole.id],
                     translations: [{ languageCode: LanguageCode.en, name: 'k' }],
                 },
                 user.id,
                 user.id,
             );
             const queryWithApiKey = () =>
-                fetch(adminApiUrl, {
+                fetch(getAdminApiUrl(), {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

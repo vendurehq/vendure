@@ -18,14 +18,15 @@ export function getColumnVisibility(
     defaultVisibility?: Record<string, boolean | undefined>,
     customFieldColumnNames?: string[],
 ): Record<string, boolean> {
-    const allDefaultsTrue = defaultVisibility && Object.values(defaultVisibility).every(v => v === true);
-    const allDefaultsFalse = defaultVisibility && Object.values(defaultVisibility).every(v => v === false);
+    const definedValues = defaultVisibility
+        ? Object.values(defaultVisibility).filter((v): v is boolean => v !== undefined)
+        : [];
+    const allDefaultsTrue = definedValues.length > 0 && definedValues.every(v => v === true);
     return {
+        ...Object.fromEntries(columns.map(f => [f.id, !allDefaultsTrue])),
         id: false,
         createdAt: false,
         updatedAt: false,
-        ...(allDefaultsTrue ? { ...Object.fromEntries(columns.map(f => [f.id, false])) } : {}),
-        ...(allDefaultsFalse ? { ...Object.fromEntries(columns.map(f => [f.id, true])) } : {}),
         // Make custom fields hidden by default unless overridden
         ...(customFieldColumnNames
             ? { ...Object.fromEntries(customFieldColumnNames.map(f => [f, false])) }

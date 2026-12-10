@@ -19,7 +19,6 @@ VENDURE_PACKAGES=(
   "@vendure/mcp-sdk"
   "@vendure/telemetry-plugin"
   "@vendure/testing"
-  "@vendure/v4-upgrade-plugin"
 )
 
 # --- Shared preflight helpers -------------------------------------------------

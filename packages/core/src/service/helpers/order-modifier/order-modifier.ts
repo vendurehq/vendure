@@ -995,6 +995,9 @@ export class OrderModifier {
             }
         }
         storeOrderPriceSnapshot(fullOrder, fullOrder, pricing.snapshot);
+        // OSS-1836: the lines changed even when the totals didn't (a free line), so stamp the
+        // order: tools that read the orders priced since a point in time rely on `updatedAt` moving.
+        fullOrder.pricingUpdatedAt = new Date();
         // The promotions are left out: a cancellation doesn't change them
         await this.connection
             .getRepository(ctx, Order)

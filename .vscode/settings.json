@@ -10,7 +10,6 @@
         "harden-plugin",
         "job-queue-plugin",
         "testing",
-        "v4-upgrade-plugin",
         "repo",
         "dashboard"
     ],

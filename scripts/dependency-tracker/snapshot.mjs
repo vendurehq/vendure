@@ -51,7 +51,6 @@ const VENDURE_PACKAGES = [
     'packages/cli',
     'packages/create',
     'packages/dashboard',
-    'packages/v4-upgrade-plugin',
 ];
 
 // --- Lockfile walker -------------------------------------------------------
