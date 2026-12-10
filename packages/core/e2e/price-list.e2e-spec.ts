@@ -10,9 +10,11 @@ import {
     ID,
     mergeConfig,
     PriceList,
+    PriceListEntryEvent,
     PriceListValidityEvent,
     RequestContextService,
     SettingsStoreEntry,
+    Tag,
     TransactionalConnection,
 } from '@vendure/core';
 import {
@@ -21,9 +23,10 @@ import {
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
 } from '@vendure/testing';
+import { parse } from 'graphql';
 import { createRequire } from 'module';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -238,6 +241,13 @@ describe('PriceList', () => {
                 buyerTargetStrategies: [
                     ...defaultBuyerTargetStrategies,
                     new LoyaltyTierBuyerTargetStrategy(),
+                ],
+            },
+            customFields: {
+                PriceListEntry: [
+                    { name: 'note', type: 'string', nullable: true },
+                    { name: 'erpCode', type: 'string', nullable: true },
+                    { name: 'tag', type: 'relation', entity: Tag, nullable: true },
                 ],
             },
         }),
@@ -915,6 +925,278 @@ describe('PriceList', () => {
             expect(deletePriceList.result).toBe(DeletionResult.DELETED);
             const { priceList } = await adminClient.query(priceListDocument, { id: saleId });
             expect(priceList).toBeNull();
+        });
+    });
+
+    describe('bulk upsert, custom fields and batching', () => {
+        let bulkListId: string;
+        let tagAId: string;
+        let tagBId: string;
+
+        const upsertWithCustomFieldsDocument = parse(`
+            mutation UpsertPriceListEntriesWithCustomFields(
+                $priceListId: ID!
+                $entries: [CreatePriceListEntryInput!]!
+            ) {
+                upsertPriceListEntries(priceListId: $priceListId, entries: $entries) {
+                    id
+                    productVariantId
+                    type
+                    price
+                    percentage
+                    minQuantity
+                    customFields {
+                        note
+                        erpCode
+                        tag {
+                            id
+                            value
+                        }
+                    }
+                }
+            }
+        `);
+
+        const createTagDocument = parse(`
+            mutation CreateTag($input: CreateTagInput!) {
+                createTag(input: $input) {
+                    id
+                    value
+                }
+            }
+        `);
+
+        beforeAll(async () => {
+            await asStoreAAdmin();
+            const { createPriceList } = await adminClient.query(createPriceListDocument, {
+                input: {
+                    name: 'Bulk ERP sync',
+                    code: 'bulk-erp-sync',
+                    currencyCode: CurrencyCode.USD,
+                    priority: 5,
+                },
+            });
+            bulkListId = createPriceList.id;
+
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const resA = await adminClient.query<any>(createTagDocument as any, {
+                input: { value: 'erp-tag-a' },
+            });
+            const resB = await adminClient.query<any>(createTagDocument as any, {
+                input: { value: 'erp-tag-b' },
+            });
+            tagAId = resA.createTag.id;
+            tagBId = resB.createTag.id;
+        });
+
+        it('handles mixed inserts, updates, type switches and minQuantity tiers in input order', async () => {
+            await asStoreAAdmin();
+            const initial = await adminClient.query(upsertPriceListEntriesDocument, {
+                priceListId: bulkListId,
+                entries: [
+                    { productVariantId: storeAVariantId, type: 'FIXED_PRICE', price: 1000, minQuantity: 1 },
+                    {
+                        productVariantId: globalVariantId,
+                        type: 'PERCENTAGE_DISCOUNT',
+                        percentage: 10,
+                        minQuantity: 1,
+                    },
+                ],
+            });
+            const [firstId, secondId] = initial.upsertPriceListEntries.map(e => e.id);
+
+            // Mix: update existing FIXED -> PERCENTAGE, update existing PERCENTAGE -> FIXED, and insert a new tier
+            const mixed = await adminClient.query(upsertPriceListEntriesDocument, {
+                priceListId: bulkListId,
+                entries: [
+                    {
+                        productVariantId: storeAVariantId,
+                        type: 'FIXED_PRICE',
+                        price: 750,
+                        minQuantity: 5,
+                    },
+                    {
+                        productVariantId: storeAVariantId,
+                        type: 'PERCENTAGE_DISCOUNT',
+                        percentage: 20,
+                        minQuantity: 1,
+                    },
+                    {
+                        productVariantId: globalVariantId,
+                        type: 'FIXED_PRICE',
+                        price: 1200,
+                        minQuantity: 1,
+                    },
+                ],
+            });
+            expect(mixed.upsertPriceListEntries).toHaveLength(3);
+            expect(mixed.upsertPriceListEntries[0]).toMatchObject({
+                productVariantId: storeAVariantId,
+                type: 'FIXED_PRICE',
+                price: 750,
+                percentage: null,
+                minQuantity: 5,
+            });
+            expect(mixed.upsertPriceListEntries[1]).toMatchObject({
+                id: firstId,
+                productVariantId: storeAVariantId,
+                type: 'PERCENTAGE_DISCOUNT',
+                price: null,
+                percentage: 20,
+                minQuantity: 1,
+            });
+            expect(mixed.upsertPriceListEntries[2]).toMatchObject({
+                id: secondId,
+                productVariantId: globalVariantId,
+                type: 'FIXED_PRICE',
+                price: 1200,
+                percentage: null,
+                minQuantity: 1,
+            });
+        });
+
+        it('preserves and merges scalar and relation custom fields across partial and mixed-batch upserts', async () => {
+            await asStoreAAdmin();
+            // Create/update with both scalar and relation custom fields
+            const first: any = await adminClient.query(upsertWithCustomFieldsDocument as any, {
+                priceListId: bulkListId,
+                entries: [
+                    {
+                        productVariantId: storeAVariantId,
+                        type: 'FIXED_PRICE',
+                        price: 900,
+                        minQuantity: 1,
+                        customFields: { note: 'initial-note', erpCode: 'ERP-1', tagId: tagAId },
+                    },
+                    {
+                        productVariantId: globalVariantId,
+                        type: 'FIXED_PRICE',
+                        price: 1100,
+                        minQuantity: 1,
+                        customFields: { note: 'global-note', erpCode: 'ERP-2', tagId: tagBId },
+                    },
+                ],
+            });
+            expect(first.upsertPriceListEntries[0].customFields).toEqual({
+                note: 'initial-note',
+                erpCode: 'ERP-1',
+                tag: { id: tagAId, value: 'erp-tag-a' },
+            });
+            expect(first.upsertPriceListEntries[1].customFields).toEqual({
+                note: 'global-note',
+                erpCode: 'ERP-2',
+                tag: { id: tagBId, value: 'erp-tag-b' },
+            });
+
+            // Mixed batch: partial customFields on entry 1, NO customFields on entry 2
+            const second: any = await adminClient.query(upsertWithCustomFieldsDocument as any, {
+                priceListId: bulkListId,
+                entries: [
+                    {
+                        productVariantId: storeAVariantId,
+                        type: 'FIXED_PRICE',
+                        price: 950,
+                        minQuantity: 1,
+                        customFields: { erpCode: 'ERP-1-UPDATED' },
+                    },
+                    {
+                        productVariantId: globalVariantId,
+                        type: 'FIXED_PRICE',
+                        price: 1150,
+                        minQuantity: 1,
+                    },
+                ],
+            });
+            expect(second.upsertPriceListEntries[0].customFields).toEqual({
+                note: 'initial-note',
+                erpCode: 'ERP-1-UPDATED',
+                tag: { id: tagAId, value: 'erp-tag-a' },
+            });
+            expect(second.upsertPriceListEntries[1].customFields).toEqual({
+                note: 'global-note',
+                erpCode: 'ERP-2',
+                tag: { id: tagBId, value: 'erp-tag-b' },
+            });
+
+            // Explicit null clears scalar and relation custom fields
+            const cleared: any = await adminClient.query(upsertWithCustomFieldsDocument as any, {
+                priceListId: bulkListId,
+                entries: [
+                    {
+                        productVariantId: storeAVariantId,
+                        type: 'FIXED_PRICE',
+                        price: 960,
+                        minQuantity: 1,
+                        customFields: { note: null, tagId: null },
+                    },
+                ],
+            });
+            expect(cleared.upsertPriceListEntries[0].customFields).toEqual({
+                note: null,
+                erpCode: 'ERP-1-UPDATED',
+                tag: null,
+            });
+        });
+
+        it('executes a single bulk write query and emits one PriceListEntryEvent for multi-row upserts', async () => {
+            await asStoreAAdmin();
+            const entries = Array.from({ length: 20 }, (_, i) => ({
+                productVariantId: i % 2 === 0 ? storeAVariantId : globalVariantId,
+                type: 'FIXED_PRICE' as const,
+                price: 500 + i * 10,
+                minQuantity: 100 + i,
+            }));
+
+            const events: PriceListEntryEvent[] = [];
+            const subscription = server.app
+                .get(EventBus)
+                .ofType(PriceListEntryEvent)
+                .subscribe(event => events.push(event));
+
+            const logQuery = vi.spyOn(
+                server.app.get(TransactionalConnection).rawConnection.logger,
+                'logQuery',
+            );
+            const countPriceListEntryWrites = () =>
+                logQuery.mock.calls.filter(([query]) => {
+                    const sql = String(query).trim().toUpperCase();
+                    return (
+                        sql.includes('PRICE_LIST_ENTRY') &&
+                        (sql.startsWith('INSERT') || sql.startsWith('UPDATE'))
+                    );
+                }).length;
+
+            try {
+                // Bulk insert of 20 entries -> 1 write query
+                logQuery.mockClear();
+                const inserted = await adminClient.query(upsertPriceListEntriesDocument, {
+                    priceListId: bulkListId,
+                    entries,
+                });
+                expect(inserted.upsertPriceListEntries).toHaveLength(20);
+                expect(countPriceListEntryWrites()).toBe(1);
+
+                // Bulk update of the same 20 entries -> 1 write query (no N sequential UPDATEs)
+                logQuery.mockClear();
+                const updated = await adminClient.query(upsertPriceListEntriesDocument, {
+                    priceListId: bulkListId,
+                    entries: entries.map(e => ({ ...e, price: e.price + 5 })),
+                });
+                expect(updated.upsertPriceListEntries).toHaveLength(20);
+                expect(updated.upsertPriceListEntries.map(e => e.id)).toEqual(
+                    inserted.upsertPriceListEntries.map(e => e.id),
+                );
+                expect(countPriceListEntryWrites()).toBe(1);
+            } finally {
+                logQuery.mockRestore();
+                subscription.unsubscribe();
+            }
+
+            expect(events).toHaveLength(2);
+            expect(events[0].type).toBe('upserted');
+            expect(events[0].entries).toHaveLength(20);
+            expect(events[1].type).toBe('upserted');
+            expect(events[1].entries).toHaveLength(20);
         });
     });
 
