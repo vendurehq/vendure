@@ -172,7 +172,8 @@ describe('narrowApiKeyRoleAssignments()', () => {
         expect(await narrowApiKeyRoleAssignments(queryRunner)).toEqual({ narrowedKeys: [] });
     });
 
-    it('exempts SuperAdmin roles from narrowing so they stay global and survive removeLegacyRoleData()', async () => {
+    it('exempts SuperAdmin roles from narrowing so they stay global, warns the operator, and survives removeLegacyRoleData()', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
         await queryRunner.query(
             `CREATE TABLE "role" ("id" integer PRIMARY KEY AUTOINCREMENT,
              "createdAt" datetime NOT NULL DEFAULT (datetime('now')),
@@ -223,6 +224,9 @@ describe('narrowApiKeyRoleAssignments()', () => {
 
         // Role 7 was narrowed from global + store 3 to store 1; SuperAdmin (role 1) stayed global.
         expect(await assignments(10)).toEqual(['1@global', '7@1']);
+        expect(warnSpy).toHaveBeenCalledWith(
+            expect.stringContaining('API key 1 (User 10) holds a SuperAdmin role'),
+        );
         expect(narrowedKeys).toEqual([
             {
                 apiKeyId: 1,

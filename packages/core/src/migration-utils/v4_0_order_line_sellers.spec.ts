@@ -1,5 +1,5 @@
 import { DataSource, QueryRunner } from 'typeorm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MigrationSql } from './migration-sql';
 import {
@@ -21,6 +21,7 @@ describe('v4_0_order_line_sellers & getLineSellerChannelsSql()', () => {
     });
 
     afterEach(async () => {
+        vi.restoreAllMocks();
         await queryRunner.release();
         await dataSource.destroy();
     });
@@ -57,7 +58,7 @@ describe('v4_0_order_line_sellers & getLineSellerChannelsSql()', () => {
         expect(rows).toEqual([{ orderLineId: 'ol-1', sellerId: 'seller-bob' }]);
     });
 
-    it('chunks seller Order UPDATE IN (:...ids) beyond SQLite 999-parameter limit', async () => {
+    it('chunks seller Order UPDATE IN (:...ids) into batches of 500', async () => {
         await queryRunner.query(
             `CREATE TABLE "channel" ("id" integer PRIMARY KEY AUTOINCREMENT, "code" varchar NOT NULL, "sellerId" integer)`,
         );
@@ -91,9 +92,22 @@ describe('v4_0_order_line_sellers & getLineSellerChannelsSql()', () => {
         expect(await prepareOrderLineSellers(queryRunner)).toBe(total);
         await queryRunner.query(`ALTER TABLE "order_line" DROP COLUMN "sellerChannelId"`);
 
+        const orderUpdates: number[] = [];
+        const origQuery = queryRunner.query.bind(queryRunner);
+        vi.spyOn(queryRunner, 'query').mockImplementation(
+            (statement: string, params?: any[], structured?: boolean) => {
+                if (/^\s*UPDATE "order" SET "sellerId"/i.test(statement)) {
+                    const inClause = /IN \(([^)]+)\)/i.exec(statement)?.[1];
+                    orderUpdates.push(inClause ? inClause.split(',').length : 0);
+                }
+                return origQuery(statement, params, structured as any);
+            },
+        );
+
         const result = await migrateOrderLineSellers(queryRunner);
         expect(result).toEqual({ lines: total, sellerOrders: total, sellerOrdersWithoutSeller: [] });
-        const [{ remaining }] = await queryRunner.query(
+        expect(orderUpdates).toEqual([500, 500, 100]);
+        const [{ remaining }] = await origQuery(
             `SELECT COUNT(*) AS "remaining" FROM "order" WHERE "sellerId" IS NULL`,
         );
         expect(Number(remaining)).toBe(0);

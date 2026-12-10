@@ -29,7 +29,6 @@ export interface OrderLineSellersMigrationResult {
 const LEGACY_COLUMN = 'sellerChannelId';
 /** Holds the Seller of each v3 seller line between the two helpers. @internal */
 export const ORDER_LINE_SELLER_WORK_TABLE = 'v4_order_line_seller';
-const WORK_TABLE = ORDER_LINE_SELLER_WORK_TABLE;
 
 /**
  * @description
@@ -52,14 +51,14 @@ export async function prepareOrderLineSellers(queryRunner: QueryRunner): Promise
     if (!(await sql.columns('order_line')).includes(LEGACY_COLUMN)) {
         return 0;
     }
-    if (await sql.hasTable(WORK_TABLE)) {
-        await queryRunner.dropTable(sql.qualified(WORK_TABLE));
+    if (await sql.hasTable(ORDER_LINE_SELLER_WORK_TABLE)) {
+        await queryRunner.dropTable(sql.qualified(ORDER_LINE_SELLER_WORK_TABLE));
     }
     const orderLineIdCol = (await queryRunner.getTable(sql.qualified('order_line')))?.findColumnByName('id');
     const sellerIdCol = (await queryRunner.getTable(sql.qualified('channel')))?.findColumnByName('sellerId');
     await queryRunner.createTable(
         new Table({
-            name: sql.qualified(WORK_TABLE),
+            name: sql.qualified(ORDER_LINE_SELLER_WORK_TABLE),
             columns: [
                 idColumnOptions('orderLineId', orderLineIdCol, { isPrimary: true }),
                 idColumnOptions('sellerId', sellerIdCol),
@@ -68,13 +67,13 @@ export async function prepareOrderLineSellers(queryRunner: QueryRunner): Promise
     );
     // A line of the default Channel was the shop's own, and keeps no Seller
     await queryRunner.query(
-        `INSERT INTO ${tbl(WORK_TABLE)} (${esc('orderLineId')}, ${esc('sellerId')})
+        `INSERT INTO ${tbl(ORDER_LINE_SELLER_WORK_TABLE)} (${esc('orderLineId')}, ${esc('sellerId')})
          SELECT l.${esc('id')}, c.${esc('sellerId')}
          FROM ${tbl('order_line')} l INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = l.${esc(LEGACY_COLUMN)}
          WHERE c.${esc('sellerId')} IS NOT NULL AND c.${esc('code')} <> '${DEFAULT_CHANNEL_CODE}'`,
     );
     const [{ count }] = await sql.rows<{ count: number | string }>(
-        `SELECT COUNT(*) AS ${esc('count')} FROM ${tbl(WORK_TABLE)}`,
+        `SELECT COUNT(*) AS ${esc('count')} FROM ${tbl(ORDER_LINE_SELLER_WORK_TABLE)}`,
     );
     Logger.info(`Copied the Sellers of ${Number(count)} OrderLine(s) for migrateOrderLineSellers().`);
     return Number(count);
@@ -118,13 +117,13 @@ export async function migrateOrderLineSellers(
     const { esc, tbl } = sql;
     const sellerOrdersWithoutSellerSql = `SELECT ${esc('code')} FROM ${tbl('order')}
         WHERE ${esc('type')} = :sellerType AND ${esc('sellerId')} IS NULL ORDER BY ${esc('id')}`;
-    if (!(await sql.hasTable(WORK_TABLE))) {
+    if (!(await sql.hasTable(ORDER_LINE_SELLER_WORK_TABLE))) {
         const unprepared = await sql.rows<{ code: string }>(sellerOrdersWithoutSellerSql, {
             sellerType: SELLER_ORDER_TYPE,
         });
         if (unprepared.length) {
             throw new Error(
-                `${unprepared.length} seller Order(s) have no Seller, and there is no ${WORK_TABLE} ` +
+                `${unprepared.length} seller Order(s) have no Seller, and there is no ${ORDER_LINE_SELLER_WORK_TABLE} ` +
                     'table to find their Sellers in. prepareOrderLineSellers() must run before the ' +
                     'generated statements. Restore the backup, add the call, and run the migration again.',
             );
@@ -133,10 +132,10 @@ export async function migrateOrderLineSellers(
     }
     const lines = await sql.run(
         `UPDATE ${tbl('order_line')} SET ${esc('sellerId')} = (
-            SELECT w.${esc('sellerId')} FROM ${tbl(WORK_TABLE)} w WHERE w.${esc('orderLineId')} = ${tbl('order_line')}.${esc('id')}
+            SELECT w.${esc('sellerId')} FROM ${tbl(ORDER_LINE_SELLER_WORK_TABLE)} w WHERE w.${esc('orderLineId')} = ${tbl('order_line')}.${esc('id')}
          )
          WHERE ${esc('sellerId')} IS NULL
-         AND EXISTS (SELECT 1 FROM ${tbl(WORK_TABLE)} w WHERE w.${esc('orderLineId')} = ${tbl('order_line')}.${esc('id')})`,
+         AND EXISTS (SELECT 1 FROM ${tbl(ORDER_LINE_SELLER_WORK_TABLE)} w WHERE w.${esc('orderLineId')} = ${tbl('order_line')}.${esc('id')})`,
     );
     // The Seller of a seller Order's lines, which are all of its Seller
     const sellerOrderLines = await sql.rows<{ id: ID; sellerId: ID }>(
@@ -169,7 +168,7 @@ export async function migrateOrderLineSellers(
     const withoutSeller = await sql.rows<{ code: string }>(sellerOrdersWithoutSellerSql, {
         sellerType: SELLER_ORDER_TYPE,
     });
-    await queryRunner.dropTable(sql.qualified(WORK_TABLE));
+    await queryRunner.dropTable(sql.qualified(ORDER_LINE_SELLER_WORK_TABLE));
     Logger.info(`Gave ${lines} OrderLine(s) and ${sellerOrders.size} seller Order(s) their Seller.`);
     if (withoutSeller.length) {
         Logger.warn(

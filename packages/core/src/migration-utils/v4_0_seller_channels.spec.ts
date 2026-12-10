@@ -1,8 +1,9 @@
 import { DataSource, QueryRunner } from 'typeorm';
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ensureConfigLoaded } from '../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../config/entity/auto-increment-id-strategy';
+import { initializeDataSource } from '../connection/initialize-data-source';
 import { coreEntitiesMap } from '../entity/entities';
 import { setEntityIdStrategy } from '../entity/set-entity-id-strategy';
 import { SELLER_CHANNEL_TABLE } from '../service/helpers/store-mirror/seller-channel-record';
@@ -136,6 +137,7 @@ describe('convertSellerChannels() edge cases', () => {
     });
 
     afterEach(async () => {
+        vi.restoreAllMocks();
         await queryRunner?.release();
         if (dataSource?.isInitialized) {
             await dataSource.destroy();
@@ -295,7 +297,7 @@ describe('convertSellerChannels() edge cases', () => {
         expect(result.sellerListings).toBe(2);
     });
 
-    it('chunks copyPriceList() beyond 999 variants and uses freeCode() in keepStorePrices() on code collision', async () => {
+    it('chunks copyPriceList() into batches of 500 variants and uses freeCode() in keepStorePrices() on code collision', async () => {
         await createSellerConversionSchema();
         await queryRunner.query(
             `INSERT INTO "channel" ("id", "code", "sellerId") VALUES
@@ -357,6 +359,18 @@ describe('convertSellerChannels() edge cases', () => {
             `INSERT INTO "price_list_entry" ("priceListId", "productVariantId", "minQuantity", "price") VALUES ${bobEntries.join(', ')}`,
         );
 
+        const entryInsertBatchSizes: number[] = [];
+        const origQuery = queryRunner.query.bind(queryRunner);
+        vi.spyOn(queryRunner, 'query').mockImplementation(
+            (statement: string, params?: any[], structured?: boolean) => {
+                if (/INSERT INTO "price_list_entry"[\s\S]*e\."productVariantId" IN/i.test(statement)) {
+                    const inClause = /IN \(([^)]+)\)/i.exec(statement)?.[1];
+                    entryInsertBatchSizes.push(inClause ? inClause.split(',').length : 0);
+                }
+                return origQuery(statement, params, structured as any);
+            },
+        );
+
         const result = await convertSellerChannels(queryRunner, [
             {
                 code: 'bobs-parts',
@@ -369,6 +383,7 @@ describe('convertSellerChannels() edge cases', () => {
         ]);
 
         expect(result.storePriceLists).toBe(1);
+        expect(entryInsertBatchSizes).toEqual([500, 500, 100]);
         const sellerLists: Array<{ id: number; code: string }> = await queryRunner.query(
             `SELECT "id", "code" FROM "price_list" WHERE "ownerSellerId" = 2 ORDER BY "code"`,
         );
@@ -383,5 +398,95 @@ describe('convertSellerChannels() edge cases', () => {
             `SELECT COUNT(*) AS "count" FROM "price_list_entry" WHERE "priceListId" = ${String(copiedList?.id)}`,
         );
         expect(Number(count)).toBe(total);
+    });
+
+    it('does not insert Seller Listings in another pure Seller Channel Store when two pure Sellers share a variant', async () => {
+        const fullDs = await initializeDataSource({
+            type: 'better-sqlite3',
+            database: ':memory:',
+            entities,
+            synchronize: true,
+        });
+        const qr = fullDs.createQueryRunner();
+        try {
+            await qr.query(`PRAGMA foreign_keys = OFF`);
+            await qr.query(`INSERT INTO "customer_pool" ("id", "code") VALUES (1, 'default')`);
+            await qr.query(
+                `INSERT INTO "seller" ("id", "name") VALUES (1, 'Default'), (2, 'Seller A'), (3, 'Seller B')`,
+            );
+            await qr.query(
+                `INSERT INTO "channel" ("id", "code", "token", "defaultLanguageCode", "defaultCurrencyCode",
+                 "pricesIncludeTax", "sellerId") VALUES
+                 (1, '__default_channel__', 't-default', 'en', 'USD', 0, 1),
+                 (2, 'seller-a', 't-a', 'en', 'USD', 0, 2),
+                 (3, 'seller-b', 't-b', 'en', 'USD', 0, 3)`,
+            );
+            await qr.query(
+                `INSERT INTO "store" ("id", "code", "defaultLanguageCode", "poolId", "globalCatalog") VALUES
+                 (1, '__default_channel__', 'en', 1, 'ALL'),
+                 (2, 'seller-a', 'en', 1, 'SELECTED'),
+                 (3, 'seller-b', 'en', 1, 'SELECTED')`,
+            );
+            await qr.query(
+                `INSERT INTO "market" ("id", "code", "storeId", "currencyCode", "defaultLanguageCode",
+                 "pricesIncludeTax") VALUES
+                 (1, 'default', 1, 'USD', 'en', 0),
+                 (2, 'a', 2, 'USD', 'en', 0),
+                 (3, 'b', 3, 'USD', 'en', 0)`,
+            );
+            await qr.query(
+                `INSERT INTO "sales_channel" ("id", "code", "token", "storeId", "defaultMarketId",
+                 "assortment") VALUES
+                 (1, 'default', 't-default', 1, 1, 'ALL'),
+                 (2, 'a', 't-a', 2, 2, 'ALL'),
+                 (3, 'b', 't-b', 3, 3, 'ALL')`,
+            );
+            await qr.query(`INSERT INTO "product" ("id", "enabled") VALUES (1, 1)`);
+            await qr.query(
+                `INSERT INTO "product_variant" ("id", "productId", "enabled", "sku",
+                 "outOfStockThreshold", "useGlobalOutOfStockThreshold", "trackInventory")
+                 VALUES (10, 1, 1, 'SHARED', 0, 1, 'INHERIT')`,
+            );
+            // Shared variant in default Store (1) and both pure Seller Channels (2 and 3)
+            await qr.query(
+                `CREATE TABLE IF NOT EXISTS "product_variant_channels_channel" (
+                 "productVariantId" integer NOT NULL, "channelId" integer NOT NULL,
+                 PRIMARY KEY ("productVariantId", "channelId"))`,
+            );
+            await qr.query(`INSERT INTO "product_variant_channels_channel" VALUES (10, 1), (10, 2), (10, 3)`);
+
+            const result = await convertSellerChannels(qr, [
+                {
+                    code: 'seller-a',
+                    channelId: 2,
+                    sellerId: 2,
+                    kind: 'seller',
+                    detectedKind: 'store',
+                    signals: null,
+                },
+                {
+                    code: 'seller-b',
+                    channelId: 3,
+                    sellerId: 3,
+                    kind: 'seller',
+                    detectedKind: 'store',
+                    signals: null,
+                },
+            ]);
+
+            // Only listings in the storefront Store (1) were written — neither Seller got a listing in
+            // the other pure Seller's Store.
+            const listings: Array<{ storeId: number; sellerId: number; status: string }> = await qr.query(
+                `SELECT "storeId", "sellerId", "status" FROM "listing" ORDER BY "sellerId", "storeId"`,
+            );
+            expect(listings).toEqual([
+                { storeId: 1, sellerId: 2, status: 'APPROVED' },
+                { storeId: 1, sellerId: 3, status: 'APPROVED' },
+            ]);
+            expect(result.sellerListings).toBe(2);
+        } finally {
+            await qr.release();
+            await fullDs.destroy();
+        }
     });
 });

@@ -385,7 +385,8 @@ export async function convertSellerChannels(
         `SELECT ${sql.esc('id')} AS ${sql.esc('id')} FROM ${sql.tbl('channel')} WHERE ${sql.esc('code')} = :code`,
         { code: DEFAULT_CHANNEL_CODE },
     );
-    const references = sellers.some(c => c.kind === 'seller') ? await findStoreReferences(sql) : [];
+    const pureSellerChannelIds = sellers.filter(c => c.kind === 'seller').map(c => c.channelId);
+    const references = pureSellerChannelIds.length ? await findStoreReferences(sql) : [];
     for (const channel of sellers) {
         if (recorded.has(String(channel.channelId)) || channel.sellerId == null) {
             continue;
@@ -397,6 +398,7 @@ export async function convertSellerChannels(
             defaultChannel.id,
             result,
             references,
+            pureSellerChannelIds,
         ).run();
         await sql.run(
             `INSERT INTO ${sql.tbl(SELLER_CHANNEL_TABLE)} (${sql.esc('channelId')}, ${sql.esc('sellerId')}, ${sql.esc('kind')})
@@ -467,6 +469,7 @@ class SellerChannelConversion {
         private readonly defaultStoreId: ID,
         private readonly result: SellerChannelConversionResult,
         private readonly references: StoreReference[],
+        private readonly pureSellerChannelIds: ID[],
     ) {
         this.storeId = channel.channelId;
         this.pure = channel.kind === 'seller';
@@ -552,27 +555,34 @@ class SellerChannelConversion {
             return;
         }
         const ids = await getExplicitIdClauses(this.sql.queryRunner, this.sql.qualified('listing'));
+        const otherPureSellers = this.pureSellerChannelIds.filter(id => String(id) !== String(this.storeId));
+        const notPureSellerStore = otherPureSellers.length
+            ? `AND b.${esc('channelId')} NOT IN (:...otherPureSellers)`
+            : '';
         for (const chunk of chunks(variantIds)) {
             this.result.sellerListings += await this.sql.run(
                 `UPDATE ${tbl('listing')} SET ${esc('sellerId')} = :sellerId, ${esc('status')} = 'APPROVED'
                  WHERE ${esc('storeId')} <> :storeId AND ${esc('sellerId')} IS NULL
+                 ${otherPureSellers.length ? `AND ${esc('storeId')} NOT IN (:...otherPureSellers)` : ''}
                  AND ${esc('productVariantId')} IN (:...ids)`,
-                { ...this.params, ids: chunk },
+                { ...this.params, ids: chunk, ...(otherPureSellers.length ? { otherPureSellers } : {}) },
             );
-            // Insert missing Seller Listings for Stores that had the variant in v3 without a shop
-            // Listing row (e.g. a globalCatalog = 'ALL' Store or a variant shared with another Seller).
+            // Insert missing Seller Listings for storefront Stores (excluding pure Seller Channels,
+            // which have no Store of their own) that had the variant in v3 without a shop Listing
+            // row (e.g. a globalCatalog = 'ALL' Store or a variant shared with another Seller).
             this.result.sellerListings += await this.sql.run(
                 `INSERT INTO ${tbl('listing')} (${ids.columns}${esc('productVariantId')}, ${esc('storeId')}, ${esc('sellerId')}, ${esc('status')})
                  SELECT ${ids.select}b.${esc('productVariantId')}, b.${esc('channelId')}, :sellerId, 'APPROVED'
                  FROM ${tbl('product_variant_channels_channel')} b
                  INNER JOIN ${tbl('store')} s ON s.${esc('id')} = b.${esc('channelId')}
                  WHERE b.${esc('channelId')} <> :storeId
+                 ${notPureSellerStore}
                  AND b.${esc('productVariantId')} IN (:...ids)
                  AND NOT EXISTS (SELECT 1 FROM ${tbl('listing')} x
                      WHERE x.${esc('productVariantId')} = b.${esc('productVariantId')}
                      AND x.${esc('storeId')} = b.${esc('channelId')}
                      AND x.${esc('sellerId')} = :sellerId)`,
-                { ...this.params, ids: chunk },
+                { ...this.params, ids: chunk, ...(otherPureSellers.length ? { otherPureSellers } : {}) },
             );
         }
     }
@@ -742,6 +752,8 @@ class SellerChannelConversion {
                 if (!differing.length) {
                     continue;
                 }
+                // Truncate the Store code prefix to 240 chars so `-${currencyCode}` and any `-N`
+                // disambiguation suffix from freeCode() stay within price_list.code's varchar(255).
                 const prefix = store.code.slice(0, 240);
                 const code = freeCode(taken, `${prefix}-${currencyCode.toLowerCase()}`, prefix);
                 taken.add(code);

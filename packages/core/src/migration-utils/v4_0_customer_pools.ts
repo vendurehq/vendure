@@ -78,6 +78,11 @@ export interface CustomerPoolsMigrationOptions {
      * and each Store is moved to the pool of its Channel. The Channel is loaded with its Seller
      * and its default zones.
      *
+     * When running with `dryRun: true` before the v4 schema migration, the `Channel` passed to
+     * `poolForChannel` is hydrated from the existing v3 columns (with `seller`, `defaultTaxZone`
+     * and `defaultShippingZone`), so v4-only columns (`trackInventory`, `outOfStockThreshold`,
+     * `taxCountryCode`) and `seller.translations` are not populated yet.
+     *
      * Without it, every Customer and CustomerGroup goes to the default pool, and the Stores stay
      * on the pools they are on, which is the default pool after migrateChannelsToStores().
      */
@@ -369,9 +374,7 @@ async function runDefaultPoolFastPath(
     }
     const customerCol = columns.find(c => c.metadata.target === Customer);
     const groupCol = columns.find(c => c.metadata.target === CustomerGroup);
-    const customerTable = customerCol
-        ? escTable(queryRunner, customerCol.metadata.tablePath)
-        : sql.t('customer');
+    const customerTable = sql.t('customer');
     const unpooledCustomerWhere = customerCol?.oldColumn
         ? `c.${sql.c(customerCol.column.databaseName)} IS NULL`
         : '1 = 1';
