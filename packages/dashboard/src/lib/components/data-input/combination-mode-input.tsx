@@ -1,6 +1,6 @@
 import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { useLingui } from '@lingui/react/macro';
 
 export type CombinationModeInputProps = DashboardFormComponentProps & {
     position?: number;
@@ -32,12 +32,9 @@ export const CombinationModeInput = ({
             aria-label={t`Combine with the condition before`}
             {...props}
         >
-            <SegmentedControlItem value="and">
-                <Trans>AND</Trans>
-            </SegmentedControlItem>
-            <SegmentedControlItem value="or">
-                <Trans>OR</Trans>
-            </SegmentedControlItem>
+            {/* Plain strings, not <Trans>: a lone element child makes a segment an icon-only square. */}
+            <SegmentedControlItem value="and">{t`AND`}</SegmentedControlItem>
+            <SegmentedControlItem value="or">{t`OR`}</SegmentedControlItem>
         </SegmentedControl>
     );
 };

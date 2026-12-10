@@ -108,12 +108,9 @@ export function TopProductsWidget() {
                     onValueChange={value => setConfig({ metric: value as TopProductsMetric })}
                     aria-label={t`Ranked by`}
                 >
-                    <SegmentedControlItem value="quantity">
-                        <Trans>Quantity</Trans>
-                    </SegmentedControlItem>
-                    <SegmentedControlItem value="revenue">
-                        <Trans>Revenue</Trans>
-                    </SegmentedControlItem>
+                    {/* Plain strings, not <Trans>: a lone element child makes a segment an icon-only square. */}
+                    <SegmentedControlItem value="quantity">{t`Quantity`}</SegmentedControlItem>
+                    <SegmentedControlItem value="revenue">{t`Revenue`}</SegmentedControlItem>
                 </SegmentedControl>
             }
         >
