@@ -17,6 +17,7 @@ export interface PriceListRuleInput {
     targetTypes: string[];
     isGlobal: boolean;
     isBase: boolean;
+    isGlobalDefault?: boolean;
     marketCount: number;
     pricesIncludeTax: boolean | null;
     priority: number;
@@ -89,6 +90,14 @@ export function assertPriceListRules(list: PriceListRuleInput): void {
         }
         if (list.pricesIncludeTax == null) {
             throw new UserInputError('error.price-list-must-set-prices-include-tax');
+        }
+    }
+    if (list.isGlobalDefault) {
+        if (list.validFrom || list.validUntil || !list.enabled) {
+            throw new UserInputError('error.price-list-global-default-always-applies');
+        }
+        if (list.marketCount > 0) {
+            throw new UserInputError('error.price-list-global-default-has-no-markets');
         }
     }
     if (list.validFrom && list.validUntil && list.validUntil.getTime() <= list.validFrom.getTime()) {

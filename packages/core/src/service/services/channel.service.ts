@@ -85,6 +85,7 @@ import {
 } from '../helpers/store-mirror/store-mirror';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isChannelAwareMetadata } from '../helpers/utils/is-channel-aware-metadata';
+import { findMarketsDeletionBlockers } from '../helpers/utils/market-deletion-guards';
 import { changedMarketTaxSettings, marketTaxSettingsOf } from '../helpers/utils/market-tax-settings';
 import { getStoreIdOfChannel, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
@@ -788,8 +789,8 @@ export class ChannelService {
 
     /**
      * The Markets of the Store in currencies which the Channel no longer has are deleted, as the
-     * Store's currencies are its Markets'. A Market which a SalesChannel defaults to, or which has
-     * Orders, is refused.
+     * Store's currencies are its Markets'. A Market which a SalesChannel defaults to or allows,
+     * which restricts a PaymentMethod, or which has Orders, is refused.
      */
     private async deleteMarketsOfRemovedCurrencies(
         ctx: RequestContext,
@@ -810,15 +811,16 @@ export class ChannelService {
         if (!markets.length) {
             return [];
         }
-        const withOrders = await this.marketsWithOrders(ctx, markets);
-        const usedBySalesChannel = await this.connection.getRepository(ctx, SalesChannel).find({
-            where: { defaultMarketId: In(markets.map(m => m.id)) },
-            select: { id: true, defaultMarketId: true },
-        });
+        const blockersByMarketId = await findMarketsDeletionBlockers(
+            this.connection,
+            ctx,
+            markets.map(m => m.id),
+        );
         for (const market of markets) {
+            const blockers = blockersByMarketId.get(String(market.id));
             if (
-                withOrders.includes(market) ||
-                usedBySalesChannel.some(sc => idsAreEqual(sc.defaultMarketId, market.id))
+                blockers &&
+                (blockers.hasOrders || blockers.salesChannels.length || blockers.paymentMethods.length)
             ) {
                 throw new UserInputError('error.market-currency-in-use', {
                     currencyCode: market.currencyCode,
@@ -1160,14 +1162,20 @@ export class ChannelService {
     /**
      * @description
      * Updates a Channel. Throws a ForbiddenError if the active user does not hold the
-     * `UpdateChannel` or `UpdateStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
-     * with no session skips the check.
+     * `UpdateChannel` or `UpdateStore` permission on the target Channel (or `UpdateMarket` /
+     * `UpdateSettings` when delegating an update of the Store's default Market). A SuperAdmin is
+     * exempt. A RequestContext with no session skips the check.
      */
     async update(
         ctx: RequestContext,
         input: UpdateChannelInput,
+        options?: { allowMarketUpdate?: boolean },
     ): Promise<ErrorResultUnion<UpdateChannelResult, Channel>> {
-        this.assertHasPermissionOnChannel(ctx, input.id, [Permission.UpdateChannel, Permission.UpdateStore]);
+        const requiredPermissions = [Permission.UpdateChannel, Permission.UpdateStore];
+        if (options?.allowMarketUpdate) {
+            requiredPermissions.push(Permission.UpdateMarket, Permission.UpdateSettings);
+        }
+        this.assertHasPermissionOnChannel(ctx, input.id, requiredPermissions);
         this.assertStockSettingsNotNull(input);
         const channel = await this.findOne(ctx, input.id);
         if (!channel) {
@@ -1227,13 +1235,6 @@ export class ChannelService {
             ]);
             if (originalDefaultCurrencyCode !== newCurrencyCode) {
                 defaultMarketWithOrders = await this.findDefaultMarketWithOrders(ctx, channel.id);
-                // The default currency is the currency of the Store's default Market, whose prices
-                // move with it, before the Store mirror below adds a base list for the new currency
-                await relabelBasePriceLists(this.connection.getRepository(ctx, Channel).manager, {
-                    storeId: channel.id,
-                    oldCurrencyCode: originalDefaultCurrencyCode,
-                    newCurrencyCode,
-                });
             }
         }
         if (
@@ -1259,6 +1260,20 @@ export class ChannelService {
             channel,
             originalCurrencyCodes.filter(c => !updatedChannel.availableCurrencyCodes.includes(c)),
         );
+        if (
+            input.defaultCurrencyCode &&
+            originalDefaultCurrencyCode !== input.defaultCurrencyCode &&
+            !updatedChannel.availableCurrencyCodes.includes(originalDefaultCurrencyCode)
+        ) {
+            // The default currency is the currency of the Store's default Market, whose prices
+            // move with it when the old currency is removed, before the Store mirror below adds a
+            // base list for the new currency.
+            await relabelBasePriceLists(this.connection.getRepository(ctx, Channel).manager, {
+                storeId: channel.id,
+                oldCurrencyCode: originalDefaultCurrencyCode,
+                newCurrencyCode: input.defaultCurrencyCode,
+            });
+        }
         await this.connection.getRepository(ctx, Channel).save(updatedChannel, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Channel, input, updatedChannel);
         // The Channel's currencies also decide its Store's base PriceLists. A pool change also

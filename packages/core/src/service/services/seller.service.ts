@@ -291,6 +291,23 @@ export class SellerService {
                 }),
             };
         }
+        // Listing.seller uses RESTRICT and Channel.seller uses NO ACTION, so a Seller still
+        // referenced by either cannot be deleted.
+        const referencingTables: string[] = [];
+        for (const entity of [Listing, Channel]) {
+            const repository = this.connection.getRepository(ctx, entity);
+            if (await repository.exists({ where: { sellerId: id } })) {
+                referencingTables.push(repository.metadata.tableName);
+            }
+        }
+        if (referencingTables.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-seller-with-references', {
+                    tables: referencingTables.join(', '),
+                }),
+            };
+        }
         // The assignment and Role foreign keys use NO ACTION, so they go first, each with its event
         await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { sellerId: id });
         await this.roleService.deleteRolesOwnedBySeller(ctx, id);

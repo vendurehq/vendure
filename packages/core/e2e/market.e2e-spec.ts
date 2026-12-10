@@ -3,11 +3,15 @@ import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure
 import {
     Ctx,
     EventBus,
+    Market,
     MarketEvent,
     mergeConfig,
     Order,
+    PaymentMethod,
     PluginCommonModule,
     RequestContext,
+    SalesChannel,
+    StockLocation,
     TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
@@ -102,6 +106,10 @@ const marketFragment = graphql(`
         countries {
             id
             code
+        }
+        stockLocations {
+            id
+            name
         }
     }
 `);
@@ -697,11 +705,22 @@ describe('Markets', () => {
             );
         });
 
-        it("needs UpdateChannel to change the Store's default Market", async () => {
+        it("allows UpdateMarket to change the Store's default Market without granting UpdateChannel", async () => {
+            const { updateMarket } = await adminClient.query(updateMarketDocument, {
+                input: { id: euStore.defaultMarketId, pricesIncludeTax: true },
+            });
+            expect(updateMarket.pricesIncludeTax).toBe(true);
+            // Restore original value
+            const { updateMarket: restored } = await adminClient.query(updateMarketDocument, {
+                input: { id: euStore.defaultMarketId, pricesIncludeTax: false },
+            });
+            expect(restored.pricesIncludeTax).toBe(false);
+
+            // Still cannot call updateChannel directly with only UpdateMarket
             await expectRejects(
                 () =>
-                    adminClient.query(updateMarketDocument, {
-                        input: { id: euStore.defaultMarketId, pricesIncludeTax: true },
+                    adminClient.query(updateChannelDocument, {
+                        input: { id: euStore.storeId, pricesIncludeTax: true },
                     }),
                 'You are not currently authorized to perform this action',
             );
@@ -1308,6 +1327,178 @@ describe('Markets', () => {
             const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: store.storeId });
             expect(deleteChannel.result).toBe(DeletionResult.DELETED);
             expect(await orders.countBy({ id: draft.id.replace(/^T_/, '') })).toBe(0);
+        });
+
+        it('updates stockLocationIds on a default Market', async () => {
+            const store = await createStore(adminClient, {
+                code: 'stock-loc-default-market',
+                currencyCode: CurrencyCode.EUR,
+            });
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const rawStoreId = store.storeId.replace(/^T_/, '');
+            const loc = await connection.getRepository(StockLocation).save(
+                new StockLocation({
+                    name: 'EU Warehouse',
+                    description: '',
+                    ownerStoreId: rawStoreId,
+                }),
+            );
+            const locId = `T_${String(loc.id)}`;
+
+            const { updateMarket: assigned } = await adminClient.query(updateMarketDocument, {
+                input: { id: store.defaultMarketId, stockLocationIds: [locId] },
+            });
+            expect(assigned.stockLocations.map(sl => sl.id)).toEqual([locId]);
+
+            const { updateMarket: cleared } = await adminClient.query(updateMarketDocument, {
+                input: { id: store.defaultMarketId, stockLocationIds: [] },
+            });
+            expect(cleared.stockLocations).toEqual([]);
+        });
+
+        it('rejects assigning a Zone owned by another Store on Market create and update', async () => {
+            const storeA = await createStore(adminClient, {
+                code: 'zone-guard-store-a',
+                currencyCode: CurrencyCode.EUR,
+            });
+            const storeB = await createStore(adminClient, {
+                code: 'zone-guard-store-b',
+                currencyCode: CurrencyCode.EUR,
+            });
+            // Create a Store-owned Zone in Store A
+            adminClient.setChannelToken(storeA.token);
+            let storeAZoneId: string;
+            try {
+                const { createZone } = await adminClient.query(createZoneDocument, {
+                    input: { name: 'Store A Private Zone' },
+                });
+                storeAZoneId = createZone.id;
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            }
+
+            // Creating a Market in Store B with Store A's Zone must fail
+            await expectRejects(
+                () =>
+                    adminClient.query(createMarketDocument, {
+                        input: {
+                            storeId: storeB.storeId,
+                            code: 'b-bad-tax-zone',
+                            currencyCode: CurrencyCode.EUR,
+                            defaultLanguageCode: LanguageCode.en,
+                            pricesIncludeTax: true,
+                            defaultTaxZoneId: storeAZoneId,
+                        },
+                    }),
+                'is owned by a Store, so only that Store can use it',
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(createMarketDocument, {
+                        input: {
+                            storeId: storeB.storeId,
+                            code: 'b-bad-ship-zone',
+                            currencyCode: CurrencyCode.EUR,
+                            defaultLanguageCode: LanguageCode.en,
+                            pricesIncludeTax: true,
+                            defaultShippingZoneId: storeAZoneId,
+                        },
+                    }),
+                'is owned by a Store, so only that Store can use it',
+            );
+
+            // Updating a non-default Market in Store B with Store A's Zone must also fail
+            const validMarket = await createMarket(adminClient, {
+                storeId: storeB.storeId,
+                code: 'b-valid',
+                currencyCode: CurrencyCode.EUR,
+            });
+            await expectRejects(
+                () =>
+                    adminClient.query(updateMarketDocument, {
+                        input: { id: validMarket.id, defaultTaxZoneId: storeAZoneId },
+                    }),
+                'is owned by a Store, so only that Store can use it',
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(updateMarketDocument, {
+                        input: { id: validMarket.id, defaultShippingZoneId: storeAZoneId },
+                    }),
+                'is owned by a Store, so only that Store can use it',
+            );
+        });
+
+        it('refuses removing a Channel currency when its Market restricts a PaymentMethod or SalesChannel.allowedMarkets', async () => {
+            const store = await createStore(adminClient, {
+                code: 'currency-guard-store',
+                currencyCode: CurrencyCode.GBP,
+            });
+            await adminClient.query(updateChannelDocument, {
+                input: {
+                    id: store.storeId,
+                    availableCurrencyCodes: [CurrencyCode.GBP, CurrencyCode.EUR],
+                },
+            });
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const rawStoreId = store.storeId.replace(/^T_/, '');
+            const eurMarket = await connection.getRepository(Market).findOneOrFail({
+                where: { storeId: rawStoreId, currencyCode: CurrencyCode.EUR },
+            });
+
+            // 1. Restrict a PaymentMethod to the EUR Market
+            const pm = await connection.getRepository(PaymentMethod).save(
+                new PaymentMethod({
+                    code: 'eur-only-pm',
+                    enabled: true,
+                    handler: { code: 'dummy-payment-handler', arguments: [] },
+                    ownerStoreId: rawStoreId,
+                    markets: [eurMarket],
+                }),
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(updateChannelDocument, {
+                        input: { id: store.storeId, availableCurrencyCodes: [CurrencyCode.GBP] },
+                    }),
+                'The currency "EUR" can\'t be removed',
+            );
+            // PaymentMethod restriction must still hold the EUR Market (not widened to all Markets)
+            const pmAfter = await connection.getRepository(PaymentMethod).findOneOrFail({
+                where: { id: pm.id },
+                relations: { markets: true },
+            });
+            expect(pmAfter.markets.map(m => String(m.id))).toEqual([String(eurMarket.id)]);
+
+            // Clear PaymentMethod restriction, then add EUR Market to SalesChannel.allowedMarkets (not defaultMarket)
+            await connection.getRepository(PaymentMethod).remove(pm);
+            const gbpDefaultMarket = await connection.getRepository(Market).findOneOrFail({
+                where: { id: store.defaultMarketId.replace(/^T_/, '') },
+            });
+            const sc = await connection.getRepository(SalesChannel).save(
+                new SalesChannel({
+                    storeId: rawStoreId,
+                    code: 'eur-allowed-sc',
+                    token: 'eur-allowed-sc-token',
+                    defaultMarketId: gbpDefaultMarket.id,
+                    allowedMarkets: [gbpDefaultMarket, eurMarket],
+                }),
+            );
+            await expectRejects(
+                () =>
+                    adminClient.query(updateChannelDocument, {
+                        input: { id: store.storeId, availableCurrencyCodes: [CurrencyCode.GBP] },
+                    }),
+                'The currency "EUR" can\'t be removed',
+            );
+            // SalesChannel allowedMarkets must still include the EUR Market
+            const scAfter = await connection.getRepository(SalesChannel).findOneOrFail({
+                where: { id: sc.id },
+                relations: { allowedMarkets: true },
+            });
+            expect(scAfter.allowedMarkets.map(m => String(m.id)).sort()).toEqual(
+                [String(gbpDefaultMarket.id), String(eurMarket.id)].sort(),
+            );
         });
 
         it('deletes the further Markets of a Store with its Channel', async () => {

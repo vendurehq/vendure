@@ -1,9 +1,13 @@
-import { DeletionResult, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, DeletionResult, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
 import {
     EventBus,
+    Listing,
+    ListingStatus,
     mergeConfig,
+    ProductVariant,
     SellerEvent,
     SellerTranslation,
+    Store,
     TransactionalConnection,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
@@ -16,6 +20,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-conf
 
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
+import { createChannelDocument } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 
 // The generated admin types do not include the localized custom field `tagline` in list options.
@@ -463,6 +468,50 @@ describe('Seller with localized custom fields', () => {
         ]);
         const deTranslation = event.entity.translations.find(t => t.languageCode === LanguageCode.de);
         expect(deTranslation?.customFields.tagline).toBe('Deutscher Slogan');
+    });
+
+    it('refuses to delete a Seller referenced by a Channel instead of failing with a FK error', async () => {
+        const { createSeller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Channel Bound Seller' },
+        });
+        await adminClient.query(createChannelDocument, {
+            input: {
+                code: 'seller-bound-channel',
+                token: 'seller-bound-channel-token',
+                defaultLanguageCode: LanguageCode.en,
+                defaultCurrencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
+                sellerId: createSeller.id,
+            },
+        });
+
+        const { deleteSeller } = await adminClient.query(deleteSellerDocument, { id: createSeller.id });
+        expect(deleteSeller.result).toBe(DeletionResult.NOT_DELETED);
+        expect(deleteSeller.message).toContain('channel');
+    });
+
+    it('refuses to delete a Seller referenced by a Listing instead of failing with a FK error', async () => {
+        const { createSeller } = await adminClient.query(createSellerDocument, {
+            input: { name: 'Listing Bound Seller' },
+        });
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const variant = await connection.getRepository(ProductVariant).findOneOrFail({ where: {} });
+        const store = await connection.getRepository(Store).findOneOrFail({ where: {} });
+        const rawSellerId = createSeller.id.replace(/^T_/, '');
+        await connection.getRepository(Listing).save(
+            new Listing({
+                productVariantId: variant.id,
+                storeId: store.id,
+                sellerId: rawSellerId,
+                status: ListingStatus.APPROVED,
+            }),
+        );
+
+        const { deleteSeller } = await adminClient.query(deleteSellerDocument, { id: createSeller.id });
+        expect(deleteSeller.result).toBe(DeletionResult.NOT_DELETED);
+        expect(deleteSeller.message).toContain('listing');
     });
 });
 

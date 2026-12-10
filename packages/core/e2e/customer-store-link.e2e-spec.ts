@@ -483,10 +483,17 @@ describe('Customers linked to Stores', () => {
 
         it('links the Customer of an order placed in a Store', async () => {
             expect(await isLinked(thirdCustomer.id, THIRD_CHANNEL_TOKEN)).toBe(false);
+            const thirdChannel = await server.app
+                .get(ChannelService)
+                .getChannelFromToken(THIRD_CHANNEL_TOKEN);
             const ctx = await server.app
                 .get(RequestContextService)
                 .create({ apiType: 'shop', channelOrToken: THIRD_CHANNEL_TOKEN });
-            const order = new Order({ id: 1, customerId: thirdCustomer.id.replace('T_', '') });
+            const order = new Order({
+                id: 1,
+                storeId: thirdChannel.id,
+                customerId: thirdCustomer.id.replace('T_', ''),
+            });
 
             await server.app
                 .get(EventBus)
@@ -550,6 +557,72 @@ describe('Customers linked to Stores', () => {
             expect(
                 await customerService.findOneByUserId(shopCtx, unlinkedCustomer!.user!.id),
             ).toBeUndefined();
+        });
+
+        it('links the Customer to event.order.storeId rather than event.ctx.store?.id', async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const fourthToken = 'fourth_channel_token';
+            const fourthStoreId = await addStore('fourth-channel', fourthToken);
+            const rawFourthStoreId = fourthStoreId.replace('T_', '');
+
+            expect(await isLinked(thirdCustomer.id, fourthToken)).toBe(false);
+            expect(await isLinked(thirdCustomer.id, SECOND_CHANNEL_TOKEN)).toBe(false);
+
+            // Context is for SECOND_CHANNEL_TOKEN, while the Order belongs to fourthStoreId
+            const otherStoreCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', channelOrToken: SECOND_CHANNEL_TOKEN });
+            const order = new Order({
+                id: 2,
+                storeId: rawFourthStoreId,
+                customerId: thirdCustomer.id.replace('T_', ''),
+            });
+
+            await server.app
+                .get(EventBus)
+                .publish(new OrderPlacedEvent('ArrangingPayment', 'PaymentSettled', otherStoreCtx, order));
+
+            await vi.waitFor(async () => expect(await isLinked(thirdCustomer.id, fourthToken)).toBe(true), {
+                timeout: 2000,
+                interval: 100,
+            });
+            // Must NOT have linked to the context's Store
+            expect(await isLinked(thirdCustomer.id, SECOND_CHANNEL_TOKEN)).toBe(false);
+        });
+
+        it('rejects linking a Customer to a Store in a different CustomerPool', async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createCustomerPool } = await adminClient.query(
+                gql`
+                    mutation CreateOtherPool($input: CreateCustomerPoolInput!) {
+                        createCustomerPool(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                { input: { code: 'other-pool-for-link-guard' } },
+            );
+            const { storeId: otherPoolStoreId } = await createStore(adminClient, {
+                code: 'other-pool-store',
+                token: 'other-pool-store-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+                customerPoolId: createCustomerPool.id,
+            });
+            const rawOtherStoreId = otherPoolStoreId.replace('T_', '');
+            const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+
+            await expect(
+                server.app
+                    .get(CustomerStoreLinkService)
+                    .linkToStore(ctx, thirdCustomer.id.replace('T_', ''), rawOtherStoreId),
+            ).rejects.toThrow('error.store-link-other-pool');
+            expect(await isLinked(thirdCustomer.id, 'other-pool-store-token')).toBe(false);
         });
     });
 
