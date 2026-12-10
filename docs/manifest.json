@@ -5997,7 +5997,7 @@
                   "title": "AssetGallery",
                   "slug": "asset-gallery",
                   "file": "docs/reference/dashboard/components/asset-gallery.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "AssetPickerDialog",
@@ -6033,25 +6033,25 @@
                   "title": "DetailPageButton",
                   "slug": "detail-page-button",
                   "file": "docs/reference/dashboard/components/detail-page-button.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "FacetValueChip",
                   "slug": "facet-value-chip",
                   "file": "docs/reference/dashboard/components/facet-value-chip.mdx",
-                  "lastModified": "2026-07-17T08:49:34+02:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "FacetValueFacetedFilter",
                   "slug": "facet-value-faceted-filter",
                   "file": "docs/reference/dashboard/components/facet-value-faceted-filter.mdx",
-                  "lastModified": "2026-07-15T13:23:53+02:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "FacetValueSelector",
                   "slug": "facet-value-selector",
                   "file": "docs/reference/dashboard/components/facet-value-selector.mdx",
-                  "lastModified": "2026-07-15T13:23:53+02:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "HotspotCanvas",
@@ -6117,19 +6117,19 @@
                   "title": "StoreListingsBlock",
                   "slug": "store-listings-block",
                   "file": "docs/reference/dashboard/components/store-listings-block.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "StorePickerDialog",
                   "slug": "store-picker-dialog",
                   "file": "docs/reference/dashboard/components/store-picker-dialog.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "VendureImage",
                   "slug": "vendure-image",
                   "file": "docs/reference/dashboard/components/vendure-image.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6181,7 +6181,7 @@
                   "title": "CommandPalette",
                   "slug": "command-palette",
                   "file": "docs/reference/dashboard/extensions-api/command-palette.mdx",
-                  "lastModified": "2026-11-30T16:32:34+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "Custom Providers",
@@ -6193,13 +6193,13 @@
                   "title": "DataTables",
                   "slug": "data-tables",
                   "file": "docs/reference/dashboard/extensions-api/data-tables.mdx",
-                  "lastModified": "2026-06-30T16:30:47+02:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "DefineDashboardExtension",
                   "slug": "define-dashboard-extension",
                   "file": "docs/reference/dashboard/extensions-api/define-dashboard-extension.mdx",
-                  "lastModified": "2026-12-09T11:54:37+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "DetailForms",
@@ -6217,7 +6217,7 @@
                   "title": "HistoryEntries",
                   "slug": "history-entries",
                   "file": "docs/reference/dashboard/extensions-api/history-entries.mdx",
-                  "lastModified": "2026-07-15T13:23:53+02:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "Insights Filters",
@@ -6235,7 +6235,7 @@
                   "title": "Navigation",
                   "slug": "navigation",
                   "file": "docs/reference/dashboard/extensions-api/navigation.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "Page Blocks",
@@ -6315,7 +6315,7 @@
                   "title": "MoneyInput",
                   "slug": "money-input",
                   "file": "docs/reference/dashboard/form-components/money-input.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "NumberInput",
@@ -6333,13 +6333,13 @@
                   "title": "RichTextInput",
                   "slug": "rich-text-input",
                   "file": "docs/reference/dashboard/form-components/rich-text-input.mdx",
-                  "lastModified": "2026-03-24T17:34:23+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "SlugInput",
                   "slug": "slug-input",
                   "file": "docs/reference/dashboard/form-components/slug-input.mdx",
-                  "lastModified": "2026-10-12T08:47:58Z"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "TextareaInput",
@@ -6391,7 +6391,7 @@
                   "title": "UseAuth",
                   "slug": "use-auth",
                   "file": "docs/reference/dashboard/hooks/use-auth.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "UseContentLanguages",
@@ -6433,7 +6433,7 @@
                   "title": "UseFacetValueBrowser",
                   "slug": "use-facet-value-browser",
                   "file": "docs/reference/dashboard/hooks/use-facet-value-browser.mdx",
-                  "lastModified": "2026-02-25T13:59:17+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "UseGrantableRoles",
@@ -6481,7 +6481,7 @@
                   "title": "UsePermissions",
                   "slug": "use-permissions",
                   "file": "docs/reference/dashboard/hooks/use-permissions.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "UsePermissionScopesByName",
@@ -6555,13 +6555,13 @@
                   "title": "Bulk Actions",
                   "slug": "bulk-actions",
                   "file": "docs/reference/dashboard/list-views/bulk-actions.mdx",
-                  "lastModified": "2026-06-24T13:43:54+02:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "DataTable",
                   "slug": "data-table",
                   "file": "docs/reference/dashboard/list-views/data-table.mdx",
-                  "lastModified": "2026-10-08T09:25:09Z"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "DataTableCellComponent",
@@ -6570,10 +6570,22 @@
                   "lastModified": "2026-03-23T10:11:25+01:00"
                 },
                 {
+                  "title": "DataTableFilterChipLabel",
+                  "slug": "data-table-filter-chip-label",
+                  "file": "docs/reference/dashboard/list-views/data-table-filter-chip-label.mdx",
+                  "lastModified": "2026-12-10T10:34:34Z"
+                },
+                {
+                  "title": "DataTableFilterEditor",
+                  "slug": "data-table-filter-editor",
+                  "file": "docs/reference/dashboard/list-views/data-table-filter-editor.mdx",
+                  "lastModified": "2026-12-10T10:34:34Z"
+                },
+                {
                   "title": "DataTableViewsTabs",
                   "slug": "data-table-views-tabs",
                   "file": "docs/reference/dashboard/list-views/data-table-views-tabs.mdx",
-                  "lastModified": "2026-07-15T13:23:53+02:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "ListPage",
@@ -6585,7 +6597,7 @@
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
                   "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6611,7 +6623,7 @@
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-12-09T11:54:37+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 },
                 {
                   "title": "PageTitle",
@@ -6731,7 +6743,7 @@
                   "title": "VendureDashboardPlugin",
                   "slug": "vendure-dashboard-plugin",
                   "file": "docs/reference/dashboard/vite-plugin/vendure-dashboard-plugin.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T10:34:34Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
