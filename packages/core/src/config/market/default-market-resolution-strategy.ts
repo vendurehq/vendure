@@ -16,14 +16,13 @@ import {
  * @description
  * The default {@link MarketResolutionStrategy}. It picks, in this order:
  *
- * 1. the Market whose code the request names in the Market header (`apiOptions.marketCodeKey`).
- *    A code which names no Market of the Store, or one the SalesChannel doesn't allow, is an
- *    error, not a fallback, so that a storefront never shows another Market's prices without
- *    knowing it;
- * 2. the SalesChannel's default Market;
- * 3. the Store's default Market, or the first Market if that one is not allowed.
+ * 1. The Market whose code matches the Market header or query parameter (`apiOptions.marketCodeKey`).
+ *    An unrecognized code, or a code for a Market the SalesChannel disallows, throws a
+ *    `UserInputError` so a storefront never shows another Market's prices by accident.
+ * 2. The SalesChannel's default Market.
+ * 3. The Store's default Market, or the first allowed Market if the Store default is not allowed.
  *
- * So a Store with a single Market always resolves to it.
+ * A Store with a single Market always resolves to that Market.
  *
  * An Order may be shipped only to a country of its Market, or anywhere when the Market has no
  * countries.

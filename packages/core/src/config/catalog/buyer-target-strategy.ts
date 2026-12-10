@@ -9,9 +9,9 @@ export { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 
 /**
  * @description
- * One thing a buyer is, such as `{ type: 'customerGroup', targetId: '3' }`. Something which is only
- * for some buyers, such as a price list, stores the keys it targets, and applies to a buyer who
- * matches one of them. Its string form is `type:targetId`.
+ * Identifies a buyer target, such as `{ type: 'customerGroup', targetId: '3' }`. A feature scoped
+ * to specific buyers, such as a PriceList, stores these keys and applies to any buyer matching one.
+ * Its string form is `type:targetId`.
  *
  * @docsCategory products & stock
  * @docsPage BuyerTargetStrategy
@@ -120,8 +120,9 @@ export interface BuyerTargetStrategy extends InjectableStrategy {
     getTargetIds(ctx: RequestContext, buyer: Buyer): ID[] | Promise<ID[]>;
     /**
      * @description
-     * Whether the target exists and is within reach of the owner. It is checked when something is
-     * saved with the target.
+     * Returns whether the target exists and belongs to (or is accessible from) the owning Store or
+     * Seller. Vendure calls this method when saving a PriceList or other entity that references the
+     * target.
      */
     hasTarget(ctx: RequestContext, targetId: ID, scope: BuyerTargetScope): boolean | Promise<boolean>;
 }

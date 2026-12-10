@@ -53,8 +53,9 @@ export interface CurrencyConversionBuyerPriceLayerOptions {
  * {@link MoneyStrategy}. A tax-inclusive price whose tax rate differs from that of the request is
  * converted without its tax, so that the tax of the request applies.
  *
- * The result's `metadata` has `convertedFrom` (the source currency) and `rate`. It has no
- * `appliedPriceList`, as the price is not the price of that list.
+ * The result's `metadata` contains `convertedFrom` (the source currency) and `rate`. The result
+ * omits `appliedPriceList` because the price was converted rather than taken directly from a
+ * PriceList.
  *
  * A converted price is a buyer price only. The catalog price (`ProductVariant.price`, the prices of
  * offers and the search index) stays empty, so a storefront reads `buyerPrice` or `buyerPrices`.
@@ -100,7 +101,7 @@ export class CurrencyConversionBuyerPriceLayer
     private productPriceApplicator: ProductPriceApplicator;
 
     async init(injector: Injector) {
-        // Imported here, as they import the config themselves
+        // Dynamic import breaks a circular dependency with VendureConfig.
         const { RequestContextCacheService } =
             await import('../../../cache/request-context-cache.service.js');
         const { RequestContextService } =

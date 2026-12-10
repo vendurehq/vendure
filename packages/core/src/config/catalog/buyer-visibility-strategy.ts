@@ -67,25 +67,26 @@ export interface BuyerVisibilityMembership {
 /**
  * @description
  * Decides which ProductVariants of a Store a buyer may see, for example by the buyer catalogs of
- * a B2B catalogs plugin. Vendure checks it after the gates that are the same for every buyer (the
- * Listing, the Market and the SalesChannel) and before the price reasons. A variant that it hides
- * is not purchasable: its reason is `NOT_VISIBLE_TO_BUYER` in the Admin API, and `UNAVAILABLE` in
- * the Shop API. A Product is visible when at least one of its variants is.
+ * a B2B catalogs plugin. Vendure evaluates this strategy after shared catalog checks (Listing,
+ * Market, and SalesChannel) and before price availability checks. A hidden variant is not
+ * purchasable: its reason is `NOT_VISIBLE_TO_BUYER` in the Admin API and `UNAVAILABLE` in the Shop
+ * API. A Product is visible when at least one of its variants is visible.
  *
- * Configure strategies in `catalogOptions.buyerVisibilityStrategies`. With none, every buyer sees
- * every variant. With several, a variant is visible only when every strategy lets the buyer see it.
+ * Configure strategies in `catalogOptions.buyerVisibilityStrategies`. When no strategies are
+ * configured, every buyer sees every variant. When multiple strategies are configured, a variant is
+ * visible only if every strategy permits it.
  *
  * The strategy receives an explicit buyer rather than the session, because draft orders, quotes and
- * jobs act for a buyer who is not the active user. Vendure caches its result for each Store, Seller,
- * Customer and Company (or Shop API session, for a buyer without a Customer) for up to
- * `authOptions.sessionCacheTTL`, so the result may depend only on those: not on the Market, the
- * SalesChannel or the language of the request. A plugin whose data changes calls
+ * jobs act for a buyer who is not the active user. Vendure caches the result for up to
+ * `authOptions.sessionCacheTTL`, keyed by Store, Seller, Customer, and Company (or Shop API session
+ * when there is no Customer). The result must depend only on those values—never on the Market,
+ * SalesChannel, or language of the request. A plugin whose data changes calls
  * `BuyerVisibilityService.invalidate()`.
  *
  * Buyer visibility does not hide the lines of a placed Order, order history or Admin lists: a placed
- * Order keeps showing its variants. The lines of an Order that is still being built are checked by
- * `OrderService.checkOrderLines()`: a line whose variant the buyer may no longer see keeps its place
- * with the reason `NOT_VISIBLE_TO_BUYER`, and blocks the move to `ArrangingPayment`.
+ * Order keeps showing its variants. `OrderService.checkOrderLines()` checks the lines of an active
+ * Order. If a variant becomes hidden from the buyer, its OrderLine stays in the Order with the
+ * reason `NOT_VISIBLE_TO_BUYER` and blocks the transition to `ArrangingPayment`.
  *
  * :::info
  *
@@ -108,9 +109,9 @@ export interface BuyerVisibilityStrategy extends InjectableStrategy {
     readonly code: string;
     /**
      * @description
-     * Returns what the buyer may see in the Store of the context. The `sellerId` is the Seller whose
-     * offer is checked, or `undefined` for every offer of the variant. Core does not pass it yet: it
-     * is there so that a Seller-owned gate can be added later.
+     * Returns what the buyer may see in the Store of the context. `sellerId` is the Seller whose
+     * offer is checked, or `undefined` for all offers of the variant. Reserved for Seller-scoped
+     * visibility; Vendure core always passes `undefined`.
      */
     getVisibility(
         ctx: RequestContext,

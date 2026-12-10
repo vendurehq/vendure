@@ -4,9 +4,9 @@ import { Customer } from '../../entity/customer/customer.entity';
 
 /**
  * @description
- * Determines whether an authenticated Customer is linked to the active Store when it signs in, or
- * makes an authenticated request, there. Use this to keep the Stores of one
- * {@link CustomerPool} apart, for example for an invite-only B2B Store.
+ * Determines whether Vendure links an authenticated Customer to the active Store when the Customer
+ * signs in or makes an authenticated request in that Store. Use this to keep Stores within the same
+ * {@link CustomerPool} separate, such as for an invite-only B2B Store.
  *
  * A {@link CustomerStore} link grants the Customer the `Authenticated` permission in the Store,
  * and shows the Customer to the Store's administrators. Declining the link means that in that
@@ -18,23 +18,24 @@ import { Customer } from '../../entity/customer/customer.entity';
  *   `addItemToOrder` and the checkout mutations, need only a session and still run. The
  *   Customer record is resolved per Store, so `activeCustomer` returns `null` and an Order
  *   started there has no Customer.
- * - The session is still signed in, so it is not a guest session. `setCustomerForOrder` returns
- *   an `AlreadyLoggedInError`, so the Customer cannot check out there. Operations which act on
- *   the session's User, such as `updateCustomerPassword`, still work. Handle a declined Store
- *   in the storefront, or with a custom {@link GuestCheckoutStrategy}.
+ * - The session remains authenticated, so `setCustomerForOrder` returns an `AlreadyLoggedInError`
+ *   and the Customer cannot check out as a guest. Operations on the session's User, such as
+ *   `updateCustomerPassword`, continue to work. Redirect or prompt the user in the storefront when
+ *   access to a Store is declined, or customize guest checkout behaviour with a
+ *   {@link GuestCheckoutStrategy}.
  * - Public operations are unaffected.
  *
- * The strategy is not consulted in a global context, which serves the whole pool, under
- * `disableAuth`, or when a Customer is created in the Store: on registration, guest checkout,
- * email verification, or when an administrator creates a Customer (with an email address that
- * already exists in the pool, which is how an administrator links an existing Customer to a
- * Store). Placing an order in a Store also links the Customer to it.
+ * Vendure skips this strategy in a global context, when `disableAuth` is true, and whenever a
+ * Customer is created in the Store (registration, guest checkout, email verification, or
+ * administrator creation). Creating a Customer with an email address that already exists in the
+ * pool links that Customer to the Store without consulting this strategy. Placing an order in a
+ * Store also links the Customer to that Store.
  *
- * The strategy only decides links within the Customer's {@link CustomerPool}. It is never
- * consulted for a Store of another pool: the Customer is never linked to such a Store, and the
- * session is treated as anonymous there, because the same email address may belong to a
- * different Customer. Give Stores separate pools for separate customer bases, and use this
- * strategy to limit which Stores of one pool a Customer may use.
+ * This strategy only controls links within the Customer's {@link CustomerPool}. Vendure never
+ * consults it for a Store in a different pool. In another pool's Store, the session is treated as
+ * anonymous because the same email address may belong to a different Customer. Give Stores
+ * separate pools for separate customer bases, and use this strategy to limit which Stores within
+ * one pool a Customer may use.
  *
  * @example
  * ```ts

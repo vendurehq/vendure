@@ -25,7 +25,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  * * The {@link DefaultOrderItemPriceCalculationStrategy} calls it for the unit price of each OrderLine,
  *   for the Customer of the Order, through `ProductVariantService.calculateBuyerPriceForOrder()`.
  * * The Shop API `buyerPrice` and `buyerPrices` queries call it for the active Customer, without an Order.
- *   Thus a storefront can show the base unit price of the buyer.
+ *   This lets a storefront display the buyer's base unit price.
  *
  * ### ProductVariantBuyerPriceStrategy vs ProductVariantPriceCalculationStrategy
  *
@@ -40,18 +40,19 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  * example, a base price from an external system, and call the default for the rest.
  *
  * `listPrice` is `null` when the variant has a price in the Store, but not in the currency of the
- * context. The calculation strategy is not called for it. A strategy that returns a price for such a
- * variant makes it purchasable, for example by converting the price from another currency. Otherwise
- * its reason is `PRICE_MISSING`. A variant with no price at all in the Store is not available
- * there, and the strategy does not run for it.
+ * context. Vendure does not call `ProductVariantPriceCalculationStrategy` for that variant. A
+ * strategy that returns a price for such a variant makes it purchasable, for example by converting
+ * the price from another currency. Otherwise its reason is `PRICE_MISSING`. A variant with no price
+ * at all in the Store is not available there, and the strategy does not run for it.
  *
  * ### The buyer
  *
  * The `buyer` argument tells the strategy who the price is for. In the cart it gives the Customer of
  * the Order, and for the `buyerPrice` and `buyerPrices` queries the Customer of the active User. A caller can pass its own
  * Buyer to `ProductVariantService.calculateBuyerPriceForOrder()` and `calculateBuyerPrice()`, for
- * example an order item layer that prices a shared cart for a company. It loads nothing until the
- * strategy calls it. A strategy that caches its results must include the buyer in the cache key.
+ * example an order item layer that prices a shared cart for a company. `Buyer` loads nothing until
+ * the strategy calls one of its methods. A strategy that caches its results must include the buyer
+ * in the cache key.
  *
  * ### Pricing data
  *
@@ -81,10 +82,10 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
  *
  * ### The buyer price and the cart price
  *
- * The `buyerPrice` query gives the base unit price of the buyer, not a guarantee of the final
- * cart price. The cart can differ because of logic in the OrderItemPriceCalculationStrategy, a guest
- * Order (the session has no Customer, but the Order has a guest Customer), the tax zone of the Order,
- * or a custom {@link TaxLineCalculationStrategy}.
+ * The `buyerPrice` query returns the buyer's base unit price. The final cart price can differ
+ * because of logic in the OrderItemPriceCalculationStrategy, a guest Order (the session has no
+ * Customer, but the Order has a guest Customer), the tax zone of the Order, or a custom
+ * {@link TaxLineCalculationStrategy}.
  *
  * ### No price and metadata
  *
@@ -197,8 +198,8 @@ export interface Buyer {
     /**
      * @description
      * Returns the ID of the Customer, or `undefined` for a buyer without a Customer. The
-     * {@link BuyerIdentityService} also gives `undefined` for a Customer that is deleted or not in the
-     * active Channel, as `getCustomer()` does.
+     * {@link BuyerIdentityService} also returns `undefined` for a Customer that is deleted or not
+     * in the active Store, matching `getCustomer()`.
      */
     getCustomerId(): Promise<ID | undefined>;
     /**
@@ -208,8 +209,8 @@ export interface Buyer {
     getCustomer(): Promise<Customer | undefined>;
     /**
      * @description
-     * Returns the Company that the buyer buys for, or `undefined`. Core has no Company yet, so the
-     * Buyers of the {@link BuyerIdentityService} always give `undefined`.
+     * Returns the Company that the buyer buys for, or `undefined`. Vendure core has no Company
+     * entity, so {@link BuyerIdentityService} always returns `undefined`.
      */
     getCompany(): Promise<BuyerCompany | undefined>;
 }

@@ -14,13 +14,13 @@ The default, [DefaultMarketResolutionStrategy](/reference/typescript-api/markets
 falls back to the SalesChannel's default Market, then the Store's. A custom strategy can pick
 the Market from the domain, the shipping country or the locale instead.
 
-It must return one of the given `markets`, or `undefined` for the Store's default Market. A
-Market of another Store is an error, and so is a Market which the request's SalesChannel
-doesn't allow. A strategy which can't accept the request, such as one
-which names a Market the Store doesn't have, throws an error, which the request then fails with.
+`resolveMarket()` must return one of the given `markets`, or `undefined` to use the Store's
+default Market. Returning a Market from another Store, or a Market disallowed by the request's
+SalesChannel, throws an error. Throw an error to reject an invalid request, such as a request
+naming a Market the Store does not have.
 
-It runs for every request, so it should not query the database: the Store's Markets are given,
-and they are cached.
+Vendure calls `resolveMarket()` on every request, so avoid database queries; `input.markets`
+already provides the cached Markets for the Store.
 
 :::info
 
@@ -69,18 +69,17 @@ by country.
 </div>
 ## DefaultMarketResolutionStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/market/default-market-resolution-strategy.ts" sourceLine="35" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/market/default-market-resolution-strategy.ts" sourceLine="34" packageName="@vendure/core" since="4.0.0" />
 
 The default [MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy). It picks, in this order:
 
-1. the Market whose code the request names in the Market header (`apiOptions.marketCodeKey`).
-   A code which names no Market of the Store, or one the SalesChannel doesn't allow, is an
-   error, not a fallback, so that a storefront never shows another Market's prices without
-   knowing it;
-2. the SalesChannel's default Market;
-3. the Store's default Market, or the first Market if that one is not allowed.
+1. The Market whose code matches the Market header or query parameter (`apiOptions.marketCodeKey`).
+   An unrecognized code, or a code for a Market the SalesChannel disallows, throws a
+   `UserInputError` so a storefront never shows another Market's prices by accident.
+2. The SalesChannel's default Market.
+3. The Store's default Market, or the first allowed Market if the Store default is not allowed.
 
-So a Store with a single Market always resolves to it.
+A Store with a single Market always resolves to that Market.
 
 An Order may be shipped only to a country of its Market, or anywhere when the Market has no
 countries.

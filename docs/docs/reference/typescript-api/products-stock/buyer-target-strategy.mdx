@@ -86,8 +86,9 @@ Customer and Company, so it must depend only on those and on the RequestContext.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, targetId: <a href='/reference/typescript-api/common/id#id'>ID</a>, scope: <a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetscope'>BuyerTargetScope</a>) => boolean | Promise<boolean>`}   />
 
-Whether the target exists and is within reach of the owner. It is checked when something is
-saved with the target.
+Returns whether the target exists and belongs to (or is accessible from) the owning Store or
+Seller. Vendure calls this method when saving a PriceList or other entity that references the
+target.
 
 
 </div>
@@ -102,9 +103,9 @@ The target type which every buyer matches, with an empty `targetId`. It is built
 
 <GenerationInfo sourceFile="packages/core/src/config/catalog/buyer-target-strategy.ts" sourceLine="20" packageName="@vendure/core" since="4.0.0" />
 
-One thing a buyer is, such as `{ type: 'customerGroup', targetId: '3' }`. Something which is only
-for some buyers, such as a price list, stores the keys it targets, and applies to a buyer who
-matches one of them. Its string form is `type:targetId`.
+Identifies a buyer target, such as `{ type: 'customerGroup', targetId: '3' }`. A feature scoped
+to specific buyers, such as a PriceList, stores these keys and applies to any buyer matching one.
+Its string form is `type:targetId`.
 
 ```ts title="Signature"
 interface BuyerTargetKey {
