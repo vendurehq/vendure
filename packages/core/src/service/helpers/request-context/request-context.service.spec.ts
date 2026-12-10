@@ -1541,5 +1541,47 @@ describe('RequestContextService', () => {
             expect(other.sellerId).toBe('7');
             expect(other.isGlobal).toBe(false);
         });
+
+        it('sets isGlobal to false on custom (REST) requests for users without global permissions', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const customerSession = session({
+                storePermissions: [{ storeId: '1', permissions: [Permission.Authenticated] }],
+            });
+            const customerCtx = await service.fromRequest(
+                request(),
+                undefined,
+                [Permission.Authenticated],
+                customerSession,
+            );
+            expect(customerCtx.apiType).toBe('custom');
+            expect(customerCtx.isGlobal).toBe(false);
+            expect(customerCtx.permissionTarget).toEqual({ storeId: '1' });
+            expect(customerCtx.userHasPermissions([Permission.Authenticated])).toBe(true);
+            expect(customerCtx.serialize()._isAuthorized).toBe(true);
+
+            const storeAdminCtx = await service.fromRequest(
+                request(),
+                undefined,
+                [Permission.ReadCatalog],
+                session({
+                    storePermissions: [{ storeId: '1', permissions: [Permission.ReadCatalog] }],
+                }),
+            );
+            expect(storeAdminCtx.isGlobal).toBe(false);
+            expect(storeAdminCtx.permissionTarget).toEqual({ storeId: '1' });
+            expect(storeAdminCtx.userHasPermissions([Permission.ReadCatalog])).toBe(true);
+            expect(storeAdminCtx.serialize()._isAuthorized).toBe(true);
+
+            const globalAdminCtx = await service.fromRequest(
+                request(),
+                undefined,
+                [Permission.ReadCatalog],
+                session({ globalPermissions: [Permission.ReadCatalog] }),
+            );
+            expect(globalAdminCtx.isGlobal).toBe(true);
+            expect(globalAdminCtx.permissionTarget).toBe('global');
+            expect(globalAdminCtx.userHasPermissions([Permission.ReadCatalog])).toBe(true);
+            expect(globalAdminCtx.serialize()._isAuthorized).toBe(true);
+        });
     });
 });

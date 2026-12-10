@@ -294,7 +294,7 @@ export class RequestContextService {
                 apiType,
                 seller,
                 namedByStoreHeader: ofToken.namedByStoreHeader,
-                user: scopeUser,
+                user: session?.user,
                 requiredPermissions,
             }),
             languageCode,
