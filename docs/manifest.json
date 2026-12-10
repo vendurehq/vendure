@@ -1854,7 +1854,7 @@
                   "title": "SearchSqlDialect",
                   "slug": "search-sql-dialect",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-sql-dialect.mdx",
-                  "lastModified": "2026-12-08T07:32:10Z"
+                  "lastModified": "2026-12-10T16:21:26Z"
                 },
                 {
                   "title": "SearchStrategy",
@@ -1908,7 +1908,7 @@
                   "title": "SqlSearchStrategy",
                   "slug": "sql-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/sql-search-strategy.mdx",
-                  "lastModified": "2026-12-08T07:32:10Z"
+                  "lastModified": "2026-12-10T16:21:26Z"
                 }
               ],
               "lastModified": "2026-12-08T09:09:35Z"
@@ -4012,7 +4012,7 @@
                   "title": "BuyerTargetStrategy",
                   "slug": "buyer-target-strategy",
                   "file": "docs/reference/typescript-api/products-stock/buyer-target-strategy.mdx",
-                  "lastModified": "2026-12-10T11:01:20+01:00"
+                  "lastModified": "2026-12-10T16:21:26Z"
                 },
                 {
                   "title": "BuyerVisibilityStrategy",
@@ -4616,7 +4616,7 @@
                   "title": "OrderService",
                   "slug": "order-service",
                   "file": "docs/reference/typescript-api/services/order-service.mdx",
-                  "lastModified": "2026-12-10T12:53:26Z"
+                  "lastModified": "2026-12-10T16:21:26Z"
                 },
                 {
                   "title": "OrderTestingService",
