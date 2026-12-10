@@ -136,6 +136,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { Product } from '../../entity/product/product.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Refund } from '../../entity/refund/refund.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Session } from '../../entity/session/session.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
@@ -913,6 +914,32 @@ export class OrderService implements OnApplicationBootstrap {
             (await this.channelService.getStoreMarkets(ctx, storeId)).find(m => idsAreEqual(m.id, marketId));
         if (!market) {
             throw new EntityNotFoundError('Market', marketId);
+        }
+        if (ctx.apiType !== 'admin') {
+            const salesChannel =
+                ctx.salesChannel ??
+                (order.salesChannelId != null
+                    ? await this.connection.getRepository(ctx, SalesChannel).findOne({
+                          where: { id: order.salesChannelId },
+                          relations: { allowedMarkets: true },
+                      })
+                    : undefined);
+            if (salesChannel) {
+                const allowedMarkets =
+                    salesChannel.allowedMarkets ??
+                    (await this.connection
+                        .getRepository(ctx, SalesChannel)
+                        .createQueryBuilder()
+                        .relation(SalesChannel, 'allowedMarkets')
+                        .of(salesChannel.id)
+                        .loadMany<Market>());
+                if (allowedMarkets.length && !allowedMarkets.some(m => idsAreEqual(m.id, market.id))) {
+                    throw new UserInputError('error.market-not-allowed-in-sales-channel', {
+                        marketCode: market.code,
+                        salesChannelCode: salesChannel.code,
+                    });
+                }
+            }
         }
         const previousCurrencyCode = order.currencyCode;
         // The lines are checked as the Order would be in the new Market

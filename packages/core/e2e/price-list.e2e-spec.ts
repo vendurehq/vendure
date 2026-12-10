@@ -1441,6 +1441,62 @@ describe('PriceList', () => {
             )();
         });
 
+        it('rejects a CustomerGroup belonging to another CustomerPool', async () => {
+            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
+                input: { code: 'isolated-pool' },
+            });
+            const isolatedStore = await createStore(adminClient, {
+                code: 'isolated-pool-store',
+                customerPoolId: createCustomerPool.id,
+            });
+            const { createCustomerGroup: isolatedGroup } = await adminClient.query(
+                createCustomerGroupWithPoolDocument,
+                {
+                    input: { name: 'Isolated VIPs', poolId: createCustomerPool.id },
+                },
+            );
+
+            // Store A (on the default CustomerPool) cannot target isolatedGroup from isolated-pool
+            await asSuperAdminIn(STORE_A_TOKEN);
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(createPriceListDocument, {
+                        input: {
+                            name: 'Cross-pool leak',
+                            code: 'cross-pool-leak',
+                            currencyCode: CurrencyCode.USD,
+                            targets: [{ type: 'customerGroup', targetId: isolatedGroup.id }],
+                        },
+                    }),
+                `The "customerGroup" target ${isolatedGroup.id.replace('T_', '')} does not exist`,
+            )();
+
+            // The Store on isolated-pool can target isolatedGroup, and cannot target the default pool's group
+            await asSuperAdminIn(isolatedStore.token);
+            const { createPriceList } = await adminClient.query(createPriceListDocument, {
+                input: {
+                    name: 'Isolated pool VIP',
+                    code: 'isolated-pool-vip',
+                    currencyCode: CurrencyCode.USD,
+                    targets: [{ type: 'customerGroup', targetId: isolatedGroup.id }],
+                },
+            });
+            expect(createPriceList.targets).toEqual([{ type: 'customerGroup', targetId: isolatedGroup.id }]);
+            await assertThrowsWithMessage(
+                () =>
+                    adminClient.query(createPriceListDocument, {
+                        input: {
+                            name: 'Default pool leak',
+                            code: 'default-pool-leak',
+                            currencyCode: CurrencyCode.USD,
+                            targets: [{ type: 'customerGroup', targetId: customerGroupId }],
+                        },
+                    }),
+                `The "customerGroup" target ${customerGroupId.replace('T_', '')} does not exist`,
+            )();
+        });
+
         it('gives the keys which a buyer matches', async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
             const customerId = storeACustomerId.replace('T_', '');
@@ -1466,6 +1522,24 @@ describe('PriceList', () => {
         });
     });
 });
+
+const createCustomerPoolDocument = graphql(`
+    mutation PriceListCreateCustomerPool($input: CreateCustomerPoolInput!) {
+        createCustomerPool(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+const createCustomerGroupWithPoolDocument = graphql(`
+    mutation PriceListCreateCustomerGroupWithPool($input: CreateCustomerGroupInput!) {
+        createCustomerGroup(input: $input) {
+            id
+            name
+        }
+    }
+`);
 
 /** A plugin's target type, with a single tier which every buyer is in. */
 class LoyaltyTierBuyerTargetStrategy implements BuyerTargetStrategy {

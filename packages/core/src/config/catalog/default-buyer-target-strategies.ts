@@ -1,4 +1,5 @@
 import { ID } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
@@ -9,6 +10,7 @@ import { CustomerGroup } from '../../entity/customer-group/customer-group.entity
 import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Store } from '../../entity/store/store.entity';
 import { getStoreIdsInReach } from '../../service/helpers/seller-access/seller-store-ids';
 
 import { BuyerTargetScope, BuyerTargetStrategy } from './buyer-target-strategy';
@@ -26,9 +28,11 @@ export class CustomerGroupBuyerTargetStrategy implements BuyerTargetStrategy {
     readonly type = 'customerGroup';
     readonly entityIds = true;
     private connection: TransactionalConnection;
+    private cache: RequestContextCacheService;
 
     init(injector: Injector) {
         this.connection = injector.get(TransactionalConnection);
+        this.cache = injector.get(RequestContextCacheService);
     }
 
     async getTargetIds(ctx: RequestContext, buyer: Buyer) {
@@ -42,9 +46,25 @@ export class CustomerGroupBuyerTargetStrategy implements BuyerTargetStrategy {
         return groups.map(group => group.id);
     }
 
-    // TODO(v4-channels P5-1): Customer groups have no CustomerPool yet, so any group is in reach of any Store.
-    hasTarget(ctx: RequestContext, targetId: ID) {
-        return this.connection.getRepository(ctx, CustomerGroup).exists({ where: { id: targetId } });
+    async hasTarget(ctx: RequestContext, targetId: ID, { storeId, sellerId }: BuyerTargetScope) {
+        const storeIds = await getStoreIdsInReach(ctx, this.connection, this.cache, { storeId, sellerId });
+        if (storeIds?.length === 0) {
+            return false;
+        }
+        if (!storeIds) {
+            return this.connection.getRepository(ctx, CustomerGroup).exists({ where: { id: targetId } });
+        }
+        const stores = await this.connection.getRepository(ctx, Store).find({
+            where: { id: In(storeIds) },
+            select: { poolId: true },
+        });
+        const poolIds = unique(stores.map(store => store.poolId));
+        if (!poolIds.length) {
+            return false;
+        }
+        return this.connection
+            .getRepository(ctx, CustomerGroup)
+            .exists({ where: { id: targetId, poolId: In(poolIds) } });
     }
 }
 

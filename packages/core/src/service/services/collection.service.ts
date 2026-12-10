@@ -384,13 +384,26 @@ export class CollectionService implements OnModuleInit {
         ids: ID[],
         relations?: RelationPaths<Collection>,
     ): Promise<Array<Translated<Collection>>> {
-        const collections = this.connection.findByIdsInChannel(ctx, Collection, ids, getStoreIdOfRead(ctx), {
-            relations: relations ?? ['featuredAsset', 'assets', 'channels', 'parent'],
-            loadEagerRelations: true,
-        });
-        return collections.then(values =>
-            values.map(collection => this.translator.translate(collection, ctx, ['parent'])),
+        let collections = await this.connection.findByIdsInChannel(
+            ctx,
+            Collection,
+            ids,
+            getStoreIdOfRead(ctx),
+            {
+                relations: relations ?? ['featuredAsset', 'assets', 'channels', 'parent'],
+                loadEagerRelations: true,
+            },
         );
+        if (ctx.apiType === 'shop' && collections.length) {
+            const listed = await this.channelAssignmentService.getIdsListedInStore(
+                ctx,
+                Collection,
+                collections.map(c => c.id),
+                ctx.storeId,
+            );
+            collections = collections.filter(c => listed.has(String(c.id)));
+        }
+        return collections.map(collection => this.translator.translate(collection, ctx, ['parent']));
     }
 
     async findOneBySlug(

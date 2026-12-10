@@ -4,7 +4,15 @@ import {
     DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
 } from '@vendure/common/lib/shared-constants';
-import { Ctx, mergeConfig, PluginCommonModule, RequestContext, VendurePlugin } from '@vendure/core';
+import {
+    Ctx,
+    mergeConfig,
+    OrderService,
+    PluginCommonModule,
+    RequestContext,
+    RequestContextService,
+    VendurePlugin,
+} from '@vendure/core';
 import {
     createSalesChannel as addSalesChannel,
     createMarket,
@@ -28,7 +36,11 @@ import {
     deletePromotionDocument,
     updateChannelDocument,
 } from './graphql/shared-definitions';
-import { addItemToOrderDocument, getActiveOrderDocument } from './graphql/shop-definitions';
+import {
+    addItemToOrderDocument,
+    getActiveOrderDocument,
+    setOrderMarketDocument,
+} from './graphql/shop-definitions';
 import { storeScope } from './utils/role-scope';
 
 async function expectRejects(operation: () => Promise<unknown>, message: string) {
@@ -376,6 +388,8 @@ describe('SalesChannels', () => {
             ({ id: atMarketId } = await createMarket(adminClient, {
                 code: 'at',
                 currencyCode: CurrencyCode.USD,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
             }));
         });
 
@@ -393,6 +407,38 @@ describe('SalesChannels', () => {
             expect(await probe()).toMatchObject({ salesChannelCode: 'pos', marketCode: 'at' });
             shopClient.setMarketCode('__default_channel__');
             await expectRejects(() => probe(), 'has no Market with the code "__default_channel__"');
+        });
+
+        it("forbid setOrderMarket to a Market outside the SalesChannel's allowedMarkets", async () => {
+            shopClient.setChannelToken(pos.token);
+            shopClient.setMarketCode(null);
+            await shopClient.asAnonymousUser();
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_1',
+                quantity: 1,
+            });
+            const order = addItemToOrder as { id: string; code?: string };
+            expect(order.id).toBeDefined();
+
+            await expectRejects(
+                () =>
+                    shopClient.query(setOrderMarketDocument, {
+                        marketCode: '__default_channel__',
+                    }),
+                'has no Market with the code "__default_channel__"',
+            );
+
+            // Direct OrderService.setOrderMarket() call in a Shop context must also enforce allowedMarkets
+            const ctx = await server.app.get(RequestContextService).create({
+                apiType: 'shop',
+                channelOrToken: pos.token,
+            });
+            const numericOrderId = Number(order.id.replace('T_', ''));
+            const defaultMarketId = Number(defaultStoreId.replace('T_', ''));
+            await expectRejects(
+                () => server.app.get(OrderService).setOrderMarket(ctx, numericOrderId, defaultMarketId),
+                'error.market-not-allowed-in-sales-channel',
+            );
         });
 
         it('leave Admin API requests in any Market of the Store', async () => {
