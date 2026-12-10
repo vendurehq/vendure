@@ -567,7 +567,7 @@
               "title": "Customizing Login Page",
               "slug": "customizing-login-page",
               "file": "docs/guides/extending-the-dashboard/customizing-pages/customizing-login-page.mdx",
-              "lastModified": "2026-02-12T16:47:03+01:00"
+              "lastModified": "2026-12-06T15:43:14+01:00"
             },
             {
               "title": "Page Blocks",
@@ -3356,7 +3356,7 @@
                   "title": "SessionService",
                   "slug": "session-service",
                   "file": "docs/reference/typescript-api/services/session-service.mdx",
-                  "lastModified": "2026-11-25T11:01:32Z"
+                  "lastModified": "2026-12-07T09:55:12Z"
                 },
                 {
                   "title": "SettingsStoreService",
@@ -3428,7 +3428,7 @@
                   "title": "UserService",
                   "slug": "user-service",
                   "file": "docs/reference/typescript-api/services/user-service.mdx",
-                  "lastModified": "2026-10-16T07:46:21Z"
+                  "lastModified": "2026-12-07T09:55:12Z"
                 },
                 {
                   "title": "ZoneService",

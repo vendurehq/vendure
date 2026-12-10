@@ -34,6 +34,7 @@ class UserService {
         | IdentifierChangeTokenExpiredError
     >;
     updatePassword(ctx: RequestContext, userId: ID, currentPassword: string, newPassword: string) => Promise<boolean | InvalidCredentialsError | PasswordValidationError>;
+    deleteSessionsAfterPasswordChange(ctx: RequestContext, userId: ID, options: { keepCurrentSession?: boolean } = {}) => Promise<void>;
 }
 ```
 
@@ -186,6 +187,19 @@ new email address, with the token previously set using the `setIdentifierChangeT
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, currentPassword: string, newPassword: string) => Promise<boolean | InvalidCredentialsError | PasswordValidationError>`}   />
 
 Updates the password for a User with the [NativeAuthenticationMethod](/reference/typescript-api/entities/authentication-method#nativeauthenticationmethod).
+### deleteSessionsAfterPasswordChange
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: { keepCurrentSession?: boolean } = {}) => Promise<void>`}  since="3.8.3"  />
+
+Logs the User out everywhere after their password has changed, so that a session obtained
+with the old password stops working. API-key sessions are kept.
+
+With `keepCurrentSession`, the session of the request is kept if it belongs to this User, so
+that a User who changed their own password stays logged in. A password reset should not keep
+it, because the reset is how a User recovers an account someone else may be using.
+
+`updatePassword()` and `resetPasswordByToken()` call this already. Call it after setting a
+new password hash any other way.
 
 
 </div>

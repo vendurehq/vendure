@@ -4,12 +4,12 @@ import {
     DashboardActionBarItem,
     DashboardDataTableViewOptionDefaults,
     DashboardHistoryEntryComponent,
-    DashboardLoginExtensions,
     DashboardPageBlockDefinition,
     DashboardRefundDestinationDefinition,
     DashboardToolbarItemDefinition,
     DashboardWidgetDefinition,
     DashboardWidgetFilterDefinition,
+    RegisteredLoginExtensions,
 } from '@/vdb/framework/extension-api/types/index.js';
 import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { DocumentNode } from 'graphql';
@@ -36,7 +36,7 @@ export interface GlobalRegistryContents {
     listQueryDocumentRegistry: Map<string, DocumentNode[]>;
     detailQueryDocumentRegistry: Map<string, DocumentNode[]>;
     viewOptionDefaultsRegistry: Map<string, DashboardDataTableViewOptionDefaults>;
-    loginExtensions: DashboardLoginExtensions;
+    loginExtensions: RegisteredLoginExtensions;
     historyEntries: Map<string, DashboardHistoryEntryComponent['component']>;
     refundDestinations: Map<string, DashboardRefundDestinationDefinition>;
     navMenuModifiers: Array<(config: NavMenuConfig) => NavMenuConfig>;

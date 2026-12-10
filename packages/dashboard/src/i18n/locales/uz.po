@@ -249,6 +249,12 @@ msgstr "Avtomatik yangilash: {0}"
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr "{fulfilled} ta ish bekor qilindi"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr "Sarlavha"
+
 #: src/app/common/delete-bulk-action.tsx
 msgid "Deleted {deleted} {entityName}"
 msgstr "{deleted} {entityName} o'chirildi"
@@ -4375,8 +4381,6 @@ msgstr ""
 msgid "Remove from channel"
 msgstr "Kanaldan olib tashlash"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Sarlavha"
