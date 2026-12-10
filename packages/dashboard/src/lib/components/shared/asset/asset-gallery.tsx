@@ -17,10 +17,10 @@ import {
     PaginationPrevious,
 } from '@/vdb/components/ui/pagination.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
+import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { EmptyState, ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
-import { ToggleGroup, ToggleGroupItem } from '@/vdb/components/ui/toggle-group.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { PageActionBar } from '@/vdb/framework/layout-engine/page-layout.js';
 import { api } from '@/vdb/graphql/api.js';
@@ -547,23 +547,18 @@ export function AssetGallery({
                                 />
                             )}
                             {onViewModeChange && (
-                                <ToggleGroup
-                                    value={[viewMode]}
-                                    onValueChange={values => {
-                                        if (values.length > 0) {
-                                            onViewModeChange(values[0] as AssetViewMode);
-                                        }
-                                    }}
-                                    variant="outline"
+                                <SegmentedControl
+                                    value={viewMode}
+                                    onValueChange={next => onViewModeChange(next as AssetViewMode)}
                                     aria-label={t`View`}
                                 >
-                                    <ToggleGroupItem value="grid" aria-label={t`Grid view`}>
+                                    <SegmentedControlItem value="grid" aria-label={t`Grid view`}>
                                         <LayoutGrid className="h-4 w-4" />
-                                    </ToggleGroupItem>
-                                    <ToggleGroupItem value="list" aria-label={t`List view`}>
+                                    </SegmentedControlItem>
+                                    <SegmentedControlItem value="list" aria-label={t`List view`}>
                                         <LayoutList className="h-4 w-4" />
-                                    </ToggleGroupItem>
-                                </ToggleGroup>
+                                    </SegmentedControlItem>
+                                </SegmentedControl>
                             )}
                             <PageActionBar>
                                 <ActionBarItem itemId="upload-assets-button">

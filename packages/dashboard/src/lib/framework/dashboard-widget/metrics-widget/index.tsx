@@ -1,6 +1,6 @@
+import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
-import { Tabs, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
@@ -80,20 +80,19 @@ export function MetricsWidget() {
             description={t`Order metrics`}
             actions={
                 <>
-                    {/* A narrow card has no room for three tabs, so it offers the same choice as a Select. */}
-                    <Tabs
+                    {/* A narrow card has no room for three segments, so it offers the same choice as a Select. */}
+                    <SegmentedControl
                         value={dataType}
                         onValueChange={value => setConfig({ dataType: value as DATA_TYPES })}
                         className="@max-md/card-header:hidden"
+                        aria-label={t`Metrics`}
                     >
-                        <TabsList>
-                            {dataTypeOptions.map(option => (
-                                <TabsTrigger key={option.value} value={option.value}>
-                                    {option.label}
-                                </TabsTrigger>
-                            ))}
-                        </TabsList>
-                    </Tabs>
+                        {dataTypeOptions.map(option => (
+                            <SegmentedControlItem key={option.value} value={option.value}>
+                                {option.label}
+                            </SegmentedControlItem>
+                        ))}
+                    </SegmentedControl>
                     <Select
                         items={dataTypeLabels}
                         value={dataType}
