@@ -670,6 +670,17 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
   "patterns": [
     {
       "channelCodes": [
+        "alices-wares",
+      ],
+      "kind": "branches",
+      "mergeInto": null,
+      "signals": [
+        "alices-wares: 1 own StockLocation(s), 2 Channel-scoped Role(s), 1 of 1 prices differ from __default_channel__",
+      ],
+      "suggestion": "Nothing to merge: they stay separate Stores so each branch keeps its own StockLocation, prices and Roles.",
+    },
+    {
+      "channelCodes": [
         "bobs-parts",
       ],
       "kind": "marketplace",
