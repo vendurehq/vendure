@@ -101,23 +101,30 @@ export class OrderLineGroupEntityResolver {
 
     /**
      * The price of one kit, rounded once. Each line adds its line price for the units of one kit, so
-     * the rounding of the unit prices of the lines does not add up. A line with no units left adds
-     * its unit price.
+     * the rounding of the unit prices of the lines does not add up. The line prices of the lines with
+     * the same number of kits are added before one division, so that a price which ends in .5 is not
+     * rounded down by a float error. A line with no units left adds its unit price times its
+     * `groupQuantity`.
      */
     private priceOfOneKit(
         lines: OrderLine[],
         linePriceField: 'linePrice' | 'linePriceWithTax',
         unitPriceField: 'unitPrice' | 'unitPriceWithTax',
     ): number {
-        const price = lines.reduce((sum, line) => {
+        const linePriceByKits = new Map<number, number>();
+        let price = 0;
+        for (const line of lines) {
             const perKit = line.groupQuantity ?? 1;
-            return (
-                sum +
-                (line.quantity > 0
-                    ? (line[linePriceField] * perKit) / line.quantity
-                    : line[unitPriceField] * perKit)
-            );
-        }, 0);
+            if (line.quantity > 0) {
+                const kits = line.quantity / perKit;
+                linePriceByKits.set(kits, (linePriceByKits.get(kits) ?? 0) + line[linePriceField]);
+            } else {
+                price += line[unitPriceField] * perKit;
+            }
+        }
+        for (const [kits, linePrice] of linePriceByKits) {
+            price += linePrice / kits;
+        }
         return roundMoney(price);
     }
 
