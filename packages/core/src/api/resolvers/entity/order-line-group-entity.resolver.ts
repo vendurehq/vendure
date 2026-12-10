@@ -1,6 +1,7 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { summate } from '@vendure/common/lib/shared-utils';
 
+import { roundMoney } from '../../../common/round-money';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Asset } from '../../../entity/asset/asset.entity';
 import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
@@ -54,14 +55,12 @@ export class OrderLineGroupEntityResolver {
 
     @ResolveField()
     async unitPrice(@Ctx() ctx: RequestContext, @Parent() group: OrderLineGroup): Promise<number> {
-        const lines = await this.getLines(ctx, group);
-        return lines.reduce((sum, line) => sum + line.unitPrice * (line.groupQuantity ?? 1), 0);
+        return this.priceOfOneKit(await this.getLines(ctx, group), 'linePrice', 'unitPrice');
     }
 
     @ResolveField()
     async unitPriceWithTax(@Ctx() ctx: RequestContext, @Parent() group: OrderLineGroup): Promise<number> {
-        const lines = await this.getLines(ctx, group);
-        return lines.reduce((sum, line) => sum + line.unitPriceWithTax * (line.groupQuantity ?? 1), 0);
+        return this.priceOfOneKit(await this.getLines(ctx, group), 'linePriceWithTax', 'unitPriceWithTax');
     }
 
     @ResolveField()
@@ -98,6 +97,28 @@ export class OrderLineGroupEntityResolver {
         @Parent() group: OrderLineGroup,
     ): Promise<number> {
         return summate(await this.getLines(ctx, group), 'proratedLinePriceWithTax');
+    }
+
+    /**
+     * The price of one kit, rounded once. Each line adds its line price for the units of one kit, so
+     * the rounding of the unit prices of the lines does not add up. A line with no units left adds
+     * its unit price.
+     */
+    private priceOfOneKit(
+        lines: OrderLine[],
+        linePriceField: 'linePrice' | 'linePriceWithTax',
+        unitPriceField: 'unitPrice' | 'unitPriceWithTax',
+    ): number {
+        const price = lines.reduce((sum, line) => {
+            const perKit = line.groupQuantity ?? 1;
+            return (
+                sum +
+                (line.quantity > 0
+                    ? (line[linePriceField] * perKit) / line.quantity
+                    : line[unitPriceField] * perKit)
+            );
+        }, 0);
+        return roundMoney(price);
     }
 
     private async getLines(ctx: RequestContext, group: OrderLineGroup): Promise<OrderLine[]> {

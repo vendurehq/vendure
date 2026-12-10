@@ -624,6 +624,31 @@ describe('Kits as order line groups', () => {
             expect(order.lineGroups[0].linePrice).toBe(10000);
         });
 
+        it('gives a group unit price that times the quantity is the group total', async () => {
+            await adminClient.query(updateProductVariantsDocument, {
+                input: [{ id: KIT_THREE, price: 4000 }],
+            });
+            try {
+                const client = await customerClient(CUSTOMER_A);
+
+                const order = await addItem(client, KIT_THREE, 2);
+
+                // Line shares 2667, 2667 and 2666 give the rounded unit prices 1334, 1334 and 1333
+                expect(order.lineGroups[0]).toMatchObject({
+                    quantity: 2,
+                    unitPrice: 4000,
+                    linePrice: 8000,
+                    // 9333 does not divide by 2: the unit price is rounded once
+                    unitPriceWithTax: 4667,
+                    linePriceWithTax: 9333,
+                });
+            } finally {
+                await adminClient.query(updateProductVariantsDocument, {
+                    input: [{ id: KIT_THREE, price: 10000 }],
+                });
+            }
+        });
+
         it('taxes each component line with the TaxCategory of its component', async () => {
             const client = await customerClient(CUSTOMER_A);
 

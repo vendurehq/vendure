@@ -2610,7 +2610,7 @@ export type OrderLineGroup = Node & {
   /** The Seller whose offer the kit is, or null for the shop's own offer */
   sellerId?: Maybe<Scalars['ID']['output']>;
   sku: Scalars['String']['output'];
-  /** The price of one kit, excluding tax and discounts: the unit prices of the lines, each times its `groupQuantity` */
+  /** The price of one kit, excluding tax and discounts: the line price of each line for the units of one kit, rounded once */
   unitPrice: Scalars['Money']['output'];
   /** The price of one kit, including tax but excluding discounts */
   unitPriceWithTax: Scalars['Money']['output'];
