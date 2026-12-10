@@ -428,6 +428,7 @@ export class McpOauthService {
             grant.channelId == null &&
             !vendureSession.user?.globalPermissions?.length
         ) {
+            await this.grantSessions.revokeGrant(adminCtx, grant);
             throw new UnauthorizedException('Global MCP grant requires global permissions');
         }
 

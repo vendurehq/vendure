@@ -113,10 +113,23 @@ describe('McpAdminResolver scope enforcement', () => {
         expect(toolCallLogRetention.deleteExpiredToolCallLogs).not.toHaveBeenCalled();
     });
 
-    it('rejects Seller contexts from mcpTools and mcpServerConfig', async () => {
-        const { resolver } = createResolver();
-        await expect(resolver.mcpTools(sellerWithoutStoreCtx)).rejects.toThrow(ForbiddenError);
-        expect(() => resolver.mcpServerConfig(sellerWithoutStoreCtx)).toThrow(ForbiddenError);
+    it('scopes a Store-scoped admin to their active Store for grants, logs, stats and pruning', async () => {
+        const { resolver, qb, cacheService, toolCallLogRetention } = createResolver();
+
+        await resolver.mcpOauthGrants(storeScopedCtx, { includeInactive: true });
+        expect(qb.andWhere).toHaveBeenCalledWith('mcpoauthgrant.channelId = :channelId', { channelId: 2 });
+
+        qb.andWhere.mockClear();
+        await resolver.mcpToolCallLogs(storeScopedCtx, {});
+        expect(qb.andWhere).toHaveBeenCalledWith('log.channelId = :channelId', { channelId: 2 });
+
+        qb.andWhere.mockClear();
+        await resolver.mcpStats(storeScopedCtx, { timeRange: '24h' });
+        expect(cacheService.get).toHaveBeenCalledWith('mcp:stats:2:24h');
+        expect(qb.andWhere).toHaveBeenCalledWith('log.channelId = :channelId', { channelId: 2 });
+
+        await resolver.removeExpiredMcpToolCallLogs(storeScopedCtx);
+        expect(toolCallLogRetention.deleteExpiredToolCallLogs).toHaveBeenCalledWith(storeScopedCtx, 2);
     });
 
     it('rejects Store-scoped and Seller-scoped admins from setMcpToolEnabled', async () => {

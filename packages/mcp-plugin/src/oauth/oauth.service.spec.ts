@@ -387,6 +387,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
         const findOneStore = vi.fn().mockResolvedValue({ id: options.channelId, code: 's' });
         const findCovered = vi.fn().mockResolvedValue({ items: [{ id: 1, code: 'default' }] });
         const getDefaultSalesChannel = vi.fn().mockResolvedValue({ token: 'store-sales-channel-token' });
+        const revokeGrant = vi.fn().mockResolvedValue(undefined);
         const service = createService(
             { oauth: { tokenSecret: 's' } },
             {
@@ -405,6 +406,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
                     }),
                 },
                 storeService: { findOne: findOneStore, findCovered, getDefaultSalesChannel },
+                grantSessions: { revokeGrant },
             },
         );
         const resource = (service as any).oauthMetadata.resourceForToolset(options.apiType);
@@ -422,7 +424,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
             },
             sessionToken: 'tok',
         });
-        return { service, createCtx };
+        return { service, createCtx, revokeGrant };
     }
 
     it('passes explicit isGlobal: false whenever an admin grant has a channelId', async () => {
@@ -455,8 +457,8 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
         );
     });
 
-    it('refuses a channelId: null admin grant when the user holds no global permissions', async () => {
-        const { service, createCtx } = setupAuthenticate({
+    it('revokes and refuses a channelId: null admin grant when the user holds no global permissions', async () => {
+        const { service, createCtx, revokeGrant } = setupAuthenticate({
             apiType: 'admin',
             channelId: null,
             globalPermissions: [],
@@ -464,6 +466,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
         await expect(service.authenticateBearerToken('raw-token', 'admin')).rejects.toThrow(
             /global permissions/i,
         );
+        expect(revokeGrant).toHaveBeenCalledOnce();
         // Only the internal createAdminCtx call ran; no caller context was created.
         expect(createCtx).toHaveBeenCalledTimes(1);
     });

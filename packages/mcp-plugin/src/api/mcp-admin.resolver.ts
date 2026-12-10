@@ -85,9 +85,6 @@ export class McpAdminResolver {
     @Query()
     @Allow(mcpServerPermission.Read)
     async mcpTools(@Ctx() ctx: RequestContext): Promise<McpToolInfo[]> {
-        if (ctx.isSellerContext) {
-            throw new ForbiddenError();
-        }
         const toggles = await this.registry.getToolToggles(ctx);
         return this.registry.getRegistrySnapshot().map(tool => this.toToolInfo(tool, toggles));
     }
@@ -162,10 +159,7 @@ export class McpAdminResolver {
 
     @Query()
     @Allow(mcpServerPermission.Read)
-    mcpServerConfig(@Ctx() ctx: RequestContext): McpServerConfig {
-        if (ctx.isSellerContext) {
-            throw new ForbiddenError();
-        }
+    mcpServerConfig(): McpServerConfig {
         return {
             toolExposure: this.options.toolExposure,
             shopAccess: this.options.shopAccess,
@@ -182,6 +176,7 @@ export class McpAdminResolver {
     ): Promise<McpToolInfo> {
         // Tool toggles are stored globally for the entire MCP server, so only an administrator
         // holding UpdateMcpServer through a global role assignment may change them.
+        // Checking isSellerContext as well guards direct callers whose context was mocked.
         if (ctx.isSellerContext || !ctx.userHasPermissions([mcpServerPermission.Update], 'global')) {
             throw new ForbiddenError();
         }

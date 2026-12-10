@@ -150,8 +150,9 @@ import { McpPluginOptions } from './types';
                 {
                     name: MCP_TOOL_TOGGLES_FIELD_NAME,
                     scope: SettingsStoreScopes.global,
-                    // Written only by McpToolRegistryService.setToolEnabled, which checks global scope.
-                    // Readonly stops Store-scoped admins writing it through the settings store API.
+                    // Written via McpAdminResolver.setMcpToolEnabled (which checks global scope) through
+                    // McpToolRegistryService.setToolEnabled. Readonly stops Store-scoped admins writing it
+                    // through the settings store API.
                     readonly: true,
                     requiresPermission: { read: mcpServerPermission.Read, write: mcpServerPermission.Update },
                     validate: value =>

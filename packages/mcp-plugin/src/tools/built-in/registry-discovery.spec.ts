@@ -58,13 +58,13 @@ import { McpToolSerializerService } from './serializer.service';
 import { shopToolProviders } from './shop';
 import { metadataFor } from './spec-helpers';
 
-const shopToolNames = shopToolProviders
-    .map(provider => metadataFor(provider).name)
-    .sort((a, b) => a.localeCompare(b));
+const shopToolNames = shopToolProviders.map(provider => metadataFor(provider).name).sort((a, b) =>
+    a.localeCompare(b),
+);
 
-const adminToolNames = adminToolProviders
-    .map(provider => metadataFor(provider).name)
-    .sort((a, b) => a.localeCompare(b));
+const adminToolNames = adminToolProviders.map(provider => metadataFor(provider).name).sort((a, b) =>
+    a.localeCompare(b),
+);
 
 describe('built-in registry discovery', () => {
     async function bootRegistry() {

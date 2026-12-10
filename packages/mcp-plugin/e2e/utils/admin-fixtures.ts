@@ -28,6 +28,7 @@ export async function provisionAdmin(
     scope?: AdminRoleAssignmentScope,
 ): Promise<string> {
     const { adminClient, adminApiUrl, channelId } = context;
+    // A Store has the id of its Channel
     const roleScope: AdminRoleAssignmentScope = scope ?? { kind: 'STORE', storeId: channelId };
     const email = `${key}@example.test`;
     const role = await adminClient.query(
