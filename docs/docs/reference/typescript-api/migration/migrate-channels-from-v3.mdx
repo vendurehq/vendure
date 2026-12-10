@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateChannelsFromV3
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="544" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="541" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration of a v3 database with Channels, in one call. It runs every data-migration
 helper of the Channel redesign, in order, after the generated statements of the v4 migration:
@@ -66,7 +66,7 @@ Parameters
 
 ## PluginEntityShape
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="106" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="103" packageName="@vendure/core" since="4.0.0" />
 
 The v4 shape of a plugin entity which was `ChannelAware` in v3:
 
@@ -81,7 +81,7 @@ type PluginEntityShape = 'PoolScoped' | 'Child' | 'StoreAware' | 'StoreRecord' |
 ```
 ## PluginEntityMappingEntry
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="117" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="114" packageName="@vendure/core" since="4.0.0" />
 
 The v4 shape of a plugin entity, with the name of the v3 join table of its `channels`
 relation, for a relation which had `@JoinTable({ name })`.
@@ -111,7 +111,7 @@ relation.
 </div>
 ## PluginEntityMapping
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="140" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="137" packageName="@vendure/core" since="4.0.0" />
 
 The v4 shape of each plugin entity which was `ChannelAware` in v3, keyed by the entity's class
 name: a shape, or a [PluginEntityMappingEntry](/reference/typescript-api/migration/migrate-channels-from-v3#pluginentitymappingentry) for a join table with another name. It is
@@ -123,7 +123,7 @@ type PluginEntityMapping = Record<string, PluginEntityShape | PluginEntityMappin
 ```
 ## ChannelsMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="159" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="156" packageName="@vendure/core" since="4.0.0" />
 
 Options of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3) and [previewChannelsMigration](/reference/typescript-api/migration/preview-channels-migration#previewchannelsmigration). Each is passed to
 the helpers which take it.
@@ -200,7 +200,7 @@ to the Vendure Logger, as info and warnings.
 </div>
 ## PluginEntityStepResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="291" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="288" packageName="@vendure/core" since="4.0.0" />
 
 The result of the migration of one plugin entity by [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3): that of
 [migratePoolScopedEntity](/reference/typescript-api/migration/migrate-pool-scoped-entity#migratepoolscopedentity) for a `PoolScoped` entity, that of [migrateStoreAwareEntity](/reference/typescript-api/migration/plugin-entity-migrations#migratestoreawareentity),
@@ -212,7 +212,7 @@ type PluginEntityStepResult = PoolScopedEntityMigrationResult | PluginEntityMigr
 ```
 ## ChannelsMigrationStepResults
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="302" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="299" packageName="@vendure/core" since="4.0.0" />
 
 The result of each step of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3), by step. A step which did not run is
 missing.
@@ -337,7 +337,7 @@ interface ChannelsMigrationStepResults {
 </div>
 ## ChannelsMigrationResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="331" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="328" packageName="@vendure/core" since="4.0.0" />
 
 The result of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3).
 
@@ -383,7 +383,7 @@ interface ChannelsMigrationResult {
 </div>
 ## ChannelsMigrationPreparationResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="354" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="351" packageName="@vendure/core" since="4.0.0" />
 
 The result of [prepareChannelsMigration](/reference/typescript-api/migration/migrate-channels-from-v3#preparechannelsmigration).
 
@@ -411,7 +411,7 @@ interface ChannelsMigrationPreparationResult {
 </div>
 ## LegacyChannelTablesRemovalResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="368" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="365" packageName="@vendure/core" since="4.0.0" />
 
 The result of [removeLegacyChannelTables](/reference/typescript-api/migration/migrate-channels-from-v3#removelegacychanneltables).
 
@@ -457,7 +457,7 @@ interface LegacyChannelTablesRemovalResult {
 </div>
 ## prepareChannelsMigration
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="485" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="482" packageName="@vendure/core" since="4.0.0" />
 
 The first part of the v4.0 data migration of Channels, which runs **before** the generated
 statements of the v4 migration: [prepareEntityIdForeignKeys](/reference/typescript-api/migration/prepare-entity-id-foreign-keys#prepareentityidforeignkeys), then
@@ -474,7 +474,7 @@ Parameters
 
 ## removeLegacyChannelTables
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="621" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels.ts" sourceLine="618" packageName="@vendure/core" since="4.0.0" />
 
 The last part of the v4.0 data migration of Channels: drops the v3 tables which
 [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3) keeps for v3 servers. It runs [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata),

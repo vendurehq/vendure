@@ -8,6 +8,7 @@ import {
     emptySearchIndexScope,
     isEmptySearchIndexScope,
     mergeSearchIndexScopes,
+    resolveMarketSelection,
     SearchIndexScope,
     SearchIndexScopeData,
     SearchIndexScopeMapper,
@@ -116,12 +117,19 @@ function priceList(overrides: Record<string, unknown> = {}): any {
 /** The Markets of the scope's price rows, with the variant ids or 'all', sorted by Market */
 function priceRows(scope: SearchIndexScope) {
     return scope.markets
-        .map(m => [
-            m.marketId,
-            m.variants === 'all'
-                ? 'all'
-                : [...m.variants.productIds.map(id => `p${id}`), ...m.variants.variantIds],
-        ])
+        .map(m => {
+            const variants = resolveMarketSelection(scope, m);
+            return [
+                m.marketId,
+                variants === 'all'
+                    ? 'all'
+                    : [
+                          ...variants.productIds.map(id => `p${id}`),
+                          ...(variants.priceListIds ?? []).map(id => `pl${id}`),
+                          ...variants.variantIds,
+                      ],
+            ];
+        })
         .sort((a, b) => Number(a[0]) - Number(b[0]));
 }
 
@@ -450,18 +458,22 @@ describe('SearchIndexScopeMapper', () => {
         it('a change of priority re-prices the list entries in its Markets', async () => {
             const scope = await updated(priceList({ markets: [{ id: 11 }, { id: 31 }] }), { priority: 10 });
             expect(priceRows(scope)).toEqual([
-                [11, [1001, 1002]],
-                [31, [1001, 1002]],
+                [11, ['pl50']],
+                [31, ['pl50']],
             ]);
+            // Shared selection stored once for all Markets rather than duplicated per Market
+            expect(scope.selections).toEqual([{ productIds: [], variantIds: [], priceListIds: [50] }]);
+            expect(scope.markets.map(m => m.variants)).toEqual([0, 0]);
         });
 
         it('new Markets re-price every Market of the currency, because the earlier ones are unknown', async () => {
             const scope = await updated(priceList({ markets: [{ id: 11 }] }), { marketIds: [11] });
             expect(priceRows(scope)).toEqual([
-                [11, [1001, 1002]],
-                [21, [1001, 1002]],
-                [31, [1001, 1002]],
+                [11, ['pl50']],
+                [21, ['pl50']],
+                [31, ['pl50']],
             ]);
+            expect(scope.selections).toHaveLength(1);
         });
 
         it('a change of the percentage re-prices every variant, also when it is removed', async () => {
@@ -473,7 +485,7 @@ describe('SearchIndexScopeMapper', () => {
 
         it('disabling a list re-prices it', async () => {
             const scope = await updated(priceList({ ownerStoreId: 2, enabled: false }), { enabled: false });
-            expect(priceRows(scope)).toEqual([[21, [1001, 1002]]]);
+            expect(priceRows(scope)).toEqual([[21, ['pl50']]]);
         });
 
         it('a list made targeted re-prices it, so that its prices leave the index', async () => {
@@ -481,7 +493,7 @@ describe('SearchIndexScopeMapper', () => {
                 priceList({ ownerStoreId: 2, targets: [{ type: 'customer', targetId: '1' }] }),
                 { targets: [{ type: 'customer', targetId: '1' }] },
             );
-            expect(priceRows(scope)).toEqual([[21, [1001, 1002]]]);
+            expect(priceRows(scope)).toEqual([[21, ['pl50']]]);
         });
 
         it('a priority change of a list which sets no catalog price needs no reindex', async () => {
@@ -500,7 +512,7 @@ describe('SearchIndexScopeMapper', () => {
                 ended: [sale],
             } as any);
             expect(priceRows(scope)).toEqual([
-                [21, [1001, 1002]],
+                [21, ['pl50']],
                 [31, 'all'],
             ]);
         });
@@ -511,7 +523,7 @@ describe('SearchIndexScopeMapper', () => {
                 started: [priceList({ currencyCode: CurrencyCode.GBP })],
                 ended: [],
             } as any);
-            expect(priceRows(scope)).toEqual([[12, [1001, 1002]]]);
+            expect(priceRows(scope)).toEqual([[12, ['pl50']]]);
         });
 
         it('leaves out targeted and disabled lists', async () => {
@@ -699,9 +711,37 @@ describe('mergeSearchIndexScopes()', () => {
             inMarket(11, 1, { productIds: [9], variantIds: ['2'] }),
             inMarket(12, 1, { productIds: [], variantIds: [3] }),
         );
-        expect(merged.markets).toEqual([
+        expect(merged.markets.map(m => ({ ...m, variants: resolveMarketSelection(merged, m) }))).toEqual([
             { marketId: 11, storeId: 1, variants: { productIds: [9], variantIds: [1, 2] } },
             { marketId: 12, storeId: 1, variants: { productIds: [], variantIds: [3] } },
+        ]);
+    });
+
+    it('shares one selection entry across Markets that receive the same merged selections', () => {
+        const sharedA: SearchIndexScope = {
+            ...emptySearchIndexScope(),
+            selections: [{ productIds: [], variantIds: [1, 2] }],
+            markets: [
+                { marketId: 11, storeId: 1, variants: 0 },
+                { marketId: 21, storeId: 2, variants: 0 },
+                { marketId: 31, storeId: 3, variants: 0 },
+            ],
+        };
+        const sharedB: SearchIndexScope = {
+            ...emptySearchIndexScope(),
+            selections: [{ productIds: [], variantIds: [2, 3], priceListIds: [50] }],
+            markets: [
+                { marketId: 11, storeId: 1, variants: 0 },
+                { marketId: 21, storeId: 2, variants: 0 },
+                { marketId: 31, storeId: 3, variants: 0 },
+            ],
+        };
+        const merged = mergeSearchIndexScopes(sharedA, sharedB);
+        expect(merged.selections).toEqual([{ productIds: [], variantIds: [1, 2, 3], priceListIds: [50] }]);
+        expect(merged.markets).toEqual([
+            { marketId: 11, storeId: 1, variants: 0 },
+            { marketId: 21, storeId: 2, variants: 0 },
+            { marketId: 31, storeId: 3, variants: 0 },
         ]);
     });
 
@@ -728,5 +768,16 @@ describe('mergeSearchIndexScopes()', () => {
         const a = inMarket(11, 1, { productIds: [], variantIds: [1] });
         mergeSearchIndexScopes(a, inMarket(11, 1, { productIds: [], variantIds: [2] }));
         expect(a.markets[0].variants).toEqual({ productIds: [], variantIds: [1] });
+    });
+
+    it('throws in resolveMarketSelection when a selection index is out of bounds', () => {
+        const malformed: SearchIndexScope = {
+            ...emptySearchIndexScope(),
+            selections: [{ productIds: [], variantIds: [1] }],
+            markets: [{ marketId: 11, storeId: 1, variants: 5 }],
+        };
+        expect(() => resolveMarketSelection(malformed, malformed.markets[0])).toThrow(
+            'Invalid SearchMarketScope selection index 5 for Market 11',
+        );
     });
 });

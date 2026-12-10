@@ -5,7 +5,11 @@ import {
     PRICE_LIST_RESOLUTION_CHUNK,
     PRICE_LIST_RESOLUTION_QUANTITIES,
 } from './price-list-resolver';
-import { buildPriceListResolutionSql, PriceListResolverDialect } from './price-list-resolver-sql';
+import {
+    buildMultiSellerCatalogPriceListResolutionSql,
+    buildPriceListResolutionSql,
+    PriceListResolverDialect,
+} from './price-list-resolver-sql';
 import {
     RESOLUTION_CASES,
     RESOLUTION_NOW,
@@ -95,6 +99,32 @@ describe('buildPriceListResolutionSql()', () => {
     it('needs a quantity and a target key', () => {
         expect(() => build('sqlite', [])).toThrow();
         expect(() => build('sqlite', [1], 0)).toThrow();
+    });
+});
+
+describe('buildMultiSellerCatalogPriceListResolutionSql()', () => {
+    const names = {
+        table: (table: string) => `"${table}"`,
+        column: (_table: string, column: string) => `"${column}"`,
+    };
+    const build = (dialect: PriceListResolverDialect, targetCount = 1) =>
+        buildMultiSellerCatalogPriceListResolutionSql({ dialect, names, targetCount });
+
+    it('partitions window functions by seller_id and respects dialect syntax', () => {
+        const pg = build('postgres');
+        expect(pg).toContain('PARTITION BY seller_id, qty, variant_id');
+        expect(pg).toContain('pl AS MATERIALIZED (');
+        expect(pg).toContain('AS BIGINT)');
+
+        const mysql = build('mysql');
+        expect(mysql).toContain('PARTITION BY seller_id, qty, variant_id');
+        expect(mysql).not.toContain('MATERIALIZED');
+        expect(mysql).toContain(') DIV 1000000');
+        expect(mysql).toContain('AS SIGNED)');
+    });
+
+    it('caps PRICE_LIST_RESOLUTION_CHUNK at <= 500', () => {
+        expect(PRICE_LIST_RESOLUTION_CHUNK).toBeLessThanOrEqual(500);
     });
 });
 

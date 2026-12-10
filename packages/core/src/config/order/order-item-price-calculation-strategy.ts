@@ -106,6 +106,12 @@ export interface OrderItemPriceCalculationStrategy extends InjectableStrategy {
      * OrderLine's offer, and `null` for the shop's own offer. Vendure passes it, and the
      * `productVariant` then has the price of the Seller's offer, from the Seller's own lists. The
      * {@link DefaultOrderItemPriceCalculationStrategy} passes it on to the buyer price strategy.
+     *
+     * When Vendure reprices multiple lines of an Order, it may call `calculateUnitPrice`
+     * concurrently for those lines against the pre-mutation `order.lines` so that DataLoader-backed
+     * lookups batch into a single query, and then apply the returned prices sequentially. Pricing
+     * that depends on the updated prices of other lines in the Order should use
+     * {@link OrderItemPriceCalculationStrategy.calculateLinePrices}.
      */
     calculateUnitPrice(
         ctx: RequestContext,

@@ -1,3 +1,4 @@
+import { ID } from '@vendure/common/lib/shared-types';
 import BetterSqlite3 from 'better-sqlite3';
 import fs from 'fs-extra';
 import os from 'os';
@@ -6,10 +7,18 @@ import { Column, DataSource, DefaultNamingStrategy, Entity, NamingStrategyInterf
 import ts from 'typescript';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { StoreRecord } from './common/types/common-types';
+import { ensureConfigLoaded } from './config/config-helpers';
+import { AutoIncrementIdStrategy } from './config/entity/auto-increment-id-strategy';
 import { VendureEntity } from './entity/base/base.entity';
+import { coreEntitiesMap } from './entity/entities';
+import { setEntityIdStrategy } from './entity/set-entity-id-strategy';
+import { Store } from './entity/store/store.entity';
+import { StoreRecordColumns } from './entity/store-record/store-record-columns.decorator';
 import {
     flattenReplication,
     generateMigration,
+    getDeferredChannelJoinTables,
     getOrderPricingBackfillTemplate,
     getOrderPricingConstraintsTemplate,
     getTemplate,
@@ -19,6 +28,7 @@ import {
     withDatabase,
 } from './migrate';
 import { deduplicateTranslations } from './migration-utils/translation-deduplication';
+import { withMissingStoreRecordColumnsNullable } from './migration-utils/v4_0_plugin_entities';
 import { VendurePlugin } from './plugin/vendure-plugin';
 
 @Entity()
@@ -26,6 +36,19 @@ class ComposedMigrationEntity extends VendureEntity {
     @Column()
     value: string;
 }
+
+@StoreRecordColumns()
+@Entity()
+class MigrationStoreRecordEntity extends VendureEntity implements StoreRecord {
+    storeId: ID;
+    store?: Store;
+
+    @Column()
+    label: string;
+}
+
+@VendurePlugin({ entities: [MigrationStoreRecordEntity as any] })
+class StoreRecordMigrationPlugin {}
 
 @VendurePlugin({ entities: [ComposedMigrationEntity as any] })
 class MigrationEntityPlugin {}
@@ -479,6 +502,142 @@ describe('the migration of a v3 database with Channels', () => {
             afterComposer: [formatted[0], formatted[2]],
         });
     });
+
+    it('defers DROP/ALTER statements for prefixed api_key_channels_channel and non-Child plugin join tables', () => {
+        class Brand {}
+        class Ticket {}
+        class Review {}
+        const fakeConnection = {
+            options: { entityPrefix: 'v_' },
+            namingStrategy: new DefaultNamingStrategy(),
+            entityMetadatas: [
+                { target: Brand, tableNameWithoutPrefix: 'brand' },
+                { target: Ticket, tableNameWithoutPrefix: 'ticket' },
+                { target: Review, tableNameWithoutPrefix: 'review' },
+            ],
+        } as unknown as DataSource;
+
+        const deferred = getDeferredChannelJoinTables(fakeConnection, {
+            Brand: 'StoreAware',
+            Ticket: { shape: 'StoreRecord', channelJoinTable: 'ticket_v3_channels' },
+            Review: 'Child',
+        });
+        expect(deferred).toEqual([
+            'v_api_key_channels_channel',
+            'v_brand_channels_channel',
+            'v_ticket_v3_channels',
+        ]);
+
+        const prefixedQueries = [
+            'ALTER TABLE "v_api_key_channels_channel" DROP CONSTRAINT "FK_1"',
+            'DROP TABLE "v_api_key_channels_channel"',
+            'ALTER TABLE `v_brand_channels_channel` DROP FOREIGN KEY `FK_2`',
+            'DROP INDEX `IDX_brand` ON `v_brand_channels_channel`',
+            'DROP TABLE `v_brand_channels_channel`',
+            'DROP TABLE "public"."v_ticket_v3_channels"',
+            'DROP TABLE "v_review_channels_channel"',
+            'CREATE TABLE "v_store" ("id" SERIAL NOT NULL)',
+            'ALTER TABLE "v_brand" ADD "name" varchar',
+        ];
+        const prefixedFormatted = prefixedQueries.map(q => `        await queryRunner.query(\`${q}\`);`);
+
+        expect(splitChannelsMigrationStatements(prefixedQueries, prefixedFormatted, deferred)).toEqual({
+            beforeComposer: [prefixedFormatted[6], prefixedFormatted[7], prefixedFormatted[8]],
+            afterComposer: prefixedFormatted.slice(0, 6),
+        });
+    });
+
+    it('does not split SQLite table recreations of a deferred table', () => {
+        const sqliteQueries = [
+            'CREATE TABLE "temporary_brand_channels_channel" ("brandId" integer, "channelId" integer)',
+            'INSERT INTO "temporary_brand_channels_channel" SELECT "brandId", "channelId" FROM "brand_channels_channel"',
+            'DROP TABLE "brand_channels_channel"',
+            'ALTER TABLE "temporary_brand_channels_channel" RENAME TO "brand_channels_channel"',
+            'DROP TABLE "api_key_channels_channel"',
+        ];
+        const sqliteFormatted = sqliteQueries.map(q => `        await queryRunner.query(\`${q}\`);`);
+        expect(
+            splitChannelsMigrationStatements(sqliteQueries, sqliteFormatted, [
+                'api_key_channels_channel',
+                'brand_channels_channel',
+            ]),
+        ).toEqual({
+            beforeComposer: sqliteFormatted.slice(0, 4),
+            afterComposer: [sqliteFormatted[4]],
+        });
+    });
+
+    it('generates missing StoreRecord storeId columns nullable so existing v3 rows can be migrated', async () => {
+        const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-migrate-store-record-'));
+        const dbPath = path.join(tmpDir, 'test.sqlite');
+        const outputDir = path.join(tmpDir, 'migrations');
+        const cfg = {
+            dbConnectionOptions: {
+                type: 'better-sqlite3' as const,
+                database: dbPath,
+                logging: false as const,
+            },
+            plugins: [StoreRecordMigrationPlugin],
+        };
+        try {
+            // Seed current schema, then rewrite migration_store_record_entity to v3 shape (without storeId)
+            // containing an existing row.
+            const seed = await generateMigration(cfg, { name: 'seed', outputDir, fromEmpty: true });
+            const db = new BetterSqlite3(dbPath);
+            db.pragma('foreign_keys = OFF');
+            runUpStatements(db, seed as string);
+            db.exec('DROP TABLE "migration_store_record_entity"');
+            db.exec(
+                'CREATE TABLE "migration_store_record_entity" (' +
+                    '"createdAt" datetime NOT NULL DEFAULT (datetime(\'now\')), ' +
+                    '"updatedAt" datetime NOT NULL DEFAULT (datetime(\'now\')), ' +
+                    '"label" varchar NOT NULL, "id" integer PRIMARY KEY AUTOINCREMENT NOT NULL)',
+            );
+            db.exec(`INSERT INTO "migration_store_record_entity" ("label") VALUES ('legacy-row')`);
+            db.pragma('foreign_keys = ON');
+            db.close();
+
+            const migrationFile = await generateMigration(cfg, { name: 'add-store-record', outputDir });
+            expect(migrationFile).toBeTruthy();
+            const content = fs.readFileSync(migrationFile as string, 'utf-8');
+            expect(content).toContain('StoreRecord plugin entities');
+            // storeId must be added nullable (not NOT NULL) on the recreated table
+            expect(content).toMatch(/"storeId" integer(?! NOT NULL)/);
+
+            // Applying the generated statements succeeds with the existing row intact and storeId NULL
+            const dbAfter = new BetterSqlite3(dbPath);
+            dbAfter.pragma('foreign_keys = OFF');
+            runUpStatements(dbAfter, migrationFile as string);
+            const rows = dbAfter
+                .prepare('SELECT "label", "storeId" FROM "migration_store_record_entity"')
+                .all();
+            expect(rows).toEqual([{ label: 'legacy-row', storeId: null }]);
+            dbAfter.close();
+
+            // Verify withMissingStoreRecordColumnsNullable restores metadata and leaves existing columns untouched
+            await ensureConfigLoaded();
+            const entities = [...Object.values(coreEntitiesMap), MigrationStoreRecordEntity] as any[];
+            setEntityIdStrategy(new AutoIncrementIdStrategy(), entities);
+            const ds = await new DataSource({
+                type: 'better-sqlite3',
+                database: dbPath,
+                entities,
+            }).initialize();
+            try {
+                const col = ds.getMetadata(MigrationStoreRecordEntity).findColumnWithPropertyName('storeId');
+                expect(col?.isNullable).toBe(false);
+                const added = await withMissingStoreRecordColumnsNullable(ds, count =>
+                    Promise.resolve(count),
+                );
+                expect(added).toBe(0);
+                expect(col?.isNullable).toBe(false);
+            } finally {
+                await ds.destroy();
+            }
+        } finally {
+            fs.removeSync(tmpDir);
+        }
+    }, 60_000);
 
     it('calls prepareChannelsMigration before the generated statements, and migrateChannelsFromV3 and removeLegacyChannelTables after them', () => {
         const { beforeComposer, afterComposer } = splitChannelsMigrationStatements(queries, formatted);

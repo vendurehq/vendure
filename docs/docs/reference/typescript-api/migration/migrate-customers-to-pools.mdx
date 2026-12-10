@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateCustomersToPools
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="291" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="300" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration for CustomerPools. In v4 every Customer and CustomerGroup belongs to one
 CustomerPool, and an email address identifies one Customer per pool. The v4 migration of a 3.x
@@ -85,7 +85,7 @@ Parameters
 
 ## CustomerSplit
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="52" packageName="@vendure/core" since="4.0.0" />
 
 Passed to the `onCustomerSplit` option of [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools) for each copy it
 creates, so that plugin data belonging to the Customer or User can be copied or moved too.
@@ -144,7 +144,7 @@ interface CustomerSplit {
 </div>
 ## CustomerPoolsMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="69" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="73" packageName="@vendure/core" since="4.0.0" />
 
 Options for [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
 
@@ -167,6 +167,11 @@ Returns the code of the CustomerPool for the Store of the given Channel. Channel
 return the same code share one customer base. The pools are created if they do not exist,
 and each Store is moved to the pool of its Channel. The Channel is loaded with its Seller
 and its default zones.
+
+When running with `dryRun: true` before the v4 schema migration, the `Channel` passed to
+`poolForChannel` is hydrated from the existing v3 columns (with `seller`, `defaultTaxZone`
+and `defaultShippingZone`), so v4-only columns (`trackInventory`, `outOfStockThreshold`,
+`taxCountryCode`) and `seller.translations` are not populated yet.
 
 Without it, every Customer and CustomerGroup goes to the default pool, and the Stores stay
 on the pools they are on, which is the default pool after migrateChannelsToStores().
@@ -201,7 +206,7 @@ DDL, such as creating a table: on MySQL and MariaDB that commits the transaction
 </div>
 ## CustomerPoolsMigrationResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="121" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="130" packageName="@vendure/core" since="4.0.0" />
 
 The result of [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
 

@@ -4,7 +4,7 @@ generated: true
 ---
 ## mergeStores
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="257" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="258" packageName="@vendure/core" since="4.0.0" />
 
 Merges several Stores into the Markets or SalesChannels of one target Store, in one transaction:
 the source Stores' Markets or SalesChannels, Orders, customers, role assignments, catalog rows,
@@ -42,7 +42,7 @@ Parameters
 
 ## previewStoreMergeOfDatabase
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="396" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="397" packageName="@vendure/core" since="4.0.0" />
 
 Runs [previewStoreMerge](/reference/typescript-api/migration/merge-stores#previewstoremerge) against the database of the config, as `vendure store merge`
 does without `--apply`. It changes nothing.
@@ -62,7 +62,7 @@ Parameters
 
 ## mergeStoresOfDatabase
 
-<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="412" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migrate.ts" sourceLine="413" packageName="@vendure/core" since="4.0.0" />
 
 Runs [mergeStores](/reference/typescript-api/migration/merge-stores#mergestores) against the database of the config, as `vendure store merge --apply`
 does.
@@ -218,8 +218,9 @@ interface StoreMergePreview {
          *   the target has a base list in the currency.
          * - `limited-to-markets`: a list which applied in every Market of its Store, now limited to
          *   those Markets.
-         * - `disabled`: a list in a currency which its Store had no Market for, so it applied
-         *   nowhere. It is disabled, so it does not start to apply in the merged Markets.
+         * - `disabled`: a list (including a demoted source base list) in a currency which its Store
+         *   had no Market for, so it applied nowhere. It is disabled, so it does not start to apply
+         *   in the merged Markets.
          * - `entries-merged`: a base list whose prices the target's base list of the currency took.
          * - `widened`: salesChannels mode, a list other than a base list. A price list cannot be
          *   limited to SalesChannels, so it now applies in every SalesChannel of the merged Store.
@@ -344,7 +345,7 @@ interface StoreMergePreview {
 
 ### priceLists
 
-<MemberInfo kind="property" type={`Array<{         code: string;         from: string;         currencyCode: string;         /**          * - \`base\`: the target's base list for its currency.          * - \`market-limited\`: no longer a base list, limited to \`markets\` with priority 1, because          *   the target has a base list in the currency.          * - \`limited-to-markets\`: a list which applied in every <a href='/reference/typescript-api/entities/market#market'>Market</a> of its <a href='/reference/typescript-api/entities/store#store'>Store</a>, now limited to          *   those Markets.          * - \`disabled\`: a list in a currency which its <a href='/reference/typescript-api/entities/store#store'>Store</a> had no <a href='/reference/typescript-api/entities/market#market'>Market</a> for, so it applied          *   nowhere. It is disabled, so it does not start to apply in the merged Markets.          * - \`entries-merged\`: a base list whose prices the target's base list of the currency took.          * - \`widened\`: salesChannels mode, a list other than a base list. A price list cannot be          *   limited to SalesChannels, so it now applies in every <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> of the merged <a href='/reference/typescript-api/entities/store#store'>Store</a>.          * - \`moved\`: any other list.          */         action:             | 'base'             | 'market-limited'             | 'limited-to-markets'             | 'disabled'             | 'entries-merged'             | 'widened'             | 'moved';         movedAs?: string;         markets?: string[];         /** For \`entries-merged\`: the entries the target's list took. The others were equal. */         entries?: number;     }>`}   />
+<MemberInfo kind="property" type={`Array<{         code: string;         from: string;         currencyCode: string;         /**          * - \`base\`: the target's base list for its currency.          * - \`market-limited\`: no longer a base list, limited to \`markets\` with priority 1, because          *   the target has a base list in the currency.          * - \`limited-to-markets\`: a list which applied in every <a href='/reference/typescript-api/entities/market#market'>Market</a> of its <a href='/reference/typescript-api/entities/store#store'>Store</a>, now limited to          *   those Markets.          * - \`disabled\`: a list (including a demoted source base list) in a currency which its <a href='/reference/typescript-api/entities/store#store'>Store</a>          *   had no <a href='/reference/typescript-api/entities/market#market'>Market</a> for, so it applied nowhere. It is disabled, so it does not start to apply          *   in the merged Markets.          * - \`entries-merged\`: a base list whose prices the target's base list of the currency took.          * - \`widened\`: salesChannels mode, a list other than a base list. A price list cannot be          *   limited to SalesChannels, so it now applies in every <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> of the merged <a href='/reference/typescript-api/entities/store#store'>Store</a>.          * - \`moved\`: any other list.          */         action:             | 'base'             | 'market-limited'             | 'limited-to-markets'             | 'disabled'             | 'entries-merged'             | 'widened'             | 'moved';         movedAs?: string;         markets?: string[];         /** For \`entries-merged\`: the entries the target's list took. The others were equal. */         entries?: number;     }>`}   />
 
 
 ### promotions
@@ -407,7 +408,7 @@ interface StoreMergePreview {
 </div>
 ## previewStoreMerge
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="218" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/store-merge.ts" sourceLine="219" packageName="@vendure/core" since="4.0.0" />
 
 Shows what [mergeStores](/reference/typescript-api/migration/merge-stores#mergestores) would do, without changing anything: it runs the merge in a
 transaction, or a savepoint of the runner's transaction, and rolls it back. Its `blocking` list

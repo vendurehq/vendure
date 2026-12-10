@@ -2,7 +2,7 @@
 title: "PriceListService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="65" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/price-list.service.ts" sourceLine="67" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [PriceList](/reference/typescript-api/entities/price-list#pricelist) and [PriceListEntry](/reference/typescript-api/entities/price-list-entry#pricelistentry) entities.
 
@@ -12,7 +12,7 @@ Store, never through this service, and their base flag can't be changed.
 
 ```ts title="Signature"
 class PriceListService {
-    constructor(buyerTargetService: BuyerTargetService, connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, ownerAccessChecker: OwnerAccessChecker, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, productVariantService: ProductVariantService, listingService: ListingService)
+    constructor(buyerTargetService: BuyerTargetService, connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, ownerAccessChecker: OwnerAccessChecker, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, productVariantService: ProductVariantService, listingService: ListingService, requestContextCache: RequestContextCacheService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<PriceList>, relations?: RelationPaths<PriceList>) => Promise<PaginatedList<PriceList>>;
     findOne(ctx: RequestContext, id: ID) => Promise<PriceList | undefined>;
     getMarketIds(ctx: RequestContext, list: PriceList) => Promise<ID[]>;
@@ -58,8 +58,8 @@ Returns the targets of the list, sorted by type and then targetId.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entry: <a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>) => Promise<<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a> | undefined>`}   />
 
-Returns the ProductVariant of the entry, as [ProductVariantService](/reference/typescript-api/services/product-variant-service#productvariantservice).findOne() does,
-unless it is already loaded.
+Returns the ProductVariant of the entry (batched via [ProductVariantService](/reference/typescript-api/services/product-variant-service#productvariantservice).findByIds(),
+excluding soft-deleted variants), unless it is already loaded.
 ### findEntries
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, priceListId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/price-list-entry#pricelistentry'>PriceListEntry</a>>>`}   />

@@ -40,6 +40,7 @@ import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
 import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
+import { withMissingStoreRecordColumnsNullable } from './migration-utils/v4_0_plugin_entities';
 import {
     findTimestamptzColumnsDeclaredAsTimestamp,
     withUnconvertedTimestampColumns,
@@ -469,15 +470,20 @@ export async function writeMigrationFiles(
             : logSchemaChanges(connection);
     // The date columns which are still `timestamp` are left out of the diff, which would drop and
     // re-add them. The timestamptz migration converts them, keeping their values.
-    // Likewise the poolId columns of Customers and CustomerGroups which the database lacks:
-    // migrateCustomersToPools fills them and then sets NOT NULL.
+    // Likewise the poolId columns of Customers and CustomerGroups, and the storeId columns of
+    // StoreRecord plugin entities, which the database lacks: migrateCustomersToPools() and
+    // migrateStoreRecordEntity() fill them after the schema migration.
     let poolUpgrade = false;
+    let storeRecordUpgrade = false;
     const { result: sqlInMemory, columns: timestampColumns } = options.fromEmpty
         ? { result: await logChanges(), columns: [] }
         : await withUnconvertedTimestampColumns(connection, () =>
               withMissingPoolColumnsNullable(connection, columnsAdded => {
                   poolUpgrade = columnsAdded > 0;
-                  return logChanges();
+                  return withMissingStoreRecordColumnsNullable(connection, storeRecordColumnsAdded => {
+                      storeRecordUpgrade = storeRecordColumnsAdded > 0;
+                      return logChanges();
+                  });
               }),
           );
     // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
@@ -539,10 +545,12 @@ export async function writeMigrationFiles(
                 },
             );
         }
+        const entityMapping = channelsUpgrade ? readEntityMapping() : undefined;
         const channelStatements = channelsUpgrade
             ? splitChannelsMigrationStatements(
                   sqlInMemory.upQueries.map(q => q.query),
                   upSqls,
+                  getDeferredChannelJoinTables(connection, entityMapping),
               )
             : undefined;
         schemaFile = `${timestamp}-${options.name}.ts`;
@@ -557,7 +565,7 @@ export async function writeMigrationFiles(
                     translationTablesToDeduplicate,
                     channelStatements && {
                         afterComposer: channelStatements.afterComposer,
-                        entityMapping: readEntityMapping(),
+                        entityMapping,
                     },
                     (pricingFiles.length
                         ? `// The order pricing columns are added nullable here. The migrations after this one fill\n` +
@@ -568,6 +576,10 @@ export async function writeMigrationFiles(
                               (channelsUpgrade
                                   ? `// migrateChannelsFromV3() fills them and sets NOT NULL.\n`
                                   : `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`)
+                            : '') +
+                        (storeRecordUpgrade
+                            ? `// The storeId columns of StoreRecord plugin entities are added nullable here.\n` +
+                              `// migrateStoreRecordEntity() fills them; make them NOT NULL once there are no conflicts.\n`
                             : ''),
                 ),
             },
@@ -973,21 +985,86 @@ async function hasV3ChannelSchema(connection: DataSource): Promise<boolean> {
 }
 
 /**
+ * The v3 join tables whose `DROP`/`ALTER` statements must run after `migrateChannelsFromV3()`:
+ * `api_key_channels_channel` (read by `narrowApiKeyRoleAssignments()`) and the v3 `channels` join
+ * tables of non-`Child` plugin entities in `vendure-v4-entities.json` (read by the plugin entity
+ * helpers), each with the connection's `entityPrefix` applied.
+ *
+ * @internal
+ */
+export function getDeferredChannelJoinTables(
+    connection: DataSource,
+    entityMapping?: Record<string, unknown>,
+): string[] {
+    const prefix = connection.options.entityPrefix ?? '';
+    const tables = new Set<string>([`${prefix}api_key_channels_channel`]);
+    for (const [name, value] of Object.entries(entityMapping ?? {})) {
+        const entry =
+            value != null && typeof value === 'object'
+                ? (value as { shape?: unknown; channelJoinTable?: unknown })
+                : undefined;
+        const shape = entry ? entry.shape : value;
+        if (shape === 'Child') {
+            continue;
+        }
+        if (typeof entry?.channelJoinTable === 'string' && entry.channelJoinTable.length > 0) {
+            tables.add(`${prefix}${entry.channelJoinTable}`);
+            continue;
+        }
+        const metadata = connection.entityMetadatas.find(
+            m => typeof m.target === 'function' && m.target.name === name,
+        );
+        if (metadata) {
+            const joinTable = connection.namingStrategy.joinTableName(
+                metadata.tableNameWithoutPrefix,
+                'channel',
+                'channels',
+                '',
+            );
+            tables.add(`${prefix}${joinTable}`);
+        }
+    }
+    return [...tables];
+}
+
+function escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+/**
  * Splits the generated statements of a v3 database into those which run before
- * `migrateChannelsFromV3()`, and those which drop the v3 `api_key_channels_channel` table or its
- * keys: `narrowApiKeyRoleAssignments()` reads that table, so they run after it.
+ * `migrateChannelsFromV3()`, and those which drop or alter the v3 `api_key_channels_channel` table
+ * or non-`Child` plugin entity `channels` join tables: `narrowApiKeyRoleAssignments()` and the
+ * plugin entity helpers read those tables, so they run after `migrateChannelsFromV3()`.
  *
  * @internal
  */
 export function splitChannelsMigrationStatements(
     queries: string[],
     formatted: string[],
+    deferredTables: string[] = ['api_key_channels_channel'],
 ): { beforeComposer: string[]; afterComposer: string[] } {
-    const dropsApiKeyChannels = (query: string) =>
-        /\bapi_key_channels_channel\b/.test(query) && /^\s*(DROP|ALTER)\b/i.test(query);
+    const recreated = new Set(
+        deferredTables.filter(table =>
+            queries.some(query =>
+                new RegExp(`RENAME\\s+TO\\s+["\`]${escapeRegExp(table)}["\`]`, 'i').test(query),
+            ),
+        ),
+    );
+    const activeDeferred = deferredTables.filter(table => !recreated.has(table));
+    const wordPatterns = activeDeferred.map(
+        table => new RegExp(`(?:^|[^\\w])${escapeRegExp(table)}(?:$|[^\\w])`),
+    );
+    const matchesDeferredTable = (query: string) => {
+        if (!/^\s*(DROP|ALTER)\b/i.test(query)) {
+            return false;
+        }
+        const identifiers = new Set(Array.from(query.matchAll(/["`]([^"`]+)["`]/g), match => match[1]));
+        return activeDeferred.some((table, i) => identifiers.has(table) || wordPatterns[i].test(query));
+    };
     return {
-        beforeComposer: formatted.filter((_, i) => !dropsApiKeyChannels(queries[i])),
-        afterComposer: formatted.filter((_, i) => dropsApiKeyChannels(queries[i])),
+        beforeComposer: formatted.filter((_, i) => !matchesDeferredTable(queries[i])),
+        afterComposer: formatted.filter((_, i) => matchesDeferredTable(queries[i])),
     };
 }
 

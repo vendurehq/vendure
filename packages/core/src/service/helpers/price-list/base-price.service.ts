@@ -161,92 +161,105 @@ export class BasePriceService {
         if (!productVariantIds.length) {
             return result;
         }
-        const qb = this.connection
-            .getRepository(ctx, PriceListEntry)
-            .createQueryBuilder('entry')
-            .innerJoinAndSelect('entry.priceList', 'list')
-            .where('entry.productVariantId IN (:...productVariantIds)', { productVariantIds })
-            .andWhere('entry.minQuantity = 1')
-            .andWhere('entry.type = :fixed', { fixed: PriceListEntryType.FIXED_PRICE });
-        if (ctx.isGlobal) {
-            // The candidate lists first, so that the entries are read from these lists only, rather
-            // than from the base list of every Store and Seller which prices the variants
-            const owners = (column: string) =>
-                qb
+        const chunkSize = 500;
+        for (let i = 0; i < productVariantIds.length; i += chunkSize) {
+            const idChunk = productVariantIds.slice(i, i + chunkSize);
+            const qb = this.connection
+                .getRepository(ctx, PriceListEntry)
+                .createQueryBuilder('entry')
+                .innerJoinAndSelect('entry.priceList', 'list')
+                .where('entry.productVariantId IN (:...productVariantIds)', { productVariantIds: idChunk })
+                .andWhere('entry.minQuantity = 1')
+                .andWhere('entry.type = :fixed', { fixed: PriceListEntryType.FIXED_PRICE });
+            if (ctx.isGlobal) {
+                // The candidate lists first, so that the entries are read from these lists only, rather
+                // than from the base list of every Store and Seller which prices the variants
+                const owners = (column: string) =>
+                    qb
+                        .subQuery()
+                        .select(`ownerProduct.${column}`)
+                        .from(ProductVariant, 'ownerVariant')
+                        .innerJoin('ownerVariant.product', 'ownerProduct')
+                        .where('ownerVariant.id IN (:...productVariantIds)')
+                        .getQuery();
+                const candidateLists = qb
                     .subQuery()
-                    .select(`ownerProduct.${column}`)
-                    .from(ProductVariant, 'ownerVariant')
-                    .innerJoin('ownerVariant.product', 'ownerProduct')
-                    .where('ownerVariant.id IN (:...productVariantIds)')
+                    .select('candidate.id')
+                    .from(PriceList, 'candidate')
+                    .where(
+                        baseListCondition(qb, 'candidate', {
+                            ownerStore: `IN ${owners('ownerStoreId')}`,
+                            ownerSeller: `IN ${owners('ownerSellerId')}`,
+                        }),
+                    )
                     .getQuery();
-            const candidateLists = qb
-                .subQuery()
-                .select('candidate.id')
-                .from(PriceList, 'candidate')
-                .where(
-                    baseListCondition(qb, 'candidate', {
-                        ownerStore: `IN ${owners('ownerStoreId')}`,
-                        ownerSeller: `IN ${owners('ownerSellerId')}`,
-                    }),
-                )
-                .getQuery();
-            // A global Product's prices are the global default lists', a Store Product's its owner's,
-            // and a Seller's Product's its Seller's base lists
-            qb.andWhere(`entry.priceListId IN ${candidateLists}`)
-                .innerJoin('entry.productVariant', 'variant')
-                .innerJoin('variant.product', 'product')
-                .andWhere(
-                    baseListCondition(qb, 'list', {
-                        ownerStore: '= product.ownerStoreId',
-                        ownerSeller: '= product.ownerSellerId',
-                    }),
+                // A global Product's prices are the global default lists', a Store Product's its owner's,
+                // and a Seller's Product's its Seller's base lists
+                qb.andWhere(`entry.priceListId IN ${candidateLists}`)
+                    .innerJoin('entry.productVariant', 'variant')
+                    .innerJoin('variant.product', 'product')
+                    .andWhere(
+                        baseListCondition(qb, 'list', {
+                            ownerStore: '= product.ownerStoreId',
+                            ownerSeller: '= product.ownerSellerId',
+                        }),
+                    );
+            } else if (ctx.isSellerContext) {
+                // A Seller context reads only the Seller's own Products, priced by the Seller's base lists
+                qb.andWhere(
+                    'list.ownerStoreId IS NULL AND list.isBase = :yes AND list.ownerSellerId = :sellerId',
+                    { yes: true, sellerId: ctx.sellerId },
                 );
-        } else if (ctx.isSellerContext) {
-            // A Seller context reads only the Seller's own Products, priced by the Seller's base lists
-            qb.andWhere(
-                'list.ownerStoreId IS NULL AND list.isBase = :yes AND list.ownerSellerId = :sellerId',
-                { yes: true, sellerId: ctx.sellerId },
-            );
-        } else {
-            qb.andWhere(
-                'list.ownerSellerId IS NULL AND list.isBase = :yes AND list.ownerStoreId = :storeId',
-                {
-                    yes: true,
-                    storeId: ctx.storeId,
-                },
-            );
-        }
-        const entries = await qb.orderBy('entry.id', 'ASC').getMany();
-        for (const entry of entries) {
-            // The query matches the global default lists by their code prefix, this by the whole code
-            if (
-                entry.priceList.ownerStoreId == null &&
-                entry.priceList.ownerSellerId == null &&
-                !isGlobalDefaultPriceList(entry.priceList)
-            ) {
-                continue;
+            } else {
+                qb.andWhere(
+                    'list.ownerSellerId IS NULL AND list.isBase = :yes AND list.ownerStoreId = :storeId',
+                    {
+                        yes: true,
+                        storeId: ctx.storeId,
+                    },
+                );
             }
-            result.get(String(entry.productVariantId))?.push({
-                productVariantId: entry.productVariantId,
-                currencyCode: entry.priceList.currencyCode,
-                price: entry.price as number,
-                customFields: entry.customFields,
-                entry,
-            });
+            const entries = await qb.orderBy('entry.id', 'ASC').getMany();
+            for (const entry of entries) {
+                // The query matches the global default lists by their code prefix, this by the whole code
+                if (
+                    entry.priceList.ownerStoreId == null &&
+                    entry.priceList.ownerSellerId == null &&
+                    !isGlobalDefaultPriceList(entry.priceList)
+                ) {
+                    continue;
+                }
+                result.get(String(entry.productVariantId))?.push({
+                    productVariantId: entry.productVariantId,
+                    currencyCode: entry.priceList.currencyCode,
+                    price: entry.price as number,
+                    customFields: entry.customFields,
+                    entry,
+                });
+            }
         }
         return result;
     }
 
     private async deleteEntries(ctx: RequestContext, list: PriceList, productVariantIds: ID[]) {
         const repository = this.connection.getRepository(ctx, PriceListEntry);
-        const entries = await repository.find({
-            where: { priceListId: list.id, productVariantId: In(productVariantIds), minQuantity: 1 },
-        });
+        const entries: PriceListEntry[] = [];
+        const chunkSize = 500;
+        for (let i = 0; i < productVariantIds.length; i += chunkSize) {
+            const idChunk = productVariantIds.slice(i, i + chunkSize);
+            entries.push(
+                ...(await repository.find({
+                    where: { priceListId: list.id, productVariantId: In(idChunk), minQuantity: 1 },
+                })),
+            );
+        }
         if (!entries.length) {
             return;
         }
         const deleted = entries.map(e => new PriceListEntry(e));
-        await repository.remove(entries);
+        for (let i = 0; i < entries.length; i += chunkSize) {
+            await repository.remove(entries.slice(i, i + chunkSize));
+        }
         await this.eventBus.publish(new PriceListEntryEvent(ctx, list, deleted, 'deleted'));
     }
 

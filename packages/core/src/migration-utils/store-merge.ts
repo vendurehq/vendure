@@ -124,8 +124,9 @@ export interface StoreMergePreview {
          *   the target has a base list in the currency.
          * - `limited-to-markets`: a list which applied in every Market of its Store, now limited to
          *   those Markets.
-         * - `disabled`: a list in a currency which its Store had no Market for, so it applied
-         *   nowhere. It is disabled, so it does not start to apply in the merged Markets.
+         * - `disabled`: a list (including a demoted source base list) in a currency which its Store
+         *   had no Market for, so it applied nowhere. It is disabled, so it does not start to apply
+         *   in the merged Markets.
          * - `entries-merged`: a base list whose prices the target's base list of the currency took.
          * - `widened`: salesChannels mode, a list other than a base list. A price list cannot be
          *   limited to SalesChannels, so it now applies in every SalesChannel of the merged Store.

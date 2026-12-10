@@ -1,4 +1,4 @@
-import { ObjectLiteral, QueryResult, QueryRunner, TableColumn } from 'typeorm';
+import { ObjectLiteral, QueryResult, QueryRunner, TableColumn, TableColumnOptions } from 'typeorm';
 
 // SQL helpers shared by the migration helpers.
 
@@ -85,6 +85,27 @@ export class MigrationSql {
     async exists(sql: string, parameters: ObjectLiteral = {}): Promise<boolean> {
         return (await this.rows(sql, parameters)).length > 0;
     }
+}
+
+/**
+ * Builds `TableColumnOptions` for a scratch/record table column whose type matches an existing
+ * id column (preserving `length`, e.g. `varchar(36)` on MySQL UUID schemas).
+ *
+ * @internal
+ */
+export function idColumnOptions(
+    name: string,
+    source: TableColumn | undefined,
+    extra: Partial<TableColumnOptions> = {},
+): TableColumnOptions {
+    const type = source?.type ?? 'integer';
+    const length = source?.length ? source.length : undefined;
+    return {
+        name,
+        type,
+        ...(length ? { length } : {}),
+        ...extra,
+    };
 }
 
 /**

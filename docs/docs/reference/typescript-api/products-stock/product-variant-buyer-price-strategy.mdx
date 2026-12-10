@@ -4,7 +4,7 @@ generated: true
 ---
 ## DefaultProductVariantBuyerPriceStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/catalog/default-product-variant-buyer-price-strategy.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-product-variant-buyer-price-strategy.ts" sourceLine="66" packageName="@vendure/core" since="4.0.0" />
 
 The default [ProductVariantBuyerPriceStrategy](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy) resolves a buyer's price from the Store's
 [PriceList](/reference/typescript-api/entities/price-list#pricelist)s for the requested quantity. It includes PriceLists matching the target keys
@@ -17,12 +17,15 @@ For a Seller's offer (`sellerId`), the strategy resolves from the Seller's own P
 uses the Seller's base list.
 
 No database query runs for a quantity of 1 when no PriceList in the Store (or for the Seller)
-targets a specific buyer. Otherwise, Vendure batches buyer price lookups within the same
-event-loop tick into a single query.
+targets a specific buyer. Active non-public target types are cached via [CacheService](/reference/typescript-api/cache/cache-service#cacheservice)
+(invalidated on [PriceListEvent](/reference/typescript-api/events/event-types#pricelistevent), with a 1-minute TTL); use a shared [CacheStrategy](/reference/typescript-api/cache/cache-strategy#cachestrategy)(such as Redis) in multi-instance deployments so invalidations reach every instance immediately.
+Otherwise, Vendure batches buyer price lookups within the same event-loop tick into a single
+query.
 
 ```ts title="Signature"
 class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPriceStrategy {
     init(injector: Injector) => ;
+    destroy() => ;
     calculateUnitPrice(ctx: RequestContext, productVariant: ProductVariant, { quantity: requestedQuantity, buyer, order, sellerId }: ProductVariantBuyerPriceArgs) => Promise<PriceCalculationResult | undefined>;
 }
 ```
@@ -35,6 +38,11 @@ class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBuyerPric
 ### init
 
 <MemberInfo kind="method" type={`(injector: <a href='/reference/typescript-api/common/injector#injector'>Injector</a>) => `}   />
+
+
+### destroy
+
+<MemberInfo kind="method" type={`() => `}   />
 
 
 ### calculateUnitPrice

@@ -195,6 +195,79 @@ const cases: MergeCase[] = [
                     expect(await db.promotionUsages(kept.id, onlyDuplicate.customerId)).toBe(1);
                 },
             },
+            {
+                name: 'disables a demoted 0-Market base PriceList in markets mode and seeds takenCodes from all merged Stores',
+                run: async (db, merge) => {
+                    const atId = await db.storeId('at');
+                    // Add a non-base PriceList in "at" with the code that demoting "at"'s EUR base list
+                    // would otherwise collide with ("at-base-eur").
+                    await db.manager.insert(PriceList, {
+                        code: 'at-base-eur',
+                        name: 'Existing AT EUR list',
+                        currencyCode: CurrencyCode.EUR,
+                        pricesIncludeTax: true,
+                        isBase: false,
+                        enabled: true,
+                        priority: 2,
+                        ownerStoreId: atId,
+                        ownerSellerId: null,
+                    });
+                    // Add a 0-Market USD base PriceList in both "de" (target) and "at" (source) so
+                    // "at"'s USD base list is demoted with 0 Markets.
+                    const deId = await db.storeId('de');
+                    await db.manager.insert(PriceList, {
+                        code: 'base-usd',
+                        name: 'DE USD base',
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: true,
+                        isBase: true,
+                        baseCurrencyCode: CurrencyCode.USD,
+                        enabled: true,
+                        priority: 0,
+                        ownerStoreId: deId,
+                        ownerSellerId: null,
+                    });
+                    await db.manager.insert(PriceList, {
+                        code: 'base-usd',
+                        name: 'AT USD base (0 Markets)',
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: true,
+                        isBase: true,
+                        baseCurrencyCode: CurrencyCode.USD,
+                        enabled: true,
+                        priority: 0,
+                        ownerStoreId: atId,
+                        ownerSellerId: null,
+                    });
+
+                    const result = await mergeStores(db.queryRunner, merge);
+
+                    // Demoted EUR base list avoided colliding with existing "at-base-eur"
+                    expect(result.priceLists).toContainEqual(
+                        expect.objectContaining({
+                            code: 'base-eur',
+                            from: 'at',
+                            action: 'market-limited',
+                            movedAs: 'at-base-eur-2',
+                        }),
+                    );
+                    // Demoted 0-Market USD base list was disabled instead of applying to all Markets at priority 1
+                    expect(result.priceLists).toContainEqual(
+                        expect.objectContaining({
+                            code: 'base-usd',
+                            from: 'at',
+                            action: 'disabled',
+                            movedAs: 'at-base-usd',
+                        }),
+                    );
+                    const [disabledList] = await db.query<{ isBase: unknown; enabled: unknown }>(
+                        'SELECT "isBase" AS "isBase", enabled FROM price_list WHERE code = :code',
+                        { code: 'at-base-usd' },
+                    );
+                    expect(Boolean(Number(disabledList.isBase))).toBe(false);
+                    expect(Boolean(Number(disabledList.enabled))).toBe(false);
+                },
+            },
         ],
     },
     {
@@ -203,6 +276,24 @@ const cases: MergeCase[] = [
         merge: { target: 'web', sources: ['app'], mode: 'salesChannels' },
         scopeAfter: { app: { market: 'web' } },
         conflicts: [
+            {
+                // Entry type strings ("FIXED" vs "PERCENTAGE") must not collapse to Number(type) -> NaN
+                blocker: 'base-prices-differ',
+                change: async db => {
+                    const [appBase] = await db.query<{ id: ID }>(
+                        'SELECT id FROM price_list WHERE "ownerStoreId" = :app AND "isBase" = TRUE',
+                        { app: await db.storeId('app') },
+                    );
+                    const [entry] = await db.query<{ id: ID }>(
+                        'SELECT id FROM price_list_entry WHERE "priceListId" = :listId LIMIT 1',
+                        { listId: appBase.id },
+                    );
+                    await db.query('UPDATE price_list_entry SET type = :type WHERE id = :id', {
+                        type: 'PERCENTAGE',
+                        id: entry.id,
+                    });
+                },
+            },
             {
                 // Promotions which differ, with the same coupon code
                 blocker: 'coupon-code-conflict',

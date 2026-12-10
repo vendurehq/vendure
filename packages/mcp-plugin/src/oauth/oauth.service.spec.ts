@@ -224,10 +224,264 @@ describe('McpOauthService revokeGrantById scope isolation', () => {
     it('allows a global administrator in global scope to revoke a global (channelId: null) grant', async () => {
         const grant = { id: 13, channelId: null };
         const { service, revokeGrant } = setupRevoke(grant);
-        const globalCtx = { store: undefined } as any;
+        const globalCtx = {
+            store: undefined,
+            isGlobal: true,
+            isSellerContext: false,
+            userHasPermissions: vi.fn().mockReturnValue(true),
+        } as any;
 
         expect(await service.revokeGrantById(globalCtx, 13)).toBe(true);
         expect(revokeGrant).toHaveBeenCalledWith(globalCtx, grant);
+    });
+
+    it('prevents a global context with no session user from revoking a global grant', async () => {
+        const { service, revokeGrant } = setupRevoke({ id: 18, channelId: null });
+        const anonymousGlobalCtx = {
+            store: undefined,
+            isGlobal: true,
+            isSellerContext: false,
+            session: undefined,
+            userHasPermissions: vi.fn().mockReturnValue(false),
+        } as any;
+
+        expect(await service.revokeGrantById(anonymousGlobalCtx, 18)).toBe(false);
+        expect(revokeGrant).not.toHaveBeenCalled();
+    });
+
+    it('prevents a Seller context without a Store from revoking a global or Store grant', async () => {
+        const { service, revokeGrant } = setupRevoke({ id: 14, channelId: null });
+        const sellerCtx = { store: undefined, isGlobal: false, isSellerContext: true } as any;
+
+        expect(await service.revokeGrantById(sellerCtx, 14)).toBe(false);
+        expect(revokeGrant).not.toHaveBeenCalled();
+    });
+
+    it('prevents a Seller context with a Store from revoking that Store grant', async () => {
+        const { service, revokeGrant } = setupRevoke({ id: 15, channelId: 2 });
+        const sellerCtx = { store: { id: 2 }, isGlobal: false, isSellerContext: true } as any;
+
+        expect(await service.revokeGrantById(sellerCtx, 15)).toBe(false);
+        expect(revokeGrant).not.toHaveBeenCalled();
+    });
+
+    it('prevents a non-global context without a Store from revoking any grant', async () => {
+        const { service, revokeGrant } = setupRevoke({ id: 16, channelId: null });
+        const unscopedCtx = { store: undefined, isGlobal: false, isSellerContext: false } as any;
+
+        expect(await service.revokeGrantById(unscopedCtx, 16)).toBe(false);
+        expect(revokeGrant).not.toHaveBeenCalled();
+    });
+
+    it('prevents a global-flagged context without global UpdateMcpServer permission from revoking grants', async () => {
+        const { service, revokeGrant } = setupRevoke({ id: 17, channelId: null });
+        const storeOnlyCtx = {
+            store: undefined,
+            isGlobal: true,
+            isSellerContext: false,
+            session: { user: { id: 1, globalPermissions: [] } },
+            userHasPermissions: vi.fn().mockReturnValue(false),
+        } as any;
+
+        expect(await service.revokeGrantById(storeOnlyCtx, 17)).toBe(false);
+        expect(revokeGrant).not.toHaveBeenCalled();
+    });
+});
+
+describe('McpOauthService approveAdminRequest scope enforcement', () => {
+    it('rejects a Seller context (without Store) before minting an authorization code', async () => {
+        const service = createService({ oauth: { tokenSecret: 's' } });
+        const approveSpy = vi.spyOn(service as any, 'approveAuthorizationRequest');
+        const sellerCtx = {
+            activeUserId: 42,
+            session: { token: 'sess-tok' },
+            store: undefined,
+            isGlobal: false,
+            isSellerContext: true,
+            userHasPermissions: vi.fn().mockReturnValue(true),
+            req: { headers: {} },
+        } as any;
+
+        await expect(service.approveAdminRequest(sellerCtx, 'req-token', true)).rejects.toThrow(/Seller/i);
+        expect(approveSpy).not.toHaveBeenCalled();
+    });
+
+    it('rejects a non-global context without a Store instead of storing channelId: null', async () => {
+        const service = createService({ oauth: { tokenSecret: 's' } });
+        const approveSpy = vi.spyOn(service as any, 'approveAuthorizationRequest');
+        const unscopedCtx = {
+            activeUserId: 42,
+            session: { token: 'sess-tok' },
+            store: undefined,
+            isGlobal: false,
+            isSellerContext: false,
+            userHasPermissions: vi.fn().mockReturnValue(true),
+            req: { headers: {} },
+        } as any;
+
+        await expect(service.approveAdminRequest(unscopedCtx, 'req-token', true)).rejects.toThrow(
+            /Store or global scope/i,
+        );
+        expect(approveSpy).not.toHaveBeenCalled();
+    });
+
+    it('rejects a context without a Store when caller lacks global UpdateMcpServer', async () => {
+        const service = createService({ oauth: { tokenSecret: 's' } });
+        const approveSpy = vi.spyOn(service as any, 'approveAuthorizationRequest');
+        const ctx = {
+            activeUserId: 42,
+            session: { token: 'sess-tok' },
+            store: undefined,
+            isGlobal: true,
+            isSellerContext: false,
+            userHasPermissions: vi.fn((_perms: any, target?: any) => target !== 'global'),
+            req: { headers: {} },
+        } as any;
+
+        await expect(service.approveAdminRequest(ctx, 'req-token', true)).rejects.toThrow(
+            /Store or global scope/i,
+        );
+        expect(approveSpy).not.toHaveBeenCalled();
+    });
+
+    it('stores channelId: null only for an explicitly global non-Seller admin with global UpdateMcpServer', async () => {
+        const service = createService({ oauth: { tokenSecret: 's' } });
+        const approveSpy = vi
+            .spyOn(service as any, 'approveAuthorizationRequest')
+            .mockResolvedValue({ redirectUrl: 'https://client.example/cb?code=abc' });
+        const globalCtx = {
+            activeUserId: 42,
+            session: { token: 'sess-tok' },
+            store: undefined,
+            isGlobal: true,
+            isSellerContext: false,
+            userHasPermissions: vi.fn().mockReturnValue(true),
+            req: { headers: {} },
+        } as any;
+
+        await service.approveAdminRequest(globalCtx, 'req-token', true);
+        expect(approveSpy).toHaveBeenCalledWith('req-token', 'admin', {
+            actorId: 42,
+            actorType: 'admin',
+            channelId: null,
+        });
+    });
+});
+
+describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
+    function setupAuthenticate(options: {
+        apiType: 'admin' | 'shop';
+        channelId: number | null;
+        globalPermissions?: string[];
+    }) {
+        const baseCtx = new RequestContext({
+            apiType: options.apiType,
+            store: options.channelId != null ? ({ id: options.channelId, code: 's' } as never) : undefined,
+            isGlobal: options.apiType === 'admin' && options.channelId == null,
+            languageCode: 'en' as never,
+            currencyCode: 'USD' as never,
+            isAuthorized: true,
+            authorizedAsOwnerOnly: false,
+        } as never);
+        const createCtx = vi.fn().mockResolvedValue(baseCtx);
+        const findOneStore = vi.fn().mockResolvedValue({ id: options.channelId, code: 's' });
+        const findCovered = vi.fn().mockResolvedValue({ items: [{ id: 1, code: 'default' }] });
+        const getDefaultSalesChannel = vi.fn().mockResolvedValue({ token: 'store-sales-channel-token' });
+        const revokeGrant = vi.fn().mockResolvedValue(undefined);
+        const service = createService(
+            { oauth: { tokenSecret: 's' } },
+            {
+                connection: { getRepository: () => ({ update: vi.fn().mockResolvedValue({}) }) },
+                requestContextService: { create: createCtx },
+                sessionService: {
+                    getSessionFromToken: vi.fn().mockResolvedValue({
+                        id: 's1',
+                        token: 'tok',
+                        user: {
+                            id: 9,
+                            globalPermissions: options.globalPermissions ?? [],
+                            storePermissions: [],
+                            sellerPermissions: [],
+                        },
+                    }),
+                },
+                storeService: { findOne: findOneStore, findCovered, getDefaultSalesChannel },
+                grantSessions: { revokeGrant },
+            },
+        );
+        const resource = (service as any).oauthMetadata.resourceForToolset(options.apiType);
+        vi.spyOn(service as any, 'findGrantAndSessionToken').mockResolvedValue({
+            grant: {
+                id: 5,
+                actorId: 9,
+                actorType: options.apiType === 'admin' ? 'admin' : 'customer',
+                channelId: options.channelId,
+                resource,
+                revokedAt: null,
+                accessTokenExpiresAt: new Date(Date.now() + 60_000),
+                expiresAt: new Date(Date.now() + 60_000),
+                lastActivityAt: new Date(),
+            },
+            sessionToken: 'tok',
+        });
+        return { service, createCtx, revokeGrant };
+    }
+
+    it('passes explicit isGlobal: false whenever an admin grant has a channelId', async () => {
+        const { service, createCtx } = setupAuthenticate({ apiType: 'admin', channelId: 1 });
+        await service.authenticateBearerToken('raw-token', 'admin');
+
+        expect(createCtx).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                apiType: 'admin',
+                channelOrToken: 'store-sales-channel-token',
+                isGlobal: false,
+            }),
+        );
+    });
+
+    it('passes explicit isGlobal: true when an admin grant has channelId: null and user holds global permissions', async () => {
+        const { service, createCtx } = setupAuthenticate({
+            apiType: 'admin',
+            channelId: null,
+            globalPermissions: ['SuperAdmin'],
+        });
+        await service.authenticateBearerToken('raw-token', 'admin');
+
+        expect(createCtx).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                apiType: 'admin',
+                channelOrToken: undefined,
+                isGlobal: true,
+            }),
+        );
+    });
+
+    it('revokes and refuses a channelId: null admin grant when the user holds no global permissions', async () => {
+        const { service, createCtx, revokeGrant } = setupAuthenticate({
+            apiType: 'admin',
+            channelId: null,
+            globalPermissions: [],
+        });
+        await expect(service.authenticateBearerToken('raw-token', 'admin')).rejects.toThrow(
+            /global permissions/i,
+        );
+        expect(revokeGrant).toHaveBeenCalledOnce();
+        // Only the internal createAdminCtx call ran; no caller context was created.
+        expect(createCtx).toHaveBeenCalledTimes(1);
+    });
+
+    it('passes explicit isGlobal: false for shop grants', async () => {
+        const { service, createCtx } = setupAuthenticate({ apiType: 'shop', channelId: 2 });
+        await service.authenticateBearerToken('raw-token', 'shop');
+
+        expect(createCtx).toHaveBeenLastCalledWith(
+            expect.objectContaining({
+                apiType: 'shop',
+                channelOrToken: 'store-sales-channel-token',
+                isGlobal: false,
+            }),
+        );
     });
 });
 

@@ -1,5 +1,6 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
+    CacheService,
     ConfigService,
     DefaultOrderItemPriceCalculationStrategy,
     mergeConfig,
@@ -291,6 +292,9 @@ describe('custom OrderItemPriceCalculationStrategy', () => {
             await insertPriceListEntries(dataSource, [
                 { priceListId: list.id, variantId: variantId.replace('T_', ''), price: 777 },
             ]);
+            await server.app
+                .get(CacheService)
+                .invalidateTags(['DefaultProductVariantBuyerPriceStrategy:targetTypes']);
         });
 
         afterAll(async () => {

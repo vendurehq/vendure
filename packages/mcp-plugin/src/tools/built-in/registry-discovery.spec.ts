@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import {
     ActiveOrderService,
     AssetService,
+    BuyerVisibilityService,
     ChannelAssignmentService,
     ChannelEnabledChecker,
     CollectionService,
@@ -80,6 +81,7 @@ describe('built-in registry discovery', () => {
                 McpCustomFieldInputService,
                 { provide: ActiveOrderService, useValue: {} },
                 { provide: AssetService, useValue: {} },
+                { provide: BuyerVisibilityService, useValue: {} },
                 { provide: StoreService, useValue: {} },
                 { provide: ChannelEnabledChecker, useValue: {} },
                 { provide: ChannelAssignmentService, useValue: {} },

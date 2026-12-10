@@ -30,6 +30,7 @@ import { Channel } from '../../../entity/channel/channel.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
+import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { Job } from '../../../job-queue/job';
@@ -59,7 +60,7 @@ import {
 
 import { dedupeByKey, SYNTHETIC_VARIANT_ID } from './index-item-utils';
 import { MutableRequestContext } from './mutable-request-context';
-import { SearchVariantSelection } from './search-index-scope';
+import { resolveMarketSelection, SearchVariantSelection } from './search-index-scope';
 import { POSTGRES_MAX_INDEXED_TEXT_BYTES, truncateToUtf8Bytes } from './truncate-to-utf8-bytes';
 
 export const BATCH_SIZE = 1000;
@@ -177,24 +178,44 @@ export class IndexerController {
             variants => this.saveVariants(ctx, variants, { prices: {} }),
             productsWritten,
         );
-        for (const market of scope.markets) {
+        const marketGroups = new Map<
+            string,
+            { selection: SearchVariantSelection; storeIds: Set<string>; marketIds: ID[] }
+        >();
+        for (let i = 0; i < scope.markets.length; i++) {
+            const market = scope.markets[i];
             const storeId = String(market.storeId);
             if (rebuilt.has(storeId)) {
                 continue;
             }
-            if (market.variants === 'all') {
+            const selection = resolveMarketSelection(scope, market);
+            if (selection === 'all') {
                 await this.rebuildMarket(ctx, storeId, market.marketId);
             } else {
-                await this.forSelection(
-                    ctx,
-                    market.variants,
-                    variants =>
-                        this.saveVariants(ctx, variants, {
-                            prices: { storeIds: [storeId], marketIds: [market.marketId] },
-                        }),
-                    productsWritten,
-                );
+                const groupKey =
+                    typeof market.variants === 'number' ? `sel:${market.variants}` : `inline:${i}`;
+                const group = marketGroups.get(groupKey) ?? {
+                    selection,
+                    storeIds: new Set<string>(),
+                    marketIds: [] as ID[],
+                };
+                group.storeIds.add(storeId);
+                group.marketIds.push(market.marketId);
+                marketGroups.set(groupKey, group);
             }
+        }
+        for (const group of marketGroups.values()) {
+            const storeIds = [...group.storeIds];
+            const marketIds = group.marketIds;
+            await this.forSelection(
+                ctx,
+                group.selection,
+                variants =>
+                    this.saveVariants(ctx, variants, {
+                        prices: { storeIds, marketIds },
+                    }),
+                productsWritten,
+            );
         }
         return true;
     }
@@ -323,6 +344,16 @@ export class IndexerController {
                 .getRawMany<{ id: ID }>();
             rows.forEach(row => ids.add(String(row.id)));
         }
+        for (const priceListIds of chunk(selection.priceListIds ?? [], ID_CHUNK_SIZE)) {
+            const rows = await this.connection
+                .getRepository(ctx, PriceListEntry)
+                .createQueryBuilder('entry')
+                .select('entry.productVariantId', 'id')
+                .distinct(true)
+                .where('entry.priceListId IN (:...priceListIds)', { priceListIds })
+                .getRawMany<{ id: ID }>();
+            rows.forEach(row => ids.add(String(row.id)));
+        }
         selection.variantIds.forEach(id => ids.add(String(id)));
         for (const batch of chunk([...ids], BATCH_SIZE)) {
             await fn(await this.getVariants(ctx, { productVariantIds: batch }));
@@ -387,6 +418,13 @@ export class IndexerController {
     ): Promise<ProductVariant[]> {
         if (options.productVariantIds && !options.productVariantIds.length) {
             return [];
+        }
+        if (options.productVariantIds && options.productVariantIds.length > ID_CHUNK_SIZE) {
+            const results: ProductVariant[] = [];
+            for (const ids of chunk(options.productVariantIds, ID_CHUNK_SIZE)) {
+                results.push(...(await this.getVariants(ctx, { ...options, productVariantIds: ids })));
+            }
+            return results;
         }
         return this.variantsQueryBuilder(ctx, options, {
             relations: findOptionsArrayToObject<ProductVariant>(variantRelations),
@@ -469,17 +507,19 @@ export class IndexerController {
             ProductVariant,
             variantIds,
         );
-        const sellerListings = await this.connection.getRepository(ctx, Listing).find({
-            select: { productVariantId: true, storeId: true },
-            where: {
-                productVariantId: In(variantIds),
-                sellerId: Not(IsNull()),
-                status: ListingStatus.APPROVED,
-            },
-        });
-        for (const { productVariantId, storeId } of sellerListings) {
-            const key = String(productVariantId);
-            storeIdsOf.set(key, unique([...(storeIdsOf.get(key) ?? []), String(storeId)]));
+        for (const ids of chunk(variantIds, ID_CHUNK_SIZE)) {
+            const sellerListings = await this.connection.getRepository(ctx, Listing).find({
+                select: { productVariantId: true, storeId: true },
+                where: {
+                    productVariantId: In(ids),
+                    sellerId: Not(IsNull()),
+                    status: ListingStatus.APPROVED,
+                },
+            });
+            for (const { productVariantId, storeId } of sellerListings) {
+                const key = String(productVariantId);
+                storeIdsOf.set(key, unique([...(storeIdsOf.get(key) ?? []), String(storeId)]));
+            }
         }
         return storeIdsOf;
     }
@@ -858,16 +898,23 @@ export class IndexerController {
         if (gates.marketId == null) {
             return new Set();
         }
-        const qb = repository
-            .createQueryBuilder('variant')
-            .select('variant.id', 'id')
-            .where('variant.id IN (:...excludedVariantIds)', { excludedVariantIds: variants.map(v => v.id) });
-        const condition = catalogGateFailsCondition(qb, gates, 'variant', 'MARKET_EXCLUDED');
-        if (!condition) {
-            return new Set();
+        const excluded = new Set<string>();
+        for (const ids of chunk(
+            variants.map(v => v.id),
+            ID_CHUNK_SIZE,
+        )) {
+            const qb = repository
+                .createQueryBuilder('variant')
+                .select('variant.id', 'id')
+                .where('variant.id IN (:...excludedVariantIds)', { excludedVariantIds: ids });
+            const condition = catalogGateFailsCondition(qb, gates, 'variant', 'MARKET_EXCLUDED');
+            if (!condition) {
+                return excluded;
+            }
+            const rows = await qb.andWhere(condition).getRawMany<{ id: ID }>();
+            rows.forEach(row => excluded.add(String(row.id)));
         }
-        const rows = await qb.andWhere(condition).getRawMany<{ id: ID }>();
-        return new Set(rows.map(row => String(row.id)));
+        return excluded;
     }
 
     /**
@@ -900,11 +947,11 @@ export class IndexerController {
                   productVariantId: SYNTHETIC_VARIANT_ID,
               }))
             : chunk(scope.productVariantIds ?? [], ID_CHUNK_SIZE).map(ids => ({ productVariantId: In(ids) }));
-        const priceScope: FindOptionsWhere<SearchPrice> = write.prices?.marketIds
-            ? { marketId: In(write.prices.marketIds) }
+        const priceScopes: Array<FindOptionsWhere<SearchPrice>> = write.prices?.marketIds
+            ? chunk(write.prices.marketIds, ID_CHUNK_SIZE).map(ids => ({ marketId: In(ids) }))
             : write.prices?.storeIds
-              ? { storeId: In(write.prices.storeIds) }
-              : {};
+              ? chunk(write.prices.storeIds, ID_CHUNK_SIZE).map(ids => ({ storeId: In(ids) }))
+              : [{}];
 
         if (write.text) {
             await this.upsert(ctx, SearchItem, items, ['productId', 'productVariantId', 'languageCode']);
@@ -922,9 +969,11 @@ export class IndexerController {
                 await this.connection.getRepository(ctx, SearchItemCollection).delete(key);
             }
             if (write.prices) {
-                await this.connection
-                    .getRepository(ctx, SearchPrice)
-                    .delete({ ...key, ...priceScope, indexedAt: LessThan(indexedAt) });
+                for (const priceScope of priceScopes) {
+                    await this.connection
+                        .getRepository(ctx, SearchPrice)
+                        .delete({ ...key, ...priceScope, indexedAt: LessThan(indexedAt) });
+                }
             }
         }
         if (write.text && !scope.synthetic && scope.productIds.length) {

@@ -66,10 +66,7 @@ import {
     SellerChannelConversionResult,
     SellerChannelDetectionOptions,
 } from './v4_0_seller_channels';
-import {
-    migrateSettingsStoreScopes,
-    SettingsStoreScopesMigrationResult,
-} from './v4_0_settings_store_scopes';
+import { migrateSettingsStoreScopes, SettingsStoreScopesMigrationResult } from './v4_0_settings_store_scopes';
 import { migrateStockLocationOwners, StockLocationOwnersMigrationResult } from './v4_0_stock_location_owners';
 import {
     CatalogAssignmentsMigrationResult,
@@ -742,7 +739,10 @@ export async function previewChannelsMigration(
 
 /** The currencies of a Channel: its default currency, then the others it accepts, each once. */
 /** @internal */
-export function channelCurrencies(defaultCurrencyCode: string, available: string | string[] | null): string[] {
+export function channelCurrencies(
+    defaultCurrencyCode: string,
+    available: string | string[] | null,
+): string[] {
     // A simple-array column, which a raw query returns as a comma-separated string
     const list = Array.isArray(available) ? available : (available ?? '').split(',');
     return [...new Set([defaultCurrencyCode, ...list.filter(code => code)])];
@@ -794,6 +794,7 @@ async function predictSellerListings(
           )
         : 0;
     const recorded = await sql.hasTable(SELLER_CHANNEL_TABLE);
+    const pureSellerIds = sellerChannels.filter(c => c.kind === 'seller').map(c => c.channelId);
     for (const channel of sellerChannels.filter(c => c.kind !== 'store')) {
         if (
             recorded &&
@@ -804,13 +805,17 @@ async function predictSellerListings(
             continue;
         }
         const own = channel.kind === 'seller-and-store' ? '' : ` AND b.${esc('channelId')} <> :id`;
+        const otherPureSellers = pureSellerIds.filter(id => String(id) !== String(channel.channelId));
+        const notPureSeller = otherPureSellers.length
+            ? ` AND b.${esc('channelId')} NOT IN (:...otherPureSellers)`
+            : '';
         const [row] = await sql.rows<{ n: unknown }>(
             `SELECT COUNT(*) AS ${esc('n')} FROM ${pvcc} b
              INNER JOIN ${tbl('product_variant')} pv ON pv.${esc('id')} = b.${esc('productVariantId')}
-             WHERE pv.${esc('deletedAt')} IS NULL${own}
+             WHERE pv.${esc('deletedAt')} IS NULL${own}${notPureSeller}
              AND EXISTS (SELECT 1 FROM ${pvcc} a WHERE a.${esc('productVariantId')} = b.${esc('productVariantId')}
                  AND a.${esc('channelId')} = :id)`,
-            { id: channel.channelId },
+            { id: channel.channelId, ...(otherPureSellers.length ? { otherPureSellers } : {}) },
         );
         total += Number(row.n);
     }
