@@ -4,7 +4,7 @@ generated: true
 ---
 ## detectSellerChannels
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="152" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="159" packageName="@vendure/core" since="4.0.0" />
 
 Detects, reading only, which v3 Channels are Sellers of a marketplace. Detection is based on
 behaviour, never on `Channel.sellerId` alone, because every Channel has a Seller:
@@ -34,7 +34,7 @@ Parameters
 
 ## SellerChannelKind
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
 
 What a v3 Channel becomes in v4:
 
@@ -49,7 +49,7 @@ type SellerChannelKind = 'store' | 'seller' | 'seller-and-store'
 ```
 ## SellerChannelSignals
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
 
 What [detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels) found about one Channel.
 
@@ -101,7 +101,7 @@ interface SellerChannelSignals {
 </div>
 ## SellerChannelClassification
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="65" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
 
 The kind of one Channel, with the signals it was detected from.
 
@@ -153,7 +153,7 @@ interface SellerChannelClassification {
 </div>
 ## SellerChannelDetectionOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="84" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="91" packageName="@vendure/core" since="4.0.0" />
 
 Options of [detectSellerChannels](/reference/typescript-api/migration/detect-seller-channels#detectsellerchannels).
 
@@ -177,7 +177,7 @@ Seller other than the default Channel's.
 </div>
 ## SellerChannelConversionResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="102" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_seller_channels.ts" sourceLine="109" packageName="@vendure/core" since="4.0.0" />
 
 The result of the Seller conversion of [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3).
 

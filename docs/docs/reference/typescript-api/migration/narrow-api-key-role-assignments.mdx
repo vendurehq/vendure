@@ -4,7 +4,7 @@ generated: true
 ---
 ## narrowApiKeyRoleAssignments
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_api_key_scope.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_api_key_scope.ts" sourceLine="92" packageName="@vendure/core" since="4.0.0" />
 
 Keeps an API key from gaining reach in the upgrade to v4.
 
@@ -21,6 +21,10 @@ narrows the assignments of every key User to the Channels of the key:
   table, so a key gets no role where v3 gave it none. Call this helper before
   [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata): it throws if a global assignment is left to replace and the
   table is gone.
+- Roles carrying the `SuperAdmin` permission are kept global, because in v4 SuperAdmin roles
+  can only be held globally and [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata) would otherwise delete a
+  Store-scoped SuperAdmin grant as revoked. This widens a v3 Channel-scoped SuperAdmin API key
+  to all Stores; each such key is logged as a warning so an operator can review or revoke it.
 
 Call it from the same migration as [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata), **after** that helper
 and **before** the statements that drop the `api_key_channels_channel` table. TypeORM places
