@@ -1,5 +1,6 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { Omit } from '@vendure/common/lib/omit';
+import { Json } from '@vendure/common/lib/shared-types';
 import { Injector, RequestContext, SerializedRequestContext, VendureEvent } from '@vendure/core';
 import { Attachment } from 'nodemailer/lib/mailer';
 import SESTransport from 'nodemailer/lib/ses-transport';
@@ -379,8 +380,14 @@ export type OptionalToNullable<O> = {
  */
 export type EmailAttachment = Omit<Attachment, 'raw'> & { path?: string };
 
+// `headers` and `httpHeaders` accept non-JSON values in nodemailer (e.g. `Date`, address
+// objects, `undefined`), so they are typed as `Json` once serialized for the job queue.
 export type SerializedAttachment = OptionalToNullable<
-    Omit<EmailAttachment, 'content'> & { content: string | null }
+    Omit<EmailAttachment, 'content' | 'headers' | 'httpHeaders'> & {
+        content: string | null;
+        headers?: Json;
+        httpHeaders?: Json;
+    }
 >;
 
 export type IntermediateEmailDetails = {
