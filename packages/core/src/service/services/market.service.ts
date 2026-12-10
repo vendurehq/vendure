@@ -520,14 +520,14 @@ export class MarketService {
             );
         }
         if (input.defaultTaxZoneId) {
-            market.defaultTaxZone = await this.channelService.getDefaultZoneOrThrow(
+            market.defaultTaxZone = await this.channelService.getStoreZoneOrThrow(
                 ctx,
                 input.defaultTaxZoneId,
                 market.storeId,
             );
         }
         if (input.defaultShippingZoneId) {
-            market.defaultShippingZone = await this.channelService.getDefaultZoneOrThrow(
+            market.defaultShippingZone = await this.channelService.getStoreZoneOrThrow(
                 ctx,
                 input.defaultShippingZoneId,
                 market.storeId,

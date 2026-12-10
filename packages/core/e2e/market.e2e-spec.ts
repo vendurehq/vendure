@@ -1461,7 +1461,7 @@ describe('Markets', () => {
                     adminClient.query(updateChannelDocument, {
                         input: { id: store.storeId, availableCurrencyCodes: [CurrencyCode.GBP] },
                     }),
-                'restricts PaymentMethods: eur-only-pm',
+                'restricts the following PaymentMethods: eur-only-pm',
             );
             // PaymentMethod restriction must still hold the EUR Market (not widened to all Markets)
             const pmAfter = await connection.getRepository(PaymentMethod).findOneOrFail({
@@ -1489,7 +1489,7 @@ describe('Markets', () => {
                     adminClient.query(updateChannelDocument, {
                         input: { id: store.storeId, availableCurrencyCodes: [CurrencyCode.GBP] },
                     }),
-                'is used by SalesChannels: eur-allowed-sc',
+                'is used by the following SalesChannels: eur-allowed-sc',
             );
             // SalesChannel allowedMarkets must still include the EUR Market
             const scAfter = await connection.getRepository(SalesChannel).findOneOrFail({

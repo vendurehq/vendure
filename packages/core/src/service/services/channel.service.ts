@@ -824,25 +824,24 @@ export class ChannelService {
             if (!blockers) {
                 continue;
             }
-            const reasons: string[] = [];
-            if (blockers.hasOrders) {
-                reasons.push('has Orders');
-            }
             if (blockers.salesChannels.length) {
-                reasons.push(
-                    `is used by SalesChannels: ${blockers.salesChannels.map(sc => sc.code).join(', ')}`,
-                );
+                throw new UserInputError('error.market-currency-used-by-sales-channels', {
+                    currencyCode: market.currencyCode,
+                    code: market.code,
+                    salesChannelCodes: blockers.salesChannels.map(sc => sc.code).join(', '),
+                });
             }
             if (blockers.paymentMethods.length) {
-                reasons.push(
-                    `restricts PaymentMethods: ${blockers.paymentMethods.map(pm => pm.code).join(', ')}`,
-                );
+                throw new UserInputError('error.market-currency-used-by-payment-methods', {
+                    currencyCode: market.currencyCode,
+                    code: market.code,
+                    paymentMethodCodes: blockers.paymentMethods.map(pm => pm.code).join(', '),
+                });
             }
-            if (reasons.length) {
+            if (blockers.hasOrders) {
                 throw new UserInputError('error.market-currency-in-use', {
                     currencyCode: market.currencyCode,
                     code: market.code,
-                    reason: reasons.join('; '),
                 });
             }
         }
@@ -1286,7 +1285,6 @@ export class ChannelService {
             throw new UserInputError('error.market-currency-in-use', {
                 currencyCode: originalDefaultCurrencyCode,
                 code: defaultMarketWithOrders.code,
-                reason: 'has Orders',
             });
         }
         const deletedMarkets = await this.deleteMarketsOfRemovedCurrencies(
@@ -1888,18 +1886,26 @@ export class ChannelService {
     }
 
     /**
-     * A Zone which the Channel (or its Store's Markets) may use as a default: a global one, or one
-     * of the Channel's Store. A new Channel has no Store yet, so it takes global Zones only.
+     * A Zone which the given Store may use: a global one, or one owned by that Store. When no
+     * `storeId` is given (as for a new Channel with no Store yet), only global Zones are allowed.
      *
      * @internal
      */
-    async getDefaultZoneOrThrow(ctx: RequestContext, zoneId: ID, channelId?: ID): Promise<Zone> {
+    async getStoreZoneOrThrow(ctx: RequestContext, zoneId: ID, storeId?: ID): Promise<Zone> {
         const zone = await this.connection.getEntityOrThrow(ctx, Zone, zoneId);
-        const storeId = channelId == null ? undefined : getStoreIdOfChannel(channelId);
         if (!isVisibleInStore(zone, storeId)) {
             throw new UserInputError('error.zone-owner-mismatch', { zoneName: zone.name });
         }
         return zone;
+    }
+
+    /**
+     * A Zone which the Channel may use as a default: a global one, or one of the Channel's Store.
+     * A new Channel has no Store yet, so it takes global Zones only.
+     */
+    private getDefaultZoneOrThrow(ctx: RequestContext, zoneId: ID, channelId?: ID): Promise<Zone> {
+        const storeId = channelId == null ? undefined : getStoreIdOfChannel(channelId);
+        return this.getStoreZoneOrThrow(ctx, zoneId, storeId);
     }
 
     private async validateDefaultLanguageCode(

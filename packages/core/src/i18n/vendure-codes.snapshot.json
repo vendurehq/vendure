@@ -120,6 +120,8 @@
         "core.market-code-not-found",
         "core.market-code-taken",
         "core.market-currency-in-use",
+        "core.market-currency-used-by-payment-methods",
+        "core.market-currency-used-by-sales-channels",
         "core.market-default-code-follows-channel",
         "core.market-language-not-available",
         "core.market-not-allowed-in-sales-channel",

@@ -568,7 +568,7 @@ describe('PriceList', () => {
                     defaultCurrencyCode: CurrencyCode.EUR,
                     availableCurrencyCodes: [CurrencyCode.EUR],
                 }),
-            ).rejects.toThrow('error.market-currency-in-use');
+            ).rejects.toThrow('error.market-currency-used-by-sales-channels');
 
             // Even outside a transaction, base-gbp must NOT have been relabeled before validation failed
             const afterFailed = await baseLists('relabel-after-val');
