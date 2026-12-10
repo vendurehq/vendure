@@ -1,5 +1,12 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { PriceList, PriceListTarget, TransactionalConnection } from '@vendure/core';
+import {
+    EventBus,
+    PriceList,
+    PriceListEvent,
+    PriceListTarget,
+    RequestContext,
+    TransactionalConnection,
+} from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
@@ -200,6 +207,8 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
             ],
         });
         await insertPriceListEntries(dataSource, [{ priceListId: list.id, variantId: 3, price: 777 }]);
+        const eventBus = server.app.get(EventBus);
+        await eventBus.publish(new PriceListEvent(RequestContext.empty(), list, 'created'));
         const { buyerPrice: catalogPrice } = await shopClient.query(buyerPriceDocument, {
             productVariantId: 'T_3',
         });
@@ -213,6 +222,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
             await shopClient.asAnonymousUser();
         }
         await dataSource.getRepository(PriceList).delete({ id: list.id });
+        await eventBus.publish(new PriceListEvent(RequestContext.empty(), list, 'deleted', list.id));
     });
 
     describe('a variant that has no buyer price', () => {

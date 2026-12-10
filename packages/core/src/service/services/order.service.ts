@@ -1058,22 +1058,26 @@ export class OrderService implements OnApplicationBootstrap {
                       relations,
                   })
                 : [];
-            for (const line of linesToCheck) {
-                const sellerId = line.sellerId ?? null;
-                const variant = (sellerId == null ? shopVariants : sellerVariants).find(v =>
-                    idsAreEqual(v.id, checkedVariantIdOf(line)),
-                );
-                const status = variant
-                    ? await this.productVariantService.getPurchasableStatus(orderCtx, variant, {
-                          buyer,
-                          sellerId,
-                          // The line's own stock reservation does not make it out of stock
-                          orderId: order.id,
-                          fresh: true,
-                      })
-                    : { reason: 'NOT_LISTED' as const };
-                reasons.set(line, status.reason ?? null);
-            }
+            const statuses = await Promise.all(
+                linesToCheck.map(line => {
+                    const sellerId = line.sellerId ?? null;
+                    const variant = (sellerId == null ? shopVariants : sellerVariants).find(v =>
+                        idsAreEqual(v.id, checkedVariantIdOf(line)),
+                    );
+                    return variant
+                        ? this.productVariantService.getPurchasableStatus(orderCtx, variant, {
+                              buyer,
+                              sellerId,
+                              // The line's own stock reservation does not make it out of stock
+                              orderId: order.id,
+                              fresh: true,
+                          })
+                        : Promise.resolve({ reason: 'NOT_LISTED' as const });
+                }),
+            );
+            linesToCheck.forEach((line, i) => {
+                reasons.set(line, statuses[i].reason ?? null);
+            });
         }
         // One update for each reason that changes, rather than one for each line
         const changed = new Map<NotPurchasableReason | null, OrderLine[]>();
@@ -1638,23 +1642,37 @@ export class OrderService implements OnApplicationBootstrap {
     ): Promise<UnpurchasableVariantError | undefined> {
         // In the Order's Market, or the Market it would move to
         const ctx = await this.requestContextService.forOrderMarket(requestCtx, market);
-        for (const { variant, quantity, customFields, sellerId = null } of lines) {
-            // A Seller's line is priced with the Seller's offer
-            const pricedVariant = await this.productVariantService.applyOfferPriceAndTax(
-                variant,
-                ctx,
-                sellerId,
-                order,
-            );
-            try {
-                await this.productVariantService.calculateBuyerPriceForOrder(ctx, pricedVariant, order, {
-                    quantity,
-                    orderLineCustomFields: customFields ?? {},
-                    sellerId,
-                });
-            } catch (e: unknown) {
-                if (e instanceof UnpurchasableVariantError) return e;
-                throw e;
+        const pricedVariants = await Promise.all(
+            lines.map(({ variant, sellerId = null }) =>
+                // A Seller's line is priced with the Seller's offer
+                this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order),
+            ),
+        );
+        const errors = await Promise.all(
+            lines.map(async ({ quantity, customFields, sellerId = null }, i) => {
+                try {
+                    await this.productVariantService.calculateBuyerPriceForOrder(
+                        ctx,
+                        pricedVariants[i],
+                        order,
+                        {
+                            quantity,
+                            orderLineCustomFields: customFields ?? {},
+                            sellerId,
+                        },
+                    );
+                    return undefined;
+                } catch (e: unknown) {
+                    return e;
+                }
+            }),
+        );
+        for (const error of errors) {
+            if (error instanceof UnpurchasableVariantError) {
+                return error;
+            }
+            if (error !== undefined) {
+                throw error;
             }
         }
         return undefined;
