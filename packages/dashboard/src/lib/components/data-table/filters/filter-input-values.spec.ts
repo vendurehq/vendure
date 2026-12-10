@@ -49,10 +49,20 @@ describe('parseNumberFilter', () => {
     });
 
     it('fills the value of a single-value operator', () => {
-        expect(parseNumberFilter({ gt: 5 })).toMatchObject({ operator: 'gt', value: '5' });
+        expect(parseNumberFilter({ gt: 5 })).toEqual({
+            operator: 'gt',
+            value: '5',
+            minValue: '',
+            maxValue: '',
+        });
     });
 
     it('starts the value empty for isNull', () => {
-        expect(parseNumberFilter({ isNull: true })).toMatchObject({ operator: 'isNull', value: '' });
+        expect(parseNumberFilter({ isNull: true })).toEqual({
+            operator: 'isNull',
+            value: '',
+            minValue: '',
+            maxValue: '',
+        });
     });
 });
