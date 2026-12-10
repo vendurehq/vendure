@@ -3592,7 +3592,7 @@
                   "title": "CartHoldStockReservationStrategy",
                   "slug": "cart-hold-stock-reservation-strategy",
                   "file": "docs/reference/typescript-api/orders/cart-hold-stock-reservation-strategy.mdx",
-                  "lastModified": "2026-12-07T08:14:29Z"
+                  "lastModified": "2026-12-10T10:36:53+01:00"
                 },
                 {
                   "title": "CartHoldStockReservationStrategyOptions",
@@ -3682,7 +3682,7 @@
                   "title": "NoStockReservationStrategy",
                   "slug": "no-stock-reservation-strategy",
                   "file": "docs/reference/typescript-api/orders/no-stock-reservation-strategy.mdx",
-                  "lastModified": "2026-12-07T08:14:29Z"
+                  "lastModified": "2026-12-10T10:36:53+01:00"
                 },
                 {
                   "title": "OrderByCodeAccessStrategy",
@@ -3844,7 +3844,7 @@
                   "title": "StockReservationStrategy",
                   "slug": "stock-reservation-strategy",
                   "file": "docs/reference/typescript-api/orders/stock-reservation-strategy.mdx",
-                  "lastModified": "2026-12-07T08:14:29Z"
+                  "lastModified": "2026-12-10T10:36:53+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
