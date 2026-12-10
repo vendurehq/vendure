@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 import {
+    BuyerVisibilityService,
     ChannelAssignmentService,
     ChannelEnabledChecker,
     ConfigService,
@@ -29,6 +30,7 @@ export class McpCatalogQueryService {
         private readonly translator: TranslatorService,
         private readonly channelEnabledChecker: ChannelEnabledChecker,
         private readonly channelAssignmentService: ChannelAssignmentService,
+        private readonly buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     async variantsByProductId(
@@ -53,8 +55,9 @@ export class McpCatalogQueryService {
         if (options.includeDisabled) {
             this.channelAssignmentService.restrictToChannel(query, ProductVariant, 'variant', ctx.storeId);
         } else {
-            // Also restricts the query to the active Store
-            this.channelEnabledChecker.applyToQuery(ctx, query, ProductVariant);
+            // Also restricts the query to the active Store and applies Market/SalesChannel gates.
+            await this.channelEnabledChecker.applyToQuery(ctx, query, ProductVariant);
+            await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, query, 'variant');
         }
         const variants = await this.withChannelPrice(ctx, await query.getMany());
         for (const variant of variants) {
@@ -91,16 +94,18 @@ export class McpCatalogQueryService {
     ): Promise<PaginatedList<Translated<Product>>> {
         const where: FindOptionsWhere<Product> = { deletedAt: IsNull() };
         if (collectionId != null) {
-            where.id = this.productIdInCollection(ctx, collectionId);
+            where.id = await this.productIdInCollection(ctx, collectionId);
         }
-        const [products, totalItems] = await this.listQueryBuilder
-            .build(Product, options, {
-                relations: ['featuredAsset'],
-                storeId: ctx.storeId,
-                where,
-                ctx,
-            })
-            .getManyAndCount();
+        const qb = this.listQueryBuilder.build(Product, options, {
+            relations: ['featuredAsset'],
+            storeId: ctx.storeId,
+            storeCatalogCondition: 'offered',
+            where,
+            ctx,
+        });
+        await this.channelEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
+        await this.buyerVisibilityService.applyActiveBuyerProductCondition(ctx, qb, qb.alias);
+        const [products, totalItems] = await qb.getManyAndCount();
         return {
             items: products.map(product => this.translator.translate(product, ctx)),
             totalItems,
@@ -109,7 +114,7 @@ export class McpCatalogQueryService {
 
     // A subquery keeps paging and counting in the list builder's single statement; parameter names
     // are prefixed so they don't clash with the ones the list builder binds.
-    private productIdInCollection(ctx: RequestContext, collectionId: ID) {
+    private async productIdInCollection(ctx: RequestContext, collectionId: ID) {
         const subQuery = this.connection
             .getRepository(ctx, ProductVariant)
             .createQueryBuilder('mcpVariant')
@@ -118,8 +123,9 @@ export class McpCatalogQueryService {
                 mcpCollectionId: collectionId,
             })
             .where('mcpVariant.deletedAt IS NULL');
-        // Also restricts the subquery to the active Store
-        this.channelEnabledChecker.applyToQuery(ctx, subQuery, ProductVariant);
+        // Also restricts the subquery to the active Store and applies Market/SalesChannel gates.
+        await this.channelEnabledChecker.applyToQuery(ctx, subQuery, ProductVariant);
+        await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, subQuery, 'mcpVariant');
         return Raw(alias => `${alias} IN (${subQuery.getQuery()})`, subQuery.getParameters());
     }
 

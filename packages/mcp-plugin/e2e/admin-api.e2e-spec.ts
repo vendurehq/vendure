@@ -13,8 +13,10 @@ import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { MCP_TOOL_TOGGLES_STORE_KEY } from '../src/constants';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';
 import { McpToolCallLog } from '../src/entities/mcp-tool-call-log.entity';
+import { McpOauthService } from '../src/oauth/oauth.service';
 import { McpPlugin } from '../src/plugin';
 import { McpPluginOptions } from '../src/types';
 
@@ -31,7 +33,14 @@ import {
 import { provisionAdmin } from './utils/admin-fixtures';
 import { backdateLogCreatedAt } from './utils/log-fixtures';
 import { postMcp, rpc } from './utils/mcp-http-client';
-import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
+import {
+    authorize,
+    extractRequestToken,
+    PLACEHOLDER_CODE_CHALLENGE,
+    registerClient,
+    runAuthorizationCodeFlow,
+    submitAdminConsent,
+} from './utils/oauth-test-client';
 import { getIdStrategy, testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'admin-api-secret-00000000000000000000000';
@@ -67,6 +76,7 @@ describe('MCP admin API', () => {
     let superAdminToken: string;
     let readOnlyToken: string;
     let updateOnlyToken: string;
+    let globalUpdateOnlyToken: string;
     let settingsOnlyToken: string;
     let defaultChannelGqlId: string;
 
@@ -143,6 +153,14 @@ describe('MCP admin API', () => {
         const adminApi = { adminClient, adminApiUrl: adminApiUrl(), channelId: defaultChannelGqlId };
         readOnlyToken = await provisionAdmin(adminApi, 'mcp-read-only', ['ReadMcpServer']);
         updateOnlyToken = await provisionAdmin(adminApi, 'mcp-update-only', ['UpdateMcpServer']);
+        globalUpdateOnlyToken = await provisionAdmin(
+            adminApi,
+            'mcp-global-update-only',
+            ['UpdateMcpServer'],
+            {
+                kind: 'GLOBAL',
+            },
+        );
         settingsOnlyToken = await provisionAdmin(adminApi, 'mcp-settings-only', [
             'ReadSettings',
             'UpdateSettings',
@@ -463,14 +481,55 @@ describe('MCP admin API', () => {
             expect(mutate.data?.setMcpToolEnabled ?? null).toBeNull();
         });
 
-        it('UpdateMcpServer-only can mutate but not read', async () => {
-            const mutate = await adminGraphQL(updateOnlyToken, SET_MCP_TOOL_ENABLED, {
+        it('Global UpdateMcpServer-only can toggle tools but not read', async () => {
+            const mutate = await adminGraphQL(globalUpdateOnlyToken, SET_MCP_TOOL_ENABLED, {
                 toolName: 'admin_list',
                 toolset: 'admin',
                 enabled: true,
             });
             expect(mutate.errors).toBeUndefined();
             expect(mutate.data.setMcpToolEnabled).toMatchObject({ name: 'admin_list', enabled: true });
+
+            const read = await adminGraphQL(globalUpdateOnlyToken, MCP_TOOLS_QUERY);
+            expect(read.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+            expect(read.data?.mcpTools ?? null).toBeNull();
+        });
+
+        it('Store-scoped UpdateMcpServer admin cannot toggle global tools or overwrite mcp.tool-toggles', async () => {
+            const mutate = await adminGraphQL(updateOnlyToken, SET_MCP_TOOL_ENABLED, {
+                toolName: 'admin_list',
+                toolset: 'admin',
+                enabled: false,
+            });
+            expect(mutate.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+            expect(mutate.data?.setMcpToolEnabled ?? null).toBeNull();
+
+            const directSettingsWrite = await adminGraphQL(
+                updateOnlyToken,
+                `
+                    mutation SetToolTogglesDirectly($input: SettingsStoreInput!) {
+                        setSettingsStoreValue(input: $input) {
+                            key
+                            result
+                            error
+                        }
+                    }
+                `,
+                {
+                    input: {
+                        key: MCP_TOOL_TOGGLES_STORE_KEY,
+                        value: { 'admin:admin_list': false },
+                    },
+                },
+            );
+            expect(directSettingsWrite.data?.setSettingsStoreValue?.result).toBe(false);
+            expect(directSettingsWrite.data?.setSettingsStoreValue?.error).toBe(
+                'Cannot modify readonly settings store field via API',
+            );
+
+            // Store-scoped UpdateMcpServer still covers Store-scoped MCP mutations.
+            const prune = await adminGraphQL(updateOnlyToken, REMOVE_EXPIRED_LOGS);
+            expect(prune.errors).toBeUndefined();
 
             const read = await adminGraphQL(updateOnlyToken, MCP_TOOLS_QUERY);
             expect(read.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
@@ -1162,6 +1221,169 @@ describe('MCP admin API', () => {
                     }>
                 ).some(g => g.oauthClientName === clientName),
             ).toBe(false);
+        });
+
+        it('authenticates a Store-bound admin grant with isGlobal: false', async () => {
+            const storeFlow = await runAuthorizationCodeFlow({
+                baseUrl: baseUrl(),
+                issuer: getIssuer(),
+                superAdminToken,
+                clientName: `store-bound-non-global-${Math.random().toString(36).slice(2)}`,
+                channelToken: secondChannelToken,
+            });
+            const oauthService = server.app.get(McpOauthService);
+            const authenticated = await oauthService.authenticateBearerToken(storeFlow.access_token, 'admin');
+            expect(authenticated.grant.channelId).not.toBeNull();
+            expect(authenticated.ctx.isGlobal).toBe(false);
+            expect(String(authenticated.ctx.store?.id)).toBe(String(authenticated.grant.channelId));
+        });
+    });
+
+    // Regression tests for Seller-scoped administrators omitting vendure-store-id:
+    // McpServer permissions exclude the 'seller' scope, and resolvers/OAuth services never treat
+    // `ctx.store == null` as global unless `ctx.isGlobal && !ctx.isSellerContext`.
+    describe('seller-scoped admin isolation', () => {
+        let sellerAdminToken: string;
+        let globalGrantGqlId: string;
+        let globalGrantRawId: ID;
+
+        beforeAll(async () => {
+            const { createSeller } = await adminClient.query(
+                gql`
+                    mutation CreateMcpTestSeller($input: CreateSellerInput!) {
+                        createSeller(input: $input) {
+                            id
+                        }
+                    }
+                `,
+                { input: { name: 'MCP Seller Scope Test' } },
+            );
+            const sellerId: string = createSeller.id;
+
+            const adminApi = { adminClient, adminApiUrl: adminApiUrl(), channelId: defaultChannelGqlId };
+            sellerAdminToken = await provisionAdmin(
+                adminApi,
+                'mcp-seller-admin',
+                ['ReadMcpServer', 'UpdateMcpServer'],
+                { kind: 'SELLER', sellerId },
+            );
+
+            // Plant a global (channelId: null) grant and global log row so we verify the Seller admin
+            // cannot list, inspect, prune, or revoke them.
+            const globalClientName = `seller-iso-global-grant-${Math.random().toString(36).slice(2)}`;
+            await runAuthorizationCodeFlow({
+                baseUrl: baseUrl(),
+                issuer: getIssuer(),
+                superAdminToken,
+                clientName: globalClientName,
+            });
+            const rawGrant = await connection
+                .getRepository(adminCtx, McpOauthGrant)
+                .createQueryBuilder('grant')
+                .innerJoin('grant.oauthClient', 'client')
+                .where('client.clientName = :clientName', { clientName: globalClientName })
+                .getOneOrFail();
+            await connection
+                .getRepository(adminCtx, McpOauthGrant)
+                .update({ id: rawGrant.id }, { channelId: null });
+            globalGrantRawId = rawGrant.id;
+            globalGrantGqlId = getIdStrategy(server.app.get(ConfigService)).encodeId(rawGrant.id as any);
+
+            const logRepo = connection.getRepository(adminCtx, McpToolCallLog);
+            await logRepo.save(
+                logRepo.create({
+                    toolName: 'seller_iso_global_log',
+                    actorType: 'admin',
+                    status: 'success',
+                    durationMs: 12,
+                    channelId: null,
+                }),
+            );
+        }, TEST_SETUP_TIMEOUT_MS);
+
+        it('forbids Seller admin from reading global grants, logs, stats, tools and config', async () => {
+            const grants = await adminGraphQL(sellerAdminToken, MCP_OAUTH_GRANTS_QUERY, {
+                includeInactive: true,
+            });
+            expect(grants.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+            expect(grants.data?.mcpOauthGrants ?? null).toBeNull();
+
+            const logs = await adminGraphQL(sellerAdminToken, MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY, {
+                options: { take: 50 },
+            });
+            expect(logs.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+            expect(logs.data?.mcpToolCallLogs ?? null).toBeNull();
+
+            const stats = await adminGraphQL(sellerAdminToken, MCP_STATS_QUERY, { timeRange: '24h' });
+            expect(stats.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+            expect(stats.data?.mcpStats ?? null).toBeNull();
+
+            const tools = await adminGraphQL(sellerAdminToken, MCP_TOOLS_QUERY);
+            expect(tools.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+            expect(tools.data?.mcpTools ?? null).toBeNull();
+
+            const serverConfig = await adminGraphQL(sellerAdminToken, MCP_SERVER_CONFIG_QUERY);
+            expect(serverConfig.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+            expect(serverConfig.data?.mcpServerConfig ?? null).toBeNull();
+        });
+
+        it('forbids Seller admin from revoking global grants, toggling tools, or pruning global logs', async () => {
+            const revoke = await adminGraphQL(sellerAdminToken, REVOKE_MCP_OAUTH_GRANT, {
+                id: globalGrantGqlId,
+            });
+            expect(revoke.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+
+            const grantAfter = await connection
+                .getRepository(adminCtx, McpOauthGrant)
+                .findOneByOrFail({ id: globalGrantRawId });
+            expect(grantAfter.revokedAt).toBeNull();
+
+            const toggle = await adminGraphQL(sellerAdminToken, SET_MCP_TOOL_ENABLED, {
+                toolName: 'admin_list',
+                toolset: 'admin',
+                enabled: false,
+            });
+            expect(toggle.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+
+            const prune = await adminGraphQL(sellerAdminToken, REMOVE_EXPIRED_LOGS);
+            expect(prune.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
+        });
+
+        it('rejects Seller admin OAuth consent so it cannot mint an isGlobal: true admin token', async () => {
+            const regRes = await registerClient({
+                baseUrl: baseUrl(),
+                body: {
+                    client_name: 'seller-escalation-client',
+                    redirect_uris: ['https://example.com/cb'],
+                    grant_types: ['authorization_code', 'refresh_token'],
+                    token_endpoint_auth_method: 'none',
+                },
+            });
+            expect(regRes.status).toBe(201);
+            const { client_id } = (await regRes.json()) as { client_id: string };
+
+            const authRes = await authorize({
+                baseUrl: baseUrl(),
+                params: {
+                    response_type: 'code',
+                    client_id,
+                    redirect_uri: 'https://example.com/cb',
+                    code_challenge: PLACEHOLDER_CODE_CHALLENGE,
+                    code_challenge_method: 'S256',
+                    resource: `${getIssuer()}/mcp/admin`,
+                },
+            });
+            expect(authRes.status).toBe(302);
+            const requestToken = extractRequestToken(authRes);
+
+            const consent = await submitAdminConsent({
+                baseUrl: baseUrl(),
+                superAdminToken: sellerAdminToken,
+                requestToken,
+                approved: true,
+            });
+            expect(consent.data?.authorizeMcpClient).toBeUndefined();
+            expect(consent.errors?.[0]?.message).toMatch(/Seller context/i);
         });
     });
 
