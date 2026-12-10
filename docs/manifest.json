@@ -4208,7 +4208,7 @@
                   "title": "RequestContext",
                   "slug": "request-context",
                   "file": "docs/reference/typescript-api/request/request-context.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-10T11:53:40Z"
                 },
                 {
                   "title": "RequestContextScope",
@@ -4220,7 +4220,7 @@
                   "title": "RequestContextService",
                   "slug": "request-context-service",
                   "file": "docs/reference/typescript-api/request/request-context-service.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T11:53:40Z"
                 },
                 {
                   "title": "SerializedMarket",
