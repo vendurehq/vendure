@@ -1,3 +1,4 @@
+import { Json } from '@vendure/common/lib/shared-types';
 import { Logger } from '@vendure/core';
 import { Readable, Stream } from 'stream';
 import { format, Url } from 'url';
@@ -16,8 +17,11 @@ export async function serializeAttachments(attachments: EmailAttachment[]): Prom
             contentType: null,
             contentTransferEncoding: null,
             contentDisposition: null,
-            headers: null,
+            href: null,
+            tls: null,
             ...a,
+            headers: toJson(a.headers),
+            httpHeaders: toJson(a.httpHeaders),
             path: a.path ? stringPath(a.path) : null,
             content: JSON.stringify(content),
         };
@@ -43,7 +47,7 @@ export function deserializeAttachments(serializedAttachments: SerializedAttachme
             contentType: nullToUndefined(a.contentType),
             contentTransferEncoding: nullToUndefined(a.contentTransferEncoding),
             contentDisposition: nullToUndefined(a.contentDisposition),
-            headers: nullToUndefined(a.headers),
+            headers: nullToUndefined(a.headers) as EmailAttachment['headers'],
             path: nullToUndefined(a.path),
             content,
         };
@@ -74,6 +78,14 @@ function streamToBuffer(stream: Readable): Promise<Buffer> {
             resolve(Buffer.concat(chunks));
         });
     });
+}
+
+/**
+ * Converts a value to its JSON representation (e.g. `Date` becomes an ISO string and
+ * `undefined` entries are dropped), or `null` if there is nothing to serialize.
+ */
+function toJson(value: unknown): Json {
+    return value == null ? null : (JSON.parse(JSON.stringify(value)) as Json);
 }
 
 function nullToUndefined<T>(input: T | null): T | undefined {

@@ -26,13 +26,12 @@
         "access": "public"
     },
     "dependencies": {
-        "@types/nodemailer": "^8.0.1",
         "dateformat": "^3.0.3",
         "express": "^5.1.0",
         "fs-extra": "^11.2.0",
         "handlebars": "^4.7.9",
         "mjml": "^5.3.0",
-        "nodemailer": "^9.0.1"
+        "nodemailer": "^10.6.3"
     },
     "devDependencies": {
         "@types/dateformat": "^3.0.1",

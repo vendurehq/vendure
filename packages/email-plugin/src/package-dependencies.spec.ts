@@ -5,16 +5,20 @@ import { describe, expect, it } from 'vitest';
 // https://github.com/vendurehq/vendure/issues/4920
 //
 // The public transport-option types re-exported from `types.ts` extend types from
-// `@types/nodemailer` (e.g. `SMTPTransportOptions extends SMTPTransport.Options`), and
-// nodemailer@9 ships no types of its own. `@types/nodemailer` is therefore part of the
-// plugin's PUBLISHED `.d.ts` surface. If it is only a devDependency, consumer projects
-// don't receive it, so `SMTPTransportOptions` loses `host`/`port`/... and their config
-// fails to compile (TS2353) — the reported bug. It must be a runtime `dependency`.
+// nodemailer (e.g. `SMTPTransportOptions extends SMTPTransport.Options`), so nodemailer's
+// type declarations are part of the plugin's PUBLISHED `.d.ts` surface. If the package that
+// provides them is only a devDependency, consumer projects don't receive it, so
+// `SMTPTransportOptions` loses `host`/`port`/... and their config fails to compile (TS2353).
+//
+// Up to nodemailer@9 the declarations lived in `@types/nodemailer`, which therefore had to
+// be a runtime `dependency`. From nodemailer@10 the declarations are bundled with nodemailer
+// itself, so `nodemailer` must be a runtime `dependency` and `@types/nodemailer` is no longer
+// needed.
 //
 // Note: this can only be guarded at the packaging level. A type-level test (see
 // `transport-options.spec-d.ts`) passes regardless of the dev/prod classification because
-// `@types/nodemailer` is always resolvable inside this repo; the failure only manifests in
-// an external consumer's install. This test is the invariant that actually flips between
+// the types are always resolvable inside this repo; the failure only manifests in an
+// external consumer's install. This test is the invariant that actually flips between
 // the buggy and fixed states.
 describe('email-plugin published type dependencies (#4920)', () => {
     const packageRoot = path.join(__dirname, '..');
@@ -32,8 +36,13 @@ describe('email-plugin published type dependencies (#4920)', () => {
         expect(typesLeakNodemailer).toBe(true);
     });
 
-    it('declares @types/nodemailer as a runtime dependency, not a devDependency', () => {
-        expect(pkg.dependencies?.['@types/nodemailer']).toBeTruthy();
-        expect(pkg.devDependencies?.['@types/nodemailer']).toBeUndefined();
+    it('declares nodemailer as a runtime dependency, not a devDependency', () => {
+        expect(pkg.dependencies?.nodemailer).toBeTruthy();
+        expect(pkg.devDependencies?.nodemailer).toBeUndefined();
+    });
+
+    it('requires a nodemailer version that bundles its types (>=10)', () => {
+        const major = Number(/\d+/.exec(pkg.dependencies?.nodemailer ?? '')?.[0]);
+        expect(major).toBeGreaterThanOrEqual(10);
     });
 });
