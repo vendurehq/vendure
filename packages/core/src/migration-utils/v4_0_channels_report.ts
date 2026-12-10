@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
+import { CUSTOMER_ROLE_CODE, DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
@@ -39,6 +39,9 @@ const B2B_MIN_PRODUCT_OVERLAP = 0.9;
  *   can be merged into price lists for customer groups in the default Channel's Store.
  * - `b2bSegmentsWithOtherProducts`: B2B segments with their own product subset. No automatic merge:
  *   price lists and a buyer catalog plugin can replace them.
+ * - `branches`: physical branches or operational stores sharing the same currency, language and tax
+ *   zone, each with its own dedicated StockLocation and/or Channel-scoped Roles (and often its own
+ *   prices). Nothing to merge: they stay separate Stores.
  * - `tenants`: Channels on their own CustomerPool, or with products and Customers which no other
  *   Channel shares. Nothing to merge: they stay separate Stores.
  * - `marketplace`: the Seller Channels which the migration converts to Sellers.
@@ -52,6 +55,7 @@ export type ChannelPatternKind =
     | 'touchpoints'
     | 'b2bSegments'
     | 'b2bSegmentsWithOtherProducts'
+    | 'branches'
     | 'tenants'
     | 'marketplace';
 
@@ -176,10 +180,11 @@ export interface ReportChannel {
  * suggests merges for the patterns it detects. It only reads, so it is safe to run against
  * production before the v4 migration. `vendure migrate channels` prints it.
  *
- * - **Patterns:** regions, touchpoints, B2B segments, tenants and marketplace Sellers (see
- *   {@link ChannelPatternKind}). The detection compares the products, promotions, prices,
- *   currencies, languages, tax zones and Customers of the Channels. It is a suggestion: the
- *   migration turns every Channel into a Store, or a Seller, whatever the report says.
+ * - **Patterns:** regions, touchpoints, B2B segments, branches, tenants and marketplace Sellers
+ *   (see {@link ChannelPatternKind}). The detection compares the products, promotions, prices,
+ *   currencies, languages, tax zones, StockLocations, Roles and Customers of the Channels. It is a
+ *   suggestion: the migration turns every Channel into a Store, or a Seller, whatever the report
+ *   says.
  * - **Review items:** the Administrators with grants on the default Channel, Store Roles with
  *   global-only permissions, shared StockLocations and their owners, the Promotions, ShippingMethods
  *   and PaymentMethods which are copied, slug and SKU conflicts, and `PoolScoped` plugin entity rows
@@ -226,11 +231,11 @@ export async function buildChannelsMigrationReport(
         'stockLocationId',
         channels,
     );
-    const dedicatedStockLocationChannelIds = new Set<string>();
+    const ownStockLocationCounts = new Map<string, number>();
     for (const locationChannels of stockLocationMemberships.values()) {
         const { owner, shared } = chooseStockLocationOwner(locationChannels, defaultChannel);
         if (!shared && owner.id !== defaultChannel.id) {
-            dedicatedStockLocationChannelIds.add(owner.id);
+            ownStockLocationCounts.set(owner.id, (ownStockLocationCounts.get(owner.id) ?? 0) + 1);
         }
     }
     return {
@@ -239,8 +244,9 @@ export async function buildChannelsMigrationReport(
             ...(await detectPatterns(
                 sql,
                 channels.filter(c => !sellerIds.has(c.id)),
+                channels,
                 defaultChannel,
-                dedicatedStockLocationChannelIds,
+                ownStockLocationCounts,
             )),
             ...marketplacePattern(sellerChannels),
         ],
@@ -394,19 +400,77 @@ async function readPriceDifferences(
     return (a, b) => pairs.get(`${a}:${b}`) ?? { shared: 0, differing: 0 };
 }
 
+/**
+ * For each Channel other than the default Channel, the number of non-customer, non-API-key-only
+ * Roles assigned exclusively to that Channel.
+ */
+async function readOwnRoleCounts(
+    sql: MigrationSql,
+    channels: ReportChannel[],
+    defaultChannel: ReportChannel,
+): Promise<(channelId: string) => number> {
+    if (!(await sql.hasTable('role_channels_channel')) || !(await sql.hasTable('role'))) {
+        return () => 0;
+    }
+    const { esc, tbl } = sql;
+    const roleCodes = new Map(
+        (
+            await sql.rows<{ id: ID; code: string }>(
+                `SELECT ${esc('id')} AS ${esc('id')}, ${esc('code')} AS ${esc('code')} FROM ${tbl('role')}`,
+            )
+        ).map(row => [String(row.id), row.code]),
+    );
+    const apiKeyOnlyRoles = new Set<string>();
+    if ((await sql.hasTable('api_key')) && (await sql.hasTable('user_roles_role'))) {
+        for (const row of await sql.rows<{
+            roleId: ID;
+            totalHolders: unknown;
+            apiKeyHolders: unknown;
+        }>(
+            `SELECT ur.${esc('roleId')} AS ${esc('roleId')},
+                 COUNT(*) AS ${esc('totalHolders')},
+                 SUM(CASE WHEN k.${esc('userId')} IS NOT NULL THEN 1 ELSE 0 END) AS ${esc('apiKeyHolders')}
+             FROM ${tbl('user_roles_role')} ur
+             LEFT JOIN ${tbl('api_key')} k ON k.${esc('userId')} = ur.${esc('userId')}
+             GROUP BY ur.${esc('roleId')}`,
+        )) {
+            const total = Number(row.totalHolders);
+            if (total > 0 && total === Number(row.apiKeyHolders ?? 0)) {
+                apiKeyOnlyRoles.add(String(row.roleId));
+            }
+        }
+    }
+    const memberships = await readMemberships(sql, 'role_channels_channel', 'roleId', channels);
+    const counts = new Map<string, number>();
+    for (const [roleId, roleChannels] of memberships) {
+        const code = roleCodes.get(roleId);
+        if (!code || code === CUSTOMER_ROLE_CODE || apiKeyOnlyRoles.has(roleId)) {
+            continue;
+        }
+        if (roleChannels.length === 1 && roleChannels[0].id !== defaultChannel.id) {
+            const channelId = roleChannels[0].id;
+            counts.set(channelId, (counts.get(channelId) ?? 0) + 1);
+        }
+    }
+    return channelId => counts.get(channelId) ?? 0;
+}
+
 const percent = (ratio: number) => `${Math.round(ratio * 100)}%`;
 const sameList = (a: string[], b: string[]) => a.length === b.length && a.every((x, i) => x === b[i]);
 
 async function detectPatterns(
     sql: MigrationSql,
     storeChannels: ReportChannel[],
+    allChannels: ReportChannel[],
     defaultChannel: ReportChannel,
-    dedicatedStockLocationChannelIds: Set<string>,
+    ownStockLocationCounts: Map<string, number>,
 ): Promise<ChannelPattern[]> {
     const products = await readOverlaps(sql, 'product_channels_channel', 'productId', 'product');
     const promotions = await readOverlaps(sql, 'promotion_channels_channel', 'promotionId', 'promotion');
     const customers = await readOverlaps(sql, 'customer_channels_channel', 'customerId', 'customer');
     const prices = await readPriceDifferences(sql);
+    const ownStockLocations = (channelId: string) => ownStockLocationCounts.get(channelId) ?? 0;
+    const ownRoles = await readOwnRoleCounts(sql, allChannels, defaultChannel);
     const others = storeChannels
         .filter(c => c.id !== defaultChannel.id)
         .sort((a, b) => compareStrings(a.code, b.code) || compareIdsForLockOrder(a.id, b.id));
@@ -457,14 +521,16 @@ async function detectPatterns(
                 a.taxZoneId === b.taxZoneId ? '' : 'the default tax zone',
             ].filter(Boolean);
             const price = prices(a.id, b.id);
+            const hasDistinctOperationalBoundaries =
+                (ownStockLocations(a.id) > 0 && ownStockLocations(b.id) > 0) ||
+                ownRoles(a.id) > 0 ||
+                ownRoles(b.id) > 0;
             if (
+                !hasDistinctOperationalBoundaries &&
                 productOverlap >= TOUCHPOINT_MIN_PRODUCT_OVERLAP &&
                 !differences.length &&
                 price.shared > 0 &&
-                price.differing === 0 &&
-                // Two physical branches that each own a dedicated StockLocation are not touchpoints
-                // of one Store, even when they happen to share the same prices
-                !(dedicatedStockLocationChannelIds.has(a.id) && dedicatedStockLocationChannelIds.has(b.id))
+                price.differing === 0
             ) {
                 touchpointPairs.push([a, b, `${a.code} and ${b.code}: the same products and prices`]);
             } else if (
@@ -498,17 +564,51 @@ async function detectPatterns(
             suggestion: 'Merge into Markets of one Store.',
         });
     }
-    // B2B segments, among the Channels in no group: the default Channel's currency and products,
-    // other prices, Customers of their own, and no dedicated physical StockLocation of their own
+    // Branches, among the Channels in no group: physical branches or operational stores with their
+    // own dedicated StockLocation, or multiple Channels with their own Channel-scoped Roles.
+    // Merging them into SalesChannels or PriceLists would break per-branch StockLocation ownership,
+    // indexed prices and staff RBAC.
     const grouped = new Set([...touchpointPairs, ...regionPairs].flatMap(([a, b]) => [a.id, b.id]));
+    const ungrouped = candidates.filter(channel => !grouped.has(channel.id));
+    const channelsWithOwnRoles = ungrouped.filter(c => ownRoles(c.id) > 0);
+    const branches = ungrouped.filter(
+        c => ownStockLocations(c.id) > 0 || (channelsWithOwnRoles.length >= 2 && ownRoles(c.id) > 0),
+    );
+    if (branches.length) {
+        const branchSignals = branches
+            .map(c => {
+                const locations = ownStockLocations(c.id);
+                const roles = ownRoles(c.id);
+                const price = prices(c.id, defaultChannel.id);
+                const parts = [
+                    locations ? `${locations} own StockLocation(s)` : '',
+                    roles ? `${roles} Channel-scoped Role(s)` : '',
+                    price.differing
+                        ? `${price.differing} of ${price.shared} prices differ from ${DEFAULT_CHANNEL_CODE}`
+                        : '',
+                ].filter(Boolean);
+                return `${c.code}: ${parts.join(', ')}`;
+            })
+            .sort(compareStrings);
+        patterns.push({
+            kind: 'branches',
+            channelCodes: codes(branches),
+            signals: branchSignals,
+            mergeInto: null,
+            suggestion:
+                'Nothing to merge: they stay separate Stores so each branch keeps its own StockLocation, prices and Roles.',
+        });
+    }
+    // B2B segments, among the Channels in no group and not branches: the default Channel's currency
+    // and products, other prices, Customers of their own
+    const branchIds = new Set(branches.map(c => c.id));
     const segments: ReportChannel[] = [];
     const segmentsWithOtherProducts: ReportChannel[] = [];
     const segmentSignals: string[] = [];
     const otherProductSignals: string[] = [];
-    for (const c of candidates.filter(channel => !grouped.has(channel.id))) {
+    for (const c of ungrouped.filter(channel => !branchIds.has(channel.id))) {
         const price = prices(c.id, defaultChannel.id);
         if (
-            dedicatedStockLocationChannelIds.has(c.id) ||
             c.currencies[0] !== defaultChannel.currencies[0] ||
             price.differing === 0 ||
             customers.count(c.id) === 0

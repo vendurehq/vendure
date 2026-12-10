@@ -92,11 +92,13 @@ describe('migrateChannelsFromV3() with multi-branch quick-commerce archetype', (
         ]);
     });
 
-    it('buildChannelsMigrationReport() does not misclassify branches and reports shared method copies', async () => {
+    it('buildChannelsMigrationReport() classifies branches as branches (mergeInto: null) and reports shared method copies', async () => {
         const report = await buildChannelsMigrationReport(queryRunner);
-        // Physical branches with dedicated per-branch StockLocations must not be misclassified
-        // as b2bSegments (mergeInto: 'priceLists') or touchpoints (mergeInto: 'salesChannels')
-        expect(report.patterns).toEqual([]);
+        // Physical branches with dedicated per-branch StockLocations and Channel-scoped Roles
+        // must be classified as branches (mergeInto: null), not b2bSegments or touchpoints
+        expect(report.patterns.map(p => [p.kind, p.channelCodes, p.mergeInto])).toEqual([
+            ['branches', ['branch-east', 'branch-north', 'branch-south', 'branch-west'], null],
+        ]);
         expect(report.review.sharedStockLocations).toEqual([]);
         expect(report.review.defaultChannelAdmins?.users.map(u => u.identifier).sort()).toEqual([
             'catalog-hq@example.com',
