@@ -17,6 +17,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
@@ -183,23 +184,37 @@ export class FulfillmentService {
                 relations: ['lines'],
             });
             const orderLinesIds = unique(fulfillment.lines.map(lines => lines.orderLineId));
-            const orders = await this.connection
-                .getRepository(txCtx, Order)
-                .createQueryBuilder('order')
-                .leftJoinAndSelect('order.lines', 'line')
-                .leftJoinAndSelect('order.channels', 'orderChannel')
-                .where('line.id IN (:...lineIds)', { lineIds: orderLinesIds })
-                .getMany();
-            // Fulfillment is not ChannelAware, so the owning Orders are its only Channel boundary.
-            // A transition creates stock movements, so without this check an administrator scoped
-            // to one Channel can change another Channel's stock levels. The length check is not
-            // redundant: Array.every returns true for an empty array, so a Fulfillment with no
-            // owning Order would pass the Channel test. The Channels come from the join above, so
-            // this costs no extra query.
-            const ownedByActiveChannel =
-                0 < orders.length &&
-                orders.every(order => order.channels.some(channel => idsAreEqual(channel.id, txCtx.storeId)));
-            if (!ownedByActiveChannel) {
+            const orders = orderLinesIds.length
+                ? await this.connection
+                      .getRepository(txCtx, Order)
+                      .createQueryBuilder('order')
+                      .leftJoinAndSelect('order.lines', 'line')
+                      .leftJoinAndSelect('order.channels', 'orderChannel')
+                      .where('line.id IN (:...lineIds)', { lineIds: orderLinesIds })
+                      .getMany()
+                : [];
+            // Fulfillment is not ChannelAware, so the owning Orders are its only Channel and Seller
+            // boundary. A transition creates stock movements, so without this check a Store- or
+            // Seller-scoped administrator can change another Store's or Seller's stock levels. The
+            // length check is not redundant: Array.every returns true for an empty array, so a
+            // Fulfillment with no owning Order would pass the test.
+            let ownedByActiveScope: boolean;
+            if (orders.length === 0) {
+                ownedByActiveScope = false;
+            } else if (readsSellerRowsOnly(txCtx)) {
+                const orderIds = orders.map(order => order.id);
+                const visibleOrdersQb = this.connection
+                    .getRepository(txCtx, Order)
+                    .createQueryBuilder('order')
+                    .where('order.id IN (:...orderIds)', { orderIds });
+                restrictToSellerRows(visibleOrdersQb, txCtx);
+                ownedByActiveScope = (await visibleOrdersQb.getCount()) === orderIds.length;
+            } else {
+                ownedByActiveScope = orders.every(order =>
+                    order.channels.some(channel => idsAreEqual(channel.id, txCtx.storeId)),
+                );
+            }
+            if (!ownedByActiveScope) {
                 throw new EntityNotFoundError('Fulfillment', fulfillmentId);
             }
             const fromState = fulfillment.state;
