@@ -2,7 +2,7 @@
 title: "ChannelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/channel.service.ts" sourceLine="116" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/channel.service.ts" sourceLine="119" packageName="@vendure/core" />
 
 Contains methods relating to [Channel](/reference/typescript-api/entities/channel#channel) entities.
 
@@ -19,6 +19,7 @@ class ChannelService {
     findAll(ctx: RequestContext, options?: ListQueryOptions<Channel>, relations?: RelationPaths<Channel>) => Promise<PaginatedList<Channel>>;
     findAllVisible(ctx: RequestContext, options?: ListQueryOptions<Channel>, permissions?: Permission[]) => Promise<PaginatedList<Channel>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Channel | undefined>;
+    findOneVisible(ctx: RequestContext, id: ID, permissions?: Permission[]) => Promise<Channel | undefined>;
     create(ctx: RequestContext, input: CreateChannelInput) => Promise<ErrorResultUnion<CreateChannelResult, Channel>>;
     update(ctx: RequestContext, input: UpdateChannelInput) => Promise<ErrorResultUnion<UpdateChannelResult, Channel>>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
@@ -94,6 +95,13 @@ only the visible rows. A context with no active user is not restricted.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | undefined>`}   />
 
 
+### findOneVisible
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, permissions?: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | undefined>`}  since="4.0.0"  />
+
+Returns the Channel with the given id if it is visible to the active user under the same
+scope rules as `findAllVisible`. Returns `undefined` otherwise so Channels outside the
+active user's scope (and their tokens) are not disclosed.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateChannelInput) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><CreateChannelResult, <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>>`}   />

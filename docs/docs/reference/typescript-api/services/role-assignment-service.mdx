@@ -39,6 +39,7 @@ class RoleAssignmentService {
     assertValidApiKeyGrants(ctx: RequestContext, pairs: RoleAssignmentPair[]) => Promise<void>;
     getDeprecatedInputPairs(ctx: RequestContext, roleIds: ID[]) => Promise<RoleAssignmentPair[]>;
     getRequestedRoleAssignments(ctx: RequestContext, input: { roleIds?: ID[] | null; roleAssignments?: RoleAssignmentInput[] | null }) => Promise<RoleAssignmentPair[]>;
+    assertCanReplaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]) => Promise<void>;
     replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]) => Promise<void>;
     createAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<void>;
     deleteAssignments(ctx: RequestContext, userId: ID, pairs: RoleAssignmentPair[]) => Promise<void>;
@@ -218,23 +219,21 @@ authentication strategy returns all resolve their pairs here.
 The pairs a create input requests: its `roleAssignments`, or for the deprecated `roleIds`
 input (since 4.0.0) the pairs of `getDeprecatedInputPairs`. Throws if both are
 given, or if a scope does not match its kind. Remove the `roleIds` alternative in v5.0.0.
-### replaceRolesFromRoleIds
+### assertCanReplaceRolesFromRoleIds
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, roleIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}  since="4.0.0"  />
 
-Implements the deprecated `roleIds` inputs of the administrator and API-key update
-mutations, which replace the User's Roles at the scope `getDeprecatedInputPairs` assigns
-them at: the global assignments in a request to the default Channel, and those in the
-request's Store in a request to any other Channel, as in v3. The SuperAdmin Role is held
-globally: a request to the default Channel, where the v3 SuperAdmin Role was, replaces it
-with the other global assignments, and a request to any other Channel can add it but not
-remove it. Assignments at any other scope are left alone. The replacement is applied as deltas: pairs not yet held are granted through
-`assign`, and pairs held but absent from `roleIds` are revoked through `remove`, so
-every changed pair is authorized by `RoleService.canGrant`. A `roleIds` list which omits
-a pair the active user may not revoke fails rather than being applied in part.
+Validates upfront that the active user holds the subject's update permission
+(`UpdateAdministrator` or `UpdateApiKey`) at every scope that
+`replaceRolesFromRoleIds` would touch (both requested targets and existing assignments
+that would be removed). Callers that perform other writes before calling
+`replaceRolesFromRoleIds` can call this first so a denied scope leaves no partial changes
+behind even outside a transaction.
+### replaceRolesFromRoleIds
 
-The `roleIds` inputs are deprecated since 4.0.0 in favor of the `assignRolesToUser` and
-`removeRolesFromUser` mutations. Remove this method in v5.0.0 together with them.
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, roleIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<void>`}   />
+
+
 ### createAssignments
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, userId: <a href='/reference/typescript-api/common/id#id'>ID</a>, pairs: <a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]) => Promise<void>`}   />

@@ -2,7 +2,7 @@
 title: "SellerService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="48" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="49" packageName="@vendure/core" />
 
 Contains methods relating to [Seller](/reference/typescript-api/entities/seller#seller) entities.
 
@@ -12,7 +12,7 @@ class SellerService {
     initSellers() => ;
     findAll(ctx: RequestContext, options?: ListQueryOptions<Seller>) => Promise<PaginatedList<Translated<Seller>>>;
     findAllVisible(ctx: RequestContext, options: ListQueryOptions<Seller> | undefined, permissions: Permission[]) => Promise<PaginatedList<Translated<Seller>>>;
-    findOne(ctx: RequestContext, sellerId: ID) => Promise<Translated<Seller> | undefined>;
+    findOne(ctx: RequestContext, sellerId: ID, options?: { permissions?: Permission[]; includeListedStores?: boolean }) => Promise<Translated<Seller> | undefined>;
     create(ctx: RequestContext, input: CreateSellerInput) => Promise<Translated<Seller>>;
     update(ctx: RequestContext, input: UpdateSellerInput) => Promise<Translated<Seller>>;
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
@@ -43,9 +43,15 @@ Channels whose Store they hold one on. The totals and the pagination count only 
 visible rows. A context with no active user is not restricted.
 ### findOne
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<Translated<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: { permissions?: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]; includeListedStores?: boolean }) => Promise<Translated<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>> | undefined>`}   />
 
+Returns the Seller with the given id if visible in the current context.
 
+On the Admin API (or when `options.permissions` is specified), visibility follows the same
+scope rules as `findAllVisible`: global permission, permission on the Seller itself,
+or permission on a Store whose Channel names the Seller. Pass `{ includeListedStores: true }`
+for entity field resolvers (such as `Listing.seller` and `Order.seller`) or Store-scoped
+`taxOrigins` updates where a Store in which the Seller has a Listing may also read the Seller.
 ### create
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateSellerInput) => Promise<Translated<<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>>>`}   />
