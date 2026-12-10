@@ -4220,7 +4220,7 @@
                   "title": "RequestContextService",
                   "slug": "request-context-service",
                   "file": "docs/reference/typescript-api/request/request-context-service.mdx",
-                  "lastModified": "2026-12-10T11:53:40Z"
+                  "lastModified": "2026-12-10T15:53:34Z"
                 },
                 {
                   "title": "SerializedMarket",
@@ -4442,7 +4442,7 @@
                   "title": "AssetService",
                   "slug": "asset-service",
                   "file": "docs/reference/typescript-api/services/asset-service.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-10T15:53:34Z"
                 },
                 {
                   "title": "AuthService",
@@ -4496,7 +4496,7 @@
                   "title": "ChannelService",
                   "slug": "channel-service",
                   "file": "docs/reference/typescript-api/services/channel-service.mdx",
-                  "lastModified": "2026-12-08T07:54:22Z"
+                  "lastModified": "2026-12-10T15:53:34Z"
                 },
                 {
                   "title": "CollectionService",
@@ -4700,7 +4700,7 @@
                   "title": "RoleAssignmentService",
                   "slug": "role-assignment-service",
                   "file": "docs/reference/typescript-api/services/role-assignment-service.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
+                  "lastModified": "2026-12-10T15:53:34Z"
                 },
                 {
                   "title": "RoleService",
@@ -4724,7 +4724,7 @@
                   "title": "SellerService",
                   "slug": "seller-service",
                   "file": "docs/reference/typescript-api/services/seller-service.mdx",
-                  "lastModified": "2026-12-10T15:09:37Z"
+                  "lastModified": "2026-12-10T15:53:34Z"
                 },
                 {
                   "title": "SessionService",
@@ -5156,7 +5156,7 @@
                   "title": "SimpleGraphQLClient",
                   "slug": "simple-graph-qlclient",
                   "file": "docs/reference/typescript-api/testing/simple-graph-qlclient.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-10T15:53:34Z"
                 },
                 {
                   "title": "Store Helpers",
