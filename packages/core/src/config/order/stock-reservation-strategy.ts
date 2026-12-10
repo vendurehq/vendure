@@ -5,27 +5,6 @@ import { Order } from '../../entity/order/order.entity';
 
 /**
  * @description
- * The reservation which a {@link StockReservationStrategy} asks for an {@link OrderLine}.
- *
- * @docsCategory orders
- * @since 4.0.0
- */
-export interface OrderLineStockReservation {
-    /**
-     * @description
-     * The number of units to reserve. It can be less than the quantity of the line, for example
-     * to limit how much one cart can hold. Values above the quantity of the line are reduced to it.
-     */
-    quantity: number;
-    /**
-     * @description
-     * When the reservation stops counting.
-     */
-    expiresAt: Date;
-}
-
-/**
- * @description
  * This strategy decides whether the lines of an active Order reserve stock, how many units, and
  * for how long. A reserved unit cannot be added to another Order: the saleable stock of a
  * {@link ProductVariant} is reduced by the active reservations of the other Orders.
@@ -69,12 +48,18 @@ export interface OrderLineStockReservation {
 export interface StockReservationStrategy extends InjectableStrategy {
     /**
      * @description
-     * Returns the reservation of the given line of an active Order, or `undefined` to reserve
-     * nothing. The `customer` of the Order, with its `user`, is loaded when the Order has one.
+     * Returns when the stock which the given active Order reserves stops counting, or `undefined`
+     * to reserve nothing for the Order. All the reservations of the Order get this expiry. The
+     * `customer` of the Order, with its `user`, is loaded when the Order has one.
      */
-    getReservation(
-        ctx: RequestContext,
-        order: Order,
-        orderLine: OrderLine,
-    ): OrderLineStockReservation | undefined | Promise<OrderLineStockReservation | undefined>;
+    getReservationExpiry(ctx: RequestContext, order: Order): Date | undefined | Promise<Date | undefined>;
+
+    /**
+     * @description
+     * Returns the number of units which the given line of an active Order reserves. It can be less
+     * than the quantity of the line, for example to limit how much one cart can hold. Values above
+     * the quantity of the line are reduced to it, and 0 reserves nothing for the line. The
+     * `customer` of the Order, with its `user`, is loaded when the Order has one.
+     */
+    getQuantityToReserve(ctx: RequestContext, order: Order, orderLine: OrderLine): number | Promise<number>;
 }
