@@ -36,6 +36,7 @@
         "@types/cross-spawn": "^6.0.6",
         "@types/fs-extra": "^11.0.4",
         "@types/semver": "^7.5.8",
+        "@vendure-io/ui": "3.0.0-next.10",
         "@vendure/core": "3.8.2",
         "rimraf": "^5.0.5",
         "ts-node": "^10.9.2",
@@ -62,6 +63,7 @@
                 "{projectRoot}/**/*",
                 "sharedGlobals",
                 "{workspaceRoot}/skills/**/*",
+                "{workspaceRoot}/node_modules/@vendure-io/ui/skills/**/*",
                 "{workspaceRoot}/packages/cli/src/commands/mcp/install/client-config.ts"
             ]
         }
