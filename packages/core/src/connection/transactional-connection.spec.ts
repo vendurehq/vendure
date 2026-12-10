@@ -65,7 +65,12 @@ describe('TransactionalConnection', () => {
             logger: queryLogger,
         });
         await dataSource.initialize();
-        connection = new TransactionalConnection(dataSource, {} as any, { authOptions: {} } as any);
+        connection = new TransactionalConnection(
+            dataSource,
+            {} as any,
+            { authOptions: {} } as any,
+            {} as any,
+        );
         ctx = RequestContext.empty();
     });
 
@@ -134,6 +139,7 @@ describe('TransactionalConnection', () => {
                 { options: { type } } as any,
                 transactionWrapper as any,
                 { authOptions: {} } as any,
+                {} as any,
             );
             const txCtx = RequestContext.empty();
             (txCtx as any)[TRANSACTION_MANAGER_KEY] = manager;
@@ -169,14 +175,24 @@ describe('TransactionalConnection', () => {
         it('with requireReadCommitted, goes by the isolation level of the transaction, not the default', async () => {
             // The default is READ COMMITTED, but this transaction asked for REPEATABLE READ.
             expect(
-                await lockModeOn('mysql', { requireReadCommitted: true }, 'READ COMMITTED', 'REPEATABLE READ'),
+                await lockModeOn(
+                    'mysql',
+                    { requireReadCommitted: true },
+                    'READ COMMITTED',
+                    'REPEATABLE READ',
+                ),
             ).toBeUndefined();
             expect(
                 await lockModeOn('postgres', { requireReadCommitted: true }, undefined, 'REPEATABLE READ'),
             ).toBeUndefined();
             // The default is REPEATABLE READ, but this transaction asked for READ COMMITTED.
             expect(
-                await lockModeOn('mariadb', { requireReadCommitted: true }, 'REPEATABLE READ', 'READ COMMITTED'),
+                await lockModeOn(
+                    'mariadb',
+                    { requireReadCommitted: true },
+                    'REPEATABLE READ',
+                    'READ COMMITTED',
+                ),
             ).toBe('pessimistic_write');
         });
     });

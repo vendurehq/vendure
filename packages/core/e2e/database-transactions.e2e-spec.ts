@@ -139,6 +139,22 @@ describe('Transaction infrastructure', () => {
         expect(!!verify.users.find(u => u.identifier === 'test4')).toBe(true);
     });
 
+    it('rolls back the writes of a context which RequestContextService.create() made from the caller', async () => {
+        try {
+            await adminClient.query(createTestAdministratorInCreatedContextDocument, {
+                emailAddress: 'created-context',
+                fail: true,
+            });
+            fail('Should have thrown');
+        } catch (e: any) {
+            expect(e.message).toContain('Failed!');
+        }
+
+        const { verify } = await adminClient.query<VerifyResult>(verifyTestDocument);
+
+        expect(verify.users.find(u => u.identifier === 'created-context')).toBeUndefined();
+    });
+
     it('failing mutation inside connection.withTransaction() wrapper with request context', async () => {
         try {
             await adminClient.query(createTestAdministrator5Document, {
@@ -375,6 +391,17 @@ const createTestAdministrator2Document = graphql(
     `
         mutation CreateTestAdmin2($emailAddress: String!, $fail: Boolean!) {
             createTestAdministrator2(emailAddress: $emailAddress, fail: $fail) {
+                ...CreatedAdmin
+            }
+        }
+    `,
+    [createdAdminFragment],
+);
+
+const createTestAdministratorInCreatedContextDocument = graphql(
+    `
+        mutation CreateTestAdminInCreatedContext($emailAddress: String!, $fail: Boolean!) {
+            createTestAdministratorInCreatedContext(emailAddress: $emailAddress, fail: $fail) {
                 ...CreatedAdmin
             }
         }
