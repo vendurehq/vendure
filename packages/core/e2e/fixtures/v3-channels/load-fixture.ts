@@ -61,6 +61,7 @@ import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
     assignFixtureShippingMethodsDocument,
+    assignPaymentMethodsDocument,
     createFixtureApiKeyDocument,
     createFixtureCustomerPoolDocument,
     createPaymentMethodDocument,
@@ -418,6 +419,55 @@ async function buildFixture(
         for (const code of codes.filter(c => c !== DEFAULT)) {
             await adminClient.query(assignPromotionsToChannelDocument, {
                 input: { channelId: channel(code).id, promotionIds: [createPromotion.id] },
+            });
+        }
+    }
+
+    for (const { code, channels: codes } of fixture.shippingMethods ?? []) {
+        const { createShippingMethod } = await adminClient.query(createShippingMethodDocument, {
+            input: {
+                code,
+                fulfillmentHandler: 'manual-fulfillment',
+                checker: {
+                    code: 'default-shipping-eligibility-checker',
+                    arguments: [{ name: 'orderMinimum', value: '0' }],
+                },
+                calculator: {
+                    code: 'default-shipping-calculator',
+                    arguments: [
+                        { name: 'rate', value: '500' },
+                        { name: 'includesTax', value: 'auto' },
+                        { name: 'taxRate', value: '0' },
+                    ],
+                },
+                translations: [{ languageCode: LanguageCode.en, name: code, description: '' }],
+            },
+        });
+        for (const channelCode of codes.filter(c => c !== DEFAULT)) {
+            await adminClient.query(assignFixtureShippingMethodsDocument, {
+                input: {
+                    channelId: channel(channelCode).id,
+                    shippingMethodIds: [createShippingMethod.id],
+                },
+            });
+        }
+    }
+
+    for (const { code, channels: codes } of fixture.paymentMethods ?? []) {
+        const { createPaymentMethod } = await adminClient.query(createPaymentMethodDocument, {
+            input: {
+                code,
+                enabled: true,
+                handler: { code: testSuccessfulPaymentMethod.code, arguments: [] },
+                translations: [{ languageCode: LanguageCode.en, name: code, description: '' }],
+            },
+        });
+        for (const channelCode of codes.filter(c => c !== DEFAULT)) {
+            await adminClient.query(assignPaymentMethodsDocument, {
+                input: {
+                    channelId: channel(channelCode).id,
+                    paymentMethodIds: [createPaymentMethod.id],
+                },
             });
         }
     }

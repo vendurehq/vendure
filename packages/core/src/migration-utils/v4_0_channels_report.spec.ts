@@ -622,10 +622,11 @@ describe('buildChannelsMigrationReport() cross-DB determinism', () => {
                 [4, 'bobs-parts-admin', 'UpdateCountry,ReadCountry'],
                 [5, 'alices-wares-admin', 'UpdateCountry,ReadCountry'],
             ])) {
-                await queryRunner.query(
-                    `INSERT INTO "role" ("id", "code", "permissions") VALUES (?, ?, ?)`,
-                    [id, code, permissions],
-                );
+                await queryRunner.query(`INSERT INTO "role" ("id", "code", "permissions") VALUES (?, ?, ?)`, [
+                    id,
+                    code,
+                    permissions,
+                ]);
             }
             for (const [userId, roleId] of maybeReverse<readonly [number, number]>([
                 [2, 2],
@@ -757,13 +758,16 @@ describe('buildChannelsMigrationReport() cross-DB determinism', () => {
             ]);
 
             (queryRunner.manager as any).getRepository = () => ({
-                find: () =>
-                    Promise.resolve(maybeReverse(channelRows.map(r => ({ id: r.id, code: r.code })))),
+                find: () => Promise.resolve(maybeReverse(channelRows.map(r => ({ id: r.id, code: r.code })))),
             });
 
             if (reverse) {
                 const rawQuery = queryRunner.query.bind(queryRunner);
-                queryRunner.query = (async (query: string, parameters?: any[], useStructuredResult?: boolean) => {
+                queryRunner.query = (async (
+                    query: string,
+                    parameters?: any[],
+                    useStructuredResult?: boolean,
+                ) => {
                     const res = await rawQuery(query, parameters, useStructuredResult as any);
                     return Array.isArray(res) ? [...res].reverse() : res;
                 }) as QueryRunner['query'];
@@ -806,10 +810,9 @@ describe('buildChannelsMigrationReport() cross-DB determinism', () => {
         expect(forward.patterns.find(p => p.kind === 'touchpoints')?.signals).toEqual([
             'app and web: the same products and prices',
         ]);
-        expect(forward.patterns.find(p => p.kind === 'b2bSegments')?.signals.map(s => s.split(':')[0])).toEqual([
-            'education',
-            'wholesale',
-        ]);
+        expect(
+            forward.patterns.find(p => p.kind === 'b2bSegments')?.signals.map(s => s.split(':')[0]),
+        ).toEqual(['education', 'wholesale']);
         expect(forward.patterns.find(p => p.kind === 'marketplace')?.signals).toEqual([
             'alices-wares: Seller + Store',
             'bobs-parts: Seller',
@@ -822,5 +825,116 @@ describe('buildChannelsMigrationReport() cross-DB determinism', () => {
             { entity: 'TestPoolThing', id: '2', pools: ['_tenant', 'acme', 'globex'] },
             { entity: 'TestPoolThing', id: '10', pools: ['acme', 'globex'] },
         ]);
+    });
+});
+
+describe('buildChannelsMigrationReport() multi-branch quick-commerce pattern detection', () => {
+    async function runMultiBranchReport(pricesByChannel: Record<string, number>) {
+        const dataSource = new DataSource({
+            type: 'better-sqlite3',
+            database: ':memory:',
+        });
+        await dataSource.initialize();
+        const queryRunner = dataSource.createQueryRunner();
+        try {
+            for (const ddl of [
+                `CREATE TABLE channel (
+                    id INTEGER PRIMARY KEY,
+                    code TEXT NOT NULL,
+                    createdAt TEXT NOT NULL,
+                    defaultCurrencyCode TEXT NOT NULL,
+                    availableCurrencyCodes TEXT,
+                    defaultLanguageCode TEXT NOT NULL,
+                    availableLanguageCodes TEXT,
+                    defaultTaxZoneId INTEGER
+                )`,
+                `CREATE TABLE product (id INTEGER PRIMARY KEY, deletedAt TEXT)`,
+                `CREATE TABLE product_translation (baseId INTEGER, languageCode TEXT, slug TEXT)`,
+                `CREATE TABLE product_variant (id INTEGER PRIMARY KEY, sku TEXT, productId INTEGER, deletedAt TEXT)`,
+                `CREATE TABLE product_channels_channel (productId INTEGER, channelId INTEGER)`,
+                `CREATE TABLE product_variant_price (variantId INTEGER, channelId INTEGER, currencyCode TEXT, price INTEGER)`,
+                `CREATE TABLE promotion (id INTEGER PRIMARY KEY, deletedAt TEXT)`,
+                `CREATE TABLE promotion_translation (baseId INTEGER, name TEXT)`,
+                `CREATE TABLE promotion_channels_channel (promotionId INTEGER, channelId INTEGER)`,
+                `CREATE TABLE shipping_method (id INTEGER PRIMARY KEY, code TEXT, deletedAt TEXT)`,
+                `CREATE TABLE shipping_method_channels_channel (shippingMethodId INTEGER, channelId INTEGER)`,
+                `CREATE TABLE payment_method (id INTEGER PRIMARY KEY, code TEXT)`,
+                `CREATE TABLE payment_method_channels_channel (paymentMethodId INTEGER, channelId INTEGER)`,
+                `CREATE TABLE customer (id INTEGER PRIMARY KEY, deletedAt TEXT)`,
+                `CREATE TABLE customer_channels_channel (customerId INTEGER, channelId INTEGER)`,
+                `CREATE TABLE stock_location (id INTEGER PRIMARY KEY, name TEXT)`,
+                `CREATE TABLE stock_location_channels_channel (stockLocationId INTEGER, channelId INTEGER)`,
+                `CREATE TABLE collection (id INTEGER PRIMARY KEY, deletedAt TEXT)`,
+                `CREATE TABLE collection_translation (baseId INTEGER, languageCode TEXT, slug TEXT)`,
+                `CREATE TABLE collection_channels_channel (collectionId INTEGER, channelId INTEGER)`,
+            ]) {
+                await queryRunner.query(ddl);
+            }
+            const channels = [
+                { id: 1, code: '__default_channel__' },
+                { id: 2, code: 'branch-north' },
+                { id: 3, code: 'branch-south' },
+                { id: 4, code: 'branch-east' },
+            ];
+            for (const c of channels) {
+                await queryRunner.query(
+                    `INSERT INTO channel VALUES (?, ?, '2026-01-01T00:00:00Z', 'USD', 'USD', 'en', 'en', 1)`,
+                    [c.id, c.code],
+                );
+            }
+            await queryRunner.query(`INSERT INTO product VALUES (1, NULL), (2, NULL)`);
+            await queryRunner.query(
+                `INSERT INTO product_variant VALUES (1, 'MILK', 1, NULL), (2, 'BREAD', 2, NULL)`,
+            );
+            await queryRunner.query(`INSERT INTO customer VALUES (1, NULL), (2, NULL)`);
+            await queryRunner.query(
+                `INSERT INTO stock_location VALUES (1, 'HQ'), (2, 'North Stock'), (3, 'South Stock'), (4, 'East Stock')`,
+            );
+            // Each branch owns a dedicated StockLocation (linked to __default_channel__ + that branch)
+            await queryRunner.query(
+                `INSERT INTO stock_location_channels_channel VALUES (1, 1), (2, 1), (2, 2), (3, 1), (3, 3), (4, 1), (4, 4)`,
+            );
+            for (const c of channels) {
+                await queryRunner.query(`INSERT INTO product_channels_channel VALUES (1, ?), (2, ?)`, [
+                    c.id,
+                    c.id,
+                ]);
+                await queryRunner.query(`INSERT INTO customer_channels_channel VALUES (1, ?), (2, ?)`, [
+                    c.id,
+                    c.id,
+                ]);
+                const price = pricesByChannel[c.code] ?? 1000;
+                await queryRunner.query(
+                    `INSERT INTO product_variant_price VALUES (1, ?, 'USD', ?), (2, ?, 'USD', ?)`,
+                    [c.id, price, c.id, price],
+                );
+            }
+            return await buildChannelsMigrationReport(queryRunner, {}, { sellerChannels: [] });
+        } finally {
+            await queryRunner.release();
+            await dataSource.destroy();
+        }
+    }
+
+    it('does not misclassify physical branches with per-branch prices and StockLocations as b2bSegments', async () => {
+        const report = await runMultiBranchReport({
+            __default_channel__: 1000,
+            'branch-north': 1050,
+            'branch-south': 1100,
+            'branch-east': 1150,
+        });
+        expect(report.patterns).toEqual([]);
+        expect(report.review.sharedStockLocations).toEqual([]);
+    });
+
+    it('does not misclassify physical branches with identical prices and dedicated StockLocations as touchpoints', async () => {
+        const report = await runMultiBranchReport({
+            __default_channel__: 1000,
+            'branch-north': 1000,
+            'branch-south': 1000,
+            'branch-east': 1150,
+        });
+        expect(report.patterns).toEqual([]);
+        expect(report.review.sharedStockLocations).toEqual([]);
     });
 });

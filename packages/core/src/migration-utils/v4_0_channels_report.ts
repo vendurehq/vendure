@@ -220,6 +220,19 @@ export async function buildChannelsMigrationReport(
               defaultChannelAssignments: options.defaultChannelAssignments,
           })
         : undefined;
+    const stockLocationMemberships = await readMemberships(
+        sql,
+        'stock_location_channels_channel',
+        'stockLocationId',
+        channels,
+    );
+    const dedicatedStockLocationChannelIds = new Set<string>();
+    for (const locationChannels of stockLocationMemberships.values()) {
+        const { owner, shared } = chooseStockLocationOwner(locationChannels, defaultChannel);
+        if (!shared && owner.id !== defaultChannel.id) {
+            dedicatedStockLocationChannelIds.add(owner.id);
+        }
+    }
     return {
         patterns: [
             // A Seller + Store sells the Seller's own products: no merge applies to it
@@ -227,6 +240,7 @@ export async function buildChannelsMigrationReport(
                 sql,
                 channels.filter(c => !sellerIds.has(c.id)),
                 defaultChannel,
+                dedicatedStockLocationChannelIds,
             )),
             ...marketplacePattern(sellerChannels),
         ],
@@ -237,7 +251,12 @@ export async function buildChannelsMigrationReport(
                 : null,
             // The migration chooses the owners and copies over every Channel, the Seller Channels
             // too, before it converts those to Sellers
-            sharedStockLocations: await findSharedStockLocations(sql, channels, defaultChannel, sellerIds),
+            sharedStockLocations: predictSharedStockLocations(
+                stockLocationMemberships,
+                await readNames(sql, 'stock_location', 'name'),
+                defaultChannel,
+                sellerIds,
+            ),
             methodCopies: await findMethodCopies(sql, channels, defaultChannel, sellerIds),
             slugConflicts: sortSlugConflicts(await findSlugConflicts(queryRunner)),
             skuConflicts: await findPredictedSkuConflicts(sql, channels, defaultChannel, sellerChannels),
@@ -382,6 +401,7 @@ async function detectPatterns(
     sql: MigrationSql,
     storeChannels: ReportChannel[],
     defaultChannel: ReportChannel,
+    dedicatedStockLocationChannelIds: Set<string>,
 ): Promise<ChannelPattern[]> {
     const products = await readOverlaps(sql, 'product_channels_channel', 'productId', 'product');
     const promotions = await readOverlaps(sql, 'promotion_channels_channel', 'promotionId', 'promotion');
@@ -441,7 +461,10 @@ async function detectPatterns(
                 productOverlap >= TOUCHPOINT_MIN_PRODUCT_OVERLAP &&
                 !differences.length &&
                 price.shared > 0 &&
-                price.differing === 0
+                price.differing === 0 &&
+                // Two physical branches that each own a dedicated StockLocation are not touchpoints
+                // of one Store, even when they happen to share the same prices
+                !(dedicatedStockLocationChannelIds.has(a.id) && dedicatedStockLocationChannelIds.has(b.id))
             ) {
                 touchpointPairs.push([a, b, `${a.code} and ${b.code}: the same products and prices`]);
             } else if (
@@ -476,7 +499,7 @@ async function detectPatterns(
         });
     }
     // B2B segments, among the Channels in no group: the default Channel's currency and products,
-    // other prices, Customers of their own
+    // other prices, Customers of their own, and no dedicated physical StockLocation of their own
     const grouped = new Set([...touchpointPairs, ...regionPairs].flatMap(([a, b]) => [a.id, b.id]));
     const segments: ReportChannel[] = [];
     const segmentsWithOtherProducts: ReportChannel[] = [];
@@ -485,6 +508,7 @@ async function detectPatterns(
     for (const c of candidates.filter(channel => !grouped.has(channel.id))) {
         const price = prices(c.id, defaultChannel.id);
         if (
+            dedicatedStockLocationChannelIds.has(c.id) ||
             c.currencies[0] !== defaultChannel.currencies[0] ||
             price.differing === 0 ||
             customers.count(c.id) === 0
@@ -560,8 +584,7 @@ async function withApiKeyNames(
             }))
             .sort(
                 (a, b) =>
-                    compareStrings(a.identifier, b.identifier) ||
-                    compareIdsForLockOrder(a.userId, b.userId),
+                    compareStrings(a.identifier, b.identifier) || compareIdsForLockOrder(a.userId, b.userId),
             ),
     };
 }
@@ -681,26 +704,6 @@ async function readMemberships(
 /** A Channel by its code, or as `Seller of <code>` where its rows go to the Seller. */
 const ownerLabel = (channel: ReportChannel, toSeller: boolean) =>
     toSeller ? `Seller of ${channel.code}` : channel.code;
-
-async function findSharedStockLocations(
-    sql: MigrationSql,
-    channels: ReportChannel[],
-    defaultChannel: ReportChannel,
-    sellerIds: Set<string>,
-): Promise<ChannelsMigrationReport['review']['sharedStockLocations']> {
-    const memberships = await readMemberships(
-        sql,
-        'stock_location_channels_channel',
-        'stockLocationId',
-        channels,
-    );
-    return predictSharedStockLocations(
-        memberships,
-        await readNames(sql, 'stock_location', 'name'),
-        defaultChannel,
-        sellerIds,
-    );
-}
 
 /**
  * The shared StockLocations, from the Channels of each location, oldest first, by location id.
@@ -938,7 +941,5 @@ async function findPoolConflicts(
             }
         }
     }
-    return result.sort(
-        (a, b) => compareStrings(a.entity, b.entity) || compareIdsForLockOrder(a.id, b.id),
-    );
+    return result.sort((a, b) => compareStrings(a.entity, b.entity) || compareIdsForLockOrder(a.id, b.id));
 }
