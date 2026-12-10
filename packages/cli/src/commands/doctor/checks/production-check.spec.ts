@@ -9,7 +9,6 @@ import { runProductionCheck } from './production-check.js';
 function createTestConfig(overrides: Record<string, any> = {}): any {
     return {
         authOptions: {
-            disableAuth: false,
             superadminCredentials: {
                 identifier: 'custom-admin',
                 password: 'custom-password',
@@ -56,17 +55,6 @@ describe('production-check', () => {
 
         expect(result.status).toBe('pass');
         expect(result.details).toContain('All production checks passed');
-    });
-
-    it('detects disableAuth enabled', async () => {
-        const config = createTestConfig({
-            authOptions: { disableAuth: true },
-        });
-
-        const result = await runProductionCheck(config);
-
-        expect(result.status).toBe('fail');
-        expect(result.details?.some(d => d.includes('disableAuth'))).toBe(true);
     });
 
     it('detects default superadmin identifier', async () => {
@@ -245,7 +233,7 @@ describe('production-check', () => {
 
     it('fail status overrides warn status', async () => {
         const config = createTestConfig({
-            authOptions: { disableAuth: true }, // fail
+            dbConnectionOptions: { synchronize: true }, // fail
             apiOptions: { introspection: true }, // warn
         });
 

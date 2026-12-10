@@ -119,7 +119,6 @@ export const defaultConfig: RuntimeVendureConfig = {
         apolloServerPlugins: [],
     },
     authOptions: {
-        disableAuth: false,
         tokenMethod: 'cookie',
         cookieOptions: {
             secret: randomBytes(16).toString('base64url'),

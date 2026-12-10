@@ -24,11 +24,11 @@ import { Customer } from '../../entity/customer/customer.entity';
  *   in the storefront, or with a custom {@link GuestCheckoutStrategy}.
  * - Public operations are unaffected.
  *
- * The strategy is not consulted in a global context, which serves the whole pool, under
- * `disableAuth`, or when a Customer is created in the Store: on registration, guest checkout,
- * email verification, or when an administrator creates a Customer (with an email address that
- * already exists in the pool, which is how an administrator links an existing Customer to a
- * Store). Placing an order in a Store also links the Customer to it.
+ * The strategy is not consulted in a global context, which serves the whole pool, or when a
+ * Customer is created in the Store: on registration, guest checkout, email verification, or when
+ * an administrator creates a Customer (with an email address that already exists in the pool,
+ * which is how an administrator links an existing Customer to a Store). Placing an order in a
+ * Store also links the Customer to it.
  *
  * The strategy only decides links within the Customer's {@link CustomerPool}. It is never
  * consulted for a Store of another pool: the Customer is never linked to such a Store, and the

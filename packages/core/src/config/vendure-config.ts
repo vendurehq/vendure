@@ -522,15 +522,6 @@ export interface CookieOptions {
 export interface AuthOptions {
     /**
      * @description
-     * Disable authentication & permissions checks.
-     * NEVER set the to true in production. It exists
-     * only to aid certain development tasks.
-     *
-     * @default false
-     */
-    disableAuth?: boolean;
-    /**
-     * @description
      * Sets the method by which the session token is delivered and read.
      *
      * * 'cookie': Upon login, a 'Set-Cookie' header will be returned to the client, setting a
@@ -718,8 +709,8 @@ export interface AuthOptions {
     /**
      * @description
      * Determines whether an authenticated Customer is linked to the active Store of its pool when
-     * it signs in there. It is not consulted in a global context, under `disableAuth`, or when a
-     * Customer is created in the Store. The default strategy always links.
+     * it signs in there. It is not consulted in a global context or when a Customer is created in
+     * the Store. The default strategy always links.
      *
      * @default DefaultCustomerStoreLinkStrategy
      * @since 4.0.0
