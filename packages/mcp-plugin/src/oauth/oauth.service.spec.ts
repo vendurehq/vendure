@@ -224,10 +224,29 @@ describe('McpOauthService revokeGrantById scope isolation', () => {
     it('allows a global administrator in global scope to revoke a global (channelId: null) grant', async () => {
         const grant = { id: 13, channelId: null };
         const { service, revokeGrant } = setupRevoke(grant);
-        const globalCtx = { store: undefined, isGlobal: true, isSellerContext: false } as any;
+        const globalCtx = {
+            store: undefined,
+            isGlobal: true,
+            isSellerContext: false,
+            userHasPermissions: vi.fn().mockReturnValue(true),
+        } as any;
 
         expect(await service.revokeGrantById(globalCtx, 13)).toBe(true);
         expect(revokeGrant).toHaveBeenCalledWith(globalCtx, grant);
+    });
+
+    it('prevents a global context with no session user from revoking a global grant', async () => {
+        const { service, revokeGrant } = setupRevoke({ id: 18, channelId: null });
+        const anonymousGlobalCtx = {
+            store: undefined,
+            isGlobal: true,
+            isSellerContext: false,
+            session: undefined,
+            userHasPermissions: vi.fn().mockReturnValue(false),
+        } as any;
+
+        expect(await service.revokeGrantById(anonymousGlobalCtx, 18)).toBe(false);
+        expect(revokeGrant).not.toHaveBeenCalled();
     });
 
     it('prevents a Seller context without a Store from revoking a global or Store grant', async () => {

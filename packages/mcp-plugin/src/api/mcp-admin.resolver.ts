@@ -26,6 +26,7 @@ import { McpToolCallLogRetentionService } from '../logging/mcp-tool-call-log-ret
 import { McpOauthService } from '../oauth/oauth.service';
 import { McpToolRegistryService } from '../registry/mcp-tool-registry.service';
 import { McpRegisteredTool } from '../registry/registry-types';
+import { resolveMcpAdminScope } from '../resolve-mcp-admin-scope';
 import { McpToolCallStatus, McpToolExposureMode } from '../types';
 
 import { McpActorService } from './mcp-actor.service';
@@ -331,21 +332,12 @@ export class McpAdminResolver {
         return qb;
     }
 
-    /**
-     * Resolves the active Store ID for Store-scoped requests, or `null` only when the context is
-     * explicitly global (never a Seller context) and the caller holds `globalPermission` globally.
-     */
     private resolveAdminScope(ctx: RequestContext, globalPermission: Permission): ID | null {
-        if (ctx.isSellerContext) {
+        const scope = resolveMcpAdminScope(ctx, globalPermission);
+        if (scope.kind === 'forbidden') {
             throw new ForbiddenError();
         }
-        if (ctx.store?.id != null) {
-            return ctx.store.id;
-        }
-        if (ctx.isGlobal && ctx.userHasPermissions([globalPermission], 'global')) {
-            return null;
-        }
-        throw new ForbiddenError();
+        return scope.kind === 'store' ? scope.storeId : null;
     }
 
     // Shared by the grants list, the tool-call log list and the statistics window.

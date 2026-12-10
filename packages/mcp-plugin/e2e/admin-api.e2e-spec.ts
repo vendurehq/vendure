@@ -523,6 +523,9 @@ describe('MCP admin API', () => {
                 },
             );
             expect(directSettingsWrite.data?.setSettingsStoreValue?.result).toBe(false);
+            expect(directSettingsWrite.data?.setSettingsStoreValue?.error).toBe(
+                'Cannot modify readonly settings store field via API',
+            );
 
             // Store-scoped UpdateMcpServer still covers Store-scoped MCP mutations.
             const prune = await adminGraphQL(updateOnlyToken, REMOVE_EXPIRED_LOGS);
@@ -1380,7 +1383,7 @@ describe('MCP admin API', () => {
                 approved: true,
             });
             expect(consent.data?.authorizeMcpClient).toBeUndefined();
-            expect(consent.errors?.[0]?.message).toMatch(/Seller|permission/i);
+            expect(consent.errors?.[0]?.message).toMatch(/Seller context/i);
         });
     });
 

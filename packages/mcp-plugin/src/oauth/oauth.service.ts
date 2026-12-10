@@ -40,6 +40,7 @@ import { McpOauthGrant } from '../entities/mcp-oauth-grant.entity';
 import { getLanguageCodeFromQuery } from '../get-language-code';
 import { McpAuthenticatedContext, ResolvedMcpPluginOptions } from '../internal-types';
 import { withRequestContextOverrides } from '../request-context-overrides';
+import { resolveMcpAdminScope } from '../resolve-mcp-admin-scope';
 import { McpGrantUserType } from '../types';
 
 import { McpCimdClientResolverService } from './cimd/cimd-client-resolver.service';
@@ -276,29 +277,15 @@ export class McpOauthService {
         if (!approved) {
             return this.denyAuthorizationRequest(requestToken, 'admin');
         }
-        const channelId = this.resolveAdminGrantChannelId(ctx);
+        const scope = resolveMcpAdminScope(ctx, mcpServerPermission.Update);
+        if (scope.kind === 'forbidden') {
+            throw new ForbiddenException('Admin consent requires a Store or global scope');
+        }
         return this.approveAuthorizationRequest(requestToken, 'admin', {
             actorId: ctx.activeUserId,
             actorType: 'admin',
-            channelId,
+            channelId: scope.kind === 'store' ? scope.storeId : null,
         });
-    }
-
-    /**
-     * Resolves the Store ID to bind an admin OAuth grant to, or `null` only for an explicitly
-     * global non-Seller context whose caller holds `UpdateMcpServer` globally.
-     */
-    private resolveAdminGrantChannelId(ctx: RequestContext): ID | null {
-        if (ctx.isSellerContext) {
-            throw new ForbiddenException('Admin consent is not supported in a Seller context');
-        }
-        if (ctx.store?.id != null) {
-            return ctx.store.id;
-        }
-        if (ctx.isGlobal && ctx.userHasPermissions([mcpServerPermission.Update], 'global')) {
-            return null;
-        }
-        throw new ForbiddenException('Admin consent requires a Store or global scope');
     }
 
     /** Called from the Shop API, so `ctx` already identifies the customer and store. */
@@ -363,15 +350,8 @@ export class McpOauthService {
     }
 
     async revokeGrantById(ctx: RequestContext, grantId: ID): Promise<boolean> {
-        if (ctx.isSellerContext) {
-            return false;
-        }
-        const storeId = ctx.store?.id;
-        if (
-            storeId == null &&
-            (!ctx.isGlobal ||
-                (ctx.session?.user && !ctx.userHasPermissions([mcpServerPermission.Update], 'global')))
-        ) {
+        const scope = resolveMcpAdminScope(ctx, mcpServerPermission.Update);
+        if (scope.kind === 'forbidden') {
             return false;
         }
         const grant = await this.connection
@@ -380,7 +360,10 @@ export class McpOauthService {
         if (!grant) {
             return false;
         }
-        if (storeId != null && (grant.channelId == null || !idsAreEqual(grant.channelId, storeId))) {
+        if (
+            scope.kind === 'store' &&
+            (grant.channelId == null || !idsAreEqual(grant.channelId, scope.storeId))
+        ) {
             return false;
         }
         await this.grantSessions.revokeGrant(ctx, grant);
