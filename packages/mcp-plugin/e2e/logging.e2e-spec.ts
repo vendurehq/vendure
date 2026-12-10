@@ -6,7 +6,7 @@ import {
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { firstValueFrom } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,7 +25,8 @@ import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'logging-secret-000000000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 describe('MCP tool-call logging', () => {
     const options: McpPluginOptions = { oauth: { tokenSecret: TOKEN_SECRET } };
@@ -61,7 +62,7 @@ describe('MCP tool-call logging', () => {
     async function adminAccessToken(): Promise<string> {
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         return flow.access_token;
@@ -168,43 +169,33 @@ describe('MCP tool-call logging', () => {
         `);
         const active = await adminClient.query(gql`
             query {
-                activeChannel {
-                    defaultLanguageCode
-                    defaultCurrencyCode
-                }
-            }
-        `);
-        const created = await adminClient.query(
-            gql`
-                mutation CreateLoggingChannel($input: CreateChannelInput!) {
-                    createChannel(input: $input) {
-                        __typename
-                        ... on Channel {
-                            token
+                activeScope {
+                    store {
+                        defaultLanguageCode
+                        defaultMarket {
+                            currencyCode
                         }
                     }
                 }
-            `,
-            {
-                input: {
-                    code: 'logging-second-channel',
-                    token: 'logging-second-channel-token',
-                    defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-                    defaultCurrencyCode: active.activeChannel.defaultCurrencyCode,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: zones.items[0].id,
-                    defaultTaxZoneId: zones.items[0].id,
-                },
-            },
-        );
-        expect(created.createChannel.token).toBeDefined();
+            }
+        `);
+        const created = await createStore(adminClient, {
+            code: 'logging-second-channel',
+            token: 'logging-second-channel-token',
+            defaultLanguageCode: active.activeScope.store.defaultLanguageCode,
+            currencyCode: active.activeScope.store.defaultMarket.currencyCode,
+            pricesIncludeTax: false,
+            defaultShippingZoneId: zones.items[0].id,
+            defaultTaxZoneId: zones.items[0].id,
+        });
+        expect(created.token).toBeDefined();
 
         const result = await fetch(`${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`, {
             method: 'POST',
             headers: {
                 'content-type': 'application/json',
                 Authorization: `Bearer ${adminClient.getAuthToken()}`,
-                'vendure-token': created.createChannel.token,
+                'vendure-token': created.token,
             },
             body: JSON.stringify({
                 query: `query {
@@ -262,14 +253,16 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
 
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
-        defaultChannelGqlId = activeChannel.id;
+        defaultChannelGqlId = activeScope.store.id;
 
         await postMcp(baseUrl(), 'shop', callTool('shop_ping', { text: 'jane.doe@example.com' }, 1));
     }, TEST_SETUP_TIMEOUT_MS);
@@ -325,7 +318,9 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
         expect(filtered.data?.mcpToolCallLogs ?? null).toBeNull();
 
         const nested = await adminGraphQL(limitedToken, MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY, {
-            options: { filter: { _or: [{ toolName: { eq: 'shop_ping' } }, { clientIp: { isNull: false } }] } },
+            options: {
+                filter: { _or: [{ toolName: { eq: 'shop_ping' } }, { clientIp: { isNull: false } }] },
+            },
         });
         expect(nested.errors?.[0]?.extensions?.code).toBe('FORBIDDEN');
 

@@ -2,19 +2,22 @@
 title: "CatalogOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="924" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1086" packageName="@vendure/core" />
 
 Options related to products and collections.
 
 ```ts title="Signature"
 interface CatalogOptions {
     collectionFilters?: Array<CollectionFilter<any>>;
-    productVariantPriceSelectionStrategy?: ProductVariantPriceSelectionStrategy;
+    buyerTargetStrategies?: BuyerTargetStrategy[];
+    buyerVisibilityStrategies?: BuyerVisibilityStrategy[];
     productVariantPriceCalculationStrategy?: ProductVariantPriceCalculationStrategy;
-    productVariantPriceUpdateStrategy?: ProductVariantPriceUpdateStrategy;
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
+    offerSelectionStrategy?: OfferSelectionStrategy;
     stockDisplayStrategy?: StockDisplayStrategy;
+    variantComponentStrategy?: VariantComponentStrategy;
     stockLocationStrategy?: StockLocationStrategy;
+    storeCatalogMigration?: Pick<StoreCatalogMigrationOptions, 'allStores'>;
 }
 ```
 
@@ -25,25 +28,26 @@ interface CatalogOptions {
 <MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/configuration/collection-filter#collectionfilter'>CollectionFilter</a><any>>`} default={`defaultCollectionFilters`}   />
 
 Allows custom [CollectionFilter](/reference/typescript-api/configuration/collection-filter#collectionfilter)s to be defined.
-### productVariantPriceSelectionStrategy
+### buyerTargetStrategies
 
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/configuration/product-variant-price-selection-strategy#productvariantpriceselectionstrategy'>ProductVariantPriceSelectionStrategy</a>`} default={`<a href='/reference/typescript-api/configuration/product-variant-price-selection-strategy#defaultproductvariantpriceselectionstrategy'>DefaultProductVariantPriceSelectionStrategy</a>`}  since="2.0.0"  />
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/buyer-target-strategy#buyertargetstrategy'>BuyerTargetStrategy</a>[]`} default={`<a href='/reference/typescript-api/products-stock/buyer-target-strategy#defaultbuyertargetstrategies'>defaultBuyerTargetStrategies</a>`}  since="4.0.0"  />
 
-Defines the strategy used to select the price of a ProductVariant, based on factors
-such as the active Channel and active CurrencyCode.
+The types of buyer target, in addition to the public: what price lists, and other features
+which are only for some buyers, can target. A plugin pushes its own onto this array.
+### buyerVisibilityStrategies
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy'>BuyerVisibilityStrategy</a>[]`} default={`[]`}  since="4.0.0"  />
+
+The strategies that decide which ProductVariants each buyer may see, for example the buyer
+catalogs of a B2B catalogs plugin. With none, every buyer sees every variant that the Listing,
+Market and SalesChannel allow. With several, a variant is visible only when every strategy
+allows it. A plugin pushes its own onto this array. See [BuyerVisibilityStrategy](/reference/typescript-api/products-stock/buyer-visibility-strategy#buyervisibilitystrategy).
 ### productVariantPriceCalculationStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/product-variant-price-calculation-strategy#productvariantpricecalculationstrategy'>ProductVariantPriceCalculationStrategy</a>`} default={`DefaultTaxCalculationStrategy`}   />
 
 Defines the strategy used for calculating the price of ProductVariants based
 on the Channel settings and active tax Zone.
-### productVariantPriceUpdateStrategy
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/configuration/product-variant-price-update-strategy#productvariantpriceupdatestrategy'>ProductVariantPriceUpdateStrategy</a>`} default={`<a href='/reference/typescript-api/configuration/product-variant-price-update-strategy#defaultproductvariantpriceupdatestrategy'>DefaultProductVariantPriceUpdateStrategy</a>`}  since="2.2.0"  />
-
-Defines the strategy which determines what happens to a ProductVariant's prices
-when one of the prices gets updated. For instance, this can be used to synchronize
-prices across multiple Channels.
 ### productVariantBuyerPriceStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#productvariantbuyerpricestrategy'>ProductVariantBuyerPriceStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/product-variant-buyer-price-strategy#defaultproductvariantbuyerpricestrategy'>DefaultProductVariantBuyerPriceStrategy</a>`}  since="4.0.0"  />
@@ -51,6 +55,13 @@ prices across multiple Channels.
 Defines the strategy that calculates the unit price of a ProductVariant for a buyer and a
 quantity. The default OrderItemPriceCalculationStrategy uses it for the price of each OrderLine,
 and the Shop API `buyerPrice` and `buyerPrices` queries use it without an Order.
+### offerSelectionStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#offerselectionstrategy'>OfferSelectionStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/offer-selection-strategy#defaultofferselectionstrategy'>DefaultOfferSelectionStrategy</a>`}  since="4.0.0"  />
+
+Selects the default offer of a ProductVariant among the shop's offer and the offers of the
+Sellers with an `APPROVED` Listing of it in the Store: the "buy box". The API gives it as
+`ProductVariant.defaultOffer`; the variant's own price stays the shop's.
 ### stockDisplayStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/stock-display-strategy#stockdisplaystrategy'>StockDisplayStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-stock-display-strategy#defaultstockdisplaystrategy'>DefaultStockDisplayStrategy</a>`}   />
@@ -61,6 +72,12 @@ sensitive information. However, the storefront will usually want to display _som
 of whether a given ProductVariant is in stock. The default StockDisplayStrategy will
 display "IN_STOCK", "OUT_OF_STOCK" or "LOW_STOCK" rather than exposing the actual saleable
 stock level.
+### variantComponentStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy'>VariantComponentStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-variant-component-strategy#defaultvariantcomponentstrategy'>DefaultVariantComponentStrategy</a>`}  since="4.0.0"  />
+
+Defines the components of a ProductVariant, which make it a kit (a bundle) of other
+ProductVariants. See [VariantComponentStrategy](/reference/typescript-api/products-stock/variant-component-strategy#variantcomponentstrategy).
 ### stockLocationStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/stock-location-strategy#stocklocationstrategy'>StockLocationStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-stock-location-strategy#defaultstocklocationstrategy'>DefaultStockLocationStrategy</a>`}  since="2.0.0"  />
@@ -68,6 +85,14 @@ stock level.
 Defines the strategy used to determine which StockLocation should be used when performing
 stock operations such as allocating and releasing stock as well as determining the
 amount of stock available for sale.
+### storeCatalogMigration
+
+<MemberInfo kind="property" type={`Pick<<a href='/reference/typescript-api/migration/store-catalog-migration-options#storecatalogmigrationoptions'>StoreCatalogMigrationOptions</a>, 'allStores'>`} default={`{ allStores: 'detect' }`}  since="4.0.0"  />
+
+The options of the Store catalog migration when Vendure runs it on startup, which it does
+only with `dbConnectionOptions.synchronize` enabled on a database upgraded from v3. A
+migration passes them to [migrateStoreCatalog](/reference/typescript-api/migration/migrate-store-catalog#migratestorecatalog) instead. See
+[StoreCatalogMigrationOptions](/reference/typescript-api/migration/store-catalog-migration-options#storecatalogmigrationoptions).
 
 
 </div>

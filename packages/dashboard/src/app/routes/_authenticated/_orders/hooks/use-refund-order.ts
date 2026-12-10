@@ -56,6 +56,8 @@ export interface UseRefundOrderReturn {
     // Callbacks
     onRefundQuantityChange: (lineId: string, quantity: number) => void;
     onCancelChange: (lineId: string, cancel: boolean) => void;
+    /** Sets the selection of several lines at once, for example the lines of a kit. */
+    onLineSelectionsChange: (selections: Record<string, LineSelection>) => void;
     toggleShippingRefund: (lineId: string) => void;
     onTargetSelected: (targetId: string, selected: boolean) => void;
     onTargetAmountChange: (targetId: string, amount: number, selected?: boolean) => void;
@@ -262,6 +264,11 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
             ...prev,
             [lineId]: { ...prev[lineId], cancel },
         }));
+    }, []);
+
+    const onLineSelectionsChange = useCallback((selections: Record<string, LineSelection>) => {
+        setManuallySetRefundTotal(false);
+        setLineSelections(prev => ({ ...prev, ...selections }));
     }, []);
 
     const toggleShippingRefund = useCallback((lineId: string) => {
@@ -517,6 +524,7 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
         // Callbacks
         onRefundQuantityChange,
         onCancelChange,
+        onLineSelectionsChange,
         toggleShippingRefund,
         onTargetSelected,
         onTargetAmountChange,

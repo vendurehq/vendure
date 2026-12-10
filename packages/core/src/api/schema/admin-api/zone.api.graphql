@@ -3,13 +3,19 @@ type Query {
     zone(id: ID!): Zone
 }
 
+extend type Zone {
+    """
+    The owner of the Zone: global, and usable by every Store, or a Store. Since 4.0.0
+    """
+    owner: Owner
+}
+
 type ZoneList implements PaginatedList {
     items: [Zone!]!
     totalItems: Int!
 }
 
 input ZoneListOptions
-
 
 type Mutation {
     "Create a new Zone"
@@ -34,6 +40,8 @@ type Mutation {
 input CreateZoneInput {
     name: String!
     memberIds: [ID!]
+    "The owner of the Zone. Defaults to the context: global in a global context, and the active Store otherwise. Since 4.0.0"
+    owner: OwnerInput
 }
 
 input UpdateZoneInput {

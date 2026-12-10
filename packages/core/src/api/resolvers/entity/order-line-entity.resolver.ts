@@ -1,7 +1,14 @@
 import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 
-import { Asset, FulfillmentLine, Order, OrderLine, ProductVariant } from '../../../entity';
-import { AssetService, FulfillmentService, OrderService, ProductVariantService } from '../../../service';
+import { Asset, FulfillmentLine, Order, OrderLine, OrderLineGroup, ProductVariant } from '../../../entity';
+import {
+    AssetService,
+    FulfillmentService,
+    OrderService,
+    ProductVariantService,
+    StockReservationService,
+} from '../../../service';
+import { toApiNotPurchasableReason } from '../../../service/helpers/utils/not-purchasable-reason';
 import { RequestContext } from '../../common/request-context';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
@@ -13,6 +20,7 @@ export class OrderLineEntityResolver {
         private assetService: AssetService,
         private orderService: OrderService,
         private fulfillmentService: FulfillmentService,
+        private stockReservationService: StockReservationService,
     ) {}
 
     @ResolveField()
@@ -51,11 +59,59 @@ export class OrderLineEntityResolver {
     }
 
     @ResolveField()
+    async group(
+        @Ctx() ctx: RequestContext,
+        @Parent() orderLine: OrderLine,
+    ): Promise<OrderLineGroup | undefined> {
+        if (orderLine.group) {
+            return orderLine.group;
+        }
+        return orderLine.groupId == null
+            ? undefined
+            : this.orderService.getOrderLineGroup(ctx, orderLine.groupId);
+    }
+
+    @ResolveField()
     async fulfillmentLines(
         @Ctx() ctx: RequestContext,
         @Parent() orderLine: OrderLine,
         @Relations(Order) relations: RelationPaths<Order>,
     ): Promise<FulfillmentLine[]> {
         return this.fulfillmentService.getFulfillmentsLinesForOrderLine(ctx, orderLine.id);
+    }
+
+    /**
+     * The reason of the last check, in the terms of the API: the Shop API gives fewer reasons.
+     */
+    @ResolveField()
+    notPurchasableReason(@Ctx() ctx: RequestContext, @Parent() orderLine: OrderLine) {
+        const { notPurchasableReason } = orderLine;
+        return notPurchasableReason ? toApiNotPurchasableReason(ctx, notPurchasableReason) : null;
+    }
+
+    @ResolveField()
+    async stockReservationExpiresAt(
+        @Ctx() ctx: RequestContext,
+        @Parent() orderLine: OrderLine,
+    ): Promise<Date | null> {
+        const reservations = await this.stockReservationService.getActiveReservationsForOrderLine(
+            ctx,
+            orderLine.id,
+        );
+        return reservations.length
+            ? new Date(Math.min(...reservations.map(r => r.expiresAt.getTime())))
+            : null;
+    }
+
+    @ResolveField()
+    async stockReservedQuantity(
+        @Ctx() ctx: RequestContext,
+        @Parent() orderLine: OrderLine,
+    ): Promise<number | null> {
+        const reservations = await this.stockReservationService.getActiveReservationsForOrderLine(
+            ctx,
+            orderLine.id,
+        );
+        return reservations.length ? Math.min(...reservations.map(r => r.quantity)) : null;
     }
 }

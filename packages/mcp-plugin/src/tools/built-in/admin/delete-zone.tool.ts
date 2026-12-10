@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 import {
-    Channel,
     EntityNotFoundError,
+    Market,
     Permission,
     RequestContext,
     TaxRate,
@@ -24,7 +24,7 @@ type DeleteZoneToolInput = z.infer<typeof deleteZoneInput>;
 @McpTool({
     name: 'delete_zone',
     toolset: 'admin',
-    description: 'Delete a zone. A zone that a channel or a tax rate still uses is refused.',
+    description: 'Delete a zone. A zone that a market or a tax rate still uses is refused.',
     keywords: [
         'remove a region',
         'delete a country group',
@@ -54,19 +54,19 @@ export class DeleteZoneTool implements McpToolHandler<DeleteZoneToolInput> {
         return deletionResult(await this.zoneService.delete(ctx, input.id), `Zone ${input.id}`);
     }
 
-    /** Core refuses a zone that a channel or a tax rate uses, so that is refused before consent is asked. */
+    /** Core refuses a zone that a market or a tax rate uses, so that is refused before consent is asked. */
     private async findUnusedZone(ctx: RequestContext, id: DeleteZoneToolInput['id']) {
         const zone = await this.zoneService.findOne(ctx, id);
         if (!zone) {
             throw new EntityNotFoundError('Zone', id);
         }
-        const channels = await this.connection.getRepository(ctx, Channel).find({
-            where: [{ defaultTaxZone: { id: zone.id } }, { defaultShippingZone: { id: zone.id } }],
+        const markets = await this.connection.getRepository(ctx, Market).find({
+            where: [{ defaultTaxZoneId: zone.id }, { defaultShippingZoneId: zone.id }],
         });
-        if (channels.length) {
+        if (markets.length) {
             throw new UserInputError(
-                `Zone "${zone.name}" is a default zone of channels ${quotedCodes(channels)}. ` +
-                    'Change their default zones with update_channel first.',
+                `Zone "${zone.name}" is a default zone of markets ${quotedCodes(markets)}. ` +
+                    'Change their default zones first.',
             );
         }
         const taxRates = await this.connection

@@ -1,0 +1,4 @@
+type CustomerGroup implements Node {
+    "The CustomerPool of the group. Only Customers of this pool can be added to it. Since 4.0.0"
+    pool: CustomerPool!
+}

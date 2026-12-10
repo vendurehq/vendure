@@ -13,10 +13,11 @@ describe('McpPlugin bootstrap', () => {
         plugins: [McpPlugin.init({})],
     });
     const { server } = createTestEnvironment(config);
-    const baseUrl = `http://localhost:${config.apiOptions.port}`;
+    let baseUrl: string;
 
     beforeAll(async () => {
         await server.init(testServerInit);
+        baseUrl = `http://localhost:${config.apiOptions.port}`;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

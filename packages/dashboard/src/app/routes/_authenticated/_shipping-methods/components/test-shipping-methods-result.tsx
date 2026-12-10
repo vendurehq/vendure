@@ -1,6 +1,6 @@
 import { Badge } from '@/vdb/components/ui/badge.js';
 import { EmptyState } from '@/vdb/components/ui/state-views.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { Plural, Trans } from '@lingui/react/macro';
 import { Check, Truck } from 'lucide-react';
 import { MetadataBadges } from './metadata-badges.js';
@@ -29,15 +29,15 @@ interface ShippingEligibilityTestResultProps {
 }
 
 export function TestShippingMethodsResult({
-                                              testResult,
-                                              okToRun,
-                                              testDataUpdated,
-                                              hasTestedOnce,
-                                              onRunTest,
-                                              loading = false,
-                                          }: Readonly<ShippingEligibilityTestResultProps>) {
-    const { activeChannel } = useChannel();
-    const currencyCode = activeChannel?.defaultCurrencyCode ?? 'USD';
+    testResult,
+    okToRun,
+    testDataUpdated,
+    hasTestedOnce,
+    onRunTest,
+    loading = false,
+}: Readonly<ShippingEligibilityTestResultProps>) {
+    const { market, store } = useScope();
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
     const hasResults = testResult && testResult.length > 0;
     const showEmptyState = testResult?.length === 0 && !loading && !testDataUpdated;
 
@@ -50,7 +50,11 @@ export function TestShippingMethodsResult({
             loading={loading}
             showEmptyState={showEmptyState}
             emptyState={
-                <EmptyState size="sm" icon={<Truck />} title={<Trans>No eligible shipping methods found for this order.</Trans>} />
+                <EmptyState
+                    size="sm"
+                    icon={<Truck />}
+                    title={<Trans>No eligible shipping methods found for this order.</Trans>}
+                />
             }
             loadingLabel={<Trans>Testing shipping methods...</Trans>}
         >

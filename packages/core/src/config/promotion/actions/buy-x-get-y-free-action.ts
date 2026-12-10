@@ -1,7 +1,5 @@
 import { LanguageCode } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
 
-import { idsAreEqual } from '../../../common/utils';
 import { buyXGetYFreeCondition } from '../conditions/buy-x-get-y-free-condition';
 import { PromotionItemAction } from '../promotion-action';
 
@@ -19,7 +17,7 @@ export const buyXGetYFreeAction = new PromotionItemAction({
         const freeItemsPerLine = state.buy_x_get_y_free.freeItemsPerLine;
         const freeQuantity = freeItemsPerLine[orderLine.id];
         if (freeQuantity) {
-            const unitPrice = orderLine.getUnitPriceForPromotion(ctx.channel.pricesIncludeTax);
+            const unitPrice = orderLine.getUnitPriceForPromotion(ctx.requireMarket().pricesIncludeTax);
             return -unitPrice * (freeQuantity / orderLine.quantity);
         }
         return 0;

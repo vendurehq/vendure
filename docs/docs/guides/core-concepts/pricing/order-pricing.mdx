@@ -1,0 +1,221 @@
+---
+title: "Order Pricing"
+metaTitle: "How Vendure Prices an Order: the OrderPricingStrategy"
+metaDescription: "How Vendure prices and stores an Order: the OrderPricingStrategy and its steps, which extension point to use, layers, pricing problems, estimates, cancellations and lines the strategy owns."
+---
+
+import { Callout } from '@vendure-io/docs-provider/components';
+
+Vendure prices an Order with an [`OrderPricingStrategy`](/reference/typescript-api/orders/order-pricing-strategy/), configured as `orderOptions.orderPricingStrategy`. The strategy returns the price of each part of the Order: its lines, shipping lines and surcharges, with their discounts, charges and tax lines. Vendure then adds up every total, checks that the parts add up, and stores the result on the Order. Every price field you read, such as `order.subTotal` or `line.proratedUnitPrice`, is a stored value.
+
+Most stores never replace the strategy. The default, [`DefaultOrderPricingStrategy`](/reference/typescript-api/orders/default-order-pricing-strategy/), runs the strategies you already configure for line prices, tax, promotions and shipping. This page explains when it runs, what it does, and where to plug in your own logic.
+
+## When Vendure prices an Order
+
+Vendure prices an Order whenever what the customer asked for changes, and passes the reason to the strategy:
+
+| Reason | When |
+|---|---|
+| `cart` | A change to an Order that isn't placed: its lines, coupon codes, addresses, shipping method, currency or surcharges. |
+| `recalculation` | Reading an active Order that the [`OrderRecalculationStrategy`](/reference/typescript-api/orders/order-recalculation-strategy/) reports as stale. |
+| `checkout` | The move to `ArrangingPayment`. The Order is priced once, and the customer pays exactly that price. Nothing prices it while it is in `ArrangingPayment`. |
+| `modification` | A change to a placed Order with `modifyOrder`. |
+| `split` | A seller Order of a multi-vendor split, priced in the Store and Market of the Aggregate Order, which it belongs to. |
+
+A cancellation isn't a pricing run: Vendure keeps the paid value of the remaining units. See [Cancellations](#cancellations).
+
+To price an Order from your own code and save it, call [`OrderService.repriceOrder()`](/reference/typescript-api/services/order-service/#repriceorder) with the reason:
+
+```ts
+const priced = await this.orderService.repriceOrder(ctx, order, { reason: 'cart' });
+```
+
+Within one request, an Order is priced at most once for the same inputs: a second run with the same lines, codes, addresses, shipping, surcharges, reason and options returns the result of the first.
+
+### The pricing status
+
+Each run stores a `pricingStatus` on the Order: `final`, or `estimate` while the prices may still change, for example while an external price service is unavailable. The default [`OrderProcess`](/reference/typescript-api/orders/order-process/#defaultorderprocessoptions) refuses the move to `ArrangingPayment` while the prices are an estimate, unless you turn off its `arrangingPaymentRequiresFinalPrices` option. `Order.pricingProblems` lists what the last run couldn't price, in messages that the Shop API returns to the customer. See [Pricing problems](#pricing-problems).
+
+## The default strategy
+
+`DefaultOrderPricingStrategy` copies the Order, and runs six steps over the copy. Each step calls the strategy configured under the same key as in v3:
+
+| Step | What it does | Configured by |
+|---|---|---|
+| 1. Line prices | The list price of each line, or the price of whole lines from an external system. | `orderOptions.orderItemPriceCalculationStrategy` |
+| 2. Tax for promotions | The tax rates of each line, and the tax they give, so that promotions in a Channel with tax-inclusive prices see gross prices. | `taxOptions.taxLineCalculationStrategy`, its `calculate()` method |
+| 3. Promotions | The conditions and actions of the Order's promotions, and the split of order-level discounts over the lines. | `promotionOptions.promotionConditions` and `promotionActions`, `orderOptions.orderLineDiscountDistributionStrategy` and `promotionFreezeStrategy` |
+| 4. Shipping | The price of the chosen shipping method, then the shipping promotions. | The ShippingMethod's calculator and eligibility checker, from `shippingOptions.shippingCalculators` and `shippingEligibilityCheckers` |
+| 5. Final tax | The tax amount of every part of the Order. | `taxOptions.taxLineCalculationStrategy`, its `calculateOrderTaxLines()` method, or the rates, rounded as `taxOptions.taxRounding` sets |
+| 6. Tax summary | The tax lines grouped by description, rate and code. | Vendure |
+
+Vendure updates the totals of the copy after each step, so a promotion condition or a shipping eligibility checker sees the totals as they are at that point. The copy is never saved: Vendure reads the result from it, checks it and stores it on the Order.
+
+On a placed Order, a line keeps the tax that was paid while it is unchanged, unless the modification sets `recalculateTax`. See [Placed orders keep what was paid](/core-concepts/taxes/#placed-orders-keep-what-was-paid).
+
+## Which extension point to use
+
+| I have | I implement |
+|---|---|
+| An ERP or price list that sets line prices | `OrderItemPriceCalculationStrategy.calculateLinePrices()` (step 1). See [Prices from an external system](/core-concepts/pricing/#prices-from-an-external-system). |
+| Tax rates, with the amounts computed by Vendure | `TaxLineCalculationStrategy.calculate()` |
+| A tax engine or ERP that returns tax amounts | `TaxLineCalculationStrategy.calculateOrderTaxLines()` (step 5). See [Tax amounts from an external system](/core-concepts/taxes/#tax-amounts-from-an-external-system). |
+| A difference to an ERP's total, a cash rounding or an order fee | An `OrderPricingStrategy` layer that adds a `rounding` or `fee` surcharge. See [Layers](#layers). |
+| Deposits, eco fees or other line charges | Charges returned from `calculateLinePrices()`, or an `OrderPricingStrategy` layer that adds `charges` to the lines |
+| An ERP that prices the whole document | `OrderPricingStrategy`, implemented directly |
+| Items the ERP adds itself, such as free goods | `OrderPricingStrategy.afterPricing()`. See [Lines the strategy owns](#lines-the-strategy-owns). |
+| An ERP that can be down | [`EstimateOnErrorLayer`](#when-an-external-system-is-down) |
+| An engine that prices cancellations itself | `OrderPricingStrategy.priceCancellation()`. See [Cancellations](#cancellations). |
+
+## Layers
+
+To add work around the default strategy without replacing it, write a [strategy layer](/developer-guide/strategies-configurable-operations/#changing-a-configured-strategy-with-layers). A layer calls `this.inner.priceOrder()` and changes the result. Plugins can add layers too, so several of them can work on the same Order.
+
+This layer adds a rounding surcharge for the difference to the total that an ERP calculated:
+
+```ts
+import {
+    OrderPriceResult,
+    OrderPricingInput,
+    OrderPricingStrategy,
+    RequestContext,
+    StrategyLayer,
+} from '@vendure/core';
+
+export class ErpHeaderDifferenceLayer extends StrategyLayer.passThrough<OrderPricingStrategy>() {
+    async priceOrder(ctx: RequestContext, input: OrderPricingInput): Promise<OrderPriceResult> {
+        const result = await this.inner.priceOrder(ctx, input);
+        const difference = await erpClient.headerDifference(input.order, result);
+        if (!difference) {
+            return result;
+        }
+        return {
+            ...result,
+            surcharges: [
+                ...result.surcharges,
+                {
+                    type: 'rounding',
+                    description: 'Rounding difference',
+                    sku: 'ERP-DIFF',
+                    price: difference,
+                    priceWithTax: difference,
+                    taxLines: [],
+                },
+            ],
+        };
+    }
+}
+```
+
+```ts
+import { composeStrategy, DefaultOrderPricingStrategy } from '@vendure/core';
+
+export const config: VendureConfig = {
+    orderOptions: {
+        orderPricingStrategy: composeStrategy(ErpHeaderDifferenceLayer, new DefaultOrderPricingStrategy()),
+    },
+};
+```
+
+What a layer can change:
+
+- **Its own surcharges.** A surcharge the strategy adds has the source `PRICING`. Vendure replaces the `PRICING` surcharges with the result of each run, so the layer returns its surcharges on every run, and a stale one is never left behind. A surcharge an administrator or a plugin added with `addSurchargeToOrder()` has the source `INTENT`. A strategy may change its tax, never its price.
+- **Charges and discounts on the lines and shipping lines**, such as a deposit, a loyalty discount or a freight deal. A charge is a positive amount that isn't part of the line's price. Like the strategy's own surcharges, a charge or a non-promotion discount that the strategy adds is an output of the run: Vendure marks it with the source `PRICING`, leaves it out of the next run's input, and replaces it with the result of that run. So the layer returns it on every run, it is never added twice, and a stale one is never left behind. Add these parts to the result, not to the lines of the input. A charge, or a discount of one type, may be on a line once. The charges and discounts of a quote from `calculateLinePrices()` are input: they stay on the line until the next quote replaces them. Return the line's prorated unit prices without the parts that the layer added: Vendure adds their per-unit value, so a layer that includes them counts them twice.
+- **The tax of those charges and discounts.** A charge with `taxLines` of its own keeps its tax apart from its line; an empty array means it has no tax. A charge without them, and a discount, are taxed like their line: their tax goes into the line's `taxLines`. For one that the layer adds, give its share of each of those tax lines in `lineTaxLines`, so that the next run can take it off exactly and a placed order keeps the tax it was paid with.
+- **The tax summary**, by returning a `taxSummary`.
+- **The status and the problems**, for example to mark the prices as an estimate.
+- **`meta`**, stored as `Order.pricingMeta`, for data the strategy needs on the next run, such as an ERP document number.
+
+The result is checked whatever changed it: every cent of every total must be on a part, discounts must be zero or negative, and the tax lines of each part must add up to its gross price minus its net price. A result that breaks a rule throws an `OrderPricingValidationError`, and nothing is stored. Use [`reconcileGrossAmounts()`](/reference/typescript-api/orders/reconcile-gross-amounts/) to spread a line's tax over its discounts and charges when you change them.
+
+## Pricing problems
+
+When a strategy can't price a part of the Order, it reports a pricing problem rather than throwing, for example an item that an ERP rejects. A problem has a `code`, a `message` that is shown to the customer, and the `orderLineId` or `shippingLineId` it is about. Vendure stores the problems of the last run on `Order.pricingProblems`.
+
+A strategy that reports a problem usually also returns the status `estimate`, so the Order can't be paid until the problem is solved. Vendure reports these problems itself:
+
+| Code | When |
+|---|---|
+| `PRICING_UNAVAILABLE` | The strategy failed, and `EstimateOnErrorLayer` priced an estimate. |
+| `ROUNDING_LIMIT_EXCEEDED` | The `rounding` surcharges add up to more than `orderOptions.roundingPartLimit`. The prices are an estimate. |
+| `SHIPPING_METHOD_INELIGIBLE`, `SHIPPING_OPTION_UNAVAILABLE` | At checkout, the chosen ShippingMethod is no longer eligible, or its option is no longer offered. The move to `ArrangingPayment` is refused. |
+| `LINE_QUANTITY_LIMITED` | A line the strategy owns has fewer units than it asked for, because of the stock or the order limits. |
+
+### The rounding limit
+
+A `rounding` surcharge holds a difference that no line explains, such as an ERP's rounding. To keep a bug from hiding behind it, the `rounding` surcharges of an Order may add up to at most `orderOptions.roundingPartLimit`. The default is one minor unit per tax line of the Order. A store with cash rounding, or with an ERP that rounds to 0.05, sets a larger limit. It can be a function of the context and the Order:
+
+```ts
+orderOptions: {
+    roundingPartLimit: (ctx, order, defaultLimit) => (order.currencyCode === 'CHF' ? 2 : defaultLimit),
+},
+```
+
+## When an external system is down
+
+[`EstimateOnErrorLayer`](/reference/typescript-api/orders/estimate-on-error-layer/) keeps the cart working while a price service is unavailable. When the strategy inside it throws an error that `shouldEstimate` accepts, it prices the Order with Vendure's own steps, and returns an `estimate` with a `PRICING_UNAVAILABLE` problem. The customer sees prices and can keep shopping, but can't move to `ArrangingPayment` until a later run succeeds and replaces the estimate.
+
+```ts
+import { composeStrategy, DefaultOrderPricingStrategy, EstimateOnErrorLayer } from '@vendure/core';
+
+orderOptions: {
+    orderPricingStrategy: composeStrategy(
+        EstimateOnErrorLayer.with({ shouldEstimate: error => error instanceof ErpUnavailableError }),
+        ErpPricingLayer,
+        new DefaultOrderPricingStrategy(),
+    ),
+},
+```
+
+Only errors that `shouldEstimate` accepts give an estimate. Others are thrown, so a bug in the strategy doesn't look like an outage. A placed Order is never estimated: the error is thrown, the modification fails, and the paid prices stay.
+
+## The cent-level gap for thresholds
+
+Promotions and shipping eligibility judge the Order on the tax that the rates give (step 2). The tax amounts of an external system arrive only at step 5, after them. That keeps the external system to one call per run, and keeps a discount from changing the tax that decides the discount.
+
+The cost is a gap of a few cents. A promotion with a tax-inclusive threshold, such as "free shipping from 50.00", is judged on Vendure's tax. If the external system rounds the tax differently, an Order can show 49.99 and still get free shipping, or the other way round. Thresholds on net amounts are not affected. If a tax-inclusive threshold must match the external system to the cent, set it on the net amount instead, or implement the `OrderPricingStrategy` yourself and judge it there.
+
+## Lines the strategy owns
+
+Some ERPs add items themselves, such as free goods. `OrderPricingStrategy.afterPricing()` returns the lines the Order should have, and Vendure adds or removes them:
+
+- Vendure calls it after it stores the prices of an active or draft Order. It isn't called for a placed Order or a modification, or when the prices are an estimate.
+- It returns changes, not writes: `addLines`, each with a `pricingKey` that is unique within the Order, and `removeLines`, by key. Vendure applies them, prices the Order once more and calls `afterPricing` again. If it still returns changes, Vendure logs a warning and stops, so the method must return the same lines once the Order has them.
+- The strategy prices the line on each run, for example at 0 for a free gift.
+- By default the customer may remove the line but not change its quantity. Set `customerCanRemove` and `customerCanChangeQuantity` on each line to change that. A Shop API change that the line doesn't allow returns an error. The Admin API isn't limited.
+- When the customer removes a line, Vendure records its key in `refusedPricingKeys` and leaves it out of `addLines`, so a removed gift stays removed while the method keeps returning it.
+- `addItemToOrder` never adds the customer's units to a line the strategy owns.
+
+The Shop API exposes `pricingKey`, `customerCanRemove` and `customerCanChangeQuantity` on each OrderLine, so a storefront can hide the controls.
+
+## Cancellations
+
+Cancelling units of a placed Order doesn't run the strategy. Vendure keeps the paid value of each remaining unit, with cumulative rounding, so the remaining units and the cancelled ones add up to what was paid. It stores the value of the cancelled units, and refunds use it.
+
+To price a cancellation yourself, for example for a tax engine that prices credit notes or a maximum tax per document, implement `OrderPricingStrategy.priceCancellation()`. It gets the stored parts of the Order and the cancellation, and returns the parts after it. Vendure refuses a result that raises the total or the value of a line, or that adds or drops a part. The method must only calculate: it can run for a cancellation that is never stored, such as a `dryRun` of a modification. Post a credit memo to an external system from an event subscriber once the cancellation is stored.
+
+## Performance
+
+As a guide, a pricing run of the default strategy takes these times at the median, against the price calculation of v3:
+
+| Lines | v4 | v3 |
+|---|---|---|
+| 5 | 0.2 ms | 0.06 ms |
+| 20 | 0.6 ms | 0.2 ms |
+| 200 | 5.5 ms | 8.3 ms |
+
+A large Order is priced faster than in v3, and a small one takes a fraction of a millisecond more. With `taxRounding: 'rate-group'`, the tax of every line is calculated again after each change, and a run of 200 lines takes about 20 ms.
+
+An external system is usually the larger cost. The default strategy calls `calculateLinePrices()` and `calculateOrderTaxLines()` once per run, and Vendure prices an Order at most once per request for the same inputs. Across requests, cache the external system's answers in your strategy, for example by order and contents. Vendure doesn't skip a run when nothing changed, because catalog prices can change without the Order changing.
+
+## Replacing the strategy
+
+To price the whole Order in an external system, implement `OrderPricingStrategy` directly. `priceOrder()` gets the Order, the reason, the options, the candidate promotions and the stored result of the last run (`previous`), and returns the parts. It never returns totals: Vendure derives the discounted and prorated values and every total from the parts. The helpers that the default strategy uses for prices from rates, such as `priceLineFromRates()` and `reconcileGrossAmounts()`, are exported. To keep Vendure's promotions, write a layer around `DefaultOrderPricingStrategy` instead.
+
+## Related topics
+
+- [Pricing](/core-concepts/pricing/) — Variant prices, the buyer price and prices from an external system
+- [Taxes](/core-concepts/taxes/) — Tax rates, and tax amounts from an external system
+- [Promotions](/core-concepts/promotions/) — Conditions, actions and coupon codes
+- [Strategies and configurable operations](/developer-guide/strategies-configurable-operations/) — Strategy layers and `composeStrategy()`
+- [Order pricing in the v4 migration](/developer-guide/migrating-from-v3/order-pricing) — What changed from v3

@@ -1,0 +1,140 @@
+---
+title: "SearchPrice"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/entities/search-price.entity.ts" sourceLine="25" packageName="@vendure/core" since="4.0.0" />
+
+An indexed ProductVariant in one [Market](/reference/typescript-api/entities/market#market): one row per (Market, variant), for every Market
+of every Store of which the variant is a member. No row means that the Store of the Market does not
+have the variant. A Market belongs to one Store, so the Store is a column, not part of the key.
+
+The price is the buy box: the default offer, which the configured [OfferSelectionStrategy](/reference/typescript-api/products-stock/offer-selection-strategy#offerselectionstrategy)selects with no buyer. The lowest and highest prices are those of all offers of the variant with
+a price. A `null` price means the variant has no catalog price in the Market (`PRICE_MISSING`).
+
+The index on (marketId, price) is added by the DefaultSearchPlugin, once the money strategy has
+added the price columns.
+
+```ts title="Signature"
+class SearchPrice {
+    constructor(input?: Partial<SearchPrice>)
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    marketId: ID;
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    productId: ID;
+    @EntityId({ primary: true, storeUuidAsVarchar: true })
+    productVariantId: ID;
+    @Index()
+    @EntityId({ storeUuidAsVarchar: true })
+    storeId: ID;
+    @Column()
+    enabled: boolean;
+    @Column('varchar', { length: 3 })
+    currencyCode: CurrencyCode;
+    @Money({ nullable: true })
+    price: number | null;
+    @Money({ nullable: true })
+    priceWithTax: number | null;
+    @Money({ nullable: true })
+    minPrice: number | null;
+    @Money({ nullable: true })
+    maxPrice: number | null;
+    @Money({ nullable: true })
+    minPriceWithTax: number | null;
+    @Money({ nullable: true })
+    maxPriceWithTax: number | null;
+    @EntityId({ nullable: true, storeUuidAsVarchar: true })
+    sellerId: ID | null;
+    @Column({ default: true })
+    inStock: boolean;
+    @Column('varchar', { length: 32, nullable: true })
+    notPurchasableReason: NotPurchasableReason | null;
+    @Column({ precision: 6 })
+    indexedAt: Date;
+}
+```
+
+<div className="members-wrapper">
+
+### marketId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### productId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### productVariantId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### enabled
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### currencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+
+### price
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+
+### priceWithTax
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+
+### minPrice
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+
+### maxPrice
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+
+### minPriceWithTax
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+
+### maxPriceWithTax
+
+<MemberInfo kind="property" type={`number | null`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### inStock
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### notPurchasableReason
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/errors/error-types#notpurchasablereason'>NotPurchasableReason</a> | null`}   />
+
+
+### indexedAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+
+
+
+</div>

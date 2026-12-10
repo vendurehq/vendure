@@ -1,0 +1,7 @@
+name,slug,description,assets,facets,optionGroups,optionValues,sku,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets
+Alpha,alpha,Alpha,,,size,S,ALPHA-1,11,standard,1,false,,
+,,,,,,L,,30,standard,1,false,,
+Alpha again,alpha-again,Alpha,,,,,ALPHA-1,12,standard,1,false,,
+Mixed,mixed,Mixed,,,size,M,ALPHA-1,13,standard,1,false,,
+,,,,,,L,BETA-1,23,standard,1,false,,
+Beta,beta,Beta,,,colour,Red,BETA-1,24,standard,1,false,,

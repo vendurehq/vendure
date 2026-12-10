@@ -12,6 +12,14 @@ import { abortIfNonInteractive, withInteractiveTimeout } from '../../utilities/u
  * the codemod should operate on the current working directory.
  */
 const CODEMODS: Record<string, { description: string; run: (targetPath?: string) => Promise<void> }> = {
+    channels: {
+        description:
+            'Rewrite channel reads, ChannelAware entities and the changed permission APIs for the v4 Store and Market, and flag the rest',
+        run: async (targetPath?: string) => {
+            const { channelsMigration } = await import('./channels/channels-migration.js');
+            await channelsMigration(targetPath);
+        },
+    },
     'dashboard-base-ui': {
         description: 'Migrate dashboard extensions from Radix UI to Base UI patterns',
         run: async (targetPath?: string) => {
@@ -59,6 +67,7 @@ export async function codemodCommand(transform?: string, targetPath?: string) {
     // Path is not supported in interactive mode — run from the project directory.
     if (
         abortIfNonInteractive('vendure codemod', [
+            'vendure codemod channels',
             'vendure codemod dashboard-base-ui',
             'vendure codemod role-assignments',
         ])

@@ -155,7 +155,11 @@ export async function checkTaxInclusiveRates(
     );
     const findings: StoreReadinessFinding[] = [];
     for (const taxCategory of categories) {
-        const rate = await services.taxRateService.findIncludedTaxRate(ctx, channel, taxCategory.id);
+        const rate = await services.taxRateService.findIncludedTaxRate(
+            ctx,
+            ctx.requireMarket(),
+            taxCategory.id,
+        );
         if (rate) {
             continue;
         }

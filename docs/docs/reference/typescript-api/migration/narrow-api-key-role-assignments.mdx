@@ -1,0 +1,115 @@
+---
+title: "NarrowApiKeyRoleAssignments"
+generated: true
+---
+## narrowApiKeyRoleAssignments
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_api_key_scope.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
+
+Keeps an API key from gaining reach in the upgrade to v4.
+
+In v3 a key worked only in the Channels it belonged to (the `api_key_channels_channel`
+table). In v4 a key belongs to no Channel: its reach is exactly the role assignments of its
+User. [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata) copies the roles of the key's User to every Channel
+the roles are assigned to, and, by default, turns the grants on the default Channel into global
+assignments. Left as they are, a key would work in more Stores than it did. This helper
+narrows the assignments of every key User to the Channels of the key:
+
+- A Store assignment in a Store whose Channel the key did not belong to is deleted.
+- A global assignment is replaced by Store assignments in the Stores of the key's Channels,
+  limited to the Channels the role was assigned to in the legacy `role_channels_channel`
+  table, so a key gets no role where v3 gave it none. Call this helper before
+  [removeLegacyRoleData](/reference/typescript-api/migration/remove-legacy-role-data#removelegacyroledata): it throws if a global assignment is left to replace and the
+  table is gone.
+
+Call it from the same migration as [migrateRoleAssignmentData](/reference/typescript-api/migration/migrate-role-assignment-data#migrateroleassignmentdata), **after** that helper
+and **before** the statements that drop the `api_key_channels_channel` table. TypeORM places
+those statements first in the generated migration: move them below this call. The helper
+throws if the table is already gone while key Users hold role assignments, because it can
+no longer tell which Channels the keys belonged to.
+
+It is idempotent, and it logs each key it narrowed.
+
+```ts
+await migrateRoleAssignmentData(queryRunner);
+await narrowApiKeyRoleAssignments(queryRunner);
+await queryRunner.query(`DROP TABLE "api_key_channels_channel"`);
+```
+
+```ts title="Signature"
+function narrowApiKeyRoleAssignments(queryRunner: QueryRunner): Promise<NarrowApiKeyRoleAssignmentsResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+
+## NarrowedApiKey
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_api_key_scope.ts" sourceLine="17" packageName="@vendure/core" since="4.0.0" />
+
+An API key whose role assignments [narrowApiKeyRoleAssignments](/reference/typescript-api/migration/narrow-api-key-role-assignments#narrowapikeyroleassignments) changed.
+
+```ts title="Signature"
+interface NarrowedApiKey {
+    apiKeyId: string | number;
+    userId: string | number;
+    replacedGlobalAssignments: number;
+    removedStoreAssignments: number;
+    addedStoreAssignments: number;
+}
+```
+
+<div className="members-wrapper">
+
+### apiKeyId
+
+<MemberInfo kind="property" type={`string | number`}   />
+
+
+### userId
+
+<MemberInfo kind="property" type={`string | number`}   />
+
+
+### replacedGlobalAssignments
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### removedStoreAssignments
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### addedStoreAssignments
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>
+## NarrowApiKeyRoleAssignmentsResult
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_api_key_scope.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
+
+The result of [narrowApiKeyRoleAssignments](/reference/typescript-api/migration/narrow-api-key-role-assignments#narrowapikeyroleassignments).
+
+```ts title="Signature"
+interface NarrowApiKeyRoleAssignmentsResult {
+    narrowedKeys: NarrowedApiKey[];
+}
+```
+
+<div className="members-wrapper">
+
+### narrowedKeys
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/narrow-api-key-role-assignments#narrowedapikey'>NarrowedApiKey</a>[]`}   />
+
+
+
+
+</div>

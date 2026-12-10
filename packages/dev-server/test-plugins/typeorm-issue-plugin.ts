@@ -14,7 +14,10 @@ import { gql } from 'graphql-tag';
 // Testing this issue https://github.com/typeorm/typeorm/issues/7707
 @Resolver()
 export class TestResolver {
-    constructor(private connection: TransactionalConnection, private listQueryBuilder: ListQueryBuilder) {}
+    constructor(
+        private connection: TransactionalConnection,
+        private listQueryBuilder: ListQueryBuilder,
+    ) {}
 
     @Query()
     test(@Ctx() ctx: RequestContext, @Args() args: any) {
@@ -36,11 +39,9 @@ export class TestResolver {
                     orderBy: { id: 'ASC' },
                     where: { deletedAt: null as any },
                     ctx,
+                    channelId: ctx.channelId,
                 },
             )
-            .innerJoinAndSelect('productvariant.channels', 'channel', 'channel.id = :channelId', {
-                channelId: ctx.channelId,
-            })
             .innerJoinAndSelect('productvariant.product', 'product', 'product.id = :productId', {
                 id: args.id,
             })

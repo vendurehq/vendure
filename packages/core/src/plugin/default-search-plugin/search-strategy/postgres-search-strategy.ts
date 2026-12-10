@@ -1,321 +1,94 @@
-import { SearchResult } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
-import { Brackets, SelectQueryBuilder } from 'typeorm';
 
-import { RequestContext } from '../../../api/common/request-context';
 import { Injector } from '../../../common';
-import { UserInputError } from '../../../common/error/errors';
-import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { PLUGIN_INIT_OPTIONS } from '../constants';
-import { SearchIndexItem } from '../entities/search-index-item.entity';
-import { DefaultSearchPluginInitOptions, SearchInput } from '../types';
+import { Logger } from '../../../config/logger/vendure-logger';
+import { SearchItem } from '../entities/search-item.entity';
 
-import { SearchStrategy } from './search-strategy';
-import { getFieldsToSelect } from './search-strategy-common';
-import {
-    applyLanguageConstraints,
-    createCollectionIdCountMap,
-    createFacetIdCountMap,
-    createPlaceholderFromId,
-    hasSortParameter,
-    mapToSearchResult,
-} from './search-strategy-utils';
+import { SearchSqlDialect, SqlSearchStrategy } from './sql-search-strategy';
+
+const loggerCtx = 'PostgresSearchStrategy';
+
+/**
+ * The relevance weights of the `tsv` column's parts, in the order D, C, B, A: description, variant
+ * name, Product name and SKU, in the ratio 1 : 1.5 : 2 : 10.
+ */
+const RANK_WEIGHTS = '{0.1,0.15,0.2,1.0}';
 
 /**
  * @description A weighted fulltext search for PostgeSQL.
  *
+ * The indexer writes the text of each row into a `tsvector` column, `tsv`. On init, the strategy
+ * creates a GIN index on the owner Store of the row and `tsv`, with the `btree_gin` extension, so
+ * that a Store which owns its catalogue searches only its own rows. Global rows have the owner key
+ * of 0 (or an empty string with UUID ids) in that index. If the extension can't be created, the
+ * index covers `tsv` alone.
+ *
  * @docsCategory DefaultSearchPlugin
  */
-export class PostgresSearchStrategy implements SearchStrategy {
-    private readonly minTermLength = 2;
-    private connection: TransactionalConnection;
-    private options: DefaultSearchPluginInitOptions;
+export class PostgresSearchStrategy extends SqlSearchStrategy {
+    private ownerSentinel: string | number = 0;
+
+    protected readonly dialect: SearchSqlDialect = {
+        term: (term, col, param) => {
+            // join multiple words with the logical AND operator
+            const query = term
+                .replace(/['":\\!|&()]/g, ' ')
+                .split(/\s+/g)
+                .filter(t => t.length > 0)
+                .map(t => `'${t}':*`)
+                .join(' & ');
+            const tsQuery = `to_tsquery(${param(query)})`;
+            return {
+                condition: `${col('tsv')} @@ ${tsQuery}`,
+                score: `(ts_rank_cd(CAST(${param(RANK_WEIGHTS)} AS float4[]), ${col('tsv')}, ${tsQuery}) * 10)`,
+            };
+        },
+        idArray: expression => `json_agg(DISTINCT CAST(${expression} AS varchar))`,
+        boolOr: expression => `bool_or(${expression})`,
+        jsonPairs: (id, count) => `json_agg(json_build_array(${id}, ${count}))`,
+        nameOrder: expression => expression,
+        ownerCondition: (col, param, storeId: ID) =>
+            `COALESCE(${col('ownerStoreId')}, ${param(this.ownerSentinel)}) IN (${param(this.ownerSentinel)}, ${param(storeId)})`,
+    };
 
     async init(injector: Injector) {
-        this.connection = injector.get(TransactionalConnection);
-        this.options = injector.get(PLUGIN_INIT_OPTIONS);
-    }
-
-    async getFacetValueIds(
-        ctx: RequestContext,
-        input: SearchInput,
-        enabledOnly: boolean,
-    ): Promise<Map<ID, number>> {
-        const facetValuesQb = this.connection
-            .getRepository(ctx, SearchIndexItem)
-            .createQueryBuilder('si')
-            .select(['"si"."productId"', 'MAX("si"."productVariantId")'])
-            .addSelect('string_agg("si"."facetValueIds",\',\')', 'facetValues');
-
-        this.applyTermAndFilters(ctx, facetValuesQb, input, true);
-        if (!input.groupByProduct) {
-            facetValuesQb.groupBy('"si"."productVariantId", "si"."productId"');
-        }
-        if (enabledOnly) {
-            facetValuesQb.andWhere('"si"."enabled" = :enabled', { enabled: true });
-        }
-        const facetValuesResult = await facetValuesQb.getRawMany();
-        return createFacetIdCountMap(facetValuesResult);
-    }
-
-    async getCollectionIds(
-        ctx: RequestContext,
-        input: SearchInput,
-        enabledOnly: boolean,
-    ): Promise<Map<ID, number>> {
-        const collectionsQb = this.connection
-            .getRepository(ctx, SearchIndexItem)
-            .createQueryBuilder('si')
-            .select(['"si"."productId"', 'MAX("si"."productVariantId")'])
-            .addSelect('string_agg("si"."collectionIds",\',\')', 'collections');
-
-        this.applyTermAndFilters(ctx, collectionsQb, input, true);
-        if (!input.groupByProduct) {
-            collectionsQb.groupBy('"si"."productVariantId", "si"."productId"');
-        }
-        if (enabledOnly) {
-            collectionsQb.andWhere('"si"."enabled" = :enabled', { enabled: true });
-        }
-        const collectionsResult = await collectionsQb.getRawMany();
-        return createCollectionIdCountMap(collectionsResult);
-    }
-
-    async getSearchResults(
-        ctx: RequestContext,
-        input: SearchInput,
-        enabledOnly: boolean,
-    ): Promise<SearchResult[]> {
-        const take = input.take || 25;
-        const skip = input.skip || 0;
-        const sort = input.sort;
-        const qb = this.connection
-            .getRepository(ctx, SearchIndexItem)
-            .createQueryBuilder('si')
-            .select(this.createPostgresSelect(!!input.groupByProduct));
-        if (input.groupByProduct) {
-            qb.addSelect('MIN(si.price)', 'minPrice')
-                .addSelect('MAX(si.price)', 'maxPrice')
-                .addSelect('MIN(si.priceWithTax)', 'minPriceWithTax')
-                .addSelect('MAX(si.priceWithTax)', 'maxPriceWithTax');
-        }
-
-        this.applyTermAndFilters(ctx, qb, input);
-
-        if (hasSortParameter(sort)) {
-            if (sort.name) {
-                qb.addOrderBy('"si_productName"', sort.name);
-            }
-            if (sort.price) {
-                qb.addOrderBy('"si_price"', sort.price);
-            }
-        } else if (input.term && input.term.length > this.minTermLength) {
-            qb.addOrderBy('score', 'DESC');
-        }
-
-        // Required to ensure deterministic sorting.
-        // E.g. in case of sorting products with duplicate name, price or score results.
-        qb.addOrderBy('"si_productVariantId"', 'ASC');
-
-        if (enabledOnly) {
-            qb.andWhere('"si"."enabled" = :enabled', { enabled: true });
-        }
-
-        return qb
-            .limit(take)
-            .offset(skip)
-            .getRawMany()
-            .then(res =>
-                res.map(r =>
-                    mapToSearchResult(
-                        r,
-                        this.options.indexCurrencyCode ? r.si_currencyCode : ctx.channel.defaultCurrencyCode,
-                    ),
-                ),
-            );
-    }
-
-    async getTotalCount(ctx: RequestContext, input: SearchInput, enabledOnly: boolean): Promise<number> {
-        const innerQb = this.applyTermAndFilters(
-            ctx,
-            this.connection
-                .getRepository(ctx, SearchIndexItem)
-                .createQueryBuilder('si')
-                .select(this.createPostgresSelect(!!input.groupByProduct)),
-            input,
-        );
-        if (enabledOnly) {
-            innerQb.andWhere('"si"."enabled" = :enabled', { enabled: true });
-        }
-        const totalItemsQb = this.connection.rawConnection
-            .createQueryBuilder()
-            .select('COUNT(*) as total')
-            .from(`(${innerQb.getQuery()})`, 'inner')
-            .setParameters(innerQb.getParameters());
-        return totalItemsQb.getRawOne().then(res => res.total);
-    }
-
-    private applyTermAndFilters(
-        ctx: RequestContext,
-        qb: SelectQueryBuilder<SearchIndexItem>,
-        input: SearchInput,
-        forceGroup: boolean = false,
-    ): SelectQueryBuilder<SearchIndexItem> {
-        const { term, facetValueFilters, collectionId, collectionSlug, collectionIds, collectionSlugs } =
-            input;
-        // join multiple words with the logical AND operator
-        const termLogicalAnd = term
-            ? term
-                  .trim()
-                  .replace(/['":\\!|&()]/g, ' ')
-                  .split(/\s+/g)
-                  .filter(t => t.length > 0)
-                  .map(t => `'${t}':*`)
-                  .join(' & ')
-            : '';
-
-        qb.where('1 = 1');
-        if (term && term.length > this.minTermLength) {
-            const minIfGrouped = (colName: string) =>
-                input.groupByProduct || forceGroup ? `MIN(${colName})` : colName;
-            qb.addSelect(
-                `
-                    (ts_rank_cd(to_tsvector(${minIfGrouped('si.sku')}), to_tsquery(:term)) * 10 +
-                    ts_rank_cd(to_tsvector(${minIfGrouped('si.productName')}), to_tsquery(:term)) * 2 +
-                    ts_rank_cd(to_tsvector(${minIfGrouped(
-                        'si.productVariantName',
-                    )}), to_tsquery(:term)) * 1.5 +
-                    ts_rank_cd(to_tsvector(${minIfGrouped('si.description')}), to_tsquery(:term)) * 1)
-                            `,
-                'score',
-            )
-                .andWhere(
-                    new Brackets(qb1 => {
-                        qb1.where('to_tsvector(si.sku) @@ to_tsquery(:term)')
-                            .orWhere('to_tsvector(si.productName) @@ to_tsquery(:term)')
-                            .orWhere('to_tsvector(si.productVariantName) @@ to_tsquery(:term)')
-                            .orWhere('to_tsvector(si.description) @@ to_tsquery(:term)');
-                    }),
-                )
-                .setParameters({ term: termLogicalAnd });
-        }
-        if (input.inStock != null) {
-            if (input.groupByProduct) {
-                qb.andWhere('si.productInStock = :inStock', { inStock: input.inStock });
-            } else {
-                qb.andWhere('si.inStock = :inStock', { inStock: input.inStock });
-            }
-        }
-        if (facetValueFilters?.length) {
-            qb.andWhere(
-                new Brackets(qb1 => {
-                    for (const facetValueFilter of facetValueFilters) {
-                        qb1.andWhere(
-                            new Brackets(qb2 => {
-                                if (facetValueFilter.and && facetValueFilter.or?.length) {
-                                    throw new UserInputError('error.facetfilterinput-invalid-input');
-                                }
-                                if (facetValueFilter.and) {
-                                    const placeholder = createPlaceholderFromId(facetValueFilter.and);
-                                    const clause = `:${placeholder}::varchar = ANY (string_to_array(si.facetValueIds, ','))`;
-                                    const params = { [placeholder]: facetValueFilter.and };
-                                    qb2.where(clause, params);
-                                }
-                                if (facetValueFilter.or?.length) {
-                                    for (const id of facetValueFilter.or) {
-                                        const placeholder = createPlaceholderFromId(id);
-                                        const clause = `:${placeholder}::varchar = ANY (string_to_array(si.facetValueIds, ','))`;
-                                        const params = { [placeholder]: id };
-                                        qb2.orWhere(clause, params);
-                                    }
-                                }
-                            }),
-                        );
-                    }
-                }),
-            );
-        }
-        if (collectionId) {
-            qb.andWhere(":collectionId::varchar = ANY (string_to_array(si.collectionIds, ','))", {
-                collectionId,
-            });
-        }
-        if (collectionSlug) {
-            qb.andWhere(":collectionSlug::varchar = ANY (string_to_array(si.collectionSlugs, ','))", {
-                collectionSlug,
-            });
-        }
-        if (collectionIds?.length) {
-            qb.andWhere(
-                new Brackets(qb1 => {
-                    for (const id of Array.from(new Set(collectionIds))) {
-                        const placeholder = createPlaceholderFromId(id);
-                        qb1.orWhere(
-                            `:${placeholder}::varchar = ANY (string_to_array(si.collectionIds, ','))`,
-                            {
-                                [placeholder]: id,
-                            },
-                        );
-                    }
-                }),
-            );
-        }
-        if (collectionSlugs?.length) {
-            qb.andWhere(
-                new Brackets(qb1 => {
-                    for (const slug of Array.from(new Set(collectionSlugs))) {
-                        const placeholder = createPlaceholderFromId(slug);
-                        qb1.orWhere(
-                            `:${placeholder}::varchar = ANY (string_to_array(si.collectionSlugs, ','))`,
-                            {
-                                [placeholder]: slug,
-                            },
-                        );
-                    }
-                }),
-            );
-        }
-
-        qb.andWhere('si.channelId = :channelId', { channelId: ctx.channelId });
-        applyLanguageConstraints(qb, ctx.languageCode, ctx.channel.defaultLanguageCode);
-
-        if (this.options.indexCurrencyCode) {
-            qb.andWhere('si.currencyCode = :currencyCode', { currencyCode: ctx.currencyCode });
-        }
-
-        if (input.groupByProduct === true) {
-            qb.groupBy('si.productId');
-        }
-
-        return qb;
+        await super.init(injector);
+        const metadata = this.connection.rawConnection.getMetadata(SearchItem);
+        const ownerColumn = metadata.findColumnWithPropertyName('ownerStoreId');
+        this.ownerSentinel = ownerColumn?.type === 'varchar' || ownerColumn?.type === String ? '' : 0;
+        await this.createTextIndex(metadata.tableName);
     }
 
     /**
-     * When a select statement includes a GROUP BY clause,
-     * then all selected columns must be aggregated. So we just apply the
-     * "MIN" function in this case to all other columns than the productId.
+     * Creates the GIN index on (owner Store, `tsv`), or on `tsv` alone without `btree_gin`.
      */
-    private createPostgresSelect(groupByProduct: boolean): string {
-        return getFieldsToSelect(this.options.indexStockStatus, this.options.indexCurrencyCode)
-            .map(col => {
-                const qualifiedName = `si.${col}`;
-                const alias = `si_${col}`;
-                if (groupByProduct && col !== 'productId') {
-                    if (
-                        col === 'facetIds' ||
-                        col === 'facetValueIds' ||
-                        col === 'collectionIds' ||
-                        col === 'channelIds'
-                    ) {
-                        return `string_agg(${qualifiedName}, ',') as "${alias}"`;
-                    } else if (col === 'enabled' || col === 'inStock' || col === 'productInStock') {
-                        return `bool_or(${qualifiedName}) as "${alias}"`;
-                    } else {
-                        return `MIN(${qualifiedName}) as "${alias}"`;
-                    }
-                } else {
-                    return `${qualifiedName} as "${alias}"`;
-                }
-            })
-            .join(', ');
+    private async createTextIndex(tableName: string) {
+        const e = (name: string) => this.connection.rawConnection.driver.escape(name);
+        const sentinel = this.ownerSentinel === '' ? `''` : '0';
+        const query = (sql: string) => this.connection.rawConnection.query(sql);
+        try {
+            await query('CREATE EXTENSION IF NOT EXISTS btree_gin');
+            await query(
+                `CREATE INDEX IF NOT EXISTS ${e('IDX_search_item_owner_tsv')} ON ${e(tableName)} ` +
+                    `USING GIN ((COALESCE(${e('ownerStoreId')}, ${sentinel})), ${e('tsv')})`,
+            );
+        } catch (err: unknown) {
+            Logger.warn(
+                'Could not create the btree_gin extension, so the search index is not keyed by Store. ' +
+                    'A search in a Store which shares no Products with the other Stores reads the matches of all ' +
+                    `Stores. ${err instanceof Error ? err.message : String(err)}`,
+                loggerCtx,
+            );
+            try {
+                await query(
+                    `CREATE INDEX IF NOT EXISTS ${e('IDX_search_item_tsv')} ON ${e(tableName)} USING GIN (${e('tsv')})`,
+                );
+            } catch (innerErr: unknown) {
+                Logger.error(
+                    `Could not create the search text index: ${innerErr instanceof Error ? innerErr.message : String(innerErr)}`,
+                    loggerCtx,
+                );
+            }
+        }
     }
 }

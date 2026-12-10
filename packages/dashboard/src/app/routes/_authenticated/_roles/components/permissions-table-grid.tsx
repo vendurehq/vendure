@@ -8,26 +8,42 @@ import { useGroupedPermissions } from '@/vdb/hooks/use-grouped-permissions.js';
 import { ServerConfig } from '@/vdb/providers/server-config.js';
 import { Trans } from '@lingui/react/macro';
 import { InfoIcon } from 'lucide-react';
+import { useMemo } from 'react';
 
 interface PermissionsTableGridProps {
     value: string[];
     onChange: (permissions: string[]) => void;
     readonly?: boolean;
+    /**
+     * The kind of owner of the role. A role owned by a Store or a Seller cannot hold a
+     * permission which does not apply at that kind of scope, so the grid does not offer it.
+     */
+    ownerKind?: 'GLOBAL' | 'STORE' | 'SELLER';
 }
 
 export function PermissionsTableGrid({
     value,
     onChange,
     readonly = false,
+    ownerKind = 'GLOBAL',
 }: Readonly<PermissionsTableGridProps>) {
     const { getTranslatedText } = useDynamicTranslations();
-    const groupedPermissions = useGroupedPermissions();
+    const allGroupedPermissions = useGroupedPermissions();
+    const groupedPermissions = useMemo(
+        () => withPermissionsAppliedAt(allGroupedPermissions, ownerKind),
+        [allGroupedPermissions, ownerKind],
+    );
+    const offered = new Set(groupedPermissions.flatMap(section => section.permissions.map(p => p.name)));
+    // A permission which is not offered is dropped on the next change, so that saving the role
+    // takes it off a role which held it from before permissions had scopes.
+    const emit = (permissions: string[]) =>
+        onChange(ownerKind === 'GLOBAL' ? permissions : permissions.filter(p => offered.has(p)));
 
     const setPermission = (permission: string, checked: boolean) => {
         if (readonly) return;
 
         const newPermissions = checked ? [...value, permission] : value.filter(p => p !== permission);
-        onChange(newPermissions);
+        emit(newPermissions);
     };
 
     const toggleAll = (defs: ServerConfig['permissions']) => {
@@ -37,7 +53,7 @@ export function PermissionsTableGrid({
         const newPermissions = shouldEnable
             ? [...new Set([...value, ...defs.map(d => d.name)])]
             : value.filter(p => !defs.some(d => d.name === p));
-        onChange(newPermissions);
+        emit(newPermissions);
     };
 
     // Extract CRUD operation from permission name (e.g., "CreateAdministrator" -> "Create")
@@ -222,6 +238,25 @@ export function PermissionsTableGrid({
             </div>
         </div>
     );
+}
+
+/**
+ * The grouped permissions which apply at the kind of owner, without the sections which end up
+ * empty. A global role may hold every permission.
+ */
+export function withPermissionsAppliedAt<T extends { permissions: Array<{ scopes?: readonly string[] }> }>(
+    sections: T[],
+    ownerKind: 'GLOBAL' | 'STORE' | 'SELLER',
+): T[] {
+    if (ownerKind === 'GLOBAL') {
+        return sections;
+    }
+    return sections
+        .map(section => ({
+            ...section,
+            permissions: section.permissions.filter(p => p.scopes?.includes(ownerKind) ?? true),
+        }))
+        .filter(section => section.permissions.length > 0);
 }
 
 // Sort permissions in CRUD order

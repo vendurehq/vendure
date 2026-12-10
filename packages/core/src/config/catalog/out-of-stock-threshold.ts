@@ -1,5 +1,5 @@
-import type { Channel } from '../../entity/channel/channel.entity';
 import type { ProductVariant } from '../../entity/product-variant/product-variant.entity';
+import type { Store } from '../../entity/store/store.entity';
 
 /**
  * @description
@@ -15,7 +15,7 @@ import type { ProductVariant } from '../../entity/product-variant/product-varian
  */
 export function resolveOutOfStockThreshold(
     variant: Pick<ProductVariant, 'useGlobalOutOfStockThreshold' | 'outOfStockThreshold'>,
-    channel: Pick<Channel, 'outOfStockThreshold'>,
+    store: Pick<Store, 'outOfStockThreshold'>,
 ): number {
-    return variant.useGlobalOutOfStockThreshold ? channel.outOfStockThreshold : variant.outOfStockThreshold;
+    return variant.useGlobalOutOfStockThreshold ? store.outOfStockThreshold : variant.outOfStockThreshold;
 }

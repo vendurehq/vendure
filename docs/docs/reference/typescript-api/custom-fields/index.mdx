@@ -2,7 +2,7 @@
 title: "CustomFields"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/custom-field/custom-field-types.ts" sourceLine="446" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/custom-field/custom-field-types.ts" sourceLine="451" packageName="@vendure/core" />
 
 Most entities can have additional fields added to them by defining an array of [CustomFieldConfig](/reference/typescript-api/custom-fields/custom-field-config#customfieldconfig)objects on against the corresponding key.
 
@@ -39,19 +39,23 @@ type CustomFields = {
     Fulfillment?: CustomFieldConfig[];
     GlobalSettings?: CustomFieldConfig[];
     HistoryEntry?: CustomFieldConfig[];
+    Listing?: CustomFieldConfig[];
+    Market?: CustomFieldConfig[];
     Order?: CustomFieldConfig[];
     OrderLine?: CustomFieldConfig[];
     Payment?: CustomFieldConfig[];
     PaymentMethod?: CustomFieldConfig[];
+    PriceList?: CustomFieldConfig[];
+    PriceListEntry?: CustomFieldConfig[];
     Product?: CustomFieldConfig[];
     ProductOption?: CustomFieldConfig[];
     ProductOptionGroup?: CustomFieldConfig[];
     ProductVariant?: CustomFieldConfig[];
-    ProductVariantPrice?: CustomFieldConfig[];
     Promotion?: CustomFieldConfig[];
     Refund?: CustomFieldConfig[];
     Region?: CustomFieldConfig[];
     Role?: CustomFieldConfig[];
+    SalesChannel?: CustomFieldConfig[];
     Seller?: CustomFieldConfig[];
     Session?: CustomFieldConfig[];
     ShippingLine?: CustomFieldConfig[];
@@ -59,6 +63,7 @@ type CustomFields = {
     StockLevel?: CustomFieldConfig[];
     StockLocation?: CustomFieldConfig[];
     StockMovement?: CustomFieldConfig[];
+    Store?: CustomFieldConfig[];
     TaxCategory?: CustomFieldConfig[];
     TaxRate?: CustomFieldConfig[];
     User?: CustomFieldConfig[];

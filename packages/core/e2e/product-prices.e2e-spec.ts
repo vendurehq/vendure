@@ -1,24 +1,21 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { pick } from '@vendure/common/lib/pick';
-import { mergeConfig } from '@vendure/core';
+import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
-import { ProductVariantPrice, ProductVariantPriceUpdateStrategy, RequestContext } from '../src/index';
 
-import { FragmentOf, ResultOf } from './graphql/graphql-admin';
+import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignProductToChannelDocument,
-    createChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     getProductWithVariantsDocument,
@@ -29,56 +26,28 @@ import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
     getActiveOrderDocument,
+    setOrderMarketDocument,
     testOrderFragment,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 // `input` is a list type. GraphQL input coercion accepts a single object where a list is expected.
 const asList = <T>(input: T) => input as unknown as T[];
 
-class TestProductVariantPriceUpdateStrategy implements ProductVariantPriceUpdateStrategy {
-    static syncAcrossChannels = false;
-    static onCreatedSpy = vi.fn();
-    static onUpdatedSpy = vi.fn();
-    static onDeletedSpy = vi.fn();
-
-    onPriceCreated(ctx: RequestContext, price: ProductVariantPrice, prices: ProductVariantPrice[]) {
-        TestProductVariantPriceUpdateStrategy.onCreatedSpy(price, prices);
-        return [];
-    }
-
-    onPriceUpdated(ctx: RequestContext, updatedPrice: ProductVariantPrice, prices: ProductVariantPrice[]) {
-        TestProductVariantPriceUpdateStrategy.onUpdatedSpy(updatedPrice, prices);
-        if (TestProductVariantPriceUpdateStrategy.syncAcrossChannels) {
-            return prices
-                .filter(p => p.currencyCode === updatedPrice.currencyCode)
-                .map(p => ({
-                    id: p.id,
-                    price: updatedPrice.price,
-                }));
-        } else {
-            return [];
+const setGlobalCatalogDocument = graphql(`
+    mutation ProductPricesSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
+        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
+            ... on Channel {
+                id
+            }
         }
     }
-
-    onPriceDeleted(ctx: RequestContext, deletedPrice: ProductVariantPrice, prices: ProductVariantPrice[]) {
-        TestProductVariantPriceUpdateStrategy.onDeletedSpy(deletedPrice, prices);
-        return [];
-    }
-}
+`);
 
 describe('Product prices', () => {
-    const { server, adminClient, shopClient } = createTestEnvironment(
-        mergeConfig(
-            { ...testConfig() },
-            {
-                catalogOptions: {
-                    productVariantPriceUpdateStrategy: new TestProductVariantPriceUpdateStrategy(),
-                },
-            },
-        ),
-    );
+    const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
 
     let multiPriceProduct: ResultOf<typeof createProductDocument>['createProduct'];
     let multiPriceVariant: NonNullable<
@@ -88,10 +57,6 @@ describe('Product prices', () => {
     const orderResultGuard: ErrorResultGuard<
         FragmentOf<typeof testOrderFragment> | FragmentOf<typeof updatedOrderFragment>
     > = createErrorResultGuard(input => !!input.lines);
-
-    const createChannelResultGuard: ErrorResultGuard<{ id: string }> = createErrorResultGuard(
-        input => !!input.id,
-    );
 
     beforeAll(async () => {
         await server.init({
@@ -162,7 +127,7 @@ describe('Product prices', () => {
                     ],
                 }),
             });
-        }, 'The currency "JPY" is not available in the current Channel'),
+        }, 'The currency "JPY" is not available in the current Store'),
     );
 
     it('updates ProductVariant with multiple prices', async () => {
@@ -206,7 +171,7 @@ describe('Product prices', () => {
         ]);
     });
 
-    describe('DefaultProductVariantPriceSelectionStrategy', () => {
+    describe('price selection by currency', () => {
         it('defaults to default Channel currency', async () => {
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: multiPriceProduct.id,
@@ -217,13 +182,13 @@ describe('Product prices', () => {
             expect(product?.variants[0]?.currencyCode).toEqual(CurrencyCode.USD);
         });
 
-        it('uses query string to select currency', async () => {
+        it('uses the Market header to select currency', async () => {
             const { product } = await adminClient.query(
                 getProductWithVariantsDocument,
                 {
                     id: multiPriceProduct.id,
                 },
-                { currencyCode: 'GBP' },
+                inCurrencyMarket('GBP'),
             );
 
             expect(product?.variants[0]?.price).toEqual(900);
@@ -231,8 +196,18 @@ describe('Product prices', () => {
             expect(product?.variants[0]?.currencyCode).toEqual(CurrencyCode.GBP);
         });
 
+        it('accepts a currency code in the query string which is the currency of the Market', async () => {
+            const { product } = await adminClient.query(
+                getProductWithVariantsDocument,
+                { id: multiPriceProduct.id },
+                { ...inCurrencyMarket('GBP'), currencyCode: 'GBP' },
+            );
+
+            expect(product?.variants[0]?.currencyCode).toEqual(CurrencyCode.GBP);
+        });
+
         it(
-            'throws if unrecognised currency code passed in query string',
+            'throws if the currency code in the query string is not the currency of the Market',
             assertThrowsWithMessage(async () => {
                 await adminClient.query(
                     getProductWithVariantsDocument,
@@ -241,11 +216,11 @@ describe('Product prices', () => {
                     },
                     { currencyCode: 'JPY' },
                 );
-            }, 'The currency "JPY" is not available in the current Channel'),
+            }, 'The currency "JPY" was requested, but the Market of the request uses "USD"'),
         );
     });
 
-    describe('changing Order currencyCode', () => {
+    describe('changing the Market of an Order', () => {
         beforeAll(async () => {
             await adminClient.query(updateProductVariantsDocument, {
                 input: [
@@ -307,10 +282,10 @@ describe('Product prices', () => {
                     },
                     { currencyCode: 'JPY' },
                 );
-            }, 'The currency "JPY" is not available in the current Channel'),
+            }, 'The currency "JPY" was requested, but the Market of the request uses "USD"'),
         );
 
-        it('updating an order line with a new currency updates all lines to that currency', async () => {
+        it('keeps the Market of the order when a line is updated in a request in another Market', async () => {
             const { activeOrder } = await shopClient.query(getActiveOrderDocument);
             const { adjustOrderLine } = await shopClient.query(
                 adjustItemQuantityDocument,
@@ -318,285 +293,170 @@ describe('Product prices', () => {
                     orderLineId: activeOrder!.lines[0]?.id,
                     quantity: 2,
                 },
-                { currencyCode: 'GBP' },
+                inCurrencyMarket('GBP'),
             );
 
             orderResultGuard.assertSuccess(adjustOrderLine);
 
-            expect(adjustOrderLine?.lines[0]?.unitPrice).toBe(900);
-            expect(adjustOrderLine?.lines[0]?.unitPriceWithTax).toBe(1080);
-            expect(adjustOrderLine?.lines[1]?.unitPrice).toBe(1900);
-            expect(adjustOrderLine?.lines[1]?.unitPriceWithTax).toBe(2280);
-            expect(adjustOrderLine.currencyCode).toBe('GBP');
+            expect(adjustOrderLine?.lines[0]?.unitPrice).toBe(1000);
+            expect(adjustOrderLine?.lines[1]?.unitPrice).toBe(2000);
+            expect(adjustOrderLine.currencyCode).toBe('USD');
         });
 
-        it('adding a new order line with a new currency updates all lines to that currency', async () => {
-            const { addItemToOrder } = await shopClient.query(
-                addItemToOrderDocument,
-                {
-                    productVariantId: 'T_3',
-                    quantity: 1,
-                },
-                { currencyCode: 'EUR' },
-            );
+        it('setOrderMarket prices all lines in the currency of the new Market', async () => {
+            const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
+                marketCode: currencyMarketCode('GBP'),
+            });
+            orderResultGuard.assertSuccess(setOrderMarket);
+            expect(setOrderMarket.currencyCode).toBe('GBP');
+
+            const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+            expect(activeOrder?.lines[0]?.unitPrice).toBe(900);
+            expect(activeOrder?.lines[0]?.unitPriceWithTax).toBe(1080);
+            expect(activeOrder?.lines[1]?.unitPrice).toBe(1900);
+            expect(activeOrder?.lines[1]?.unitPriceWithTax).toBe(2280);
+        });
+
+        it('a line added after setOrderMarket is priced in the new Market', async () => {
+            await shopClient.query(setOrderMarketDocument, { marketCode: currencyMarketCode('EUR') });
+            const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
+                productVariantId: 'T_3',
+                quantity: 1,
+            });
 
             orderResultGuard.assertSuccess(addItemToOrder);
-
-            expect(addItemToOrder?.lines[0]?.unitPrice).toBe(1100);
-            expect(addItemToOrder?.lines[0]?.unitPriceWithTax).toBe(1320);
-            expect(addItemToOrder?.lines[1]?.unitPrice).toBe(2100);
-            expect(addItemToOrder?.lines[1]?.unitPriceWithTax).toBe(2520);
-            expect(addItemToOrder?.lines[2]?.unitPrice).toBe(3100);
-            expect(addItemToOrder?.lines[2]?.unitPriceWithTax).toBe(3720);
             expect(addItemToOrder.currencyCode).toBe('EUR');
+            const { activeOrder } = await shopClient.query(getActiveOrderDocument);
+            expect(activeOrder?.lines.map(l => [l.unitPrice, l.unitPriceWithTax])).toEqual([
+                [1100, 1320],
+                [2100, 2520],
+                [3100, 3720],
+            ]);
         });
     });
 
-    describe('ProductVariantPriceUpdateStrategy', () => {
+    // Each Store has its own base prices: assigning a variant copies its price, and later changes
+    // in one Store, or to the global price, leave the others as they are.
+    describe('the base prices of each Store', () => {
         const SECOND_CHANNEL_TOKEN = 'second_channel_token';
         const THIRD_CHANNEL_TOKEN = 'third_channel_token';
+        const pricesIn = async (token: string) => {
+            adminClient.setChannelToken(token);
+            const { product } = await adminClient.query(getProductWithVariantsDocument, {
+                id: multiPriceProduct.id,
+            });
+            return product?.variants.find(v => v.id === multiPriceVariant.id)?.prices;
+        };
+
         beforeAll(async () => {
-            const { createChannel: channel2Result } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'second-channel',
-                    token: SECOND_CHANNEL_TOKEN,
+            for (const [code, token] of [
+                ['second-channel', SECOND_CHANNEL_TOKEN],
+                ['third-channel', THIRD_CHANNEL_TOKEN],
+            ]) {
+                const { storeId } = await createStore(adminClient, {
+                    code,
+                    token,
                     defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
+                    currencyCode: CurrencyCode.GBP,
                     pricesIncludeTax: true,
                     defaultShippingZoneId: 'T_1',
                     defaultTaxZoneId: 'T_1',
-                },
-            });
-            createChannelResultGuard.assertSuccess(channel2Result);
-
-            const { createChannel: channel3Result } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'third-channel',
-                    token: THIRD_CHANNEL_TOKEN,
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.GBP,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
-            });
-            createChannelResultGuard.assertSuccess(channel3Result);
-
-            await adminClient.query(assignProductToChannelDocument, {
-                input: {
-                    channelId: channel2Result.id,
-                    productIds: [multiPriceProduct.id],
-                },
-            });
-
-            await adminClient.query(assignProductToChannelDocument, {
-                input: {
-                    channelId: channel3Result.id,
-                    productIds: [multiPriceProduct.id],
-                },
-            });
+                });
+                await adminClient.query(assignProductToChannelDocument, {
+                    input: { channelId: storeId, productIds: [multiPriceProduct.id] },
+                });
+            }
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
-        it('onPriceCreated() is called when a new price is created', async () => {
-            await adminClient.asSuperAdmin();
-            const onCreatedSpy = TestProductVariantPriceUpdateStrategy.onCreatedSpy;
-            onCreatedSpy.mockClear();
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: 'T_1',
-                    availableCurrencyCodes: [
-                        CurrencyCode.USD,
-                        CurrencyCode.GBP,
-                        CurrencyCode.EUR,
-                        CurrencyCode.MYR,
-                    ],
-                },
-            });
-            await adminClient.query(updateProductVariantsDocument, {
-                input: asList({
-                    id: multiPriceVariant.id,
-                    prices: [{ currencyCode: CurrencyCode.MYR, price: 5500 }],
-                }),
-            });
-
-            expect(onCreatedSpy).toHaveBeenCalledTimes(1);
-            expect(onCreatedSpy.mock.calls[0][0].currencyCode).toBe(CurrencyCode.MYR);
-            expect(onCreatedSpy.mock.calls[0][0].price).toBe(5500);
-            expect(onCreatedSpy.mock.calls[0][1].length).toBe(4);
-            expect(getOrderedPricesArray(onCreatedSpy.mock.calls[0][1])).toEqual([
-                {
-                    channelId: 1,
-                    currencyCode: 'USD',
-                    id: 35,
-                    price: 1200,
-                },
-                {
-                    channelId: 1,
-                    currencyCode: 'GBP',
-                    id: 36,
-                    price: 900,
-                },
-                {
-                    channelId: 2,
-                    currencyCode: 'GBP',
-                    id: 44,
-                    price: 1440,
-                },
-                {
-                    channelId: 3,
-                    currencyCode: 'GBP',
-                    id: 45,
-                    price: 1440,
-                },
+        it('assigning a variant writes its price, with tax, to the base list of the Store', async () => {
+            expect(await pricesIn(SECOND_CHANNEL_TOKEN)).toEqual([
+                { currencyCode: CurrencyCode.GBP, price: 1440 },
+            ]);
+            expect(await pricesIn(THIRD_CHANNEL_TOKEN)).toEqual([
+                { currencyCode: CurrencyCode.GBP, price: 1440 },
             ]);
         });
 
-        it('onPriceUpdated() is called when a new price is created', async () => {
+        it('a price set in one Store leaves the other Stores and the global price unchanged', async () => {
             adminClient.setChannelToken(THIRD_CHANNEL_TOKEN);
-
-            TestProductVariantPriceUpdateStrategy.syncAcrossChannels = true;
-            const onUpdatedSpy = TestProductVariantPriceUpdateStrategy.onUpdatedSpy;
-            onUpdatedSpy.mockClear();
-
             await adminClient.query(updateProductVariantsDocument, {
                 input: asList({
                     id: multiPriceVariant.id,
-                    prices: [
-                        {
-                            currencyCode: CurrencyCode.GBP,
-                            price: 4242,
-                        },
-                    ],
+                    prices: [{ currencyCode: CurrencyCode.GBP, price: 4242 }],
                 }),
             });
 
-            expect(onUpdatedSpy).toHaveBeenCalledTimes(1);
-            expect(onUpdatedSpy.mock.calls[0][0].currencyCode).toBe(CurrencyCode.GBP);
-            expect(onUpdatedSpy.mock.calls[0][0].price).toBe(4242);
-            expect(onUpdatedSpy.mock.calls[0][1].length).toBe(5);
-            expect(getOrderedPricesArray(onUpdatedSpy.mock.calls[0][1])).toEqual([
-                {
-                    channelId: 1,
-                    currencyCode: 'USD',
-                    id: 35,
-                    price: 1200,
-                },
-                {
-                    channelId: 1,
-                    currencyCode: 'GBP',
-                    id: 36,
-                    price: 900,
-                },
-                {
-                    channelId: 2,
-                    currencyCode: 'GBP',
-                    id: 44,
-                    price: 1440,
-                },
-                {
-                    channelId: 3,
-                    currencyCode: 'GBP',
-                    id: 45,
-                    price: 4242,
-                },
-                {
-                    channelId: 1,
-                    currencyCode: 'MYR',
-                    id: 46,
-                    price: 5500,
-                },
-            ]);
-        });
-
-        it('syncing prices in other channels', async () => {
-            const { product: productChannel3 } = await adminClient.query(getProductWithVariantsDocument, {
-                id: multiPriceProduct.id,
-            });
-            expect(productChannel3?.variants[0].prices).toEqual([
+            expect(await pricesIn(THIRD_CHANNEL_TOKEN)).toEqual([
                 { currencyCode: CurrencyCode.GBP, price: 4242 },
             ]);
-
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { product: productChannel2 } = await adminClient.query(getProductWithVariantsDocument, {
-                id: multiPriceProduct.id,
-            });
-            expect(productChannel2?.variants[0].prices).toEqual([
-                { currencyCode: CurrencyCode.GBP, price: 4242 },
+            expect(await pricesIn(SECOND_CHANNEL_TOKEN)).toEqual([
+                { currencyCode: CurrencyCode.GBP, price: 1440 },
             ]);
-
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { product: productDefaultChannel } = await adminClient.query(
-                getProductWithVariantsDocument,
-                {
-                    id: multiPriceProduct.id,
-                },
-            );
-            expect(productDefaultChannel?.variants[0].prices).toEqual([
+            expect(await pricesIn(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([
                 { currencyCode: CurrencyCode.USD, price: 1200 },
-                { currencyCode: CurrencyCode.GBP, price: 4242 },
-                { currencyCode: CurrencyCode.MYR, price: 5500 },
+                { currencyCode: CurrencyCode.GBP, price: 900 },
             ]);
         });
 
-        it('onPriceDeleted() is called when a price is deleted', async () => {
+        it('a global price deleted in one currency leaves the other currencies and the Stores', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const onDeletedSpy = TestProductVariantPriceUpdateStrategy.onDeletedSpy;
-            onDeletedSpy.mockClear();
-
-            const result = await adminClient.query(updateProductVariantsDocument, {
+            const { updateProductVariants } = await adminClient.query(updateProductVariantsDocument, {
                 input: asList({
                     id: multiPriceVariant.id,
-                    prices: [
-                        {
-                            currencyCode: CurrencyCode.MYR,
-                            price: 4242,
-                            delete: true,
-                        },
-                    ],
+                    prices: [{ currencyCode: CurrencyCode.GBP, price: 900, delete: true }],
                 }),
             });
 
-            expect(result.updateProductVariants[0]?.prices).toEqual([
+            expect(updateProductVariants[0]?.prices).toEqual([
                 { currencyCode: CurrencyCode.USD, price: 1200 },
-                { currencyCode: CurrencyCode.GBP, price: 4242 },
             ]);
+            expect(await pricesIn(SECOND_CHANNEL_TOKEN)).toEqual([
+                { currencyCode: CurrencyCode.GBP, price: 1440 },
+            ]);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
 
-            expect(onDeletedSpy).toHaveBeenCalledTimes(1);
-            expect(onDeletedSpy.mock.calls[0][0].currencyCode).toBe(CurrencyCode.MYR);
-            expect(onDeletedSpy.mock.calls[0][0].price).toBe(5500);
-            expect(onDeletedSpy.mock.calls[0][1].length).toBe(4);
-            expect(getOrderedPricesArray(onDeletedSpy.mock.calls[0][1])).toEqual([
-                {
-                    channelId: 1,
-                    currencyCode: 'USD',
-                    id: 35,
+        // The global default lists stay in their currency, as other Stores may still sell in it
+        it('a currency change of the default Channel leaves the global prices of a Store in the old currency', async () => {
+            const { storeId } = await createStore(adminClient, {
+                code: 'usd-all-store',
+                token: 'usd-all-store',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            await adminClient.query(setGlobalCatalogDocument, {
+                id: storeId,
+                globalCatalog: StoreGlobalCatalog.ALL,
+            });
+            const priceIn = async (token: string) => {
+                adminClient.setChannelToken(token);
+                const { product } = await adminClient.query(getProductWithVariantsDocument, {
+                    id: multiPriceProduct.id,
+                });
+                return product?.variants.find(v => v.id === multiPriceVariant.id)?.price;
+            };
+            expect(await priceIn('usd-all-store')).toBe(1200);
+
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(updateChannelDocument, {
+                input: { id: 'T_1', defaultCurrencyCode: CurrencyCode.EUR },
+            });
+            try {
+                expect(await priceIn('usd-all-store')).toBe(1200);
+                expect(await pricesIn(E2E_DEFAULT_CHANNEL_TOKEN)).toContainEqual({
+                    currencyCode: CurrencyCode.USD,
                     price: 1200,
-                },
-                {
-                    channelId: 1,
-                    currencyCode: 'GBP',
-                    id: 36,
-                    price: 4242,
-                },
-                {
-                    channelId: 2,
-                    currencyCode: 'GBP',
-                    id: 44,
-                    price: 4242,
-                },
-                {
-                    channelId: 3,
-                    currencyCode: 'GBP',
-                    id: 45,
-                    price: 4242,
-                },
-            ]);
+                });
+            } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.query(updateChannelDocument, {
+                    input: { id: 'T_1', defaultCurrencyCode: CurrencyCode.USD },
+                });
+            }
         });
     });
 });
-
-function getOrderedPricesArray(input: ProductVariantPrice[]) {
-    return input
-        .map(p => pick(p, ['channelId', 'currencyCode', 'price', 'id']))
-        .sort((a, b) => (a.id < b.id ? -1 : 1));
-}

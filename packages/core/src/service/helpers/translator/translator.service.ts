@@ -1,6 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { RequestContext } from '../../../api/common/request-context';
+import { getFallbackLanguageCodes } from '../../../common/language-fallback';
 import { Translatable } from '../../../common/types/locale-types';
 import { ConfigService } from '../../../config';
 import { VendureEntity } from '../../../entity';
@@ -22,7 +23,7 @@ import { DeepTranslatableRelations, translateDeep } from '../utils/translate-ent
  *                 private translator: TranslatorService){}
  *
  *     async findOne(ctx: RequestContext, productId: ID): Promise<Product | undefined> {
- *         const product = await this.connection.findOneInChannel(ctx, Product, productId, ctx.channelId, {
+ *         const product = await this.connection.findOneInStore(ctx, Product, productId, ctx.storeId, {
  *             relations: {
  *                  facetValues: {
  *                      facet: true,
@@ -50,7 +51,7 @@ export class TranslatorService {
     ) {
         return translateDeep(
             translatable,
-            [ctx.languageCode, ctx.channel.defaultLanguageCode, this.configService.defaultLanguageCode],
+            getFallbackLanguageCodes(ctx, this.configService.defaultLanguageCode),
             translatableRelations,
         );
     }

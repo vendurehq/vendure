@@ -1,0 +1,409 @@
+import { Injectable } from '@nestjs/common';
+import {
+    CreateSalesChannelInput,
+    DeletionResponse,
+    DeletionResult,
+    SalesChannelAssortmentInput,
+    UpdateSalesChannelInput,
+} from '@vendure/common/lib/generated-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { unique } from '@vendure/common/lib/unique';
+import { In } from 'typeorm';
+
+import { RequestContext } from '../../api/common/request-context';
+import { RelationPaths } from '../../api/decorators/relations.decorator';
+import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
+import { generatePublicId } from '../../common/generate-public-id';
+import { ListQueryOptions } from '../../common/types/common-types';
+import { assertFound, idsAreEqual } from '../../common/utils';
+import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Market } from '../../entity/market/market.entity';
+import { SalesChannel, SalesChannelAssortment } from '../../entity/sales-channel/sales-channel.entity';
+import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
+import { EventBus } from '../../event-bus/event-bus';
+import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
+import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
+import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
+import {
+    addCatalogLinks,
+    CatalogLinkPair,
+    clearCatalogLinks,
+    getCatalogLinkIds,
+    removeCatalogLinks,
+} from '../helpers/utils/catalog-links';
+import { patchEntity } from '../helpers/utils/patch-entity';
+import {
+    assertSalesChannelValuesFree,
+    saveWithSalesChannelValueErrors,
+} from '../helpers/utils/sales-channel-values';
+import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-input';
+
+import { ChannelService } from './channel.service';
+import { StockLocationService } from './stock-location.service';
+
+const ASSORTMENT_LIST: CatalogLinkPair = ['assortmentProducts', 'assortmentVariants'];
+
+/**
+ * @description
+ * Contains methods relating to {@link SalesChannel} entities.
+ *
+ * A SalesChannel belongs to one Store, and a Store can have several, each with its own token: a
+ * web storefront, an app and a till, for example. A context in a Store reads and writes the
+ * SalesChannels of that Store only. A global context reads and writes those of any Store, and
+ * names the Store when it creates one.
+ *
+ * Part of the v4 Channel redesign. While {@link Channel} still exists, each Store's default
+ * SalesChannel is the SalesChannel of its Channel: it is created and deleted with the Channel,
+ * and its code and token are the Channel's, so they are changed on the Channel.
+ *
+ * @docsCategory services
+ * @since 4.0.0
+ */
+@Injectable()
+export class SalesChannelService {
+    constructor(
+        private connection: TransactionalConnection,
+        private listQueryBuilder: ListQueryBuilder,
+        private channelService: ChannelService,
+        private customFieldRelationService: CustomFieldRelationService,
+        private eventBus: EventBus,
+        private stockLocationService: StockLocationService,
+    ) {}
+
+    /**
+     * @description
+     * Returns the SalesChannels of a Store: the given Store in a global context, and otherwise the
+     * context's Store. The arguments are in the order of `MarketService.findAll()`.
+     */
+    async findAll(
+        ctx: RequestContext,
+        storeId?: ID | null,
+        options?: ListQueryOptions<SalesChannel>,
+        relations?: RelationPaths<SalesChannel>,
+    ): Promise<PaginatedList<SalesChannel>> {
+        const id = await resolveStoreOfInput(
+            this.connection,
+            ctx,
+            storeId,
+            'error.sales-channel-store-required',
+        );
+        return this.findAllOfStore(ctx, id, options, relations);
+    }
+
+    /**
+     * @description
+     * Returns the SalesChannels of the given Store. Unlike findAll(), it does not check that the context
+     * can read the Store's rows, so the caller checks that the active user covers the Store, as the
+     * Store type's fields do.
+     *
+     * @since 4.0.0
+     */
+    findAllOfStore(
+        ctx: RequestContext,
+        storeId: ID,
+        options?: ListQueryOptions<SalesChannel>,
+        relations?: RelationPaths<SalesChannel>,
+    ): Promise<PaginatedList<SalesChannel>> {
+        return this.listQueryBuilder
+            .build(SalesChannel, options, {
+                ctx,
+                relations: relations ?? ['defaultMarket'],
+                where: { storeId },
+            })
+            .getManyAndCount()
+            .then(([items, totalItems]) => ({ items, totalItems }));
+    }
+
+    /**
+     * @description
+     * Returns the SalesChannel with its default and allowed Markets, if the context can read it: a
+     * SalesChannel of the context's Store, or any SalesChannel in a global context.
+     */
+    async findOne(ctx: RequestContext, id: ID): Promise<SalesChannel | undefined> {
+        const salesChannel = await this.connection.getRepository(ctx, SalesChannel).findOne({
+            where: { id },
+            relations: { defaultMarket: true, allowedMarkets: true },
+        });
+        return salesChannel && canAccessStore(ctx, salesChannel.storeId) ? salesChannel : undefined;
+    }
+
+    /**
+     * @description
+     * True if the SalesChannel is its Store's default SalesChannel.
+     */
+    async isDefault(ctx: RequestContext, salesChannel: SalesChannel): Promise<boolean> {
+        const store = await this.connection.getRepository(ctx, Store).findOne({
+            where: { id: salesChannel.storeId },
+            select: { id: true, defaultSalesChannelId: true },
+        });
+        return (
+            store?.defaultSalesChannelId != null && idsAreEqual(store.defaultSalesChannelId, salesChannel.id)
+        );
+    }
+
+    /**
+     * @description
+     * Returns the Markets which requests through the SalesChannel may be in. None means every
+     * Market of its Store. They are those already loaded on the SalesChannel, as findOne() and a
+     * list query which selects them load them, so a list does not query them one by one.
+     */
+    async getAllowedMarkets(ctx: RequestContext, salesChannel: SalesChannel): Promise<Market[]> {
+        if (salesChannel.allowedMarkets) {
+            return salesChannel.allowedMarkets;
+        }
+        return this.connection
+            .getRepository(ctx, SalesChannel)
+            .createQueryBuilder()
+            .relation(SalesChannel, 'allowedMarkets')
+            .of(salesChannel.id)
+            .loadMany<Market>();
+    }
+
+    /**
+     * @description
+     * Creates a SalesChannel in a Store: the given Store in a global context, and otherwise the
+     * context's Store. Its code must be unused in the Store, and its token unused by any other
+     * SalesChannel. Without a token, a random one is generated. Without a default Market, it gets
+     * the Store's default Market if that one is allowed, and otherwise the first allowed Market.
+     */
+    async create(ctx: RequestContext, input: CreateSalesChannelInput): Promise<SalesChannel> {
+        const storeId = await resolveStoreOfInput(
+            this.connection,
+            ctx,
+            input.storeId,
+            'error.sales-channel-store-required',
+        );
+        const token = input.token || generatePublicId();
+        const values = { storeId, code: input.code, token };
+        await assertSalesChannelValuesFree(this.connection, ctx, values);
+        const salesChannel = new SalesChannel({
+            storeId,
+            code: input.code,
+            token,
+            assortment: input.assortment ?? SalesChannelAssortment.ALL_EXCEPT,
+            customFields: input.customFields,
+        });
+        await this.setMarkets(ctx, salesChannel, input, true);
+        await this.setStockLocations(ctx, salesChannel, input);
+        const saved = await saveWithSalesChannelValueErrors(values, () =>
+            this.connection.getRepository(ctx, SalesChannel).save(salesChannel),
+        );
+        await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, saved);
+        this.channelService.clearStoreCaches(ctx);
+        const result = await assertFound(this.findOne(ctx, saved.id));
+        await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'created', input));
+        return result;
+    }
+
+    /**
+     * @description
+     * Updates a SalesChannel. `null` or an empty string for the code or token leaves it
+     * unchanged, as an empty token on create gives a generated one. Changing the `assortment`
+     * empties the assortment list, whose meaning it reverses.
+     *
+     * The code and token of a Store's default SalesChannel are its Channel's, which the mirror
+     * writes, so changing them here throws `error.sales-channel-default-follows-channel`: change
+     * them on the Channel. MarketService.update() does not need this rule, as a Market's code is
+     * not used to find it in requests.
+     */
+    async update(ctx: RequestContext, input: UpdateSalesChannelInput): Promise<SalesChannel> {
+        const salesChannel = await this.getAccessibleOrThrow(ctx, input.id);
+        const code = input.code || salesChannel.code;
+        const token = input.token || salesChannel.token;
+        const changed = {
+            storeId: salesChannel.storeId,
+            code: code !== salesChannel.code ? code : undefined,
+            token: token !== salesChannel.token ? token : undefined,
+        };
+        if (changed.code || changed.token) {
+            if (await this.isDefault(ctx, salesChannel)) {
+                throw new UserInputError('error.sales-channel-default-follows-channel');
+            }
+            await assertSalesChannelValuesFree(this.connection, ctx, changed);
+        }
+        const assortmentChanged = input.assortment != null && input.assortment !== salesChannel.assortment;
+        patchEntity(salesChannel, {
+            code,
+            token,
+            assortment: input.assortment ?? undefined,
+            customFields: input.customFields,
+        });
+        await this.setMarkets(ctx, salesChannel, input, false);
+        await this.setStockLocations(ctx, salesChannel, input);
+        await saveWithSalesChannelValueErrors(changed, () =>
+            this.connection.getRepository(ctx, SalesChannel).save(salesChannel, { reload: false }),
+        );
+        if (assortmentChanged) {
+            // The list's meaning is reversed: what was excluded would become the only products
+            await clearCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
+        }
+        await this.customFieldRelationService.updateRelations(ctx, SalesChannel, input, salesChannel);
+        this.channelService.clearStoreCaches(ctx);
+        const result = await assertFound(this.findOne(ctx, salesChannel.id));
+        await this.eventBus.publish(new SalesChannelEvent(ctx, result, 'updated', input));
+        return result;
+    }
+
+    /**
+     * @description
+     * Returns the ids of the Products and ProductVariants of the SalesChannel's assortment list:
+     * those it does not offer under `ALL_EXCEPT`, and the only ones it offers under `ONLY`.
+     *
+     * @since 4.0.0
+     */
+    getAssortment(
+        ctx: RequestContext,
+        salesChannel: SalesChannel,
+    ): Promise<{ productIds: ID[]; productVariantIds: ID[] }> {
+        return getCatalogLinkIds(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST);
+    }
+
+    /**
+     * @description
+     * Adds Products and ProductVariants of the Store's catalog to the SalesChannel's assortment
+     * list: under `ALL_EXCEPT` it stops offering them, under `ONLY` it starts. A Product stands for
+     * all its variants, including new ones.
+     *
+     * @since 4.0.0
+     */
+    async addToAssortment(ctx: RequestContext, input: SalesChannelAssortmentInput): Promise<SalesChannel> {
+        const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
+        await addCatalogLinks(this.connection, ctx, SalesChannel, salesChannel, ASSORTMENT_LIST, input);
+        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
+        return salesChannel;
+    }
+
+    /**
+     * @description
+     * Removes Products and ProductVariants from the SalesChannel's assortment list. Ids which are
+     * not in it are ignored.
+     *
+     * @since 4.0.0
+     */
+    async removeFromAssortment(
+        ctx: RequestContext,
+        input: SalesChannelAssortmentInput,
+    ): Promise<SalesChannel> {
+        const salesChannel = await this.getAccessibleOrThrow(ctx, input.salesChannelId);
+        await removeCatalogLinks(this.connection, ctx, SalesChannel, salesChannel.id, ASSORTMENT_LIST, input);
+        await this.eventBus.publish(new SalesChannelEvent(ctx, salesChannel, 'updated', input));
+        return salesChannel;
+    }
+
+    /**
+     * @description
+     * Returns the StockLocations which the SalesChannel is narrowed to. None means all of the
+     * Store's.
+     *
+     * @since 4.0.0
+     */
+    getStockLocations(ctx: RequestContext, salesChannel: SalesChannel): Promise<StockLocation[]> {
+        return this.stockLocationService.getStockLocationList(ctx, SalesChannel, salesChannel.id);
+    }
+
+    /**
+     * @description
+     * Deletes a SalesChannel. A Store's default SalesChannel can't be deleted: it is deleted with
+     * its Channel.
+     */
+    async delete(ctx: RequestContext, id: ID): Promise<DeletionResponse> {
+        const salesChannel = await this.getAccessibleOrThrow(ctx, id);
+        if (await this.isDefault(ctx, salesChannel)) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.cannot-delete-default-sales-channel', {
+                    code: salesChannel.code,
+                }),
+            };
+        }
+        const deleted = new SalesChannel(salesChannel);
+        await this.connection.getRepository(ctx, SalesChannel).delete(id);
+        this.channelService.clearStoreCaches(ctx);
+        await this.eventBus.publish(new SalesChannelEvent(ctx, deleted, 'deleted', id));
+        return { result: DeletionResult.DELETED };
+    }
+
+    /**
+     * Sets the allowed and default Markets from the input. They must be Markets of the
+     * SalesChannel's Store, and the default must be one of the allowed Markets. A new SalesChannel
+     * without a default gets the Store's default Market if it is allowed, and otherwise the first
+     * allowed Market.
+     */
+    private async setMarkets(
+        ctx: RequestContext,
+        salesChannel: SalesChannel,
+        input: Pick<CreateSalesChannelInput, 'defaultMarketId' | 'allowedMarketIds'>,
+        isNew: boolean,
+    ): Promise<void> {
+        if (input.allowedMarketIds != null) {
+            salesChannel.allowedMarkets = await this.getMarketsOfStore(
+                ctx,
+                salesChannel.storeId,
+                input.allowedMarketIds,
+            );
+        } else if (isNew) {
+            salesChannel.allowedMarkets = [];
+        } else {
+            salesChannel.allowedMarkets = await this.getAllowedMarkets(ctx, salesChannel);
+        }
+        const allowed = salesChannel.allowedMarkets;
+        const isAllowed = (marketId: ID | null | undefined) =>
+            marketId != null && (!allowed.length || allowed.some(m => idsAreEqual(m.id, marketId)));
+        if (input.defaultMarketId != null) {
+            const [market] = await this.getMarketsOfStore(ctx, salesChannel.storeId, [input.defaultMarketId]);
+            salesChannel.defaultMarket = market;
+            salesChannel.defaultMarketId = market.id;
+        } else if (isNew) {
+            const store = await this.connection.getEntityOrThrow(ctx, Store, salesChannel.storeId);
+            const marketId = isAllowed(store.defaultMarketId) ? store.defaultMarketId : allowed[0]?.id;
+            salesChannel.defaultMarketId = marketId ?? null;
+        }
+        if (allowed.length && !isAllowed(salesChannel.defaultMarketId)) {
+            throw new UserInputError('error.sales-channel-default-market-not-allowed');
+        }
+    }
+
+    /**
+     * Sets the stock location list from the input. The locations must be the Store's, as for a
+     * Market's list.
+     */
+    private async setStockLocations(
+        ctx: RequestContext,
+        salesChannel: SalesChannel,
+        input: Pick<CreateSalesChannelInput, 'stockLocationIds'>,
+    ): Promise<void> {
+        if (input.stockLocationIds != null) {
+            salesChannel.stockLocations = await this.stockLocationService.getStoreStockLocationRefs(
+                ctx,
+                salesChannel.storeId,
+                input.stockLocationIds,
+            );
+        }
+    }
+
+    private async getMarketsOfStore(ctx: RequestContext, storeId: ID, ids: ID[]): Promise<Market[]> {
+        const uniqueIds = unique(ids.map(String));
+        const markets = uniqueIds.length
+            ? await this.connection.getRepository(ctx, Market).find({ where: { id: In(uniqueIds) } })
+            : [];
+        for (const id of uniqueIds) {
+            const market = markets.find(m => idsAreEqual(m.id, id));
+            if (!market) {
+                throw new EntityNotFoundError('Market', id);
+            }
+            if (!idsAreEqual(market.storeId, storeId)) {
+                throw new UserInputError('error.sales-channel-market-not-in-store', { marketId: id });
+            }
+        }
+        return markets;
+    }
+
+    private async getAccessibleOrThrow(ctx: RequestContext, id: ID): Promise<SalesChannel> {
+        const salesChannel = await this.findOne(ctx, id);
+        if (!salesChannel) {
+            throw new EntityNotFoundError('SalesChannel', id);
+        }
+        return salesChannel;
+    }
+}

@@ -1,0 +1,75 @@
+---
+title: "StoreLink"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/store-link/store-link.entity.ts" sourceLine="50" packageName="@vendure/core" since="4.0.0" />
+
+The base of an entity which links a [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) root, such as a [Customer](/reference/typescript-api/entities/customer#customer) or a
+plugin's own account entity, to a [Store](/reference/typescript-api/entities/store#store) of its pool. A link records that the root deals
+with the Store, and a Store's administrators see the roots linked to their Store.
+
+A subclass declares its table, the relation to the Store (deleted with the Store), the relation
+to its root, and their id columns as the primary key, so that a root is linked to a Store once.
+The `@EntityId()` columns are declared on the subclass, because they are only registered for the
+entity classes themselves. It is registered with `@StoreAssignmentEntity()` and
+`storage: 'entity'`:
+
+```ts
+@Entity()
+@StoreAssignmentEntity({ entity: () => BuyerAccount, entityProperty: 'account', storage: 'entity' })
+export class BuyerAccountStore extends StoreLink {
+    constructor(input?: DeepPartial<BuyerAccountStore>) {
+        super(input);
+    }
+
+    @Index()
+    @JoinColumn()
+    @ManyToOne(type => Store, { onDelete: 'CASCADE' })
+    store: Store;
+
+    @EntityId({ primary: true })
+    storeId: ID;
+
+    @Index()
+    @JoinColumn()
+    @ManyToOne(type => BuyerAccount, { onDelete: 'CASCADE' })
+    account: BuyerAccount;
+
+    @EntityId({ primary: true })
+    accountId: ID;
+}
+```
+
+Add and remove links with the [StoreLinkService](/reference/typescript-api/service-helpers/store-link-service#storelinkservice), and limit queries to the roots a context
+may see with [restrictToVisibleInStore](/reference/typescript-api/data-access/store-links#restricttovisibleinstore).
+
+```ts title="Signature"
+class StoreLink {
+    constructor(input?: DeepPartial<StoreLink>)
+    store: Store;
+    storeId: ID;
+    @CreateDateColumn()
+    createdAt: Date;
+}
+```
+
+<div className="members-wrapper">
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### createdAt
+
+<MemberInfo kind="property" type={`Date`}   />
+
+
+
+
+</div>

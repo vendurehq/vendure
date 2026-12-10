@@ -5,20 +5,26 @@ import {
     ErrorCode,
     HistoryEntryType,
     LanguageCode,
+    Permission,
 } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
+    ChannelService,
     Customer,
-    CustomerChannelAssignmentStrategy,
+    CustomerStoreLinkService,
+    CustomerStoreLinkStrategy,
     ExternalAuthenticationMethod,
     mergeConfig,
     NativeAuthenticationMethod,
     NativeAuthenticationStrategy,
+    RequestContextService,
+    RoleAssignment,
     TransactionalConnection,
     User,
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
     ErrorResultGuard,
@@ -34,6 +40,7 @@ import {
     TestAuthenticationStrategy2,
     TestSSOStrategyAdmin,
     TestSSOStrategyAdminAvatarSync,
+    TestSSOStrategyScopedAdmin,
     TestSSOStrategyShop,
     TestSSOStrategyShopChannelScoped,
     TestUnverifiedEmailStrategy,
@@ -43,8 +50,8 @@ import { ResultOf } from './graphql/graphql-admin';
 import {
     attemptLoginDocument,
     authenticateDocument,
-    createChannelDocument,
     createCustomerDocument,
+    createRoleDocument,
     deleteCustomerDocument,
     getActiveAdministratorAvatarDocument,
     getCustomerHistoryDocument,
@@ -87,16 +94,16 @@ const customerGuard: ErrorResultGuard<CustomerFragmentType> = createErrorResultG
 // Custom authentication strategies add their own keys to the AuthenticationInput at runtime.
 const authInput = (input: Record<string, unknown>) => input as AuthenticationInput;
 
-class TestCustomerChannelAssignmentStrategy implements CustomerChannelAssignmentStrategy {
+class TestCustomerStoreLinkStrategy implements CustomerStoreLinkStrategy {
     canAssign = true;
 
-    canAssignCustomerToChannel() {
+    canLinkCustomerToStore() {
         return this.canAssign;
     }
 }
 
 describe('AuthenticationStrategy', () => {
-    const customerChannelAssignmentStrategy = new TestCustomerChannelAssignmentStrategy();
+    const customerStoreLinkStrategy = new TestCustomerStoreLinkStrategy();
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             authOptions: {
@@ -108,11 +115,12 @@ describe('AuthenticationStrategy', () => {
                     new TestSSOStrategyShopChannelScoped(),
                     new TestUnverifiedEmailStrategy(),
                 ],
-                customerChannelAssignmentStrategy,
+                customerStoreLinkStrategy,
                 adminAuthenticationStrategy: [
                     new NativeAuthenticationStrategy(),
                     new TestSSOStrategyAdmin(),
                     new TestSSOStrategyAdminAvatarSync(),
+                    new TestSSOStrategyScopedAdmin(),
                 ],
             },
         }),
@@ -423,6 +431,100 @@ describe('AuthenticationStrategy', () => {
             );
             expect(afterSecondLogin?.avatar?.source).toContain('second-profile.png');
             expect(afterSecondLogin?.avatar?.id).not.toBe(afterFirstLogin?.avatar?.id);
+        });
+    });
+
+    describe('external administrators at an explicit scope', () => {
+        const STORE_A_TOKEN = 'ext-auth-store-a';
+        const STORE_B_TOKEN = 'ext-auth-store-b';
+        let storeAId: string;
+        let storeBId: string;
+
+        async function createTestChannel(token: string) {
+            await createStore(adminClient, {
+                code: token,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            const channel = await server.app.get(ChannelService).getChannelFromToken(token);
+            return String(channel.id);
+        }
+
+        async function createRole(code: string) {
+            await adminClient.query(createRoleDocument, {
+                input: { code, description: code, permissions: [Permission.ReadCatalog] },
+            });
+        }
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            storeAId = await createTestChannel(STORE_A_TOKEN);
+            storeBId = await createTestChannel(STORE_B_TOKEN);
+            await createRole('ext-global-role');
+            // A Role created in a Store's request is owned by that Store
+            adminClient.setChannelToken(STORE_A_TOKEN);
+            await createRole('ext-store-a-role');
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        afterAll(async () => {
+            await adminClient.asSuperAdmin();
+        });
+
+        async function assignmentsOf(email: string) {
+            const user = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(User)
+                .findOneOrFail({ where: { identifier: email } });
+            const assignments = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(RoleAssignment)
+                .find({ where: { userId: user.id }, relations: { role: true } });
+            return assignments.map(a => ({
+                code: a.role.code,
+                storeId: a.storeId == null ? null : String(a.storeId),
+            }));
+        }
+
+        async function login(email: string, roleCode: string, storeId?: string) {
+            await adminClient.asAnonymousUser();
+            return adminClient.query(authenticateDocument, {
+                input: authInput({ test_sso_strategy_scoped_admin: { email, roleCode, storeId } }),
+            });
+        }
+
+        it('grants a global Role globally', async () => {
+            const { authenticate } = await login('ext-global@test.com', 'ext-global-role');
+            currentUserGuard.assertSuccess(authenticate);
+            expect(await assignmentsOf('ext-global@test.com')).toEqual([
+                { code: 'ext-global-role', storeId: null },
+            ]);
+        });
+
+        it('grants a global Role in a Store', async () => {
+            const { authenticate } = await login('ext-store@test.com', 'ext-global-role', storeAId);
+            currentUserGuard.assertSuccess(authenticate);
+            expect(await assignmentsOf('ext-store@test.com')).toEqual([
+                { code: 'ext-global-role', storeId: storeAId },
+            ]);
+        });
+
+        it('grants a Store-owned Role in its own Store', async () => {
+            const { authenticate } = await login('ext-own-store@test.com', 'ext-store-a-role', storeAId);
+            currentUserGuard.assertSuccess(authenticate);
+            expect(await assignmentsOf('ext-own-store@test.com')).toEqual([
+                { code: 'ext-store-a-role', storeId: storeAId },
+            ]);
+        });
+
+        it('refuses a Store-owned Role in another Store', async () => {
+            await expect(login('ext-other-store@test.com', 'ext-store-a-role', storeBId)).rejects.toThrow(
+                /can only be assigned at the scope which owns it/,
+            );
         });
     });
 
@@ -740,16 +842,14 @@ describe('AuthenticationStrategy', () => {
 
             beforeAll(async () => {
                 for (const token of [SECOND_CHANNEL_TOKEN, THIRD_CHANNEL_TOKEN]) {
-                    await adminClient.query(createChannelDocument, {
-                        input: {
-                            code: token,
-                            token,
-                            defaultLanguageCode: LanguageCode.en,
-                            defaultCurrencyCode: CurrencyCode.USD,
-                            pricesIncludeTax: true,
-                            defaultShippingZoneId: 'T_1',
-                            defaultTaxZoneId: 'T_1',
-                        },
+                    await createStore(adminClient, {
+                        code: token,
+                        token,
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: true,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
                     });
                 }
             });
@@ -787,11 +887,20 @@ describe('AuthenticationStrategy', () => {
                 return authenticate;
             }
 
+            /** The Customers with the email address which are linked to the Channel's Store. */
             async function getCustomerIdsInChannel(channelToken: string, emailAddress: string) {
-                adminClient.setChannelToken(channelToken);
-                const customers = await getCustomersByEmail(emailAddress);
                 adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                return customers.map(c => c.id);
+                const customers = await getCustomersByEmail(emailAddress);
+                const channel = await server.app.get(ChannelService).getChannelFromToken(channelToken);
+                const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+                const linkService = server.app.get(CustomerStoreLinkService);
+                const linked: string[] = [];
+                for (const c of customers) {
+                    if (await linkService.isLinked(ctx, c.id.replace('T_', ''), channel.id)) {
+                        linked.push(c.id);
+                    }
+                }
+                return linked;
             }
 
             it('links a Customer of another Channel and assigns it to the current Channel', async () => {
@@ -824,13 +933,13 @@ describe('AuthenticationStrategy', () => {
                 }
             });
 
-            it('does not assign a linked Customer when the CustomerChannelAssignmentStrategy declines', async () => {
+            it('does not assign a linked Customer when the CustomerStoreLinkStrategy declines', async () => {
                 const strategy = 'test_sso_strategy_shop_channel_scoped';
                 const customer = await createCustomerInChannel(
                     THIRD_CHANNEL_TOKEN,
                     'Gated.Channel@test-domain.com',
                 );
-                customerChannelAssignmentStrategy.canAssign = false;
+                customerStoreLinkStrategy.canAssign = false;
                 try {
                     const first = await authenticateInSecondChannel(
                         'gated.channel@test-domain.com',
@@ -845,7 +954,7 @@ describe('AuthenticationStrategy', () => {
                     expect(first.id).toBe(customer.user?.id);
                     expect(second.id).toBe(customer.user?.id);
                 } finally {
-                    customerChannelAssignmentStrategy.canAssign = true;
+                    customerStoreLinkStrategy.canAssign = true;
                 }
                 expect(
                     await getCustomerIdsInChannel(SECOND_CHANNEL_TOKEN, 'gated.channel@test-domain.com'),

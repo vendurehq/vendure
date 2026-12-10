@@ -9,10 +9,11 @@ import { OrderLineReference } from './order-line-reference.entity';
 
 /**
  * @description
- * Records the value of the units that one cancellation removed from an {@link OrderLine},
- * including discounts. Vendure records it for every partial or full cancellation. Refunds of a
- * line priced by `OrderItemPriceCalculationStrategy.calculateLinePrices` use it, so a later
- * repricing or promotion change does not alter the refund for units that were already cancelled.
+ * Records the value of the units that one cancellation removed from an {@link OrderLine}: the
+ * line in the stored price snapshot before the cancellation minus the line after it. Vendure
+ * records it for every partial or full cancellation. Refunds of cancelled units read it, so a
+ * later repricing or promotion change does not alter the refund for units that were already
+ * cancelled.
  *
  * This is unrelated to the `Cancellation` stock movement, which Vendure creates per stock
  * location and only for allocated units.
@@ -25,15 +26,26 @@ export class CancellationLine extends OrderLineReference {
         super(input);
     }
 
+    /**
+     * @description
+     * The net value of the cancelled units, including their discounts and charges: their part of
+     * the line's `proratedLinePrice`.
+     */
     @Money({ nullable: true })
     price: number;
 
+    /**
+     * @description
+     * The gross value of the cancelled units, including their discounts and charges: their part of
+     * the line's `proratedLinePriceWithTax`. This is what a refund of the units suggests.
+     */
     @Money({ nullable: true })
     priceWithTax: number;
 
     /**
      * @description
-     * The net value of the cancelled units, including their discounts and charges.
+     * The net value of the cancelled units before their discounts and charges: their part of the
+     * line's `linePrice`.
      *
      * @since 4.0.0
      */
@@ -42,7 +54,8 @@ export class CancellationLine extends OrderLineReference {
 
     /**
      * @description
-     * The gross value of the cancelled units, including their discounts and charges.
+     * The gross value of the cancelled units before their discounts and charges: their part of
+     * the line's `linePriceWithTax`.
      *
      * @since 4.0.0
      */
@@ -69,7 +82,7 @@ export class CancellationLine extends OrderLineReference {
 
     /**
      * @description
-     * The tax of the cancelled units.
+     * The tax of the cancelled units, without the tax of their charges, which the charges carry.
      *
      * @since 4.0.0
      */

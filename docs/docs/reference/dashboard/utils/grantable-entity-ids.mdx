@@ -1,0 +1,36 @@
+---
+title: "GrantableEntityIds"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/role-grants.ts" sourceLine="160" packageName="@vendure/dashboard" since="4.0.0" />
+
+The Stores or Sellers at which the active user may grant the Role: `'ALL'` when their global
+permissions cover the Role there, so that a picker pages through every Store or Seller instead
+of listing them here, otherwise the ids of their own Stores or Sellers where they may grant
+it. The cost depends on the user's own assignments, not on the number of Stores.
+
+```ts title="Signature"
+function grantableEntityIds(role: GrantableRole, kind: Exclude<PermissionScopeKind, 'GLOBAL'>, scopes: UserScopes | undefined, scopesByName: PermissionScopesByName, options: GrantOptions = {}): 'ALL' | string[]
+```
+Parameters
+
+### role
+
+<MemberInfo kind="parameter" type={`GrantableRole`} />
+
+### kind
+
+<MemberInfo kind="parameter" type={`Exclude<PermissionScopeKind, 'GLOBAL'>`} />
+
+### scopes
+
+<MemberInfo kind="parameter" type={`UserScopes | undefined`} />
+
+### scopesByName
+
+<MemberInfo kind="parameter" type={`PermissionScopesByName`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`GrantOptions`} />
+

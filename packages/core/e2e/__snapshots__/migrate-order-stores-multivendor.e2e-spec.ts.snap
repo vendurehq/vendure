@@ -1,0 +1,36 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`migrateOrdersToStores() with the multivendor fixture > 'multivendor' > gives each Order the Store, Market and SalesChannel it was placed in 1`] = `
+[
+  {
+    "currencyCode": "USD",
+    "market": "__default_channel__",
+    "salesChannel": "__default_channel__",
+    "store": "__default_channel__",
+  },
+  {
+    "currencyCode": "USD",
+    "market": "__default_channel__",
+    "salesChannel": "__default_channel__",
+    "store": "__default_channel__",
+  },
+  {
+    "currencyCode": "USD",
+    "market": "__default_channel__",
+    "salesChannel": "__default_channel__",
+    "store": "__default_channel__",
+  },
+  {
+    "currencyCode": "USD",
+    "market": "alices-wares",
+    "salesChannel": "alices-wares",
+    "store": "alices-wares",
+  },
+  {
+    "currencyCode": "USD",
+    "market": "alices-wares",
+    "salesChannel": "alices-wares",
+    "store": "alices-wares",
+  },
+]
+`;

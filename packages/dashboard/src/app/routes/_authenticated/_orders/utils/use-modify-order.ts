@@ -31,6 +31,8 @@ export interface UseModifyOrderReturn {
         customFields: Record<string, any> | undefined;
     }) => void;
     removeLine: (params: { lineId: string }) => void;
+    /** Sets the quantity of a kit. A quantity of 0 removes it. */
+    adjustLineGroup: (params: { groupId: string; quantity: number }) => void;
     setShippingMethod: (params: ShippingMethodSelection) => void;
     applyCouponCode: (params: { couponCode: string }) => void;
     removeCouponCode: (params: { couponCode: string }) => void;
@@ -53,6 +55,7 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
         orderId: '',
         addItems: [],
         adjustOrderLines: [],
+        adjustOrderLineGroups: [],
         surcharges: [],
         note: '',
         couponCodes: [],
@@ -76,9 +79,26 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
     // Add item or increment existing line
     const addItem = useCallback(
         (variant: ProductVariantInfo) => {
+            const existingGroup = order?.lineGroups.find(
+                group => group.productVariant.id === variant.productVariantId,
+            );
+            if (existingGroup) {
+                // A kit which is on the order already gets one more unit
+                setModifyOrderInput(prev => {
+                    const quantity =
+                        (prev.adjustOrderLineGroups?.find(adj => adj.orderLineGroupId === existingGroup.id)
+                            ?.quantity ?? existingGroup.quantity) + 1;
+                    return {
+                        ...prev,
+                        adjustOrderLineGroups: setGroupQuantity(prev, existingGroup, quantity),
+                    };
+                });
+                return;
+            }
             setModifyOrderInput(prev => {
+                // A line of a kit changes only with its kit
                 const existingLine = order?.lines.find(
-                    line => line.productVariant.id === variant.productVariantId,
+                    line => line.productVariant.id === variant.productVariantId && !line.group,
                 );
 
                 if (existingLine) {
@@ -230,6 +250,21 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
         }
     }, []);
 
+    // Set the quantity of a kit
+    const adjustLineGroup = useCallback(
+        ({ groupId, quantity }: { groupId: string; quantity: number }) => {
+            const group = order?.lineGroups.find(g => g.id === groupId);
+            if (!group) {
+                return;
+            }
+            setModifyOrderInput(prev => ({
+                ...prev,
+                adjustOrderLineGroups: setGroupQuantity(prev, group, quantity),
+            }));
+        },
+        [order],
+    );
+
     // Set shipping method
     const setShippingMethod = useCallback(
         ({ shippingMethodId, shippingOptionCode }: ShippingMethodSelection) => {
@@ -360,6 +395,7 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
         return (
             (modifyOrderInput.addItems?.length ?? 0) > 0 ||
             (modifyOrderInput.adjustOrderLines?.length ?? 0) > 0 ||
+            (modifyOrderInput.adjustOrderLineGroups?.length ?? 0) > 0 ||
             (modifyOrderInput.couponCodes?.length ?? 0) > 0 ||
             (modifyOrderInput.shippingMethods?.length ?? 0) > 0 ||
             (modifyOrderInput.surcharges?.length ?? 0) > 0 ||
@@ -374,6 +410,7 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
         addItem,
         adjustLine,
         removeLine,
+        adjustLineGroup,
         setShippingMethod,
         applyCouponCode,
         removeCouponCode,
@@ -387,4 +424,17 @@ export function useModifyOrder(order: Order | null | undefined): UseModifyOrderR
         setRecalculateTax,
         hasModifications,
     };
+}
+
+/**
+ * Returns the kit adjustments with the new quantity of the kit. A kit which is back to its quantity
+ * on the order is left out.
+ */
+function setGroupQuantity(
+    input: ModifyOrderInput,
+    group: { id: string; quantity: number },
+    quantity: number,
+): NonNullable<ModifyOrderInput['adjustOrderLineGroups']> {
+    const others = (input.adjustOrderLineGroups ?? []).filter(adj => adj.orderLineGroupId !== group.id);
+    return quantity === group.quantity ? others : [...others, { orderLineGroupId: group.id, quantity }];
 }

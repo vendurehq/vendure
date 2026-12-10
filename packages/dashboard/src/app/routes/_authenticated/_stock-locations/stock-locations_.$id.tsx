@@ -74,6 +74,12 @@ function StockLocationDetailPage() {
                 customFields: entity.customFields,
             };
         },
+        // The page has no owner field: the generated form would send the first OwnerKind, GLOBAL,
+        // which a StockLocation can't have. Without an owner, it is owned by the active Store.
+        transformCreateInput: values => {
+            const { owner: _owner, ...input } = values as typeof values & { owner?: unknown };
+            return input;
+        },
         params: { id: params.id },
         onSuccess: async data => {
             toast.success(

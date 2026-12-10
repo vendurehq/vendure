@@ -1,0 +1,24 @@
+---
+title: "PrepareOrderLineSellers"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_line_sellers.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+
+The first step of [migrateOrderLineSellers](/reference/typescript-api/migration/migrate-order-line-sellers#migrateorderlinesellers): call it **before** the generated statements,
+which drop the `sellerChannelId` column of `order_line`. It copies the Seller of each line's
+seller Channel into a work table, `v4_order_line_seller`, which `migrateOrderLineSellers()`
+reads and drops. A line whose seller Channel is the default Channel was the shop's own, and
+keeps no Seller. Returns the number of lines copied.
+
+It does nothing on a database without the column, and copies again when run again before
+`migrateOrderLineSellers()`.
+
+```ts title="Signature"
+function prepareOrderLineSellers(queryRunner: QueryRunner): Promise<number>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

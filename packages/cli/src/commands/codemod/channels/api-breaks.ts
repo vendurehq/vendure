@@ -1,0 +1,187 @@
+import { CallExpression, Node, SourceFile, SyntaxKind, Type } from 'ts-morph';
+
+import { getCoreSymbolName, isCoreSymbol, isDeclaredInVendure } from '../shared/core-symbols.js';
+
+import { PlannedFlag } from './entity-shapes.js';
+import {
+    CHANNEL_PERMISSION_CHECKS,
+    CONTEXT_PERMISSION_CHECKS,
+    isRequestContextType,
+    TextEdit,
+} from './rules.js';
+
+export const ApiMessages = {
+    permissionTarget: (text: string) =>
+        `${text} was a Channel id. It is read as a Store id, since the Store of a Channel has its id. ` +
+        'For a Seller, pass { sellerId } instead.',
+    unknownPermissionTarget:
+        'The permission target is a Store, a Seller or global in v4: pass { storeId }, { sellerId } or ' +
+        "'global'. A plain id is deprecated and read as a Store id.",
+    currentUserChannels:
+        'CurrentUser.channels is deprecated: it lists every Channel the user holds permissions on, with the ' +
+        'global permissions added to each. Use scopes, which lists global, stores { storeId permissions } and ' +
+        'sellers { sellerId permissions }.',
+    splitOrderChannelId:
+        'SplitOrderContents.channelId is replaced by sellerId, the Seller of the seller Order. ' +
+        'The seller Order belongs to the Store and Market of the aggregate Order.',
+    setOrderLineSellerChannel:
+        'OrderSellerStrategy.setOrderLineSellerChannel() was removed in v4: the customer chooses the Seller ' +
+        'of a line (the sellerId of addItemToOrder), and the line records it in OrderLine.sellerId.',
+    externalAuthRoles:
+        'createAdministratorAndUser() grants each of roles at the scope of the active Channel in v4: ' +
+        'globally in a request to the default Channel, in its Store otherwise. To choose the scope, pass ' +
+        'roleAssignments: [{ role, scope }].',
+    sessionCacheStrategy:
+        'A SessionCacheStrategy must store the whole CachedSession: v4 adds user.globalPermissions, ' +
+        'storePermissions, sellerPermissions and customerPoolId, and impersonatingAdministratorId and ' +
+        'impersonationStoreId on the session.',
+} as const;
+
+export interface ApiBreakPlan {
+    edits: TextEdit[];
+    flags: PlannedFlag[];
+    rewritten: number;
+}
+
+/**
+ * Plans the rewrites and flags of the role and permission APIs v4 changed, which a read of
+ * `ctx.channel` does not reach:
+ * - a plain id as the target of `ctx.userHasPermissions()` or `userHasAllPermissions()`, or of the
+ *   `RoleService.userHas*OnChannel()` checks, becomes `{ storeId }`. It is flagged unless the id
+ *   is clearly a Store's;
+ * - `CurrentUser.channels`, `SplitOrderContents.channelId`, `setOrderLineSellerChannel()`, the
+ *   `roles` of `createAdministratorAndUser()` and `implements SessionCacheStrategy` are flagged.
+ *
+ * A target that reads `ctx.channel` or `ctx.channelId` is left to the read rules.
+ */
+export function planApiBreaks(sourceFile: SourceFile): ApiBreakPlan {
+    const plan: ApiBreakPlan = { edits: [], flags: [], rewritten: 0 };
+    for (const call of sourceFile.getDescendantsOfKind(SyntaxKind.CallExpression)) {
+        planPermissionCheck(call, plan);
+        flagExternalAuthRoles(call, plan);
+    }
+    for (const access of sourceFile.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)) {
+        const name = access.getName();
+        const receiverType = access.getExpression().getType();
+        if (name === 'channels' && isVendureType(receiverType, 'CurrentUser')) {
+            plan.flags.push({ position: access.getStart(), message: ApiMessages.currentUserChannels });
+        } else if (name === 'channelId' && isVendureType(receiverType, 'SplitOrderContents')) {
+            plan.flags.push({ position: access.getStart(), message: ApiMessages.splitOrderChannelId });
+        } else if (name === 'setOrderLineSellerChannel') {
+            plan.flags.push({ position: access.getStart(), message: ApiMessages.setOrderLineSellerChannel });
+        }
+    }
+    for (const literal of sourceFile.getDescendantsOfKind(SyntaxKind.ObjectLiteralExpression)) {
+        const channelId = literal.getProperty('channelId');
+        const contextual = literal.getContextualType();
+        if (channelId && contextual && isVendureType(contextual, 'SplitOrderContents')) {
+            plan.flags.push({ position: channelId.getStart(), message: ApiMessages.splitOrderChannelId });
+        }
+    }
+    for (const cls of sourceFile.getClasses()) {
+        const method = cls.getMethod('setOrderLineSellerChannel');
+        if (method) {
+            plan.flags.push({ position: method.getStart(), message: ApiMessages.setOrderLineSellerChannel });
+        }
+        const sessionCache = cls
+            .getImplements()
+            .find(
+                type =>
+                    type.getExpression().getText() === 'SessionCacheStrategy' &&
+                    isCoreSymbol(type.getExpression()),
+            );
+        if (sessionCache) {
+            plan.flags.push({ position: cls.getStart(), message: ApiMessages.sessionCacheStrategy });
+        }
+    }
+    return plan;
+}
+
+function planPermissionCheck(call: CallExpression, plan: ApiBreakPlan) {
+    const callee = call.getExpression();
+    if (!Node.isPropertyAccessExpression(callee)) {
+        return;
+    }
+    const method = callee.getName();
+    const receiverType = callee.getExpression().getType();
+    const isRoleServiceCheck =
+        CHANNEL_PERMISSION_CHECKS.test(method) && getCoreSymbolName(receiverType) === 'RoleService';
+    const isContextCheck = CONTEXT_PERMISSION_CHECKS.has(method) && isRequestContextType(receiverType);
+    const target = call.getArguments()[1];
+    if ((!isRoleServiceCheck && !isContextCheck) || !target || readsContextChannel(target)) {
+        return;
+    }
+    const kind = isRoleServiceCheck ? 'id' : getTargetKind(target.getType());
+    if (kind === 'other') {
+        return;
+    }
+    if (kind === 'unknown') {
+        plan.flags.push({ position: target.getStart(), message: ApiMessages.unknownPermissionTarget });
+        return;
+    }
+    plan.rewritten++;
+    if (isRoleServiceCheck) {
+        plan.edits.push({
+            start: callee.getNameNode().getStart(),
+            end: callee.getNameNode().getEnd(),
+            text: method.replace(/Channel$/, ''),
+        });
+    }
+    const text = target.getText();
+    plan.edits.push({ start: target.getStart(), end: target.getEnd(), text: `{ storeId: ${text} }` });
+    if (!/store(Id|\??!?\.id)$/i.test(text)) {
+        plan.flags.push({ position: target.getStart(), message: ApiMessages.permissionTarget(text) });
+    }
+}
+
+/**
+ * `id` for a plain id (a string or a number), `other` for a target that is already a scope or
+ * `'global'`, `unknown` when the type does not say.
+ */
+function getTargetKind(type: Type): 'id' | 'other' | 'unknown' {
+    if (type.isAny() || type.isUnknown()) {
+        return 'unknown';
+    }
+    const members = type.isUnion() ? type.getUnionTypes() : [type];
+    const isId = (member: Type) =>
+        member.isNumber() ||
+        member.isNumberLiteral() ||
+        member.isString() ||
+        (member.isStringLiteral() && member.getLiteralValue() !== 'global');
+    const plain = members.filter(member => !member.isUndefined() && !member.isNull());
+    if (plain.length && plain.every(isId)) {
+        return 'id';
+    }
+    return plain.some(isId) ? 'unknown' : 'other';
+}
+
+function readsContextChannel(node: Node): boolean {
+    return [node, ...node.getDescendantsOfKind(SyntaxKind.PropertyAccessExpression)].some(
+        access =>
+            Node.isPropertyAccessExpression(access) &&
+            (access.getName() === 'channel' || access.getName() === 'channelId') &&
+            isRequestContextType(access.getExpression().getType()),
+    );
+}
+
+function flagExternalAuthRoles(call: CallExpression, plan: ApiBreakPlan) {
+    const callee = call.getExpression();
+    if (
+        !Node.isPropertyAccessExpression(callee) ||
+        callee.getName() !== 'createAdministratorAndUser' ||
+        getCoreSymbolName(callee.getExpression().getType()) !== 'ExternalAuthenticationService'
+    ) {
+        return;
+    }
+    const config = call.getArguments()[1];
+    const roles = Node.isObjectLiteralExpression(config) ? config.getProperty('roles') : undefined;
+    if (roles) {
+        plan.flags.push({ position: roles.getStart(), message: ApiMessages.externalAuthRoles });
+    }
+}
+
+function isVendureType(type: Type, name: string): boolean {
+    const nonNullable = type.getNonNullableType();
+    const symbol = nonNullable.getAliasSymbol() ?? nonNullable.getSymbol();
+    return symbol?.getName() === name && isDeclaredInVendure(symbol);
+}

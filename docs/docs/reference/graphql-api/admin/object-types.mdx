@@ -5,6 +5,40 @@ generated: true
 
 
 
+<a name="activescope"></a>
+
+## ActiveScope
+
+<GraphQLDoc
+  type="type"
+  typeName="ActiveScope"
+  typeLinks={{
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Store: '/reference/graphql-api/admin/object-types#store',
+    Market: '/reference/graphql-api/admin/object-types#market',
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    Seller: '/reference/graphql-api/admin/object-types#seller',
+  }}
+>
+{`"""
+The scope of an Admin API request. A Seller context has a Seller, and a Store too when the
+request names one. While Channel exists, a context in the default Store is global, so a global
+scope also has the default Store, its default Market and its default SalesChannel.
+
+@since 4.0.0
+"""
+type ActiveScope {
+  """True when the request is in no Store and no Seller"""
+  isGlobal: Boolean!
+  store: Store
+  """The Market of the request: the one its Market header names, or the Store's default"""
+  market: Market
+  """The SalesChannel of the request: the Store's default SalesChannel in the Admin API"""
+  salesChannel: SalesChannel
+  seller: Seller
+}`}
+</GraphQLDoc>
+
 <a name="addfulfillmenttoorderresult"></a>
 
 ## AddFulfillmentToOrderResult
@@ -83,6 +117,7 @@ generated: true
   type="type"
   typeName="Adjustment"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     String: '/reference/graphql-api/admin/object-types#string',
     AdjustmentType: '/reference/graphql-api/admin/enums#adjustmenttype',
     Money: '/reference/graphql-api/admin/object-types#money',
@@ -90,6 +125,11 @@ generated: true
   }}
 >
 {`type Adjustment {
+  """
+  Who funds the discount: the Store or Seller which owns its Promotion. Null for an adjustment
+  which is not a Promotion's, and for one recorded before 4.0. Since 4.0.0
+  """
+  funder: Owner
   adjustmentSource: String!
   type: AdjustmentType!
   description: String!
@@ -278,6 +318,25 @@ type AlreadyRefundedError {
 }`}
 </GraphQLDoc>
 
+<a name="appliedpricelist"></a>
+
+## AppliedPriceList
+
+<GraphQLDoc
+  type="type"
+  typeName="AppliedPriceList"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""The PriceList that a price comes from, by its ID and code. The list may have been deleted since."""
+type AppliedPriceList {
+  id: ID!
+  code: String!
+}`}
+</GraphQLDoc>
+
 <a name="applycouponcoderesult"></a>
 
 ## ApplyCouponCodeResult
@@ -290,9 +349,10 @@ type AlreadyRefundedError {
     CouponCodeExpiredError: '/reference/graphql-api/admin/object-types#couponcodeexpirederror',
     CouponCodeInvalidError: '/reference/graphql-api/admin/object-types#couponcodeinvaliderror',
     CouponCodeLimitError: '/reference/graphql-api/admin/object-types#couponcodelimiterror',
+    OrderModificationError: '/reference/graphql-api/admin/object-types#ordermodificationerror',
   }}
 >
-{`union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError`}
+{`union ApplyCouponCodeResult = Order | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | OrderModificationError`}
 </GraphQLDoc>
 
 <a name="asset"></a>
@@ -303,6 +363,7 @@ type AlreadyRefundedError {
   type="type"
   typeName="Asset"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -316,6 +377,8 @@ type AlreadyRefundedError {
   }}
 >
 {`type Asset {
+  """The owner of the Asset, who may edit it. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -483,6 +546,29 @@ scalar Boolean`}
 }`}
 </GraphQLDoc>
 
+<a name="buyerprice"></a>
+
+## BuyerPrice
+
+<GraphQLDoc
+  type="type"
+  typeName="BuyerPrice"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Money: '/reference/graphql-api/admin/object-types#money',
+  }}
+>
+{`"""The unit price of a ProductVariant for the active Customer"""
+type BuyerPrice {
+  """The id of the ProductVariant that the price is for"""
+  productVariantId: ID!
+  """The price of a single unit, excluding tax"""
+  price: Money!
+  """The price of a single unit, including tax"""
+  priceWithTax: Money!
+}`}
+</GraphQLDoc>
+
 <a name="cancelactiveordererror"></a>
 
 ## CancelActiveOrderError
@@ -517,9 +603,10 @@ type CancelActiveOrderError {
     MultipleOrderError: '/reference/graphql-api/admin/object-types#multipleordererror',
     CancelActiveOrderError: '/reference/graphql-api/admin/object-types#cancelactiveordererror',
     OrderStateTransitionError: '/reference/graphql-api/admin/object-types#orderstatetransitionerror',
+    CancellationWouldIncreaseTotalError: '/reference/graphql-api/admin/object-types#cancellationwouldincreasetotalerror',
   }}
 >
-{`union CancelOrderResult = Order | EmptyOrderLineSelectionError | QuantityTooGreatError | MultipleOrderError | CancelActiveOrderError | OrderStateTransitionError`}
+{`union CancelOrderResult = Order | EmptyOrderLineSelectionError | QuantityTooGreatError | MultipleOrderError | CancelActiveOrderError | OrderStateTransitionError | CancellationWouldIncreaseTotalError`}
 </GraphQLDoc>
 
 <a name="cancelpaymenterror"></a>
@@ -587,6 +674,40 @@ type CancelPaymentError {
 }`}
 </GraphQLDoc>
 
+<a name="cancellationwouldincreasetotalerror"></a>
+
+## CancellationWouldIncreaseTotalError
+
+<GraphQLDoc
+  type="type"
+  typeName="CancellationWouldIncreaseTotalError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Money: '/reference/graphql-api/admin/object-types#money',
+  }}
+>
+{`"""
+Returned if a cancellation would raise the Order's totalWithTax or the value of one of its
+OrderLines, for example when an OrderPricingStrategy prices the remaining units at a worse
+price break. Nothing is cancelled. A cancellation of every unit of the line brings it to 0, so it
+can't raise its value. When the Order has other lines with units, cancel the whole line, then add
+the units the customer keeps with an Order modification, which prices them as new. This does not
+work for the Order's last line with units, because cancelling that line cancels the Order.
+"""
+type CancellationWouldIncreaseTotalError {
+  errorCode: ErrorCode!
+  message: String!
+  """The OrderLine whose value would rise. Null when the Order's totalWithTax would rise."""
+  orderLineId: ID
+  """The value before the cancellation: the OrderLine's proratedLinePriceWithTax or the Order's totalWithTax."""
+  before: Money!
+  """The value the cancellation would give it."""
+  after: Money!
+}`}
+</GraphQLDoc>
+
 <a name="channel"></a>
 
 ## Channel
@@ -595,6 +716,7 @@ type CancelPaymentError {
   type="type"
   typeName="Channel"
   typeLinks={{
+    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -608,6 +730,8 @@ type CancelPaymentError {
   }}
 >
 {`type Channel {
+  """Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0"""
+  globalCatalog: StoreGlobalCatalog
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -687,7 +811,7 @@ type ChannelDefaultLanguageError {
   }}
 >
 {`"""
-A positive amount on an OrderLine or ShippingLine that is not part of its price, such as a
+A positive amount on an OrderLine that is not part of its price, such as a
 deposit or an eco fee. It counts towards the prorated price of the line.
 """
 type Charge {
@@ -709,6 +833,7 @@ type Charge {
   typeName="Collection"
   typeLinks={{
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -727,6 +852,8 @@ type Charge {
 {`type Collection {
   isPrivate: Boolean!
   inheritFilters: Boolean!
+  """The owner of the Collection, who may edit it. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -1100,6 +1227,21 @@ type CouponCodeLimitError {
 {`union CreateChannelResult = Channel | LanguageNotAvailableError`}
 </GraphQLDoc>
 
+<a name="createcustomerimpersonationcoderesult"></a>
+
+## CreateCustomerImpersonationCodeResult
+
+<GraphQLDoc
+  type="union"
+  typeName="CreateCustomerImpersonationCodeResult"
+  typeLinks={{
+    CustomerImpersonationCode: '/reference/graphql-api/admin/object-types#customerimpersonationcode',
+    CustomerHasNoUserError: '/reference/graphql-api/admin/object-types#customerhasnousererror',
+  }}
+>
+{`union CreateCustomerImpersonationCodeResult = CustomerImpersonationCode | CustomerHasNoUserError`}
+</GraphQLDoc>
+
 <a name="createcustomerresult"></a>
 
 ## CreateCustomerResult
@@ -1146,9 +1288,10 @@ type CreateFulfillmentError {
   typeLinks={{
     Promotion: '/reference/graphql-api/admin/object-types#promotion',
     MissingConditionsError: '/reference/graphql-api/admin/object-types#missingconditionserror',
+    DuplicateCouponCodeError: '/reference/graphql-api/admin/object-types#duplicatecouponcodeerror',
   }}
 >
-{`union CreatePromotionResult = Promotion | MissingConditionsError`}
+{`union CreatePromotionResult = Promotion | MissingConditionsError | DuplicateCouponCodeError`}
 </GraphQLDoc>
 
 <a name="currentuser"></a>
@@ -1162,12 +1305,16 @@ type CreateFulfillmentError {
     ID: '/reference/graphql-api/admin/object-types#id',
     String: '/reference/graphql-api/admin/object-types#string',
     CurrentUserChannel: '/reference/graphql-api/admin/object-types#currentuserchannel',
+    CurrentUserScopes: '/reference/graphql-api/admin/object-types#currentuserscopes',
   }}
 >
 {`type CurrentUser {
   id: ID!
   identifier: String!
+  """Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion."""
   channels: [CurrentUserChannel!]!
+  """The permissions the user holds globally, per Store and per Seller."""
+  scopes: CurrentUserScopes!
 }`}
 </GraphQLDoc>
 
@@ -1188,6 +1335,66 @@ type CreateFulfillmentError {
   id: ID!
   token: String!
   code: String!
+  permissions: [Permission!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentuserscopes"></a>
+
+## CurrentUserScopes
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserScopes"
+  typeLinks={{
+    Permission: '/reference/graphql-api/admin/enums#permission',
+    CurrentUserStorePermissions: '/reference/graphql-api/admin/object-types#currentuserstorepermissions',
+    CurrentUserSellerPermissions: '/reference/graphql-api/admin/object-types#currentusersellerpermissions',
+  }}
+>
+{`"""The permissions of a user, grouped by the scope of the role assignments which grant them."""
+type CurrentUserScopes {
+  """The permissions the user holds globally: in every Store and for every Seller, including those created later."""
+  global: [Permission!]!
+  """The permissions the user holds in single Stores, in addition to the global ones. Only the permissions which apply in a Store are listed."""
+  stores: [CurrentUserStorePermissions!]!
+  """The permissions the user holds for single Sellers, in addition to the global ones. Only the permissions which apply for a Seller are listed."""
+  sellers: [CurrentUserSellerPermissions!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentusersellerpermissions"></a>
+
+## CurrentUserSellerPermissions
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserSellerPermissions"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Permission: '/reference/graphql-api/admin/enums#permission',
+  }}
+>
+{`type CurrentUserSellerPermissions {
+  sellerId: ID!
+  permissions: [Permission!]!
+}`}
+</GraphQLDoc>
+
+<a name="currentuserstorepermissions"></a>
+
+## CurrentUserStorePermissions
+
+<GraphQLDoc
+  type="type"
+  typeName="CurrentUserStorePermissions"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Permission: '/reference/graphql-api/admin/enums#permission',
+  }}
+>
+{`type CurrentUserStorePermissions {
+  storeId: ID!
   permissions: [Permission!]!
 }`}
 </GraphQLDoc>
@@ -1244,6 +1451,8 @@ type CustomFields {
   Fulfillment: [CustomFieldConfig!]!
   GlobalSettings: [CustomFieldConfig!]!
   HistoryEntry: [CustomFieldConfig!]!
+  Listing: [CustomFieldConfig!]!
+  Market: [CustomFieldConfig!]!
   Order: [CustomFieldConfig!]!
   OrderLine: [CustomFieldConfig!]!
   Payment: [CustomFieldConfig!]!
@@ -1252,11 +1461,13 @@ type CustomFields {
   ProductOption: [CustomFieldConfig!]!
   ProductOptionGroup: [CustomFieldConfig!]!
   ProductVariant: [CustomFieldConfig!]!
-  ProductVariantPrice: [CustomFieldConfig!]!
+  PriceList: [CustomFieldConfig!]!
+  PriceListEntry: [CustomFieldConfig!]!
   Promotion: [CustomFieldConfig!]!
   Refund: [CustomFieldConfig!]!
   Region: [CustomFieldConfig!]!
   Role: [CustomFieldConfig!]!
+  SalesChannel: [CustomFieldConfig!]!
   Seller: [CustomFieldConfig!]!
   Session: [CustomFieldConfig!]!
   ShippingLine: [CustomFieldConfig!]!
@@ -1264,6 +1475,7 @@ type CustomFields {
   StockLevel: [CustomFieldConfig!]!
   StockLocation: [CustomFieldConfig!]!
   StockMovement: [CustomFieldConfig!]!
+  Store: [CustomFieldConfig!]!
   TaxCategory: [CustomFieldConfig!]!
   TaxRate: [CustomFieldConfig!]!
   User: [CustomFieldConfig!]!
@@ -1282,10 +1494,10 @@ type CustomFields {
     CustomerGroup: '/reference/graphql-api/admin/object-types#customergroup',
     HistoryEntryList: '/reference/graphql-api/admin/object-types#historyentrylist',
     HistoryEntryListOptions: '/reference/graphql-api/admin/input-types#historyentrylistoptions',
-    String: '/reference/graphql-api/admin/object-types#string',
-    Channel: '/reference/graphql-api/admin/object-types#channel',
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
     Address: '/reference/graphql-api/admin/object-types#address',
     OrderList: '/reference/graphql-api/admin/object-types#orderlist',
     OrderListOptions: '/reference/graphql-api/admin/input-types#orderlistoptions',
@@ -1296,10 +1508,8 @@ type CustomFields {
 {`type Customer {
   groups: [CustomerGroup!]!
   history(options: HistoryEntryListOptions): HistoryEntryList!
-  """The identity scope this Customer belongs to. An email address identifies one Customer per scope. Since 4.0.0"""
-  identityScope: String!
-  """The Channels in this Customer's identity scope, that is, the storefronts this Customer belongs to. Only Channels the active administrator has permissions on are listed. Since 4.0.0"""
-  identityScopeChannels: [Channel!]!
+  """The CustomerPool this Customer belongs to. An email address identifies one Customer per pool. Since 4.0.0"""
+  pool: CustomerPool!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -1323,6 +1533,7 @@ type CustomFields {
   type="type"
   typeName="CustomerGroup"
   typeLinks={{
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -1332,6 +1543,8 @@ type CustomFields {
   }}
 >
 {`type CustomerGroup {
+  """The CustomerPool of the group. Only Customers of this pool can be added to it. Since 4.0.0"""
+  pool: CustomerPool!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -1359,6 +1572,91 @@ type CustomFields {
 }`}
 </GraphQLDoc>
 
+<a name="customerhasnousererror"></a>
+
+## CustomerHasNoUserError
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerHasNoUserError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""Returned when the Customer has no User, i.e. is a guest Customer."""
+type CustomerHasNoUserError {
+  errorCode: ErrorCode!
+  message: String!
+}`}
+</GraphQLDoc>
+
+<a name="customerimpersonationcode"></a>
+
+## CustomerImpersonationCode
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerImpersonationCode"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+  }}
+>
+{`type CustomerImpersonationCode {
+  """The one-time code. It cannot be read again."""
+  code: String!
+  expiresAt: DateTime!
+  """
+  The storefront URL which exchanges the code, from \`authOptions.customerImpersonation.getStorefrontUrl\`.
+  Null if that function is not configured.
+  """
+  storefrontUrl: String
+}`}
+</GraphQLDoc>
+
+<a name="customerimpersonationsession"></a>
+
+## CustomerImpersonationSession
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerImpersonationSession"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    Customer: '/reference/graphql-api/admin/object-types#customer',
+    Administrator: '/reference/graphql-api/admin/object-types#administrator',
+  }}
+>
+{`type CustomerImpersonationSession {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  expiresAt: DateTime!
+  customer: Customer!
+  administrator: Administrator!
+}`}
+</GraphQLDoc>
+
+<a name="customerimpersonationsessionlist"></a>
+
+## CustomerImpersonationSessionList
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerImpersonationSessionList"
+  typeLinks={{
+    CustomerImpersonationSession: '/reference/graphql-api/admin/object-types#customerimpersonationsession',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type CustomerImpersonationSessionList {
+  items: [CustomerImpersonationSession!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
 <a name="customerlist"></a>
 
 ## CustomerList
@@ -1373,6 +1671,46 @@ type CustomFields {
 >
 {`type CustomerList {
   items: [Customer!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="customerpool"></a>
+
+## CustomerPool
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerPool"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""The customer accounts which one or more Stores share. Since 4.0.0"""
+type CustomerPool {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  code: String!
+}`}
+</GraphQLDoc>
+
+<a name="customerpoollist"></a>
+
+## CustomerPoolList
+
+<GraphQLDoc
+  type="type"
+  typeName="CustomerPoolList"
+  typeLinks={{
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type CustomerPoolList {
+  items: [CustomerPool!]!
   totalItems: Int!
 }`}
 </GraphQLDoc>
@@ -1489,17 +1827,48 @@ type DateTimeStructFieldConfig {
   type="type"
   typeName="Discount"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     String: '/reference/graphql-api/admin/object-types#string',
     AdjustmentType: '/reference/graphql-api/admin/enums#adjustmenttype',
     Money: '/reference/graphql-api/admin/object-types#money',
   }}
 >
 {`type Discount {
+  """
+  Who funds the discount: the Store or Seller which owns its Promotion. A Store's Promotion
+  funds its discounts on the Sellers' lines too. Null for a discount which is not a Promotion's,
+  and for one recorded before 4.0. Since 4.0.0
+  """
+  funder: Owner
   adjustmentSource: String!
   type: AdjustmentType!
   description: String!
   amount: Money!
   amountWithTax: Money!
+}`}
+</GraphQLDoc>
+
+<a name="duplicatecouponcodeerror"></a>
+
+## DuplicateCouponCodeError
+
+<GraphQLDoc
+  type="type"
+  typeName="DuplicateCouponCodeError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Returned if another Promotion of the same Store already has the coupon code. The coupon codes of a
+Store are those of its own Promotions and of the Promotions of the Sellers with an approved Listing
+in it. Codes which differ only in case are the same. Since 4.0.0
+"""
+type DuplicateCouponCodeError {
+  errorCode: ErrorCode!
+  message: String!
+  couponCode: String!
 }`}
 </GraphQLDoc>
 
@@ -1640,6 +2009,7 @@ type EmptyOrderLineSelectionError {
   typeName="Facet"
   typeLinks={{
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -1653,6 +2023,8 @@ type EmptyOrderLineSelectionError {
 >
 {`type Facet {
   isPrivate: Boolean!
+  """The owner of the Facet, who may edit it. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -2427,6 +2799,60 @@ type LanguageNotAvailableError {
 }`}
 </GraphQLDoc>
 
+<a name="listing"></a>
+
+## Listing
+
+<GraphQLDoc
+  type="type"
+  typeName="Listing"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
+    Seller: '/reference/graphql-api/admin/object-types#seller',
+    ListingStatus: '/reference/graphql-api/admin/enums#listingstatus',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+An offer of a ProductVariant in a Store: the shop's own, or a Seller's. See the Listing entity.
+
+@since 4.0.0
+"""
+type Listing {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  productVariantId: ID!
+  productVariant: ProductVariant
+  storeId: ID!
+  """The Seller of the offer. Null for the shop's own offer"""
+  sellerId: ID
+  seller: Seller
+  status: ListingStatus!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="listinglist"></a>
+
+## ListingList
+
+<GraphQLDoc
+  type="type"
+  typeName="ListingList"
+  typeLinks={{
+    Listing: '/reference/graphql-api/admin/object-types#listing',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type ListingList {
+  items: [Listing!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
 <a name="localestringcustomfieldconfig"></a>
 
 ## LocaleStringCustomFieldConfig
@@ -2538,6 +2964,78 @@ type ManualPaymentStateError {
 }`}
 </GraphQLDoc>
 
+<a name="market"></a>
+
+## Market
+
+<GraphQLDoc
+  type="type"
+  typeName="Market"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
+    Zone: '/reference/graphql-api/admin/object-types#zone',
+    Country: '/reference/graphql-api/admin/object-types#country',
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+A region which a Store sells into, with exactly one currency. See the Market entity.
+
+@since 4.0.0
+"""
+type Market {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the Market within its Store, for example in the Market header of a request"""
+  code: String!
+  """True for the Store's default Market, the Market of requests which name none"""
+  isDefault: Boolean!
+  currencyCode: CurrencyCode!
+  defaultLanguageCode: LanguageCode!
+  availableLanguageCodes: [LanguageCode!]!
+  pricesIncludeTax: Boolean!
+  """The code of the country whose tax rate the Market's tax-inclusive prices include"""
+  taxCountryCode: String
+  defaultTaxZone: Zone
+  defaultShippingZone: Zone
+  """The countries the Market sells into. Empty means every country"""
+  countries: [Country!]!
+  """The stock locations the Market is narrowed to. Empty means all of the Store's"""
+  stockLocations: [StockLocation!]!
+  """The Products which are not sold in the Market, with all their variants"""
+  excludedProductIds: [ID!]!
+  """The ProductVariants which are not sold in the Market"""
+  excludedVariantIds: [ID!]!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="marketlist"></a>
+
+## MarketList
+
+<GraphQLDoc
+  type="type"
+  typeName="MarketList"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type MarketList {
+  items: [Market!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
 <a name="mimetypeerror"></a>
 
 ## MimeTypeError
@@ -2612,13 +3110,16 @@ type MissingPasswordError {
     OrderLimitError: '/reference/graphql-api/admin/object-types#orderlimiterror',
     NegativeQuantityError: '/reference/graphql-api/admin/object-types#negativequantityerror',
     InsufficientStockError: '/reference/graphql-api/admin/object-types#insufficientstockerror',
+    VariantNotPurchasableError: '/reference/graphql-api/admin/object-types#variantnotpurchasableerror',
     CouponCodeExpiredError: '/reference/graphql-api/admin/object-types#couponcodeexpirederror',
     CouponCodeInvalidError: '/reference/graphql-api/admin/object-types#couponcodeinvaliderror',
     CouponCodeLimitError: '/reference/graphql-api/admin/object-types#couponcodelimiterror',
     IneligibleShippingMethodError: '/reference/graphql-api/admin/object-types#ineligibleshippingmethoderror',
+    OrderTotalWouldBeNegativeError: '/reference/graphql-api/admin/object-types#ordertotalwouldbenegativeerror',
+    OrderPricingEstimateError: '/reference/graphql-api/admin/object-types#orderpricingestimateerror',
   }}
 >
-{`union ModifyOrderResult = Order | NoChangesSpecifiedError | OrderModificationStateError | PaymentMethodMissingError | RefundPaymentIdMissingError | OrderLimitError | NegativeQuantityError | InsufficientStockError | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError`}
+{`union ModifyOrderResult = Order | NoChangesSpecifiedError | OrderModificationStateError | PaymentMethodMissingError | RefundPaymentIdMissingError | OrderLimitError | NegativeQuantityError | InsufficientStockError | VariantNotPurchasableError | CouponCodeExpiredError | CouponCodeInvalidError | CouponCodeLimitError | IneligibleShippingMethodError | OrderTotalWouldBeNegativeError | OrderPricingEstimateError`}
 </GraphQLDoc>
 
 <a name="money"></a>
@@ -2766,6 +3267,46 @@ type NothingToRefundError {
 }`}
 </GraphQLDoc>
 
+<a name="offer"></a>
+
+## Offer
+
+<GraphQLDoc
+  type="type"
+  typeName="Offer"
+  typeLinks={{
+    PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
+    PurchasableBuyerInput: '/reference/graphql-api/admin/input-types#purchasablebuyerinput',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Seller: '/reference/graphql-api/admin/object-types#seller',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    String: '/reference/graphql-api/admin/object-types#string',
+    BuyerPrice: '/reference/graphql-api/admin/object-types#buyerprice',
+  }}
+>
+{`"""
+An offer of a ProductVariant in the active Store and Market: the shop's own, or a Seller's through
+an approved Listing. Since 4.0.0
+"""
+type Offer {
+  """Whether the offer can be bought. Buyer visibility is checked only with a \`buyer\`. Since 4.0.0"""
+  purchasable(buyer: PurchasableBuyerInput): PurchasableStatus!
+  """The Seller of the offer. Null for the shop's own offer"""
+  sellerId: ID
+  seller: Seller
+  """The Listing of the offer. Null for a shop offer which the Store lists without a Listing row"""
+  listingId: ID
+  """The catalog price without tax. Null when the offer has no price in the active Market"""
+  price: Money
+  """The catalog price with tax. Null when the offer has no price in the active Market"""
+  priceWithTax: Money
+  """The stock level of the offer's stock locations, as the StockDisplayStrategy gives it"""
+  stockLevel: String!
+  """The price for the active Customer at a quantity of 1. Null without an active User, and in the Admin API"""
+  buyerPrice: BuyerPrice
+}`}
+</GraphQLDoc>
+
 <a name="order"></a>
 
 ## Order
@@ -2779,12 +3320,15 @@ type NothingToRefundError {
     Order: '/reference/graphql-api/admin/object-types#order',
     ID: '/reference/graphql-api/admin/object-types#id',
     Channel: '/reference/graphql-api/admin/object-types#channel',
+    Market: '/reference/graphql-api/admin/object-types#market',
+    Seller: '/reference/graphql-api/admin/object-types#seller',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     OrderType: '/reference/graphql-api/admin/enums#ordertype',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     Customer: '/reference/graphql-api/admin/object-types#customer',
     OrderAddress: '/reference/graphql-api/admin/object-types#orderaddress',
     OrderLine: '/reference/graphql-api/admin/object-types#orderline',
+    OrderLineGroup: '/reference/graphql-api/admin/object-types#orderlinegroup',
     Surcharge: '/reference/graphql-api/admin/object-types#surcharge',
     Discount: '/reference/graphql-api/admin/object-types#discount',
     Promotion: '/reference/graphql-api/admin/object-types#promotion',
@@ -2796,6 +3340,7 @@ type NothingToRefundError {
     ShippingLine: '/reference/graphql-api/admin/object-types#shippingline',
     Charge: '/reference/graphql-api/admin/object-types#charge',
     OrderPricingStatus: '/reference/graphql-api/admin/enums#orderpricingstatus',
+    OrderPricingProblem: '/reference/graphql-api/admin/object-types#orderpricingproblem',
     OrderTaxSummary: '/reference/graphql-api/admin/object-types#ordertaxsummary',
     HistoryEntryList: '/reference/graphql-api/admin/object-types#historyentrylist',
     HistoryEntryListOptions: '/reference/graphql-api/admin/input-types#historyentrylistoptions',
@@ -2809,6 +3354,17 @@ type NothingToRefundError {
   aggregateOrder: Order
   aggregateOrderId: ID
   channels: [Channel!]!
+  """The Store the Order belongs to. Since 4.0.0"""
+  storeId: ID
+  """The Market whose prices, currency and taxes the Order has. Since 4.0.0"""
+  market: Market
+  marketId: ID
+  """The SalesChannel the Order was placed through. Since 4.0.0"""
+  salesChannelId: ID
+  """The Seller of a seller Order, which holds the lines of that Seller split from its aggregate Order. Since 4.0.0"""
+  sellerId: ID
+  """The Seller of a seller Order. Null for any other Order. Since 4.0.0"""
+  seller: Seller
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -2827,6 +3383,8 @@ type NothingToRefundError {
   shippingAddress: OrderAddress
   billingAddress: OrderAddress
   lines: [OrderLine!]!
+  """The kits on the Order. Their components are in \`lines\`. Since 4.0.0"""
+  lineGroups: [OrderLineGroup!]!
   """
   Surcharges are arbitrary modifications to the Order total which are neither
   ProductVariants nor discounts resulting from applied Promotions. For example,
@@ -2865,13 +3423,18 @@ type NothingToRefundError {
   total: Money!
   """The final payable amount. Equal to subTotalWithTax plus surchargeTotalWithTax plus shippingWithTax"""
   totalWithTax: Money!
-  """The charges on the OrderLines and ShippingLines, such as deposits or eco fees"""
+  """The charges on the OrderLines, such as deposits or eco fees"""
   charges: [Charge!]!
   """
   \`ESTIMATE\` while the prices may still change, for example while an external price service is
   unavailable, and \`FINAL\` once they are settled.
   """
   pricingStatus: OrderPricingStatus!
+  """
+  What the last pricing run couldn't price, such as an item an external price service rejected,
+  or a rounding part over the limit. Empty when there were none.
+  """
+  pricingProblems: [OrderPricingProblem!]!
   """A summary of the taxes being applied to this Order"""
   taxSummary: [OrderTaxSummary!]!
   history(options: HistoryEntryListOptions): HistoryEntryList!
@@ -2955,6 +3518,7 @@ type OrderLimitError {
   type="type"
   typeName="OrderLine"
   typeLinks={{
+    AppliedPriceList: '/reference/graphql-api/admin/object-types#appliedpricelist',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
@@ -2967,10 +3531,20 @@ type OrderLimitError {
     TaxLine: '/reference/graphql-api/admin/object-types#taxline',
     Order: '/reference/graphql-api/admin/object-types#order',
     FulfillmentLine: '/reference/graphql-api/admin/object-types#fulfillmentline',
+    NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    OrderLineGroup: '/reference/graphql-api/admin/object-types#orderlinegroup',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
 {`type OrderLine {
+  """
+  The PriceList that the line's price comes from. A quote records the list that it names. Null
+  when the price comes from no list, such as a price that an outer layer replaced without naming
+  a list, or for a line priced before v4.0.
+  """
+  appliedPriceList: AppliedPriceList
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3007,6 +3581,17 @@ type OrderLimitError {
   quantity: Int!
   """The quantity at the time the Order was placed"""
   orderPlacedQuantity: Int!
+  """
+  When the stock reservation of the line expires, or null when the line holds no active
+  reservation. Each change to the cart restarts the hold. Since 4.0.0
+  """
+  stockReservationExpiresAt: DateTime
+  """
+  The units of the line which an active stock reservation holds. It can be less than the quantity:
+  the StockReservationStrategy may limit what one line reserves. Null when the line holds no active
+  reservation. Since 4.0.0
+  """
+  stockReservedQuantity: Int
   taxRate: Float!
   """The total price of the line excluding tax and discounts."""
   linePrice: Money!
@@ -3031,7 +3616,133 @@ type OrderLimitError {
   taxLines: [TaxLine!]!
   order: Order!
   fulfillmentLines: [FulfillmentLine!]
+  """
+  Why the line can't be bought, as found by the last check of the line, or null when it can. It is
+  not a live value: a change of stock or prices shows at the next check. A line with a reason stays
+  in the Order until it is removed, and blocks the checkout with an \`OrderLinesNotPurchasableError\`.
+  Since 4.0.0
+  """
+  notPurchasableReason: NotPurchasableReason
+  """The Seller whose offer the line is, or null for the shop's own offer. Since 4.0.0"""
+  sellerId: ID
+  """
+  Identifies a line that the OrderPricingStrategy owns, such as a free gift. Null for a line that
+  the customer added.
+  """
+  pricingKey: String
+  """Whether the customer may remove the line. Always true for a line that the customer added."""
+  customerCanRemove: Boolean!
+  """
+  Whether the customer may change the quantity of the line. Always true for a line that the
+  customer added.
+  """
+  customerCanChangeQuantity: Boolean!
+  """The kit which the line is a component of, or null for a line which is not part of a kit. Since 4.0.0"""
+  group: OrderLineGroup
+  """For a line of a kit, the units of the component which one unit of the kit contains. Since 4.0.0"""
+  groupQuantity: Int
   customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="orderlinechangenotallowederror"></a>
+
+## OrderLineChangeNotAllowedError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderLineChangeNotAllowedError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+Returned when the customer tries to remove an OrderLine, or change its quantity, and the line
+doesn't allow it. See \`OrderLine.customerCanRemove\` and \`OrderLine.customerCanChangeQuantity\`.
+\`removeAllOrderLines\` doesn't return it: it keeps the lines that the customer may not remove.
+"""
+type OrderLineChangeNotAllowedError {
+  errorCode: ErrorCode!
+  message: String!
+  orderLineId: ID!
+}`}
+</GraphQLDoc>
+
+<a name="orderlinegroup"></a>
+
+## OrderLineGroup
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderLineGroup"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Asset: '/reference/graphql-api/admin/object-types#asset',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    OrderLine: '/reference/graphql-api/admin/object-types#orderline',
+  }}
+>
+{`"""
+A kit on an Order. Each component of the kit is one OrderLine of the group. The name, sku and
+featuredAsset are copies of the kit, as it was when the group was created. The prices are the sums
+of the lines. Since 4.0.0
+"""
+type OrderLineGroup {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  productVariant: ProductVariant!
+  name: String!
+  sku: String!
+  featuredAsset: Asset
+  """The units of the kit"""
+  quantity: Int!
+  """The Seller whose offer the kit is, or null for the shop's own offer"""
+  sellerId: ID
+  """The price of one kit, excluding tax and discounts: the unit prices of the lines, each times its \`groupQuantity\`"""
+  unitPrice: Money!
+  """The price of one kit, including tax but excluding discounts"""
+  unitPriceWithTax: Money!
+  linePrice: Money!
+  linePriceWithTax: Money!
+  discountedLinePrice: Money!
+  discountedLinePriceWithTax: Money!
+  proratedLinePrice: Money!
+  proratedLinePriceWithTax: Money!
+  lines: [OrderLine!]!
+}`}
+</GraphQLDoc>
+
+<a name="orderlinesnotpurchasableerror"></a>
+
+## OrderLinesNotPurchasableError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderLinesNotPurchasableError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    UnpurchasableOrderLine: '/reference/graphql-api/admin/object-types#unpurchasableorderline',
+  }}
+>
+{`"""
+Returned when some lines of an Order can't be bought. \`setOrderMarket\` returns it for the lines that
+can't be bought in the new Market, for example because they have no price in its currency, and
+changes nothing; pass \`removeUnpurchasable: true\` to remove these lines and move the Order. The
+transition to ArrangingPayment returns it for the lines that fail the check of the Order's lines
+(see \`OrderLine.notPurchasableReason\`); remove them to check out. Since 4.0.0
+"""
+type OrderLinesNotPurchasableError {
+  errorCode: ErrorCode!
+  message: String!
+  lines: [UnpurchasableOrderLine!]!
 }`}
 </GraphQLDoc>
 
@@ -3147,6 +3858,56 @@ type OrderModificationStateError {
 }`}
 </GraphQLDoc>
 
+<a name="orderpricingestimateerror"></a>
+
+## OrderPricingEstimateError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderPricingEstimateError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    OrderPricingProblem: '/reference/graphql-api/admin/object-types#orderpricingproblem',
+  }}
+>
+{`"""
+Returned when a modification of a placed Order could only be priced as an estimate, for example
+because an external price service rejected an item. Nothing is changed.
+"""
+type OrderPricingEstimateError {
+  errorCode: ErrorCode!
+  message: String!
+  """The pricing problems of the modified Order."""
+  problems: [OrderPricingProblem!]!
+}`}
+</GraphQLDoc>
+
+<a name="orderpricingproblem"></a>
+
+## OrderPricingProblem
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderPricingProblem"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""A part of the Order that the last pricing run couldn't price, or a check of its result that failed."""
+type OrderPricingProblem {
+  """Set when the problem is with one OrderLine"""
+  orderLineId: ID
+  """Set when a chosen shipping option could not be priced"""
+  shippingLineId: ID
+  """A machine-readable reason, such as \`PRICING_UNAVAILABLE\`, \`ROUNDING_LIMIT_EXCEEDED\` or \`LINE_QUANTITY_LIMITED\`"""
+  code: String!
+  """A description of the problem, which may be shown to the customer"""
+  message: String!
+}`}
+</GraphQLDoc>
+
 <a name="orderprocessstate"></a>
 
 ## OrderProcessState
@@ -3214,6 +3975,57 @@ type OrderTaxSummary {
   taxTotal: Money!
   """The tax code of an ERP or tax engine, if it sets one"""
   code: String
+}`}
+</GraphQLDoc>
+
+<a name="ordertotalwouldbenegativeerror"></a>
+
+## OrderTotalWouldBeNegativeError
+
+<GraphQLDoc
+  type="type"
+  typeName="OrderTotalWouldBeNegativeError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Money: '/reference/graphql-api/admin/object-types#money',
+  }}
+>
+{`"""
+Returned when a Surcharge that the operation adds would make the Order's total negative, for
+example a voucher booked as a negative Surcharge that is larger than the Order. Nothing is changed.
+"""
+type OrderTotalWouldBeNegativeError {
+  errorCode: ErrorCode!
+  message: String!
+  """The totalWithTax that the Order would have with the Surcharge."""
+  totalWithTax: Money!
+}`}
+</GraphQLDoc>
+
+<a name="owner"></a>
+
+## Owner
+
+<GraphQLDoc
+  type="type"
+  typeName="Owner"
+  typeLinks={{
+    OwnerKind: '/reference/graphql-api/admin/enums#ownerkind',
+    ID: '/reference/graphql-api/admin/object-types#id',
+  }}
+>
+{`"""
+The owner of an entity.
+
+@since 4.0.0
+"""
+type Owner {
+  kind: OwnerKind!
+  """The id of the owning Store, when \`kind\` is \`STORE\`"""
+  storeId: ID
+  """The id of the owning Seller, when \`kind\` is \`SELLER\`"""
+  sellerId: ID
 }`}
 </GraphQLDoc>
 
@@ -3340,6 +4152,8 @@ type PasswordValidationError {
   type="type"
   typeName="PaymentMethod"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
+    Market: '/reference/graphql-api/admin/object-types#market',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -3350,6 +4164,10 @@ type PasswordValidationError {
   }}
 >
 {`type PaymentMethod {
+  """The Store which owns the PaymentMethod. Since 4.0.0"""
+  owner: Owner
+  """The Markets in which the method is offered. Empty means every Market of its Store. Since 4.0.0"""
+  markets: [Market!]!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3504,12 +4322,170 @@ type PaymentStateTransitionError {
   typeLinks={{
     String: '/reference/graphql-api/admin/object-types#string',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    PermissionScope: '/reference/graphql-api/admin/enums#permissionscope',
   }}
 >
 {`type PermissionDefinition {
   name: String!
   description: String!
   assignable: Boolean!
+  """
+  The scopes at which the permission applies. A Store or Seller assignment grants it only
+  if its scope is listed. A global assignment always grants it.
+  
+  Since 4.0.0
+  """
+  scopes: [PermissionScope!]!
+}`}
+</GraphQLDoc>
+
+<a name="pricelist"></a>
+
+## PriceList
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceList"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
+    String: '/reference/graphql-api/admin/object-types#string',
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    Float: '/reference/graphql-api/admin/object-types#float',
+    PriceListTarget: '/reference/graphql-api/admin/object-types#pricelisttarget',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+A list of prices for ProductVariants in one currency. See the PriceList entity.
+
+@since 4.0.0
+"""
+type PriceList {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """The owner of the list"""
+  owner: Owner
+  name: String!
+  code: String!
+  currencyCode: CurrencyCode!
+  """The Markets the list applies in. Empty means every Market of its currency within its owner's reach."""
+  marketIds: [ID!]!
+  """Whether the amounts include tax. Null means the Market's setting applies."""
+  pricesIncludeTax: Boolean
+  priority: Int!
+  validFrom: DateTime
+  validUntil: DateTime
+  enabled: Boolean!
+  """True for the base list of its owner and currency"""
+  isBase: Boolean!
+  """A percentage applied to the base price of every variant without an entry. A positive number is a discount."""
+  percentageAdjustment: Float
+  targets: [PriceListTarget!]!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentry"></a>
+
+## PriceListEntry
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntry"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    PriceList: '/reference/graphql-api/admin/object-types#pricelist',
+    ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
+    PriceListEntryType: '/reference/graphql-api/admin/enums#pricelistentrytype',
+    Money: '/reference/graphql-api/admin/object-types#money',
+    Float: '/reference/graphql-api/admin/object-types#float',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""@since 4.0.0"""
+type PriceListEntry {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  priceListId: ID!
+  """The list of the entry. Since 4.0.0"""
+  priceList: PriceList
+  productVariantId: ID!
+  productVariant: ProductVariant
+  type: PriceListEntryType!
+  """The price of a FIXED_PRICE entry"""
+  price: Money
+  """The discount of a PERCENTAGE_DISCOUNT entry: 20 is 20% off the base price"""
+  percentage: Float
+  minQuantity: Int!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="pricelistentrylist"></a>
+
+## PriceListEntryList
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListEntryList"
+  typeLinks={{
+    PriceListEntry: '/reference/graphql-api/admin/object-types#pricelistentry',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type PriceListEntryList {
+  items: [PriceListEntry!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="pricelistlist"></a>
+
+## PriceListList
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListList"
+  typeLinks={{
+    PriceList: '/reference/graphql-api/admin/object-types#pricelist',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type PriceListList {
+  items: [PriceList!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="pricelisttarget"></a>
+
+## PriceListTarget
+
+<GraphQLDoc
+  type="type"
+  typeName="PriceListTarget"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Who a PriceList is for. \`type\` is \`public\`, \`customerGroup\`, \`customer\`, \`salesChannel\` or a type
+which a plugin registers. \`targetId\` is the id of the targeted entity, a plugin type's own value, or
+null for \`public\`.
+
+@since 4.0.0
+"""
+type PriceListTarget {
+  type: String!
+  targetId: String
 }`}
 </GraphQLDoc>
 
@@ -3540,8 +4516,9 @@ type PriceRange {
   typeName="Product"
   typeLinks={{
     Channel: '/reference/graphql-api/admin/object-types#channel',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     ID: '/reference/graphql-api/admin/object-types#id',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -3557,12 +4534,23 @@ type PriceRange {
   }}
 >
 {`type Product {
+  """
+  The Channels of the Stores which have the Product, including a Store where only a Seller sells
+  one of its variants, through an approved Listing.
+  """
   channels: [Channel!]!
+  """
+  The ids of the Stores the Product is in, listed or paused: see productStoreListings. In a Store
+  context, only that Store, if the Product is in it. Since 4.0.0
+  """
+  storeIds: [ID!]!
   """
   Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
   also enabled globally (\`enabled\`).
   """
   enabledInChannel: Boolean!
+  """The owner of the Product, who may edit its base data and its variants. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3643,6 +4631,7 @@ type PriceRange {
   typeName="ProductOptionGroup"
   typeLinks={{
     Channel: '/reference/graphql-api/admin/object-types#channel',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -3655,6 +4644,8 @@ type PriceRange {
 >
 {`type ProductOptionGroup {
   channels: [Channel!]!
+  """The owner of the ProductOptionGroup, who may edit it and its options. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3794,6 +4785,64 @@ type PriceRange {
 }`}
 </GraphQLDoc>
 
+<a name="productstorelisting"></a>
+
+## ProductStoreListing
+
+<GraphQLDoc
+  type="type"
+  typeName="ProductStoreListing"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Store: '/reference/graphql-api/admin/object-types#store',
+    String: '/reference/graphql-api/admin/object-types#string',
+    StoreListingStatus: '/reference/graphql-api/admin/enums#storelistingstatus',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    StoreListingVariantCounts: '/reference/graphql-api/admin/object-types#storelistingvariantcounts',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`"""
+The listing of a Product in one Store.
+
+@since 4.0.0
+"""
+type ProductStoreListing {
+  productId: ID!
+  store: Store!
+  storeId: ID!
+  storeCode: String!
+  status: StoreListingStatus!
+  """
+  True if the Store lists the Product without a row: it owns the Product, or the Product is global
+  and the Store's globalCatalog is ALL. Unlisting such a Product pauses it
+  """
+  implicit: Boolean!
+  """The shop's listing of the Product's variants in the Store"""
+  variants: StoreListingVariantCounts!
+  """The number of Sellers' Listings of the Product's variants waiting for the Store's approval"""
+  pendingSellerListings: Int!
+}`}
+</GraphQLDoc>
+
+<a name="productstorelistinglist"></a>
+
+## ProductStoreListingList
+
+<GraphQLDoc
+  type="type"
+  typeName="ProductStoreListingList"
+  typeLinks={{
+    ProductStoreListing: '/reference/graphql-api/admin/object-types#productstorelisting',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type ProductStoreListingList {
+  items: [ProductStoreListing!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
 <a name="producttranslation"></a>
 
 ## ProductTranslation
@@ -3830,12 +4879,17 @@ type PriceRange {
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     GlobalFlag: '/reference/graphql-api/admin/enums#globalflag',
     Int: '/reference/graphql-api/admin/object-types#int',
+    StockReservation: '/reference/graphql-api/admin/object-types#stockreservation',
     ProductVariantPrice: '/reference/graphql-api/admin/object-types#productvariantprice',
+    PriceListEntryList: '/reference/graphql-api/admin/object-types#pricelistentrylist',
+    PriceListEntryListOptions: '/reference/graphql-api/admin/input-types#pricelistentrylistoptions',
     StockLevel: '/reference/graphql-api/admin/object-types#stocklevel',
     StockMovementList: '/reference/graphql-api/admin/object-types#stockmovementlist',
     StockMovementListOptions: '/reference/graphql-api/admin/input-types#stockmovementlistoptions',
     Channel: '/reference/graphql-api/admin/object-types#channel',
     ID: '/reference/graphql-api/admin/object-types#id',
+    PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
+    PurchasableBuyerInput: '/reference/graphql-api/admin/input-types#purchasablebuyerinput',
     Product: '/reference/graphql-api/admin/object-types#product',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -3843,6 +4897,7 @@ type PriceRange {
     Asset: '/reference/graphql-api/admin/object-types#asset',
     Money: '/reference/graphql-api/admin/object-types#money',
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
+    Offer: '/reference/graphql-api/admin/object-types#offer',
     TaxRate: '/reference/graphql-api/admin/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/admin/object-types#taxcategory',
     ProductOption: '/reference/graphql-api/admin/object-types#productoption',
@@ -3873,13 +4928,41 @@ type PriceRange {
   stockOnHand: Int!
   """The total allocated stock, counted in the same way as \`stockOnHand\`."""
   stockAllocated: Int!
+  """
+  The units which active stock reservations hold, of every offer of the ProductVariant: those of
+  the lines of active Orders, and the holds made by plugins. Since 4.0.0
+  """
+  stockReserved: Int!
+  """The active stock reservations, soonest to expire first. Since 4.0.0"""
+  stockReservations: [StockReservation!]!
   outOfStockThreshold: Int!
   """When true, the \`outOfStockThreshold\` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"""
   useGlobalOutOfStockThreshold: Boolean!
   prices: [ProductVariantPrice!]!
+  """
+  The entries of the ProductVariant in every PriceList the context can read, with their lists, so
+  its prices can be compared across currencies and Markets. Since 4.0.0
+  """
+  priceListEntries(options: PriceListEntryListOptions): PriceListEntryList!
   stockLevels: [StockLevel!]!
   stockMovements(options: StockMovementListOptions): StockMovementList!
+  """
+  The Channels of the Stores which have the variant, including a Store where only a Seller sells
+  it, through an approved Listing.
+  """
   channels: [Channel!]!
+  """
+  The ids of the Stores in which the shop lists the variant, or has paused it: see
+  productVariantStoreListings. In a Store context, only that Store, if the variant is in it.
+  Since 4.0.0
+  """
+  storeIds: [ID!]!
+  """
+  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+  status of the shop's own offer, as for \`price\`. Buyer visibility is checked only with a \`buyer\`.
+  Since 4.0.0
+  """
+  purchasable(buyer: PurchasableBuyerInput): PurchasableStatus!
   id: ID!
   product: Product!
   productId: ID!
@@ -3890,9 +4973,33 @@ type PriceRange {
   name: String!
   featuredAsset: Asset
   assets: [Asset!]!
-  price: Money!
+  """
+  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
+  
+  It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
+  ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
+  """
+  price: Money
   currencyCode: CurrencyCode!
-  priceWithTax: Money!
+  """
+  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
+  """
+  priceWithTax: Money
+  """
+  The offers of the ProductVariant in the active Store and Market: the shop's own, if the Store
+  sells it, and one for each Seller with an approved Listing of it there. Since 4.0.0
+  """
+  offers: [Offer!]!
+  """
+  The offer which the configured OfferSelectionStrategy selects among \`offers\` (the "buy box"): by
+  default the cheapest offer the buyer can buy, preferring one with stock, and the shop's own on a
+  tie. For a logged-in Customer in the Shop API it compares their buyer prices. Null when there is
+  no offer. Since 4.0.0
+  """
+  defaultOffer: Offer
+  """The stock level of the shop's own offer, as for \`price\`"""
   stockLevel: String!
   taxRateApplied: TaxRate!
   taxCategory: TaxCategory!
@@ -3941,6 +5048,57 @@ type PriceRange {
 }`}
 </GraphQLDoc>
 
+<a name="productvariantstorelisting"></a>
+
+## ProductVariantStoreListing
+
+<GraphQLDoc
+  type="type"
+  typeName="ProductVariantStoreListing"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    Store: '/reference/graphql-api/admin/object-types#store',
+    String: '/reference/graphql-api/admin/object-types#string',
+    StoreListingStatus: '/reference/graphql-api/admin/enums#storelistingstatus',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Listing: '/reference/graphql-api/admin/object-types#listing',
+  }}
+>
+{`"""
+The shop's listing of a ProductVariant in one Store, and the Sellers' Listings there.
+
+@since 4.0.0
+"""
+type ProductVariantStoreListing {
+  productVariantId: ID!
+  store: Store!
+  storeId: ID!
+  storeCode: String!
+  status: StoreListingStatus!
+  """True if the Store lists the variant without a Listing row, as for productStoreListings"""
+  implicit: Boolean!
+  sellerListings: [Listing!]!
+}`}
+</GraphQLDoc>
+
+<a name="productvariantstorelistinglist"></a>
+
+## ProductVariantStoreListingList
+
+<GraphQLDoc
+  type="type"
+  typeName="ProductVariantStoreListingList"
+  typeLinks={{
+    ProductVariantStoreListing: '/reference/graphql-api/admin/object-types#productvariantstorelisting',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type ProductVariantStoreListingList {
+  items: [ProductVariantStoreListing!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
 <a name="productvarianttranslation"></a>
 
 ## ProductVariantTranslation
@@ -3972,6 +5130,7 @@ type PriceRange {
   type="type"
   typeName="Promotion"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -3983,6 +5142,8 @@ type PriceRange {
   }}
 >
 {`type Promotion {
+  """The Store or Seller which owns the Promotion. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -4092,6 +5253,32 @@ type PriceRange {
 {`type ProvinceList {
   items: [Province!]!
   totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="purchasablestatus"></a>
+
+## PurchasableStatus
+
+<GraphQLDoc
+  type="type"
+  typeName="PurchasableStatus"
+  typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
+  }}
+>
+{`"""Whether a ProductVariant can be bought, and the reason when it cannot. Since 4.0.0"""
+type PurchasableStatus {
+  """
+  More about the reason, from the BuyerVisibilityStrategy when the reason is NOT_VISIBLE_TO_BUYER
+  and a buyer is checked, for example which buyer catalogs were checked. Since 4.0.0
+  """
+  detail: String
+  isPurchasable: Boolean!
+  """The reason the ProductVariant cannot be bought, or null when it can"""
+  reason: NotPurchasableReason
 }`}
 </GraphQLDoc>
 
@@ -4492,9 +5679,10 @@ type RefundStateTransitionError {
     Order: '/reference/graphql-api/admin/object-types#order',
     OrderModificationError: '/reference/graphql-api/admin/object-types#ordermodificationerror',
     OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
+    OrderLineChangeNotAllowedError: '/reference/graphql-api/admin/object-types#orderlinechangenotallowederror',
   }}
 >
-{`union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError`}
+{`union RemoveOrderItemsResult = Order | OrderModificationError | OrderInterceptorError | OrderLineChangeNotAllowedError`}
 </GraphQLDoc>
 
 <a name="removeproductoptiongroupfromchannelresult"></a>
@@ -4580,7 +5768,7 @@ type RefundStateTransitionError {
   type="type"
   typeName="Role"
   typeLinks={{
-    Channel: '/reference/graphql-api/admin/object-types#channel',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -4590,11 +5778,10 @@ type RefundStateTransitionError {
 >
 {`type Role {
   """
-  The Channel which owns this Role. A Role owned by the default Channel can be assigned on any
-  Channel, any other Role only on its owner. Null only for a Role created by a v3 server during
-  a rolling upgrade, until the role assignment migration has completed.
+  The owner of this Role. A global Role can be assigned globally, in any Store and for any
+  Seller; a Role owned by a Store or Seller only at that scope.
   """
-  channel: Channel
+  owner: Owner!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -4617,12 +5804,12 @@ type RefundStateTransitionError {
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     User: '/reference/graphql-api/admin/object-types#user',
     Role: '/reference/graphql-api/admin/object-types#role',
-    Channel: '/reference/graphql-api/admin/object-types#channel',
+    Owner: '/reference/graphql-api/admin/object-types#owner',
   }}
 >
 {`"""
-Grants a User the permissions of a Role on a Channel. A SuperAdmin assignment is stored on the
-default Channel and applies on every Channel.
+Grants a User the permissions of a Role at a scope: globally (in every Store and for every
+Seller, including those created later), in one Store, or for one Seller.
 """
 type RoleAssignment {
   id: ID!
@@ -4632,8 +5819,8 @@ type RoleAssignment {
   user: User!
   roleId: ID!
   role: Role!
-  channelId: ID!
-  channel: Channel!
+  """Where the Role is held: \`GLOBAL\`, a Store or a Seller"""
+  scope: Owner!
 }`}
 </GraphQLDoc>
 
@@ -4717,6 +5904,80 @@ type RoleAssignment {
 }`}
 </GraphQLDoc>
 
+<a name="saleschannel"></a>
+
+## SalesChannel
+
+<GraphQLDoc
+  type="type"
+  typeName="SalesChannel"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Market: '/reference/graphql-api/admin/object-types#market',
+    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
+
+@since 4.0.0
+"""
+type SalesChannel {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the SalesChannel within its Store"""
+  code: String!
+  """The token which Shop API requests send to name the SalesChannel"""
+  token: String!
+  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
+  isDefault: Boolean!
+  """The Market of requests which name none. One of the allowed Markets"""
+  defaultMarket: Market
+  """The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"""
+  allowedMarkets: [Market!]!
+  """Which of the Store's products the SalesChannel offers"""
+  assortment: SalesChannelAssortment!
+  """
+  The Products of the assortment list, with all their variants: excluded under ALL_EXCEPT, the
+  only ones offered under ONLY
+  """
+  assortmentProductIds: [ID!]!
+  """The ProductVariants of the assortment list"""
+  assortmentVariantIds: [ID!]!
+  """
+  The stock locations which serve the SalesChannel, together with the Market's list. Empty means
+  all of the Store's
+  """
+  stockLocations: [StockLocation!]!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="saleschannellist"></a>
+
+## SalesChannelList
+
+<GraphQLDoc
+  type="type"
+  typeName="SalesChannelList"
+  typeLinks={{
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type SalesChannelList {
+  items: [SalesChannel!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
 <a name="scheduledtask"></a>
 
 ## ScheduledTask
@@ -4773,6 +6034,7 @@ type RoleAssignment {
     Int: '/reference/graphql-api/admin/object-types#int',
     FacetValueResult: '/reference/graphql-api/admin/object-types#facetvalueresult',
     CollectionResult: '/reference/graphql-api/admin/object-types#collectionresult',
+    SearchResponsePriceData: '/reference/graphql-api/admin/object-types#searchresponsepricedata',
   }}
 >
 {`type SearchResponse {
@@ -4780,6 +6042,29 @@ type RoleAssignment {
   totalItems: Int!
   facetValues: [FacetValueResult!]!
   collections: [CollectionResult!]!
+  """The prices of the results. Since 4.0.0"""
+  prices: SearchResponsePriceData!
+}`}
+</GraphQLDoc>
+
+<a name="searchresponsepricedata"></a>
+
+## SearchResponsePriceData
+
+<GraphQLDoc
+  type="type"
+  typeName="SearchResponsePriceData"
+  typeLinks={{
+    PriceRange: '/reference/graphql-api/admin/object-types#pricerange',
+  }}
+>
+{`"""
+The lowest and highest price of the results, after every filter. Results without a price are left
+out, and a range is null when no result has a price. Since 4.0.0
+"""
+type SearchResponsePriceData {
+  range: PriceRange
+  rangeWithTax: PriceRange
 }`}
 </GraphQLDoc>
 
@@ -4798,12 +6083,16 @@ type RoleAssignment {
     SearchResultPrice: '/reference/graphql-api/admin/object-types#searchresultprice',
     CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     Float: '/reference/graphql-api/admin/object-types#float',
+    PurchasableStatus: '/reference/graphql-api/admin/object-types#purchasablestatus',
+    PriceRange: '/reference/graphql-api/admin/object-types#pricerange',
   }}
 >
 {`type SearchResult {
   enabled: Boolean!
   """An array of ids of the Channels in which this result appears"""
   channelIds: [ID!]!
+  """An array of ids of the Stores which have this result"""
+  storeIds: [ID!]!
   sku: String!
   slug: String!
   productId: ID!
@@ -4812,9 +6101,12 @@ type RoleAssignment {
   productVariantId: ID!
   productVariantName: String!
   productVariantAsset: SearchResultAsset
-  price: SearchResultPrice!
-  priceWithTax: SearchResultPrice!
-  currencyCode: CurrencyCode!
+  """The price in the Market of the request, or null without one: see SearchResultPrice"""
+  price: SearchResultPrice
+  """The price with tax in the Market of the request, or null without one: see SearchResultPrice"""
+  priceWithTax: SearchResultPrice
+  """The currency of the Market of the request, or null when the request has no Market"""
+  currencyCode: CurrencyCode
   description: String!
   facetIds: [ID!]!
   facetValueIds: [ID!]!
@@ -4822,6 +6114,18 @@ type RoleAssignment {
   collectionIds: [ID!]!
   """A relevance score for the result. Differs between database implementations"""
   score: Float!
+  """
+  Whether the result can be bought in the Market of the request: its default offer is on sale there,
+  has a price and has stock. A grouped result can be bought when one of its variants can. Since 4.0.0
+  """
+  purchasable: PurchasableStatus!
+  """
+  The lowest and highest price of all offers of the result with a price in the Market: the shop's and
+  those of the Sellers with an approved Listing. Null when no offer has a price. Since 4.0.0
+  """
+  offerPriceRange: PriceRange
+  """As offerPriceRange, with tax. Since 4.0.0"""
+  offerPriceRangeWithTax: PriceRange
 }`}
 </GraphQLDoc>
 
@@ -4857,7 +6161,11 @@ type RoleAssignment {
     SinglePrice: '/reference/graphql-api/admin/object-types#singleprice',
   }}
 >
-{`"""The price of a search result product, either as a range or as a single price"""
+{`"""
+The price of a search result product, either as a range or as a single price. It is the price of
+the default offer (the buy box) in the Market of the request. A variant without a price in the
+Market has a null price, and is sorted after the variants with a price.
+"""
 union SearchResultPrice = PriceRange | SinglePrice`}
 </GraphQLDoc>
 
@@ -4869,14 +6177,19 @@ union SearchResultPrice = PriceRange | SinglePrice`}
   type="type"
   typeName="Seller"
   typeLinks={{
+    String: '/reference/graphql-api/admin/object-types#string',
+    SellerTaxOrigin: '/reference/graphql-api/admin/object-types#sellertaxorigin',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
-    String: '/reference/graphql-api/admin/object-types#string',
     SellerTranslation: '/reference/graphql-api/admin/object-types#sellertranslation',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
 {`type Seller {
+  """The country the Seller's goods are taxed from, as an ISO 3166-1 alpha-2 code: its default tax origin. Since 4.0.0"""
+  countryCode: String
+  """The Seller's tax origins in single Markets, which override countryCode there. Since 4.0.0"""
+  taxOrigins: [SellerTaxOrigin!]!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -4901,6 +6214,30 @@ union SearchResultPrice = PriceRange | SinglePrice`}
 {`type SellerList {
   items: [Seller!]!
   totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="sellertaxorigin"></a>
+
+## SellerTaxOrigin
+
+<GraphQLDoc
+  type="type"
+  typeName="SellerTaxOrigin"
+  typeLinks={{
+    Market: '/reference/graphql-api/admin/object-types#market',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+The tax origin of a Seller in one Market: the country the Seller's goods are taxed from when they
+are sold there.
+
+@since 4.0.0
+"""
+type SellerTaxOrigin {
+  market: Market!
+  countryCode: String!
 }`}
 </GraphQLDoc>
 
@@ -4941,7 +6278,6 @@ type SellerTranslation {
     String: '/reference/graphql-api/admin/object-types#string',
     PermissionDefinition: '/reference/graphql-api/admin/object-types#permissiondefinition',
     Int: '/reference/graphql-api/admin/object-types#int',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     CustomFields: '/reference/graphql-api/admin/object-types#customfields',
     EntityCustomFields: '/reference/graphql-api/admin/object-types#entitycustomfields',
   }}
@@ -4951,8 +6287,8 @@ type SellerTranslation {
   permittedAssetTypes: [String!]!
   permissions: [PermissionDefinition!]!
   moneyStrategyPrecision: Int!
-  """Whether every Channel shares one customer base, as with the default GlobalIdentityScopeStrategy. Since 4.0.0"""
-  customerIdentityIsGlobal: Boolean!
+  """The number of CustomerPools. With one pool, every Store shares one customer base. Since 4.0.0"""
+  customerPoolCount: Int!
   """
   This field is deprecated in v2.2 in favor of the entityCustomFields field,
   which allows custom fields to be defined on user-supplies entities.
@@ -4975,6 +6311,24 @@ type SellerTranslation {
   }}
 >
 {`union SetCustomerForDraftOrderResult = Order | EmailAddressConflictError`}
+</GraphQLDoc>
+
+<a name="setordermarketresult"></a>
+
+## SetOrderMarketResult
+
+<GraphQLDoc
+  type="union"
+  typeName="SetOrderMarketResult"
+  typeLinks={{
+    Order: '/reference/graphql-api/admin/object-types#order',
+    OrderModificationError: '/reference/graphql-api/admin/object-types#ordermodificationerror',
+    OrderLinesNotPurchasableError: '/reference/graphql-api/admin/object-types#orderlinesnotpurchasableerror',
+    ShippingCountryNotInMarketError: '/reference/graphql-api/admin/object-types#shippingcountrynotinmarketerror',
+    OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
+  }}
+>
+{`union SetOrderMarketResult = Order | OrderModificationError | OrderLinesNotPurchasableError | ShippingCountryNotInMarketError | OrderInterceptorError`}
 </GraphQLDoc>
 
 <a name="setordershippingmethodresult"></a>
@@ -5087,6 +6441,30 @@ type SettlePaymentError {
 {`union SettleRefundResult = Refund | RefundStateTransitionError`}
 </GraphQLDoc>
 
+<a name="shippingcountrynotinmarketerror"></a>
+
+## ShippingCountryNotInMarketError
+
+<GraphQLDoc
+  type="type"
+  typeName="ShippingCountryNotInMarketError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+  }}
+>
+{`"""
+Returned when an Order can't move to another Market because its shipping address is in a country
+which that Market does not ship to. Nothing is changed. Since 4.0.0
+"""
+type ShippingCountryNotInMarketError {
+  errorCode: ErrorCode!
+  message: String!
+  countryCode: String!
+  marketCode: String!
+}`}
+</GraphQLDoc>
+
 <a name="shippingline"></a>
 
 ## ShippingLine
@@ -5099,7 +6477,6 @@ type SettlePaymentError {
     ShippingMethod: '/reference/graphql-api/admin/object-types#shippingmethod',
     Money: '/reference/graphql-api/admin/object-types#money',
     Discount: '/reference/graphql-api/admin/object-types#discount',
-    Charge: '/reference/graphql-api/admin/object-types#charge',
     String: '/reference/graphql-api/admin/object-types#string',
     TaxLine: '/reference/graphql-api/admin/object-types#taxline',
     JSON: '/reference/graphql-api/admin/object-types#json',
@@ -5117,7 +6494,6 @@ type SettlePaymentError {
   discountedPrice: Money!
   discountedPriceWithTax: Money!
   discounts: [Discount!]!
-  charges: [Charge!]!
   """The code of the chosen ShippingOption, as returned by the ShippingCalculator. Null when the calculator returns a single result without a code."""
   shippingOptionCode: String
   """The name of the chosen ShippingOption, as returned by the ShippingCalculator the last time the ShippingLine was priced"""
@@ -5135,6 +6511,8 @@ type SettlePaymentError {
   type="type"
   typeName="ShippingMethod"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
@@ -5145,6 +6523,13 @@ type SettlePaymentError {
   }}
 >
 {`type ShippingMethod {
+  """The Store or Seller which owns the ShippingMethod. Since 4.0.0"""
+  owner: Owner
+  """
+  Whether a Store-owned method also ships the lines of Sellers. Otherwise it ships only the
+  shop's own lines, and a Seller's method only that Seller's lines. Since 4.0.0
+  """
+  availableToSellers: Boolean!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -5354,6 +6739,7 @@ type SinglePrice {
   type="type"
   typeName="StockLocation"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -5361,6 +6747,8 @@ type SinglePrice {
   }}
 >
 {`type StockLocation {
+  """The Store which owns the location and edits it and its stock"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -5422,6 +6810,141 @@ type SinglePrice {
 {`type StockMovementList {
   items: [StockMovementItem!]!
   totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="stockreservation"></a>
+
+## StockReservation
+
+<GraphQLDoc
+  type="type"
+  typeName="StockReservation"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`"""
+Units of a ProductVariant which are held for a limited time, so that they cannot be sold to someone
+else: for the line of an active Order, or for a hold made by a plugin. Since 4.0.0
+"""
+type StockReservation {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  productVariantId: ID!
+  """The Seller of the offer whose stock is reserved, or null for the shop's own offer"""
+  sellerId: ID
+  """The Order of the line which holds the reservation, or null for a hold made by a plugin"""
+  orderId: ID
+  orderLineId: ID
+  """The key of a hold made by a plugin, for example \`quote:42\`, or null for the reservation of an OrderLine"""
+  holder: String
+  quantity: Int!
+  expiresAt: DateTime!
+}`}
+</GraphQLDoc>
+
+<a name="store"></a>
+
+## Store
+
+<GraphQLDoc
+  type="type"
+  typeName="Store"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
+    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
+    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    Market: '/reference/graphql-api/admin/object-types#market',
+    SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
+    MarketList: '/reference/graphql-api/admin/object-types#marketlist',
+    MarketListOptions: '/reference/graphql-api/admin/input-types#marketlistoptions',
+    SalesChannelList: '/reference/graphql-api/admin/object-types#saleschannellist',
+    SalesChannelListOptions: '/reference/graphql-api/admin/input-types#saleschannellistoptions',
+    JSON: '/reference/graphql-api/admin/object-types#json',
+  }}
+>
+{`"""
+A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+entity.
+
+@since 4.0.0
+"""
+type Store {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """A unique code which identifies the Store, for example in the Store header of a request"""
+  code: String!
+  """The CustomerPool which the Store's customers come from"""
+  pool: CustomerPool!
+  """The language of the Store's admin contexts, which have no Market"""
+  defaultLanguageCode: LanguageCode!
+  """Which globally owned products and collections the Store sells"""
+  globalCatalog: StoreGlobalCatalog!
+  """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
+  trackInventory: Boolean!
+  """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
+  outOfStockThreshold: Int!
+  """The Market of requests which name none"""
+  defaultMarket: Market!
+  """The SalesChannel of admin requests in the Store"""
+  defaultSalesChannel: SalesChannel!
+  markets(options: MarketListOptions): MarketList!
+  """Needs the ReadSettings or ReadSalesChannel permission"""
+  salesChannels(options: SalesChannelListOptions): SalesChannelList!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
+<a name="storelist"></a>
+
+## StoreList
+
+<GraphQLDoc
+  type="type"
+  typeName="StoreList"
+  typeLinks={{
+    Store: '/reference/graphql-api/admin/object-types#store',
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`type StoreList {
+  items: [Store!]!
+  totalItems: Int!
+}`}
+</GraphQLDoc>
+
+<a name="storelistingvariantcounts"></a>
+
+## StoreListingVariantCounts
+
+<GraphQLDoc
+  type="type"
+  typeName="StoreListingVariantCounts"
+  typeLinks={{
+    Int: '/reference/graphql-api/admin/object-types#int',
+  }}
+>
+{`"""
+The number of variants of a Product which the shop lists, has paused, or has not listed in a Store.
+
+@since 4.0.0
+"""
+type StoreListingVariantCounts {
+  listed: Int!
+  paused: Int!
+  notListed: Int!
 }`}
 </GraphQLDoc>
 
@@ -5680,6 +7203,7 @@ type Success {
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
+    SurchargeSource: '/reference/graphql-api/admin/enums#surchargesource',
     TaxLine: '/reference/graphql-api/admin/object-types#taxline',
     Money: '/reference/graphql-api/admin/object-types#money',
     Float: '/reference/graphql-api/admin/object-types#float',
@@ -5693,6 +7217,12 @@ type Success {
   sku: String
   """\`surcharge\` by default, or a type that an OrderPricingStrategy sets, such as \`rounding\` or \`fee\`"""
   type: String!
+  """
+  Who owns the Surcharge: \`INTENT\` for one that an admin or a plugin added, \`PRICING\` for a part
+  that the OrderPricingStrategy returned. Each pricing run replaces the values of the \`PRICING\`
+  surcharges, and they keep their IDs while the strategy returns as many.
+  """
+  source: SurchargeSource!
   taxLines: [TaxLine!]!
   price: Money!
   priceWithTax: Money!
@@ -5799,11 +7329,11 @@ type Success {
   description: String!
   taxRate: Float!
   """
-  The tax of the whole item (OrderLine, ShippingLine or Surcharge) for this TaxLine. The amounts
-  of an item's tax lines add up to its price with tax minus its price without tax. \`taxRate\` is
-  the nominal rate, for display. Null only on a tax line that was never priced.
+  The tax of the whole item (OrderLine, ShippingLine, Surcharge or Charge) for this TaxLine. The
+  amounts of an item's tax lines add up to its price with tax minus its price without tax.
+  \`taxRate\` is the nominal rate, for display.
   """
-  amount: Money
+  amount: Money!
   """The tax code of an ERP or tax engine, if it sets one. The tax summary groups by it."""
   code: String
 }`}
@@ -5817,6 +7347,7 @@ type Success {
   type="type"
   typeName="TaxRate"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -5830,6 +7361,8 @@ type Success {
   }}
 >
 {`type TaxRate {
+  """The owner of the TaxRate: global, and applied in every Store, or a Store. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -5986,9 +7519,10 @@ type Success {
   typeLinks={{
     Order: '/reference/graphql-api/admin/object-types#order',
     OrderStateTransitionError: '/reference/graphql-api/admin/object-types#orderstatetransitionerror',
+    OrderLinesNotPurchasableError: '/reference/graphql-api/admin/object-types#orderlinesnotpurchasableerror',
   }}
 >
-{`union TransitionOrderToStateResult = Order | OrderStateTransitionError`}
+{`union TransitionOrderToStateResult = Order | OrderStateTransitionError | OrderLinesNotPurchasableError`}
 </GraphQLDoc>
 
 <a name="transitionpaymenttostateresult"></a>
@@ -6004,6 +7538,29 @@ type Success {
   }}
 >
 {`union TransitionPaymentToStateResult = Payment | PaymentStateTransitionError`}
+</GraphQLDoc>
+
+<a name="unpurchasableorderline"></a>
+
+## UnpurchasableOrderLine
+
+<GraphQLDoc
+  type="type"
+  typeName="UnpurchasableOrderLine"
+  typeLinks={{
+    ID: '/reference/graphql-api/admin/object-types#id',
+    NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
+  }}
+>
+{`"""
+A line of an Order which can't be bought, with the reason. See \`OrderLinesNotPurchasableError\`.
+Since 4.0.0
+"""
+type UnpurchasableOrderLine {
+  orderLineId: ID!
+  productVariantId: ID!
+  reason: NotPurchasableReason!
+}`}
 </GraphQLDoc>
 
 <a name="updatechannelresult"></a>
@@ -6064,10 +7621,12 @@ type Success {
     NegativeQuantityError: '/reference/graphql-api/admin/object-types#negativequantityerror',
     InsufficientStockError: '/reference/graphql-api/admin/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
+    VariantNotPurchasableError: '/reference/graphql-api/admin/object-types#variantnotpurchasableerror',
+    OrderLineChangeNotAllowedError: '/reference/graphql-api/admin/object-types#orderlinechangenotallowederror',
   }}
 >
 {`"""Union type of all possible errors that can occur when adding or removing items from an Order."""
-union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError`}
+union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError | OrderLineChangeNotAllowedError`}
 </GraphQLDoc>
 
 <a name="updateorderitemsresult"></a>
@@ -6084,9 +7643,11 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
     NegativeQuantityError: '/reference/graphql-api/admin/object-types#negativequantityerror',
     InsufficientStockError: '/reference/graphql-api/admin/object-types#insufficientstockerror',
     OrderInterceptorError: '/reference/graphql-api/admin/object-types#orderinterceptorerror',
+    VariantNotPurchasableError: '/reference/graphql-api/admin/object-types#variantnotpurchasableerror',
+    OrderLineChangeNotAllowedError: '/reference/graphql-api/admin/object-types#orderlinechangenotallowederror',
   }}
 >
-{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError`}
+{`union UpdateOrderItemsResult = Order | OrderModificationError | OrderLimitError | NegativeQuantityError | InsufficientStockError | OrderInterceptorError | VariantNotPurchasableError | OrderLineChangeNotAllowedError`}
 </GraphQLDoc>
 
 <a name="updatepromotionresult"></a>
@@ -6099,9 +7660,10 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
   typeLinks={{
     Promotion: '/reference/graphql-api/admin/object-types#promotion',
     MissingConditionsError: '/reference/graphql-api/admin/object-types#missingconditionserror',
+    DuplicateCouponCodeError: '/reference/graphql-api/admin/object-types#duplicatecouponcodeerror',
   }}
 >
-{`union UpdatePromotionResult = Promotion | MissingConditionsError`}
+{`union UpdatePromotionResult = Promotion | MissingConditionsError | DuplicateCouponCodeError`}
 </GraphQLDoc>
 
 <a name="upload"></a>
@@ -6152,6 +7714,33 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
 }`}
 </GraphQLDoc>
 
+<a name="variantnotpurchasableerror"></a>
+
+## VariantNotPurchasableError
+
+<GraphQLDoc
+  type="type"
+  typeName="VariantNotPurchasableError"
+  typeLinks={{
+    ErrorCode: '/reference/graphql-api/admin/enums#errorcode',
+    String: '/reference/graphql-api/admin/object-types#string',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    NotPurchasableReason: '/reference/graphql-api/admin/enums#notpurchasablereason',
+  }}
+>
+{`"""
+Returned when a ProductVariant cannot be bought, for example because it has no price. The \`reason\`
+says why. A line already in the Order keeps its price; the error is returned for a new line, or when
+the Order's currency changes. Since 4.0.0
+"""
+type VariantNotPurchasableError {
+  errorCode: ErrorCode!
+  message: String!
+  productVariantId: ID!
+  reason: NotPurchasableReason!
+}`}
+</GraphQLDoc>
+
 <a name="verifycustomeraccountresult"></a>
 
 ## VerifyCustomerAccountResult
@@ -6177,6 +7766,7 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
   type="type"
   typeName="Zone"
   typeLinks={{
+    Owner: '/reference/graphql-api/admin/object-types#owner',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -6185,6 +7775,8 @@ union UpdateOrderItemErrorResult = OrderModificationError | OrderLimitError | Ne
   }}
 >
 {`type Zone {
+  """The owner of the Zone: global, and usable by every Store, or a Store. Since 4.0.0"""
+  owner: Owner
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!

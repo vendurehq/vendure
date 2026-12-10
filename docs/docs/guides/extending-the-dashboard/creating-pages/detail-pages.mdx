@@ -84,6 +84,12 @@ const updateArticleDocument = graphql(`
 
 export const articleDetail: DashboardRouteDefinition = {
     path: '/articles/$id',
+    staticData: {
+        pendingBreadcrumb: {
+            leading: [{ path: '/articles', label: 'Articles' }],
+            entityCrumbs: 1,
+        },
+    },
     loader: detailPageRouteLoader({
         queryDocument: articleDetailDocument,
         breadcrumb: (isNew, entity) => [
@@ -137,6 +143,14 @@ You should now be able to click on the "New article" button in the list view, an
 Congratulations! You can now add, edit and delete articles in the dashboard.
 
 ![List view with entries](../getting-started/list-view-full.webp)
+
+### Breadcrumbs while loading
+
+When an existing article opens, `staticData.pendingBreadcrumb` shows the Articles link and one
+placeholder for the article title. The loader replaces that placeholder with the title. For a nested
+detail page, list the links you already know in `leading` and set `entityCrumbs` to the number of
+remaining labels that depend on the loaded data. The `/articles/new` route uses the loader's
+"New article" label immediately.
 
 ## Customizing the detail page
 

@@ -1,0 +1,32 @@
+---
+title: "MigratePromotionAndShippingOwners"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_promotion_shipping_owners.ts" sourceLine="62" packageName="@vendure/core" since="4.0.0" />
+
+Gives each v3 Promotion and ShippingMethod an owner Store. Run it after
+`migrateChannelsToStores()` and `migrateOrdersToStores()`.
+
+A row keeps one owner: the default Channel's Store if the default Channel had it, and
+otherwise the oldest of its Channels. A row in no Channel gets the default Store, and stays
+unassigned. Every other Store whose Channel had it gets a copy, with
+the same code or coupon code, operations, translations and custom fields, and the Channel's
+Store-scoped values. Each copy is assigned to its own Store's Channel only, so that no Store
+applies the same discount twice. Active orders of a Store move to its copy of their
+ShippingMethod.
+
+Placed orders keep referring to the original, so the usage limits of a copied Promotion are
+counted from zero in its Store. Many-to-many custom field relations, and relations of custom
+entities to the original, are not copied.
+
+Rows which already have an owner are left alone, so it is safe to run again.
+
+```ts title="Signature"
+function migratePromotionAndShippingOwners(queryRunner: QueryRunner): Promise<PromotionAndShippingOwnersMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

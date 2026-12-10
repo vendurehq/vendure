@@ -31,7 +31,6 @@
     "list-query-limit-exceeded": "Não é possível obter mais de {limit} resultados para uma consulta",
     "no-active-tax-zone": "A região fiscal activa não pôde ser determinada. Certifique-se de que uma região de imposto padrão seja definida para o canal actual",
     "no-configurable-operation-def-with-code-found": "Nenhum {type} com o código \"{code}\" foi encontrado",
-    "no-price-found-for-channel": "Nenhuma informação de preço foi encontrada para a variante com o ID \"{variantId}\" no canal \"{channel}\".",
     "no-search-plugin-configured": "Nenhum plugin de pesquisa foi configurado",
     "order-does-not-contain-line-with-id": "A encomenda não possui uma linha com o ID {id}",
     "pending-identifier-missing": "Não foi possível encontrar o e-mail pendente para actualizar",

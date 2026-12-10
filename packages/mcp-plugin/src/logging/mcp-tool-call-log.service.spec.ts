@@ -63,7 +63,7 @@ describe('McpToolCallLogService tool-call logging', () => {
     it('does not store input/output under the default metadata capture', async () => {
         const { service, savedLogs } = build({});
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('t'),
             input: { email: 'a@b.com', note: 'hi' },
             output: { customer: { emailAddress: 'a@b.com' } },
@@ -79,7 +79,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const input = { email: 'a@b.com', nested: { password: 'p' } };
         const output = { token: 'shown' };
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('t'),
             input,
             output,
@@ -98,7 +98,7 @@ describe('McpToolCallLogService tool-call logging', () => {
             input: { handler: { code: 'card-handler', args: { apiKey: 'sk_live_secret', mode: 'live' } } },
         };
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'admin', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'admin', store: { id: 1 } } } as any,
             tool: toolStub('update_payment_method'),
             input,
             output: {
@@ -130,7 +130,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         });
         const { service, savedLogs } = build({ logging: { capture: 'full', redact } });
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('my_tool'),
             input: { email: 'a@b.com' },
             output: { secret: 1 },
@@ -154,7 +154,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const { service, savedLogs, publishedEvents, save } = build({ logging: { capture: 'full', redact } });
         await expect(
             service.logToolCall({
-                executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+                executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
                 tool: toolStub('my_tool'),
                 input: { email: 'a@b.com' },
                 output: { secret: 1 },
@@ -181,7 +181,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const bigInput = { blob: 'x'.repeat(200) };
         const smallOutput = { ok: true };
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('t'),
             input: bigInput,
             output: smallOutput,
@@ -200,7 +200,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const redact = vi.fn(() => ({ input: { blob: 'x'.repeat(200) }, output: null }));
         const { service, savedLogs } = build({ logging: { capture: 'full', redact, maxBodyBytes: 50 } });
         await service.logToolCall({
-            executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+            executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
             tool: toolStub('t'),
             input: { email: 'a@b.com' },
             output: { secret: 1 },
@@ -214,7 +214,7 @@ describe('McpToolCallLogService tool-call logging', () => {
 
     it('publishes a McpToolCallEvent carrying the persisted row, for success and error', async () => {
         const { service, savedLogs, publishedEvents } = build({});
-        const ctx = { apiType: 'shop', channelId: 1 } as any;
+        const ctx = { apiType: 'shop', store: { id: 1 } } as any;
         await service.logToolCall({
             executionContext: { ctx } as any,
             tool: toolStub('t'),
@@ -289,7 +289,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const { service, publishedEvents } = build({}, { saveThrows: true });
         await expect(
             service.logToolCall({
-                executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+                executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
                 tool: toolStub('t'),
                 input: {},
                 output: {},
@@ -306,7 +306,7 @@ describe('McpToolCallLogService tool-call logging', () => {
         const { service, savedLogs } = build({}, { publishThrows: true });
         await expect(
             service.logToolCall({
-                executionContext: { ctx: { apiType: 'shop', channelId: 1 } } as any,
+                executionContext: { ctx: { apiType: 'shop', store: { id: 1 } } } as any,
                 tool: toolStub('t'),
                 input: {},
                 output: {},

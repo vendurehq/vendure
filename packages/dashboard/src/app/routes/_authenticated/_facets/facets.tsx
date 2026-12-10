@@ -5,14 +5,13 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
+import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import {
-    AssignFacetsToChannelBulkAction,
     DeleteFacetsBulkAction,
     DuplicateFacetsBulkAction,
-    RemoveFacetsFromChannelBulkAction,
 } from './components/facet-bulk-actions.js';
 import { FacetValuesSheet } from './components/facet-values-sheet.js';
 import { facetListDocument } from './facets.graphql.js';
@@ -22,18 +21,54 @@ export const Route = createFileRoute('/_authenticated/_facets/facets')({
     loader: () => ({ breadcrumb: () => <Trans>Facets</Trans> }),
 });
 
+function FacetValueListCell({
+    row,
+}: Readonly<{
+    row: {
+        original: {
+            id: string;
+            name: string;
+            valueList?: { totalItems: number; items: Array<{ id: string } & Record<string, any>> } | null;
+        };
+    };
+}>) {
+    const list = row.original.valueList;
+    return (
+        <div className="flex flex-wrap gap-2 items-center">
+            {list?.items.map(item => (
+                <FacetValueChip
+                    key={item.id}
+                    facetValue={item as any}
+                    removable={false}
+                    displayFacetName={false}
+                />
+            ))}
+            {list && list.totalItems > 3 && (
+                <FacetValuesSheet facetId={row.original.id} facetName={row.original.name}>
+                    <Trans>+ {list.totalItems - 3} more</Trans>
+                </FacetValuesSheet>
+            )}
+        </div>
+    );
+}
+
 function FacetListPage() {
+    const owner = useOwnerColumn();
     const { t } = useLingui();
     return (
         <ListPage
             pageId="facet-list"
+            facetedFilters={owner.facetedFilters}
+            additionalColumns={owner.additionalColumns}
             title={<Trans>Facets</Trans>}
             listQuery={facetListDocument}
             defaultVisibility={{
+                ...owner.defaultVisibility,
                 name: true,
                 isPrivate: true,
             }}
             customizeColumns={{
+                ...owner.customizeColumns,
                 name: {
                     cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
                 },
@@ -56,26 +91,8 @@ function FacetListPage() {
                 },
                 valueList: {
                     header: () => <Trans>Values</Trans>,
-                    cell: ({ row }) => {
-                        const list = row.original.valueList;
-                        return (
-                            <div className="flex flex-wrap gap-2 items-center">
-                                {list?.items.map(item => (
-                                    <FacetValueChip
-                                        key={item.id}
-                                        facetValue={item}
-                                        removable={false}
-                                        displayFacetName={false}
-                                    />
-                                ))}
-                                {list && list.totalItems > 3 && (
-                                    <FacetValuesSheet facetId={row.original.id} facetName={row.original.name}>
-                                        <Trans>+ {list.totalItems - 3} more</Trans>
-                                    </FacetValuesSheet>
-                                )}
-                            </div>
-                        );
-                    },
+                    // A stable component, so the values sheet stays open when the list re-renders
+                    cell: FacetValueListCell,
                 },
             }}
             searchPlaceholder={t`Search facets...`}
@@ -84,7 +101,8 @@ function FacetListPage() {
                     name: { contains: searchTerm },
                 };
             }}
-            transformVariables={variables => {
+            transformVariables={unfiltered => {
+                const variables = owner.transformVariables(unfiltered);
                 return {
                     ...variables,
                     facetValueListOptions: {
@@ -94,14 +112,6 @@ function FacetListPage() {
             }}
             bulkActions={[
                 [
-                    {
-                        order: 100,
-                        component: AssignFacetsToChannelBulkAction,
-                    },
-                    {
-                        order: 200,
-                        component: RemoveFacetsFromChannelBulkAction,
-                    },
                     {
                         order: 300,
                         component: DuplicateFacetsBulkAction,

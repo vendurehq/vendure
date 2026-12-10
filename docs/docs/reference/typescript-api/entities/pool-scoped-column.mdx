@@ -1,0 +1,38 @@
+---
+title: "PoolScopedColumn"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/pool/pool-scoped-column.decorator.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
+
+Adds the columns of a [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) entity: the non-null `poolId`, the `pool` relation and
+an index on it.
+
+The entity declares the properties of the [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped) interface without decorators:
+
+```ts
+@PoolScopedColumn()
+@Entity()
+export class BuyerAccount extends VendureEntity implements PoolScoped {
+    poolId: ID;
+    pool?: CustomerPool;
+
+    @Column() name: string;
+}
+```
+
+A pool-scoped entity is not deleted with its pool: the foreign key uses RESTRICT, so a pool
+which still holds accounts cannot be deleted.
+
+The `poolId` column gets an index of its own. An entity which declares a composite index that
+starts with `poolId`, such as the Customer's index on `poolId` and `emailAddress`, passes
+`{ index: false }` instead.
+
+```ts title="Signature"
+function PoolScopedColumn(options: { index?: boolean } = {}): void
+```
+Parameters
+
+### options
+
+<MemberInfo kind="parameter" type={`{ index?: boolean }`} />
+

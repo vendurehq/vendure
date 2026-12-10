@@ -39,12 +39,9 @@ export class ProductOptionEntityResolver {
         if (option.group) {
             return option.group;
         }
+        // The option was read in the context, so its group is readable through it.
         return this.requestContextCache.get(ctx, `ProductOptionEntityResolver.group(${option.groupId})`, () =>
-            assertFound(
-                this.productOptionGroupService.findOne(ctx, option.groupId, undefined, {
-                    includeSoftDeleted: true,
-                }),
-            ),
+            assertFound(this.productOptionGroupService.findGroupOfReadableOption(ctx, option.groupId)),
         );
     }
 }

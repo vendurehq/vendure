@@ -1,0 +1,43 @@
+---
+title: "OrderPricingBackfillPreview"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_pricing_backfill.ts" sourceLine="230" packageName="@vendure/core" since="4.0.0" />
+
+What [previewOrderPricingBackfill](/reference/typescript-api/migration/preview-order-pricing-backfill#previeworderpricingbackfill) found.
+
+```ts title="Signature"
+interface OrderPricingBackfillPreview {
+    ordersToBackfill: number;
+    result: OrderPricingBackfillResult;
+    sample: { orders: number; seconds: number; workers: number };
+    estimatedSeconds: number;
+}
+```
+
+<div className="members-wrapper">
+
+### ordersToBackfill
+
+<MemberInfo kind="property" type={`number`}   />
+
+The orders the backfill would write: those with no snapshot, and those changed since the
+high-water mark of `@vendure/v4-upgrade-plugin`.
+### result
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/order-pricing-backfill-result#orderpricingbackfillresult'>OrderPricingBackfillResult</a>`}   />
+
+
+### sample
+
+<MemberInfo kind="property" type={`{ orders: number; seconds: number; workers: number }`}   />
+
+
+### estimatedSeconds
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+
+
+</div>

@@ -1,0 +1,327 @@
+---
+title: "UseScope"
+generated: true
+---
+## useScope
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-scope.ts" sourceLine="24" packageName="@vendure/dashboard" since="4.0.0" />
+
+Provides the active scope of the Dashboard and the means to change it: see
+[ScopeContextValue](/reference/dashboard/hooks/use-scope#scopecontextvalue). The scope is global, a Store, or a Seller (in a Store or not), with a
+Market of the Store. The Dashboard sends it with every Admin API request as the Store, Seller and
+Market headers. Replaces [useChannel](/reference/dashboard/hooks/use-channel#usechannel).
+
+*Example*
+
+```tsx
+const { scope, store, market, setScope } = useScope();
+
+const currencyCode = market?.currencyCode;
+setScope({ kind: 'STORE', storeId: '2' });
+```
+
+```ts title="Signature"
+function useScope(): void
+```
+## useScopeStoreList
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-scope-lists.ts" sourceLine="23" packageName="@vendure/dashboard" since="4.0.0" />
+
+The Stores the administrator covers, one page at a time, filtered by code. The default Store
+has no code to show, so it also matches when `defaultStoreLabel` (its label, such as
+"Default channel") contains the search term.
+
+The list doesn't depend on the scope, so it is read without the scope headers: a refused scope
+would fail it.
+
+```ts title="Signature"
+function useScopeStoreList(enabled: boolean, searchTerm:  = '', defaultStoreLabel?: string): PagedListState<ScopeStore>
+```
+Parameters
+
+### enabled
+
+<MemberInfo kind="parameter" type={`boolean`} />
+
+### searchTerm
+
+<MemberInfo kind="parameter" type={``} />
+
+### defaultStoreLabel
+
+<MemberInfo kind="parameter" type={`string`} />
+
+## useScopeSellerList
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-scope-lists.ts" sourceLine="58" packageName="@vendure/dashboard" since="4.0.0" />
+
+The Sellers the administrator covers, one page at a time, filtered by name. A global admin
+reads every Seller. A Seller admin reads their Sellers in the scope of the first one, where
+their assignments apply, and gets the ids as names without the ReadSeller permission.
+
+```ts title="Signature"
+function useScopeSellerList(enabled: boolean, coverage: ScopeCoverage, searchTerm:  = ''): PagedListState<ScopeSeller>
+```
+Parameters
+
+### enabled
+
+<MemberInfo kind="parameter" type={`boolean`} />
+
+### coverage
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/hooks/use-scope#scopecoverage'>ScopeCoverage</a>`} />
+
+### searchTerm
+
+<MemberInfo kind="parameter" type={``} />
+
+## ScopeStore
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/providers/scope-provider.tsx" sourceLine="38" packageName="@vendure/dashboard" since="4.0.0" />
+
+A Store as the scope state lists it.
+
+```ts title="Signature"
+type ScopeStore = ResultOf<typeof scopeStoreFragment>
+```
+## ScopeMarket
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/providers/scope-provider.tsx" sourceLine="47" packageName="@vendure/dashboard" since="4.0.0" />
+
+A Market as the scope state returns it.
+
+```ts title="Signature"
+type ScopeMarket = ResultOf<typeof scopeMarketFragment>
+```
+## ScopeSeller
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/providers/scope-provider.tsx" sourceLine="56" packageName="@vendure/dashboard" since="4.0.0" />
+
+A Seller as the scope state lists it. When the name can't be read, it is the Seller's id.
+
+```ts title="Signature"
+type ScopeSeller = ResultOf<typeof scopeSellerFragment>
+```
+## ScopeContextValue
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/providers/scope-provider.tsx" sourceLine="68" packageName="@vendure/dashboard" since="4.0.0" />
+
+The active scope of the Dashboard and the means to change it. See [useScope](/reference/dashboard/hooks/use-scope#usescope).
+
+```ts title="Signature"
+interface ScopeContextValue {
+    scope: DashboardScope | undefined;
+    store: ScopeStore | undefined;
+    market: ScopeMarket | undefined;
+    seller: ScopeSeller | undefined;
+    salesChannel: ActiveScopeResult['salesChannel'] | undefined;
+    isGlobal: boolean;
+    canUseGlobal: boolean;
+    coverage: ScopeCoverage;
+    setScope: (scope: DashboardScope) => void;
+    setMarket: (marketCode: string | undefined) => void;
+    stores: PagedListState<ScopeStore>;
+    sellers: PagedListState<ScopeSeller>;
+    isLoading: boolean;
+    refresh: () => void;
+}
+```
+
+<div className="members-wrapper">
+
+### scope
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a> | undefined`}   />
+
+
+### store
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopestore'>ScopeStore</a> | undefined`}   />
+
+
+### market
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopemarket'>ScopeMarket</a> | undefined`}   />
+
+
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopeseller'>ScopeSeller</a> | undefined`}   />
+
+
+### salesChannel
+
+<MemberInfo kind="property" type={`ActiveScopeResult['salesChannel'] | undefined`}   />
+
+
+### isGlobal
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### canUseGlobal
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### coverage
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopecoverage'>ScopeCoverage</a>`}   />
+
+
+### setScope
+
+<MemberInfo kind="property" type={`(scope: <a href='/reference/dashboard/hooks/use-scope#dashboardscope'>DashboardScope</a>) => void`}   />
+
+
+### setMarket
+
+<MemberInfo kind="property" type={`(marketCode: string | undefined) => void`}   />
+
+
+### stores
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-paged-list#pagedliststate'>PagedListState</a><<a href='/reference/dashboard/hooks/use-scope#scopestore'>ScopeStore</a>>`}   />
+
+
+### sellers
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-paged-list#pagedliststate'>PagedListState</a><<a href='/reference/dashboard/hooks/use-scope#scopeseller'>ScopeSeller</a>>`}   />
+
+
+### isLoading
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### refresh
+
+<MemberInfo kind="property" type={`() => void`}   />
+
+
+
+
+</div>
+## DashboardScopeKind
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/scope.ts" sourceLine="13" packageName="@vendure/dashboard" since="4.0.0" />
+
+The kind of scope the Dashboard works in: every Store (`GLOBAL`), one Store, or one Seller.
+
+```ts title="Signature"
+type DashboardScopeKind = 'GLOBAL' | 'STORE' | 'SELLER'
+```
+## DashboardScope
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/scope.ts" sourceLine="26" packageName="@vendure/dashboard" since="4.0.0" />
+
+The scope the Dashboard works in, which it sends with every Admin API request as the Store,
+Seller and Market headers. A Store scope names its Store. A Seller scope names its Seller, and
+a Store too when the Seller works in one. The Market is only sent with a Store. Without one,
+the server uses the Store's default Market.
+
+```ts title="Signature"
+interface DashboardScope {
+    kind: DashboardScopeKind;
+    storeId?: string;
+    sellerId?: string;
+    marketCode?: string;
+}
+```
+
+<div className="members-wrapper">
+
+### kind
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#dashboardscopekind'>DashboardScopeKind</a>`}   />
+
+
+### storeId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### marketCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>
+## ScopeCoverage
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/scope.ts" sourceLine="42" packageName="@vendure/dashboard" since="4.0.0" />
+
+What the role assignments of the active administrator cover, from `me { scopes }`. A global
+assignment covers the global scope and every Store and Seller.
+
+```ts title="Signature"
+interface ScopeCoverage {
+    global: boolean;
+    storeIds: string[];
+    sellerIds: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### global
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### storeIds
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+### sellerIds
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>
+## ScopeHeaderKeys
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/scope.ts" sourceLine="57" packageName="@vendure/dashboard" since="4.0.0" />
+
+The names of the scope headers, from `apiOptions` of the server's VendureConfig, or the
+DashboardPlugin's `api` options.
+
+```ts title="Signature"
+interface ScopeHeaderKeys {
+    storeHeaderKey: string;
+    sellerHeaderKey: string;
+    marketCodeKey: string;
+}
+```
+
+<div className="members-wrapper">
+
+### storeHeaderKey
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### sellerHeaderKey
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### marketCodeKey
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+
+
+</div>

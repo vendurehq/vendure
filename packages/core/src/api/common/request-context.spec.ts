@@ -1,9 +1,17 @@
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { beforeAll, describe, expect, it } from 'vitest';
 
-import { CachedSession } from '../../config/session-cache/session-cache-strategy';
+import {
+    CACHED_SESSION_USER_SHAPE_VERSION,
+    CachedSession,
+    CachedSessionUser,
+} from '../../config/session-cache/session-cache-strategy';
 import { Channel } from '../../entity/channel/channel.entity';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
+import { Seller } from '../../entity/seller/seller.entity';
+import { Store } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { MutableRequestContext } from '../../plugin/default-search-plugin/indexer/mutable-request-context';
 
@@ -64,7 +72,7 @@ describe('RequestContext', () => {
 
         it('acceptedLanguageCodes absent from a payload serialized before the field existed', () => {
             const { _acceptedLanguageCodes, ...withoutField } = serializedCtx;
-            const result = RequestContext.deserialize(withoutField as SerializedRequestContext);
+            const result = RequestContext.deserialize(withoutField);
             expect(result.acceptedLanguageCodes).toEqual([]);
         });
 
@@ -121,14 +129,32 @@ describe('RequestContext', () => {
         // The serialized shape is an allowlist, so that a field added to RequestContext in
         // future is not persisted into job data without a deliberate decision.
         it('serializes only the allowlisted fields', () => {
-            expect(Object.keys(serializedCtx).sort()).toEqual([
+            // A context built from a Channel alone has no Market or SalesChannel, so they are given here
+            const market = new Market({
+                id: '5',
+                storeId: original.channelId,
+                code: 'eu',
+                currencyCode: CurrencyCode.EUR,
+            });
+            const salesChannel = new SalesChannel({ id: '6', storeId: original.channelId, code: 'web' });
+            const withMarket = original.copy(original.channel, {
+                store: original.store,
+                market,
+                salesChannel,
+            });
+            expect(Object.keys(withMarket.serialize()).sort()).toEqual([
                 '_acceptedLanguageCodes',
                 '_apiType',
                 '_authorizedAsOwnerOnly',
                 '_channel',
+                '_currencyCode',
                 '_isAuthorized',
+                '_isGlobal',
                 '_languageCode',
+                '_market',
+                '_salesChannel',
                 '_session',
+                '_store',
             ]);
         });
 
@@ -148,11 +174,14 @@ describe('RequestContext', () => {
                     id: '8833774',
                     identifier: 'user',
                     verified: true,
-                    channelPermissions: [],
+                    shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                    globalPermissions: [],
+                    storePermissions: [],
+                    sellerPermissions: [],
                     mfaSecret: 'not-a-cached-session-user-field',
                 },
             };
-            const serialized = createRequestContext(undefined, session as CachedSession).serialize();
+            const serialized = createRequestContext(undefined, session).serialize();
 
             expect(Object.keys(serialized._session).sort()).toEqual([
                 'activeChannelId',
@@ -164,9 +193,12 @@ describe('RequestContext', () => {
                 'user',
             ]);
             expect(Object.keys(serialized._session.user).sort()).toEqual([
-                'channelPermissions',
+                'globalPermissions',
                 'id',
                 'identifier',
+                'sellerPermissions',
+                'shapeVersion',
+                'storePermissions',
                 'verified',
             ]);
         });
@@ -251,13 +283,62 @@ describe('RequestContext', () => {
                 expect(result.session?.token).toBeUndefined();
                 expect(result.activeUserId).toBe('8833774');
                 expect(result.session?.activeOrderId).toBe('123');
-                expect(result.session?.user?.channelPermissions).toEqual([
-                    { id: '995859', token: 'ch-token', code: 'default', permissions: [] },
-                ]);
+                // Each Channel entry becomes the entry of the Store which mirrors the Channel
+                expect(result.session?.user).toEqual({
+                    id: '8833774',
+                    identifier: 'user',
+                    verified: true,
+                    shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                    globalPermissions: [],
+                    storePermissions: [{ storeId: '995859', permissions: [] }],
+                    sellerPermissions: [],
+                });
                 expect(result.channelId).toBe('995859');
                 expect(result.languageCode).toBe(LanguageCode.en);
             });
         }
+
+        // Before v4.0 the default Channel saw everything, so its entry grants global permissions
+        it('turns the default Channel entry into global permissions', () => {
+            const result = RequestContext.deserialize({
+                ...legacySerializedCtx,
+                _session: {
+                    ...legacySerializedCtx._session,
+                    user: {
+                        id: '8833774',
+                        identifier: 'user',
+                        verified: true,
+                        channelPermissions: [
+                            {
+                                id: '1',
+                                token: 'default-token',
+                                code: '__default_channel__',
+                                permissions: [Permission.ReadCatalog, Permission.UpdateGlobalSettings],
+                            },
+                            {
+                                id: '2',
+                                token: 'other-token',
+                                code: 'other',
+                                permissions: [Permission.ReadOrder],
+                            },
+                        ],
+                    },
+                },
+            } as unknown as SerializedRequestContext);
+
+            expect(result.session?.user).toEqual({
+                id: '8833774',
+                identifier: 'user',
+                verified: true,
+                shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                globalPermissions: [Permission.ReadCatalog, Permission.UpdateGlobalSettings],
+                storePermissions: [{ storeId: '2', permissions: [Permission.ReadOrder] }],
+                sellerPermissions: [],
+            });
+            expect(result.userHasPermissions([Permission.UpdateGlobalSettings], 'global')).toBe(true);
+            expect(result.userHasPermissions([Permission.ReadOrder], { storeId: '2' })).toBe(true);
+            expect(result.userHasPermissions([Permission.ReadOrder], { storeId: '1' })).toBe(false);
+        });
     });
 
     describe('copy', () => {
@@ -443,6 +524,212 @@ describe('RequestContext', () => {
         });
     });
 
+    describe('permission targets', () => {
+        const SELLER_ID = '77';
+
+        it('defaults to the Store of the context', () => {
+            const ctx = createRequestContextWithPermissions([Permission.ReadProduct]);
+            expect(ctx.permissionTarget).toEqual({ storeId: '995859' });
+            expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(true);
+        });
+
+        it('defaults to the global target in a global context without a Store', () => {
+            const ctx = createRequestContextWithPermissions(
+                [Permission.ReadProduct],
+                true,
+                [Permission.ReadOrder],
+                undefined,
+                undefined,
+                true,
+            );
+            expect(ctx.store).toBeUndefined();
+            expect(ctx.permissionTarget).toBe('global');
+            // The Store assignment does not cover the global target
+            expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(false);
+            expect(ctx.userHasPermissions([Permission.ReadOrder])).toBe(true);
+        });
+
+        it('covers the global target with global permissions only', () => {
+            const ctx = createRequestContextWithPermissions([Permission.ReadProduct], true, [
+                Permission.ReadOrder,
+            ]);
+            expect(ctx.userHasPermissions([Permission.ReadProduct], 'global')).toBe(false);
+            expect(ctx.userHasPermissions([Permission.ReadOrder], 'global')).toBe(true);
+            expect(ctx.userHasAllPermissions([Permission.ReadOrder, Permission.ReadProduct], 'global')).toBe(
+                false,
+            );
+        });
+
+        it('covers every Store, including one it has no entry for, with global permissions', () => {
+            const ctx = createRequestContextWithPermissions([], true, [Permission.ReadOrder]);
+            expect(ctx.userHasPermissions([Permission.ReadOrder], { storeId: 'a-later-store' })).toBe(true);
+        });
+
+        it('takes a plain id as a Store id', () => {
+            const ctx = createRequestContextWithPermissions([], true, undefined, [Permission.ReadProduct]);
+            expect(ctx.userHasPermissions([Permission.ReadProduct], OTHER_CHANNEL_ID)).toBe(true);
+            expect(ctx.userHasPermissions([Permission.ReadProduct], { storeId: OTHER_CHANNEL_ID })).toBe(
+                true,
+            );
+        });
+
+        it('checks a Seller target against the Seller entry', () => {
+            const ctx = createRequestContextWithPermissions(
+                [Permission.ReadOrder],
+                true,
+                undefined,
+                undefined,
+                [{ sellerId: SELLER_ID, permissions: [Permission.ReadProduct] }],
+            );
+            expect(ctx.userHasPermissions([Permission.ReadProduct], { sellerId: SELLER_ID })).toBe(true);
+            expect(ctx.userHasPermissions([Permission.ReadProduct], { sellerId: '78' })).toBe(false);
+            // A Seller entry does not cover the Store, nor the Store entry the Seller
+            expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(false);
+            expect(ctx.userHasPermissions([Permission.ReadOrder], { sellerId: SELLER_ID })).toBe(false);
+            // A target with both is covered by either
+            expect(
+                ctx.userHasAllPermissions([Permission.ReadOrder, Permission.ReadProduct], {
+                    storeId: '995859',
+                    sellerId: SELLER_ID,
+                }),
+            ).toBe(true);
+        });
+
+        it('ignores a global-only permission in a Store entry', () => {
+            const ctx = createRequestContextWithPermissions([Permission.UpdateGlobalSettings]);
+            expect(ctx.userHasPermissions([Permission.UpdateGlobalSettings])).toBe(false);
+        });
+
+        it('does not let a Store entry satisfy an aggregate paired with a global-only permission', () => {
+            const ctx = createRequestContextWithPermissions([Permission.UpdateSettings]);
+            expect(ctx.userHasPermissions([Permission.UpdateSettings])).toBe(true);
+            expect(ctx.userHasPermissions([Permission.UpdateSettings, Permission.UpdateGlobalSettings])).toBe(
+                false,
+            );
+            const globalCtx = createRequestContextWithPermissions([], true, [Permission.UpdateSettings]);
+            expect(
+                globalCtx.userHasPermissions([Permission.UpdateSettings, Permission.UpdateGlobalSettings]),
+            ).toBe(true);
+        });
+    });
+
+    describe('Seller context', () => {
+        const seller = () => new Seller({ id: '77', name: 'Acme', countryCode: 'DE', customFields: {} });
+        const sellerContext = (store?: Store) => {
+            const base = createRequestContextWithPermissions(
+                [Permission.ReadOrder],
+                true,
+                undefined,
+                undefined,
+                [{ sellerId: '77', permissions: [Permission.ReadProduct] }],
+            );
+            return new RequestContext({
+                apiType: 'admin',
+                channel: base.channel,
+                ...(store ? { store } : {}),
+                seller: seller(),
+                session: base.session,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+        };
+
+        it('has the Seller, and is not global in the default Channel', () => {
+            const ctx = sellerContext();
+            expect(ctx.isSellerContext).toBe(true);
+            expect(ctx.sellerId).toBe('77');
+            expect(ctx.seller?.name).toBe('Acme');
+            expect(ctx.isGlobal).toBe(false);
+        });
+
+        it('has no Store unless it is given one', () => {
+            expect(sellerContext().store).toBeUndefined();
+            // The error names the Store header, through which a request names its Store
+            expect(() => sellerContext().storeId).toThrow('error.request-context-seller-without-store');
+            const store = new Store({ id: '995859', code: 'default' });
+            expect(sellerContext(store).storeId).toBe('995859');
+        });
+
+        it('checks permissions for its Seller, also with a Store', () => {
+            const store = new Store({ id: '995859', code: 'default' });
+            for (const ctx of [sellerContext(), sellerContext(store)]) {
+                expect(ctx.permissionTarget).toEqual({ sellerId: '77' });
+                expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(true);
+                // The Store assignment does not count in a Seller context
+                expect(ctx.userHasPermissions([Permission.ReadOrder])).toBe(false);
+            }
+        });
+
+        it('gives a global admin only the permissions which apply to a Seller', () => {
+            const base = createRequestContextWithPermissions([], true, [
+                Permission.ReadProduct,
+                Permission.ReadCustomer,
+                Permission.SuperAdmin,
+            ]);
+            const ctx = new RequestContext({
+                apiType: 'admin',
+                channel: base.channel,
+                seller: seller(),
+                session: base.session,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            expect(ctx.userHasPermissions([Permission.ReadProduct])).toBe(true);
+            // The kind of context decides: Customers and SuperAdmin do not apply to a Seller
+            expect(ctx.userHasPermissions([Permission.ReadCustomer])).toBe(false);
+            expect(ctx.userHasPermissions([Permission.SuperAdmin], 'global')).toBe(false);
+            expect(ctx.userHasAllPermissions([Permission.ReadProduct, Permission.ReadCustomer])).toBe(false);
+            // Outside a Seller context the global assignment grants them all
+            expect(base.userHasPermissions([Permission.ReadCustomer], 'global')).toBe(true);
+        });
+
+        it('throws on sellerId outside a Seller context', () => {
+            const ctx = createRequestContext();
+            expect(ctx.isSellerContext).toBe(false);
+            expect(ctx.seller).toBeUndefined();
+            expect(() => ctx.sellerId).toThrow('error.request-context-scope-not-set');
+        });
+
+        it('keeps the Seller through serialize() and deserialize()', () => {
+            const serialized = sellerContext().serialize();
+            expect(serialized._seller).toEqual({ id: '77', name: 'Acme', countryCode: 'DE' });
+            const result = RequestContext.deserialize(serialized);
+            expect(result.sellerId).toBe('77');
+            expect(result.seller?.name).toBe('Acme');
+            expect(result.isGlobal).toBe(false);
+            expect(result.store).toBeUndefined();
+            const withStore = RequestContext.deserialize(
+                sellerContext(new Store({ id: '995859', code: 'default' })).serialize(),
+            );
+            expect(withStore.sellerId).toBe('77');
+            expect(withStore.storeId).toBe('995859');
+        });
+
+        it('has no Seller after deserialize() of a context serialized without one', () => {
+            const result = RequestContext.deserialize(createRequestContext().serialize());
+            expect(result.isSellerContext).toBe(false);
+        });
+
+        it('keeps the Seller in a copy, which stays without a Store and non-global', () => {
+            const ctx = sellerContext();
+            const plain = ctx.copy();
+            expect(plain.sellerId).toBe('77');
+            const sameChannel = ctx.copy(ctx.channel, {});
+            expect(sameChannel.sellerId).toBe('77');
+            expect(sameChannel.store).toBeUndefined();
+            expect(sameChannel.isGlobal).toBe(false);
+            const other = new Channel({
+                id: OTHER_CHANNEL_ID,
+                code: 'other',
+                defaultLanguageCode: LanguageCode.de,
+            });
+            const otherCopy = ctx.copy(other);
+            expect(otherCopy.sellerId).toBe('77');
+            expect(otherCopy.storeId).toBe(OTHER_CHANNEL_ID);
+            expect(otherCopy.isGlobal).toBe(false);
+        });
+    });
+
     function createRequestContext(req?: any, sessionOverride?: CachedSession) {
         const activeOrder = new Order({
             id: '55555',
@@ -459,7 +746,10 @@ describe('RequestContext', () => {
                 id: '8833774',
                 identifier: 'user',
                 verified: true,
-                channelPermissions: [],
+                shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                globalPermissions: [],
+                storePermissions: [],
+                sellerPermissions: [],
             },
         };
         const zone = new Zone({
@@ -495,6 +785,8 @@ describe('RequestContext', () => {
         withSession = true,
         globalPermissions?: Permission[],
         permissionsOnOtherChannel?: Permission[],
+        sellerPermissions?: CachedSessionUser['sellerPermissions'],
+        isGlobal?: boolean,
     ) {
         const zone = new Zone({
             id: '62626',
@@ -521,20 +813,15 @@ describe('RequestContext', () => {
                       id: '8833774',
                       identifier: 'user',
                       verified: true,
-                      channelPermissions: [
-                          { id: channel.id, token: channel.token, code: channel.code, permissions },
+                      shapeVersion: CACHED_SESSION_USER_SHAPE_VERSION,
+                      storePermissions: [
+                          { storeId: channel.id, permissions },
                           ...(permissionsOnOtherChannel
-                              ? [
-                                    {
-                                        id: OTHER_CHANNEL_ID,
-                                        token: 'other-channel-token',
-                                        code: 'other-channel',
-                                        permissions: permissionsOnOtherChannel,
-                                    },
-                                ]
+                              ? [{ storeId: OTHER_CHANNEL_ID, permissions: permissionsOnOtherChannel }]
                               : []),
                       ],
-                      ...(globalPermissions ? { globalPermissions } : {}),
+                      globalPermissions: globalPermissions ?? [],
+                      sellerPermissions: sellerPermissions ?? [],
                   },
               }
             : undefined;
@@ -542,6 +829,7 @@ describe('RequestContext', () => {
             apiType: 'admin',
             languageCode: LanguageCode.en,
             channel,
+            isGlobal,
             session,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,

@@ -2,13 +2,14 @@ import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js'
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
+import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
 import {
-    AssignStockLocationsToChannelBulkAction,
+    AssignStockLocationsToStoresBulkAction,
     DeleteStockLocationsBulkAction,
-    RemoveStockLocationsFromChannelBulkAction,
+    RemoveStockLocationsFromStoresBulkAction,
 } from './components/stock-location-bulk-actions.js';
 import { stockLocationListQuery } from './stock-locations.graphql.js';
 
@@ -18,10 +19,14 @@ export const Route = createFileRoute('/_authenticated/_stock-locations/stock-loc
 });
 
 function StockLocationListPage() {
+    const owner = useOwnerColumn();
     const { t } = useLingui();
     return (
         <ListPage
             pageId="stock-location-list"
+            transformVariables={owner.transformVariables}
+            facetedFilters={owner.facetedFilters}
+            additionalColumns={owner.additionalColumns}
             title={<Trans>Stock Locations</Trans>}
             listQuery={stockLocationListQuery}
             route={Route}
@@ -30,6 +35,7 @@ function StockLocationListPage() {
                 description: true,
             }}
             customizeColumns={{
+                ...owner.customizeColumns,
                 name: {
                     cell: ({ row }) => <DetailPageButton id={row.original.id} label={row.original.name} />,
                 },
@@ -43,11 +49,11 @@ function StockLocationListPage() {
             bulkActions={[
                 [
                     {
-                        component: AssignStockLocationsToChannelBulkAction,
+                        component: AssignStockLocationsToStoresBulkAction,
                         order: 100,
                     },
                     {
-                        component: RemoveStockLocationsFromChannelBulkAction,
+                        component: RemoveStockLocationsFromStoresBulkAction,
                         order: 200,
                     },
                 ],

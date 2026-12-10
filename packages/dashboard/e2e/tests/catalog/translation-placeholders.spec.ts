@@ -125,28 +125,33 @@ test.describe('Translation fallback placeholders', () => {
             );
         }
 
-        // Then add German to the channel's available languages
-        const channelData = await client.gql(`
+        // Then add German to the default Store's default Market available languages
+        const storeData = await client.gql(`
             query {
-                activeChannel {
-                    id
-                    availableLanguageCodes
+                stores(options: { sort: { id: ASC }, take: 1 }) {
+                    items {
+                        defaultMarket {
+                            id
+                            availableLanguageCodes
+                        }
+                    }
                 }
             }
         `);
-        const channelId = channelData.activeChannel.id;
-        const currentLanguages: string[] = channelData.activeChannel.availableLanguageCodes;
+        const defaultMarket = storeData.stores.items[0].defaultMarket;
+        const marketId = defaultMarket.id as string;
+        const currentLanguages: string[] = defaultMarket.availableLanguageCodes;
         if (!currentLanguages.includes('de')) {
             await client.gql(
-                `mutation UpdateChannel($input: UpdateChannelInput!) {
-                    updateChannel(input: $input) {
-                        ... on Channel { id availableLanguageCodes }
-                        ... on LanguageNotAvailableError { errorCode message }
+                `mutation UpdateMarket($input: UpdateMarketInput!) {
+                    updateMarket(input: $input) {
+                        id
+                        availableLanguageCodes
                     }
                 }`,
                 {
                     input: {
-                        id: channelId,
+                        id: marketId,
                         availableLanguageCodes: [...currentLanguages, 'de'],
                     },
                 },
@@ -535,24 +540,28 @@ test.describe('Translation fallback placeholders', () => {
         const client = new VendureAdminClient(page);
         await client.login();
 
-        // Restore the channel to English only
-        const channelData = await client.gql(`
+        // Restore the default Store's default Market to English only
+        const storeData = await client.gql(`
             query {
-                activeChannel {
-                    id
+                stores(options: { sort: { id: ASC }, take: 1 }) {
+                    items {
+                        defaultMarket {
+                            id
+                        }
+                    }
                 }
             }
         `);
         await client.gql(
-            `mutation UpdateChannel($input: UpdateChannelInput!) {
-                updateChannel(input: $input) {
-                    ... on Channel { id availableLanguageCodes }
-                    ... on LanguageNotAvailableError { errorCode message }
+            `mutation UpdateMarket($input: UpdateMarketInput!) {
+                updateMarket(input: $input) {
+                    id
+                    availableLanguageCodes
                 }
             }`,
             {
                 input: {
-                    id: channelData.activeChannel.id,
+                    id: storeData.stores.items[0].defaultMarket.id,
                     availableLanguageCodes: ['en'],
                 },
             },

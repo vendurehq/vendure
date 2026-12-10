@@ -44,3 +44,74 @@ vendure store check
 vendure store check
 vendure store check --json
 ```
+
+<a name="store-merge"></a>
+
+## vendure store merge
+
+Merge Stores into the Markets or SalesChannels of one Store. Shows what the merge does, without changing anything, unless --apply is given. With --apply it asks for consent to the preview, then merges in one transaction.
+
+```bash
+vendure store merge [options]
+```
+
+- **Behavior:** `destructive`. Can destroy data. It asks for a named consent first.
+- **Developer MCP tool:** `store_merge`
+- Shows a preview of what it will do before it asks for consent.
+
+### Options
+
+| Option | Type | Description |
+| ------ | ---- | ----------- |
+| `--config <config>` | string | The path to a custom Vendure config file. |
+| `--into <into>` | string | Required. The code of the Store which receives the others. It keeps its settings. |
+| `--store <store...>` | array of string | Required. The code of a Store to merge into the target. Repeat the flag for more Stores. |
+| `--as <as>` | `"markets"` or `"sales-channels"` | Required. What the Stores become: markets (each keeps its currencies, countries and tax settings, as for a Store per region), or sales-channels (each Market folds into the target Market of its currency, as for a web and an app Store with the same prices). |
+| `--apply`, `--no-apply` | boolean | Merge, after consent to the preview. Without it the command only previews, and writes nothing. |
+
+### Consents
+
+Without the consent, the command returns `incomplete` with a preview and a digest. Pass the digest as the value of the consent to run it. `--yes` never grants a consent.
+
+- `--merge-stores <digest>`: Merge the source Stores into the target Store, as previewed, and remove them. This is not undone by reverting a migration: back up the database first.
+
+### Output
+
+| Field | Type | Description |
+| ----- | ---- | ----------- |
+| `mode` | `"markets"` or `"salesChannels"` |  |
+| `target` | string |  |
+| `sources` | array of string |  |
+| `applied` | boolean | False for a preview. |
+| `blocking` | array of object | Why the Stores cannot be merged. Nothing is merged while there is one. |
+| `roleAssignments` | object | The role assignments of the source Stores, which now apply in the target Store. |
+| `markets` | array of object |  |
+| `salesChannels` | array of object | The SalesChannels which move with their tokens, and those limited to the Markets of their old Store. |
+| `catalog` | object |  |
+| `priceLists` | array of object |  |
+| `promotions` | array of object |  |
+| `shippingMethods` | array of object |  |
+| `paymentMethods` | array of object |  |
+| `stockLocations` | array of object |  |
+| `customers` | object |  |
+| `orders` | object | The Orders which move, by source Store. |
+| `settings` | object |  |
+| `storeSettingDifferences` | array of object |  |
+| `rowsChanged` | object | By table, including those of plugin entities. |
+| `removedStores` | array of string |  |
+| `notes` | array of string |  |
+
+### Errors
+
+- `migrate.config-unreadable` (exit code 1)
+- `config.resolver-failed` (exit code 1)
+- `store.merge-failed` (exit code 1)
+
+### Examples
+
+```bash
+vendure store merge --into de --store at --store ch --as markets
+vendure store merge --into web --store app --as sales-channels
+vendure store merge --into de --store at --store ch --as markets --apply
+vendure store merge --into de --store at --as markets --json
+```

@@ -2,7 +2,7 @@
 title: "ShippingMethod"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/shipping-method/shipping-method.entity.ts" sourceLine="39" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/shipping-method/shipping-method.entity.ts" sourceLine="51" packageName="@vendure/core" />
 
 A ShippingMethod is used to apply a shipping price to an [Order](/reference/typescript-api/entities/order#order). It is composed of a
 [ShippingEligibilityChecker](/reference/typescript-api/shipping/shipping-eligibility-checker#shippingeligibilitychecker) and a [ShippingCalculator](/reference/typescript-api/shipping/shipping-calculator#shippingcalculator). For a given Order,
@@ -10,9 +10,19 @@ the `checker` is used to determine whether this ShippingMethod can be used. If y
 the ShippingMethod can be applied and the `calculator` is used to determine the price of
 shipping.
 
+A ShippingMethod is owned by a Store or a Seller, never globally. It ships the lines of its owner:
+a Store's method the shop's own lines, and also the Sellers' lines when it is
+`availableToSellers`; a Seller's method only that Seller's lines. Its checker and calculator see
+a view of the Order made of those lines (see `ShippingMethod.viewOfOrder`), and it is not
+eligible for an Order with none of them.
+
 ```ts title="Signature"
-class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletable, HasCustomFields, Translatable {
+class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletable, HasCustomFields, Translatable, Owned {
     constructor(input?: DeepPartial<ShippingMethod>)
+    ownerStoreId: ID | null;
+    ownerStore?: Store | null;
+    ownerSellerId: ID | null;
+    ownerSeller?: Seller | null;
     @Column({ type: Date, nullable: true })
     deletedAt: Date | null;
     @Column() code: string;
@@ -22,6 +32,8 @@ class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletabl
     @Column('simple-json') calculator: ConfigurableOperation;
     @Column()
     fulfillmentHandlerCode: string;
+    @Column({ default: false })
+    availableToSellers: boolean;
     @ManyToMany(type => Channel, channel => channel.shippingMethods)
     // The junction table is owned by the channel assignment entity, which manages its schema.
     @JoinTable({ synchronize: false })
@@ -34,17 +46,39 @@ class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletabl
     apply(ctx: RequestContext, order: Order) => Promise<ShippingCalculationResult | undefined>;
     applyQuotes(ctx: RequestContext, order: Order) => Promise<ShippingCalculationResult[]>;
     test(ctx: RequestContext, order: Order) => Promise<boolean>;
+    shipsLine(line: OrderLine) => boolean;
+    viewOfOrder(order: Order) => Order;
     toJSON() => any;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable)
+* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), HasCustomFields, [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
 <div className="members-wrapper">
+
+### ownerStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### ownerSellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### ownerSeller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a> | null`}   />
+
 
 ### deletedAt
 
@@ -81,6 +115,12 @@ class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletabl
 <MemberInfo kind="property" type={`string`}   />
 
 
+### availableToSellers
+
+<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
+
+Whether a Store-owned method also ships the lines of Sellers, for goods that the marketplace
+fulfils. Otherwise it ships only the shop's own lines. A Seller-owned method cannot set it.
 ### channels
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
@@ -100,7 +140,7 @@ class ShippingMethod extends VendureEntity implements ChannelAware, SoftDeletabl
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomShippingMethodFields>) => Promise<Partial<CustomShippingMethodFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the ShippingMethod's channel-scoped custom fields in a Channel, or `undefined` if
+Returns the values of the ShippingMethod's Store-scoped custom fields in a Channel, or `undefined` if
 it is not assigned to that Channel. A ShippingMethod loaded with a RequestContext already has the
 values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### apply
@@ -123,6 +163,19 @@ the ShippingMethod is then unavailable for the Order, while other ShippingMethod
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<boolean>`}   />
 
 
+### shipsLine
+
+<MemberInfo kind="method" type={`(line: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>) => boolean`}  since="4.0.0"  />
+
+Whether this method ships the line: a Seller's method ships only that Seller's lines, and a
+Store's method the shop's own lines, plus the Sellers' lines when it is `availableToSellers`.
+### viewOfOrder
+
+<MemberInfo kind="method" type={`(order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => <a href='/reference/typescript-api/entities/order#order'>Order</a>`}  since="4.0.0"  />
+
+The Order as this method sees it: a view of the lines it ships (see [orderViewOfLines](/reference/typescript-api/orders/order-view-of-lines#orderviewoflines)),
+which is the Order itself when it ships every line. The checker and the calculator get this
+view.
 ### toJSON
 
 <MemberInfo kind="method" type={`() => any`}   />

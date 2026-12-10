@@ -4,22 +4,19 @@ import {
     idsAreEqual,
     Permission,
     RequestContext,
-    StockLocation,
     StockLocationService,
-    TransactionalConnection,
     UserInputError,
 } from '@vendure/core';
 import { idSchema, McpTool, McpToolHandler } from '@vendure/mcp-sdk';
 import { z } from 'zod';
 
 import { deletionResult } from './deletion-result';
-import { channelList } from './preview-text';
 
 const deleteStockLocationInput = z.strictObject({
     id: idSchema.describe('Stock location ID.'),
     transferToLocationId: idSchema
         .describe(
-            'Move the stock levels of the deleted location to this location of the active channel first.',
+            'Move the stock levels of the deleted location to this location of the active store first.',
         )
         .optional(),
 });
@@ -30,8 +27,8 @@ type DeleteStockLocationToolInput = z.infer<typeof deleteStockLocationInput>;
     name: 'delete_stock_location',
     toolset: 'admin',
     description:
-        'Delete a stock location of the active channel, optionally moving its stock to another location of the ' +
-        'channel first. It is removed from every channel it is assigned to. The last stock location cannot be deleted.',
+        'Delete a stock location of the active store, optionally moving its stock to another location of the ' +
+        'store first. The last stock location cannot be deleted.',
     keywords: [
         'delete a warehouse',
         'remove a depot for good',
@@ -46,23 +43,14 @@ type DeleteStockLocationToolInput = z.infer<typeof deleteStockLocationInput>;
 })
 @Injectable()
 export class DeleteStockLocationTool implements McpToolHandler<DeleteStockLocationToolInput> {
-    constructor(
-        private readonly stockLocationService: StockLocationService,
-        private readonly connection: TransactionalConnection,
-    ) {}
+    constructor(private readonly stockLocationService: StockLocationService) {}
 
     async describe(ctx: RequestContext, input: DeleteStockLocationToolInput) {
         const { location, target } = await this.resolve(ctx, input);
-        const withChannels = await this.connection
-            .getRepository(ctx, StockLocation)
-            .findOne({ where: { id: location.id }, relations: { channels: true } });
         const transfer = target
             ? ` Its stock moves to location "${target.name}" (id ${target.id}).`
             : ' Its stock levels are deleted.';
-        return (
-            `Delete stock location "${location.name}" (id ${location.id}).${transfer} ` +
-            `It is removed from ${channelList(withChannels?.channels ?? [])}.`
-        );
+        return `Delete stock location "${location.name}" (id ${location.id}).${transfer}`;
     }
 
     async execute(ctx: RequestContext, input: DeleteStockLocationToolInput) {
@@ -76,7 +64,7 @@ export class DeleteStockLocationTool implements McpToolHandler<DeleteStockLocati
         );
     }
 
-    /** Both locations must be in the active channel, and stock cannot move to the location being deleted. */
+    /** Both locations must be in the active store, and stock cannot move to the location being deleted. */
     private async resolve(ctx: RequestContext, input: DeleteStockLocationToolInput) {
         const location = await this.stockLocationService.findOne(ctx, input.id);
         if (!location) {

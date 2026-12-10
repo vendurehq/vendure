@@ -34,7 +34,7 @@ export const hydratingShippingEligibilityChecker = new ShippingEligibilityChecke
         entityHydrator = injector.get(EntityHydrator);
     },
     check: async (ctx, order) => {
-        await entityHydrator.hydrate(ctx, order, { relations: ['lines.sellerChannel'] });
+        await entityHydrator.hydrate(ctx, order, { relations: ['lines.seller'] });
         return true;
     },
 });

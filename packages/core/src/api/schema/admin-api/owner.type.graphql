@@ -1,0 +1,91 @@
+"""
+The kind of owner of an entity. The owner decides who may edit the entity's base data.
+
+@since 4.0.0
+"""
+enum OwnerKind {
+    "Owned globally: only a global admin may edit it"
+    GLOBAL
+    "Owned by a Store: an admin of that Store, or a global admin, may edit it"
+    STORE
+    "Owned by a Seller: an admin of that Seller, or a global admin, may edit it"
+    SELLER
+}
+
+"""
+The owner of an entity.
+
+@since 4.0.0
+"""
+type Owner {
+    kind: OwnerKind!
+    "The id of the owning Store, when `kind` is `STORE`"
+    storeId: ID
+    "The id of the owning Seller, when `kind` is `SELLER`"
+    sellerId: ID
+}
+
+"""
+The owner of an entity being created. When it is not given, the owner comes from the context:
+global in a global context, and the active Store otherwise. Any other owner needs a global admin.
+
+@since 4.0.0
+"""
+input OwnerInput {
+    kind: OwnerKind!
+    "Required when `kind` is `STORE`"
+    storeId: ID
+    "Required when `kind` is `SELLER`"
+    sellerId: ID
+}
+
+# The owner filters of the lists of Owned entities. ProductFilterParameter and
+# ProductVariantFilterParameter declare their own in product.api.graphql.
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global Collection"
+input CollectionFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global Facet"
+input FacetFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global Asset"
+input AssetFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global ProductOptionGroup"
+input ProductOptionGroupFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global Promotion"
+input PromotionFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global ShippingMethod"
+input ShippingMethodFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global PaymentMethod"
+input PaymentMethodFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}
+
+"Since 4.0.0, filters by the owner: ownerStoreId and ownerSellerId are both null for a global StockLocation"
+input StockLocationFilterParameter {
+    ownerStoreId: IDOperators
+    ownerSellerId: IDOperators
+}

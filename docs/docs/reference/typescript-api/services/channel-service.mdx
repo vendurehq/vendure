@@ -2,13 +2,13 @@
 title: "ChannelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/channel.service.ts" sourceLine="74" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/channel.service.ts" sourceLine="116" packageName="@vendure/core" />
 
 Contains methods relating to [Channel](/reference/typescript-api/entities/channel#channel) entities.
 
 ```ts title="Signature"
 class ChannelService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, roleAssignmentService: RoleAssignmentService, roleService: RoleService, channelAssignmentService: ChannelAssignmentService, identityScopeService: IdentityScopeService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, roleAssignmentService: RoleAssignmentService, roleService: RoleService, channelAssignmentService: ChannelAssignmentService)
     assignToCurrentChannel(entity: T, ctx: RequestContext) => Promise<T>;
     assignToChannels(ctx: RequestContext, entityType: Type<T>, entityId: ID, channelIds: ID[], assignmentData?: Record<string, unknown>) => Promise<T>;
     removeFromChannels(ctx: RequestContext, entityType: Type<T>, entityId: ID, channelIds: ID[]) => Promise<T | undefined>;
@@ -17,6 +17,7 @@ class ChannelService {
     getChannelFromToken(ctxOrToken: RequestContext | string, token?: string) => Promise<Channel>;
     getDefaultChannel(ctx?: RequestContext) => Promise<Channel>;
     findAll(ctx: RequestContext, options?: ListQueryOptions<Channel>, relations?: RelationPaths<Channel>) => Promise<PaginatedList<Channel>>;
+    findAllVisible(ctx: RequestContext, options?: ListQueryOptions<Channel>, permissions?: Permission[]) => Promise<PaginatedList<Channel>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Channel | undefined>;
     create(ctx: RequestContext, input: CreateChannelInput) => Promise<ErrorResultUnion<CreateChannelResult, Channel>>;
     update(ctx: RequestContext, input: UpdateChannelInput) => Promise<ErrorResultUnion<UpdateChannelResult, Channel>>;
@@ -36,9 +37,11 @@ specified in the RequestContext. This method will not save the entity to the dat
 assigns the `channels` property of the entity.
 ### assignToChannels
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], assignmentData?: Record<string, unknown>) => Promise<T>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], assignmentData?: Record<string, unknown>) => Promise<T>`}  since="4.0.0 - also takes a ProductVariant, which is assigned to a Store with a {@link Listing}."  />
 
 Assigns the entity to the given Channels and saves all changes to the database.
+
+For a StoreAware entity, use `StoreAssignmentService.assignToStores()`.
 
 If the entity has a channel assignment entity with per-channel data (see
 [ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment)), each new assignment starts with a copy of the entity's data from an
@@ -77,6 +80,15 @@ Returns the default Channel.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>>`}   />
 
 
+### findAllVisible
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>, permissions?: <a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>>`}  since="4.0.0"  />
+
+Lists the Channels the active user may see, which is every Channel for a user who holds one
+of the `permissions` globally, and otherwise the Channels whose Store they hold one on, and
+those of the Sellers they hold one for. Without `permissions`, a user sees the Channels they
+hold any permission on, as a channel switcher lists them. The totals and the pagination count
+only the visible rows. A context with no active user is not restricted.
 ### findOne
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | undefined>`}   />
@@ -98,20 +110,20 @@ roles themselves.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateChannelInput) => Promise<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><UpdateChannelResult, <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>>>`}   />
 
 Updates a Channel. Throws a ForbiddenError if the active user does not hold the
-`UpdateChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+`UpdateChannel` or `UpdateStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
 with no session skips the check.
 ### delete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
 Deletes a Channel. Throws a ForbiddenError if the active user does not hold the
-`DeleteChannel` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
+`DeleteChannel` or `DeleteStore` permission on the target Channel. A SuperAdmin is exempt. A RequestContext
 with no session skips the check.
 
-The RoleAssignments on the Channel are removed through
-`RoleAssignmentService.removeAllAssignmentsOnChannel` before the Channel row goes,
+The RoleAssignments in the Channel's Store are removed through
+`RoleAssignmentService.removeAllAssignmentsOnScope` before the Store row goes,
 so that a [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) is published and the affected Users' cached
-sessions are evicted. The Roles the Channel owns are deleted with it, each with a
+sessions are evicted. The Roles the Store owns are deleted with it, each with a
 [RoleEvent](/reference/typescript-api/events/event-types#roleevent).
 ### isChannelAware
 

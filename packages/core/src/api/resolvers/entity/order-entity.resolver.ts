@@ -1,12 +1,18 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { HistoryEntryListOptions, OrderHistoryArgs, SortOrder } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
+import { holdsSomePermissionFor } from '../../../common/permission-coverage';
 import { assertFound, idsAreEqual } from '../../../common/utils';
+import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { Seller } from '../../../entity/seller/seller.entity';
 import { CustomerService, TranslatorService } from '../../../service/index';
+import { ChannelService } from '../../../service/services/channel.service';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
+import { SellerService } from '../../../service/services/seller.service';
 import { ApiType } from '../../common/get-api-type';
 import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { RequestContext } from '../../common/request-context';
@@ -37,6 +43,11 @@ export class OrderEntityResolver {
             return order.fulfillments;
         }
         return this.orderService.getOrderFulfillments(ctx, order);
+    }
+
+    @ResolveField()
+    async lineGroups(@Ctx() ctx: RequestContext, @Parent() order: Order) {
+        return this.orderService.getOrderLineGroups(ctx, order.id);
     }
 
     @ResolveField()
@@ -94,6 +105,11 @@ export class OrderEntityResolver {
     }
 
     @ResolveField()
+    pricingProblems(@Parent() order: Order) {
+        return order.pricingProblems ?? [];
+    }
+
+    @ResolveField()
     async promotions(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         // If the order has been hydrated with the promotions, then we can just return those
         // as long as they have the translations joined.
@@ -110,18 +126,41 @@ export class OrderEntityResolver {
 
 @Resolver('Order')
 export class OrderAdminEntityResolver {
-    constructor(private orderService: OrderService) {}
+    constructor(
+        private orderService: OrderService,
+        private channelService: ChannelService,
+        private sellerService: SellerService,
+        private translator: TranslatorService,
+    ) {}
+
+    @ResolveField()
+    async seller(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Seller | undefined> {
+        if (order.sellerId == null) {
+            return;
+        }
+        // The list queries join the Seller when it is selected; fall back if translations weren't joined
+        if (order.seller?.translations) {
+            return this.translator.translate(order.seller, ctx);
+        }
+        return this.sellerService.findOne(ctx, order.sellerId);
+    }
+
+    @ResolveField()
+    async market(@Ctx() ctx: RequestContext, @Parent() order: Order): Promise<Market | null> {
+        if (order.market) {
+            return order.market;
+        }
+        if (order.marketId == null || order.storeId == null) {
+            return null;
+        }
+        const markets = await this.channelService.getStoreMarkets(ctx, order.storeId);
+        return markets.find(market => idsAreEqual(market.id, order.marketId)) ?? null;
+    }
 
     @ResolveField()
     async channels(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const channels = order.channels ?? (await this.orderService.getOrderChannels(ctx, order));
-        // A user with global permissions (SuperAdmin) has access to every Channel.
-        if (ctx.session?.user?.globalPermissions?.length) {
-            return channels;
-        }
-        return channels.filter(channel =>
-            ctx.session?.user?.channelPermissions.find(cp => idsAreEqual(cp.id, channel.id)),
-        );
+        return channels.filter(channel => this.holdsPermissionsInChannel(ctx, channel.id));
     }
 
     @ResolveField()
@@ -141,28 +180,28 @@ export class OrderAdminEntityResolver {
     async sellerOrders(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const sellerOrders = await this.orderService.getSellerOrders(ctx, order);
         // Only return seller orders on those channels to which the active user has access.
-        // A user with global permissions (SuperAdmin) has access to every Channel.
-        if (ctx.session?.user?.globalPermissions?.length) {
-            return sellerOrders;
-        }
-        const userChannelIds = ctx.session?.user?.channelPermissions.map(cp => cp.id) ?? [];
         return sellerOrders.filter(sellerOrder =>
-            sellerOrder.channels.find(c => userChannelIds.includes(c.id)),
+            sellerOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id)),
         );
     }
 
     @ResolveField()
     async aggregateOrder(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const aggregateOrder = await this.orderService.getAggregateOrder(ctx, order);
-        // A user with global permissions (SuperAdmin) has access to every Channel.
-        if (aggregateOrder && ctx.session?.user?.globalPermissions?.length) {
-            return aggregateOrder;
-        }
-        const userChannelIds = ctx.session?.user?.channelPermissions.map(cp => cp.id) ?? [];
-        // Only return the aggregate order if the active user has permissions on that channel
+        // Only return the aggregate order if the active user has permissions on one of its channels
         return aggregateOrder &&
-            userChannelIds.find(id => aggregateOrder.channels.find(channel => idsAreEqual(channel.id, id)))
+            aggregateOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id))
             ? aggregateOrder
             : undefined;
+    }
+
+    /**
+     * Whether the active user holds any permission in the Store of the Channel, which has the
+     * Channel's id. A global role assignment covers every Store.
+     */
+    private holdsPermissionsInChannel(ctx: RequestContext, channelId: ID): boolean {
+        // TODO(v4-channels P6-3): an Order's Channels stand for its Store and its Seller; check the Order's Store and Seller instead.
+        const user = ctx.session?.user;
+        return !!user && holdsSomePermissionFor(user, { storeId: channelId });
     }
 }

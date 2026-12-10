@@ -4,12 +4,14 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { TAX_RATES_QUERY_KEY, VariantPriceDetail } from './variant-price-detail.js';
 
-const channelState = vi.hoisted(() => ({
-    activeChannel: { defaultTaxZone: { id: 'zone-1' } } as { defaultTaxZone: { id: string } } | undefined,
+const scopeState = vi.hoisted(() => ({
+    market: { defaultTaxZone: { id: 'zone-1' } } as { defaultTaxZone: { id: string } } | undefined,
+    store: undefined,
+    isLoading: false,
 }));
 
-vi.mock('@/vdb/hooks/use-channel.js', () => ({
-    useChannel: () => channelState,
+vi.mock('@/vdb/hooks/use-scope.js', () => ({
+    useScope: () => scopeState,
 }));
 
 vi.mock('@/vdb/components/data-display/money.js', () => ({
@@ -73,10 +75,10 @@ describe('VariantPriceDetail', () => {
         expect(markup).toContain('data-slot="gross-price-skeleton"');
     });
 
-    it('shows skeletons while the Channel loads', () => {
-        channelState.activeChannel = undefined;
+    it('shows skeletons while the scope loads', () => {
+        scopeState.isLoading = true;
         const markup = render(rates);
-        channelState.activeChannel = { defaultTaxZone: { id: 'zone-1' } };
+        scopeState.isLoading = false;
 
         expect(markup).toContain('data-slot="gross-price-skeleton"');
     });

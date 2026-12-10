@@ -55,34 +55,24 @@ await queryRunner.release();
 
 ### With migrations
 
-1. Generate the v4 migration as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration).
-2. **Delete the generated statements for the date columns.** TypeORM changes a column type by dropping the column and adding it again, which deletes every stored date. For each date column the generated file holds a pair like this, in `up()` and in `down()`:
+1. Generate the v4 migration as described in [Database migration](/developer-guide/migrating-from-v3/database-migration#running-the-migration). On PostgreSQL, when date columns are still `timestamp`, `npx vendure migrate generate v4-upgrade` writes a separate first migration, `<timestamp>-v4-upgrade-timestamptz.ts`. It calls [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) in `up()` and [`revertTimestamptzMigration`](/reference/typescript-api/migration/revert-timestamptz-migration) in `down()`:
    ```ts
-   await queryRunner.query(`ALTER TABLE "order" DROP COLUMN "orderPlacedAt"`);
-   await queryRunner.query(`ALTER TABLE "order" ADD "orderPlacedAt" TIMESTAMP WITH TIME ZONE`);
-   ```
-   Delete every pair that drops and re-adds a column as `TIMESTAMP WITH TIME ZONE` (or as `TIMESTAMP` in `down()`), together with any `DROP INDEX` and `CREATE INDEX` statements for those columns.
-3. After the generated statements, call [`migrateTimestampColumnsToTimestamptz`](/reference/typescript-api/migration/migrate-timestamp-columns-to-timestamptz) in `up()` and [`revertTimestamptzMigration`](/reference/typescript-api/migration/revert-timestamptz-migration) in `down()`:
-   ```ts
-   import { MigrationInterface, QueryRunner } from 'typeorm';
    import { migrateTimestampColumnsToTimestamptz, revertTimestamptzMigration } from '@vendure/core';
+   import { MigrationInterface, QueryRunner } from 'typeorm';
 
-   export class V4Upgrade1234567890 implements MigrationInterface {
+   export class V4UpgradeTimestamptz1234567890 implements MigrationInterface {
        public async up(queryRunner: QueryRunner): Promise<any> {
-           // --- Auto-generated DDL, without the date column pairs ---
-           // ...
-
            await migrateTimestampColumnsToTimestamptz(queryRunner);
        }
 
        public async down(queryRunner: QueryRunner): Promise<any> {
            await revertTimestamptzMigration(queryRunner);
-
-           // --- Auto-generated reverse DDL, without the date column pairs ---
-           // ...
        }
    }
    ```
+   The schema migration after it leaves the date columns alone. TypeORM would change their type by dropping each column and adding it again, which deletes every stored date.
+2. If your server or database wrote the data in other timezones than the ones the migration runs in, pass them to the helper in that file (see below).
+3. If you upgrade with a migration you wrote yourself instead, call the two helpers in it, and never keep generated statements that drop and re-add a date column as `TIMESTAMP WITH TIME ZONE`.
 4. Run the migration with `npx vendure migrate run`.
 
 Both timezones default to those of the process and the database session that run the migration. That is right when you run it from the same deployment as your server. Otherwise pass them:

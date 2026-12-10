@@ -6,13 +6,17 @@ import {
     compareModificationDiscounts,
     computePendingOrder,
     couponCodesChanged,
+    getDraftCompletionBlocker,
     getMaxRefundableQuantity,
+    getPricingProblemTarget,
     getRefundableQuantity,
+    getSeller,
     getShippingLineLabel,
     lineCanBeRefunded,
     toAddressCustomFieldsInput,
     toCustomFieldsInput,
     toModifyOrderInput,
+    transformOrderListVariables,
 } from './order-utils.js';
 
 // #4728 — refund dialog must reflect quantities/items changed during order modification.
@@ -299,6 +303,28 @@ describe('computePendingOrder shipping options', () => {
     });
 });
 
+// OSS-1837 — a line's stored charges are for its old quantity
+describe('computePendingOrder charges', () => {
+    const charge = { description: 'Deposit', amountWithTax: 500 };
+    const order = {
+        lines: [
+            { id: 'L1', quantity: 1, charges: [charge] },
+            { id: 'L2', quantity: 1, charges: [charge] },
+        ],
+        shippingLines: [],
+    } as unknown as Order;
+
+    it('drops the charges of a line whose quantity changes, and keeps the others', () => {
+        const pending = computePendingOrder(
+            order,
+            { orderId: '1', dryRun: true, adjustOrderLines: [{ orderLineId: 'L1', quantity: 3 }] },
+            new Map(),
+        );
+        expect(pending.lines[0].charges).toEqual([]);
+        expect(pending.lines[1].charges).toEqual([charge]);
+    });
+});
+
 describe('getShippingLineLabel', () => {
     it('appends the name of the chosen option', () => {
         expect(
@@ -310,6 +336,33 @@ describe('getShippingLineLabel', () => {
         expect(
             getShippingLineLabel({ shippingMethod: { name: 'Flat rate' }, shippingOptionName: null }),
         ).toBe('Flat rate');
+    });
+
+    // OSS-1837 — an imported ShippingLine may have no ShippingMethod
+    it('is the option name, or empty, when there is no ShippingMethod', () => {
+        expect(getShippingLineLabel({ shippingMethod: null, shippingOptionName: 'Express' })).toBe('Express');
+        expect(getShippingLineLabel({ shippingMethod: null, shippingOptionName: null })).toBe('');
+    });
+});
+
+// OSS-1837 — a pricing problem names the line it is about
+describe('getPricingProblemTarget', () => {
+    const order = {
+        lines: [{ id: 'L1', productVariant: { name: 'Laptop' } }],
+        shippingLines: [{ id: 'S1', shippingMethod: { name: 'Courier' }, shippingOptionName: null }],
+    };
+
+    it('names the OrderLine', () => {
+        expect(getPricingProblemTarget(order, { orderLineId: 'L1', shippingLineId: null })).toBe('Laptop');
+    });
+
+    it('names the ShippingLine', () => {
+        expect(getPricingProblemTarget(order, { orderLineId: null, shippingLineId: 'S1' })).toBe('Courier');
+    });
+
+    it('is undefined for a problem with the whole Order, or an unknown line', () => {
+        expect(getPricingProblemTarget(order, { orderLineId: null, shippingLineId: null })).toBeUndefined();
+        expect(getPricingProblemTarget(order, { orderLineId: 'L9', shippingLineId: null })).toBeUndefined();
     });
 });
 
@@ -368,5 +421,131 @@ describe('couponCodesChanged', () => {
     it('detects an added or a removed code', () => {
         expect(couponCodesChanged(['SUMMER'], ['SUMMER', 'NEW'])).toBe(true);
         expect(couponCodesChanged(['SUMMER'], [])).toBe(true);
+    });
+});
+
+// OSS-1837 — the default order process refuses to move an estimate to payment
+describe('getDraftCompletionBlocker', () => {
+    const ready = {
+        hasCustomer: true,
+        hasLines: true,
+        hasShippingMethod: true,
+        isDraftState: true,
+        isEstimate: false,
+    };
+
+    it('returns nothing for a draft that can be completed', () => {
+        expect(getDraftCompletionBlocker(ready)).toBeUndefined();
+    });
+
+    it('blocks a draft whose prices are an estimate', () => {
+        expect(getDraftCompletionBlocker({ ...ready, isEstimate: true })).toBe('estimate');
+    });
+
+    it('reports the missing customer before the estimate', () => {
+        expect(getDraftCompletionBlocker({ ...ready, hasCustomer: false, isEstimate: true })).toBe(
+            'customer',
+        );
+    });
+});
+
+describe('computePendingOrder kits', () => {
+    it('changes the quantity of each line of a kit with the kit', () => {
+        const order = {
+            lines: [
+                { id: 'L1', quantity: 1, group: null, charges: [] },
+                { id: 'L2', quantity: 2, group: { id: 'G1' }, groupQuantity: 1, charges: [{ price: 1 }] },
+                { id: 'L3', quantity: 4, group: { id: 'G1' }, groupQuantity: 2, charges: [] },
+            ],
+            lineGroups: [{ id: 'G1', quantity: 2 }],
+            shippingLines: [],
+        } as unknown as Order;
+        const pending = computePendingOrder(
+            order,
+            { orderId: '1', dryRun: true, adjustOrderLineGroups: [{ orderLineGroupId: 'G1', quantity: 3 }] },
+            new Map(),
+        );
+        expect(pending.lineGroups).toEqual([{ id: 'G1', quantity: 3 }]);
+        expect(pending.lines.map(l => [l.id, l.quantity])).toEqual([
+            ['L1', 1],
+            ['L2', 3],
+            ['L3', 6],
+        ]);
+        expect(pending.lines[1].charges).toEqual([]);
+    });
+});
+
+describe('getSeller', () => {
+    it('returns order.seller directly when present', () => {
+        expect(
+            getSeller({
+                seller: { id: '2', name: 'Acme' },
+            }),
+        ).toEqual({ id: '2', name: 'Acme' });
+    });
+
+    it('returns undefined when seller is not present', () => {
+        expect(getSeller({ seller: null })).toBeUndefined();
+    });
+});
+
+describe('transformOrderListVariables', () => {
+    it('maps seller faceted filter to sellerId in Store and Global scopes', () => {
+        expect(
+            transformOrderListVariables(
+                {
+                    options: {
+                        filter: {
+                            _and: [{ state: { in: ['PaymentSettled'] } }, { seller: { in: ['2'] } }],
+                        },
+                    },
+                },
+                { isSellerScope: false },
+            ),
+        ).toEqual({
+            options: {
+                filter: {
+                    _and: [{ state: { in: ['PaymentSettled'] } }, { sellerId: { in: ['2'] } }],
+                },
+            },
+        });
+    });
+
+    it('strips any persisted seller filter clause in Seller scope while preserving other filters', () => {
+        expect(
+            transformOrderListVariables(
+                {
+                    options: {
+                        filter: {
+                            _and: [{ state: { in: ['PaymentSettled'] } }, { seller: { in: ['2'] } }],
+                        },
+                    },
+                },
+                { isSellerScope: true },
+            ),
+        ).toEqual({
+            options: {
+                filter: {
+                    _and: [{ state: { in: ['PaymentSettled'] } }],
+                },
+            },
+        });
+
+        expect(
+            transformOrderListVariables(
+                {
+                    options: {
+                        filter: {
+                            _and: [{ seller: { in: ['2'] } }],
+                        },
+                    },
+                },
+                { isSellerScope: true },
+            ),
+        ).toEqual({
+            options: {
+                filter: undefined,
+            },
+        });
     });
 });

@@ -110,15 +110,26 @@ export class FacetValueChecker implements OnModuleInit {
      * have *all* the specified {@link FacetValue}s.
      */
     async hasFacetValues(orderLine: OrderLine, facetValueIds: ID[], ctx?: RequestContext): Promise<boolean> {
-        const variantId = orderLine.productVariant.id;
+        return this.variantHasFacetValues(orderLine.productVariant.id, facetValueIds, ctx);
+    }
+
+    /**
+     * @description
+     * Returns `true` if the {@link ProductVariant} with the given id and its {@link Product}
+     * together have *all* the specified {@link FacetValue}s. For example, a promotion uses it to
+     * check the ProductVariant of a kit (see {@link OrderLineGroup}).
+     *
+     * @since 4.0.0
+     */
+    async variantHasFacetValues(variantId: ID, facetValueIds: ID[], ctx?: RequestContext): Promise<boolean> {
         // Promotion checks call this for the same variant many times while one order is
         // recalculated, so the cache lookup is shared for the rest of the request.
         const variantFacetValueIds =
             ctx && this.requestContextCache
                 ? await this.requestContextCache.get(ctx, this.getCacheKey(variantId), () =>
-                      this.getVariantFacetValueIds(orderLine, ctx),
+                      this.getVariantFacetValueIds(variantId, ctx),
                   )
-                : await this.getVariantFacetValueIds(orderLine, ctx);
+                : await this.getVariantFacetValueIds(variantId, ctx);
         return facetValueIds.reduce(
             (result, id) => result && !!(variantFacetValueIds ?? []).find(_id => idsAreEqual(_id, id)),
             true as boolean,
@@ -129,13 +140,12 @@ export class FacetValueChecker implements OnModuleInit {
         return `FacetValueChecker.${variantId}`;
     }
 
-    private getVariantFacetValueIds(orderLine: OrderLine, ctx?: RequestContext): Promise<ID[]> {
-        const variantId = orderLine.productVariant.id;
+    private getVariantFacetValueIds(variantId: ID, ctx?: RequestContext): Promise<ID[]> {
         return this.facetValueCache.get(variantId, async () => {
             const variant = await this.connection
                 .getRepository(ctx, ProductVariant)
                 .findOne({
-                    where: { id: orderLine.productVariant.id },
+                    where: { id: variantId },
                     relations: { product: { facetValues: true }, facetValues: true },
                     loadEagerRelations: false,
                 })

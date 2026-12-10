@@ -25,9 +25,6 @@ function itemIds(entry: NavMenuSection | NavMenuItem | undefined): string[] {
 const ctxWith = (permissions: string[] = []) =>
     buildDashboardUserContext({
         administrator: undefined,
-        channels: undefined,
-        activeChannel: undefined,
-        customFields: undefined,
         hasPermissions: required => required.some(p => permissions.includes(p)),
     });
 

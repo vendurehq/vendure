@@ -1,0 +1,6170 @@
+{
+ "1 lines, net, line": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 4,
+     "linePriceWithTax": 5,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1,
+       "amountWithTax": -1,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 343,
+       "amountWithTax": 367,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 24
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 87,
+     "proratedUnitPriceWithTax": 93,
+     "discountedLinePrice": 3,
+     "discountedLinePriceWithTax": 4,
+     "proratedLinePrice": 346,
+     "proratedLinePriceWithTax": 371
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 175,
+     "priceWithTax": 210,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 35
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 346,
+   "subTotalWithTax": 371,
+   "surchargeTotal": 175,
+   "surchargeTotalWithTax": 210,
+   "shipping": 500,
+   "shippingWithTax": 600,
+   "total": 1021,
+   "totalWithTax": 1181,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 346,
+     "taxTotal": 1
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 343,
+     "taxTotal": 24
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 500,
+     "taxTotal": 100
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 175,
+     "taxTotal": 35
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 4,
+     "linePriceWithTax": 5,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1,
+       "amountWithTax": -1,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 343,
+       "amountWithTax": 367,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 24
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 87,
+     "proratedUnitPriceWithTax": 93,
+     "discountedLinePrice": 3,
+     "discountedLinePriceWithTax": 4,
+     "proratedLinePrice": 346,
+     "proratedLinePriceWithTax": 371
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 175,
+     "priceWithTax": 210,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 35
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 346,
+   "subTotalWithTax": 371,
+   "surchargeTotal": 175,
+   "surchargeTotalWithTax": 210,
+   "shipping": 500,
+   "shippingWithTax": 600,
+   "total": 1021,
+   "totalWithTax": 1181,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 346,
+     "taxTotal": 1
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 343,
+     "taxTotal": 24
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 500,
+     "taxTotal": 100
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 175,
+     "taxTotal": 35
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  }
+ },
+ "1 lines, gross, line": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 3,
+     "linePriceWithTax": 4,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 185,
+       "amountWithTax": 198,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 13
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 63,
+     "proratedUnitPriceWithTax": 67,
+     "discountedLinePrice": 3,
+     "discountedLinePriceWithTax": 4,
+     "proratedLinePrice": 188,
+     "proratedLinePriceWithTax": 202
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [],
+   "subTotal": 188,
+   "subTotalWithTax": 202,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 605,
+   "totalWithTax": 702,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 188,
+     "taxTotal": 1
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 185,
+     "taxTotal": 13
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    }
+   ],
+   "status": "final",
+   "promotions": [],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 3,
+     "linePriceWithTax": 4,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 185,
+       "amountWithTax": 198,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 13
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 63,
+     "proratedUnitPriceWithTax": 67,
+     "discountedLinePrice": 3,
+     "discountedLinePriceWithTax": 4,
+     "proratedLinePrice": 188,
+     "proratedLinePriceWithTax": 202
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [],
+   "subTotal": 188,
+   "subTotalWithTax": 202,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 605,
+   "totalWithTax": 702,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 188,
+     "taxTotal": 1
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 185,
+     "taxTotal": 13
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    }
+   ],
+   "status": "final",
+   "promotions": [],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  }
+ },
+ "1 lines, net, rate-group": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 2,
+     "linePriceWithTax": 2,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:2",
+       "type": "PROMOTION",
+       "description": "promotion 2",
+       "amount": -2,
+       "amountWithTax": -2,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 27,
+       "amountWithTax": 29,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 404,
+       "amountWithTax": 444
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 40
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 0,
+     "discountedUnitPriceWithTax": 0,
+     "proratedUnitPrice": 216,
+     "proratedUnitPriceWithTax": 237,
+     "discountedLinePrice": 0,
+     "discountedLinePriceWithTax": 0,
+     "proratedLinePrice": 431,
+     "proratedLinePriceWithTax": 473
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 117,
+     "priceWithTax": 141,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 24
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 431,
+   "subTotalWithTax": 473,
+   "surchargeTotal": 117,
+   "surchargeTotalWithTax": 141,
+   "shipping": 500,
+   "shippingWithTax": 600,
+   "total": 1048,
+   "totalWithTax": 1214,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 431,
+     "taxTotal": 40
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 27,
+     "taxTotal": 2
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 500,
+     "taxTotal": 100
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 117,
+     "taxTotal": 24
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    2
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 2,
+     "linePriceWithTax": 2,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:2",
+       "type": "PROMOTION",
+       "description": "promotion 2",
+       "amount": -2,
+       "amountWithTax": -2,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 27,
+       "amountWithTax": 29,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 2
+        }
+       ]
+      },
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 404,
+       "amountWithTax": 444
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 40
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 0,
+     "discountedUnitPriceWithTax": 0,
+     "proratedUnitPrice": 216,
+     "proratedUnitPriceWithTax": 237,
+     "discountedLinePrice": 0,
+     "discountedLinePriceWithTax": 0,
+     "proratedLinePrice": 431,
+     "proratedLinePriceWithTax": 473
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 117,
+     "priceWithTax": 141,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 24
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 431,
+   "subTotalWithTax": 473,
+   "surchargeTotal": 117,
+   "surchargeTotalWithTax": 141,
+   "shipping": 500,
+   "shippingWithTax": 600,
+   "total": 1048,
+   "totalWithTax": 1214,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 431,
+     "taxTotal": 40
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 27,
+     "taxTotal": 2
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 500,
+     "taxTotal": 100
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 117,
+     "taxTotal": 24
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    2
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  }
+ },
+ "1 lines, gross, rate-group": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 1,
+     "proratedUnitPriceWithTax": 1,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 1,
+     "proratedLinePriceWithTax": 1
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": -333,
+     "priceWithTax": -399,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": -66
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 1,
+   "subTotalWithTax": 1,
+   "surchargeTotal": -333,
+   "surchargeTotalWithTax": -399,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 85,
+   "totalWithTax": 102,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 1,
+     "taxTotal": 0
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": -333,
+     "taxTotal": -66
+    }
+   ],
+   "status": "final",
+   "promotions": [],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 1,
+     "proratedUnitPriceWithTax": 1,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 1,
+     "proratedLinePriceWithTax": 1
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": -333,
+     "priceWithTax": -399,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": -66
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 1,
+   "subTotalWithTax": 1,
+   "surchargeTotal": -333,
+   "surchargeTotalWithTax": -399,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 85,
+   "totalWithTax": 102,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 1,
+     "taxTotal": 0
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": -333,
+     "taxTotal": -66
+    }
+   ],
+   "status": "final",
+   "promotions": [],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  }
+ },
+ "2 lines, net, line": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 4,
+     "linePriceWithTax": 4,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 1,
+     "proratedUnitPriceWithTax": 1,
+     "discountedLinePrice": 4,
+     "discountedLinePriceWithTax": 4,
+     "proratedLinePrice": 4,
+     "proratedLinePriceWithTax": 4
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 5866,
+     "linePriceWithTax": 6453,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -645,
+       "amountWithTax": -710,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 522
+      }
+     ],
+     "unitPrice": 5866,
+     "unitPriceWithTax": 6453,
+     "discountedUnitPrice": 5221,
+     "discountedUnitPriceWithTax": 5743,
+     "proratedUnitPrice": 5221,
+     "proratedUnitPriceWithTax": 5743,
+     "discountedLinePrice": 5221,
+     "discountedLinePriceWithTax": 5743,
+     "proratedLinePrice": 5221,
+     "proratedLinePriceWithTax": 5743
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": -35,
+     "priceWithTax": -38,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": -3
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 5225,
+   "subTotalWithTax": 5747,
+   "surchargeTotal": -35,
+   "surchargeTotalWithTax": -38,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 5190,
+   "totalWithTax": 5709,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 5225,
+     "taxTotal": 522
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": -35,
+     "taxTotal": -3
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 4,
+     "linePriceWithTax": 4,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 1,
+     "proratedUnitPriceWithTax": 1,
+     "discountedLinePrice": 4,
+     "discountedLinePriceWithTax": 4,
+     "proratedLinePrice": 4,
+     "proratedLinePriceWithTax": 4
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 5866,
+     "linePriceWithTax": 6453,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -645,
+       "amountWithTax": -710,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 522
+      }
+     ],
+     "unitPrice": 5866,
+     "unitPriceWithTax": 6453,
+     "discountedUnitPrice": 5221,
+     "discountedUnitPriceWithTax": 5743,
+     "proratedUnitPrice": 5221,
+     "proratedUnitPriceWithTax": 5743,
+     "discountedLinePrice": 5221,
+     "discountedLinePriceWithTax": 5743,
+     "proratedLinePrice": 5221,
+     "proratedLinePriceWithTax": 5743
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": -35,
+     "priceWithTax": -38,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": -3
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 5225,
+   "subTotalWithTax": 5747,
+   "surchargeTotal": -35,
+   "surchargeTotalWithTax": -38,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 5190,
+   "totalWithTax": 5709,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 5225,
+     "taxTotal": 522
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": -35,
+     "taxTotal": -3
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  }
+ },
+ "2 lines, gross, line": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:2",
+       "type": "PROMOTION",
+       "description": "promotion 2",
+       "amount": -1,
+       "amountWithTax": -1,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 494,
+       "amountWithTax": 494
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 0,
+     "unitPriceWithTax": 0,
+     "discountedUnitPrice": 0,
+     "discountedUnitPriceWithTax": 0,
+     "proratedUnitPrice": 165,
+     "proratedUnitPriceWithTax": 165,
+     "discountedLinePrice": 0,
+     "discountedLinePriceWithTax": 0,
+     "proratedLinePrice": 494,
+     "proratedLinePriceWithTax": 494
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 25065,
+     "linePriceWithTax": 30078,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -2088,
+       "amountWithTax": -2506
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -1664,
+       "amountWithTax": -1997
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 29,
+       "amountWithTax": 35
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 4268
+      }
+     ],
+     "unitPrice": 12533,
+     "unitPriceWithTax": 15039,
+     "discountedUnitPrice": 12533,
+     "discountedUnitPriceWithTax": 15039,
+     "proratedUnitPrice": 10671,
+     "proratedUnitPriceWithTax": 12806,
+     "discountedLinePrice": 25065,
+     "discountedLinePriceWithTax": 30078,
+     "proratedLinePrice": 21342,
+     "proratedLinePriceWithTax": 25610
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [],
+   "subTotal": 21836,
+   "subTotalWithTax": 26104,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 21836,
+   "totalWithTax": 26104,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 494,
+     "taxTotal": 0
+    },
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 21342,
+     "taxTotal": 4268
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    2,
+    3,
+    4
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -2506
+    },
+    {
+     "adjustmentSource": "PROMOTION:4",
+     "amount": -1997
+    }
+   ],
+   "grossPricedLineIds": [
+    2
+   ]
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:2",
+       "type": "PROMOTION",
+       "description": "promotion 2",
+       "amount": -1,
+       "amountWithTax": -1,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 494,
+       "amountWithTax": 494
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 0,
+     "unitPriceWithTax": 0,
+     "discountedUnitPrice": 0,
+     "discountedUnitPriceWithTax": 0,
+     "proratedUnitPrice": 165,
+     "proratedUnitPriceWithTax": 165,
+     "discountedLinePrice": 0,
+     "discountedLinePriceWithTax": 0,
+     "proratedLinePrice": 494,
+     "proratedLinePriceWithTax": 494
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 25065,
+     "linePriceWithTax": 30078,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -2088,
+       "amountWithTax": -2506
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -1664,
+       "amountWithTax": -1997
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 29,
+       "amountWithTax": 35
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 4268
+      }
+     ],
+     "unitPrice": 12533,
+     "unitPriceWithTax": 15039,
+     "discountedUnitPrice": 12533,
+     "discountedUnitPriceWithTax": 15039,
+     "proratedUnitPrice": 10671,
+     "proratedUnitPriceWithTax": 12806,
+     "discountedLinePrice": 25065,
+     "discountedLinePriceWithTax": 30078,
+     "proratedLinePrice": 21342,
+     "proratedLinePriceWithTax": 25610
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [],
+   "subTotal": 21836,
+   "subTotalWithTax": 26104,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 21836,
+   "totalWithTax": 26104,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 494,
+     "taxTotal": 0
+    },
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 21342,
+     "taxTotal": 4268
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    2,
+    3,
+    4
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -2506
+    },
+    {
+     "adjustmentSource": "PROMOTION:4",
+     "amount": -1997
+    }
+   ],
+   "grossPricedLineIds": [
+    2
+   ]
+  }
+ },
+ "2 lines, net, rate-group": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 4,
+     "linePriceWithTax": 4,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1,
+       "amountWithTax": -1,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 2,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 2,
+     "proratedUnitPriceWithTax": 2,
+     "discountedLinePrice": 3,
+     "discountedLinePriceWithTax": 3,
+     "proratedLinePrice": 3,
+     "proratedLinePriceWithTax": 3
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 12636,
+     "linePriceWithTax": 12636,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -2274,
+       "amountWithTax": -2274,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 4212,
+     "unitPriceWithTax": 4212,
+     "discountedUnitPrice": 3454,
+     "discountedUnitPriceWithTax": 3454,
+     "proratedUnitPrice": 3454,
+     "proratedUnitPriceWithTax": 3454,
+     "discountedLinePrice": 10362,
+     "discountedLinePriceWithTax": 10362,
+     "proratedLinePrice": 10362,
+     "proratedLinePriceWithTax": 10362
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 371,
+     "priceWithTax": 408,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": 37
+      }
+     ],
+     "source": "INTENT"
+    },
+    {
+     "surchargeId": 2,
+     "type": "surcharge",
+     "description": "fee 2",
+     "sku": "FEE2",
+     "price": 108,
+     "priceWithTax": 119,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": 11
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 10365,
+   "subTotalWithTax": 10365,
+   "surchargeTotal": 479,
+   "surchargeTotalWithTax": 527,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 10844,
+   "totalWithTax": 10892,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 10365,
+     "taxTotal": 0
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": 479,
+     "taxTotal": 48
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 4,
+     "linePriceWithTax": 4,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1,
+       "amountWithTax": -1,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 2,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 2,
+     "proratedUnitPriceWithTax": 2,
+     "discountedLinePrice": 3,
+     "discountedLinePriceWithTax": 3,
+     "proratedLinePrice": 3,
+     "proratedLinePriceWithTax": 3
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 12636,
+     "linePriceWithTax": 12636,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -2274,
+       "amountWithTax": -2274,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 4212,
+     "unitPriceWithTax": 4212,
+     "discountedUnitPrice": 3454,
+     "discountedUnitPriceWithTax": 3454,
+     "proratedUnitPrice": 3454,
+     "proratedUnitPriceWithTax": 3454,
+     "discountedLinePrice": 10362,
+     "discountedLinePriceWithTax": 10362,
+     "proratedLinePrice": 10362,
+     "proratedLinePriceWithTax": 10362
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 371,
+     "priceWithTax": 408,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": 37
+      }
+     ],
+     "source": "INTENT"
+    },
+    {
+     "surchargeId": 2,
+     "type": "surcharge",
+     "description": "fee 2",
+     "sku": "FEE2",
+     "price": 108,
+     "priceWithTax": 119,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": 11
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 10365,
+   "subTotalWithTax": 10365,
+   "surchargeTotal": 479,
+   "surchargeTotalWithTax": 527,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 10844,
+   "totalWithTax": 10892,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 10365,
+     "taxTotal": 0
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": 479,
+     "taxTotal": 48
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  }
+ },
+ "2 lines, gross, rate-group": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 2,
+     "linePriceWithTax": 2,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 79,
+       "amountWithTax": 95
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 16
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 2,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 81,
+     "proratedUnitPriceWithTax": 97,
+     "discountedLinePrice": 2,
+     "discountedLinePriceWithTax": 2,
+     "proratedLinePrice": 81,
+     "proratedLinePriceWithTax": 97
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 44616,
+     "linePriceWithTax": 53540,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3345,
+       "amountWithTax": -4015,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -2752,
+       "amountWithTax": -3302
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 7704
+      }
+     ],
+     "unitPrice": 11154,
+     "unitPriceWithTax": 13385,
+     "discountedUnitPrice": 10317,
+     "discountedUnitPriceWithTax": 12381,
+     "proratedUnitPrice": 9630,
+     "proratedUnitPriceWithTax": 11556,
+     "discountedLinePrice": 41271,
+     "discountedLinePriceWithTax": 49525,
+     "proratedLinePrice": 38519,
+     "proratedLinePriceWithTax": 46223
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [],
+   "subTotal": 38600,
+   "subTotalWithTax": 46320,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 39017,
+   "totalWithTax": 46820,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 38600,
+     "taxTotal": 7720
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -3302
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    2
+   ]
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 2,
+     "linePriceWithTax": 2,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 79,
+       "amountWithTax": 95
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 16
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 2,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 81,
+     "proratedUnitPriceWithTax": 97,
+     "discountedLinePrice": 2,
+     "discountedLinePriceWithTax": 2,
+     "proratedLinePrice": 81,
+     "proratedLinePriceWithTax": 97
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 44616,
+     "linePriceWithTax": 53540,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3345,
+       "amountWithTax": -4015,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -2752,
+       "amountWithTax": -3302
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 7704
+      }
+     ],
+     "unitPrice": 11154,
+     "unitPriceWithTax": 13385,
+     "discountedUnitPrice": 10317,
+     "discountedUnitPriceWithTax": 12381,
+     "proratedUnitPrice": 9630,
+     "proratedUnitPriceWithTax": 11556,
+     "discountedLinePrice": 41271,
+     "discountedLinePriceWithTax": 49525,
+     "proratedLinePrice": 38519,
+     "proratedLinePriceWithTax": 46223
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [],
+   "subTotal": 38600,
+   "subTotalWithTax": 46320,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 39017,
+   "totalWithTax": 46820,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 38600,
+     "taxTotal": 7720
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -3302
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    2
+   ]
+  }
+ },
+ "3 lines, net, line": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 10,
+     "linePriceWithTax": 12,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3,
+       "amountWithTax": -4,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 1,
+     "proratedUnitPriceWithTax": 2,
+     "discountedLinePrice": 7,
+     "discountedLinePriceWithTax": 8,
+     "proratedLinePrice": 7,
+     "proratedLinePriceWithTax": 8
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 12790,
+     "linePriceWithTax": 12790,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3325,
+       "amountWithTax": -3325,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 44,
+       "amountWithTax": 47,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 3
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 2558,
+     "unitPriceWithTax": 2558,
+     "discountedUnitPrice": 1893,
+     "discountedUnitPriceWithTax": 1893,
+     "proratedUnitPrice": 1902,
+     "proratedUnitPriceWithTax": 1902,
+     "discountedLinePrice": 9465,
+     "discountedLinePriceWithTax": 9465,
+     "proratedLinePrice": 9509,
+     "proratedLinePriceWithTax": 9512
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 8469,
+     "linePriceWithTax": 10163,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -2202,
+       "amountWithTax": -2643,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1253
+      }
+     ],
+     "unitPrice": 8469,
+     "unitPriceWithTax": 10163,
+     "discountedUnitPrice": 6267,
+     "discountedUnitPriceWithTax": 7520,
+     "proratedUnitPrice": 6267,
+     "proratedUnitPriceWithTax": 7520,
+     "discountedLinePrice": 6267,
+     "discountedLinePriceWithTax": 7520,
+     "proratedLinePrice": 6267,
+     "proratedLinePriceWithTax": 7520
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 465,
+     "priceWithTax": 512,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": 47
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 15783,
+   "subTotalWithTax": 17040,
+   "surchargeTotal": 465,
+   "surchargeTotalWithTax": 512,
+   "shipping": 500,
+   "shippingWithTax": 600,
+   "total": 16748,
+   "totalWithTax": 18152,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 6274,
+     "taxTotal": 1254
+    },
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 9509,
+     "taxTotal": 0
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 44,
+     "taxTotal": 3
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 500,
+     "taxTotal": 100
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": 465,
+     "taxTotal": 47
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 10,
+     "linePriceWithTax": 12,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3,
+       "amountWithTax": -4,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 1,
+     "proratedUnitPriceWithTax": 2,
+     "discountedLinePrice": 7,
+     "discountedLinePriceWithTax": 8,
+     "proratedLinePrice": 7,
+     "proratedLinePriceWithTax": 8
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 12790,
+     "linePriceWithTax": 12790,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3325,
+       "amountWithTax": -3325,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 44,
+       "amountWithTax": 47,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 3
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 2558,
+     "unitPriceWithTax": 2558,
+     "discountedUnitPrice": 1893,
+     "discountedUnitPriceWithTax": 1893,
+     "proratedUnitPrice": 1902,
+     "proratedUnitPriceWithTax": 1902,
+     "discountedLinePrice": 9465,
+     "discountedLinePriceWithTax": 9465,
+     "proratedLinePrice": 9509,
+     "proratedLinePriceWithTax": 9512
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 8469,
+     "linePriceWithTax": 10163,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -2202,
+       "amountWithTax": -2643,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1253
+      }
+     ],
+     "unitPrice": 8469,
+     "unitPriceWithTax": 10163,
+     "discountedUnitPrice": 6267,
+     "discountedUnitPriceWithTax": 7520,
+     "proratedUnitPrice": 6267,
+     "proratedUnitPriceWithTax": 7520,
+     "discountedLinePrice": 6267,
+     "discountedLinePriceWithTax": 7520,
+     "proratedLinePrice": 6267,
+     "proratedLinePriceWithTax": 7520
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 465,
+     "priceWithTax": 512,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": 47
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 15783,
+   "subTotalWithTax": 17040,
+   "surchargeTotal": 465,
+   "surchargeTotalWithTax": 512,
+   "shipping": 500,
+   "shippingWithTax": 600,
+   "total": 16748,
+   "totalWithTax": 18152,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 6274,
+     "taxTotal": 1254
+    },
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 9509,
+     "taxTotal": 0
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 44,
+     "taxTotal": 3
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 500,
+     "taxTotal": 100
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": 465,
+     "taxTotal": 47
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": []
+  }
+ },
+ "3 lines, gross, line": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 5,
+     "linePriceWithTax": 6,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1,
+       "amountWithTax": -1,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 1,
+     "proratedUnitPriceWithTax": 2,
+     "discountedLinePrice": 4,
+     "discountedLinePriceWithTax": 5,
+     "proratedLinePrice": 4,
+     "proratedLinePriceWithTax": 5
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 9776,
+     "linePriceWithTax": 11731,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1385,
+       "amountWithTax": -1662,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -483,
+       "amountWithTax": -580
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 384,
+       "amountWithTax": 461
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1658
+      }
+     ],
+     "unitPrice": 9776,
+     "unitPriceWithTax": 11731,
+     "discountedUnitPrice": 8391,
+     "discountedUnitPriceWithTax": 10069,
+     "proratedUnitPrice": 8292,
+     "proratedUnitPriceWithTax": 9950,
+     "discountedLinePrice": 8391,
+     "discountedLinePriceWithTax": 10069,
+     "proratedLinePrice": 8292,
+     "proratedLinePriceWithTax": 9950
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 37636,
+     "linePriceWithTax": 37636,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -6398,
+       "amountWithTax": -6398,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1798,
+       "amountWithTax": -1798
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 9409,
+     "unitPriceWithTax": 9409,
+     "discountedUnitPrice": 7810,
+     "discountedUnitPriceWithTax": 7810,
+     "proratedUnitPrice": 7360,
+     "proratedUnitPriceWithTax": 7360,
+     "discountedLinePrice": 31238,
+     "discountedLinePriceWithTax": 31238,
+     "proratedLinePrice": 29440,
+     "proratedLinePriceWithTax": 29440
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [
+      {
+       "adjustmentSource": "PROMOTION:5",
+       "type": "PROMOTION",
+       "description": "promotion 5",
+       "amount": -202,
+       "amountWithTax": -242,
+       "data": {}
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 43
+      }
+     ],
+     "discountedPrice": 215,
+     "discountedPriceWithTax": 258
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": -150,
+     "priceWithTax": -165,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": -15
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 37736,
+   "subTotalWithTax": 39395,
+   "surchargeTotal": -150,
+   "surchargeTotalWithTax": -165,
+   "shipping": 215,
+   "shippingWithTax": 258,
+   "total": 37801,
+   "totalWithTax": 39488,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 8296,
+     "taxTotal": 1659
+    },
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 29440,
+     "taxTotal": 0
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 215,
+     "taxTotal": 43
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": -150,
+     "taxTotal": -15
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3,
+    5
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -2378
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    2,
+    3
+   ]
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 5,
+     "linePriceWithTax": 6,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1,
+       "amountWithTax": -1,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 1,
+     "proratedUnitPriceWithTax": 2,
+     "discountedLinePrice": 4,
+     "discountedLinePriceWithTax": 5,
+     "proratedLinePrice": 4,
+     "proratedLinePriceWithTax": 5
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 9776,
+     "linePriceWithTax": 11731,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1385,
+       "amountWithTax": -1662,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -483,
+       "amountWithTax": -580
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 384,
+       "amountWithTax": 461
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1658
+      }
+     ],
+     "unitPrice": 9776,
+     "unitPriceWithTax": 11731,
+     "discountedUnitPrice": 8391,
+     "discountedUnitPriceWithTax": 10069,
+     "proratedUnitPrice": 8292,
+     "proratedUnitPriceWithTax": 9950,
+     "discountedLinePrice": 8391,
+     "discountedLinePriceWithTax": 10069,
+     "proratedLinePrice": 8292,
+     "proratedLinePriceWithTax": 9950
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 37636,
+     "linePriceWithTax": 37636,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -6398,
+       "amountWithTax": -6398,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1798,
+       "amountWithTax": -1798
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 9409,
+     "unitPriceWithTax": 9409,
+     "discountedUnitPrice": 7810,
+     "discountedUnitPriceWithTax": 7810,
+     "proratedUnitPrice": 7360,
+     "proratedUnitPriceWithTax": 7360,
+     "discountedLinePrice": 31238,
+     "discountedLinePriceWithTax": 31238,
+     "proratedLinePrice": 29440,
+     "proratedLinePriceWithTax": 29440
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [
+      {
+       "adjustmentSource": "PROMOTION:5",
+       "type": "PROMOTION",
+       "description": "promotion 5",
+       "amount": -202,
+       "amountWithTax": -242,
+       "data": {}
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 43
+      }
+     ],
+     "discountedPrice": 215,
+     "discountedPriceWithTax": 258
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": -150,
+     "priceWithTax": -165,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": -15
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 37736,
+   "subTotalWithTax": 39395,
+   "surchargeTotal": -150,
+   "surchargeTotalWithTax": -165,
+   "shipping": 215,
+   "shippingWithTax": 258,
+   "total": 37801,
+   "totalWithTax": 39488,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 8296,
+     "taxTotal": 1659
+    },
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 29440,
+     "taxTotal": 0
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 215,
+     "taxTotal": 43
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": -150,
+     "taxTotal": -15
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3,
+    5
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -2378
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    2,
+    3
+   ]
+  }
+ },
+ "3 lines, net, rate-group": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 4,
+     "linePriceWithTax": 4,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 196,
+       "amountWithTax": 210,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 14
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 2,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 100,
+     "proratedUnitPriceWithTax": 107,
+     "discountedLinePrice": 4,
+     "discountedLinePriceWithTax": 4,
+     "proratedLinePrice": 200,
+     "proratedLinePriceWithTax": 214
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 2712,
+     "linePriceWithTax": 2712,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -217,
+       "amountWithTax": -217,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -114,
+       "amountWithTax": -114
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 116,
+       "amountWithTax": 124,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 8
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 904,
+     "unitPriceWithTax": 904,
+     "discountedUnitPrice": 832,
+     "discountedUnitPriceWithTax": 832,
+     "proratedUnitPrice": 833,
+     "proratedUnitPriceWithTax": 836,
+     "discountedLinePrice": 2495,
+     "discountedLinePriceWithTax": 2495,
+     "proratedLinePrice": 2497,
+     "proratedLinePriceWithTax": 2505
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 31050,
+     "linePriceWithTax": 34155,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -2484,
+       "amountWithTax": -2732,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1439,
+       "amountWithTax": -1583
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 2713
+      }
+     ],
+     "unitPrice": 10350,
+     "unitPriceWithTax": 11385,
+     "discountedUnitPrice": 9522,
+     "discountedUnitPriceWithTax": 10474,
+     "proratedUnitPrice": 9042,
+     "proratedUnitPriceWithTax": 9946,
+     "discountedLinePrice": 28566,
+     "discountedLinePriceWithTax": 31423,
+     "proratedLinePrice": 27127,
+     "proratedLinePriceWithTax": 29840
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [],
+   "subTotal": 29824,
+   "subTotalWithTax": 32559,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 29824,
+   "totalWithTax": 32559,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 27327,
+     "taxTotal": 2713
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 312,
+     "taxTotal": 22
+    },
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 2497,
+     "taxTotal": 0
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -1553
+    }
+   ],
+   "grossPricedLineIds": []
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 4,
+     "linePriceWithTax": 4,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 196,
+       "amountWithTax": 210,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 14
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 2,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 100,
+     "proratedUnitPriceWithTax": 107,
+     "discountedLinePrice": 4,
+     "discountedLinePriceWithTax": 4,
+     "proratedLinePrice": 200,
+     "proratedLinePriceWithTax": 214
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 2712,
+     "linePriceWithTax": 2712,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -217,
+       "amountWithTax": -217,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -114,
+       "amountWithTax": -114
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 116,
+       "amountWithTax": 124,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 8
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 904,
+     "unitPriceWithTax": 904,
+     "discountedUnitPrice": 832,
+     "discountedUnitPriceWithTax": 832,
+     "proratedUnitPrice": 833,
+     "proratedUnitPriceWithTax": 836,
+     "discountedLinePrice": 2495,
+     "discountedLinePriceWithTax": 2495,
+     "proratedLinePrice": 2497,
+     "proratedLinePriceWithTax": 2505
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 31050,
+     "linePriceWithTax": 34155,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -2484,
+       "amountWithTax": -2732,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1439,
+       "amountWithTax": -1583
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 2713
+      }
+     ],
+     "unitPrice": 10350,
+     "unitPriceWithTax": 11385,
+     "discountedUnitPrice": 9522,
+     "discountedUnitPriceWithTax": 10474,
+     "proratedUnitPrice": 9042,
+     "proratedUnitPriceWithTax": 9946,
+     "discountedLinePrice": 28566,
+     "discountedLinePriceWithTax": 31423,
+     "proratedLinePrice": 27127,
+     "proratedLinePriceWithTax": 29840
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [],
+   "subTotal": 29824,
+   "subTotalWithTax": 32559,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 29824,
+   "totalWithTax": 32559,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 27327,
+     "taxTotal": 2713
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 312,
+     "taxTotal": 22
+    },
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 2497,
+     "taxTotal": 0
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -1553
+    }
+   ],
+   "grossPricedLineIds": []
+  }
+ },
+ "3 lines, gross, rate-group": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 2,
+     "linePriceWithTax": 2,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 2,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 2,
+     "proratedUnitPriceWithTax": 2,
+     "discountedLinePrice": 2,
+     "discountedLinePriceWithTax": 2,
+     "proratedLinePrice": 2,
+     "proratedLinePriceWithTax": 2
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 36643,
+     "linePriceWithTax": 40308,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -8328,
+       "amountWithTax": -9161,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1011,
+       "amountWithTax": -1112
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -1409,
+       "amountWithTax": -1550
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 57,
+       "amountWithTax": 61,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 4
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 2590
+      }
+     ],
+     "unitPrice": 9161,
+     "unitPriceWithTax": 10077,
+     "discountedUnitPrice": 7079,
+     "discountedUnitPriceWithTax": 7787,
+     "proratedUnitPrice": 6487,
+     "proratedUnitPriceWithTax": 7136,
+     "discountedLinePrice": 28315,
+     "discountedLinePriceWithTax": 31147,
+     "proratedLinePrice": 25952,
+     "proratedLinePriceWithTax": 28546
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 9389,
+     "linePriceWithTax": 11267,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1956,
+       "amountWithTax": -2347,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -265,
+       "amountWithTax": -318
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -370,
+       "amountWithTax": -444
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 93,
+       "amountWithTax": 100,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 7
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1360
+      }
+     ],
+     "unitPrice": 9389,
+     "unitPriceWithTax": 11267,
+     "discountedUnitPrice": 7433,
+     "discountedUnitPriceWithTax": 8920,
+     "proratedUnitPrice": 6891,
+     "proratedUnitPriceWithTax": 8258,
+     "discountedLinePrice": 7433,
+     "discountedLinePriceWithTax": 8920,
+     "proratedLinePrice": 6891,
+     "proratedLinePriceWithTax": 8258
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [],
+   "subTotal": 32845,
+   "subTotalWithTax": 36806,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 32845,
+   "totalWithTax": 36806,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 25954,
+     "taxTotal": 2590
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 150,
+     "taxTotal": 11
+    },
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 6891,
+     "taxTotal": 1360
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3,
+    4
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -1430
+    },
+    {
+     "adjustmentSource": "PROMOTION:4",
+     "amount": -1994
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    2,
+    3
+   ]
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 2,
+     "linePriceWithTax": 2,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 2,
+     "unitPriceWithTax": 2,
+     "discountedUnitPrice": 2,
+     "discountedUnitPriceWithTax": 2,
+     "proratedUnitPrice": 2,
+     "proratedUnitPriceWithTax": 2,
+     "discountedLinePrice": 2,
+     "discountedLinePriceWithTax": 2,
+     "proratedLinePrice": 2,
+     "proratedLinePriceWithTax": 2
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 36643,
+     "linePriceWithTax": 40308,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -8328,
+       "amountWithTax": -9161,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1011,
+       "amountWithTax": -1112
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -1409,
+       "amountWithTax": -1550
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 57,
+       "amountWithTax": 61,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 4
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 2590
+      }
+     ],
+     "unitPrice": 9161,
+     "unitPriceWithTax": 10077,
+     "discountedUnitPrice": 7079,
+     "discountedUnitPriceWithTax": 7787,
+     "proratedUnitPrice": 6487,
+     "proratedUnitPriceWithTax": 7136,
+     "discountedLinePrice": 28315,
+     "discountedLinePriceWithTax": 31147,
+     "proratedLinePrice": 25952,
+     "proratedLinePriceWithTax": 28546
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 9389,
+     "linePriceWithTax": 11267,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1956,
+       "amountWithTax": -2347,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -265,
+       "amountWithTax": -318
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -370,
+       "amountWithTax": -444
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 93,
+       "amountWithTax": 100,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 7
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 1360
+      }
+     ],
+     "unitPrice": 9389,
+     "unitPriceWithTax": 11267,
+     "discountedUnitPrice": 7433,
+     "discountedUnitPriceWithTax": 8920,
+     "proratedUnitPrice": 6891,
+     "proratedUnitPriceWithTax": 8258,
+     "discountedLinePrice": 7433,
+     "discountedLinePriceWithTax": 8920,
+     "proratedLinePrice": 6891,
+     "proratedLinePriceWithTax": 8258
+    }
+   ],
+   "shippingLines": [],
+   "surcharges": [],
+   "subTotal": 32845,
+   "subTotalWithTax": 36806,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 0,
+   "shippingWithTax": 0,
+   "total": 32845,
+   "totalWithTax": 36806,
+   "taxSummary": [
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 25954,
+     "taxTotal": 2590
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 150,
+     "taxTotal": 11
+    },
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 6891,
+     "taxTotal": 1360
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3,
+    4
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -1430
+    },
+    {
+     "adjustmentSource": "PROMOTION:4",
+     "amount": -1994
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    2,
+    3
+   ]
+  }
+ },
+ "5 lines, net, line": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 0,
+     "unitPriceWithTax": 0,
+     "discountedUnitPrice": 0,
+     "discountedUnitPriceWithTax": 0,
+     "proratedUnitPrice": 0,
+     "proratedUnitPriceWithTax": 0,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 1,
+     "proratedLinePriceWithTax": 1
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 96250,
+     "linePriceWithTax": 96250,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -14437,
+       "amountWithTax": -14437,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -2388,
+       "amountWithTax": -2388
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 10,
+       "amountWithTax": 11,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 1
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 19250,
+     "unitPriceWithTax": 19250,
+     "discountedUnitPrice": 16363,
+     "discountedUnitPriceWithTax": 16363,
+     "proratedUnitPrice": 15887,
+     "proratedUnitPriceWithTax": 15887,
+     "discountedLinePrice": 81813,
+     "discountedLinePriceWithTax": 81813,
+     "proratedLinePrice": 79435,
+     "proratedLinePriceWithTax": 79436
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 61160,
+     "linePriceWithTax": 61160,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -9174,
+       "amountWithTax": -9174,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1518,
+       "amountWithTax": -1518
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 419,
+       "amountWithTax": 419
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 12232,
+     "unitPriceWithTax": 12232,
+     "discountedUnitPrice": 10397,
+     "discountedUnitPriceWithTax": 10397,
+     "proratedUnitPrice": 10178,
+     "proratedUnitPriceWithTax": 10178,
+     "discountedLinePrice": 51986,
+     "discountedLinePriceWithTax": 51986,
+     "proratedLinePrice": 50887,
+     "proratedLinePriceWithTax": 50887
+    },
+    {
+     "orderLineId": 4,
+     "linePrice": 12084,
+     "linePriceWithTax": 12084,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1813,
+       "amountWithTax": -1813,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -300,
+       "amountWithTax": -300
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 3021,
+     "unitPriceWithTax": 3021,
+     "discountedUnitPrice": 2568,
+     "discountedUnitPriceWithTax": 2568,
+     "proratedUnitPrice": 2493,
+     "proratedUnitPriceWithTax": 2493,
+     "discountedLinePrice": 10271,
+     "discountedLinePriceWithTax": 10271,
+     "proratedLinePrice": 9971,
+     "proratedLinePriceWithTax": 9971
+    },
+    {
+     "orderLineId": 5,
+     "linePrice": 64204,
+     "linePriceWithTax": 70624,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -9631,
+       "amountWithTax": -10594,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1753,
+       "amountWithTax": -1928
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 5282
+      }
+     ],
+     "unitPrice": 16051,
+     "unitPriceWithTax": 17656,
+     "discountedUnitPrice": 13643,
+     "discountedUnitPriceWithTax": 15008,
+     "proratedUnitPrice": 13205,
+     "proratedUnitPriceWithTax": 14526,
+     "discountedLinePrice": 54573,
+     "discountedLinePriceWithTax": 60030,
+     "proratedLinePrice": 52820,
+     "proratedLinePriceWithTax": 58102
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    },
+    {
+     "shippingLineId": 2,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 13,
+     "priceWithTax": 16,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 3
+      }
+     ],
+     "source": "INTENT"
+    },
+    {
+     "surchargeId": 2,
+     "type": "surcharge",
+     "description": "fee 2",
+     "sku": "FEE2",
+     "price": 663,
+     "priceWithTax": 729,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": 66
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 193114,
+   "subTotalWithTax": 198397,
+   "surchargeTotal": 676,
+   "surchargeTotalWithTax": 745,
+   "shipping": 1000,
+   "shippingWithTax": 1200,
+   "total": 194790,
+   "totalWithTax": 200342,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 140294,
+     "taxTotal": 0
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 10,
+     "taxTotal": 1
+    },
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 52820,
+     "taxTotal": 5282
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 1000,
+     "taxTotal": 200
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 13,
+     "taxTotal": 3
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": 663,
+     "taxTotal": 66
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -5959
+    }
+   ],
+   "grossPricedLineIds": []
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 0,
+     "unitPriceWithTax": 0,
+     "discountedUnitPrice": 0,
+     "discountedUnitPriceWithTax": 0,
+     "proratedUnitPrice": 0,
+     "proratedUnitPriceWithTax": 0,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 1,
+     "proratedLinePriceWithTax": 1
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 96250,
+     "linePriceWithTax": 96250,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -14437,
+       "amountWithTax": -14437,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -2388,
+       "amountWithTax": -2388
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 10,
+       "amountWithTax": 11,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 1
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 19250,
+     "unitPriceWithTax": 19250,
+     "discountedUnitPrice": 16363,
+     "discountedUnitPriceWithTax": 16363,
+     "proratedUnitPrice": 15887,
+     "proratedUnitPriceWithTax": 15887,
+     "discountedLinePrice": 81813,
+     "discountedLinePriceWithTax": 81813,
+     "proratedLinePrice": 79435,
+     "proratedLinePriceWithTax": 79436
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 61160,
+     "linePriceWithTax": 61160,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -9174,
+       "amountWithTax": -9174,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1518,
+       "amountWithTax": -1518
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "eco-fee",
+       "description": "Eco fee",
+       "amount": 419,
+       "amountWithTax": 419
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 12232,
+     "unitPriceWithTax": 12232,
+     "discountedUnitPrice": 10397,
+     "discountedUnitPriceWithTax": 10397,
+     "proratedUnitPrice": 10178,
+     "proratedUnitPriceWithTax": 10178,
+     "discountedLinePrice": 51986,
+     "discountedLinePriceWithTax": 51986,
+     "proratedLinePrice": 50887,
+     "proratedLinePriceWithTax": 50887
+    },
+    {
+     "orderLineId": 4,
+     "linePrice": 12084,
+     "linePriceWithTax": 12084,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -1813,
+       "amountWithTax": -1813,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -300,
+       "amountWithTax": -300
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 3021,
+     "unitPriceWithTax": 3021,
+     "discountedUnitPrice": 2568,
+     "discountedUnitPriceWithTax": 2568,
+     "proratedUnitPrice": 2493,
+     "proratedUnitPriceWithTax": 2493,
+     "discountedLinePrice": 10271,
+     "discountedLinePriceWithTax": 10271,
+     "proratedLinePrice": 9971,
+     "proratedLinePriceWithTax": 9971
+    },
+    {
+     "orderLineId": 5,
+     "linePrice": 64204,
+     "linePriceWithTax": 70624,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -9631,
+       "amountWithTax": -10594,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -1753,
+       "amountWithTax": -1928
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 5282
+      }
+     ],
+     "unitPrice": 16051,
+     "unitPriceWithTax": 17656,
+     "discountedUnitPrice": 13643,
+     "discountedUnitPriceWithTax": 15008,
+     "proratedUnitPrice": 13205,
+     "proratedUnitPriceWithTax": 14526,
+     "discountedLinePrice": 54573,
+     "discountedLinePriceWithTax": 60030,
+     "proratedLinePrice": 52820,
+     "proratedLinePriceWithTax": 58102
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    },
+    {
+     "shippingLineId": 2,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 100
+      }
+     ],
+     "discountedPrice": 500,
+     "discountedPriceWithTax": 600
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 13,
+     "priceWithTax": 16,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 3
+      }
+     ],
+     "source": "INTENT"
+    },
+    {
+     "surchargeId": 2,
+     "type": "surcharge",
+     "description": "fee 2",
+     "sku": "FEE2",
+     "price": 663,
+     "priceWithTax": 729,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 10,
+       "amount": 66
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 193114,
+   "subTotalWithTax": 198397,
+   "surchargeTotal": 676,
+   "surchargeTotalWithTax": 745,
+   "shipping": 1000,
+   "shippingWithTax": 1200,
+   "total": 194790,
+   "totalWithTax": 200342,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 140294,
+     "taxTotal": 0
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 10,
+     "taxTotal": 1
+    },
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 52820,
+     "taxTotal": 5282
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 1000,
+     "taxTotal": 200
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 13,
+     "taxTotal": 3
+    },
+    {
+     "description": "VAT",
+     "taxRate": 10,
+     "taxBase": 663,
+     "taxTotal": 66
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -5959
+    }
+   ],
+   "grossPricedLineIds": []
+  }
+ },
+ "5 lines, gross, line": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 0,
+     "unitPriceWithTax": 0,
+     "discountedUnitPrice": 0,
+     "discountedUnitPriceWithTax": 0,
+     "proratedUnitPrice": 0,
+     "proratedUnitPriceWithTax": 0,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 1,
+     "proratedLinePriceWithTax": 1
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 7657,
+     "linePriceWithTax": 8423,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -835,
+       "amountWithTax": -919
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -131,
+       "amountWithTax": -144
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 437,
+       "amountWithTax": 468,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 31
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 669
+      }
+     ],
+     "unitPrice": 7657,
+     "unitPriceWithTax": 8423,
+     "discountedUnitPrice": 7657,
+     "discountedUnitPriceWithTax": 8423,
+     "proratedUnitPrice": 7128,
+     "proratedUnitPriceWithTax": 7828,
+     "discountedLinePrice": 7657,
+     "discountedLinePriceWithTax": 8423,
+     "proratedLinePrice": 7128,
+     "proratedLinePriceWithTax": 7828
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 35926,
+     "linePriceWithTax": 39519,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -3919,
+       "amountWithTax": -4311
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -616,
+       "amountWithTax": -678
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 3139
+      }
+     ],
+     "unitPrice": 11975,
+     "unitPriceWithTax": 13173,
+     "discountedUnitPrice": 11975,
+     "discountedUnitPriceWithTax": 13173,
+     "proratedUnitPrice": 10464,
+     "proratedUnitPriceWithTax": 11510,
+     "discountedLinePrice": 35926,
+     "discountedLinePriceWithTax": 39519,
+     "proratedLinePrice": 31391,
+     "proratedLinePriceWithTax": 34530
+    },
+    {
+     "orderLineId": 4,
+     "linePrice": 3118,
+     "linePriceWithTax": 3430,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -340,
+       "amountWithTax": -374
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -53,
+       "amountWithTax": -59
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 272
+      }
+     ],
+     "unitPrice": 1559,
+     "unitPriceWithTax": 1715,
+     "discountedUnitPrice": 1559,
+     "discountedUnitPriceWithTax": 1715,
+     "proratedUnitPrice": 1362,
+     "proratedUnitPriceWithTax": 1499,
+     "discountedLinePrice": 3118,
+     "discountedLinePriceWithTax": 3430,
+     "proratedLinePrice": 2725,
+     "proratedLinePriceWithTax": 2997
+    },
+    {
+     "orderLineId": 5,
+     "linePrice": 46076,
+     "linePriceWithTax": 50684,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -5026,
+       "amountWithTax": -5529
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -791,
+       "amountWithTax": -870
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 4026
+      }
+     ],
+     "unitPrice": 11519,
+     "unitPriceWithTax": 12671,
+     "discountedUnitPrice": 11519,
+     "discountedUnitPriceWithTax": 12671,
+     "proratedUnitPrice": 10065,
+     "proratedUnitPriceWithTax": 11071,
+     "discountedLinePrice": 46076,
+     "discountedLinePriceWithTax": 50684,
+     "proratedLinePrice": 40259,
+     "proratedLinePriceWithTax": 44285
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [],
+   "subTotal": 81504,
+   "subTotalWithTax": 89641,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 81921,
+   "totalWithTax": 90141,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 1,
+     "taxTotal": 0
+    },
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 81503,
+     "taxTotal": 8106
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 437,
+     "taxTotal": 31
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    3,
+    4
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -11133
+    },
+    {
+     "adjustmentSource": "PROMOTION:4",
+     "amount": -1751
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 0,
+     "unitPriceWithTax": 0,
+     "discountedUnitPrice": 0,
+     "discountedUnitPriceWithTax": 0,
+     "proratedUnitPrice": 0,
+     "proratedUnitPriceWithTax": 0,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 1,
+     "proratedLinePriceWithTax": 1
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 7657,
+     "linePriceWithTax": 8423,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -835,
+       "amountWithTax": -919
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -131,
+       "amountWithTax": -144
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 437,
+       "amountWithTax": 468,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 31
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 669
+      }
+     ],
+     "unitPrice": 7657,
+     "unitPriceWithTax": 8423,
+     "discountedUnitPrice": 7657,
+     "discountedUnitPriceWithTax": 8423,
+     "proratedUnitPrice": 7128,
+     "proratedUnitPriceWithTax": 7828,
+     "discountedLinePrice": 7657,
+     "discountedLinePriceWithTax": 8423,
+     "proratedLinePrice": 7128,
+     "proratedLinePriceWithTax": 7828
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 35926,
+     "linePriceWithTax": 39519,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -3919,
+       "amountWithTax": -4311
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -616,
+       "amountWithTax": -678
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 3139
+      }
+     ],
+     "unitPrice": 11975,
+     "unitPriceWithTax": 13173,
+     "discountedUnitPrice": 11975,
+     "discountedUnitPriceWithTax": 13173,
+     "proratedUnitPrice": 10464,
+     "proratedUnitPriceWithTax": 11510,
+     "discountedLinePrice": 35926,
+     "discountedLinePriceWithTax": 39519,
+     "proratedLinePrice": 31391,
+     "proratedLinePriceWithTax": 34530
+    },
+    {
+     "orderLineId": 4,
+     "linePrice": 3118,
+     "linePriceWithTax": 3430,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -340,
+       "amountWithTax": -374
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -53,
+       "amountWithTax": -59
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 272
+      }
+     ],
+     "unitPrice": 1559,
+     "unitPriceWithTax": 1715,
+     "discountedUnitPrice": 1559,
+     "discountedUnitPriceWithTax": 1715,
+     "proratedUnitPrice": 1362,
+     "proratedUnitPriceWithTax": 1499,
+     "discountedLinePrice": 3118,
+     "discountedLinePriceWithTax": 3430,
+     "proratedLinePrice": 2725,
+     "proratedLinePriceWithTax": 2997
+    },
+    {
+     "orderLineId": 5,
+     "linePrice": 46076,
+     "linePriceWithTax": 50684,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -5026,
+       "amountWithTax": -5529
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -791,
+       "amountWithTax": -870
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 4026
+      }
+     ],
+     "unitPrice": 11519,
+     "unitPriceWithTax": 12671,
+     "discountedUnitPrice": 11519,
+     "discountedUnitPriceWithTax": 12671,
+     "proratedUnitPrice": 10065,
+     "proratedUnitPriceWithTax": 11071,
+     "discountedLinePrice": 46076,
+     "discountedLinePriceWithTax": 50684,
+     "proratedLinePrice": 40259,
+     "proratedLinePriceWithTax": 44285
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [],
+   "subTotal": 81504,
+   "subTotalWithTax": 89641,
+   "surchargeTotal": 0,
+   "surchargeTotalWithTax": 0,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 81921,
+   "totalWithTax": 90141,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 1,
+     "taxTotal": 0
+    },
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 81503,
+     "taxTotal": 8106
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 437,
+     "taxTotal": 31
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    3,
+    4
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -11133
+    },
+    {
+     "adjustmentSource": "PROMOTION:4",
+     "amount": -1751
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  }
+ },
+ "5 lines, net, rate-group": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 142,
+       "amountWithTax": 152,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 10
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 72,
+     "proratedUnitPriceWithTax": 77,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 143,
+     "proratedLinePriceWithTax": 153
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 35192,
+     "linePriceWithTax": 35192,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -8094,
+       "amountWithTax": -8094,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -504,
+       "amountWithTax": -504
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -349,
+       "amountWithTax": -349
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 17596,
+     "unitPriceWithTax": 17596,
+     "discountedUnitPrice": 13549,
+     "discountedUnitPriceWithTax": 13549,
+     "proratedUnitPrice": 13123,
+     "proratedUnitPriceWithTax": 13123,
+     "discountedLinePrice": 27098,
+     "discountedLinePriceWithTax": 27098,
+     "proratedLinePrice": 26245,
+     "proratedLinePriceWithTax": 26245
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 14114,
+     "linePriceWithTax": 16937,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3246,
+       "amountWithTax": -3895,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -243,
+       "amountWithTax": -292
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -167,
+       "amountWithTax": -200
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 2092
+      }
+     ],
+     "unitPrice": 14114,
+     "unitPriceWithTax": 16937,
+     "discountedUnitPrice": 10868,
+     "discountedUnitPriceWithTax": 13042,
+     "proratedUnitPrice": 10458,
+     "proratedUnitPriceWithTax": 12550,
+     "discountedLinePrice": 10868,
+     "discountedLinePriceWithTax": 13042,
+     "proratedLinePrice": 10458,
+     "proratedLinePriceWithTax": 12550
+    },
+    {
+     "orderLineId": 4,
+     "linePrice": 1632,
+     "linePriceWithTax": 1632,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -375,
+       "amountWithTax": -375,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -23,
+       "amountWithTax": -23
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -16,
+       "amountWithTax": -16
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 408,
+     "unitPriceWithTax": 408,
+     "discountedUnitPrice": 314,
+     "discountedUnitPriceWithTax": 314,
+     "proratedUnitPrice": 305,
+     "proratedUnitPriceWithTax": 305,
+     "discountedLinePrice": 1257,
+     "discountedLinePriceWithTax": 1257,
+     "proratedLinePrice": 1218,
+     "proratedLinePriceWithTax": 1218
+    },
+    {
+     "orderLineId": 5,
+     "linePrice": 42227,
+     "linePriceWithTax": 46450,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -9711,
+       "amountWithTax": -10683,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -665,
+       "amountWithTax": -731
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -460,
+       "amountWithTax": -506
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 3139
+      }
+     ],
+     "unitPrice": 8445,
+     "unitPriceWithTax": 9290,
+     "discountedUnitPrice": 6503,
+     "discountedUnitPriceWithTax": 7153,
+     "proratedUnitPrice": 6278,
+     "proratedUnitPriceWithTax": 6906,
+     "discountedLinePrice": 32516,
+     "discountedLinePriceWithTax": 35767,
+     "proratedLinePrice": 31391,
+     "proratedLinePriceWithTax": 34530
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [
+      {
+       "adjustmentSource": "PROMOTION:5",
+       "type": "PROMOTION",
+       "description": "promotion 5",
+       "amount": -445,
+       "amountWithTax": -534,
+       "data": {}
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 11
+      }
+     ],
+     "discountedPrice": 55,
+     "discountedPriceWithTax": 66
+    },
+    {
+     "shippingLineId": 2,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [
+      {
+       "adjustmentSource": "PROMOTION:5",
+       "type": "PROMOTION",
+       "description": "promotion 5",
+       "amount": -445,
+       "amountWithTax": -534,
+       "data": {}
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 11
+      }
+     ],
+     "discountedPrice": 55,
+     "discountedPriceWithTax": 66
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 460,
+     "priceWithTax": 552,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 92
+      }
+     ],
+     "source": "INTENT"
+    },
+    {
+     "surchargeId": 2,
+     "type": "surcharge",
+     "description": "fee 2",
+     "sku": "FEE2",
+     "price": 421,
+     "priceWithTax": 505,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 84
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 69455,
+   "subTotalWithTax": 74696,
+   "surchargeTotal": 881,
+   "surchargeTotalWithTax": 1057,
+   "shipping": 110,
+   "shippingWithTax": 132,
+   "total": 70446,
+   "totalWithTax": 75885,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 27606,
+     "taxTotal": 0
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 142,
+     "taxTotal": 10
+    },
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 10458,
+     "taxTotal": 2092
+    },
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 31391,
+     "taxTotal": 3139
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 110,
+     "taxTotal": 22
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 881,
+     "taxTotal": 176
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3,
+    4,
+    5
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -1501
+    },
+    {
+     "adjustmentSource": "PROMOTION:4",
+     "amount": -1038
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    5
+   ]
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 142,
+       "amountWithTax": 152,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 10
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 72,
+     "proratedUnitPriceWithTax": 77,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 143,
+     "proratedLinePriceWithTax": 153
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 35192,
+     "linePriceWithTax": 35192,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -8094,
+       "amountWithTax": -8094,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -504,
+       "amountWithTax": -504
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -349,
+       "amountWithTax": -349
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 17596,
+     "unitPriceWithTax": 17596,
+     "discountedUnitPrice": 13549,
+     "discountedUnitPriceWithTax": 13549,
+     "proratedUnitPrice": 13123,
+     "proratedUnitPriceWithTax": 13123,
+     "discountedLinePrice": 27098,
+     "discountedLinePriceWithTax": 27098,
+     "proratedLinePrice": 26245,
+     "proratedLinePriceWithTax": 26245
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 14114,
+     "linePriceWithTax": 16937,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3246,
+       "amountWithTax": -3895,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -243,
+       "amountWithTax": -292
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -167,
+       "amountWithTax": -200
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 2092
+      }
+     ],
+     "unitPrice": 14114,
+     "unitPriceWithTax": 16937,
+     "discountedUnitPrice": 10868,
+     "discountedUnitPriceWithTax": 13042,
+     "proratedUnitPrice": 10458,
+     "proratedUnitPriceWithTax": 12550,
+     "discountedLinePrice": 10868,
+     "discountedLinePriceWithTax": 13042,
+     "proratedLinePrice": 10458,
+     "proratedLinePriceWithTax": 12550
+    },
+    {
+     "orderLineId": 4,
+     "linePrice": 1632,
+     "linePriceWithTax": 1632,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -375,
+       "amountWithTax": -375,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -23,
+       "amountWithTax": -23
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -16,
+       "amountWithTax": -16
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 408,
+     "unitPriceWithTax": 408,
+     "discountedUnitPrice": 314,
+     "discountedUnitPriceWithTax": 314,
+     "proratedUnitPrice": 305,
+     "proratedUnitPriceWithTax": 305,
+     "discountedLinePrice": 1257,
+     "discountedLinePriceWithTax": 1257,
+     "proratedLinePrice": 1218,
+     "proratedLinePriceWithTax": 1218
+    },
+    {
+     "orderLineId": 5,
+     "linePrice": 42227,
+     "linePriceWithTax": 46450,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -9711,
+       "amountWithTax": -10683,
+       "data": {}
+      },
+      {
+       "adjustmentSource": "PROMOTION:3",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 3",
+       "amount": -665,
+       "amountWithTax": -731
+      },
+      {
+       "adjustmentSource": "PROMOTION:4",
+       "type": "DISTRIBUTED_ORDER_PROMOTION",
+       "description": "promotion 4",
+       "amount": -460,
+       "amountWithTax": -506
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 3139
+      }
+     ],
+     "unitPrice": 8445,
+     "unitPriceWithTax": 9290,
+     "discountedUnitPrice": 6503,
+     "discountedUnitPriceWithTax": 7153,
+     "proratedUnitPrice": 6278,
+     "proratedUnitPriceWithTax": 6906,
+     "discountedLinePrice": 32516,
+     "discountedLinePriceWithTax": 35767,
+     "proratedLinePrice": 31391,
+     "proratedLinePriceWithTax": 34530
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [
+      {
+       "adjustmentSource": "PROMOTION:5",
+       "type": "PROMOTION",
+       "description": "promotion 5",
+       "amount": -445,
+       "amountWithTax": -534,
+       "data": {}
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 11
+      }
+     ],
+     "discountedPrice": 55,
+     "discountedPriceWithTax": 66
+    },
+    {
+     "shippingLineId": 2,
+     "price": 500,
+     "priceWithTax": 600,
+     "discounts": [
+      {
+       "adjustmentSource": "PROMOTION:5",
+       "type": "PROMOTION",
+       "description": "promotion 5",
+       "amount": -445,
+       "amountWithTax": -534,
+       "data": {}
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 11
+      }
+     ],
+     "discountedPrice": 55,
+     "discountedPriceWithTax": 66
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 460,
+     "priceWithTax": 552,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 92
+      }
+     ],
+     "source": "INTENT"
+    },
+    {
+     "surchargeId": 2,
+     "type": "surcharge",
+     "description": "fee 2",
+     "sku": "FEE2",
+     "price": 421,
+     "priceWithTax": 505,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 84
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 69455,
+   "subTotalWithTax": 74696,
+   "surchargeTotal": 881,
+   "surchargeTotalWithTax": 1057,
+   "shipping": 110,
+   "shippingWithTax": 132,
+   "total": 70446,
+   "totalWithTax": 75885,
+   "taxSummary": [
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 27606,
+     "taxTotal": 0
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 142,
+     "taxTotal": 10
+    },
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 10458,
+     "taxTotal": 2092
+    },
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 31391,
+     "taxTotal": 3139
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 110,
+     "taxTotal": 22
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 881,
+     "taxTotal": 176
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1,
+    3,
+    4,
+    5
+   ],
+   "orderLevelDiscounts": [
+    {
+     "adjustmentSource": "PROMOTION:3",
+     "amount": -1501
+    },
+    {
+     "adjustmentSource": "PROMOTION:4",
+     "amount": -1038
+    }
+   ],
+   "grossPricedLineIds": [
+    1,
+    5
+   ]
+  }
+ },
+ "5 lines, gross, rate-group": {
+  "first": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 352,
+       "amountWithTax": 377,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 25
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 353,
+     "proratedUnitPriceWithTax": 378,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 353,
+     "proratedLinePriceWithTax": 378
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 18461,
+     "linePriceWithTax": 20307,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -2350,
+       "amountWithTax": -2585,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 1611
+      }
+     ],
+     "unitPrice": 6154,
+     "unitPriceWithTax": 6769,
+     "discountedUnitPrice": 5370,
+     "discountedUnitPriceWithTax": 5907,
+     "proratedUnitPrice": 5370,
+     "proratedUnitPriceWithTax": 5907,
+     "discountedLinePrice": 16111,
+     "discountedLinePriceWithTax": 17722,
+     "proratedLinePrice": 16111,
+     "proratedLinePriceWithTax": 17722
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 75275,
+     "linePriceWithTax": 75275,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -10538,
+       "amountWithTax": -10538,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 15055,
+     "unitPriceWithTax": 15055,
+     "discountedUnitPrice": 12947,
+     "discountedUnitPriceWithTax": 12947,
+     "proratedUnitPrice": 12947,
+     "proratedUnitPriceWithTax": 12947,
+     "discountedLinePrice": 64737,
+     "discountedLinePriceWithTax": 64737,
+     "proratedLinePrice": 64737,
+     "proratedLinePriceWithTax": 64737
+    },
+    {
+     "orderLineId": 4,
+     "linePrice": 31836,
+     "linePriceWithTax": 38204,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3714,
+       "amountWithTax": -4457,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 5625
+      }
+     ],
+     "unitPrice": 15918,
+     "unitPriceWithTax": 19102,
+     "discountedUnitPrice": 14061,
+     "discountedUnitPriceWithTax": 16874,
+     "proratedUnitPrice": 14061,
+     "proratedUnitPriceWithTax": 16874,
+     "discountedLinePrice": 28122,
+     "discountedLinePriceWithTax": 33747,
+     "proratedLinePrice": 28122,
+     "proratedLinePriceWithTax": 33747
+    },
+    {
+     "orderLineId": 5,
+     "linePrice": 26859,
+     "linePriceWithTax": 29545,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3418,
+       "amountWithTax": -3760,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 62,
+       "amountWithTax": 66,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 4
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 2344
+      }
+     ],
+     "unitPrice": 5372,
+     "unitPriceWithTax": 5909,
+     "discountedUnitPrice": 4688,
+     "discountedUnitPriceWithTax": 5157,
+     "proratedUnitPrice": 4700,
+     "proratedUnitPriceWithTax": 5170,
+     "discountedLinePrice": 23441,
+     "discountedLinePriceWithTax": 25785,
+     "proratedLinePrice": 23503,
+     "proratedLinePriceWithTax": 25851
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 437,
+     "priceWithTax": 524,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 87
+      }
+     ],
+     "source": "INTENT"
+    },
+    {
+     "surchargeId": 2,
+     "type": "surcharge",
+     "description": "fee 2",
+     "sku": "FEE2",
+     "price": 43,
+     "priceWithTax": 52,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 9
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 132826,
+   "subTotalWithTax": 142435,
+   "surchargeTotal": 480,
+   "surchargeTotalWithTax": 576,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 133723,
+   "totalWithTax": 143511,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 28475,
+     "taxTotal": 5625
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 414,
+     "taxTotal": 29
+    },
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 39614,
+     "taxTotal": 3955
+    },
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 64737,
+     "taxTotal": 0
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 480,
+     "taxTotal": 96
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  },
+  "again": {
+   "lines": [
+    {
+     "orderLineId": 1,
+     "linePrice": 1,
+     "linePriceWithTax": 1,
+     "adjustments": [],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 352,
+       "amountWithTax": 377,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 25
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 1,
+     "unitPriceWithTax": 1,
+     "discountedUnitPrice": 1,
+     "discountedUnitPriceWithTax": 1,
+     "proratedUnitPrice": 353,
+     "proratedUnitPriceWithTax": 378,
+     "discountedLinePrice": 1,
+     "discountedLinePriceWithTax": 1,
+     "proratedLinePrice": 353,
+     "proratedLinePriceWithTax": 378
+    },
+    {
+     "orderLineId": 2,
+     "linePrice": 18461,
+     "linePriceWithTax": 20307,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -2350,
+       "amountWithTax": -2585,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 1611
+      }
+     ],
+     "unitPrice": 6154,
+     "unitPriceWithTax": 6769,
+     "discountedUnitPrice": 5370,
+     "discountedUnitPriceWithTax": 5907,
+     "proratedUnitPrice": 5370,
+     "proratedUnitPriceWithTax": 5907,
+     "discountedLinePrice": 16111,
+     "discountedLinePriceWithTax": 17722,
+     "proratedLinePrice": 16111,
+     "proratedLinePriceWithTax": 17722
+    },
+    {
+     "orderLineId": 3,
+     "linePrice": 75275,
+     "linePriceWithTax": 75275,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -10538,
+       "amountWithTax": -10538,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Zero Tax",
+       "taxRate": 0,
+       "amount": 0
+      }
+     ],
+     "unitPrice": 15055,
+     "unitPriceWithTax": 15055,
+     "discountedUnitPrice": 12947,
+     "discountedUnitPriceWithTax": 12947,
+     "proratedUnitPrice": 12947,
+     "proratedUnitPriceWithTax": 12947,
+     "discountedLinePrice": 64737,
+     "discountedLinePriceWithTax": 64737,
+     "proratedLinePrice": 64737,
+     "proratedLinePriceWithTax": 64737
+    },
+    {
+     "orderLineId": 4,
+     "linePrice": 31836,
+     "linePriceWithTax": 38204,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3714,
+       "amountWithTax": -4457,
+       "data": {}
+      }
+     ],
+     "charges": [],
+     "taxLines": [
+      {
+       "description": "Default Standard",
+       "taxRate": 20,
+       "amount": 5625
+      }
+     ],
+     "unitPrice": 15918,
+     "unitPriceWithTax": 19102,
+     "discountedUnitPrice": 14061,
+     "discountedUnitPriceWithTax": 16874,
+     "proratedUnitPrice": 14061,
+     "proratedUnitPriceWithTax": 16874,
+     "discountedLinePrice": 28122,
+     "discountedLinePriceWithTax": 33747,
+     "proratedLinePrice": 28122,
+     "proratedLinePriceWithTax": 33747
+    },
+    {
+     "orderLineId": 5,
+     "linePrice": 26859,
+     "linePriceWithTax": 29545,
+     "adjustments": [
+      {
+       "adjustmentSource": "PROMOTION:1",
+       "type": "PROMOTION",
+       "description": "promotion 1",
+       "amount": -3418,
+       "amountWithTax": -3760,
+       "data": {}
+      }
+     ],
+     "charges": [
+      {
+       "adjustmentSource": "deposit",
+       "description": "Deposit",
+       "amount": 62,
+       "amountWithTax": 66,
+       "taxLines": [
+        {
+         "description": "Deposit VAT",
+         "taxRate": 7,
+         "amount": 4
+        }
+       ]
+      }
+     ],
+     "taxLines": [
+      {
+       "description": "Default Reduced",
+       "taxRate": 10,
+       "amount": 2344
+      }
+     ],
+     "unitPrice": 5372,
+     "unitPriceWithTax": 5909,
+     "discountedUnitPrice": 4688,
+     "discountedUnitPriceWithTax": 5157,
+     "proratedUnitPrice": 4700,
+     "proratedUnitPriceWithTax": 5170,
+     "discountedLinePrice": 23441,
+     "discountedLinePriceWithTax": 25785,
+     "proratedLinePrice": 23503,
+     "proratedLinePriceWithTax": 25851
+    }
+   ],
+   "shippingLines": [
+    {
+     "shippingLineId": 1,
+     "price": 417,
+     "priceWithTax": 500,
+     "discounts": [],
+     "taxLines": [
+      {
+       "description": "shipping tax",
+       "taxRate": 20,
+       "amount": 83
+      }
+     ],
+     "discountedPrice": 417,
+     "discountedPriceWithTax": 500
+    }
+   ],
+   "surcharges": [
+    {
+     "surchargeId": 1,
+     "type": "surcharge",
+     "description": "fee 1",
+     "sku": "FEE1",
+     "price": 437,
+     "priceWithTax": 524,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 87
+      }
+     ],
+     "source": "INTENT"
+    },
+    {
+     "surchargeId": 2,
+     "type": "surcharge",
+     "description": "fee 2",
+     "sku": "FEE2",
+     "price": 43,
+     "priceWithTax": 52,
+     "taxLines": [
+      {
+       "description": "VAT",
+       "taxRate": 20,
+       "amount": 9
+      }
+     ],
+     "source": "INTENT"
+    }
+   ],
+   "subTotal": 132826,
+   "subTotalWithTax": 142435,
+   "surchargeTotal": 480,
+   "surchargeTotalWithTax": 576,
+   "shipping": 417,
+   "shippingWithTax": 500,
+   "total": 133723,
+   "totalWithTax": 143511,
+   "taxSummary": [
+    {
+     "description": "Default Standard",
+     "taxRate": 20,
+     "taxBase": 28475,
+     "taxTotal": 5625
+    },
+    {
+     "description": "Deposit VAT",
+     "taxRate": 7,
+     "taxBase": 414,
+     "taxTotal": 29
+    },
+    {
+     "description": "Default Reduced",
+     "taxRate": 10,
+     "taxBase": 39614,
+     "taxTotal": 3955
+    },
+    {
+     "description": "Default Zero Tax",
+     "taxRate": 0,
+     "taxBase": 64737,
+     "taxTotal": 0
+    },
+    {
+     "description": "shipping tax",
+     "taxRate": 20,
+     "taxBase": 417,
+     "taxTotal": 83
+    },
+    {
+     "description": "VAT",
+     "taxRate": 20,
+     "taxBase": 480,
+     "taxTotal": 96
+    }
+   ],
+   "status": "final",
+   "promotions": [
+    1
+   ],
+   "orderLevelDiscounts": [],
+   "grossPricedLineIds": [
+    1,
+    2,
+    3,
+    4,
+    5
+   ]
+  }
+ },
+ "8 lines, net, line": {
+  "totalWithTax": 332774,
+  "sha256": "243e1f9415e2e70faa4eea5a24b5380e10cd92e74d185ac8f3a4efea8df77390"
+ },
+ "8 lines, gross, line": {
+  "totalWithTax": 226093,
+  "sha256": "1980ee8ca71a23954a2165b51d731316932e21b4fdc2e53d029a5959607324b2"
+ },
+ "8 lines, net, rate-group": {
+  "totalWithTax": 195416,
+  "sha256": "861b51948c22c9d139a44551c96cd74b3088ca66b01e2bd50c4b9de1ea9fea3a"
+ },
+ "8 lines, gross, rate-group": {
+  "totalWithTax": 148614,
+  "sha256": "66fbe4bc7591d51de2ead4e3f2ead873757c99810d969c8522151350645e9585"
+ },
+ "13 lines, net, line": {
+  "totalWithTax": 363190,
+  "sha256": "6b8a23a875484f89649a5bdffa8ae393ee29ad753ae3858d2ebb4d8c5d73bd5b"
+ },
+ "13 lines, gross, line": {
+  "totalWithTax": 182195,
+  "sha256": "0fbceffb1cbc53d2d4b7eed518ab9027b40cbce1a669d270c4ce8ea80e172323"
+ },
+ "13 lines, net, rate-group": {
+  "totalWithTax": 190148,
+  "sha256": "de0e1cb725d6b03a7bd441dc2533dcb3b75c6b68060250a9a488b1002ac00fa6"
+ },
+ "13 lines, gross, rate-group": {
+  "totalWithTax": 194490,
+  "sha256": "5a4438025764b879b4ceb9c6b08eb97267ae58e8bf3f91d126b01c1d54708cd1"
+ },
+ "20 lines, net, line": {
+  "totalWithTax": 476355,
+  "sha256": "b8f0b4be18b7fb22f4de872d6f5c68a8b209d5b2faf9b52c3b032726cceb8f9e"
+ },
+ "20 lines, gross, line": {
+  "totalWithTax": 417829,
+  "sha256": "c2ba9ec37723e184cf7a097226360f54315faa0cb83b773abba3d348d0ad1390"
+ },
+ "20 lines, net, rate-group": {
+  "totalWithTax": 526562,
+  "sha256": "68086ea1efa2571da78e3432d96ed92e0e4f4c16efa503923161ba045585a2b1"
+ },
+ "20 lines, gross, rate-group": {
+  "totalWithTax": 395810,
+  "sha256": "04b393e984fedf2cccf746a6d269f19750af79ee2678bbdb7163e4b1a8a4b5f4"
+ },
+ "60 lines, net, line": {
+  "totalWithTax": 1256892,
+  "sha256": "3b110589b79efd12c85680709bd0146954a60f71044c9866ae9154dbc9b405a6"
+ },
+ "60 lines, gross, line": {
+  "totalWithTax": 1874319,
+  "sha256": "f1a15498d70751e1b83957f2e4e46cb75ec40f7c3a3bc362d34168dbcf616a80"
+ },
+ "60 lines, net, rate-group": {
+  "totalWithTax": 1765755,
+  "sha256": "5eb5657a8b3efc5a7f5b21ebabb16ad57dbfdadc47e251ce2220dcd5c1805558"
+ },
+ "60 lines, gross, rate-group": {
+  "totalWithTax": 1352800,
+  "sha256": "fff7005bef5b3623bd31f4b9079c6a534f77267fae7dd5a25b3c1a141d4f37f9"
+ },
+ "200 lines, net, line": {
+  "totalWithTax": 5354856,
+  "sha256": "45f6ff8366a47b0fdbda5453c9a77c477bd5f36dcdabbe6deee15f94f46c8bc2"
+ },
+ "200 lines, gross, line": {
+  "totalWithTax": 5118256,
+  "sha256": "31506647c24f09375b92d796bcd214500cd6a105fd2c5f3b6369d1efd7f25ea2"
+ },
+ "200 lines, net, rate-group": {
+  "totalWithTax": 4364121,
+  "sha256": "5d751b39b16f0d86f2722e25243887e97ab85ff857338ddb58f5eaab12d38d34"
+ },
+ "200 lines, gross, rate-group": {
+  "totalWithTax": 6605921,
+  "sha256": "af143b59e4111b77f3eea46f24cc87a461b3ac80e31bc9269b0847a676758b37"
+ }
+}

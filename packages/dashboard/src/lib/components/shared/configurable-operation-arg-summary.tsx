@@ -10,7 +10,7 @@ import { extractFieldOptions, resolveInputComponentId } from '@/vdb/framework/fo
 import { transformValue } from '@/vdb/framework/form-engine/value-transformers.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Plural, useLingui } from '@lingui/react/macro';
@@ -109,9 +109,9 @@ function DefaultArgSummary({ value, fieldDef }: Readonly<DashboardFormComponentS
 }
 
 function CurrencySummary({ value }: Readonly<DashboardFormComponentSummaryProps>) {
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const { formatCurrency, toMajorUnits, formatNumber } = useLocalFormat();
-    const currencyCode = activeChannel?.defaultCurrencyCode;
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     return (
         <>
             {currencyCode
