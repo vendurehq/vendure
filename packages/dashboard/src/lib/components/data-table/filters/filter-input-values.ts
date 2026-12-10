@@ -54,7 +54,7 @@ export function parseNumberFilter(incomingValue: Record<string, any> | undefined
     }
     return {
         operator,
-        value: typeof storedValue === 'number' ? storedValue.toString() : '',
+        value: toFilterInputText(storedValue),
         minValue: '',
         maxValue: '',
     };
