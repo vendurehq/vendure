@@ -9,6 +9,7 @@ import {
 } from '@/vdb/components/ui/sidebar.js';
 import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashboard-extensions.js';
 import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
+import { isShellWithoutStoreSwitcher } from '@/vdb/utils/shell-without-store-switcher.js';
 import * as React from 'react';
 import { ContentLanguageMenu } from './content-language-menu.js';
 import { MarketPicker } from './market-picker.js';
@@ -21,11 +22,13 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     return (
         extensionsLoaded && (
             <Sidebar collapsible="icon" variant="sidebar" {...props} side="start">
-                <SidebarHeader>
-                    <ScopeSwitcher />
-                    <MarketPicker />
-                    <ContentLanguageMenu />
-                </SidebarHeader>
+                {isShellWithoutStoreSwitcher() ? null : (
+                    <SidebarHeader>
+                        <ScopeSwitcher />
+                        <MarketPicker />
+                        <ContentLanguageMenu />
+                    </SidebarHeader>
+                )}
                 <SidebarContent>
                     <NavMain items={sections} />
                 </SidebarContent>

@@ -11,6 +11,7 @@ import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { isShellWithoutStoreSwitcher } from '@/vdb/utils/shell-without-store-switcher.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDebounce } from '@uidotdev/usehooks';
@@ -24,8 +25,10 @@ import {
     ResumeProductVariantsInStoreBulkAction,
     UnlistProductVariantsFromStoreBulkAction,
 } from './components/product-variant-bulk-actions.js';
-import { productVariantListDocument } from './product-variants.graphql.js';
 import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-filter.js';
+import { productVariantListDocument } from './product-variants.graphql.js';
+
+import { VariantPriceSummaryCell } from './components/variant-prices/variant-price-summary-cell.js';
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants')({
     component: ProductListPage,
@@ -45,6 +48,9 @@ const PickAStoreForPurchasableCell = () => (
     <PickAStorePrompt message={<Trans>Pick a Store to see purchasable status</Trans>} />
 );
 const disabledColumn = { meta: { disabled: true } };
+const BasePricesCell = ({ row }: { row: { original: { id: string } } }) => (
+    <VariantPriceSummaryCell productVariantId={row.original.id} />
+);
 
 function ProductListPage() {
     const { formatCurrencyName } = useLocalFormat();
@@ -56,6 +62,7 @@ function ProductListPage() {
     const { scope, store } = useScope();
     // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    const withoutStoreSwitcher = isShellWithoutStoreSwitcher();
 
     const filterBanner = purchasableFilter.error ? (
         <Alert variant="destructive" data-testid="purchasable-filter-error">
@@ -193,25 +200,33 @@ function ProductListPage() {
             additionalColumns={{
                 ...owner.additionalColumns,
                 ...purchasableFilter.additionalColumns,
-                ...(hasNoStore
+                ...(hasNoStore && withoutStoreSwitcher
                     ? {
                           pricePrompt: {
-                              header: t`Price with tax`,
+                              header: t`Base prices`,
                               enableSorting: false,
-                              cell: PickAStoreForPriceCell,
-                          },
-                          stockPrompt: {
-                              header: t`Stock levels`,
-                              enableSorting: false,
-                              cell: PickAStoreForStockCell,
-                          },
-                          purchasablePrompt: {
-                              header: t`Purchasable`,
-                              enableSorting: false,
-                              cell: PickAStoreForPurchasableCell,
+                              cell: BasePricesCell,
                           },
                       }
-                    : {}),
+                    : hasNoStore
+                      ? {
+                            pricePrompt: {
+                                header: t`Price with tax`,
+                                enableSorting: false,
+                                cell: PickAStoreForPriceCell,
+                            },
+                            stockPrompt: {
+                                header: t`Stock levels`,
+                                enableSorting: false,
+                                cell: PickAStoreForStockCell,
+                            },
+                            purchasablePrompt: {
+                                header: t`Purchasable`,
+                                enableSorting: false,
+                                cell: PickAStoreForPurchasableCell,
+                            },
+                        }
+                      : {}),
                 facetValueId: {
                     header: '',
                     cell: () => null,

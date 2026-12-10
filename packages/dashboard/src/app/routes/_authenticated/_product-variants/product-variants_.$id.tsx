@@ -1,4 +1,5 @@
 import { MoneyInput } from '@/vdb/components/data-input/money-input.js';
+import { ContentLanguageSelector } from '@/vdb/components/layout/content-language-selector.js';
 import { applyControlProps } from '@/vdb/components/shared/apply-control-props.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
@@ -40,6 +41,7 @@ import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { useMarketPicker } from '@/vdb/hooks/use-market-picker.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { isShellWithoutStoreSwitcher } from '@/vdb/utils/shell-without-store-switcher.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
@@ -148,6 +150,8 @@ function ProductVariantDetailPage() {
     priceLayoutRef.current = priceLayout;
     // The purchasable status exists per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
+    // Without the sidebar's Store switcher, the page picks its own content language
+    const withoutStoreSwitcher = isShellWithoutStoreSwitcher();
     const { hasPermissions } = usePermissions();
     // Inline option creation calls createProductOption, which requires create permissions
     // server-side — gate the create-new path so it fails with a clear message, not a toast.
@@ -623,6 +627,7 @@ function ProductVariantDetailPage() {
             <PageActionBar>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
                     <div className="flex items-center gap-4">
+                        {withoutStoreSwitcher && <ContentLanguageSelector className="w-36" />}
                         <Controller
                             control={form.control}
                             name="enabled"
@@ -1143,7 +1148,13 @@ function ProductVariantDetailPage() {
 
                 {entity && (
                     <PageBlock column="side" blockId="purchasable" title={<Trans>Purchasable</Trans>}>
-                        {hasNoStore ? (
+                        {hasNoStore && withoutStoreSwitcher ? (
+                            <p className="text-sm text-muted-foreground">
+                                <Trans>
+                                    Whether the variant can be bought is shown for each Store, under Stores.
+                                </Trans>
+                            </p>
+                        ) : hasNoStore ? (
                             <PickAStorePrompt
                                 message={<Trans>Pick a Store to see whether the variant can be bought</Trans>}
                             />
