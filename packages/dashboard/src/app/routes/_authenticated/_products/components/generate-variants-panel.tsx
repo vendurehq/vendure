@@ -2,14 +2,15 @@ import { ConfirmationDialog } from '@/vdb/components/shared/confirmation-dialog.
 import { Button } from '@/vdb/components/ui/button.js';
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
 import { Form } from '@/vdb/components/ui/form.js';
-import { Input } from '@/vdb/components/ui/input.js';
+import { InputGroup, InputGroupAddon, InputGroupInput } from '@/vdb/components/ui/input-group.js';
+import { EmptyState } from '@/vdb/components/ui/state-views.js';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { api } from '@/vdb/graphql/api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { Save, Search } from 'lucide-react';
+import { ChevronLeft, Save, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -136,16 +137,17 @@ export function GenerateVariantsPanel({
             <div className="space-y-4">
                 {showVariantTools && (
                     <div className="flex items-center gap-3">
-                        <div className="relative w-full max-w-sm">
-                            <Search className="absolute left-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
-                            <Input
+                        <InputGroup className="max-w-sm">
+                            <InputGroupAddon>
+                                <Search />
+                            </InputGroupAddon>
+                            <InputGroupInput
                                 value={filter}
                                 onChange={e => setFilter(e.target.value)}
                                 placeholder={t`Filter variants...`}
-                                className="pl-8"
                                 data-testid="variant-filter-input"
                             />
-                        </div>
+                        </InputGroup>
                         <div className="text-sm text-muted-foreground">
                             {(() => {
                                 // Hoist locals so Lingui extracts named placeholders
@@ -201,11 +203,12 @@ export function GenerateVariantsPanel({
                     <TableBody>
                         {filteredVariants.length === 0 && (
                             <TableRow>
-                                <TableCell
-                                    colSpan={showVariantTools ? 5 : 3}
-                                    className="text-center text-muted-foreground py-8"
-                                >
-                                    <Trans>No variants match the current filter.</Trans>
+                                <TableCell colSpan={showVariantTools ? 5 : 3}>
+                                    <EmptyState
+                                        size="sm"
+                                        icon={<SearchX />}
+                                        title={<Trans>No variants match the current filter.</Trans>}
+                                    />
                                 </TableCell>
                             </TableRow>
                         )}
@@ -251,21 +254,16 @@ export function GenerateVariantsPanel({
                                     description={onBack.confirmation.description}
                                     onConfirm={onBack.handler}
                                 >
-                                    <button
-                                        type="button"
-                                        className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                                    >
-                                        ← <Trans>Back</Trans>
-                                    </button>
+                                    <Button type="button" variant="outline">
+                                        <ChevronLeft data-icon="inline-start" />
+                                        <Trans>Back</Trans>
+                                    </Button>
                                 </ConfirmationDialog>
                             ) : (
-                                <button
-                                    type="button"
-                                    onClick={onBack.handler}
-                                    className="text-sm text-muted-foreground hover:text-foreground transition-colors"
-                                >
-                                    ← <Trans>Back</Trans>
-                                </button>
+                                <Button type="button" variant="outline" onClick={onBack.handler}>
+                                    <ChevronLeft data-icon="inline-start" />
+                                    <Trans>Back</Trans>
+                                </Button>
                             ))}
                     </div>
                     <Button

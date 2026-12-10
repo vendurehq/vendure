@@ -8,7 +8,9 @@ import {
     useRouterState,
 } from '@tanstack/react-router';
 import { ReactNode, useEffect, useMemo, useState } from 'react';
+import { removeBootSplash } from '../../../app/boot-splash.js';
 import { ErrorPage } from '../../components/shared/error-page.js';
+import { ErrorState } from '../../components/ui/state-views.js';
 import { AUTHENTICATED_ROUTE_PREFIX } from '../../constants.js';
 import { useDashboardExtensions } from '../extension-api/use-dashboard-extensions.js';
 import { extensionRoutes } from './page-api.js';
@@ -75,6 +77,7 @@ export const useExtendedRouter = (
                     path: `/${pathWithoutLeadingSlash}`,
                     getParentRoute: () => authenticatedRoute,
                     loader: config.loader,
+                    staticData: config.staticData,
                     validateSearch: config.validateSearch,
                     component: () => config.component(newRoute),
                     errorComponent: ({ error }) => <ErrorPage error={error} />,
@@ -105,6 +108,7 @@ export const useExtendedRouter = (
                     path: `/${pathWithoutLeadingSlash}`,
                     getParentRoute: () => routeTree,
                     loader: config.loader,
+                    staticData: config.staticData,
                     validateSearch: config.validateSearch,
                     component: () => config.component(newRoute),
                     errorComponent: ({ error }) => <ErrorPage error={error} />,
@@ -165,14 +169,19 @@ function RouterLoadGuard({ children }: Readonly<{ children: ReactNode }>) {
     // so a router that still has no matches at that time did not start to load.
     const [mountedRouter, setMountedRouter] = useState<AnyRouter>();
     useEffect(() => setMountedRouter(router), [router]);
+    const showsMessage = hasNoMatches && mountedRouter === router;
+    // A router that loaded no route never resolves, so the boot screen would cover the message.
+    useEffect(() => {
+        if (showsMessage) {
+            removeBootSplash();
+        }
+    }, [showsMessage]);
 
     return (
         <>
             {children}
-            {hasNoMatches && mountedRouter === router ? (
-                <div className="text-destructive p-6">
-                    The Dashboard router did not load a route. Reload the page.
-                </div>
+            {showsMessage ? (
+                <ErrorState title="The Dashboard router did not load a route. Reload the page." />
             ) : null}
         </>
     );

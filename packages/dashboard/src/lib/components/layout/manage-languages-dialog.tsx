@@ -13,6 +13,7 @@ import { Label } from '@/vdb/components/ui/label.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { Separator } from '@/vdb/components/ui/separator.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
+import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, VariablesOf } from '@/vdb/graphql/graphql.js';
 import { schemaLanguageCodes as globalLanguageCodes } from '@/vdb/graphql/schema-enums.js';
@@ -103,13 +104,15 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
     // Queries
     const {
         data: globalSettingsData,
-        isLoading: globalSettingsLoading,
-        error: globalSettingsError,
+        fetchStatus: globalSettingsFetchStatus,
+        refetch: refetchGlobalSettings,
     } = useQuery({
         queryKey: ['globalSettings', 'languages'],
         queryFn: () => api.query(globalSettingsLanguagesDocument),
         enabled: open && canReadGlobalSettings,
     });
+    // Also true while "Try again" runs after a failure
+    const globalSettingsLoading = !globalSettingsData && globalSettingsFetchStatus !== 'idle';
 
     // Mutations
     const updateGlobalSettingsMutation = useMutation({
@@ -196,8 +199,10 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                 promises.push(
                     updateMarketMutation.mutateAsync({
                         id: displayMarket.id,
-                        availableLanguageCodes: marketLanguages as UpdateMarketInput['availableLanguageCodes'],
-                        defaultLanguageCode: marketDefaultLanguage as UpdateMarketInput['defaultLanguageCode'],
+                        availableLanguageCodes:
+                            marketLanguages as UpdateMarketInput['availableLanguageCodes'],
+                        defaultLanguageCode:
+                            marketDefaultLanguage as UpdateMarketInput['defaultLanguageCode'],
                     }),
                 );
             }
@@ -236,7 +241,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
 
     return (
         <Dialog open={open} onOpenChange={onClose}>
-            <DialogContent className="max-w-2xl max-h-[80vh] overflow-y-auto">
+            <DialogContent size="lg" className="max-h-[80vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>
                         <Trans>Manage Languages</Trans>
@@ -250,7 +255,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                     {/* Global Settings Section */}
                     <div>
                         <div className="flex items-center gap-2 mb-3">
-                            <h3 className="font-semibold">
+                            <h3 className="text-style-card-title">
                                 <Trans>Global Languages</Trans>
                             </h3>
                             {!canReadGlobalSettings && <Lock className="h-4 w-4 text-muted-foreground" />}
@@ -264,16 +269,16 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                 </span>
                             </div>
                         ) : globalSettingsLoading ? (
-                            <div className="text-sm text-muted-foreground">
-                                <Trans>Loading global settings...</Trans>
-                            </div>
-                        ) : globalSettingsError ? (
-                            <div className="flex items-center gap-2 p-3 bg-destructive/10 rounded-md">
-                                <AlertCircle className="h-4 w-4 text-destructive" />
-                                <span className="text-sm text-destructive">
-                                    <Trans>Failed to load global settings</Trans>
-                                </span>
-                            </div>
+                            <LoadingState
+                                variant="spinner"
+                                label={<Trans>Loading global settings...</Trans>}
+                            />
+                        ) : !globalSettingsData ? (
+                            <ErrorState
+                                size="sm"
+                                title={<Trans>Failed to load global settings</Trans>}
+                                onRetry={() => refetchGlobalSettings()}
+                            />
                         ) : (
                             <div className="space-y-2">
                                 <Label>
@@ -305,7 +310,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                             {/* Market Settings Section */}
                             <div>
                                 <div className="flex items-center gap-2 mb-3">
-                                    <h3 className="font-semibold">
+                                    <h3 className="text-style-card-title">
                                         <Trans>Market Languages</Trans> -{' '}
                                         <ChannelCodeLabel code={displayMarket.code} />
                                     </h3>
@@ -337,7 +342,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                                     availableLanguageCodes={globalLanguages}
                                                 />
                                             </div>
-                                            {globalLanguages.length === 0 ? (
+                                            {!globalSettingsData ? null : globalLanguages.length === 0 ? (
                                                 <p className="text-xs text-muted-foreground">
                                                     <Trans>No global languages configured</Trans>
                                                 </p>

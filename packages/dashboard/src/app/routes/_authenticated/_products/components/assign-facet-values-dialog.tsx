@@ -5,7 +5,6 @@ import { toast } from 'sonner';
 import { FacetValueChip } from '@/vdb/components/shared/facet-value-chip.js';
 import { FacetValue, FacetValueSelector } from '@/vdb/components/shared/facet-value-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import {
     Dialog,
     DialogContent,
@@ -14,8 +13,11 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/vdb/components/ui/table.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { plural } from '@lingui/core/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 
 import { getDetailQueryOptions } from '@/vdb/framework/page/use-detail-page.js';
 
@@ -73,7 +75,17 @@ export function AssignFacetValuesDialog({
     const { mutate, isPending } = useMutation({
         mutationFn,
         onSuccess: () => {
-            toast.success(t`Successfully updated facet values for ${entityIdsLength} ${entityType}`);
+            toast.success(
+                entityType === 'products'
+                    ? plural(entityIdsLength, {
+                          one: 'Successfully updated facet values for # product',
+                          other: 'Successfully updated facet values for # products',
+                      })
+                    : plural(entityIdsLength, {
+                          one: 'Successfully updated facet values for # variant',
+                          other: 'Successfully updated facet values for # variants',
+                      }),
+            );
             onSuccess?.();
             onOpenChange(false);
             // Reset state
@@ -86,13 +98,23 @@ export function AssignFacetValuesDialog({
             });
         },
         onError: () => {
-            toast.error(`Failed to update facet values for ${entityIdsLength} ${entityType}`);
+            toast.error(
+                entityType === 'products'
+                    ? plural(entityIdsLength, {
+                          one: 'Failed to update facet values for # product',
+                          other: 'Failed to update facet values for # products',
+                      })
+                    : plural(entityIdsLength, {
+                          one: 'Failed to update facet values for # variant',
+                          other: 'Failed to update facet values for # variants',
+                      }),
+            );
         },
     });
 
     const handleAssign = () => {
         if (selectedValues.length === 0 && !facetValuesRemoved) {
-            toast.error('Please select at least one facet value or make changes to existing ones');
+            toast.error(t`Please select at least one facet value or make changes to existing ones`);
             return;
         }
 
@@ -152,7 +174,8 @@ export function AssignFacetValuesDialog({
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent
-                className="sm:max-w-[800px] max-h-[80vh] overflow-hidden flex flex-col"
+                size="xl"
+                className="max-h-[80vh] overflow-hidden flex flex-col"
                 onKeyDown={event => event.stopPropagation()}
             >
                 <DialogHeader>
@@ -160,9 +183,19 @@ export function AssignFacetValuesDialog({
                         <Trans>Edit facet values</Trans>
                     </DialogTitle>
                     <DialogDescription>
-                        <Trans>
-                            Add or remove facet values for {entityIds.length} {entityType}
-                        </Trans>
+                        {entityType === 'products' ? (
+                            <Plural
+                                value={entityIdsLength}
+                                one="Add or remove facet values for # product"
+                                other="Add or remove facet values for # products"
+                            />
+                        ) : (
+                            <Plural
+                                value={entityIdsLength}
+                                one="Add or remove facet values for # variant"
+                                other="Add or remove facet values for # variants"
+                            />
+                        )}
                     </DialogDescription>
                 </DialogHeader>
 
@@ -172,10 +205,7 @@ export function AssignFacetValuesDialog({
                         <div className="text-sm font-medium">
                             <Trans>Add facet value</Trans>
                         </div>
-                        <FacetValueSelector
-                            onValueSelect={handleFacetValueSelect}
-                            placeholder="Search facet values..."
-                        />
+                        <FacetValueSelector onValueSelect={handleFacetValueSelect} />
                     </div>
 
                     {/* Entities table */}
@@ -183,68 +213,65 @@ export function AssignFacetValuesDialog({
                         {isLoading ? (
                             <LoadingState variant="spinner" className="py-8" />
                         ) : items ? (
-                            <div className="border rounded-md">
-                                <table className="w-full">
-                                    <thead className="bg-muted/50">
-                                        <tr>
-                                            <th className="text-left p-3 text-sm font-medium">
-                                                <Trans>
-                                                    {entityType === 'products' ? 'Product' : 'Variant'}
-                                                </Trans>
-                                            </th>
-                                            {entityType === 'variants' && (
-                                                <th className="text-left p-3 text-sm font-medium">
-                                                    <Trans>SKU</Trans>
-                                                </th>
+                            <Table>
+                                <TableHeader>
+                                    <TableRow>
+                                        <TableHead>
+                                            {entityType === 'products' ? (
+                                                <Trans>Product</Trans>
+                                            ) : (
+                                                <Trans>Variant</Trans>
                                             )}
-                                            <th className="text-left p-3 text-sm font-medium">
-                                                <Trans>Current facet values</Trans>
-                                            </th>
-                                        </tr>
-                                    </thead>
-                                    <tbody>
-                                        {items.map((entity: EntityWithFacetValues) => {
-                                            const displayFacetValues = getDisplayFacetValues(entity);
-                                            return (
-                                                <tr key={entity.id} className="border-t">
-                                                    <td className="p-3 align-top">
-                                                        <div className="font-medium">{entity.name}</div>
-                                                    </td>
-                                                    {entityType === 'variants' && (
-                                                        <td className="p-3 align-top">
-                                                            <div className="text-sm text-muted-foreground">
-                                                                {entity.sku}
-                                                            </div>
-                                                        </td>
-                                                    )}
-                                                    <td className="p-3">
-                                                        <div className="flex flex-wrap gap-2">
-                                                            {displayFacetValues.map(facetValue => (
-                                                                <FacetValueChip
-                                                                    key={facetValue.id}
-                                                                    facetValue={facetValue}
-                                                                    removable={true}
-                                                                    onRemove={() =>
-                                                                        removeFacetValue(
-                                                                            entity.id,
-                                                                            facetValue.id,
-                                                                        )
-                                                                    }
-                                                                />
-                                                            ))}
-                                                            {displayFacetValues.length === 0 && (
-                                                                <div className="text-sm text-muted-foreground">
-                                                                    <Trans>No facet values</Trans>
-                                                                </div>
-                                                            )}
+                                        </TableHead>
+                                        {entityType === 'variants' && (
+                                            <TableHead>
+                                                <Trans>SKU</Trans>
+                                            </TableHead>
+                                        )}
+                                        <TableHead>
+                                            <Trans>Current facet values</Trans>
+                                        </TableHead>
+                                    </TableRow>
+                                </TableHeader>
+                                <TableBody>
+                                    {items.map((entity: EntityWithFacetValues) => {
+                                        const displayFacetValues = getDisplayFacetValues(entity);
+                                        return (
+                                            <TableRow key={entity.id}>
+                                                <TableCell className="align-top whitespace-normal">
+                                                    <div className="font-medium">{entity.name}</div>
+                                                </TableCell>
+                                                {entityType === 'variants' && (
+                                                    <TableCell className="align-top">
+                                                        <div className="text-sm text-muted-foreground">
+                                                            {entity.sku}
                                                         </div>
-                                                    </td>
-                                                </tr>
-                                            );
-                                        })}
-                                    </tbody>
-                                </table>
-                            </div>
+                                                    </TableCell>
+                                                )}
+                                                <TableCell className="whitespace-normal">
+                                                    <div className="flex flex-wrap gap-2">
+                                                        {displayFacetValues.map(facetValue => (
+                                                            <FacetValueChip
+                                                                key={facetValue.id}
+                                                                facetValue={facetValue}
+                                                                removable={true}
+                                                                onRemove={() =>
+                                                                    removeFacetValue(entity.id, facetValue.id)
+                                                                }
+                                                            />
+                                                        ))}
+                                                        {displayFacetValues.length === 0 && (
+                                                            <div className="text-sm text-muted-foreground">
+                                                                <Trans>No facet values</Trans>
+                                                            </div>
+                                                        )}
+                                                    </div>
+                                                </TableCell>
+                                            </TableRow>
+                                        );
+                                    })}
+                                </TableBody>
+                            </Table>
                         ) : null}
                     </div>
 

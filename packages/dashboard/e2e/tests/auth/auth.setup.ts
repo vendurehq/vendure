@@ -2,8 +2,10 @@ import { expect, test as setup } from '@playwright/test';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { VITE_PORT } from '../../constants.js';
+
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const authFile = path.join(__dirname, '../../.auth/admin.json');
+const authFile = path.join(__dirname, `../../.auth/admin-${VITE_PORT}.json`);
 
 setup('authenticate as admin', async ({ page }) => {
     await page.goto('/login');

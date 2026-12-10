@@ -30,6 +30,10 @@ function StockLocationListPage() {
             title={<Trans>Stock Locations</Trans>}
             listQuery={stockLocationListQuery}
             route={Route}
+            defaultVisibility={{
+                name: true,
+                description: true,
+            }}
             customizeColumns={{
                 ...owner.customizeColumns,
                 name: {

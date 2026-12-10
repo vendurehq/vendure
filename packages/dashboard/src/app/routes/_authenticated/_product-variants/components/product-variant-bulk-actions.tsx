@@ -30,21 +30,26 @@ function useInvalidateStoreListings() {
     };
 }
 
-export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const DeleteProductVariantsBulkAction: BulkActionComponent<any> = ({
+    selection,
+    selectedRowIds,
+    table,
+}) => {
     return (
         <DeleteBulkAction
             mutationDocument={deleteProductVariantsDocument}
             entityName="product variants"
             requiredPermissions={['DeleteCatalog', 'DeleteProduct']}
             selection={selection}
+            selectedRowIds={selectedRowIds}
             table={table}
         />
     );
 };
 
-export const ListProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const ListProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({ selectedRowIds, table }) => {
     const invalidateStoreListings = useInvalidateStoreListings();
-    const count = selection.length;
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -62,7 +67,7 @@ export const ListProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({
             mutationFn={storeIds =>
                 api.mutate(setProductVariantsStoreListingDocument, {
                     input: {
-                        productVariantIds: selection.map(s => s.id),
+                        productVariantIds: selectedRowIds,
                         storeIds,
                         status: 'LISTED',
                     },
@@ -77,9 +82,12 @@ export const ListProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({
     );
 };
 
-export const PauseProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const PauseProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
     const invalidateStoreListings = useInvalidateStoreListings();
-    const count = selection.length;
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -97,7 +105,7 @@ export const PauseProductVariantsInStoreBulkAction: BulkActionComponent<any> = (
             mutationFn={storeIds =>
                 api.mutate(setProductVariantsStoreListingDocument, {
                     input: {
-                        productVariantIds: selection.map(s => s.id),
+                        productVariantIds: selectedRowIds,
                         storeIds,
                         status: 'PAUSED',
                     },
@@ -112,9 +120,12 @@ export const PauseProductVariantsInStoreBulkAction: BulkActionComponent<any> = (
     );
 };
 
-export const ResumeProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const ResumeProductVariantsInStoreBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
     const invalidateStoreListings = useInvalidateStoreListings();
-    const count = selection.length;
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -132,7 +143,7 @@ export const ResumeProductVariantsInStoreBulkAction: BulkActionComponent<any> = 
             mutationFn={storeIds =>
                 api.mutate(setProductVariantsStoreListingDocument, {
                     input: {
-                        productVariantIds: selection.map(s => s.id),
+                        productVariantIds: selectedRowIds,
                         storeIds,
                         status: 'LISTED',
                     },
@@ -147,9 +158,12 @@ export const ResumeProductVariantsInStoreBulkAction: BulkActionComponent<any> = 
     );
 };
 
-export const UnlistProductVariantsFromStoreBulkAction: BulkActionComponent<any> = ({ selection, table }) => {
+export const UnlistProductVariantsFromStoreBulkAction: BulkActionComponent<any> = ({
+    selectedRowIds,
+    table,
+}) => {
     const invalidateStoreListings = useInvalidateStoreListings();
-    const count = selection.length;
+    const count = selectedRowIds.length;
     return (
         <ListInStoreBulkAction
             table={table}
@@ -167,7 +181,7 @@ export const UnlistProductVariantsFromStoreBulkAction: BulkActionComponent<any> 
             mutationFn={storeIds =>
                 api.mutate(setProductVariantsStoreListingDocument, {
                     input: {
-                        productVariantIds: selection.map(s => s.id),
+                        productVariantIds: selectedRowIds,
                         storeIds,
                         status: 'NOT_LISTED',
                     },
@@ -183,7 +197,7 @@ export const UnlistProductVariantsFromStoreBulkAction: BulkActionComponent<any> 
 };
 
 export const AssignFacetValuesToProductVariantsBulkAction: BulkActionComponent<any> = ({
-    selection,
+    selectedRowIds,
     table,
 }) => {
     const { refetchPaginatedList } = usePaginatedList();
@@ -201,12 +215,11 @@ export const AssignFacetValuesToProductVariantsBulkAction: BulkActionComponent<a
                 onClick={() => setDialogOpen(true)}
                 label={<Trans>Edit facet values</Trans>}
                 icon={TagIcon}
-                closeOnClick={false}
             />
             <AssignFacetValuesDialog
                 open={dialogOpen}
                 onOpenChange={setDialogOpen}
-                entityIds={selection.map(s => s.id)}
+                entityIds={selectedRowIds}
                 entityType="variants"
                 queryFn={variables => api.query(getProductVariantsWithFacetValuesByIdsDocument, variables)}
                 mutationFn={api.mutate(updateProductVariantsDocument)}

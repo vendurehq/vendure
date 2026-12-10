@@ -36,7 +36,7 @@ const focalPointItem = (label: string) => [{ id: FOCAL_POINT_ID, label, marker: 
 // border-white is intentional: the focal-point marker sits over arbitrary user
 // image content and needs a fixed high-contrast ring, not a theme-relative slot.
 // eslint-disable-next-line @vendure-io/design/no-raw-colors
-const markerClassName = 'size-8 border-4 border-white bg-brand/20 shadow-lg cursor-move ring-0';
+const markerClassName = 'size-8 border-4 border-white bg-brand/20 shadow-overlay cursor-move ring-0';
 
 /**
  * The focal point is the single-hotspot case of the {@link HotspotCanvas}: one marker that the

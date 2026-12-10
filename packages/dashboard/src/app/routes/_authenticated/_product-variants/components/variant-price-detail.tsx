@@ -1,11 +1,12 @@
 import { Money } from '@/vdb/components/data-display/money.js';
-import { Field, FieldLabel } from '@/vdb/components/ui/field.js';
+import { Skeleton } from '@/vdb/components/ui/skeleton.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+
+import { getTaxRate } from '../utils/tax-rate.js';
 
 const taxRatesDocument = graphql(`
     query TaxRates($options: TaxRateListOptions) {
@@ -24,6 +25,8 @@ const taxRatesDocument = graphql(`
     }
 `);
 
+export const TAX_RATES_QUERY_KEY = ['taxRates'];
+
 interface VariantPriceDetailProps {
     priceIncludesTax: boolean;
     price: number | undefined;
@@ -37,59 +40,47 @@ export function VariantPriceDetail({
     currencyCode,
     taxCategoryId,
 }: VariantPriceDetailProps) {
-    const { market, store } = useScope();
-    const [taxRate, setTaxRate] = useState(0);
-    const [grossPrice, setGrossPrice] = useState(0);
+    const { t } = useLingui();
+    const { market, store, isLoading: scopeLoading } = useScope();
 
-    // Fetch tax rates
-    const { data: taxRatesData } = useQuery({
-        queryKey: ['taxRates'],
+    const { data: taxRatesData, isError } = useQuery({
+        queryKey: TAX_RATES_QUERY_KEY,
         queryFn: () => api.query(taxRatesDocument, { options: { take: 999, skip: 0 } }),
     });
 
-    const defaultTaxZone = market?.defaultTaxZone?.id ?? store?.defaultMarket?.defaultTaxZone?.id;
+    // The rate is unknown until the tax rates and the scope have loaded. Until then the line
+    // shows as a skeleton, not as 0% and the net price. If the tax rates
+    // cannot load, the rate falls back to 0%, as the stock labels fall back to their plain text.
+    // The tax zone is the active Market's, or the Store's default Market's.
+    const taxRate = getTaxRate(
+        taxRatesData?.taxRates.items ?? (isError ? [] : undefined),
+        scopeLoading
+            ? undefined
+            : { defaultTaxZone: market?.defaultTaxZone ?? store?.defaultMarket?.defaultTaxZone },
+        taxCategoryId,
+    );
+    const grossPrice =
+        taxRate === undefined
+            ? undefined
+            : priceIncludesTax
+              ? (price ?? 0)
+              : Math.round((price ?? 0) * ((100 + taxRate) / 100));
 
-    useEffect(() => {
-        if (!taxRatesData?.taxRates.items) {
-            return;
-        }
-
-        if (!defaultTaxZone) {
-            setTaxRate(0);
-            return;
-        }
-
-        const applicableRate = taxRatesData.taxRates.items.find(
-            taxRate => taxRate.zone?.id === defaultTaxZone && taxRate.category.id === taxCategoryId,
+    if (grossPrice === undefined) {
+        return (
+            <>
+                <Skeleton
+                    data-slot="gross-price-skeleton"
+                    className="inline-block h-[0.8lh] w-40 align-middle"
+                    aria-hidden="true"
+                />
+                <span className="sr-only">{t`Loading…`}</span>
+            </>
         );
-
-        if (!applicableRate) {
-            setTaxRate(0);
-            return;
-        }
-
-        setTaxRate(applicableRate.value);
-    }, [taxRatesData, defaultTaxZone, taxCategoryId]);
-
-    useEffect(() => {
-        if (priceIncludesTax) {
-            setGrossPrice(price ?? 0);
-        } else {
-            setGrossPrice(Math.round((price ?? 0) * ((100 + taxRate) / 100)));
-        }
-    }, [price, taxRate, priceIncludesTax]);
-
+    }
     return (
-        <Field>
-            <FieldLabel>
-                <Trans>Gross price</Trans>{' '}
-                <span className="text-muted-foreground">
-                    <Trans>(incl. {taxRate}% tax)</Trans>
-                </span>
-            </FieldLabel>
-            <div className="text-sm pt-1.5">
-                <Money value={grossPrice} currency={currencyCode} />
-            </div>
-        </Field>
+        <Trans>
+            <Money value={grossPrice} currency={currencyCode} /> including {taxRate}% tax
+        </Trans>
     );
 }

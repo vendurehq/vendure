@@ -49,7 +49,6 @@ export function LanguageSelector<T extends boolean>(props: LanguageSelectorProps
             multiple={multiple}
             items={items}
             placeholder={t`Select a language`}
-            searchPlaceholder={t`Search languages...`}
         />
     );
 }

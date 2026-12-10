@@ -1,5 +1,9 @@
+import { RoutePending } from '@/vdb/components/layout/route-pending.js';
+import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { Toaster } from '@/vdb/components/ui/sonner.js';
 import { Spinner } from '@/vdb/components/ui/spinner.js';
+import { ErrorState } from '@/vdb/components/ui/state-views.js';
+import { getDashboardWidgetFilters } from '@/vdb/framework/dashboard-widget/widget-extensions.js';
 import { registerDefaults } from '@/vdb/framework/defaults.js';
 import {
     clearCustomFieldsMap,
@@ -10,6 +14,7 @@ import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashbo
 import { useExtendedRouter } from '@/vdb/framework/page/use-extended-router.js';
 import { installCopyForAgentToasts } from '@/vdb/graphql/copy-for-agent.js';
 import { useAuth } from '@/vdb/hooks/use-auth.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { defaultLocale, dynamicActivate } from '@/vdb/providers/i18n-provider.js';
 import { AnyRoute, createRouter, RouterOptions, RouterProvider } from '@tanstack/react-router';
@@ -23,6 +28,7 @@ import { useUiLanguageLoader } from '@/vdb/hooks/use-ui-language-loader.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { ReactQueryDevtools } from '@tanstack/react-query-devtools';
 import { AppProviders, queryClient } from './app-providers.js';
+import { rememberBootShell, removeBootSplash, removeBootSplashWhenResolved } from './boot-splash.js';
 import { setDocumentDirection } from './common/set-document-direction.js';
 import { deriveBaseUrl } from './derive-base-url.js';
 import { routeTree } from './routeTree.gen.js';
@@ -40,26 +46,21 @@ const routerOptions: RouterOptions<AnyRoute, any> = {
     scrollRestoration: true,
     basepath: processedBaseUrl,
     // Wait a short moment before showing the pending UI on navigation, so
-    // fast transitions (cached / preloaded routes) don't flash a spinner.
-    // After 200ms the route hasn't resolved → show a non-jumpy fallback.
+    // fast transitions (cached / preloaded routes) show nothing.
+    // After 200ms the route hasn't resolved → show a skeleton of the next page.
     defaultPendingMs: 200,
     defaultPendingMinMs: 300,
-    defaultPendingComponent: () => (
-        <div
-            className="flex items-center justify-center w-full text-muted-foreground"
-            style={{ minHeight: '60vh' }}
-            aria-busy="true"
-        >
-            <Spinner />
-        </div>
-    ),
+    defaultPendingComponent: RoutePending,
     context: {
         auth: undefined!, // This will be set after we wrap the app in an AuthProvider
         queryClient,
     },
     defaultErrorComponent: ({ error }: { error: Error }) => (
-        <div className="text-destructive p-6">An error occurred: {error.message}</div>
+        <ErrorState title={`An error occurred: ${error.message}`} />
     ),
+    // For a loader that throws `notFound()`. A path that no route matches has its own route,
+    // `routes/_authenticated/$.tsx`.
+    defaultNotFoundComponent: () => <ErrorPage kind="not-found" />,
 };
 
 // Create a type-only router instance for TypeScript type registration
@@ -107,7 +108,36 @@ function InnerApp() {
         setDocumentDirection(isRTL ? 'rtl' : 'ltr');
     }, [isRTL]);
 
-    const isReady = hasSetCustomFieldsMap || auth.status === 'unauthenticated';
+    useEffect(() => {
+        rememberBootShell(
+            auth.status,
+            router.basepath,
+            isRTL ? 'rtl' : 'ltr',
+            getDashboardWidgetFilters().length,
+        );
+    }, [auth.status, router, isRTL]);
+
+    // The first page waits for the first answer about the scope: what a page shows, such as the
+    // Owner column of a list, depends on it. Later changes of scope keep the page on screen.
+    const scopeLoading = useScope().isLoading;
+    const [scopeResolved, setScopeResolved] = React.useState(false);
+    useEffect(() => {
+        if (!auth.isAuthenticated) {
+            setScopeResolved(false);
+        } else if (!scopeLoading) {
+            setScopeResolved(true);
+        }
+    }, [auth.isAuthenticated, scopeLoading]);
+
+    const isReady = (hasSetCustomFieldsMap && scopeResolved) || auth.status === 'unauthenticated';
+
+    useEffect(() => {
+        if (!isReady) {
+            return;
+        }
+        return removeBootSplashWhenResolved(router);
+    }, [isReady, router]);
+
     return (
         <>
             <DirectionProvider direction={isRTL ? 'rtl' : 'ltr'}>
@@ -124,8 +154,8 @@ function InnerApp() {
 
 /**
  * Lightweight full-screen splash shown while auth + server config are still
- * resolving on cold load. Without this we render an empty document, which
- * makes the dashboard feel laggy on first paint.
+ * resolving, e.g. after a sign-in. It looks like the boot screen of
+ * `index.html`, which covers it on a cold load.
  */
 function BootSplash() {
     return (
@@ -157,10 +187,9 @@ function App() {
     }, [extensionsLoaded]);
 
     if (!i18nLoaded || !extensionsRegistered) {
-        // Show a minimal full-screen splash so the user sees that the app is
-        // loading rather than a white screen while i18n catalogs and dashboard
-        // extensions resolve.
-        return <BootSplash />;
+        // The boot screen of index.html covers the app until the first page
+        // has rendered, while the i18n catalogs and dashboard extensions resolve.
+        return null;
     }
     return (
         <AppProviders>
@@ -173,6 +202,9 @@ function App() {
 const rootElement = document.getElementById('app')!;
 
 if (!rootElement.innerHTML) {
+    // An error that unmounts the app before the first page would leave the boot
+    // screen spinning. React reports uncaught errors to the window.
+    window.addEventListener('error', removeBootSplash, { once: true });
     const root = createRoot(rootElement);
     root.render(
         <React.StrictMode>

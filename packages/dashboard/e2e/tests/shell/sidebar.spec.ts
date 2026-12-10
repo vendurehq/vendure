@@ -54,7 +54,7 @@ test.describe('Dashboard shell sidebar', () => {
         await expect(globalSettings).toBeVisible();
 
         await page.goto('/');
-        await expect(sidebar.getByText('Insights', { exact: true })).toBeVisible();
+        await expect(sidebar.getByText('Home', { exact: true })).toBeVisible();
         await page.keyboard.down('g');
         await expect(sidebar.getByText('P', { exact: true })).toBeVisible();
         await page.keyboard.press('s');

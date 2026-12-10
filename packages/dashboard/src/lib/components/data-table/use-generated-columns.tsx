@@ -1,3 +1,4 @@
+import { IdentifierDisplay } from '@/vdb/components/data-display/identifier.js';
 import { useAllBulkActions } from '@/vdb/components/data-table/use-all-bulk-actions.js';
 import { toast } from '@/vdb/components/ui/sonner.js';
 import { DisplayComponent } from '@/vdb/framework/component-registry/display-component.js';
@@ -38,29 +39,19 @@ import {
     PaginatedListItemFields,
     RowAction,
 } from '../shared/paginated-list-data-table.js';
-import {
-    AlertDialog,
-    AlertDialogAction,
-    AlertDialogCancel,
-    AlertDialogContent,
-    AlertDialogDescription,
-    AlertDialogFooter,
-    AlertDialogHeader,
-    AlertDialogTitle,
-    AlertDialogTrigger,
-} from '../ui/alert-dialog.js';
 import { Button } from '../ui/button.js';
 import { Checkbox } from '../ui/checkbox.js';
 import {
-    DropdownMenu,
-    DropdownMenuContent,
     DropdownMenuGroup,
     DropdownMenuItem,
     DropdownMenuLabel,
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
+import { BulkActionMenu, BulkActionMenuContent } from './bulk-action-menu.js';
+import { DataTableBulkActionItem } from './data-table-bulk-action-item.js';
 import { DataTableColumnHeader } from './data-table-column-header.js';
+import { getRowLabel } from './row-label.js';
 
 /**
  * @description
@@ -72,6 +63,9 @@ import { DataTableColumnHeader } from './data-table-column-header.js';
  * - adds the row selection column.
  * - adds the custom field columns.
  */
+
+/** A column width of 1 px: the column is as narrow as its content allows. */
+const SHRINK_TO_CONTENT = 1;
 export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
     fields,
     customizeColumns,
@@ -166,9 +160,19 @@ export function useGeneratedColumns<T extends TypedDocumentNode<any, any>>({
 
             return columnHelper.accessor(fieldInfo.name as any, {
                 id: fieldInfo.name,
-                meta: { fieldInfo, isCustomField, ...(meta ?? {}) },
+                meta: {
+                    fieldInfo,
+                    isCustomField,
+                    // The default cell of a Boolean is a StatusBadge. A declared inset lines the
+                    // header up with the badge text while the skeleton shows too, so the column
+                    // does not widen when the rows arrive.
+                    ...(fieldInfo.type === 'Boolean' && typeof customCell !== 'function'
+                        ? { contentInset: 'status-badge' as const }
+                        : {}),
+                    ...(meta ?? {}),
+                },
                 enableColumnFilter,
-                enableSorting: fieldInfo.isScalar && fieldInfo.type !== 'Boolean' && enableSorting,
+                enableSorting: fieldInfo.isScalar && enableSorting,
                 // Filtering is done on the server side, but we set this to 'equalsString' because
                 // otherwise the TanStack Table with apply an "auto" function which somehow
                 // prevents certain filters from working.
@@ -299,17 +303,16 @@ function getRowActions(
         id: 'actions',
         accessorKey: 'actions',
         header: () => <Trans>Actions</Trans>,
+        // The row's spare width goes to the columns without a width, the same while
+        // the rows load and once they arrive.
+        meta: { width: SHRINK_TO_CONTENT },
         enableColumnFilter: false,
         enableHiding: false,
         cell: ({ row, table }) => {
             return (
-                <DropdownMenu>
-                    <DropdownMenuTrigger
-                        render={<Button variant="ghost" size="icon" data-testid="dt-row-actions-trigger" />}
-                    >
-                        <EllipsisIcon />
-                    </DropdownMenuTrigger>
-                    <DropdownMenuContent className="min-w-56">
+                <BulkActionMenu>
+                    <RowActionsTrigger entity={row.original} />
+                    <BulkActionMenuContent className="min-w-56">
                         {hasRowActions && (
                             <DropdownMenuGroup>
                                 {rowActions.map((action, index) => (
@@ -337,6 +340,8 @@ function getRowActions(
                                                 <action.component
                                                     key={`bulk-action-${groupIndex}-${index}`}
                                                     selection={[row.original]}
+                                                    selectedRowIds={[row.id]}
+                                                    missingRowIds={[]}
                                                     table={table}
                                                 />
                                             ))}
@@ -350,12 +355,15 @@ function getRowActions(
                                 <DeleteMutationRowAction deleteMutation={deleteMutation} row={row} />
                             </DropdownMenuGroup>
                         )}
-                    </DropdownMenuContent>
-                </DropdownMenu>
+                    </BulkActionMenuContent>
+                </BulkActionMenu>
             );
         },
     };
 }
+
+// String fields that hold an identifier a user copies into other places.
+export const IDENTIFIER_FIELD_NAMES = new Set(['code', 'slug', 'sku', 'couponCode', 'token']);
 
 type CellRenderer = (cellContext: CellContext<any, any>) => ReactNode;
 
@@ -370,6 +378,25 @@ const renderDefaultCell: CellRenderer = cellContext => cellContext.renderValue()
  * so it is read from `row.original.customFields` instead. The CellWrapper path and the
  * withDisplayComponentOverride path both need this fallback, so it lives in one function.
  */
+function RowActionsTrigger({ entity }: Readonly<{ entity: unknown }>) {
+    const { t } = useLingui();
+    const rowLabel = getRowLabel(entity);
+    return (
+        <DropdownMenuTrigger
+            render={
+                <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    data-testid="dt-row-actions-trigger"
+                    aria-label={rowLabel ? t`Actions for ${rowLabel}` : t`Row actions`}
+                />
+            }
+        >
+            <EllipsisIcon />
+        </DropdownMenuTrigger>
+    );
+}
+
 function resolveCellValue(
     cellContext: CellContext<any, any>,
     isCustomField: boolean | undefined,
@@ -439,6 +466,14 @@ function withDisplayComponentOverride(
 }
 
 function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: FieldInfo }) {
+    // Before the empty check: without an image, the asset display draws its placeholder.
+    if (fieldInfo.type === 'Asset') {
+        return <DisplayComponent id="vendure:asset" value={value} />;
+    }
+    // Any other empty cell stays blank.
+    if (value === null || value === undefined || value === '') {
+        return null;
+    }
     if (fieldInfo.list && Array.isArray(value) && fieldInfo.isScalar) {
         return value.join(', ');
     }
@@ -452,8 +487,8 @@ function DefaultDisplayComponent({ value, fieldInfo }: { value: any; fieldInfo: 
             return <DisplayComponent id="vendure:booleanYesNoBadge" value={value} />;
         }
     }
-    if (fieldInfo.type === 'Asset') {
-        return <DisplayComponent id="vendure:asset" value={value} />;
+    if (fieldInfo.type === 'String' && !fieldInfo.list && IDENTIFIER_FIELD_NAMES.has(fieldInfo.name)) {
+        return <IdentifierDisplay value={value} />;
     }
     if (value !== null && typeof value === 'object') {
         return <DisplayComponent id="vendure:json" value={value} />;
@@ -528,45 +563,30 @@ function DeleteMutationRowAction({
             });
         },
     });
+    const name = (row.original as { name?: unknown }).name;
     return (
-        <AlertDialog>
-            <AlertDialogTrigger nativeButton={false} render={<DropdownMenuItem closeOnClick={false} />}>
-                <div className="flex items-center gap-2">
-                    <TrashIcon className="w-4 h-4" />
-                    <Trans>Delete</Trans>
-                </div>
-            </AlertDialogTrigger>
-            <AlertDialogContent>
-                <AlertDialogHeader>
-                    <AlertDialogTitle>
-                        <Trans>Confirm deletion</Trans>
-                    </AlertDialogTitle>
-                    <AlertDialogDescription>
-                        <Trans>
-                            Are you sure you want to delete this item? This action cannot be undone.
-                        </Trans>
-                    </AlertDialogDescription>
-                </AlertDialogHeader>
-                <AlertDialogFooter>
-                    <AlertDialogCancel>
-                        <Trans>Cancel</Trans>
-                    </AlertDialogCancel>
-                    <AlertDialogAction
-                        onClick={() => {
-                            // Pass variables based on what the mutation expects
-                            if (hasIdsParameter) {
-                                deleteMutationFn({ ids: [row.original.id] });
-                            } else {
-                                // Fallback to single id if we can't determine the format
-                                deleteMutationFn({ id: row.original.id });
-                            }
-                        }}
-                        className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-                    >
-                        <Trans>Delete</Trans>
-                    </AlertDialogAction>
-                </AlertDialogFooter>
-            </AlertDialogContent>
-        </AlertDialog>
+        <DataTableBulkActionItem
+            variant="destructive"
+            icon={TrashIcon}
+            label={<Trans>Delete</Trans>}
+            confirmationTitle={
+                typeof name === 'string' && name ? (
+                    <Trans>Delete "{name}"?</Trans>
+                ) : (
+                    <Trans>Delete this item?</Trans>
+                )
+            }
+            confirmationText={<Trans>This cannot be undone.</Trans>}
+            confirmLabel={<Trans>Delete</Trans>}
+            onClick={() => {
+                // Pass variables based on what the mutation expects
+                if (hasIdsParameter) {
+                    deleteMutationFn({ ids: [row.original.id] });
+                } else {
+                    // Fallback to single id if we can't determine the format
+                    deleteMutationFn({ id: row.original.id });
+                }
+            }}
+        />
     );
 }

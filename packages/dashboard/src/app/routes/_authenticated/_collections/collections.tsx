@@ -306,16 +306,17 @@ function CollectionListPage() {
                             >
                                 {hasChildren && !isSearching ? (
                                     <Button
-                                        size="icon"
+                                        size="icon-xs"
                                         variant="ghost"
-                                        className="h-6 w-6 p-0 shrink-0 text-muted-foreground"
+                                        data-hit-area="visual"
+                                        className="text-muted-foreground"
                                         aria-label={isExpanded ? t`Collapse` : t`Expand`}
                                         onClick={row.getToggleExpandedHandler()}
                                     >
                                         {isExpanded ? (
-                                            <FolderOpen className="h-4 w-4" />
+                                            <FolderOpen className="size-4" />
                                         ) : (
-                                            <Folder className="h-4 w-4" />
+                                            <Folder className="size-4" />
                                         )}
                                     </Button>
                                 ) : (
@@ -354,6 +355,8 @@ function CollectionListPage() {
                 },
                 productVariantCount: {
                     header: () => <Trans>Contents</Trans>,
+                    // The inset of a small outline button, so the header lines up with its label.
+                    meta: { contentInset: 'calc(var(--spacing) * 2.5 + 1px)' },
                     cell: ({ row }) => {
                         return (
                             <CollectionContentsSheet
@@ -433,7 +436,6 @@ function CollectionListPage() {
                                 <Button
                                     size="sm"
                                     variant="ghost"
-                                    className="h-7 text-muted-foreground"
                                     onClick={() => handleLoadMoreChildren(original._parentId)}
                                 >
                                     <Trans>

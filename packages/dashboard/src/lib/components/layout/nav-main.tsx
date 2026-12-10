@@ -1,10 +1,15 @@
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/vdb/components/ui/collapsible.js';
-import { HoverCard, HoverCardContent, HoverCardTrigger } from '@/vdb/components/ui/hover-card.js';
+import { Kbd } from '@/vdb/components/ui/kbd.js';
 import {
     SidebarGroup,
     SidebarGroupLabel,
     SidebarMenu,
+    SidebarMenuAction,
     SidebarMenuButton,
+    SidebarMenuFlyout,
+    SidebarMenuFlyoutContent,
+    SidebarMenuFlyoutItem,
+    SidebarMenuFlyoutTrigger,
     SidebarMenuItem,
     SidebarMenuSub,
     SidebarMenuSubButton,
@@ -12,15 +17,16 @@ import {
     useSidebar,
 } from '@/vdb/components/ui/sidebar.js';
 import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
-import { resolveNavMenu } from '@/vdb/framework/nav-menu/resolve-nav-menu.js';
-import { useDashboardUserContext } from '@/vdb/hooks/use-dashboard-user-context.js';
-import { cn } from '@/vdb/lib/utils.js';
-import { useLingui } from '@lingui/react';
+import { useOpenCommandPalette } from '@/vdb/hooks/use-open-command-palette.js';
+import { useLingui } from '@lingui/react/macro';
 import { Link, useRouter, useRouterState } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, SearchIcon } from 'lucide-react';
 import * as React from 'react';
+import { CommandPaletteTrigger } from './command-palette.js';
 import { NavItemWrapper } from './nav-item-wrapper.js';
+import { getNavSectionLink } from './nav-section-link.js';
 import { buildShortcutMap, isEditableTarget } from './navigation-shortcuts.js';
+import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 
 /**
  * Escapes special regex characters in a string to be used as a literal pattern
@@ -30,80 +36,113 @@ function escapeRegexChars(str: string): string {
 }
 
 const HOVER_OPEN_DELAY = 150;
-const HOVER_CLOSE_DELAY = 250;
 
 function ShortcutBadge({ shortcut }: { shortcut?: string }) {
-    return shortcut ? (
-        <kbd className="ms-auto inline-flex min-w-5 items-center justify-center rounded border bg-background px-1 font-mono text-[10px] text-muted-foreground shadow-xs">
-            {shortcut.toUpperCase()}
-        </kbd>
-    ) : null;
+    return shortcut ? <Kbd className="ms-auto">{shortcut.toUpperCase()}</Kbd> : null;
+}
+
+// The palette opens with either key, whatever the platform.
+const SEARCH_KEY_SHORTCUTS = 'Meta+K Control+K';
+
+/**
+ * The entry above the nav items which opens the command palette: a search field, or an
+ * icon button in the collapsed sidebar. It renders nothing outside a
+ * `CommandPaletteProvider`.
+ */
+function NavSearch({ collapsed }: Readonly<{ collapsed: boolean }>) {
+    const openPalette = useOpenCommandPalette();
+    const { t } = useLingui();
+    if (!openPalette) {
+        return null;
+    }
+    const label = t`Search`;
+    return (
+        <SidebarGroup>
+            {collapsed ? (
+                <SidebarMenu>
+                    <SidebarMenuItem>
+                        <SidebarMenuButton
+                            tooltip={label}
+                            onClick={openPalette}
+                            aria-keyshortcuts={SEARCH_KEY_SHORTCUTS}
+                        >
+                            <SearchIcon />
+                            <span>{label}</span>
+                        </SidebarMenuButton>
+                    </SidebarMenuItem>
+                </SidebarMenu>
+            ) : (
+                // As high as the icon button, so the items below stay in place when the
+                // sidebar collapses.
+                <div className="flex h-8 items-center">
+                    <CommandPaletteTrigger
+                        className="w-full"
+                        collapse="never"
+                        aria-keyshortcuts={SEARCH_KEY_SHORTCUTS}
+                    />
+                </div>
+            )}
+        </SidebarGroup>
+    );
 }
 
 function CollapsedSectionMenu({
     item,
+    link,
+    items,
+    active,
+    hasActiveChild,
+    onNavigate,
     isPathActive,
 }: Readonly<{
     item: NavMenuSection;
+    link: NavMenuItem | undefined;
+    items: NavMenuItem[];
+    active: boolean;
+    hasActiveChild: boolean;
+    onNavigate: () => void;
     isPathActive: (url: string) => boolean;
 }>) {
     const { i18n } = useLingui();
     return (
-        <HoverCard>
-            <HoverCardTrigger
+        <SidebarMenuFlyout>
+            <SidebarMenuFlyoutTrigger
                 delay={HOVER_OPEN_DELAY}
-                render={
-                    <SidebarMenuButton isActive={item.items?.some(subItem => isPathActive(subItem.url))} />
-                }
+                render={link ? <Link to={link.url} onClick={onNavigate} /> : undefined}
+                active={active}
+                hasActiveChild={hasActiveChild}
             >
                 {item.icon && <item.icon />}
                 <span>{i18n.t(item.title)}</span>
-            </HoverCardTrigger>
-            <HoverCardContent side="right" align="start" sideOffset={4} className="w-auto min-w-[8rem] p-1">
-                <p className="px-2 py-1.5 text-sm font-semibold" data-testid="sidebar-hover-title">
-                    {i18n.t(item.title)}
-                </p>
-                <div className="bg-border my-1 h-px" />
-                {item.items?.map(subItem => (
+            </SidebarMenuFlyoutTrigger>
+            <SidebarMenuFlyoutContent
+                label={<span data-testid="sidebar-hover-title">{i18n.t(item.title)}</span>}
+            >
+                {items.map(subItem => (
                     <NavItemWrapper
                         key={subItem.id}
                         locationId={subItem.id}
                         order={subItem.order}
                         parentLocationId={item.id}
                     >
-                        <Link
-                            to={subItem.url}
-                            className={cn(
-                                'flex items-center rounded-sm px-2 py-1.5 text-sm outline-hidden hover:bg-accent hover:text-accent-foreground focus-visible:ring-2 focus-visible:ring-ring',
-                                isPathActive(subItem.url) && 'bg-accent text-accent-foreground font-medium',
-                            )}
+                        <SidebarMenuFlyoutItem
+                            render={<Link to={subItem.url} />}
+                            active={isPathActive(subItem.url)}
                         >
                             <span className="min-w-0 flex-1 truncate">{i18n.t(subItem.title)}</span>
-                        </Link>
+                        </SidebarMenuFlyoutItem>
                     </NavItemWrapper>
                 ))}
-            </HoverCardContent>
-        </HoverCard>
+            </SidebarMenuFlyoutContent>
+        </SidebarMenuFlyout>
     );
 }
 
 export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavMenuItem> }>) {
     const router = useRouter();
+    const resolved = useResolvedNavMenu(items);
     const routerState = useRouterState();
-    // With no isVisible predicate anywhere, the resolved output cannot depend on
-    // administrator custom fields, so a vanilla install skips that request entirely.
-    const hasUserDependentRules = React.useMemo(
-        () =>
-            items.some(
-                entry =>
-                    entry.isVisible !== undefined ||
-                    ('items' in entry && (entry.items ?? []).some(i => i.isVisible !== undefined)),
-            ),
-        [items],
-    );
-
-    const { ctx, ready } = useDashboardUserContext({ includeCustomFields: hasUserDependentRules });
-    const { i18n } = useLingui();
+    const { t, i18n } = useLingui();
     const { state: sidebarState, isMobile, setOpenMobile, open, setOpen } = useSidebar();
     const isCollapsed = sidebarState === 'collapsed' && !isMobile;
     const currentPath = routerState.location.pathname;
@@ -155,17 +194,6 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
             return { activeTopSections, activeBottomSection };
         },
         [isPathActive],
-    );
-
-    const resolved = React.useMemo(
-        () =>
-            resolveNavMenu({ sections: items }, ctx, {
-                // Withhold only the entries with a predicate until the context has
-                // loaded: a rule reading customFields would otherwise briefly see them
-                // absent. Everything else renders immediately.
-                userContextPending: hasUserDependentRules && !ready,
-            }),
-        [items, ctx, ready, hasUserDependentRules],
     );
 
     // Initialize state with active sections on mount
@@ -231,7 +259,9 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
                 event.metaKey ||
                 event.ctrlKey ||
                 event.altKey ||
-                isEditableTarget(event.target)
+                isEditableTarget(event.target) ||
+                // The command palette has its own keys; a G pressed in it starts no chord.
+                (event.target instanceof Element && event.target.closest('[data-command-palette]'))
             ) {
                 return;
             }
@@ -340,7 +370,7 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
                         <SidebarMenuButton
                             tooltip={i18n.t(item.title)}
                             render={<Link to={item.url} />}
-                            isActive={isPathActive(item.url)}
+                            active={isPathActive(item.url)}
                         >
                             {item.icon && <item.icon />}
                             <span>{i18n.t(item.title)}</span>
@@ -351,56 +381,126 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
             );
         }
 
+        const shape = getNavSectionLink(item);
+
+        // A section with one item is drawn as that item: a plain link, no chevron.
+        if (shape.kind === 'link') {
+            const link = shape.item;
+            const Icon = item.icon ?? link.icon;
+            return (
+                <NavItemWrapper key={item.id} locationId={item.id} order={item.order} offset={true}>
+                    <NavItemWrapper locationId={link.id} order={link.order} parentLocationId={item.id}>
+                        <SidebarMenuItem>
+                            <SidebarMenuButton
+                                tooltip={i18n.t(shape.title)}
+                                render={<Link to={link.url} />}
+                                active={isPathActive(link.url)}
+                            >
+                                {Icon && <Icon />}
+                                <span>{i18n.t(shape.title)}</span>
+                                {navigationChordActive ? <ShortcutBadge shortcut={link.shortcut} /> : null}
+                            </SidebarMenuButton>
+                        </SidebarMenuItem>
+                    </NavItemWrapper>
+                </NavItemWrapper>
+            );
+        }
+
+        const { link, children } = shape;
+        // The link is the section's own page when it is not also listed as a child.
+        const linkIsSectionPage = !!link && !children.includes(link);
+        const active = linkIsSectionPage && isPathActive(link.url);
+        const hasActiveChild = children.some(subItem => isPathActive(subItem.url));
+        // Following the title link opens the group, also when the chevron closed it on
+        // the current page (no route change to open it then).
+        const openSection = () => onToggle(item.id, true);
+
         if (isCollapsed) {
             return (
                 <NavItemWrapper key={item.id} locationId={item.id} order={item.order} offset={true}>
                     <SidebarMenuItem>
-                        <CollapsedSectionMenu item={item} isPathActive={isPathActive} />
+                        <CollapsedSectionMenu
+                            item={item}
+                            link={link}
+                            items={children}
+                            active={active}
+                            hasActiveChild={hasActiveChild}
+                            onNavigate={openSection}
+                            isPathActive={isPathActive}
+                        />
                     </SidebarMenuItem>
                 </NavItemWrapper>
             );
         }
 
+        const title = i18n.t(item.title);
+        const chevronClassName =
+            'transition-[rotate] duration-slow ease-height motion-reduce:transition-none rtl:rotate-180 group-data-open/collapsible:rotate-90';
+
         return (
             <NavItemWrapper key={item.id} locationId={item.id} order={item.order} offset={true}>
+                {/* The Collapsible renders as the menu item, so the `li` stays a direct child of the `ul`. */}
                 <Collapsible
                     open={isOpen}
                     onOpenChange={open => onToggle(item.id, open)}
                     className="group/collapsible"
+                    render={<SidebarMenuItem />}
                 >
-                    <SidebarMenuItem>
-                        <CollapsibleTrigger render={<SidebarMenuButton tooltip={i18n.t(item.title)} />}>
+                    {link ? (
+                        <>
+                            <SidebarMenuButton
+                                tooltip={title}
+                                render={<Link to={link.url} onClick={openSection} />}
+                                active={active}
+                                hasActiveChild={hasActiveChild}
+                            >
+                                {item.icon && <item.icon />}
+                                <span>{title}</span>
+                                {navigationChordActive && linkIsSectionPage ? (
+                                    <ShortcutBadge shortcut={link.shortcut} />
+                                ) : null}
+                            </SidebarMenuButton>
+                            <CollapsibleTrigger
+                                render={<SidebarMenuAction aria-label={t`Show ${title} pages`} />}
+                            >
+                                <ChevronRight className={chevronClassName} />
+                            </CollapsibleTrigger>
+                        </>
+                    ) : (
+                        <CollapsibleTrigger
+                            render={<SidebarMenuButton tooltip={title} hasActiveChild={hasActiveChild} />}
+                        >
                             {item.icon && <item.icon />}
-                            <span>{i18n.t(item.title)}</span>
-                            <ChevronRight className="ms-auto transition-transform duration-200 rtl:rotate-180 group-data-open/collapsible:rotate-90" />
+                            <span>{title}</span>
+                            <ChevronRight className={`ms-auto ${chevronClassName}`} />
                         </CollapsibleTrigger>
-                        <CollapsibleContent>
-                            <SidebarMenuSub>
-                                {item.items?.map(subItem => (
-                                    <NavItemWrapper
-                                        key={subItem.id}
-                                        locationId={subItem.id}
-                                        order={subItem.order}
-                                        parentLocationId={item.id}
-                                    >
-                                        <SidebarMenuSubItem>
-                                            <SidebarMenuSubButton
-                                                render={<Link to={subItem.url} />}
-                                                isActive={isPathActive(subItem.url)}
-                                            >
-                                                <span className="min-w-0 flex-1 truncate">
-                                                    {i18n.t(subItem.title)}
-                                                </span>
-                                                {navigationChordActive ? (
-                                                    <ShortcutBadge shortcut={subItem.shortcut} />
-                                                ) : null}
-                                            </SidebarMenuSubButton>
-                                        </SidebarMenuSubItem>
-                                    </NavItemWrapper>
-                                ))}
-                            </SidebarMenuSub>
-                        </CollapsibleContent>
-                    </SidebarMenuItem>
+                    )}
+                    <CollapsibleContent>
+                        <SidebarMenuSub>
+                            {children.map(subItem => (
+                                <NavItemWrapper
+                                    key={subItem.id}
+                                    locationId={subItem.id}
+                                    order={subItem.order}
+                                    parentLocationId={item.id}
+                                >
+                                    <SidebarMenuSubItem>
+                                        <SidebarMenuSubButton
+                                            render={<Link to={subItem.url} />}
+                                            active={isPathActive(subItem.url)}
+                                        >
+                                            <span className="min-w-0 flex-1 truncate">
+                                                {i18n.t(subItem.title)}
+                                            </span>
+                                            {navigationChordActive ? (
+                                                <ShortcutBadge shortcut={subItem.shortcut} />
+                                            ) : null}
+                                        </SidebarMenuSubButton>
+                                    </SidebarMenuSubItem>
+                                </NavItemWrapper>
+                            ))}
+                        </SidebarMenuSub>
+                    </CollapsibleContent>
                 </Collapsible>
             </NavItemWrapper>
         );
@@ -409,8 +509,10 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
     return (
         <>
             <span className="sr-only" aria-live="polite">
-                {navigationChordActive ? 'Navigation shortcuts available. Press a highlighted key.' : ''}
+                {navigationChordActive ? t`Navigation shortcuts available. Press a highlighted key.` : ''}
             </span>
+            <NavSearch collapsed={isCollapsed} />
+
             {/* Top sections */}
             <SidebarGroup>
                 <SidebarMenu>
@@ -423,7 +525,7 @@ export function NavMain({ items }: Readonly<{ items: Array<NavMenuSection | NavM
             {/* Bottom sections - will be pushed to the bottom by CSS */}
             {bottomSections.length ? (
                 <SidebarGroup className="mt-auto">
-                    <SidebarGroupLabel>Administration</SidebarGroupLabel>
+                    <SidebarGroupLabel>{t`Administration`}</SidebarGroupLabel>
                     <SidebarMenu>
                         {bottomSections.map(item =>
                             renderSection(item, openBottomSectionId === item.id, handleBottomSectionToggle),

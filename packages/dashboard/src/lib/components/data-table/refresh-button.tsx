@@ -1,8 +1,8 @@
 import { Button } from '@/vdb/components/ui/button.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
-import { Trans } from '@lingui/react/macro';
-import { RefreshCw } from 'lucide-react';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
+import { RefreshIcon } from '../shared/refresh-icon.js';
 
 function useDelayedLoading(isLoading: boolean, delayMs: number = 100) {
     const [delayedLoading, setDelayedLoading] = useState(isLoading);
@@ -29,6 +29,7 @@ export function RefreshButton({
     isLoading,
 }: Readonly<{ onRefresh: () => void; isLoading: boolean }>) {
     const delayedLoading = useDelayedLoading(isLoading, 100);
+    const { t } = useLingui();
 
     const handleClick = () => {
         onRefresh();
@@ -36,8 +37,18 @@ export function RefreshButton({
 
     return (
         <Tooltip>
-            <TooltipTrigger render={<Button variant="outline" size="icon-sm" onClick={handleClick} disabled={delayedLoading} data-testid="dt-refresh-button" />}>
-                    <RefreshCw className={delayedLoading ? 'animate-rotate' : ''} />
+            <TooltipTrigger render={
+                    <Button
+                        variant="outline"
+                        size="icon-sm"
+                        onClick={handleClick}
+                        disabled={delayedLoading}
+                        aria-busy={delayedLoading}
+                        data-testid="dt-refresh-button"
+                        aria-label={t`Refresh data`}
+                    />
+                }>
+                    <RefreshIcon spinning={delayedLoading} />
             </TooltipTrigger>
             <TooltipContent>
                 <Trans>Refresh data</Trans>

@@ -22,6 +22,7 @@ Every type of customisation of the dashboard can be defined here, including:
 - Custom history entries
 - Toolbar items
 - Refund destinations
+- Command palette entries
 
 *Example*
 
@@ -31,7 +32,6 @@ defineDashboardExtension({
     routes: [],
     pageBlocks: [],
     actionBarItems: [],
-    alerts: [],
     insights: { widgets: [] },
     customFormComponents: {},
     dataTables: [],
@@ -40,6 +40,7 @@ defineDashboardExtension({
     historyEntries: [],
     toolbarItems: [],
     refundDestinations: [],
+    commandPaletteItems: [],
 });
 ```
 
@@ -54,7 +55,7 @@ Parameters
 
 ## DashboardExtension
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/extension-api-types.ts" sourceLine="43" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/framework/extension-api/extension-api-types.ts" sourceLine="45" packageName="@vendure/dashboard" since="3.3.0" />
 
 This is the main interface for defining _all_ extensions to the dashboard.
 
@@ -70,6 +71,7 @@ Every type of customisation of the dashboard can be defined here, including:
 - Alerts
 - History entries
 - Toolbar items
+- Command palette entries
 
 ```ts title="Signature"
 interface DashboardExtension {
@@ -87,6 +89,7 @@ interface DashboardExtension {
     refundDestinations?: DashboardRefundDestinationDefinition[];
     priceListTargetInputs?: DashboardPriceListTargetInputDefinition[];
     toolbarItems?: DashboardToolbarItemDefinition[];
+    commandPaletteItems?: DashboardCommandPaletteItemDefinition[];
     customProviders?: DashboardCustomProviderDefinition[];
 }
 ```
@@ -212,8 +215,13 @@ adds. Without one, the price list page shows a text input for the type's `target
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/toolbar#dashboardtoolbaritemdefinition'>DashboardToolbarItemDefinition</a>[]`}  since="3.5.3"  />
 
 Allows you to define custom toolbar items in the app shell header bar.
-Toolbar items appear alongside the breadcrumbs, Dev Mode indicator,
-and alerts icon.
+Toolbar items appear alongside the breadcrumbs and the Dev Mode indicator.
+### commandPaletteItems
+
+<MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/command-palette#dashboardcommandpaletteitemdefinition'>DashboardCommandPaletteItemDefinition</a>[]`}  since="4.0.0"  />
+
+Adds entries to the ⌘K command palette, next to the pages of the nav menu. An entry
+opens a page or runs an action, and can be restricted by permission.
 ### customProviders
 
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/extensions-api/custom-providers#dashboardcustomproviderdefinition'>DashboardCustomProviderDefinition</a>[]`}  since="3.7.0"  />

@@ -1,9 +1,11 @@
 import { Button } from '@/vdb/components/ui/button.js';
+import { DescriptionList, DescriptionListItem } from '@/vdb/components/ui/description-list.js';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
 import { getInputComponent } from '@/vdb/framework/extension-api/input-component-extensions.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useLingui } from '@lingui/react/macro';
 import { CheckIcon, PencilIcon, X } from 'lucide-react';
 import React, { useMemo, useState } from 'react';
 import { Controller, ControllerRenderProps, useFormContext, useWatch } from 'react-hook-form';
@@ -43,38 +45,38 @@ function DisplayMode({
     getTranslation,
     formatFieldValue,
 }: Readonly<DisplayModeProps>) {
+    const { t } = useLingui();
     return (
         <div className="border rounded-md p-4">
             <div className="flex justify-end">
                 {!isReadonly && (
                     <Button
                         variant="ghost"
-                        size="sm"
+                        size="icon"
                         onClick={() => setIsEditing(true)}
-                        className="h-8 w-8 p-0 -mt-2 -mr-2 text-muted-foreground hover:text-foreground"
+                        className="-mt-2 -me-2"
+                        aria-label={t`Edit`}
                     >
-                        <PencilIcon className="h-4 w-4" />
-                        <span className="sr-only">Edit</span>
+                        <PencilIcon />
                     </Button>
                 )}
             </div>
-            <dl className="grid grid-cols-2 divide-y divide-muted -mt-2">
+            <DescriptionList orientation="horizontal" className="-mt-2">
                 {fieldDef.fields.map(structField => (
-                    <React.Fragment key={structField.name}>
-                        <dt className="text-sm font-medium text-muted-foreground py-2 min-w-0">
-                            {getTranslation(structField.label) ?? structField.name}
-                        </dt>
-                        <dd className="text-sm text-foreground py-2 min-w-0 break-words">
-                            {formatFieldValue(watchedStructValue[structField.name], structField)}
-                        </dd>
-                    </React.Fragment>
+                    <DescriptionListItem
+                        key={structField.name}
+                        label={getTranslation(structField.label) ?? structField.name}
+                    >
+                        {formatFieldValue(watchedStructValue[structField.name], structField)}
+                    </DescriptionListItem>
                 ))}
-            </dl>
+            </DescriptionList>
         </div>
     );
 }
 
 export function StructFormInput({ fieldDef, disabled, ...field }: Readonly<DashboardFormComponentProps>) {
+    const { t } = useLingui();
     const { formatDate } = useLocalFormat();
     const [isEditing, setIsEditing] = useState(false);
     const { control } = useFormContext();
@@ -107,12 +109,11 @@ export function StructFormInput({ fieldDef, disabled, ...field }: Readonly<Dashb
                         <div className="flex justify-end">
                             <Button
                                 variant="ghost"
-                                size="sm"
+                                size="icon"
                                 onClick={() => setIsEditing(false)}
-                                className="h-8 w-8 p-0 text-muted-foreground hover:text-foreground"
+                                aria-label={t`Done`}
                             >
-                                <CheckIcon className="h-4 w-4" />
-                                <span className="sr-only">Done</span>
+                                <CheckIcon />
                             </Button>
                         </div>
                     )}

@@ -2,15 +2,15 @@ import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { requireGeneratedSlug, SlugInput } from '@/vdb/components/data-input/slug-input.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
-import { EntityAssets } from '@/vdb/components/shared/entity-assets.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { ProductStoreListingsBlock } from '@/vdb/components/shared/store-listings-block.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
-import { Field } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { Label } from '@/vdb/components/ui/label.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -28,26 +28,45 @@ import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import {
+    ListRow,
+    ListRowChevron,
+    ListRowContent,
+    ListRowLeading,
+    ListRowLink,
+    ListRowMeta,
+} from '@vendure-io/ui/components/molecules/list-row';
 import { Layers, Package, PlusIcon } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { GenerateVariantsPanel } from './components/generate-variants-panel.js';
 import { ProductOptionGroupBadge } from './components/product-option-group-badge.js';
 import { ProductVariantsTable } from './components/product-variants-table.js';
 import { SharedOptionGroupWarning } from './components/shared-option-group-warning.js';
 import { useRemoveOptionGroup } from './hooks/use-remove-option-group.js';
-import {
-    createProductDocument,
-    productDetailDocument,
-    updateProductDocument,
-} from './products.graphql.js';
+import { createProductDocument, productDetailDocument, updateProductDocument } from './products.graphql.js';
 
 const pageId = 'product-detail';
 
 export const Route = createFileRoute('/_authenticated/_products/products_/$id')({
     component: ProductDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                // The assets are in the main-form card, under the description.
+                { column: 'main', blockId: 'main-form', editor: true, media: true },
+                { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Product' },
+                { column: 'main', blockId: 'product-variants-table', content: 'table' },
+                { column: 'main', blockId: 'product-stores', content: 'list', rows: 2, title: true },
+                { column: 'side', blockId: 'option-groups', content: 'list', rows: 3, title: true },
+                { column: 'side', blockId: 'facet-values', content: 'field', title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: productDetailDocument,
@@ -87,39 +106,43 @@ function NoVariantsPrompt({
     }
 
     return (
-        <div className="grid grid-cols-2 gap-3">
-            <button
-                type="button"
-                onClick={() => setMode('single')}
-                className="flex flex-col items-center gap-2 rounded-md border border-dashed border-border p-6 text-center transition-colors hover:border-primary hover:bg-accent cursor-pointer"
-            >
-                <Package className="h-8 w-8 text-muted-foreground" />
-                <span className="font-medium">
-                    <Trans>Simple product</Trans>
-                </span>
-                <span className="text-sm text-muted-foreground">
-                    <Trans>Single variant, no options</Trans>
-                </span>
-            </button>
-            <AddOptionGroupDialog
-                productId={productId}
-                existingGroupIds={[]}
-                onSuccess={onOptionGroupCreated}
-                trigger={
-                    <button
-                        type="button"
-                        className="flex w-full flex-col items-center gap-2 rounded-md border border-dashed border-border p-6 text-center transition-colors hover:border-primary hover:bg-accent cursor-pointer"
-                    >
-                        <Layers className="h-8 w-8 text-muted-foreground" />
-                        <span className="font-medium">
-                            <Trans>Product with options</Trans>
-                        </span>
-                        <span className="text-sm text-muted-foreground">
-                            <Trans>Size, colour, etc.</Trans>
-                        </span>
-                    </button>
-                }
-            />
+        // Rows flush with the card edges, as in the Insights widgets.
+        <div role="list" className="-ms-(--card-ps) -me-(--card-px)">
+            <ListRow role="listitem">
+                <ListRowLeading>
+                    <Package />
+                </ListRowLeading>
+                <ListRowContent>
+                    <ListRowLink onClick={() => setMode('single')}>
+                        <Trans>Simple product</Trans>
+                    </ListRowLink>
+                    <ListRowMeta>
+                        <Trans>Single variant, no options</Trans>
+                    </ListRowMeta>
+                </ListRowContent>
+                <ListRowChevron />
+            </ListRow>
+            <ListRow role="listitem">
+                <ListRowLeading>
+                    <Layers />
+                </ListRowLeading>
+                <ListRowContent>
+                    <AddOptionGroupDialog
+                        productId={productId}
+                        existingGroupIds={[]}
+                        onSuccess={onOptionGroupCreated}
+                        trigger={
+                            <ListRowLink>
+                                <Trans>Product with options</Trans>
+                            </ListRowLink>
+                        }
+                    />
+                    <ListRowMeta>
+                        <Trans>Size, colour, etc.</Trans>
+                    </ListRowMeta>
+                </ListRowContent>
+                <ListRowChevron />
+            </ListRow>
         </div>
     );
 }
@@ -217,23 +240,25 @@ function ProductDetailPage() {
                             control={form.control}
                             name="enabled"
                             render={({ field }) => (
-                                <div
-                                    className="flex items-center gap-2"
-                                    title={t`When enabled, a product is available in every Store where it is listed`}
-                                    data-testid="product-enabled-switch"
-                                >
-                                    <label
-                                        htmlFor="product-enabled-switch-input"
-                                        className="text-sm font-medium"
-                                    >
+                                <div className="flex items-center gap-2" data-testid="product-enabled-switch">
+                                    <Label htmlFor="product-enabled-switch-input">
                                         <Trans>Enabled</Trans>
-                                    </label>
-                                    <Switch
-                                        id="product-enabled-switch-input"
-                                        disabled={isReadOnly}
-                                        checked={field.value}
-                                        onCheckedChange={field.onChange}
-                                    />
+                                    </Label>
+                                    <Tooltip>
+                                        <TooltipTrigger
+                                            render={
+                                                <Switch
+                                                    id="product-enabled-switch-input"
+                                                    disabled={isReadOnly}
+                                                    checked={field.value ?? false}
+                                                    onCheckedChange={field.onChange}
+                                                />
+                                            }
+                                        />
+                                        <TooltipContent>
+                                            {t`When enabled, a product is available in every Store where it is listed`}
+                                        </TooltipContent>
+                                    </Tooltip>
                                 </div>
                             )}
                         />
@@ -279,6 +304,13 @@ function ProductDetailPage() {
                         label={<Trans>Description</Trans>}
                         render={({ field }) => <RichTextInput {...field} disabled={isReadOnly} />}
                     />
+                    <MainFormAssetsField
+                        assets={entity?.assets}
+                        featuredAsset={entity?.featuredAsset}
+                        form={form}
+                        updatePermissions={!isReadOnly}
+                        className="mt-6"
+                    />
                 </PageBlock>
                 <CustomFieldsPageBlock
                     column="main"
@@ -295,8 +327,8 @@ function ProductDetailPage() {
                             }}
                             title={<Trans>Product variants</Trans>}
                             actions={
-                                <Button render={<Link to="./variants" />} variant="outline" size="sm">
-                                    <PlusIcon className="mr-2 h-4 w-4" />
+                                <Button render={<Link to="./variants" />} variant="outline">
+                                    <PlusIcon />
                                     <Trans>Manage variants</Trans>
                                 </Button>
                             }
@@ -366,7 +398,7 @@ function ProductDetailPage() {
                         )}
                     </PageBlock>
                 )}
-                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet Values</Trans>}>
+                <PageBlock column="side" blockId="facet-values" title={<Trans>Facet values</Trans>}>
                     <FormFieldWrapper
                         control={form.control}
                         name="facetValueIds"
@@ -388,27 +420,7 @@ function ProductDetailPage() {
                     </PageBlock>
                 )}
 
-                <PageBlock column="side" blockId="assets" title={<Trans>Assets</Trans>}>
-                    <Field>
-                        <EntityAssets
-                            assets={entity?.assets}
-                            featuredAsset={entity?.featuredAsset}
-                            compact={true}
-                            updatePermissions={!isReadOnly}
-                            value={form.getValues()}
-                            onChange={value => {
-                                form.setValue('featuredAssetId', value.featuredAssetId ?? undefined, {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                                form.setValue('assetIds', value.assetIds ?? [], {
-                                    shouldDirty: true,
-                                    shouldValidate: true,
-                                });
-                            }}
-                        />
-                    </Field>
-                </PageBlock>
+                <AssetsBlockAnchor column="side" blockId="assets" />
             </PageLayout>
         </Page>
     );

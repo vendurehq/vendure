@@ -1,8 +1,19 @@
+import { type ComponentProps } from 'react';
 import { formatShortcut } from '../../../keyboard-shortcut.js';
-import { Button } from '../../ui/button.js';
+import { Kbd } from '../../ui/kbd.js';
 import { Toggle } from '../../ui/toggle.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip.js';
 export { formatShortcut } from '../../../keyboard-shortcut.js';
+
+/**
+ * A toolbar control that runs an action instead of holding a state. It is a Toggle that is never
+ * pressed, so it looks like the toggles beside it: the icon-only Button sizes keep the icon at
+ * full strength, and Toggle dims it. `aria-pressed` is removed, so it is a plain button to a
+ * screen reader. While its popup is open, Base UI sets `data-pressed`, which draws the pressed tint.
+ */
+export function ToolbarAction(props: Readonly<ComponentProps<typeof Toggle>>) {
+    return <Toggle {...props} pressed={false} aria-pressed={undefined} />;
+}
 
 export interface ToolbarButtonProps {
     label: string;
@@ -25,23 +36,13 @@ export function ToolbarButton({
     const control =
         isActive !== undefined ? (
             <Toggle
-                size="sm"
-                className="h-8 w-8 p-0"
                 pressed={isActive}
                 onPressedChange={() => onClick()}
                 aria-label={label}
                 disabled={disabled}
             />
         ) : (
-            <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                className="h-8 w-8 p-0"
-                onClick={() => onClick()}
-                aria-label={label}
-                disabled={disabled}
-            />
+            <ToolbarAction onClick={() => onClick()} aria-label={label} disabled={disabled} />
         );
 
     return (
@@ -50,7 +51,7 @@ export function ToolbarButton({
             <TooltipContent>
                 <span className="flex items-center gap-1.5">
                     {label}
-                    {shortcut ? <kbd className="opacity-60">{formatShortcut(shortcut)}</kbd> : null}
+                    {shortcut ? <Kbd>{formatShortcut(shortcut)}</Kbd> : null}
                 </span>
             </TooltipContent>
         </Tooltip>

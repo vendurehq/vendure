@@ -3,6 +3,7 @@ import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { TranslatableFormFieldWrapper } from '@/vdb/components/shared/translatable-form-field.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { RelativeTime } from '@/vdb/components/ui/relative-time.js';
 import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
@@ -37,6 +38,17 @@ const pageId = 'api-key-detail';
 
 export const Route = createFileRoute('/_authenticated/_api-keys/api-keys_/$id')({
     component: ApiKeyDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form' },
+                { column: 'main', blockId: 'roles', content: 'list', rows: 8, title: true },
+                { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'ApiKey' },
+                { column: 'side', blockId: 'metadata', content: 'list', rows: 3, title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: apiKeyDetailDocument,
@@ -55,7 +67,7 @@ function ApiKeyDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { formatDate, formatRelativeDate } = useLocalFormat();
+    const { formatDate } = useLocalFormat();
 
     const [secretDialogOpen, setSecretDialogOpen] = useState(false);
     const [generatedApiKey, setGeneratedApiKey] = useState('');
@@ -195,9 +207,7 @@ function ApiKeyDetailPage() {
                                 </div>
                                 <div>
                                     {entity.lastUsedAt ? (
-                                        <time title={formatDate(new Date(entity.lastUsedAt))}>
-                                            {formatRelativeDate(new Date(entity.lastUsedAt))}
-                                        </time>
+                                        <RelativeTime value={entity.lastUsedAt} />
                                     ) : (
                                         <span className="text-muted-foreground">
                                             <Trans>Never</Trans>

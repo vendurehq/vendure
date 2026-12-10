@@ -6,6 +6,7 @@ import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     CustomFieldsPageBlock,
+    DetailFormGrid,
     Page,
     PageActionBar,
     PageBlock,
@@ -27,6 +28,16 @@ const pageId = 'seller-detail';
 
 export const Route = createFileRoute('/_authenticated/_sellers/sellers_/$id')({
     component: SellerDetailPage,
+    staticData: {
+        pendingSkeleton: {
+            pageId,
+            blocks: [
+                { column: 'main', blockId: 'main-form' },
+                { column: 'main', blockId: 'custom-fields', content: 'custom-fields', entityType: 'Seller' },
+                { column: 'main', blockId: 'seller-listings', content: 'list', rows: 3, title: true },
+            ],
+        },
+    },
     loader: detailPageRouteLoader({
         pageId,
         queryDocument: sellerDetailDocument,
@@ -94,16 +105,14 @@ function SellerDetailPage() {
             </PageActionBar>
             <PageLayout>
                 <PageBlock column="main" blockId="main-form">
-                    <div className="md:flex w-full gap-4">
-                        <div className="w-1/2">
-                            <FormFieldWrapper
-                                control={form.control}
-                                name="name"
-                                label={<Trans>Name</Trans>}
-                                render={({ field }) => <Input placeholder="" {...field} />}
-                            />
-                        </div>
-                    </div>
+                    <DetailFormGrid>
+                        <FormFieldWrapper
+                            control={form.control}
+                            name="name"
+                            label={<Trans>Name</Trans>}
+                            render={({ field }) => <Input placeholder="" {...field} />}
+                        />
+                    </DetailFormGrid>
                 </PageBlock>
                 <CustomFieldsPageBlock column="main" entityType="Seller" control={form.control} />
                 {!creatingNewEntity && entity && canReadListings ? (

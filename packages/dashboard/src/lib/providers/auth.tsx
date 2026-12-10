@@ -1,4 +1,5 @@
 import { LS_KEY_SELECTED_CHANNEL_TOKEN } from '@/vdb/constants.js';
+import { forgetRememberedNavEntries } from '@/vdb/framework/nav-menu/remembered-nav-menu.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
@@ -190,7 +191,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         queryFn: () => {
             return api.query(CurrentUserQuery, undefined, WITHOUT_SCOPE_HEADERS);
         },
-        retry: false, // Disable retries to avoid waiting for multiple attempts
+        // login() and logout() wait for this query, so it must answer after one attempt
+        retry: false,
         // Auth state is invalidated explicitly on login/logout, so don't let
         // background refetches re-verify on every focus / re-mount.
         staleTime: Infinity,
@@ -203,7 +205,6 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     }>({
         queryKey: CURRENT_ADMINISTRATOR_AVATAR_QUERY_KEY,
         queryFn: () => api.query(CurrentAdministratorAvatarQuery),
-        retry: false,
         enabled: isAuthenticated,
         staleTime: Infinity,
     });
@@ -336,6 +337,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                 } catch {
                     // intentionally swallowed — see comment above
                 }
+                // The next administrator must not see this one's navigation.
+                forgetRememberedNavEntries();
                 setStatus('unauthenticated');
                 setIsLoginLogoutInProgress(false);
                 onLogoutSuccess?.();

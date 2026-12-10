@@ -9,10 +9,12 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Input } from '@/vdb/components/ui/input.js';
+import { EmptyState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { useStorePickerOptions } from '@/vdb/hooks/use-store-listings.js';
 import { formatStoreLabel } from '@/vdb/utils/store-listings.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useDebounce } from '@uidotdev/usehooks';
+import { Store } from 'lucide-react';
 import { useEffect, useState } from 'react';
 
 const SEARCH_DEBOUNCE_MS = 250;
@@ -85,7 +87,7 @@ export function StorePickerDialog({
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
-            <DialogContent className="sm:max-w-[440px]" data-testid="store-picker-dialog">
+            <DialogContent data-testid="store-picker-dialog">
                 <DialogHeader>
                     <DialogTitle>{title}</DialogTitle>
                     {description ? <DialogDescription>{description}</DialogDescription> : null}
@@ -98,17 +100,13 @@ export function StorePickerDialog({
                         data-testid="store-picker-search"
                     />
                     <div
-                        className="max-h-[260px] overflow-y-auto rounded-md border divide-y"
+                        className="max-h-64 overflow-y-auto rounded-md border divide-y"
                         data-testid="store-picker-list"
                     >
                         {stores.isLoading && stores.items.length === 0 ? (
-                            <p className="p-3 text-sm text-muted-foreground">
-                                <Trans>Loading stores...</Trans>
-                            </p>
+                            <LoadingState variant="spinner" label={<Trans>Loading stores...</Trans>} />
                         ) : stores.items.length === 0 ? (
-                            <p className="p-3 text-sm text-muted-foreground">
-                                <Trans>No stores found.</Trans>
-                            </p>
+                            <EmptyState size="sm" icon={<Store />} title={<Trans>No stores found.</Trans>} />
                         ) : (
                             stores.items.map(store => {
                                 const allowed = stores.canSelectStore(store.id);
@@ -119,8 +117,8 @@ export function StorePickerDialog({
                                         key={store.id}
                                         className={
                                             allowed
-                                                ? 'flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-accent'
-                                                : 'flex items-center gap-3 px-3 py-2 text-sm text-muted-foreground opacity-60 cursor-not-allowed'
+                                                ? 'flex items-center gap-3 px-3 py-2 text-sm cursor-pointer hover:bg-muted/50'
+                                                : 'flex items-center gap-3 px-3 py-2 text-sm text-muted-foreground cursor-not-allowed'
                                         }
                                         data-testid={`store-picker-option-${store.code}`}
                                     >

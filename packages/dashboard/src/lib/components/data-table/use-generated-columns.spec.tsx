@@ -62,19 +62,20 @@ function renderColumnCell(
 }
 
 function renderCell(column: { cell?: any }, context: CellContext<any, any> = cellContext): string {
-    return renderToStaticMarkup(<>{flexRender(column.cell, context)}</>);
+    return renderToStaticMarkup(<I18nProvider i18n={i18n}>{flexRender(column.cell, context)}</I18nProvider>);
 }
 
 function generateColumn(
     pageId: string,
     columnId: string,
     additionalColumns?: AdditionalColumns<any>,
+    columnFields = fields,
 ): { id?: string; cell?: any } {
     const captured: { columns?: Array<{ id?: string; cell?: any }> } = {};
 
     function Harness() {
         const { columns } = useGeneratedColumns({
-            fields,
+            fields: columnFields,
             customizeColumns,
             additionalColumns,
             includeSelectionColumn: false,
@@ -146,7 +147,11 @@ describe('useGeneratedColumns display component precedence', () => {
     });
 
     it('renders the default display component when a column has neither a core cell nor a registration', () => {
-        expect(renderColumnCell('test-page-default', 'sku')).toBe(String(PRICE));
+        // The default display of an identifier field (sku) is a row-reveal copy chip.
+        const markup = renderColumnCell('test-page-default', 'sku');
+        expect(markup).toContain('data-slot="id-chip"');
+        expect(markup).toContain('data-reveal="row"');
+        expect(markup).toContain(`>${PRICE}</span>`);
     });
 
     it('applies a display component registered through defineDashboardExtension', () => {
@@ -184,6 +189,29 @@ describe('useGeneratedColumns display component precedence', () => {
         });
 
         expect(renderCell(column)).toBe('<span>late-registered</span>');
+    });
+});
+
+describe('useGeneratedColumns empty cells', () => {
+    function renderEmptyCell(name: string, type: string): string {
+        const field = { name, type, nullable: true, list: false, isPaginatedList: false, isScalar: false };
+        const context = {
+            cell: { getValue: () => null },
+            column: { id: name, columnDef: { meta: {} } },
+            row: { original: { [name]: null } },
+        } as unknown as CellContext<any, any>;
+        return renderCell(generateColumn('test-page-empty', name, undefined, [field]), context);
+    }
+
+    // OSS-1636 — a row without an image shows the thumbnail-sized placeholder
+    it('renders the image placeholder for an Asset field without a value', () => {
+        const markup = renderEmptyCell('featuredAsset', 'Asset');
+        expect(markup).toContain('lucide-image');
+        expect(markup).toContain('width:50px;height:50px');
+    });
+
+    it('leaves the cell of any other field without a value blank', () => {
+        expect(renderEmptyCell('description', 'String')).toBe('');
     });
 });
 
@@ -452,7 +480,11 @@ describe('useGeneratedColumns mounted table', () => {
         insideBlock.render();
         noRegistryKey.render();
 
-        expect(insideBlock.container.innerHTML).toBe(noRegistryKey.container.innerHTML);
+        // The sku column renders a copy chip, whose React-generated ids differ between two mounts.
+        const withoutIds = (html: string) => html.replace(/ (id|aria-[a-z]+)="[^"]*"/g, '');
+        expect(withoutIds(insideBlock.container.innerHTML)).toBe(
+            withoutIds(noRegistryKey.container.innerHTML),
+        );
         expect(insideBlock.container.textContent).toBe('SKU-1truefalse0text');
         insideBlock.unmount();
         noRegistryKey.unmount();

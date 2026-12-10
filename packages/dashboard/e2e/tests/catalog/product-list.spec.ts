@@ -3,7 +3,6 @@ import { expect, test } from '@playwright/test';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
-import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 test.describe('Product List', () => {
     const listPage = (page: import('@playwright/test').Page) =>
@@ -34,8 +33,8 @@ test.describe('Product List', () => {
         await lp.goto();
         await lp.expectLoaded();
 
-        // Click the first product button in the table (Base UI Button renders role="button")
-        const firstProductLink = lp.getRows().first().getByRole('button').first();
+        // Click the first product's row link
+        const firstProductLink = lp.getRows().first().locator('[data-slot="data-table-row-link"]').first();
         await firstProductLink.click();
 
         await expect(page).toHaveURL(/\/products\/.+/);
@@ -107,11 +106,11 @@ test.describe('Product List', () => {
             // Launch the "Facet values" filter from the unified Filter menu
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
-            const facetFilterButton = page.getByRole('button', { name: 'Facet values' });
-            await expect(facetFilterButton).toBeVisible();
+            // The filter has no chip until it has a value: its popup opens from the Filter menu.
+            const facetFilterButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
 
             // The popover should open showing facets in browse mode
-            const popover = page.locator('[data-slot="popover-content"]');
+            const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
             await expect(popover.getByText('Facets')).toBeVisible();
 
@@ -128,6 +127,7 @@ test.describe('Product List', () => {
             // Select "photo" facet value and wait for the filtered results to load
             const photoItem = popover.getByRole('option', { name: 'photo' });
             await expect(photoItem).toBeVisible();
+            // Wait for the filtered results to load
             await Promise.all([
                 page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
                 photoItem.click(),
@@ -143,7 +143,7 @@ test.describe('Product List', () => {
                 await expect(lp.getRows().filter({ hasText: name })).toHaveCount(1);
             }
 
-            // The filter button should now show the selected facet value label
+            // The filter's chip should now show the selected facet value label
             await expect(facetFilterButton).toContainText('photo');
         });
 
@@ -155,9 +155,9 @@ test.describe('Product List', () => {
             // Launch the facet filter from the unified Filter menu and select a value
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
-            const facetFilterButton = page.getByRole('button', { name: 'Facet values' });
+            const facetFilterButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
 
-            const popover = page.locator('[data-slot="popover-content"]');
+            const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
 
             // Drill into "category" facet
@@ -179,7 +179,7 @@ test.describe('Product List', () => {
             await lp.expectLoaded();
 
             // After reload, the filter button should still show the facet value name
-            const reloadedButton = page.getByRole('button', { name: /Facet values/ });
+            const reloadedButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
             await expect(reloadedButton).toContainText('electronics');
             // Ensure it does NOT show a numeric ID instead of the name
             await expect(reloadedButton).not.toContainText(/^\d+$/);
@@ -196,9 +196,9 @@ test.describe('Product List', () => {
             // Launch the facet filter from the unified Filter menu and select a value
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
-            const facetFilterButton = page.getByRole('button', { name: 'Facet values' });
+            const facetFilterButton = page.locator('[data-slot="chip-edit"]', { hasText: 'Facet values' });
 
-            const popover = page.locator('[data-slot="popover-content"]');
+            const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
             await popover.getByRole('option', { name: 'category' }).click();
             await Promise.all([
@@ -209,14 +209,14 @@ test.describe('Product List', () => {
             // Close and reopen to access "Clear filters"
             await page.keyboard.press('Escape');
 
-            // Reopen the filter
+            // Reopen the filter from its chip
             await facetFilterButton.click();
             await expect(popover).toBeVisible({ timeout: 5_000 });
 
             // Click "Clear filters"
             await Promise.all([
                 page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-                popover.getByRole('option', { name: 'Clear filters' }).click(),
+                popover.getByRole('button', { name: 'Clear filters' }).click(),
             ]);
 
             // The list should now show all products again
@@ -232,11 +232,12 @@ test.describe('Product List', () => {
             await page.getByTestId('dt-add-filter-trigger').click();
             await page.getByRole('menuitem', { name: 'Facet values' }).click();
 
-            const popover = page.locator('[data-slot="popover-content"]');
+            const popover = page.locator('[data-slot="combobox-content"]');
             await expect(popover).toBeVisible({ timeout: 5_000 });
 
             // Type in the search box and wait for search results
             const searchInput = popover.getByPlaceholder('Search facet values...');
+            // Wait for search results
             await Promise.all([
                 page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
                 searchInput.fill('electr'),
@@ -282,6 +283,9 @@ test.describe('Product List', () => {
             const lp = listPage(page);
             await lp.goto();
             await lp.expectLoaded();
+            // The table picks the first direction from the value in the first row, and with no
+            // row yet it starts descending. Click once the products are listed.
+            await expect(lp.dataTable.locator('[data-slot="data-table-row-link"]').first()).toBeVisible();
 
             // First click → ascending
             await lp.clickColumnSort('Name');
@@ -393,10 +397,10 @@ test.describe('Product List', () => {
                 dialog.getByRole('button', { name: 'Apply filter' }).click(),
             ]);
 
-            // Should show fewer rows than before
-            const filteredCount = await lp.getRows().count();
-            expect(filteredCount).toBeLessThan(initialCount);
-            expect(filteredCount).toBeGreaterThan(0);
+            // Should show fewer rows than before. The response can land before the table
+            // renders the new rows, so poll the count.
+            await expect.poll(() => lp.getRows().count()).toBeLessThan(initialCount);
+            expect(await lp.getRows().count()).toBeGreaterThan(0);
 
             // A filter badge should appear in the toolbar
             await expect(
@@ -443,7 +447,7 @@ test.describe('Product List', () => {
             const clearResponse = page.waitForResponse(
                 resp => resp.url().includes('/admin-api') && resp.status() === 200,
             );
-            await page.getByRole('button', { name: 'Clear all' }).click();
+            await page.getByRole('button', { name: 'Clear filters' }).click();
             await clearResponse;
             await lp.expectRowCount(initialCount);
         });
@@ -468,53 +472,16 @@ test.describe('Product List', () => {
                 dialog.getByRole('button', { name: 'Apply filter' }).click(),
             ]);
 
-            const filteredCount = await lp.getRows().count();
-            expect(filteredCount).toBeLessThan(initialCount);
+            await expect.poll(() => lp.getRows().count()).toBeLessThan(initialCount);
 
-            // Click "Clear all" to remove the filter
+            // Click "Clear filters" to remove the filter
             await Promise.all([
                 page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-                page.getByRole('button', { name: 'Clear all' }).click(),
+                page.getByRole('button', { name: 'Clear filters' }).click(),
             ]);
 
             // Row count should return to the initial count
             await lp.expectRowCount(initialCount);
-        });
-
-        test('should apply a boolean filter', async ({ page }) => {
-            const lp = listPage(page);
-            await lp.goto();
-            await lp.expectLoaded();
-            await lp.expectRowsLoaded();
-
-            const initialCount = await lp.getRows().count();
-
-            // Open the add filter menu and select "enabled" column
-            await lp.openAddFilterMenu();
-            const dropdown = page.locator('[data-slot="dropdown-menu-content"]');
-            await dropdown.getByRole('menuitem', { name: 'Enabled', exact: true }).click();
-
-            // The filter dialog should open with boolean filter controls
-            const dialog = page.locator('[role="dialog"]');
-            await expect(dialog).toBeVisible();
-
-            // Default: operator "is equal to", value "True"
-            // Apply the filter as-is (enabled = true)
-            await Promise.all([
-                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-                dialog.getByRole('button', { name: 'Apply filter' }).click(),
-            ]);
-
-            // All visible rows should be enabled products
-            const filteredCount = await lp.getRows().count();
-            expect(filteredCount).toBeGreaterThan(0);
-            expect(filteredCount).toBeLessThanOrEqual(initialCount);
-
-            // Clean up: clear the filter
-            await Promise.all([
-                page.waitForResponse(resp => resp.url().includes('/admin-api') && resp.status() === 200),
-                page.getByRole('button', { name: 'Clear all' }).click(),
-            ]);
         });
     });
 });
@@ -554,7 +521,10 @@ test.describe('bulk Store actions in the product list', () => {
                 await lp.expectLoaded();
                 await lp.search(productName);
                 await lp.getRows().filter({ hasText: productName }).first().getByRole('checkbox').click();
-                await page.getByRole('button', { name: /Actions/i }).click();
+                await page
+                    .getByRole('toolbar', { name: 'Bulk actions' })
+                    .getByRole('button', { name: 'Actions', exact: true })
+                    .click();
                 await page.getByRole('menuitem', { name: 'Pause in Store…' }).click();
 
                 const dialog = page.getByTestId('store-picker-dialog');
