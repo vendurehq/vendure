@@ -59,7 +59,6 @@ export class AuthGuard implements CanActivate {
         if (targetIsFieldResolver && !permissions) {
             return true;
         }
-        const authDisabled = this.configService.authOptions.disableAuth;
         const hasOwnerPermission = !!permissions && permissions.includes(Permission.Owner);
         let requestContext: RequestContext;
         if (targetIsFieldResolver) {
@@ -109,9 +108,6 @@ export class AuthGuard implements CanActivate {
             internal_setRequestContext(req, requestContext, context);
         }
 
-        if (authDisabled) {
-            return true;
-        }
         const strategy = this.configService.authOptions.entityAccessControlStrategy;
         const isAllowed = await strategy.canAccess(requestContext, permissions ?? []);
         if (!isAllowed) {
@@ -138,7 +134,7 @@ export class AuthGuard implements CanActivate {
      * ships no such route. Plugin authors who add one must check `ctx.session.apiType` themselves.
      */
     private sessionIsValidForApi(session: CachedSession, apiType: ApiType): boolean {
-        if (apiType !== 'admin' || this.configService.authOptions.disableAuth) {
+        if (apiType !== 'admin') {
             return true;
         }
         if (!session.user) {

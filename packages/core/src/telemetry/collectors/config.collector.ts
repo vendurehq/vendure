@@ -88,7 +88,6 @@ export class ConfigCollector {
             corsWildcardOrigin: this.getCorsWildcardOrigin(),
             tokenMethods: this.getTokenMethods(),
             requireVerification: this.getRequireVerification(),
-            authDisabled: this.getAuthDisabled(),
             defaultSuperadminCredentials: this.getDefaultSuperadminCredentials(),
             cookieSecure: this.getCookieSecure(),
             cookieSameSite: this.getCookieSameSite(),
@@ -144,14 +143,6 @@ export class ConfigCollector {
         try {
             // requireVerification defaults to true
             return this.configService.authOptions.requireVerification !== false;
-        } catch {
-            return undefined;
-        }
-    }
-
-    private getAuthDisabled(): boolean | undefined {
-        try {
-            return !!this.configService.authOptions.disableAuth;
         } catch {
             return undefined;
         }

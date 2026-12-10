@@ -27,11 +27,11 @@ import { Customer } from '../../entity/customer/customer.entity';
  *   {@link GuestCheckoutStrategy}.
  * - Public operations are unaffected.
  *
- * Vendure skips this strategy in a global context, when `disableAuth` is true, and whenever a
- * Customer is created in the Store (registration, guest checkout, email verification, or
- * administrator creation). Creating a Customer with an email address that already exists in the
- * pool links that Customer to the Store without consulting this strategy. Placing an order in a
- * Store also links the Customer to that Store.
+ * Vendure skips this strategy in a global context and whenever a Customer is created in the
+ * Store (registration, guest checkout, email verification, or administrator creation). Creating a
+ * Customer with an email address that already exists in the pool links that Customer to the Store
+ * without consulting this strategy. Placing an order in a Store also links the Customer to that
+ * Store.
  *
  * This strategy only controls links within the Customer's {@link CustomerPool}. Vendure never
  * consults it for a Store in a different pool. In another pool's Store, the session is treated as

@@ -23,12 +23,7 @@ export async function runProductionCheck(config: RuntimeVendureConfig): Promise<
         details.push(`WARN: ${message}`);
     }
 
-    // 1. Auth disabled
-    if (config.authOptions.disableAuth) {
-        fail('authOptions.disableAuth is enabled');
-    }
-
-    // 2. Default superadmin credentials
+    // 1. Default superadmin credentials
     const { identifier, password } = config.authOptions.superadminCredentials;
     if (identifier === SUPER_ADMIN_USER_IDENTIFIER || identifier === 'superadmin') {
         warn('Default superadmin identifier "superadmin" is in use');
@@ -37,7 +32,7 @@ export async function runProductionCheck(config: RuntimeVendureConfig): Promise<
         warn('Default superadmin password "superadmin" is in use');
     }
 
-    // 3. Cookie secret -- if using cookie auth, the secret should be explicitly set.
+    // 2. Cookie secret -- if using cookie auth, the secret should be explicitly set.
     // The default is randomBytes(16) which changes on every restart, breaking sessions
     // across multiple instances or restarts.
     const tokenMethod = config.authOptions.tokenMethod;
@@ -50,12 +45,12 @@ export async function runProductionCheck(config: RuntimeVendureConfig): Promise<
         }
     }
 
-    // 4. Introspection enabled
+    // 3. Introspection enabled
     if (config.apiOptions.introspection) {
         warn('GraphQL introspection is enabled');
     }
 
-    // 5. Broad CORS with credentials
+    // 4. Broad CORS with credentials
     const cors = config.apiOptions.cors;
     if (cors && typeof cors === 'object' && 'origin' in cors && cors.credentials === true) {
         const origin = cors.origin;
@@ -64,37 +59,37 @@ export async function runProductionCheck(config: RuntimeVendureConfig): Promise<
         }
     }
 
-    // 6. In-memory job queue strategy
+    // 5. In-memory job queue strategy
     const jobQueueStrategy = config.jobQueueOptions?.jobQueueStrategy;
     if (jobQueueStrategy?.constructor?.name === 'InMemoryJobQueueStrategy') {
         warn('Using InMemoryJobQueueStrategy (not persistent across restarts)');
     }
 
-    // 7. In-memory cache strategy
+    // 6. In-memory cache strategy
     const cacheStrategy = config.systemOptions?.cacheStrategy;
     if (cacheStrategy?.constructor?.name === 'InMemoryCacheStrategy') {
         warn('Using InMemoryCacheStrategy (not shared across instances)');
     }
 
-    // 8. In-memory session cache strategy
+    // 7. In-memory session cache strategy
     const sessionCacheStrategy = config.authOptions?.sessionCacheStrategy;
     if (sessionCacheStrategy?.constructor?.name === 'DefaultSessionCacheStrategy') {
         warn('Using DefaultSessionCacheStrategy (in-memory, not shared across instances)');
     }
 
-    // 9. No asset storage configured
+    // 8. No asset storage configured
     const assetStorage = config.assetOptions?.assetStorageStrategy;
     if (assetStorage?.constructor?.name === 'NoAssetStorageStrategy') {
         warn('No asset storage strategy configured');
     }
 
-    // 10. No asset preview configured
+    // 9. No asset preview configured
     const assetPreview = config.assetOptions?.assetPreviewStrategy;
     if (assetPreview?.constructor?.name === 'NoAssetPreviewStrategy') {
         warn('No asset preview strategy configured');
     }
 
-    // 11. synchronize: true
+    // 10. synchronize: true
     if (config.dbConnectionOptions?.synchronize) {
         fail('dbConnectionOptions.synchronize is enabled (use migrations instead)');
     }

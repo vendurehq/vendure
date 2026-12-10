@@ -525,15 +525,6 @@ export interface CookieOptions {
 export interface AuthOptions {
     /**
      * @description
-     * Disable authentication & permissions checks.
-     * NEVER set the to true in production. It exists
-     * only to aid certain development tasks.
-     *
-     * @default false
-     */
-    disableAuth?: boolean;
-    /**
-     * @description
      * Sets the method by which the session token is delivered and read.
      *
      * * 'cookie': Upon login, a 'Set-Cookie' header will be returned to the client, setting a
@@ -721,9 +712,8 @@ export interface AuthOptions {
     /**
      * @description
      * Determines whether Vendure links an authenticated Customer to the active Store in the
-     * Customer's pool on sign-in. Vendure skips this strategy in a global context, when
-     * `disableAuth` is true, and when a Customer is created in the Store. The default strategy
-     * always links.
+     * Customer's pool on sign-in. Vendure skips this strategy in a global context and when a
+     * Customer is created in the Store. The default strategy always links.
      *
      * @default DefaultCustomerStoreLinkStrategy
      * @since 4.0.0

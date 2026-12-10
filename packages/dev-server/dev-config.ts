@@ -88,7 +88,6 @@ export const devConfig: VendureConfig = {
         includeStackInErrors: true,
     },
     authOptions: {
-        disableAuth: false,
         tokenMethod: ['bearer', 'cookie', 'api-key'] as const,
         requireVerification: true,
         // The populated test customers use the password 'test'.
