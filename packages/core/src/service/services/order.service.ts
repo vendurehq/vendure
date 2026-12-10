@@ -2366,13 +2366,7 @@ export class OrderService implements OnApplicationBootstrap {
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
         await this.assertShipsToCountry(ctx, order, input.countryCode);
         const shippingAddress = { ...input, countryCode: input.countryCode, country: country.name };
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .update(Order)
-            .set({ shippingAddress })
-            .where('id = :id', { id: order.id })
-            .execute();
+        await this.connection.getRepository(ctx, Order).update(order.id, { shippingAddress });
         order.shippingAddress = shippingAddress;
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -2433,13 +2427,7 @@ export class OrderService implements OnApplicationBootstrap {
         }
         const country = await this.countryService.findOneByCode(ctx, input.countryCode);
         const billingAddress = { ...input, countryCode: input.countryCode, country: country.name };
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .update(Order)
-            .set({ billingAddress })
-            .where('id = :id', { id: order.id })
-            .execute();
+        await this.connection.getRepository(ctx, Order).update(order.id, { billingAddress });
         order.billingAddress = billingAddress;
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -2461,13 +2449,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (frozenError) {
             return frozenError;
         }
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .update(Order)
-            .set({ shippingAddress: {} })
-            .where('id = :id', { id: order.id })
-            .execute();
+        await this.connection.getRepository(ctx, Order).update(order.id, { shippingAddress: {} });
         order.shippingAddress = {};
         // Since a changed ShippingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -2489,13 +2471,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (frozenError) {
             return frozenError;
         }
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .update(Order)
-            .set({ billingAddress: {} })
-            .where('id = :id', { id: order.id })
-            .execute();
+        await this.connection.getRepository(ctx, Order).update(order.id, { billingAddress: {} });
         order.billingAddress = {};
         // Since a changed BillingAddress could alter the activeTaxZone,
         // we will remove any cached activeTaxZone, so it can be re-calculated
@@ -2771,13 +2747,6 @@ export class OrderService implements OnApplicationBootstrap {
             return payment;
         }
 
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder()
-            .relation('payments')
-            .of(order)
-            .add(payment);
-
         if (payment.state === 'Error') {
             return new PaymentFailedError({ paymentErrorMessage: payment.errorMessage || '' });
         }
@@ -2949,12 +2918,6 @@ export class OrderService implements OnApplicationBootstrap {
         }
 
         const payment = await this.paymentService.createManualPayment(ctx, order, amount, input);
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .relation('payments')
-            .of(order)
-            .add(payment);
         for (const modification of unsettledModifications) {
             modification.payment = payment;
             await this.connection.getRepository(ctx, OrderModification).save(modification);
@@ -4535,22 +4498,15 @@ export class OrderService implements OnApplicationBootstrap {
         const removedShippingLineIds = shippingLineIdsPre.filter(id => !shippingLineIdsPost.includes(id));
         const newlyAddedShippingLineIds = shippingLineIdsPost.filter(id => !shippingLineIdsPre.includes(id));
 
-        for (const idToRemove of removedShippingLineIds) {
+        if (removedShippingLineIds.length) {
             await this.connection
-                .getRepository(ctx, Order)
-                .createQueryBuilder()
-                .relation('shippingLines')
-                .of(order)
-                .remove(idToRemove);
+                .getRepository(ctx, ShippingLine)
+                .update({ id: In(removedShippingLineIds), order: { id: order.id } }, { order: null });
         }
-
-        for (const idToAdd of newlyAddedShippingLineIds) {
+        if (newlyAddedShippingLineIds.length) {
             await this.connection
-                .getRepository(ctx, Order)
-                .createQueryBuilder()
-                .relation('shippingLines')
-                .of(order)
-                .add(idToAdd);
+                .getRepository(ctx, ShippingLine)
+                .update({ id: In(newlyAddedShippingLineIds) }, { order: { id: order.id } });
         }
     }
 

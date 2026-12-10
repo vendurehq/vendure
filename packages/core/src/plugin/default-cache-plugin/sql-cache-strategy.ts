@@ -1,4 +1,5 @@
 import { JsonCompatible } from '@vendure/common/lib/shared-types';
+import { In } from 'typeorm';
 
 import { CacheTtlProvider, DefaultCacheTtlProvider } from '../../cache/cache-ttl-provider';
 import { Injector } from '../../common/injector';
@@ -132,12 +133,7 @@ export class SqlCacheStrategy implements CacheStrategy {
                 .groupBy('cache_tag.id')
                 .getMany();
 
-            await this.connection
-                .getRepository(ctx, CacheTag)
-                .createQueryBuilder('cache_tag')
-                .delete()
-                .where('cache_tag.tag IN (:...tags)', { tags })
-                .execute();
+            await this.connection.getRepository(ctx, CacheTag).delete({ tag: In(tags) });
 
             if (itemIds.length) {
                 const ids = itemIds.map(i => i.itemId);

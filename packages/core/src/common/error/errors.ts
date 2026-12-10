@@ -34,6 +34,18 @@ export class UserInputError extends I18nError {
 
 /**
  * @description
+ * The error which is thrown when an {@link EntityInterceptor} rejects a write. When code catches it
+ * and carries on, the transaction throws it again when its work ends, so its writes are rolled
+ * back. A rejection inside a nested `withTransaction()` only rolls back that nested transaction.
+ *
+ * @docsCategory errors
+ * @docsPage Error Types
+ * @since 4.0.0
+ */
+export class EntityInterceptorRejection extends UserInputError {}
+
+/**
+ * @description
  * This error should be thrown when an operation is attempted which is not allowed.
  *
  * @docsCategory errors
