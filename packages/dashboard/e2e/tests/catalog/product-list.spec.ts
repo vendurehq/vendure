@@ -502,16 +502,18 @@ test.describe('Product List', () => {
             await lp.expectRowCount(initialCount);
         });
 
-        // Reopening an applied in/notIn filter crashed the ID filter ("split is not a function")
-        // and replaced the values of the string filter with an empty list
-        for (const { label, column, operator, placeholder, values, badge } of [
+        // Reopening an applied in/notIn filter crashed the ID filter ("split is not a function"),
+        // and applying a reopened string filter again sent an empty list
+        for (const { label, column, operator, placeholder, values, reopenedValue, badge, appliedBadge } of [
             {
                 label: 'ID not in',
                 column: /^id$/i,
                 operator: 'is not in',
                 placeholder: 'Enter comma-separated IDs...',
                 values: '1, 2',
+                reopenedValue: /^1,\s*2$/,
                 badge: /^ID not in/,
+                appliedBadge: 'ID not in [ 1 2 ]',
             },
             {
                 label: 'name in',
@@ -519,7 +521,9 @@ test.describe('Product List', () => {
                 operator: 'is in',
                 placeholder: 'Enter comma-separated values...',
                 values: 'Laptop, Tablet',
+                reopenedValue: /^Laptop,\s*Tablet$/,
                 badge: /^Name in/,
+                appliedBadge: 'Name in [ Laptop Tablet ]',
             },
         ]) {
             test(`should keep the values of an applied ${label} filter when it is reopened`, async ({
@@ -547,8 +551,15 @@ test.describe('Product List', () => {
                 // Reopen the filter from its badge
                 await page.getByRole('button', { name: badge }).click();
                 await expect(dialog).toBeVisible();
-                await expect(dialog.getByPlaceholder(placeholder)).toHaveValue(values);
-                await expect(dialog.getByRole('button', { name: 'Apply filter' })).toBeEnabled();
+                await expect(dialog.getByPlaceholder(placeholder)).toHaveValue(reopenedValue);
+
+                // Applying it again must keep the values
+                const reapplyResponse = page.waitForResponse(
+                    resp => resp.url().includes('/admin-api') && resp.status() === 200,
+                );
+                await dialog.getByRole('button', { name: 'Apply filter' }).click();
+                await reapplyResponse;
+                await expect(page.getByRole('button', { name: appliedBadge, exact: true })).toBeVisible();
             });
         }
 
