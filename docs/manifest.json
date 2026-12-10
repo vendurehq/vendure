@@ -998,7 +998,7 @@
                   "title": "AssetOptions",
                   "slug": "asset-options",
                   "file": "docs/reference/typescript-api/assets/asset-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "AssetPreviewStrategy",
@@ -1048,7 +1048,7 @@
                   "title": "AuthOptions",
                   "slug": "auth-options",
                   "file": "docs/reference/typescript-api/auth/auth-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "BcryptPasswordHashingStrategy",
@@ -1060,7 +1060,7 @@
                   "title": "CookieOptions",
                   "slug": "cookie-options",
                   "file": "docs/reference/typescript-api/auth/cookie-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "CUSTOMER_PERMISSIONS",
@@ -1072,7 +1072,7 @@
                   "title": "CustomerImpersonationOptions",
                   "slug": "customer-impersonation-options",
                   "file": "docs/reference/typescript-api/auth/customer-impersonation-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "CustomerImpersonationStrategy",
@@ -1108,7 +1108,7 @@
                   "title": "EntityAccessControlStrategy",
                   "slug": "entity-access-control-strategy",
                   "file": "docs/reference/typescript-api/auth/entity-access-control-strategy.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "ExternalAuthenticationService",
@@ -1204,7 +1204,7 @@
                   "title": "SuperadminCredentials",
                   "slug": "superadmin-credentials",
                   "file": "docs/reference/typescript-api/auth/superadmin-credentials.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "VerificationTokenStrategy",
@@ -1272,7 +1272,7 @@
                   "title": "SqlCacheStrategy",
                   "slug": "sql-cache-strategy",
                   "file": "docs/reference/typescript-api/cache/sql-cache-strategy.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
               "lastModified": "2026-04-20T16:08:16+02:00"
@@ -1470,7 +1470,7 @@
                   "title": "ApiOptions",
                   "slug": "api-options",
                   "file": "docs/reference/typescript-api/configuration/api-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "CollectionFilter",
@@ -1506,7 +1506,7 @@
                   "title": "EntityDuplicator",
                   "slug": "entity-duplicator",
                   "file": "docs/reference/typescript-api/configuration/entity-duplicator.mdx",
-                  "lastModified": "2026-12-04T09:54:32Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "EntityId Decorator",
@@ -1521,10 +1521,16 @@
                   "lastModified": "2026-04-20T16:08:16+02:00"
                 },
                 {
+                  "title": "EntityInterceptor",
+                  "slug": "entity-interceptor",
+                  "file": "docs/reference/typescript-api/configuration/entity-interceptor.mdx",
+                  "lastModified": "2026-12-10T09:08:37Z"
+                },
+                {
                   "title": "EntityOptions",
                   "slug": "entity-options",
                   "file": "docs/reference/typescript-api/configuration/entity-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "MergeConfig",
@@ -1536,7 +1542,7 @@
                   "title": "RuntimeVendureConfig",
                   "slug": "runtime-vendure-config",
                   "file": "docs/reference/typescript-api/configuration/runtime-vendure-config.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SecretAccessStrategy",
@@ -1548,7 +1554,7 @@
                   "title": "SettingsStoreFields",
                   "slug": "settings-store-fields",
                   "file": "docs/reference/typescript-api/configuration/settings-store-fields.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SlugStrategy",
@@ -1566,19 +1572,19 @@
                   "title": "SystemOptions",
                   "slug": "system-options",
                   "file": "docs/reference/typescript-api/configuration/system-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "TrustProxyOptions",
                   "slug": "trust-proxy-options",
                   "file": "docs/reference/typescript-api/configuration/trust-proxy-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "VendureConfig",
                   "slug": "vendure-config",
                   "file": "docs/reference/typescript-api/configuration/vendure-config.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -1738,7 +1744,7 @@
                   "title": "LockRowOptions",
                   "slug": "lock-row-options",
                   "file": "docs/reference/typescript-api/data-access/lock-row-options.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "Pool Scope",
@@ -1762,7 +1768,7 @@
                   "title": "TransactionalConnection",
                   "slug": "transactional-connection",
                   "file": "docs/reference/typescript-api/data-access/transactional-connection.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "TypeOrmFindOptions",
@@ -2144,7 +2150,7 @@
                   "title": "OrderLine",
                   "slug": "order-line",
                   "file": "docs/reference/typescript-api/entities/order-line.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "OrderLineGroup",
@@ -2342,7 +2348,7 @@
                   "title": "ShippingLine",
                   "slug": "shipping-line",
                   "file": "docs/reference/typescript-api/entities/shipping-line.mdx",
-                  "lastModified": "2026-12-06T22:38:06+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "ShippingMethod",
@@ -2482,7 +2488,7 @@
                   "title": "Error Types",
                   "slug": "error-types",
                   "file": "docs/reference/typescript-api/errors/error-types.mdx",
-                  "lastModified": "2026-12-07T22:33:14Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "ErrorHandlerStrategy",
@@ -2512,7 +2518,7 @@
                   "title": "PurchasableStatus",
                   "slug": "purchasable-status",
                   "file": "docs/reference/typescript-api/errors/purchasable-status.mdx",
-                  "lastModified": "2026-12-07T23:31:52+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "Vendure Codes",
@@ -2544,7 +2550,7 @@
                   "title": "Event Types",
                   "slug": "event-types",
                   "file": "docs/reference/typescript-api/events/event-types.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "EventBus",
@@ -2638,7 +2644,7 @@
                   "title": "FastImporterService",
                   "slug": "fast-importer-service",
                   "file": "docs/reference/typescript-api/import-export/fast-importer-service.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "Importer",
@@ -2650,7 +2656,7 @@
                   "title": "ImportExportOptions",
                   "slug": "import-export-options",
                   "file": "docs/reference/typescript-api/import-export/import-export-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "ImportParser",
@@ -2754,7 +2760,7 @@
                   "title": "JobQueueOptions",
                   "slug": "job-queue-options",
                   "file": "docs/reference/typescript-api/job-queue/job-queue-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "JobQueueService",
@@ -3054,7 +3060,7 @@
                   "title": "MigrateChannelsFromV3",
                   "slug": "migrate-channels-from-v3",
                   "file": "docs/reference/typescript-api/migration/migrate-channels-from-v3.mdx",
-                  "lastModified": "2026-12-08T08:52:21+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "MigrateChannelsToStores",
@@ -3127,6 +3133,12 @@
                   "slug": "migrate-role-assignment-data",
                   "file": "docs/reference/typescript-api/migration/migrate-role-assignment-data.mdx",
                   "lastModified": "2026-12-08T07:54:22Z"
+                },
+                {
+                  "title": "MigrateSettingsStoreScopes",
+                  "slug": "migrate-settings-store-scopes",
+                  "file": "docs/reference/typescript-api/migration/migrate-settings-store-scopes.mdx",
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "MigrateStockLocationOwners",
@@ -3264,7 +3276,7 @@
                   "title": "PreviewChannelsMigration",
                   "slug": "preview-channels-migration",
                   "file": "docs/reference/typescript-api/migration/preview-channels-migration.mdx",
-                  "lastModified": "2026-12-08T08:58:31Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "PreviewOrderPricingBackfill",
@@ -3379,6 +3391,12 @@
                   "slug": "run-migrations-options",
                   "file": "docs/reference/typescript-api/migration/run-migrations-options.mdx",
                   "lastModified": "2026-12-08T08:58:31Z"
+                },
+                {
+                  "title": "SettingsStoreScopesMigrationResult",
+                  "slug": "settings-store-scopes-migration-result",
+                  "file": "docs/reference/typescript-api/migration/settings-store-scopes-migration-result.mdx",
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SharedStockLocation",
@@ -3718,7 +3736,7 @@
                   "title": "OrderOptions",
                   "slug": "order-options",
                   "file": "docs/reference/typescript-api/orders/order-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "OrderPlacedStrategy",
@@ -3888,7 +3906,7 @@
                   "title": "PaymentOptions",
                   "slug": "payment-options",
                   "file": "docs/reference/typescript-api/payment/payment-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "PaymentProcess",
@@ -4012,7 +4030,7 @@
                   "title": "CatalogOptions",
                   "slug": "catalog-options",
                   "file": "docs/reference/typescript-api/products-stock/catalog-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "CurrencyConversionBuyerPriceLayer",
@@ -4090,7 +4108,7 @@
                   "title": "StockLocationStrategy",
                   "slug": "stock-location-strategy",
                   "file": "docs/reference/typescript-api/products-stock/stock-location-strategy.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "TrackInventoryInputs",
@@ -4140,7 +4158,7 @@
                   "title": "PromotionOptions",
                   "slug": "promotion-options",
                   "file": "docs/reference/typescript-api/promotions/promotion-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -4208,7 +4226,7 @@
                   "title": "RequestContextService",
                   "slug": "request-context-service",
                   "file": "docs/reference/typescript-api/request/request-context-service.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SerializedMarket",
@@ -4288,7 +4306,7 @@
                   "title": "SchedulerOptions",
                   "slug": "scheduler-options",
                   "file": "docs/reference/typescript-api/scheduled-tasks/scheduler-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SchedulerService",
@@ -4598,7 +4616,7 @@
                   "title": "MarketService",
                   "slug": "market-service",
                   "file": "docs/reference/typescript-api/services/market-service.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "OrderService",
@@ -4622,7 +4640,7 @@
                   "title": "PaymentService",
                   "slug": "payment-service",
                   "file": "docs/reference/typescript-api/services/payment-service.mdx",
-                  "lastModified": "2026-11-30T08:25:34Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "PriceListService",
@@ -4796,7 +4814,7 @@
                   "title": "StoreService",
                   "slug": "store-service",
                   "file": "docs/reference/typescript-api/services/store-service.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "TagService",
@@ -4840,49 +4858,49 @@
                   "title": "CleanupOrphanedSettingsStoreEntriesOptions",
                   "slug": "cleanup-orphaned-settings-store-entries-options",
                   "file": "docs/reference/typescript-api/settings-store/cleanup-orphaned-settings-store-entries-options.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "CleanupOrphanedSettingsStoreEntriesResult",
                   "slug": "cleanup-orphaned-settings-store-entries-result",
                   "file": "docs/reference/typescript-api/settings-store/cleanup-orphaned-settings-store-entries-result.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "OrphanedSettingsStoreEntry",
                   "slug": "orphaned-settings-store-entry",
                   "file": "docs/reference/typescript-api/settings-store/orphaned-settings-store-entry.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SetSettingsStoreValueResult",
                   "slug": "set-settings-store-value-result",
                   "file": "docs/reference/typescript-api/settings-store/set-settings-store-value-result.mdx",
-                  "lastModified": "2026-12-03T06:32:43Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SettingsStoreFieldConfig",
                   "slug": "settings-store-field-config",
                   "file": "docs/reference/typescript-api/settings-store/settings-store-field-config.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SettingsStoreRegistration",
                   "slug": "settings-store-registration",
                   "file": "docs/reference/typescript-api/settings-store/settings-store-registration.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SettingsStoreScopeFunction",
                   "slug": "settings-store-scope-function",
                   "file": "docs/reference/typescript-api/settings-store/settings-store-scope-function.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SettingsStoreScopes",
                   "slug": "settings-store-scopes",
                   "file": "docs/reference/typescript-api/settings-store/settings-store-scopes.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -4932,7 +4950,7 @@
                   "title": "ShippingOptions",
                   "slug": "shipping-options",
                   "file": "docs/reference/typescript-api/shipping/shipping-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "ShouldRunCheckFn",
@@ -5014,7 +5032,7 @@
                   "title": "TaxOptions",
                   "slug": "tax-options",
                   "file": "docs/reference/typescript-api/tax/tax-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "TaxRateLine",
@@ -5114,7 +5132,7 @@
                   "title": "GetSuperadminContext",
                   "slug": "get-superadmin-context",
                   "file": "docs/reference/typescript-api/testing/get-superadmin-context.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "GetTestDatabaseName",
@@ -5126,7 +5144,7 @@
                   "title": "Migration Rehearsal",
                   "slug": "migration-rehearsal",
                   "file": "docs/reference/typescript-api/testing/migration-rehearsal.mdx",
-                  "lastModified": "2026-12-08T08:52:21+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "RegisterInitializer",
@@ -5138,19 +5156,19 @@
                   "title": "Search Plugin Contract",
                   "slug": "search-plugin-contract",
                   "file": "docs/reference/typescript-api/testing/search-plugin-contract.mdx",
-                  "lastModified": "2026-12-08T07:32:10Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "SimpleGraphQLClient",
                   "slug": "simple-graph-qlclient",
                   "file": "docs/reference/typescript-api/testing/simple-graph-qlclient.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "Store Helpers",
                   "slug": "store-helpers",
                   "file": "docs/reference/typescript-api/testing/store-helpers.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "TestConfig",
@@ -5180,7 +5198,7 @@
                   "title": "TestServer",
                   "slug": "test-server",
                   "file": "docs/reference/typescript-api/testing/test-server.mdx",
-                  "lastModified": "2026-07-24T11:20:03+02:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "TestServerOptions",
@@ -5322,7 +5340,7 @@
                   "title": "Email Plugin Types",
                   "slug": "email-plugin-types",
                   "file": "docs/reference/core-plugins/email-plugin/email-plugin-types.mdx",
-                  "lastModified": "2026-11-24T13:09:43Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "Email Utils",
@@ -5334,13 +5352,13 @@
                   "title": "EmailEventHandler",
                   "slug": "email-event-handler",
                   "file": "docs/reference/core-plugins/email-plugin/email-event-handler.mdx",
-                  "lastModified": "2026-09-09T11:11:11Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "EmailEventHandlerWithAsyncData",
                   "slug": "email-event-handler-with-async-data",
                   "file": "docs/reference/core-plugins/email-plugin/email-event-handler-with-async-data.mdx",
-                  "lastModified": "2026-12-08T07:54:22Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "EmailEventListener",
@@ -5358,7 +5376,7 @@
                   "title": "EmailPluginOptions",
                   "slug": "email-plugin-options",
                   "file": "docs/reference/core-plugins/email-plugin/email-plugin-options.mdx",
-                  "lastModified": "2026-06-24T18:05:35+02:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "EmailSender",
@@ -5382,10 +5400,10 @@
                   "title": "Transport Options",
                   "slug": "transport-options",
                   "file": "docs/reference/core-plugins/email-plugin/transport-options.mdx",
-                  "lastModified": "2026-11-24T13:09:43Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
-              "lastModified": "2026-11-25T14:55:44Z"
+              "lastModified": "2026-12-10T09:08:37Z"
             },
             {
               "title": "GraphiQLPlugin",
@@ -5926,7 +5944,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5964,7 +5982,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5998,30 +6016,6 @@
                   "slug": "base-data-owner-notice",
                   "file": "docs/reference/dashboard/components/base-data-owner-notice.mdx",
                   "lastModified": "2026-12-08T13:57:27+01:00"
-                },
-                {
-                  "title": "ChannelAvailabilityBadge",
-                  "slug": "channel-availability-badge",
-                  "file": "docs/reference/dashboard/components/channel-availability-badge.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
-                },
-                {
-                  "title": "ChannelAvailabilityControl",
-                  "slug": "channel-availability-control",
-                  "file": "docs/reference/dashboard/components/channel-availability-control.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
-                },
-                {
-                  "title": "ChannelAvailabilityFormField",
-                  "slug": "channel-availability-form-field",
-                  "file": "docs/reference/dashboard/components/channel-availability-form-field.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
-                },
-                {
-                  "title": "ChannelChip",
-                  "slug": "channel-chip",
-                  "file": "docs/reference/dashboard/components/channel-chip.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
                 },
                 {
                   "title": "ConfigurableOperationSentence",
@@ -6117,7 +6111,7 @@
                   "title": "ScopeSwitcher",
                   "slug": "scope-switcher",
                   "file": "docs/reference/dashboard/components/scope-switcher.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "StoreListingsBlock",
@@ -6235,13 +6229,13 @@
                   "title": "Navigation",
                   "slug": "navigation",
                   "file": "docs/reference/dashboard/extensions-api/navigation.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "Page Blocks",
                   "slug": "page-blocks",
                   "file": "docs/reference/dashboard/extensions-api/page-blocks.mdx",
-                  "lastModified": "2026-07-29T16:21:34+02:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "PriceListTargetInputs",
@@ -6265,7 +6259,7 @@
                   "title": "Toolbar",
                   "slug": "toolbar",
                   "file": "docs/reference/dashboard/extensions-api/toolbar.mdx",
-                  "lastModified": "2026-06-24T13:43:54+02:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "Widgets",
@@ -6315,7 +6309,7 @@
                   "title": "MoneyInput",
                   "slug": "money-input",
                   "file": "docs/reference/dashboard/form-components/money-input.mdx",
-                  "lastModified": "2026-10-02T12:21:28Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "NumberInput",
@@ -6391,25 +6385,7 @@
                   "title": "UseAuth",
                   "slug": "use-auth",
                   "file": "docs/reference/dashboard/hooks/use-auth.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
-                },
-                {
-                  "title": "UseChannel",
-                  "slug": "use-channel",
-                  "file": "docs/reference/dashboard/hooks/use-channel.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
-                },
-                {
-                  "title": "UseChannelAvailabilityList",
-                  "slug": "use-channel-availability-list",
-                  "file": "docs/reference/dashboard/hooks/use-channel-availability-list.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
-                },
-                {
-                  "title": "UseChannelAvailabilityOption",
-                  "slug": "use-channel-availability-option",
-                  "file": "docs/reference/dashboard/hooks/use-channel-availability-option.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "UseContentLanguages",
@@ -6427,7 +6403,7 @@
                   "title": "UseDashboardUserContext",
                   "slug": "use-dashboard-user-context",
                   "file": "docs/reference/dashboard/hooks/use-dashboard-user-context.mdx",
-                  "lastModified": "2026-12-07T07:58:31+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "UseDisplayLocale",
@@ -6499,7 +6475,7 @@
                   "title": "UsePermissions",
                   "slug": "use-permissions",
                   "file": "docs/reference/dashboard/hooks/use-permissions.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "UsePermissionScopesByName",
@@ -6511,7 +6487,7 @@
                   "title": "UseScope",
                   "slug": "use-scope",
                   "file": "docs/reference/dashboard/hooks/use-scope.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "UseScopeLabels",
@@ -6597,13 +6573,13 @@
                   "title": "ListPage",
                   "slug": "list-page",
                   "file": "docs/reference/dashboard/list-views/list-page.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 },
                 {
                   "title": "PaginatedListDataTable",
                   "slug": "paginated-list-data-table",
                   "file": "docs/reference/dashboard/list-views/paginated-list-data-table.mdx",
-                  "lastModified": "2026-11-17T15:49:22Z"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6655,7 +6631,7 @@
                   "title": "ScopeProvider",
                   "slug": "scope-provider",
                   "file": "docs/reference/dashboard/providers/scope-provider.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-10T09:08:37Z"
                 }
               ],
               "lastModified": "2026-12-08T13:57:27+01:00"
