@@ -58,6 +58,10 @@ import { VariantOptionSelect } from './components/variant-option-select.js';
 import { VariantPriceDetail } from './components/variant-price-detail.js';
 import { VariantPriceLists } from './components/variant-price-lists.js';
 import {
+    useVariantPriceLayout,
+    VariantPricesBlock,
+} from './components/variant-prices/variant-prices-block.js';
+import {
     createProductOptionDocument,
     createProductVariantDocument,
     productOptionSlugForEntityDocument,
@@ -137,6 +141,11 @@ function ProductVariantDetailPage() {
     const { t } = useLingui();
     const { isGlobal, scope, store, market, isLoading: isScopeLoading } = useScope();
     const { markets } = useMarketPicker();
+    // `?prices=` shows every price of the variant, edited in place: the page's Save then leaves
+    // the prices alone, so it can't write back values from before an inline edit.
+    const priceLayout = useVariantPriceLayout();
+    const priceLayoutRef = useRef(priceLayout);
+    priceLayoutRef.current = priceLayout;
     // The purchasable status exists per Store (global or Seller without a Store has none)
     const hasNoStore = scope?.kind === 'GLOBAL' || !store;
     const { hasPermissions } = usePermissions();
@@ -205,6 +214,10 @@ function ProductVariantDetailPage() {
                     input.stockLevels,
                     originalStockLevelsRef.current,
                 );
+                if (priceLayoutRef.current) {
+                    const { prices: _omittedPrices, ...withoutPrices } = input;
+                    input = withoutPrices;
+                }
                 if (changedStockLevels.length === 0) {
                     const { stockLevels: _omittedStockLevels, ...rest } = input;
                     return rest;
@@ -723,95 +736,108 @@ function ProductVariantDetailPage() {
                     baseDataReadOnly={isReadOnly}
                 />
 
-                <PageBlock column="main" blockId="price-and-tax" title={<Trans>Price and tax</Trans>}>
-                    <div>
-                        {activePrices.map((price, displayIndex) => {
-                            // Find the actual index in the full prices array
-                            const actualIndex = prices?.indexOf(price) ?? displayIndex;
-                            const priceName = `prices.${actualIndex}.price` as const;
-                            return (
-                                <div key={price.currencyCode}>
-                                    <DetailFormGrid>
-                                        <FormFieldWrapper
-                                            control={form.control}
-                                            name={priceName}
-                                            label={
-                                                <>
-                                                    {basePriceLabel}{' '}
-                                                    <span className="uppercase text-muted-foreground">
-                                                        {price.currencyCode}
-                                                    </span>
-                                                </>
-                                            }
-                                            description={
-                                                <VariantPriceDetail
-                                                    priceIncludesTax={pricesIncludeTax}
-                                                    price={price.price}
-                                                    currencyCode={price.currencyCode ?? defaultCurrencyCode}
-                                                    taxCategoryId={taxCategoryId}
-                                                />
-                                            }
-                                            renderFormControl={false}
-                                            render={({ field }) => (
-                                                <div className="flex items-center gap-1">
-                                                    <div className="min-w-0 flex-1">
-                                                        {/* The id links the input to the label, as FormFieldWrapper does for a bare control. */}
-                                                        {applyControlProps(
-                                                            <MoneyInput
-                                                                {...field}
-                                                                currency={price.currencyCode}
-                                                                suffix={
-                                                                    pricesIncludeTax
-                                                                        ? t`incl. tax`
-                                                                        : t`excl. tax`
+                {entity && priceLayout ? (
+                    <PageBlock column="main" blockId="variant-prices" title={<Trans>Prices</Trans>}>
+                        <div className="grid gap-6">
+                            <DetailFormGrid>{taxCategoryField}</DetailFormGrid>
+                            <VariantPricesBlock productVariantId={entity.id} layout={priceLayout} />
+                        </div>
+                    </PageBlock>
+                ) : (
+                    <PageBlock column="main" blockId="price-and-tax" title={<Trans>Price and tax</Trans>}>
+                        <div>
+                            {activePrices.map((price, displayIndex) => {
+                                // Find the actual index in the full prices array
+                                const actualIndex = prices?.indexOf(price) ?? displayIndex;
+                                const priceName = `prices.${actualIndex}.price` as const;
+                                return (
+                                    <div key={price.currencyCode}>
+                                        <DetailFormGrid>
+                                            <FormFieldWrapper
+                                                control={form.control}
+                                                name={priceName}
+                                                label={
+                                                    <>
+                                                        {basePriceLabel}{' '}
+                                                        <span className="uppercase text-muted-foreground">
+                                                            {price.currencyCode}
+                                                        </span>
+                                                    </>
+                                                }
+                                                description={
+                                                    <VariantPriceDetail
+                                                        priceIncludesTax={pricesIncludeTax}
+                                                        price={price.price}
+                                                        currencyCode={
+                                                            price.currencyCode ?? defaultCurrencyCode
+                                                        }
+                                                        taxCategoryId={taxCategoryId}
+                                                    />
+                                                }
+                                                renderFormControl={false}
+                                                render={({ field }) => (
+                                                    <div className="flex items-center gap-1">
+                                                        <div className="min-w-0 flex-1">
+                                                            {/* The id links the input to the label, as FormFieldWrapper does for a bare control. */}
+                                                            {applyControlProps(
+                                                                <MoneyInput
+                                                                    {...field}
+                                                                    currency={price.currencyCode}
+                                                                    suffix={
+                                                                        pricesIncludeTax
+                                                                            ? t`incl. tax`
+                                                                            : t`excl. tax`
+                                                                    }
+                                                                />,
+                                                                { id: `field-${priceName}` },
+                                                            )}
+                                                        </div>
+                                                        {activePrices.length > 1 && (
+                                                            <Button
+                                                                type="button"
+                                                                variant="ghost"
+                                                                size="icon"
+                                                                onClick={() =>
+                                                                    handleRemoveCurrency(actualIndex)
                                                                 }
-                                                            />,
-                                                            { id: `field-${priceName}` },
+                                                                aria-label={t`Remove ${price.currencyCode} price`}
+                                                            >
+                                                                <Trash />
+                                                            </Button>
                                                         )}
                                                     </div>
-                                                    {activePrices.length > 1 && (
-                                                        <Button
-                                                            type="button"
-                                                            variant="ghost"
-                                                            size="icon"
-                                                            onClick={() => handleRemoveCurrency(actualIndex)}
-                                                            aria-label={t`Remove ${price.currencyCode} price`}
-                                                        >
-                                                            <Trash />
-                                                        </Button>
-                                                    )}
-                                                </div>
-                                            )}
+                                                )}
+                                            />
+                                            {/* The tax category is per variant, so it shows once, beside the first price. */}
+                                            {displayIndex === 0 && taxCategoryField}
+                                        </DetailFormGrid>
+                                        {/* Custom fields for ProductVariantPrice */}
+                                        <CustomFieldsForm
+                                            entityType="ProductVariantPrice"
+                                            control={form.control}
+                                            formPathPrefix={`prices.${actualIndex}`}
                                         />
-                                        {/* The tax category is per variant, so it shows once, beside the first price. */}
-                                        {displayIndex === 0 && taxCategoryField}
-                                    </DetailFormGrid>
-                                    {/* Custom fields for ProductVariantPrice */}
-                                    <CustomFieldsForm
-                                        entityType="ProductVariantPrice"
-                                        control={form.control}
-                                        formPathPrefix={`prices.${actualIndex}`}
-                                    />
-                                </div>
-                            );
-                        })}
-                        {activePrices.length === 0 && <DetailFormGrid>{taxCategoryField}</DetailFormGrid>}
-                        {unusedCurrencies.length ? (
-                            <AddCurrencyDropdown
-                                onCurrencySelect={handleAddCurrency}
-                                unusedCurrencies={unusedCurrencies}
-                            />
-                        ) : null}
-                        {entity && (
-                            <p className="text-sm mt-4">
-                                <TextLink href="#variant-price-lists">
-                                    <Trans>Prices in other price lists</Trans>
-                                </TextLink>
-                            </p>
-                        )}
-                    </div>
-                </PageBlock>
-                {entity && (
+                                    </div>
+                                );
+                            })}
+                            {activePrices.length === 0 && <DetailFormGrid>{taxCategoryField}</DetailFormGrid>}
+                            {unusedCurrencies.length ? (
+                                <AddCurrencyDropdown
+                                    onCurrencySelect={handleAddCurrency}
+                                    unusedCurrencies={unusedCurrencies}
+                                />
+                            ) : null}
+                            {entity && (
+                                <p className="text-sm mt-4">
+                                    <TextLink href="#variant-price-lists">
+                                        <Trans>Prices in other price lists</Trans>
+                                    </TextLink>
+                                </p>
+                            )}
+                        </div>
+                    </PageBlock>
+                )}
+                {entity && !priceLayout && (
                     <PageBlock column="main" blockId="variant-price-lists" title={<Trans>Price lists</Trans>}>
                         <div id="variant-price-lists">
                             <VariantPriceLists productVariantId={entity.id} />
