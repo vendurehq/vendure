@@ -4,6 +4,7 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { SelectContent } from '@/vdb/components/ui/select.js';
 import { useEffect, useState } from 'react';
 import { HumanReadableOperator } from '../human-readable-operator.js';
+import { toFilterInputText } from './filter-input-values.js';
 
 export interface DataTableIdFilterProps {
     value: Record<string, any> | undefined;
@@ -16,7 +17,7 @@ export function DataTableIdFilter({ value: incomingValue, onChange }: Readonly<D
     const initialOperator = incomingValue ? Object.keys(incomingValue)[0] : 'eq';
     const initialValue = incomingValue ? Object.values(incomingValue)[0] : '';
     const [operator, setOperator] = useState<string>(initialOperator ?? 'eq');
-    const [value, setValue] = useState<string>(initialValue ?? '');
+    const [value, setValue] = useState(toFilterInputText(initialValue));
 
     useEffect(() => {
         if (operator === 'isNull') {

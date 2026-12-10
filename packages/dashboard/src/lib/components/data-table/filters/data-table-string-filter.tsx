@@ -4,6 +4,7 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { SelectContent } from '@/vdb/components/ui/select.js';
 import { useEffect, useState } from 'react';
 import { HumanReadableOperator } from '../human-readable-operator.js';
+import { toFilterInputText } from './filter-input-values.js';
 
 export interface DataTableStringFilterProps {
     value: Record<string, any> | undefined;
@@ -28,22 +29,18 @@ export function DataTableStringFilter({
     const initialOperator = incomingValue ? Object.keys(incomingValue)[0] : 'contains';
     const initialValue = incomingValue ? Object.values(incomingValue)[0] : '';
     const [operator, setOperator] = useState<string>(initialOperator ?? 'contains');
-    const [value, setValue] = useState((initialValue as string) ?? '');
+    const [value, setValue] = useState(toFilterInputText(initialValue));
 
     useEffect(() => {
         if (operator === 'isNull') {
             onChange({ [operator]: true });
         } else if (operator === 'in' || operator === 'notIn') {
             // Split by comma and trim whitespace
-            if (typeof value === 'string') {
-                const values = value
-                    .split(',')
-                    .map(v => v.trim())
-                    .filter(v => v);
-                onChange({ [operator]: values });
-            } else {
-                onChange({ [operator]: [] });
-            }
+            const values = value
+                .split(',')
+                .map(v => v.trim())
+                .filter(v => v);
+            onChange({ [operator]: values });
         } else {
             onChange({ [operator]: value });
         }
