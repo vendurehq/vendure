@@ -9,7 +9,8 @@ import {
     UpdateSellerInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { Brackets } from 'typeorm';
+import DataLoader from 'dataloader';
+import { Brackets, In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
@@ -170,7 +171,8 @@ export class SellerService {
             },
         });
         await this.setTaxOrigins(ctx, seller.id, taxOrigins);
-        this.requestCache.set(ctx, taxOriginCacheKey(seller.id, ctx.market?.id), undefined);
+        this.getTaxOriginsLoader(ctx).clear(seller.id);
+        this.getTaxOriginCountryCodeLoader(ctx, ctx.market?.id).clear(seller.id);
         const updatedSeller = await assertFound(this.findOne(ctx, seller.id));
         await this.customFieldRelationService.updateRelations(ctx, Seller, input, updatedSeller);
         await this.eventBus.publish(new SellerEvent(ctx, updatedSeller, 'updated', input));
@@ -214,39 +216,90 @@ export class SellerService {
      * @since 4.0.0
      */
     async getTaxOrigins(ctx: RequestContext, sellerId: ID): Promise<SellerTaxOrigin[]> {
-        const origins = await this.connection.getRepository(ctx, SellerTaxOrigin).find({
-            where: { sellerId },
-            relations: { market: true },
-            order: { id: 'ASC' },
-        });
-        return origins.filter(origin => canAccessStore(ctx, origin.market.storeId));
+        return this.getTaxOriginsLoader(ctx).load(sellerId);
     }
 
     /**
      * @description
      * The country the Seller's goods are taxed from in the Market of the context: the Seller's
      * {@link SellerTaxOrigin} for that Market, otherwise its own `countryCode`. `undefined`
-     * when the Seller has neither. It is cached for the request.
+     * when the Seller has neither. It is cached and batched for the request.
      *
      * @since 4.0.0
      */
     async getTaxOriginCountryCode(ctx: RequestContext, sellerId: ID): Promise<string | undefined> {
-        const marketId = ctx.market?.id;
-        return this.requestCache.get(ctx, taxOriginCacheKey(sellerId, marketId), async () => {
-            const override =
-                marketId == null
-                    ? undefined
-                    : await this.connection
-                          .getRepository(ctx, SellerTaxOrigin)
-                          .findOne({ where: { sellerId, marketId } });
-            if (override) {
-                return override.countryCode;
-            }
-            const seller = await this.connection
-                .getRepository(ctx, Seller)
-                .findOne({ where: { id: sellerId }, select: { id: true, countryCode: true } });
-            return seller?.countryCode ?? undefined;
-        });
+        return this.getTaxOriginCountryCodeLoader(ctx, ctx.market?.id).load(sellerId);
+    }
+
+    private getTaxOriginsLoader(ctx: RequestContext): DataLoader<ID, SellerTaxOrigin[], string> {
+        return this.requestCache.get(
+            ctx,
+            'SellerService.taxOriginsLoader',
+            () =>
+                new DataLoader<ID, SellerTaxOrigin[], string>(
+                    async sellerIds => {
+                        const origins = await this.connection.getRepository(ctx, SellerTaxOrigin).find({
+                            where: { sellerId: In([...sellerIds]) },
+                            relations: { market: true },
+                            order: { id: 'ASC' },
+                        });
+                        const bySeller = new Map<string, SellerTaxOrigin[]>();
+                        for (const origin of origins) {
+                            if (!canAccessStore(ctx, origin.market.storeId)) {
+                                continue;
+                            }
+                            const key = String(origin.sellerId);
+                            const list = bySeller.get(key) ?? [];
+                            list.push(origin);
+                            bySeller.set(key, list);
+                        }
+                        return sellerIds.map(id => bySeller.get(String(id)) ?? []);
+                    },
+                    { maxBatchSize: 500, cacheKeyFn: String },
+                ),
+        );
+    }
+
+    private getTaxOriginCountryCodeLoader(
+        ctx: RequestContext,
+        marketId: ID | undefined,
+    ): DataLoader<ID, string | undefined, string> {
+        return this.requestCache.get(
+            ctx,
+            taxOriginLoaderCacheKey(marketId),
+            () =>
+                new DataLoader<ID, string | undefined, string>(
+                    async sellerIds => {
+                        const overridesBySeller = new Map<string, string>();
+                        if (marketId != null) {
+                            const overrides = await this.connection.getRepository(ctx, SellerTaxOrigin).find({
+                                where: { sellerId: In([...sellerIds]), marketId },
+                                select: { sellerId: true, countryCode: true },
+                            });
+                            for (const override of overrides) {
+                                overridesBySeller.set(String(override.sellerId), override.countryCode);
+                            }
+                        }
+                        const missingSellerIds = sellerIds.filter(id => !overridesBySeller.has(String(id)));
+                        const sellersById = new Map<string, string>();
+                        if (missingSellerIds.length > 0) {
+                            const sellers = await this.connection.getRepository(ctx, Seller).find({
+                                where: { id: In(missingSellerIds) },
+                                select: { id: true, countryCode: true },
+                            });
+                            for (const seller of sellers) {
+                                if (seller.countryCode != null) {
+                                    sellersById.set(String(seller.id), seller.countryCode);
+                                }
+                            }
+                        }
+                        return sellerIds.map(
+                            id => overridesBySeller.get(String(id)) ?? sellersById.get(String(id)),
+                        );
+                    },
+                    { maxBatchSize: 500, cacheKeyFn: String },
+                ),
+        );
     }
 
     /**
@@ -338,6 +391,6 @@ export class SellerService {
     }
 }
 
-function taxOriginCacheKey(sellerId: ID, marketId: ID | undefined) {
-    return `SellerTaxOrigin:${String(sellerId)}:${String(marketId ?? '')}`;
+function taxOriginLoaderCacheKey(marketId: ID | undefined) {
+    return `SellerTaxOriginLoader:${String(marketId ?? '')}`;
 }

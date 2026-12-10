@@ -261,27 +261,36 @@ export async function getStoreIdsOf(
         id != null && (!storeIds || storeIds.some(storeId => String(storeId) === String(id)));
     const add = (entityId: ID, storeId: ID) => result.get(String(entityId))?.add(String(storeId));
 
+    const idChunkSize = 500;
+    const storeIdChunks: Array<ID[] | undefined> = storeIds
+        ? chunkIds(storeIds, idChunkSize)
+        : [undefined];
+
     if (condition === 'member') {
         const rowFilter = Object.fromEntries(Object.keys(assignment.rowFilter).map(key => [key, IsNull()]));
-        const rows: Array<Record<string, ID>> = await manager.getRepository(assignment.target).find({
-            where: {
-                [assignment.entityIdProperty]: In(entityIds),
-                ...(storeIds ? { storeId: In(storeIds) } : {}),
-                ...rowFilter,
-            },
-            select: { [assignment.entityIdProperty]: true, storeId: true } as any,
-        });
-        for (const row of rows) {
-            add(row[assignment.entityIdProperty], row.storeId);
-        }
-        const offers = sellerOffers
-            ? await getSellerOfferStores(manager, assignment, entityIds, storeIds)
-            : [];
-        for (const offer of offers) {
-            add(offer.entityId, offer.storeId);
+        for (const entityIdChunk of chunkIds(entityIds, idChunkSize)) {
+            for (const storeIdChunk of storeIdChunks) {
+                const rows: Array<Record<string, ID>> = await manager.getRepository(assignment.target).find({
+                    where: {
+                        [assignment.entityIdProperty]: In(entityIdChunk),
+                        ...(storeIdChunk ? { storeId: In(storeIdChunk) } : {}),
+                        ...rowFilter,
+                    },
+                    select: { [assignment.entityIdProperty]: true, storeId: true } as any,
+                });
+                for (const row of rows) {
+                    add(row[assignment.entityIdProperty], row.storeId);
+                }
+            }
+            const offers = sellerOffers
+                ? await getSellerOfferStores(manager, assignment, entityIdChunk, storeIdChunks)
+                : [];
+            for (const offer of offers) {
+                add(offer.entityId, offer.storeId);
+            }
         }
     }
-    const entities = await getOwners(manager, entityType, assignment, entityIds);
+    const entities = await getOwners(manager, entityType, assignment, entityIds, idChunkSize);
     const global = entities.filter(e => e.ownerStoreId == null && e.ownerSellerId == null);
     for (const entity of entities) {
         if (inStores(entity.ownerStoreId)) {
@@ -289,10 +298,18 @@ export async function getStoreIdsOf(
         }
     }
     if (global.length) {
-        const allStores = await manager.getRepository(Store).find({
-            where: { globalCatalog: StoreGlobalCatalog.ALL, ...(storeIds ? { id: In(storeIds) } : {}) },
-            select: { id: true },
-        });
+        const allStores: Array<{ id: ID }> = [];
+        for (const storeIdChunk of storeIdChunks) {
+            allStores.push(
+                ...(await manager.getRepository(Store).find({
+                    where: {
+                        globalCatalog: StoreGlobalCatalog.ALL,
+                        ...(storeIdChunk ? { id: In(storeIdChunk) } : {}),
+                    },
+                    select: { id: true },
+                })),
+            );
+        }
         for (const entity of global) {
             for (const store of allStores) {
                 add(entity.id, store.id);
@@ -300,6 +317,14 @@ export async function getStoreIdsOf(
         }
     }
     return new Map([...result].map(([id, set]) => [id, [...set]]));
+}
+
+function chunkIds(ids: ID[], size: number): ID[][] {
+    const chunks: ID[][] = [];
+    for (let i = 0; i < ids.length; i += size) {
+        chunks.push(ids.slice(i, i + size));
+    }
+    return chunks;
 }
 
 /**
@@ -310,32 +335,36 @@ async function getSellerOfferStores(
     manager: EntityManager,
     assignment: StoreCatalogAssignment,
     entityIds: ID[],
-    storeIds: ID[] | undefined,
+    storeIdChunks: Array<ID[] | undefined>,
 ): Promise<Array<{ entityId: ID; storeId: ID }>> {
     if (!assignment.sellerOffers) {
         return [];
     }
-    const qb = manager
-        .getRepository(Listing)
-        .createQueryBuilder('listing')
-        .select('listing.storeId', 'storeId')
-        .where('listing.sellerId IS NOT NULL')
-        .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED });
-    if (assignment.sellerOffers === 'variant') {
-        qb.addSelect('listing.productVariantId', 'entityId').andWhere(
-            'listing.productVariantId IN (:...entityIds)',
-            { entityIds },
-        );
-    } else {
-        qb.innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
-            .addSelect('variant.productId', 'entityId')
-            .andWhere('variant.productId IN (:...entityIds)', { entityIds })
-            .andWhere('variant.deletedAt IS NULL');
+    const results: Array<{ entityId: ID; storeId: ID }> = [];
+    for (const storeIds of storeIdChunks) {
+        const qb = manager
+            .getRepository(Listing)
+            .createQueryBuilder('listing')
+            .select('listing.storeId', 'storeId')
+            .where('listing.sellerId IS NOT NULL')
+            .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED });
+        if (assignment.sellerOffers === 'variant') {
+            qb.addSelect('listing.productVariantId', 'entityId').andWhere(
+                'listing.productVariantId IN (:...entityIds)',
+                { entityIds },
+            );
+        } else {
+            qb.innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
+                .addSelect('variant.productId', 'entityId')
+                .andWhere('variant.productId IN (:...entityIds)', { entityIds })
+                .andWhere('variant.deletedAt IS NULL');
+        }
+        if (storeIds) {
+            qb.andWhere('listing.storeId IN (:...storeIds)', { storeIds });
+        }
+        results.push(...(await qb.getRawMany()));
     }
-    if (storeIds) {
-        qb.andWhere('listing.storeId IN (:...storeIds)', { storeIds });
-    }
-    return qb.getRawMany();
+    return results;
 }
 
 /**
@@ -347,23 +376,37 @@ async function getOwners(
     entityType: Type<any>,
     assignment: StoreCatalogAssignment,
     entityIds: ID[],
+    chunkSize: number,
 ): Promise<Array<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }>> {
-    if (!assignment.ownerVia) {
-        return manager.getRepository(entityType).find({
-            where: { id: In(entityIds) },
-            select: { id: true, ownerStoreId: true, ownerSellerId: true },
-            loadEagerRelations: false,
-        });
+    const results: Array<{ id: ID; ownerStoreId: ID | null; ownerSellerId: ID | null }> = [];
+    for (const idChunk of chunkIds(entityIds, chunkSize)) {
+        if (!assignment.ownerVia) {
+            results.push(
+                ...(await manager.getRepository(entityType).find({
+                    where: { id: In(idChunk) },
+                    select: { id: true, ownerStoreId: true, ownerSellerId: true },
+                    loadEagerRelations: false,
+                })),
+            );
+        } else {
+            results.push(
+                ...(await manager
+                    .getRepository(entityType)
+                    .createQueryBuilder('entity')
+                    .innerJoin(
+                        assignment.ownerVia.entity,
+                        'owner',
+                        `owner.id = entity.${assignment.ownerVia.idProperty}`,
+                    )
+                    .select('entity.id', 'id')
+                    .addSelect('owner.ownerStoreId', 'ownerStoreId')
+                    .addSelect('owner.ownerSellerId', 'ownerSellerId')
+                    .where('entity.id IN (:...entityIds)', { entityIds: idChunk })
+                    .getRawMany()),
+            );
+        }
     }
-    return manager
-        .getRepository(entityType)
-        .createQueryBuilder('entity')
-        .innerJoin(assignment.ownerVia.entity, 'owner', `owner.id = entity.${assignment.ownerVia.idProperty}`)
-        .select('entity.id', 'id')
-        .addSelect('owner.ownerStoreId', 'ownerStoreId')
-        .addSelect('owner.ownerSellerId', 'ownerSellerId')
-        .where('entity.id IN (:...entityIds)', { entityIds })
-        .getRawMany();
+    return results;
 }
 
 /**

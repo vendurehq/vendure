@@ -16,6 +16,7 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 
 import {
+    buildMultiSellerCatalogPriceListResolutionSql,
     buildPriceListResolutionSql,
     PriceListResolverDialect,
     PriceListResolverNames,
@@ -67,12 +68,14 @@ export interface PriceListBuyerPriceItem {
 
 /**
  * @description
- * The most (variant, quantity) pairs that one query resolves. Each binds two parameters, well
- * below the lowest limit of the supported engines (32,766 in SQLite, 65,535 in Postgres).
+ * The most (variant, quantity) pairs that one query resolves. Keeping each `IN (...)` list
+ * bounded to 500 elements matches `ID_CHUNK_SIZE` and DataLoader `maxBatchSize` across the
+ * codebase, avoids oversized `IN` lists in query planners, and keeps total bound parameters
+ * (each variant appears in both `allVariantIds` and `variantIds<i>`) within ~1,000 per query.
  *
  * @internal
  */
-export const PRICE_LIST_RESOLUTION_CHUNK = 5000;
+export const PRICE_LIST_RESOLUTION_CHUNK = 500;
 
 /**
  * @description
@@ -185,7 +188,8 @@ export class PriceListResolver {
      * The catalog prices of all offers of the variants in the Store: the shop's, as
      * `resolveCatalogPrices()` gives them, and those of the Sellers with an `APPROVED` Listing.
      * The shop's query also finds the Sellers' Listings, so a Store without Seller Listings for the
-     * variants needs no other query. Otherwise each Seller's offers take one query.
+     * variants needs no other query. Otherwise all Sellers' offers are resolved in one batched
+     * query per variant chunk, partitioned by `seller_id`.
      */
     async resolveCatalogOffers(
         ctx: RequestContext,
@@ -195,36 +199,35 @@ export class PriceListResolver {
         const shopScope = { ...scope, sellerId: null };
         const items = variantIds.map(id => ({ productVariantId: id, quantity: 1 }));
         const prices = new Map<string, PriceListResolvedPrice>();
-        const variantsOfSeller = new Map<string, { sellerId: ID; variantIds: ID[] }>();
-        const listingIds = new Map<string, ID>();
+        const sellerListings = new Map<string, Array<{ sellerId: ID; listingId: ID }>>();
+        const variantsWithSellers: ID[] = [];
         for (const chunk of chunkPairs(dedupePairs(items))) {
             const result = await this.resolveChunk(ctx, chunk, shopScope, [], true);
             for (const [key, price] of result.prices) {
                 prices.set(key, price);
             }
             for (const [variantId, listings] of result.sellerListings) {
-                for (const { sellerId, listingId } of listings) {
-                    listingIds.set(`${variantId}:${String(sellerId)}`, listingId);
-                    const group = variantsOfSeller.get(String(sellerId)) ?? { sellerId, variantIds: [] };
-                    group.variantIds.push(variantId);
-                    variantsOfSeller.set(String(sellerId), group);
-                }
+                sellerListings.set(variantId, listings);
+                variantsWithSellers.push(variantId);
             }
         }
         const offers = new Map<string, PriceListCatalogOffers>(
             variantIds.map(id => [String(id), { shop: prices.get(resultKey(id, 1)), sellers: new Map() }]),
         );
-        for (const { sellerId, variantIds: sellerVariantIds } of variantsOfSeller.values()) {
-            const sellerPrices = await this.resolveCatalogPrices(ctx, sellerVariantIds, {
-                ...scope,
-                sellerId,
-            });
-            for (const variantId of sellerVariantIds) {
-                offers.get(String(variantId))?.sellers.set(String(sellerId), {
-                    sellerId,
-                    listingId: listingIds.get(`${String(variantId)}:${String(sellerId)}`) as ID,
-                    price: sellerPrices.get(String(variantId)),
-                });
+        if (variantsWithSellers.length > 0) {
+            const sellerPrices = await this.resolveMultiSellerCatalogPrices(ctx, variantsWithSellers, scope);
+            for (const [variantId, listings] of sellerListings) {
+                const offer = offers.get(variantId);
+                if (!offer) {
+                    continue;
+                }
+                for (const { sellerId, listingId } of listings) {
+                    offer.sellers.set(String(sellerId), {
+                        sellerId,
+                        listingId,
+                        price: sellerPrices.get(`${variantId}:${String(sellerId)}`),
+                    });
+                }
             }
         }
         return offers;
@@ -255,6 +258,53 @@ export class PriceListResolver {
             const { prices } = await this.resolveChunk(ctx, chunk, scope, targetKeys, false);
             for (const [key, price] of prices) {
                 results.set(key, price);
+            }
+        }
+        return results;
+    }
+
+    private async resolveMultiSellerCatalogPrices(
+        ctx: RequestContext,
+        variantIds: ID[],
+        scope: PriceListResolutionScope,
+    ): Promise<Map<string, PriceListResolvedPrice>> {
+        const results = new Map<string, PriceListResolvedPrice>();
+        const dataSource = this.connection.rawConnection;
+        const sql = buildMultiSellerCatalogPriceListResolutionSql({
+            dialect: dialectOf(dataSource),
+            names: this.getNames(dataSource),
+            targetCount: 1,
+        });
+        for (let i = 0; i < variantIds.length; i += PRICE_LIST_RESOLUTION_CHUNK) {
+            const chunkIds = variantIds.slice(i, i + PRICE_LIST_RESOLUTION_CHUNK);
+            const parameters: Record<string, unknown> = {
+                storeId: scope.storeId,
+                approved: ListingStatus.APPROVED,
+                marketId: scope.marketId,
+                currencyCode: scope.currencyCode,
+                now: scope.now ?? new Date(),
+                yes: true,
+                no: false,
+                fixed: PriceListEntryType.FIXED_PRICE,
+                percentage: PriceListEntryType.PERCENTAGE_DISCOUNT,
+                allVariantIds: chunkIds,
+                targetType0: PUBLIC_BUYER_TARGET_TYPE,
+                targetId0: '',
+            };
+            const [query, queryParameters] = dataSource.driver.escapeQueryWithParameters(sql, parameters);
+            const rows: ResolutionRow[] = await this.connection
+                .getRepository(ctx, PriceList)
+                .query(query, queryParameters);
+            for (const row of rows) {
+                if (row.seller_id == null) {
+                    continue;
+                }
+                results.set(`${String(row.variant_id)}:${String(row.seller_id)}`, {
+                    price: Number(row.price),
+                    pricesIncludeTax: row.prices_include_tax == null ? null : Boolean(row.prices_include_tax),
+                    priceListId: row.list_id,
+                    priceListCode: row.list_code,
+                });
             }
         }
         return results;

@@ -10,10 +10,12 @@ import {
     UpdatePriceListInput,
 } from '@vendure/common/lib/generated-types';
 import { DeepPartial, ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import DataLoader from 'dataloader';
 import { In, IsNull, Repository } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
+import { RequestContextCacheService } from '../../cache/request-context-cache.service';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../common/constants';
 import { EntityNotFoundError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
@@ -73,6 +75,7 @@ export class PriceListService {
         private eventBus: EventBus,
         private productVariantService: ProductVariantService,
         private listingService: ListingService,
+        private requestContextCache: RequestContextCacheService,
     ) {}
 
     /**
@@ -113,15 +116,10 @@ export class PriceListService {
      * Market of its currency.
      */
     async getMarketIds(ctx: RequestContext, list: PriceList): Promise<ID[]> {
-        const markets =
-            list.markets ??
-            (await this.connection
-                .getRepository(ctx, PriceList)
-                .createQueryBuilder()
-                .relation(PriceList, 'markets')
-                .of(list.id)
-                .loadMany<Market>());
-        return markets.map(market => market.id);
+        if (list.markets) {
+            return list.markets.map(market => market.id);
+        }
+        return this.getMarketIdsLoader(ctx).load(list.id);
     }
 
     /**
@@ -129,25 +127,21 @@ export class PriceListService {
      * Returns the targets of the list, sorted by type and then targetId.
      */
     async getTargets(ctx: RequestContext, list: PriceList): Promise<PriceListTarget[]> {
-        const targets =
-            list.targets ??
-            (await this.connection
-                .getRepository(ctx, PriceListTarget)
-                .find({ where: { priceListId: list.id } }));
-        return [...targets].sort((a, b) =>
-            `${a.type}:${a.targetId}`.localeCompare(`${b.type}:${b.targetId}`),
-        );
+        if (list.targets) {
+            return [...list.targets].sort((a, b) =>
+                `${a.type}:${a.targetId}`.localeCompare(`${b.type}:${b.targetId}`),
+            );
+        }
+        return this.getTargetsLoader(ctx).load(list.id);
     }
 
     /**
      * @description
-     * Returns the ProductVariant of the entry, as {@link ProductVariantService}.findOne() does,
-     * unless it is already loaded.
+     * Returns the ProductVariant of the entry (batched via {@link ProductVariantService}.findByIds(),
+     * excluding soft-deleted variants), unless it is already loaded.
      */
     async getEntryVariant(ctx: RequestContext, entry: PriceListEntry): Promise<ProductVariant | undefined> {
-        return (
-            entry.productVariant ?? (await this.productVariantService.findOne(ctx, entry.productVariantId))
-        );
+        return entry.productVariant ?? (await this.getEntryVariantLoader(ctx).load(entry.productVariantId));
     }
 
     /**
@@ -216,7 +210,97 @@ export class PriceListService {
      * @since 4.0.0
      */
     async getEntryPriceList(ctx: RequestContext, entry: PriceListEntry): Promise<PriceList | undefined> {
-        return entry.priceList ?? (await this.findOne(ctx, entry.priceListId));
+        return entry.priceList ?? (await this.getEntryPriceListLoader(ctx).load(entry.priceListId));
+    }
+
+    private getMarketIdsLoader(ctx: RequestContext): DataLoader<ID, ID[], string> {
+        return this.requestContextCache.get(
+            ctx,
+            'PriceListService.marketIdsLoader',
+            () =>
+                new DataLoader<ID, ID[], string>(
+                    async priceListIds => {
+                        const lists = await this.connection.getRepository(ctx, PriceList).find({
+                            where: { id: In([...priceListIds]) },
+                            relations: { markets: true },
+                            select: { id: true, markets: { id: true } },
+                        });
+                        const byId = new Map(lists.map(l => [String(l.id), (l.markets ?? []).map(m => m.id)]));
+                        return priceListIds.map(id => byId.get(String(id)) ?? []);
+                    },
+                    { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },
+                ),
+        );
+    }
+
+    private getTargetsLoader(ctx: RequestContext): DataLoader<ID, PriceListTarget[], string> {
+        return this.requestContextCache.get(
+            ctx,
+            'PriceListService.targetsLoader',
+            () =>
+                new DataLoader<ID, PriceListTarget[], string>(
+                    async priceListIds => {
+                        const targets = await this.connection.getRepository(ctx, PriceListTarget).find({
+                            where: { priceListId: In([...priceListIds]) },
+                        });
+                        const byList = new Map<string, PriceListTarget[]>();
+                        for (const target of targets) {
+                            const key = String(target.priceListId);
+                            const list = byList.get(key) ?? [];
+                            list.push(target);
+                            byList.set(key, list);
+                        }
+                        return priceListIds.map(id =>
+                            (byList.get(String(id)) ?? []).sort((a, b) =>
+                                `${a.type}:${a.targetId}`.localeCompare(`${b.type}:${b.targetId}`),
+                            ),
+                        );
+                    },
+                    { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },
+                ),
+        );
+    }
+
+    private getEntryVariantLoader(ctx: RequestContext): DataLoader<ID, ProductVariant | undefined, string> {
+        return this.requestContextCache.get(
+            ctx,
+            'PriceListService.entryVariantLoader',
+            () =>
+                new DataLoader<ID, ProductVariant | undefined, string>(
+                    async variantIds => {
+                        const variants = await this.productVariantService.findByIds(ctx, [...variantIds]);
+                        const byId = new Map(
+                            variants.filter(v => v.deletedAt == null).map(v => [String(v.id), v]),
+                        );
+                        return variantIds.map(id => byId.get(String(id)));
+                    },
+                    { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },
+                ),
+        );
+    }
+
+    private getEntryPriceListLoader(ctx: RequestContext): DataLoader<ID, PriceList | undefined, string> {
+        return this.requestContextCache.get(
+            ctx,
+            'PriceListService.entryPriceListLoader',
+            () =>
+                new DataLoader<ID, PriceList | undefined, string>(
+                    async priceListIds => {
+                        const lists = await this.connection.getRepository(ctx, PriceList).find({
+                            where: { id: In([...priceListIds]) },
+                            relations: { markets: true, targets: true },
+                        });
+                        const byId = new Map<string, PriceList>();
+                        for (const list of lists) {
+                            if (isReadableOwned(ctx, list)) {
+                                byId.set(String(list.id), list);
+                            }
+                        }
+                        return priceListIds.map(id => byId.get(String(id)));
+                    },
+                    { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },
+                ),
+        );
     }
 
     /**
@@ -434,7 +518,10 @@ export class PriceListService {
     async deleteEntries(ctx: RequestContext, priceListId: ID, ids: ID[]): Promise<DeletionResponse> {
         const list = await this.getEditableOrThrow(ctx, priceListId);
         const repository = this.connection.getRepository(ctx, PriceListEntry);
-        const entries = ids.length ? await repository.find({ where: { id: In(ids), priceListId } }) : [];
+        const entries: PriceListEntry[] = [];
+        for (const idChunk of chunkArray(ids, ID_CHUNK_SIZE)) {
+            entries.push(...(await repository.find({ where: { id: In(idChunk), priceListId } })));
+        }
         if (!entries.length) {
             return {
                 result: DeletionResult.NOT_DELETED,
@@ -442,7 +529,9 @@ export class PriceListService {
             };
         }
         const deleted = entries.map(e => new PriceListEntry(e));
-        await repository.remove(entries);
+        for (const entryChunk of chunkArray(entries, ID_CHUNK_SIZE)) {
+            await repository.remove(entryChunk);
+        }
         await this.eventBus.publish(new PriceListEntryEvent(ctx, list, deleted, 'deleted'));
         return { result: DeletionResult.DELETED };
     }
