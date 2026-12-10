@@ -8,6 +8,7 @@ import { getStoreIdOfChannel } from '../service/helpers/utils/owner-scope';
 import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
 
 import { MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
+import { ORDER_LINE_SELLER_WORK_TABLE } from './v4_0_order_line_sellers';
 
 /**
  * @description
@@ -193,18 +194,31 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
 
 /**
  * The query for the seller Channels of the lines of some Orders (`:...orderIds`): from the v3
- * column while `migrateOrderLineSellers()` has not dropped it, and else the Channels of the Seller
- * of each line.
+ * `sellerChannelId` column while it still exists, else consulting `v4_order_line_seller` while
+ * `migrateOrderLineSellers()` has not copied and dropped it yet, and else the Channels of the
+ * Seller of each line.
  *
  * @internal
  */
 export async function getLineSellerChannelsSql(sql: MigrationSql): Promise<string> {
     const { esc, tbl } = sql;
-    return (await sql.columns('order_line')).includes('sellerChannelId')
-        ? `SELECT DISTINCT ${esc('orderId')} AS ${esc('orderId')}, ${esc('sellerChannelId')} AS ${esc('sellerChannelId')}
+    const orderLineCols = await sql.columns('order_line');
+    if (orderLineCols.includes('sellerChannelId')) {
+        return `SELECT DISTINCT ${esc('orderId')} AS ${esc('orderId')}, ${esc('sellerChannelId')} AS ${esc('sellerChannelId')}
            FROM ${tbl('order_line')}
-           WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`
-        : `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
+           WHERE ${esc('orderId')} IN (:...orderIds) AND ${esc('sellerChannelId')} IS NOT NULL`;
+    }
+    if (await sql.hasTable(ORDER_LINE_SELLER_WORK_TABLE)) {
+        const sellerIdExpr = orderLineCols.includes('sellerId')
+            ? `COALESCE(ol.${esc('sellerId')}, w.${esc('sellerId')})`
+            : `w.${esc('sellerId')}`;
+        return `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
+           FROM ${tbl('order_line')} ol
+           LEFT JOIN ${tbl(ORDER_LINE_SELLER_WORK_TABLE)} w ON w.${esc('orderLineId')} = ol.${esc('id')}
+           INNER JOIN ${tbl('channel')} c ON c.${esc('sellerId')} = ${sellerIdExpr}
+           WHERE ol.${esc('orderId')} IN (:...orderIds)`;
+    }
+    return `SELECT DISTINCT ol.${esc('orderId')} AS ${esc('orderId')}, c.${esc('id')} AS ${esc('sellerChannelId')}
            FROM ${tbl('order_line')} ol INNER JOIN ${tbl('channel')} c ON c.${esc('sellerId')} = ol.${esc('sellerId')}
            WHERE ol.${esc('orderId')} IN (:...orderIds)`;
 }

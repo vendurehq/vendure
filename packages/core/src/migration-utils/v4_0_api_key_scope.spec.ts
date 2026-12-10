@@ -2,6 +2,7 @@ import { DataSource, QueryRunner } from 'typeorm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { narrowApiKeyRoleAssignments } from './v4_0_api_key_scope';
+import { migrateRoleAssignmentData, removeLegacyRoleData } from './v4_0_role_assignments';
 
 describe('narrowApiKeyRoleAssignments()', () => {
     let dataSource: DataSource;
@@ -12,7 +13,9 @@ describe('narrowApiKeyRoleAssignments()', () => {
         dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:' });
         await dataSource.initialize();
         queryRunner = dataSource.createQueryRunner();
-        await queryRunner.query(`CREATE TABLE "store" ("id" integer PRIMARY KEY AUTOINCREMENT)`);
+        await queryRunner.query(
+            `CREATE TABLE "store" ("id" integer PRIMARY KEY AUTOINCREMENT, "code" varchar)`,
+        );
         await queryRunner.query(
             `CREATE TABLE "typeorm_metadata" ("type" varchar NOT NULL, "database" varchar,
              "schema" varchar, "table" varchar, "name" varchar, "value" text)`,
@@ -167,5 +170,75 @@ describe('narrowApiKeyRoleAssignments()', () => {
         );
 
         expect(await narrowApiKeyRoleAssignments(queryRunner)).toEqual({ narrowedKeys: [] });
+    });
+
+    it('exempts SuperAdmin roles from narrowing so they stay global, warns the operator, and survives removeLegacyRoleData()', async () => {
+        const warnSpy = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+        await queryRunner.query(
+            `CREATE TABLE "role" ("id" integer PRIMARY KEY AUTOINCREMENT,
+             "createdAt" datetime NOT NULL DEFAULT (datetime('now')),
+             "updatedAt" datetime NOT NULL DEFAULT (datetime('now')),
+             "code" varchar NOT NULL, "description" varchar NOT NULL, "permissions" text NOT NULL,
+             "ownerStoreId" integer, "ownerSellerId" integer)`,
+        );
+        await queryRunner.query(
+            `CREATE TABLE "channel" ("id" integer PRIMARY KEY AUTOINCREMENT, "code" varchar NOT NULL)`,
+        );
+        await queryRunner.query(
+            `CREATE TABLE "user" ("id" integer PRIMARY KEY AUTOINCREMENT, "identifier" varchar NOT NULL,
+             "deletedAt" datetime)`,
+        );
+        await queryRunner.query(
+            `CREATE TABLE "user_roles_role" ("userId" integer NOT NULL, "roleId" integer NOT NULL,
+             PRIMARY KEY ("userId", "roleId"))`,
+        );
+        await queryRunner.query(`DROP TABLE "role_assignment"`);
+        await queryRunner.query(
+            `CREATE TABLE "role_assignment" ("id" integer PRIMARY KEY AUTOINCREMENT,
+             "createdAt" datetime NOT NULL DEFAULT (datetime('now')),
+             "updatedAt" datetime NOT NULL DEFAULT (datetime('now')),
+             "userId" integer NOT NULL, "roleId" integer NOT NULL, "storeId" integer, "sellerId" integer,
+             "scopeKey" varchar GENERATED ALWAYS AS
+                 (coalesce(CAST("storeId" AS text), '') || ':' || coalesce(CAST("sellerId" AS text), '')) STORED,
+             CONSTRAINT "IDX_ROLE_ASSIGNMENT_USER_ROLE_SCOPE" UNIQUE ("userId", "roleId", "scopeKey"))`,
+        );
+        await queryRunner.query(
+            `INSERT INTO "channel" ("id", "code") VALUES (1, '__default_channel__'), (2, 'second')`,
+        );
+        await queryRunner.query(
+            `INSERT INTO "store" ("id", "code") VALUES (1, '__default_channel__'), (2, 'second')`,
+        );
+        await queryRunner.query(
+            `INSERT INTO "role" ("id", "code", "description", "permissions") VALUES
+             (1, '__super_admin_role__', 'SuperAdmin', 'SuperAdmin'),
+             (7, 'catalog', 'Catalog', 'Authenticated,ReadCatalog')`,
+        );
+        await queryRunner.query(`INSERT INTO "user" ("id", "identifier") VALUES (10, 'api-key-user')`);
+        await queryRunner.query(`INSERT INTO "role_channels_channel" VALUES (1, 1), (1, 2)`);
+        await queryRunner.query(`INSERT INTO "user_roles_role" VALUES (10, 1), (10, 7)`);
+        // Key 1 belongs only to channel 1; it holds both SuperAdmin (role 1) and catalog (role 7).
+        await queryRunner.query(`INSERT INTO "api_key_channels_channel" VALUES (1, 1)`);
+
+        await migrateRoleAssignmentData(queryRunner);
+        const { narrowedKeys } = await narrowApiKeyRoleAssignments(queryRunner);
+
+        // Role 7 was narrowed from global + store 3 to store 1; SuperAdmin (role 1) stayed global.
+        expect(await assignments(10)).toEqual(['1@global', '7@1']);
+        expect(warnSpy).toHaveBeenCalledWith(
+            expect.stringContaining('API key 1 (User 10) holds a SuperAdmin role'),
+        );
+        expect(narrowedKeys).toEqual([
+            {
+                apiKeyId: 1,
+                userId: 10,
+                replacedGlobalAssignments: 1,
+                removedStoreAssignments: 1,
+                addedStoreAssignments: 1,
+            },
+        ]);
+
+        // removeLegacyRoleData() must preserve the global SuperAdmin API key grant.
+        await removeLegacyRoleData(queryRunner);
+        expect(await assignments(10)).toEqual(['1@global', '7@1']);
     });
 });

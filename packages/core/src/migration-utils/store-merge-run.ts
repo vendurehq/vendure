@@ -503,7 +503,11 @@ export class StoreMergeRun {
                 `${norm(r.productVariantId)}:${norm(r.minQuantity)}`,
                 {
                     id: r.id as ID,
-                    value: [r.type, r.price, r.percentage].map(v => (v == null ? '' : Number(v))).join(':'),
+                    value: [
+                        norm(r.type),
+                        r.price == null ? '' : Number(r.price),
+                        r.percentage == null ? '' : Number(r.percentage),
+                    ].join(':'),
                 },
             ]),
         );
@@ -971,7 +975,11 @@ export class StoreMergeRun {
             { ids: this.allIds },
         );
         const ofStore = (storeId: ID) => lists.filter(l => norm(l.ownerStoreId) === norm(storeId));
-        const takenCodes = new Set(ofStore(this.targetId).map(l => l.code));
+        // Seed takenCodes from every merged Store so renaming a source list never collides with
+        // another list still in that Store (before ownerStoreId moves), while assignedCodes tracks
+        // codes already claimed in the target Store so non-colliding source lists keep their code.
+        const takenCodes = new Set(lists.map(l => l.code));
+        const assignedCodes = new Set(ofStore(this.targetId).map(l => l.code));
         const baseCurrencies = new Set(
             ofStore(this.targetId)
                 .filter(l => bool(l.isBase))
@@ -985,10 +993,15 @@ export class StoreMergeRun {
         const marketsIn = (storeId: ID, currencyCode: string) =>
             (this.marketsOf.get(norm(storeId)) ?? []).filter(m => m.currencyCode === currencyCode);
         const rename = async (list: { id: ID; code: string }, storeCode: string, force = false) => {
+            if (!force && !assignedCodes.has(list.code)) {
+                assignedCodes.add(list.code);
+                return list.code;
+            }
             const code = force
                 ? freeCode(takenCodes, `${storeCode}-${list.code}`, storeCode)
                 : freeCode(takenCodes, list.code, storeCode);
             takenCodes.add(code);
+            assignedCodes.add(code);
             if (code !== list.code) {
                 await this.exec(
                     'price_list',
@@ -1024,22 +1037,41 @@ export class StoreMergeRun {
                     }
                     const markets = marketsIn(store.id, list.currencyCode);
                     const limitedCode = await rename(list, store.code, true);
-                    await this.exec(
-                        'price_list',
-                        `UPDATE ${tbl('price_list')} SET ${esc('isBase')} = FALSE, ${esc('baseCurrencyCode')} = NULL, ${esc('priority')} = 1
-                         WHERE ${esc('id')} = :id`,
-                        { id: list.id },
-                    );
-                    await this.insertPairs(
-                        listMarkets,
-                        markets.map(m => [list.id, m.id]),
-                    );
-                    this.result.priceLists.push({
-                        ...entry,
-                        action: 'market-limited',
-                        movedAs: limitedCode,
-                        markets: markets.map(m => m.code),
-                    });
+                    if (markets.length) {
+                        await this.exec(
+                            'price_list',
+                            `UPDATE ${tbl('price_list')} SET ${esc('isBase')} = FALSE, ${esc('baseCurrencyCode')} = NULL, ${esc('priority')} = 1
+                             WHERE ${esc('id')} = :id`,
+                            { id: list.id },
+                        );
+                        await this.insertPairs(
+                            listMarkets,
+                            markets.map(m => [list.id, m.id]),
+                        );
+                        this.result.priceLists.push({
+                            ...entry,
+                            action: 'market-limited',
+                            movedAs: limitedCode,
+                            markets: markets.map(m => m.code),
+                        });
+                    } else {
+                        // A regular price list with 0 Markets applies to every Market of the Store,
+                        // so a demoted 0-Market base list must be disabled rather than overriding
+                        // the target's base prices at priority 1.
+                        await this.exec(
+                            'price_list',
+                            `UPDATE ${tbl('price_list')}
+                             SET ${esc('isBase')} = FALSE, ${esc('baseCurrencyCode')} = NULL,
+                                 ${esc('priority')} = 1, ${esc('enabled')} = FALSE
+                             WHERE ${esc('id')} = :id`,
+                            { id: list.id },
+                        );
+                        this.result.priceLists.push({
+                            ...entry,
+                            action: 'disabled',
+                            movedAs: limitedCode,
+                        });
+                    }
                     continue;
                 }
                 const code = isTarget ? list.code : await rename(list, store.code);
