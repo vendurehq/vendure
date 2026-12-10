@@ -2126,7 +2126,7 @@
                   "title": "Order",
                   "slug": "order",
                   "file": "docs/reference/typescript-api/entities/order.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T12:53:26Z"
                 },
                 {
                   "title": "OrderableAsset",
@@ -4616,7 +4616,7 @@
                   "title": "OrderService",
                   "slug": "order-service",
                   "file": "docs/reference/typescript-api/services/order-service.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-10T12:53:26Z"
                 },
                 {
                   "title": "OrderTestingService",
@@ -4730,7 +4730,7 @@
                   "title": "SessionService",
                   "slug": "session-service",
                   "file": "docs/reference/typescript-api/services/session-service.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-10T12:53:26Z"
                 },
                 {
                   "title": "SettingsStoreService",
@@ -6585,7 +6585,7 @@
                   "title": "DataTableViewsTabs",
                   "slug": "data-table-views-tabs",
                   "file": "docs/reference/dashboard/list-views/data-table-views-tabs.mdx",
-                  "lastModified": "2026-12-10T10:34:34Z"
+                  "lastModified": "2026-12-10T12:53:26Z"
                 },
                 {
                   "title": "ListPage",
@@ -6617,13 +6617,13 @@
                   "title": "PageActionBar",
                   "slug": "page-action-bar",
                   "file": "docs/reference/dashboard/page-layout/page-action-bar.mdx",
-                  "lastModified": "2026-12-02T08:41:05+01:00"
+                  "lastModified": "2026-12-10T12:53:26Z"
                 },
                 {
                   "title": "PageBlock",
                   "slug": "page-block",
                   "file": "docs/reference/dashboard/page-layout/page-block.mdx",
-                  "lastModified": "2026-12-10T10:34:34Z"
+                  "lastModified": "2026-12-10T12:53:26Z"
                 },
                 {
                   "title": "PageTitle",
