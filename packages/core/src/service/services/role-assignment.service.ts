@@ -626,7 +626,12 @@ export class RoleAssignmentService {
      *
      * @since 4.0.0
      */
-    async replaceRolesFromRoleIds(ctx: RequestContext, userId: ID, roleIds: ID[]): Promise<void> {
+    async replaceRolesFromRoleIds(
+        ctx: RequestContext,
+        userId: ID,
+        roleIds: ID[],
+        permission?: Permission,
+    ): Promise<void> {
         const superAdminRole = await this.roleService.getSuperAdminRole(ctx);
         const target = await this.getDeprecatedInputPairs(ctx, roleIds);
         // The pairs the input replaces: the global ones in the default Channel, where the v3
@@ -648,6 +653,15 @@ export class RoleAssignmentService {
             );
         const toAdd = target.filter(pair => !isIn(existing, pair));
         const toRemove = existing.filter(pair => !isIn(target, pair));
+        const checkedPairs = [...target, ...toRemove];
+        if (checkedPairs.length) {
+            const updatePermission = permission ?? (await this.getSubjectUpdatePermission(ctx, userId));
+            this.assertActiveUserHasPermissionAtScopes(
+                ctx,
+                updatePermission,
+                checkedPairs.map(pair => pair.scope),
+            );
+        }
         if (toAdd.length) {
             await this.assign(ctx, userId, toAdd);
         }

@@ -181,9 +181,14 @@ describe('restrictToReadPool()', () => {
             .then(customers => customers.map(c => c.firstName).sort());
     }
 
-    // A global Shop API context has no Store, and is limited to a pool
+    // A Shop API context without a Store is limited to a pool
     it('uses the only pool in a context without a Store, as getReadPoolId() does', async () => {
-        const ctx = ctxWith({ isGlobal: true, apiType: 'shop' });
+        const ctx = new RequestContext({
+            apiType: 'shop',
+            channel: new Channel(),
+            isAuthorized: true,
+            authorizedAsOwnerOnly: false,
+        });
         expect(ctx.store).toBeUndefined();
         expect(await namesIn(ctx)).toEqual(['Ann']);
         const { connection } = connectionWith({ poolIds: [String(firstPool.id)] });
@@ -208,6 +213,12 @@ describe('restrictToReadPool()', () => {
     });
 
     it('finds nothing in a context without a Store when there are several pools', async () => {
-        expect(await namesIn(ctxWith({ isGlobal: true, apiType: 'shop' }))).toEqual([]);
+        const ctx = new RequestContext({
+            apiType: 'shop',
+            channel: new Channel(),
+            isAuthorized: true,
+            authorizedAsOwnerOnly: false,
+        });
+        expect(await namesIn(ctx)).toEqual([]);
     });
 });

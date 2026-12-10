@@ -656,10 +656,10 @@ describe('RequestContextService', () => {
             );
         });
 
-        // While Channel still exists, a global context is in the default Channel
+        // While Channel still exists, a global admin context is in the default Channel
         it('gives a global context the Store of another Channel, and makes it non-global', async () => {
             const { service, channelService } = createService(fullMirror(), 1, sellerMirror());
-            const ctx = buyerCtx();
+            const ctx = buyerCtx({ apiType: 'admin' });
             expect(ctx.isGlobal).toBe(true);
             const result = await service.forChannel(ctx, sellerChannel);
             expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '2');
@@ -671,8 +671,17 @@ describe('RequestContextService', () => {
 
         it('keeps a global context global in the default Channel, with its Store', async () => {
             const { service } = createService(fullMirror());
-            const result = await service.forChannel(buyerCtx(), channel);
+            const result = await service.forChannel(buyerCtx({ apiType: 'admin' }), channel);
             expect(result.isGlobal).toBe(true);
+            expect(result.storeId).toBe('1');
+        });
+
+        it('keeps a Shop API context non-global in the default Channel', async () => {
+            const { service } = createService(fullMirror());
+            const ctx = buyerCtx();
+            expect(ctx.isGlobal).toBe(false);
+            const result = await service.forChannel(ctx, channel);
+            expect(result.isGlobal).toBe(false);
             expect(result.storeId).toBe('1');
         });
 
@@ -717,7 +726,7 @@ describe('RequestContextService', () => {
 
         it('keeps a global context with a Store global in its own Channel, with its full rows', async () => {
             const { service, channelService } = createService(fullMirror());
-            const ctx = buyerCtx({ isGlobal: true });
+            const ctx = buyerCtx({ apiType: 'admin', isGlobal: true });
             const result = await service.forChannel(ctx, channel);
             expect(channelService.getStoreMirror).toHaveBeenCalledWith(ctx, '1');
             expect(result.isGlobal).toBe(true);
@@ -1194,12 +1203,92 @@ describe('RequestContextService', () => {
             vi.restoreAllMocks();
         });
 
-        it('gives a global admin the Store which the header names', async () => {
+        it('gives a global admin the Store which the header names, and makes it non-global even for Store 1', async () => {
             const { service } = createService(fullMirror(), 2);
             const ctx = await service.fromRequest(request({ vs: '2' }), adminInfo, [], globalAdmin());
             expect(ctx.storeId).toBe('2');
             expect(ctx.channelId).toBe('2');
             expect(ctx.isGlobal).toBe(false);
+            const store1Ctx = await service.fromRequest(request({ vs: '1' }), adminInfo, [], globalAdmin());
+            expect(store1Ctx.storeId).toBe('1');
+            expect(store1Ctx.isGlobal).toBe(false);
+            expect(store1Ctx.permissionTarget).toEqual({ storeId: '1' });
+        });
+
+        it('gives a Store 1 admin isGlobal: false even with no header or the default Channel token', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const store1Admin = session({
+                storePermissions: [{ storeId: '1', permissions: [Permission.ReadOrder] }],
+            });
+            const noHeader = await service.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.ReadOrder],
+                store1Admin,
+            );
+            expect(noHeader.isGlobal).toBe(false);
+            expect(noHeader.permissionTarget).toEqual({ storeId: '1' });
+            expect(noHeader.userHasPermissions([Permission.ReadOrder])).toBe(true);
+
+            const withDefaultToken = await service.fromRequest(
+                request({ vt: 'token-1' }),
+                adminInfo,
+                [Permission.ReadOrder],
+                store1Admin,
+            );
+            expect(withDefaultToken.isGlobal).toBe(false);
+            expect(withDefaultToken.permissionTarget).toEqual({ storeId: '1' });
+        });
+
+        it('gives a mixed admin isGlobal: false when the requested permission is held in Store 1 only', async () => {
+            const { service } = createService(fullMirror(), 2);
+            const mixedAdmin = session({
+                globalPermissions: [Permission.ReadOrder],
+                storePermissions: [{ storeId: '1', permissions: [Permission.UpdateProduct] }],
+            });
+            const orderCtx = await service.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.ReadOrder],
+                mixedAdmin,
+            );
+            expect(orderCtx.isGlobal).toBe(true);
+            expect(orderCtx.permissionTarget).toBe('global');
+
+            const productCtx = await service.fromRequest(
+                request(),
+                adminInfo,
+                [Permission.UpdateProduct],
+                mixedAdmin,
+            );
+            expect(productCtx.isGlobal).toBe(false);
+            expect(productCtx.permissionTarget).toEqual({ storeId: '1' });
+            expect(productCtx.userHasPermissions([Permission.UpdateProduct])).toBe(true);
+        });
+
+        it('gives a Shop API request isGlobal: false on the default Channel', async () => {
+            const shopInfo = { schema: { getQueryType: () => ({ getFields: () => ({}) }) } } as any;
+            const { service } = createService(fullMirror(), 2);
+            const ctx = await service.fromRequest(request(), shopInfo, [], globalAdmin());
+            expect(ctx.isGlobal).toBe(false);
+            expect(ctx.storeId).toBe('1');
+            expect(ctx.permissionTarget).toEqual({ storeId: '1' });
+        });
+
+        it('refuses an Admin request with a Channel/SalesChannel token for a Store the user does not cover', async () => {
+            const { service } = createService(fullMirror(), 2);
+            await expect(
+                service.fromRequest(request({ vt: 'token-1' }), adminInfo, [], storeAdmin()),
+            ).rejects.toThrow('error.forbidden');
+            const store1Admin = session({
+                storePermissions: [{ storeId: '1', permissions: [Permission.ReadOrder] }],
+            });
+            await expect(
+                service.fromRequest(request({ vt: 'token-2' }), adminInfo, [], store1Admin),
+            ).rejects.toThrow('error.forbidden');
+            await expect(
+                service.fromRequest(request({ vsc: 'token-2' }), adminInfo, [], store1Admin),
+            ).rejects.toThrow('error.forbidden');
         });
 
         it('gives a Store admin a Store it covers, and refuses one it does not', async () => {

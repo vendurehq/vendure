@@ -12,6 +12,7 @@ import {
     RolePermissionResolver,
     RoleService,
     TransactionalConnection,
+    User,
     UserService,
     VendureEvent,
 } from '@vendure/core';
@@ -1955,6 +1956,107 @@ describe('RoleAssignment', () => {
         });
     });
 
+    describe('deprecated assignRoleToAdministrator and updateAdministrator(roleIds) scope checks', () => {
+        it('requires UpdateAdministrator at the target scope for assignRoleToAdministrator and updateAdministrator(roleIds)', async () => {
+            await asSuperAdminOnDefaultChannel();
+            const { createRole: catalogRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'scope-check-catalog-role',
+                    description: '',
+                    permissions: [Permission.ReadProduct],
+                },
+            });
+            const { createRole: adminUpdaterRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'scope-check-admin-updater',
+                    description: '',
+                    permissions: [Permission.ReadAdministrator, Permission.UpdateAdministrator],
+                },
+            });
+            const { createRole: readAdminRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'scope-check-admin-reader',
+                    description: '',
+                    permissions: [Permission.ReadAdministrator],
+                },
+            });
+            // Actor holds UpdateAdministrator in secondChannel ONLY, plus ReadProduct and
+            // ReadAdministrator globally (so they can manage a target holding catalogRole in
+            // secondChannel and reach global/default context, but lack global UpdateAdministrator).
+            const actorEmail = 'partial-admin-updater@test.com';
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    firstName: 'Partial',
+                    lastName: 'Updater',
+                    emailAddress: actorEmail,
+                    password: 'test',
+                    roleAssignments: [
+                        { roleId: adminUpdaterRole.id, scope: storeScope(secondChannel.storeId) },
+                        { roleId: catalogRole.id, scope: globalScope },
+                        { roleId: readAdminRole.id, scope: globalScope },
+                    ],
+                },
+            });
+            const { createAdministrator: targetAdmin } = await adminClient.query(
+                createAdministratorDocument,
+                {
+                    input: {
+                        firstName: 'Target',
+                        lastName: 'Admin',
+                        emailAddress: 'scope-check-target@test.com',
+                        password: 'test',
+                        roleAssignments: [
+                            { roleId: catalogRole.id, scope: storeScope(secondChannel.storeId) },
+                        ],
+                    },
+                },
+            );
+
+            // In secondChannel (where actor holds UpdateAdministrator), assigning a Store-2 role works,
+            // but trying to grant SuperAdmin (which resolves to global scope) is forbidden before grant checks.
+            adminClient.setChannelToken(secondChannel.token);
+            await adminClient.asUserWithCredentials(actorEmail, 'test');
+            await assertThrowsWithMessage(async () => {
+                await adminClient.query(assignRoleToAdministratorDocument, {
+                    administratorId: targetAdmin.id,
+                    roleId: superAdminRoleId,
+                });
+            }, 'You are not currently authorized to perform this action')();
+
+            await assertThrowsWithMessage(async () => {
+                await adminClient.query(updateAdministratorDocument, {
+                    input: {
+                        id: targetAdmin.id,
+                        roleIds: [catalogRole.id, superAdminRoleId],
+                    },
+                });
+            }, 'You are not currently authorized to perform this action')();
+
+            // Service-level check: even with a global ctx (e.g. direct service invocation or a
+            // global context without global UpdateAdministrator), both assignRole and
+            // replaceRolesFromRoleIds enforce UpdateAdministrator at the global scope.
+            const connection = server.app.get(TransactionalConnection);
+            const actorUser = await connection.rawConnection
+                .getRepository(User)
+                .findOneOrFail({ where: { identifier: actorEmail } });
+            const globalCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', user: actorUser, isGlobal: true });
+            const adminService = server.app.get(AdministratorService);
+            const targetId = targetAdmin.id.replace('T_', '');
+            const catalogRoleId = catalogRole.id.replace('T_', '');
+            await assertThrowsWithMessage(async () => {
+                await adminService.assignRole(globalCtx, targetId, catalogRoleId);
+            }, 'error.forbidden')();
+            await assertThrowsWithMessage(async () => {
+                await adminService.update(globalCtx, {
+                    id: targetId,
+                    roleIds: [catalogRoleId],
+                });
+            }, 'error.forbidden')();
+        });
+    });
+
     function byRoleCodeAndScope(
         a: { roleCode: string; scope: Scope },
         b: { roleCode: string; scope: Scope },
@@ -2137,6 +2239,14 @@ const deleteSellerDocument = graphql(`
         deleteSeller(id: $id) {
             result
             message
+        }
+    }
+`);
+
+const assignRoleToAdministratorDocument = graphql(`
+    mutation AssignRoleToAdministratorScopeCheck($administratorId: ID!, $roleId: ID!) {
+        assignRoleToAdministrator(administratorId: $administratorId, roleId: $roleId) {
+            id
         }
     }
 `);

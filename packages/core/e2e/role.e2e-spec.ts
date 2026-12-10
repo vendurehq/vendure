@@ -29,7 +29,6 @@ import {
     getChannelsDocument,
     removeRolesFromUserDocument,
     updateAdministratorDocument,
-    updateChannelDocument,
     updateRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -668,9 +667,10 @@ describe('Role resolver', () => {
             });
         });
 
-        // A Role created in the default Channel is global, so the CreateRole permission and the
-        // Role's permissions must be held globally, not only in the default Channel's Store.
-        it('a Store-only admin in the default Channel cannot create a global Role', async () => {
+        // A Store-1-only admin in the default Channel acts in Store 1 (isGlobal === false), so
+        // creating a Role creates a Store 1-owned Role rather than a global Role, and global-only
+        // permissions or global Role edits remain denied.
+        it('a Store-only admin in the default Channel creates a Store 1 Role, not a global Role', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
             await adminClient.query(createAdministratorDocument, {
@@ -687,19 +687,30 @@ describe('Role resolver', () => {
             });
 
             await adminClient.asUserWithCredentials('default-store-editor@test.com', 'test');
-            await assertThrowsWithMessage(async () => {
-                await adminClient.query(createRoleDocument, {
-                    input: {
-                        code: 'store-admin-global-role',
-                        description: '',
-                        permissions: [Permission.ReadCustomer],
-                    },
-                });
-            }, 'Active user does not have sufficient permissions')();
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'store-1-owned-role',
+                    description: '',
+                    permissions: [Permission.ReadCustomer],
+                },
+            });
+            // Owned by Store 1 (default Channel's Store), NOT global
+            const stored = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Role)
+                .findOneOrFail({ where: { code: 'store-1-owned-role' } });
+            expect(stored.ownerStoreId).toBe(1);
+            expect(stored.ownerSellerId).toBeNull();
 
-            await adminClient.asSuperAdmin();
-            const { roles } = await adminClient.query(getRolesDocument);
-            expect(roles.items.map(r => r.code)).not.toContain('store-admin-global-role');
+            // Still cannot edit a global Role
+            await assertThrowsWithMessage(async () => {
+                await adminClient.query(updateRoleDocument, {
+                    input: { id: globalCustomerRole.id, description: 'hijacked' },
+                });
+            }, 'Active user does not have permission to manage the role')();
+
+            // Clean up so later exact list assertions remain unaffected
+            await adminClient.query(deleteRoleDocument, { id: createRole.id });
         });
 
         it('an administrator without RoleEditor is denied role CRUD but can list the Roles it could grant', async () => {

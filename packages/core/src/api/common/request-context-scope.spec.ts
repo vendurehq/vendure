@@ -220,11 +220,20 @@ describe('RequestContext scope', () => {
             expect(createCtx({ channel: defaultChannel(), isGlobal: false }).isGlobal).toBe(false);
         });
 
+        it('is always false on the Shop API, even in the default Channel or when isGlobal is passed', () => {
+            expect(createCtx({ apiType: 'shop', channel: defaultChannel(), ...mirror('0') }).isGlobal).toBe(
+                false,
+            );
+            expect(createCtx({ apiType: 'shop', channel: defaultChannel(), isGlobal: true }).isGlobal).toBe(
+                false,
+            );
+        });
+
         it('gives a global context without a Store an error which names the Store header', () => {
             // The Admin API names its Store in the Store header, other APIs in the SalesChannel token
             for (const [apiType, header] of [
                 ['admin', 'vendure-store'],
-                ['shop', 'vendure-sales-channel-token'],
+                ['custom', 'vendure-sales-channel-token'],
             ] as const) {
                 const ctx = globalCtx({ apiType });
                 for (const accessor of ['storeId', 'marketId', 'salesChannelId'] as const) {
@@ -448,14 +457,22 @@ describe('RequestContext scope', () => {
             expect(ctx.copy(channel('1')).storeId).toBe('1');
         });
 
-        it('with another Channel is global only if that is the default Channel', () => {
+        it('never escalates a non-global context to global when copied to the default Channel', () => {
             const global = createCtx({ channel: defaultChannel(), ...mirror('0') });
             expect(global.copy(channel('2'), mirror('2')).isGlobal).toBe(false);
             expect(global.copy(defaultChannel()).isGlobal).toBe(true);
+            // Copying a non-global Store context to the default Channel must stay non-global
             expect(
                 createCtx({ channel: channel('2'), ...mirror('2') }).copy(defaultChannel(), mirror('0'))
                     .isGlobal,
-            ).toBe(true);
+            ).toBe(false);
+            // Copying a non-global default-Channel context stays non-global
+            expect(
+                createCtx({ channel: defaultChannel(), ...mirror('0'), isGlobal: false }).copy(
+                    defaultChannel(),
+                    mirror('0'),
+                ).isGlobal,
+            ).toBe(false);
         });
 
         it('of a global context without a Store keeps no Store for an all-undefined scope', () => {
@@ -618,11 +635,11 @@ describe('RequestContext scope', () => {
             expect(ctx.salesChannel).toBeUndefined();
         });
 
-        it('is global for another Channel only if that is the default Channel', () => {
+        it('never escalates a non-global context to global when switched to the default Channel', () => {
             const ctx = createMutable();
             expect(ctx.isGlobal).toBe(false);
             ctx.setChannel(defaultChannel(), mirror('0'));
-            expect(ctx.isGlobal).toBe(true);
+            expect(ctx.isGlobal).toBe(false);
             ctx.setChannel(channel('2'), mirror('2'));
             expect(ctx.isGlobal).toBe(false);
         });

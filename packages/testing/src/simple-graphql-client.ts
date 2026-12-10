@@ -1,5 +1,6 @@
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
 import {
+    DEFAULT_CHANNEL_TOKEN_KEY,
     DEFAULT_MARKET_CODE_KEY,
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
     DEFAULT_SELLER_HEADER_KEY,
@@ -263,13 +264,7 @@ export class SimpleGraphQLClient {
             if (this.autoScopedStore) {
                 this.setStoreHeader(undefined);
             }
-            await this.query(gql`
-                mutation {
-                    logout {
-                        success
-                    }
-                }
-            `);
+            await this.logoutForUserSwitch();
         }
         const result = await this.query(LOGIN, { username, password });
         const scopes = result.login?.scopes;
@@ -307,13 +302,49 @@ export class SimpleGraphQLClient {
         if (this.autoScopedStore) {
             this.setStoreHeader(undefined);
         }
-        await this.query(gql`
+        await this.logoutForUserSwitch();
+    }
+
+    /**
+     * Runs the logout mutation; if a test already switched scope headers/tokens to a Store the
+     * outgoing user does not cover, retries logout without those headers and restores them.
+     */
+    private async logoutForUserSwitch() {
+        const logoutMutation = gql`
             mutation {
                 logout {
                     success
                 }
             }
-        `);
+        `;
+        try {
+            await this.query(logoutMutation);
+        } catch (e: any) {
+            if (!String(e?.message).includes('You are not currently authorized')) {
+                throw e;
+            }
+            const keys = [
+                this.vendureConfig.apiOptions.salesChannelTokenKey ?? DEFAULT_SALES_CHANNEL_TOKEN_KEY,
+                this.vendureConfig.apiOptions.channelTokenKey ?? DEFAULT_CHANNEL_TOKEN_KEY,
+                this.vendureConfig.apiOptions.storeHeaderKey ?? DEFAULT_STORE_HEADER_KEY,
+                this.vendureConfig.apiOptions.sellerHeaderKey ?? DEFAULT_SELLER_HEADER_KEY,
+                this.vendureConfig.apiOptions.marketCodeKey ?? DEFAULT_MARKET_CODE_KEY,
+            ];
+            const saved = new Map<string, any>();
+            for (const key of keys) {
+                if (key in this.headers) {
+                    saved.set(key, this.headers[key]);
+                    delete this.headers[key];
+                }
+            }
+            try {
+                await this.query(logoutMutation);
+            } finally {
+                for (const [key, value] of saved) {
+                    this.headers[key] = value;
+                }
+            }
+        }
     }
 
     private async makeGraphQlRequest(

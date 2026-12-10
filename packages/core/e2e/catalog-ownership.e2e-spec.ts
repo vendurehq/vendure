@@ -725,15 +725,27 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                 }, FORBIDDEN),
             );
 
-            it(
-                "can't create a product, which is global in the default Channel",
-                assertThrowsWithMessage(async () => {
-                    await asDefaultStoreAdmin();
+            it('creates a Store 1 product by default (not global), and cannot create a global product', async () => {
+                await asDefaultStoreAdmin();
+                const { createProduct } = await adminClient.query(createOwnedProductDocument, {
+                    input: { translations: translations('Default Store Lamp') },
+                });
+                expect(createProduct.owner).toEqual({
+                    kind: 'STORE',
+                    storeId: 'T_1',
+                });
+                // Clean up so later list counts stay unchanged
+                await adminClient.query(deleteOwnedProductDocument, { id: createProduct.id });
+
+                await assertThrowsWithMessage(async () => {
                     await adminClient.query(createOwnedProductDocument, {
-                        input: { translations: translations('Sneaky Default Lamp') },
+                        input: {
+                            translations: translations('Sneaky Default Lamp'),
+                            owner: { kind: 'GLOBAL' },
+                        },
                     });
-                }, FORBIDDEN),
-            );
+                }, FORBIDDEN)();
+            });
 
             it('a global admin which is not a SuperAdmin may edit the global product there', async () => {
                 await asGlobalCatalogAdmin();

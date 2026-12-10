@@ -2082,6 +2082,15 @@ describe('Marketplace', () => {
             });
             expect(updateSeller.taxOrigins).toEqual([{ market: { id: m.megaMart.id }, countryCode: 'GB' }]);
 
+            // MegaMart's Store admin cannot overwrite Acme's global base fields (name / countryCode)
+            await expectThrows(
+                () =>
+                    adminClient.query(updateSellerTaxOriginDocument, {
+                        input: { id: m.acme.id, countryCode: 'DE' },
+                    }),
+                'You are not currently authorized to perform this action',
+            );
+
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
             const { seller } = await adminClient.query(sellerTaxOriginDocument, { id: m.acme.id });
@@ -2089,6 +2098,32 @@ describe('Marketplace', () => {
                 { market: { id: m.outlet.id }, countryCode: 'GB' },
                 { market: { id: m.megaMart.id }, countryCode: 'GB' },
             ]);
+        });
+
+        it('does not let a Store 1 admin approve or pause a Listing in another Store', async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const pendingListings = await listingsOf(m.acme.id);
+            const megaMartListing = requireItem(pendingListings.find(l => l.storeId === m.megaMart.id));
+
+            await asStoreAdmin(
+                'store1-approver@megamart.test',
+                [Permission.ReadProduct, Permission.ApproveListing, Permission.UpdateListing],
+                'T_1',
+            );
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await expectThrows(
+                () =>
+                    adminClient.query(setListingStatusDocument, {
+                        id: megaMartListing.id,
+                        status: ListingStatus.PAUSED,
+                    }),
+                `No Listing with the id "${numericId(megaMartListing.id)}" could be found`,
+            );
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            const after = (await listingsOf(m.acme.id)).find(l => l.id === megaMartListing.id);
+            expect(after?.status).toBe(megaMartListing.status);
         });
     });
 

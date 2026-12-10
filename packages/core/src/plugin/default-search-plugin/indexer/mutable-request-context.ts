@@ -83,7 +83,7 @@ export class MutableRequestContext extends RequestContext {
         if (!this.mutatedChannel || idsAreEqual(this.mutatedChannel.id, super.channel?.id)) {
             return super.isGlobal;
         }
-        return RequestContext.isDefaultChannel(this.mutatedChannel);
+        return super.isGlobal && RequestContext.isDefaultChannel(this.mutatedChannel);
     }
 
     static deserialize(ctxObject: SerializedRequestContext): MutableRequestContext {

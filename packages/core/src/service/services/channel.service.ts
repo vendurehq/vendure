@@ -1054,6 +1054,39 @@ export class ChannelService {
 
     /**
      * @description
+     * Returns the Channel with the given id if it is visible to the active user under the same
+     * scope rules as {@link findAllVisible}. Returns `undefined` otherwise so Channels outside the
+     * active user's scope (and their tokens) are not disclosed.
+     *
+     * @since 4.0.0
+     */
+    async findOneVisible(
+        ctx: RequestContext,
+        id: ID,
+        permissions?: Permission[],
+    ): Promise<Channel | undefined> {
+        const channel = await this.findOne(ctx, id);
+        if (!channel) {
+            return undefined;
+        }
+        const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);
+        if (!visible || visible.all) {
+            return channel;
+        }
+        if (visible.storeIds.some(storeId => idsAreEqual(storeId, channel.id))) {
+            return channel;
+        }
+        if (
+            channel.sellerId != null &&
+            visible.sellerIds.some(sellerId => idsAreEqual(sellerId, channel.sellerId))
+        ) {
+            return channel;
+        }
+        return undefined;
+    }
+
+    /**
+     * @description
      * Creates a new Channel from the given input, validating the default language code and
      * resolving the default tax and shipping Zones and the Seller if provided.
      *

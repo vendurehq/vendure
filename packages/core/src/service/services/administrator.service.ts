@@ -384,6 +384,7 @@ export class AdministratorService {
                 ctx,
                 administrator.user.id,
                 input.roleIds,
+                Permission.UpdateAdministrator,
             );
             updatedAdministrator = await assertFound(this.findOne(ctx, administrator.id));
         }
@@ -481,11 +482,13 @@ export class AdministratorService {
         if (!administrator) {
             throw new EntityNotFoundError('Administrator', administratorId);
         }
-        await this.roleAssignmentService.assign(
+        const pairs = await this.roleAssignmentService.getDeprecatedInputPairs(ctx, [roleId]);
+        this.roleAssignmentService.assertActiveUserHasPermissionAtScopes(
             ctx,
-            administrator.user.id,
-            await this.roleAssignmentService.getDeprecatedInputPairs(ctx, [roleId]),
+            Permission.UpdateAdministrator,
+            pairs.map(pair => pair.scope),
         );
+        await this.roleAssignmentService.assign(ctx, administrator.user.id, pairs);
         return assertFound(this.findOne(ctx, administratorId));
     }
 
