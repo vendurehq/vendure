@@ -232,7 +232,7 @@
           "title": "CLI",
           "slug": "cli",
           "file": "docs/guides/developer-guide/cli/index.mdx",
-          "lastModified": "2026-12-02T08:35:07+01:00"
+          "lastModified": "2026-12-10T14:09:54+01:00"
         },
         {
           "title": "AI-assisted Development",
@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-10T10:24:33+01:00"
+              "lastModified": "2026-12-10T14:09:54+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -1048,7 +1048,7 @@
                   "title": "AuthOptions",
                   "slug": "auth-options",
                   "file": "docs/reference/typescript-api/auth/auth-options.mdx",
-                  "lastModified": "2026-12-10T11:01:20+01:00"
+                  "lastModified": "2026-12-10T14:09:54+01:00"
                 },
                 {
                   "title": "BcryptPasswordHashingStrategy",
@@ -1084,7 +1084,7 @@
                   "title": "CustomerStoreLinkStrategy",
                   "slug": "customer-store-link-strategy",
                   "file": "docs/reference/typescript-api/auth/customer-store-link-strategy.mdx",
-                  "lastModified": "2026-12-10T11:01:20+01:00"
+                  "lastModified": "2026-12-10T14:09:54+01:00"
                 },
                 {
                   "title": "DefaultPasswordValidationStrategy",
@@ -4538,7 +4538,7 @@
                   "title": "CustomerStoreLinkService",
                   "slug": "customer-store-link-service",
                   "file": "docs/reference/typescript-api/services/customer-store-link-service.mdx",
-                  "lastModified": "2026-12-06T11:49:24Z"
+                  "lastModified": "2026-12-10T14:09:54+01:00"
                 },
                 {
                   "title": "EntitySlugService",
