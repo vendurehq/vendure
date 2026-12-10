@@ -1062,6 +1062,7 @@ msgstr "Добавете колона след"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions"
 msgstr "Действия"
 
@@ -2097,6 +2098,10 @@ msgstr "Зона за доставка по подразбиране"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
 msgstr "Причина:"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Update view"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -4487,6 +4492,10 @@ msgstr "{0} варианта"
 msgid "Failed to settle payment"
 msgstr "Неуспешно плащане"
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "View \"{viewName}\" updated"
+msgstr ""
+
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
 #. placeholder {2}: failed.length
@@ -5949,6 +5958,10 @@ msgstr "Планирани задачи"
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
 msgstr ""
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Unsaved changes"
+msgstr ""
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Are you sure you want to delete this item? This action cannot be undone."
 msgstr "Сигурни ли сте, че искате да изтриете този елемент? Това действие не може да бъде отменено."
@@ -6729,6 +6742,10 @@ msgstr "Видео"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "less than"
 msgstr "по-малко от"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Failed to update view \"{viewName}\""
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."

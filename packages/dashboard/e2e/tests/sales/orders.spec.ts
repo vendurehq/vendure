@@ -998,6 +998,117 @@ test.describe('Orders', () => {
         await expect(suggestions).toBeHidden();
     });
 
+    // Saved views: the user can save changes to an applied view with "Update view".
+    // The e2e server does not load the DashboardPlugin, which registers the settings-store
+    // fields for saved views and the permission for global views. These tests therefore
+    // use an in-memory settings store and add the permission to the current user.
+    test.describe('Saved views', () => {
+        const viewsTabs = (page: Page) => page.getByTestId('dt-views-tabs');
+
+        async function saveCurrentView(page: Page, name: string, scope: 'user' | 'global' = 'user') {
+            await viewsTabs(page).getByRole('button', { name: 'Save', exact: true }).click();
+            const dialog = page.getByRole('dialog');
+            await dialog.getByLabel('View Name').fill(name);
+            if (scope === 'global') {
+                await dialog.getByRole('radio', { name: 'Global View (visible to all users)' }).click();
+            }
+            await dialog.getByRole('button', { name: 'Save View' }).click();
+            await expect(viewsTabs(page).getByRole('tab', { name })).toBeVisible();
+        }
+
+        test('should update an applied personal view', async ({ page }) => {
+            const store = await mockSettingsStore(page);
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('saved-view-a');
+            await saveCurrentView(page, 'Personal view');
+            const [savedView] = savedViews(store, 'user');
+
+            // No "Update view" while the state matches the applied view.
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+
+            // Apply the view from the "Manage my views" sheet, then change the search term.
+            await viewsTabs(page).getByRole('tab', { name: 'All' }).click();
+            await viewsTabs(page).locator('button').last().click();
+            await page.getByRole('menuitem', { name: 'Manage my views' }).click();
+            await page.getByRole('dialog').getByRole('button', { name: 'Apply' }).click();
+            await page.keyboard.press('Escape');
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+
+            await lp.searchInput.fill('saved-view-b');
+            await expect(viewsTabs(page).getByText('Unsaved changes')).toBeVisible();
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Personal view" updated');
+
+            // The view keeps its ID and name, and no second view is created.
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+            const views = savedViews(store, 'user');
+            expect(views).toHaveLength(1);
+            expect(views[0]).toMatchObject({
+                id: savedView.id,
+                name: 'Personal view',
+                searchTerm: 'saved-view-b',
+            });
+        });
+
+        test('should update an applied global view with the permission', async ({ page }) => {
+            const store = await mockSettingsStore(page, { canManageGlobalViews: true });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await lp.searchInput.fill('saved-view-a');
+            await saveCurrentView(page, 'Global view', 'global');
+            const [savedView] = savedViews(store, 'global');
+
+            await lp.searchInput.fill('saved-view-b');
+            await viewsTabs(page).getByRole('button', { name: 'Update view' }).click();
+            await lp.expectSuccessToast('View "Global view" updated');
+
+            const views = savedViews(store, 'global');
+            expect(views).toHaveLength(1);
+            expect(views[0]).toMatchObject({
+                id: savedView.id,
+                name: 'Global view',
+                searchTerm: 'saved-view-b',
+            });
+            expect(savedViews(store, 'user')).toHaveLength(0);
+        });
+
+        test('should not offer "Update view" for a global view without the permission', async ({ page }) => {
+            const now = new Date().toISOString();
+            await mockSettingsStore(page, {
+                globalViews: [
+                    {
+                        id: 'global-view-1',
+                        name: 'Read-only view',
+                        scope: 'global',
+                        filters: [],
+                        searchTerm: 'saved-view-a',
+                        columnConfig: { columnOrder: [], columnVisibility: {} },
+                        createdAt: now,
+                        updatedAt: now,
+                    },
+                ],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+
+            await viewsTabs(page).getByRole('tab', { name: 'Read-only view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('saved-view-b');
+
+            // The user can still save the state as a new view.
+            await expect(viewsTabs(page).getByText('Unsaved view')).toBeVisible();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Save', exact: true })).toBeVisible();
+            await expect(viewsTabs(page).getByRole('button', { name: 'Update view' })).toHaveCount(0);
+        });
+    });
+
     test.describe('Order lifecycle', () => {
         test('should fulfill an order', async ({ page }) => {
             test.setTimeout(60_000);
@@ -2431,4 +2542,59 @@ async function openRefundDialog(page: Page) {
         .getByText(/Refund/i)
         .first()
         .click();
+}
+
+type SettingsStore = Record<string, unknown>;
+
+const SAVED_VIEWS_KEYS = {
+    user: 'vendure.dashboard.userSavedViews',
+    global: 'vendure.dashboard.globalSavedViews',
+};
+
+/**
+ * Serves the settings-store queries from an in-memory store. With `canManageGlobalViews`,
+ * the current user also gets the permission to manage global views.
+ */
+async function mockSettingsStore(
+    page: Page,
+    options: { globalViews?: unknown[]; canManageGlobalViews?: boolean } = {},
+): Promise<SettingsStore> {
+    const store: SettingsStore = {};
+    if (options.globalViews) {
+        store[SAVED_VIEWS_KEYS.global] = { 'order-list': { 'list-table': options.globalViews } };
+    }
+    await page.route('**/admin-api**', async route => {
+        const request = route.request();
+        const body = request.method() === 'POST' ? request.postDataJSON() : undefined;
+        const query: string = body?.query ?? '';
+        if (query.includes('GetSettingsStoreValue')) {
+            return route.fulfill({
+                json: { data: { getSettingsStoreValue: store[body.variables.key] ?? null } },
+            });
+        }
+        if (query.includes('SetSettingsStoreValue')) {
+            const { key, value } = body.variables.input;
+            store[key] = value;
+            return route.fulfill({
+                json: { data: { setSettingsStoreValue: { key, result: true, error: null } } },
+            });
+        }
+        if (options.canManageGlobalViews && query.includes('CurrentUserInformation')) {
+            const response = await route.fetch();
+            const json = await response.json();
+            for (const channel of json.data?.me?.channels ?? []) {
+                channel.permissions.push('WriteDashboardGlobalViews');
+            }
+            return route.fulfill({ response, json });
+        }
+        return route.fallback();
+    });
+    return store;
+}
+
+function savedViews(store: SettingsStore, scope: 'user' | 'global'): Array<Record<string, unknown>> {
+    const views = store[SAVED_VIEWS_KEYS[scope]] as
+        | Record<string, Record<string, Array<Record<string, unknown>>>>
+        | undefined;
+    return views?.['order-list']?.['list-table'] ?? [];
 }

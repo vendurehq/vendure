@@ -1056,6 +1056,7 @@ msgstr "افزودن ستون بعد از"
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 #: src/lib/components/data-table/data-table-bulk-actions.tsx
 #: src/lib/components/data-table/use-generated-columns.tsx
+#: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions"
 msgstr "اقدامات"
 
@@ -2085,6 +2086,10 @@ msgstr "منطقه ارسال پیش‌فرض"
 #: src/app/routes/_authenticated/_orders/components/order-history/default-order-history-components.tsx
 msgid "Reason:"
 msgstr "دلیل:"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Update view"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
@@ -4467,6 +4472,10 @@ msgstr "{0} نوع"
 msgid "Failed to settle payment"
 msgstr "تسویه پرداخت ناموفق بود"
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "View \"{viewName}\" updated"
+msgstr ""
+
 #. placeholder {0}: failed.length
 #. placeholder {1}: failed.length
 #. placeholder {2}: failed.length
@@ -5920,6 +5929,10 @@ msgstr "وظایف زمان‌بندی شده"
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
 msgstr ""
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Unsaved changes"
+msgstr ""
+
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Are you sure you want to delete this item? This action cannot be undone."
 msgstr "آیا مطمئن هستید که می‌خواهید این مورد را حذف کنید؟ این عملیات قابل بازگشت نیست."
@@ -6697,6 +6710,10 @@ msgstr "ویدیو"
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "less than"
 msgstr "کوچکتر از"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Failed to update view \"{viewName}\""
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
 msgid "The variant could not be added. Ensure the parent product is enabled."

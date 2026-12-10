@@ -146,6 +146,7 @@ export function useSavedViews() {
                           name: input.name ?? v.name,
                           filters: input.filters ?? v.filters,
                           searchTerm: input.searchTerm !== undefined ? input.searchTerm : v.searchTerm,
+                          columnConfig: input.columnConfig ?? v.columnConfig,
                           updatedAt: new Date().toISOString(),
                       }
                     : v,
@@ -159,6 +160,7 @@ export function useSavedViews() {
                           name: input.name ?? v.name,
                           filters: input.filters ?? v.filters,
                           searchTerm: input.searchTerm !== undefined ? input.searchTerm : v.searchTerm,
+                          columnConfig: input.columnConfig ?? v.columnConfig,
                           updatedAt: new Date().toISOString(),
                       }
                     : v,

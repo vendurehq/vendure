@@ -1,12 +1,18 @@
+import { toast } from '@/vdb/components/ui/sonner.js';
 import { useDataTableContext } from '@/vdb/hooks/use-data-table-context.js';
+import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
-import { Trans } from '@lingui/react/macro';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { ChevronDown, MoreHorizontal } from 'lucide-react';
 import React, { useState } from 'react';
 import { useSavedViews } from '../../hooks/use-saved-views.js';
 import { SavedView } from '../../types/saved-views.js';
 import { ColumnConfig } from './data-table-context.js';
-import { findMatchingSavedView } from '../../utils/saved-views-utils.js';
+import {
+    findMatchingSavedView,
+    getSavedViewColumnConfig,
+    hasSavedViewChanges,
+} from '../../utils/saved-views-utils.js';
 import { Button } from '../ui/button.js';
 import {
     DropdownMenu,
@@ -26,15 +32,22 @@ const INLINE_TAB_LIMIT = 5;
  * Renders the table's saved views as a row of tabs: an "All" tab (no filters),
  * global views, then the user's own views. When the current filter state does
  * not match any saved view, an "Unsaved view" affordance with an inline Save
- * action appears instead of a separate save button. Management of views lives
+ * action appears instead of a separate save button. When the user changes the
+ * filters, search term or columns of an applied view, the affordance also offers
+ * "Update view", which saves the changes to that view. Management of views lives
  * behind the trailing "…" menu.
  *
  * @docsCategory list-views
  * @since 3.8.0
  */
 export const DataTableViewsTabs: React.FC = () => {
-    const { userViews, globalViews, savedViewsAreAvailable, canManageGlobalViews } = useSavedViews();
-    const { columnFilters, searchTerm, handleApplyView } = useDataTableContext();
+    const { userViews, globalViews, savedViewsAreAvailable, canManageGlobalViews, updateView } =
+        useSavedViews();
+    const { columnFilters, searchTerm, handleApplyView, pageId } = useDataTableContext();
+    const { settings } = useUserSettings();
+    const { t } = useLingui();
+    const [appliedViewId, setAppliedViewId] = useState<string | null>(null);
+    const [updating, setUpdating] = useState(false);
     const [saveDialogOpen, setSaveDialogOpen] = useState(false);
     const [userSheetOpen, setUserSheetOpen] = useState(false);
     const [globalSheetOpen, setGlobalSheetOpen] = useState(false);
@@ -51,8 +64,48 @@ export const DataTableViewsTabs: React.FC = () => {
     const activeView = findMatchingSavedView(columnFilters, searchTerm, allViews);
     const isUnsaved = hasActiveFilters && !activeView;
 
+    // The applied view stays known while the user changes its filters, search term or
+    // columns, so that the changes can be saved to it. It follows the matching view when
+    // the state matches another view, and is cleared when there are no filters.
+    const rememberedView = hasActiveFilters ? allViews.find(v => v.id === appliedViewId) : undefined;
+    const rememberedViewMatches =
+        rememberedView !== undefined &&
+        findMatchingSavedView(columnFilters, searchTerm, [rememberedView]) !== undefined;
+    const appliedView = activeView && !rememberedViewMatches ? activeView : rememberedView;
+    const nextAppliedViewId = appliedView?.id ?? null;
+    if (nextAppliedViewId !== appliedViewId) {
+        setAppliedViewId(nextAppliedViewId);
+    }
+    const currentColumnConfig = getSavedViewColumnConfig(
+        pageId ? settings.tableSettings?.[pageId] : undefined,
+    );
+    const canUpdateAppliedView =
+        appliedView !== undefined &&
+        (canManageGlobalViews || !globalViews.includes(appliedView)) &&
+        hasSavedViewChanges(appliedView, columnFilters, searchTerm, currentColumnConfig);
+
     const applyView = (view: SavedView) => {
+        setAppliedViewId(view.id);
         handleApplyView(view.filters, view.columnConfig, view.searchTerm ?? '');
+    };
+
+    const handleUpdateView = async () => {
+        if (!appliedView) return;
+        const viewName = appliedView.name;
+        setUpdating(true);
+        try {
+            await updateView({
+                id: appliedView.id,
+                filters: columnFilters,
+                searchTerm,
+                columnConfig: currentColumnConfig,
+            });
+            toast.success(t`View "${viewName}" updated`);
+        } catch (error) {
+            toast.error(t`Failed to update view "${viewName}"`);
+        } finally {
+            setUpdating(false);
+        }
     };
     // An empty ColumnConfig leaves the user's column order/visibility untouched —
     // the "All" tab only clears filters and search.
@@ -118,11 +171,22 @@ export const DataTableViewsTabs: React.FC = () => {
                     </DropdownMenuContent>
                 </DropdownMenu>
             )}
-            {isUnsaved && (
+            {(isUnsaved || canUpdateAppliedView) && (
                 <div className="flex items-center gap-1 rounded-md border border-dashed border-input pl-2.5 pr-1 py-0.5 text-sm">
                     <span className="text-muted-foreground">
-                        <Trans>Unsaved view</Trans>
+                        {canUpdateAppliedView ? <Trans>Unsaved changes</Trans> : <Trans>Unsaved view</Trans>}
                     </span>
+                    {canUpdateAppliedView && (
+                        <Button
+                            variant="secondary"
+                            size="sm"
+                            className="h-6 px-2 text-xs font-medium"
+                            disabled={updating}
+                            onClick={handleUpdateView}
+                        >
+                            <Trans>Update view</Trans>
+                        </Button>
+                    )}
                     <Button
                         variant="secondary"
                         size="sm"
