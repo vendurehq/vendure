@@ -744,6 +744,10 @@ A CLI plugin no longer declares commands. A package adds its commands by declari
 | `CLI_PLUGIN_EXTENSION_POINTS` included `commands`, `subcommands` and `requiresProject`                            | Removed from the list. A plugin that checks for `commands` learns from its absence that it has to declare its commands with `defineCommand`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
 | The `command.replaced` error of a Developer MCP tool call to a command that a plugin replaced                     | Removed, because no plugin can replace a command.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
+## `authOptions.disableAuth` is removed
+
+`authOptions.disableAuth` has been removed from `VendureConfig`. Remove it from your config. For local development or testing, sign in as `superadmin` (or use `adminClient.asSuperAdmin()` in `@vendure/testing`), use an API key, or customize access checks with [`EntityAccessControlStrategy`](/reference/typescript-api/auth/entity-access-control-strategy).
+
 ## Removed deprecated APIs
 
 These APIs were deprecated during v3 or earlier and are removed in v4. Each has a replacement that also works in v3, so you can move to it before you upgrade.
