@@ -7,6 +7,7 @@ import {
     ShippingMethodQuote,
 } from '@vendure/common/lib/generated-types';
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
+import { getGraphQlInputName } from '@vendure/common/lib/shared-utils';
 import {
     Address,
     Asset,
@@ -45,6 +46,7 @@ import {
     TaxCategory,
     TaxRate,
     TransactionalConnection,
+    userHasPermissionsOnCustomField,
     Zone,
 } from '@vendure/core';
 import { toDecimalString } from '@vendure/mcp-sdk';
@@ -78,7 +80,7 @@ export class McpToolSerializerService {
         return value ? new Date(value).toISOString() : null;
     }
 
-    variant(variant: ProductVariant | undefined | null) {
+    variant(ctx: RequestContext, variant: ProductVariant | undefined | null) {
         if (!variant) return null;
         return {
             id: variant.id,
@@ -90,14 +92,15 @@ export class McpToolSerializerService {
             priceWithTax: variant.priceWithTax,
             priceWithTaxDecimal: this.decimal(variant.priceWithTax),
             currencyCode: variant.currencyCode,
+            customFields: this.readableCustomFields(ctx, 'ProductVariant', variant.customFields),
         };
     }
 
-    adminVariant(variant: ProductVariant, stockOnHand: number) {
-        return { ...this.variant(variant), stockOnHand };
+    adminVariant(ctx: RequestContext, variant: ProductVariant, stockOnHand: number) {
+        return { ...this.variant(ctx, variant), stockOnHand };
     }
 
-    product(product: Product | undefined | null) {
+    product(ctx: RequestContext, product: Product | undefined | null) {
         if (!product) return null;
         return {
             id: product.id,
@@ -106,6 +109,7 @@ export class McpToolSerializerService {
             description: product.description,
             enabled: product.enabled,
             featuredAsset: product.featuredAsset ? this.asset(product.featuredAsset) : null,
+            customFields: this.readableCustomFields(ctx, 'Product', product.customFields),
         };
     }
 
@@ -197,7 +201,7 @@ export class McpToolSerializerService {
         };
     }
 
-    customer(customer: Customer | undefined | null, addresses?: Address[]) {
+    customer(ctx: RequestContext, customer: Customer | undefined | null, addresses?: Address[]) {
         if (!customer) return null;
         return {
             id: customer.id,
@@ -206,6 +210,7 @@ export class McpToolSerializerService {
             emailAddress: customer.emailAddress,
             phoneNumber: customer.phoneNumber,
             addresses: addresses ? addresses.map(address => this.customerAddress(address)) : undefined,
+            customFields: this.readableCustomFields(ctx, 'Customer', customer.customFields),
         };
     }
 
@@ -235,9 +240,9 @@ export class McpToolSerializerService {
     }
 
     // Errors are returned directly so the registry can report them as failed tool calls.
-    customerOrError(result: Customer | GraphQLErrorResult) {
+    customerOrError(ctx: RequestContext, result: Customer | GraphQLErrorResult) {
         if (!isGraphQlErrorResult(result)) {
-            return { customer: this.customer(result) };
+            return { customer: this.customer(ctx, result) };
         }
         return { ...result };
     }
@@ -352,13 +357,14 @@ export class McpToolSerializerService {
             : [];
         return orders.map(order =>
             this.serializeOrder(
+                ctx,
                 order,
                 groups.filter(group => idsAreEqual(group.orderId, order.id)),
             ),
         );
     }
 
-    private serializeOrder(order: Order, groups: OrderLineGroup[]) {
+    private serializeOrder(ctx: RequestContext, order: Order, groups: OrderLineGroup[]) {
         return {
             id: order.id,
             code: order.code,
@@ -400,6 +406,7 @@ export class McpToolSerializerService {
                     // The kit which the line is a component of. Change its quantity with the
                     // group id, not the line id.
                     group: this.lineGroup(line, groups),
+                    customFields: this.readableCustomFields(ctx, 'OrderLine', line.customFields),
                 })) ?? [],
             lineGroups: groups.map(group => {
                 const lines = (order.lines ?? []).filter(line => idsAreEqual(line.groupId, group.id));
@@ -436,6 +443,7 @@ export class McpToolSerializerService {
                       priceWithTaxDecimal: this.decimal(line.priceWithTax),
                   }))
                 : undefined,
+            customFields: this.readableCustomFields(ctx, 'Order', order.customFields),
         };
     }
 
@@ -464,14 +472,22 @@ export class McpToolSerializerService {
         if (errorResult.order instanceof Order) {
             errorResult.order = await this.order(ctx, errorResult.order);
         }
+        if (
+            errorResult.errorCode === 'COUPON_REMOVED_DURING_CHECKOUT_ERROR' &&
+            typeof errorResult.newTotalWithTax === 'number' &&
+            typeof errorResult.previousTotalWithTax === 'number'
+        ) {
+            errorResult.newTotalWithTaxDecimal = this.decimal(errorResult.newTotalWithTax);
+            errorResult.previousTotalWithTaxDecimal = this.decimal(errorResult.previousTotalWithTax);
+        }
         return errorResult;
     }
 
     // The currency belongs to the order, not the quote, so the caller passes it in.
-    shippingQuote(quote: ShippingMethodQuote, currencyCode: CurrencyCode) {
+    shippingQuote(ctx: RequestContext, quote: ShippingMethodQuote, currencyCode: CurrencyCode) {
         return {
             ...quote,
-            customFields: this.shopVisibleCustomFields('ShippingMethod', quote.customFields),
+            customFields: this.readableCustomFields(ctx, 'ShippingMethod', quote.customFields),
             priceDecimal: this.decimal(quote.price),
             priceWithTaxDecimal: this.decimal(quote.priceWithTax),
             options: quote.options.map(option => ({
@@ -483,36 +499,52 @@ export class McpToolSerializerService {
         };
     }
 
-    /** Same as `shippingQuote`: copies the quote and cuts `customFields` to what the Shop API shows. */
-    paymentQuote(quote: PaymentMethodQuote) {
+    /** Same as `shippingQuote`: copies the quote and cuts `customFields` to what the caller may read. */
+    paymentQuote(ctx: RequestContext, quote: PaymentMethodQuote) {
         return {
             ...quote,
-            customFields: this.shopVisibleCustomFields('PaymentMethod', quote.customFields),
+            customFields: this.readableCustomFields(ctx, 'PaymentMethod', quote.customFields),
         };
     }
 
-    // A shop caller never holds admin permissions, so anything permission-gated is hidden too.
-    private shopVisibleCustomFields(
+    private readableCustomFields(
+        ctx: RequestContext,
         entityName: keyof CustomFields,
-        customFields: Record<string, unknown> | null | undefined,
-    ) {
-        if (customFields == null) {
-            return customFields;
-        }
+        customFields: object | null | undefined,
+    ): Record<string, unknown> | undefined {
         const configs = this.configService.customFields[entityName] ?? [];
-        const visible: Record<string, unknown> = {};
-        for (const [key, value] of Object.entries(customFields)) {
-            const config = configs.find(candidate => candidate.name === key);
+        if (customFields == null || configs.length === 0) {
+            return undefined;
+        }
+        const values = customFields as Record<string, unknown>;
+        const readable: Record<string, unknown> = {};
+        for (const config of configs) {
             if (
-                config &&
-                config.internal !== true &&
-                config.public !== false &&
-                config.requiresPermission == null
+                config.internal === true ||
+                (ctx.apiType === 'shop' && config.public === false) ||
+                !userHasPermissionsOnCustomField(ctx, config)
             ) {
-                visible[key] = value;
+                continue;
+            }
+            if (config.type === 'relation') {
+                if (config.list !== true) {
+                    const idKey = getGraphQlInputName(config);
+                    readable[idKey] = values[idKey] ?? null;
+                }
+                continue;
+            }
+            const value = values[config.name] ?? null;
+            if (config.secret === true && value != null) {
+                readable[config.name] = REDACTED_SECRET_PLACEHOLDER;
+            } else if (config.type === 'datetime') {
+                readable[config.name] = Array.isArray(value)
+                    ? value.map((date: Date) => this.isoDate(date))
+                    : this.isoDate(value as Date | null);
+            } else {
+                readable[config.name] = value;
             }
         }
-        return visible;
+        return readable;
     }
 
     /**

@@ -621,11 +621,9 @@ export function PageActionBar({
             break;
         }
     }
-    let visibleMergedItems = mergedItems;
-    if (isMobile && mergedItems.length >= 2) {
-        visibleMergedItems =
-            primaryItemIndex >= 0 ? [mergedItems[primaryItemIndex]] : [mergedItems[mergedItems.length - 1]];
-    }
+    const visibleMergedItems = isMobile
+        ? mergedItems.filter((item, index) => item.type === 'extension' || index === primaryItemIndex)
+        : mergedItems;
 
     // When the page provides its own actions, the primary slot is taken (e.g. Update/Save),
     // so extension buttons are demoted and may not render as primary. Checks mergedItems

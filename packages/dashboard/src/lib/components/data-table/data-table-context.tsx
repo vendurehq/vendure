@@ -1,6 +1,6 @@
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { ColumnFiltersState, SortingState, Table } from '@tanstack/react-table';
-import React, { createContext, ReactNode } from 'react';
+import React, { createContext, ReactNode, useState } from 'react';
 
 export type ColumnConfig = { columnOrder: string[]; columnVisibility: Record<string, boolean> };
 
@@ -17,7 +17,18 @@ export interface DataTableContextValue {
     onRefresh?: () => void;
     isLoading?: boolean;
     table?: Table<any>;
-    handleApplyView: (filters: ColumnFiltersState, columnConfig: ColumnConfig, searchTerm?: string) => void;
+    handleApplyView: (
+        filters: ColumnFiltersState,
+        columnConfig: ColumnConfig,
+        searchTerm?: string,
+        viewId?: string,
+    ) => void;
+    /**
+     * The ID of the saved view that the user applied last. It is kept while the user
+     * changes the filters, search term or columns, so that the changes can be saved to that view.
+     */
+    appliedViewId?: string;
+    setAppliedViewId?: (viewId: string | undefined) => void;
 }
 
 export const DataTableContext = createContext<DataTableContextValue | undefined>(undefined);
@@ -57,12 +68,15 @@ export function DataTableProvider({
     table,
 }: DataTableProviderProps) {
     const { setTableSettings } = useUserSettings();
+    const [appliedViewId, setAppliedViewId] = useState<string>();
 
     const handleApplyView = (
         filters: ColumnFiltersState,
         columnConfig: ColumnConfig,
         viewSearchTerm?: string,
+        viewId?: string,
     ) => {
+        setAppliedViewId(viewId);
         setColumnFilters(filters);
         if (viewSearchTerm !== undefined && onSearchTermChange) {
             setSearchTerm(viewSearchTerm);
@@ -94,6 +108,8 @@ export function DataTableProvider({
         isLoading,
         table,
         handleApplyView,
+        appliedViewId,
+        setAppliedViewId,
     };
 
     return <DataTableContext.Provider value={value}>{children}</DataTableContext.Provider>;

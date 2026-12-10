@@ -70,13 +70,17 @@ export function useSavedViews() {
                 },
             };
 
-            return api.mutate(setSettingsStoreValueDocument, {
+            const response = await api.mutate(setSettingsStoreValueDocument, {
                 input: { key: userViewsKey, value: updatedViews },
             });
+            // The server reports a failed write in the result instead of an error
+            if (!response.setSettingsStoreValue.result) {
+                throw new Error(response.setSettingsStoreValue.error ?? `Failed to save ${userViewsKey}`);
+            }
+            return response;
         },
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: ['saved-views-user', pageId, blockId] });
-        },
+        // Returning the promise makes mutateAsync wait until the views are fetched again
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['saved-views-user', pageId, blockId] }),
     });
 
     // Save global view mutation
@@ -95,13 +99,17 @@ export function useSavedViews() {
                 },
             };
 
-            return api.mutate(setSettingsStoreValueDocument, {
+            const response = await api.mutate(setSettingsStoreValueDocument, {
                 input: { key: globalViewsKey, value: updatedViews },
             });
+            // The server reports a failed write in the result instead of an error
+            if (!response.setSettingsStoreValue.result) {
+                throw new Error(response.setSettingsStoreValue.error ?? `Failed to save ${globalViewsKey}`);
+            }
+            return response;
         },
-        onSuccess: () => {
-            void queryClient.invalidateQueries({ queryKey: ['saved-views-global', pageId, blockId] });
-        },
+        // Returning the promise makes mutateAsync wait until the views are fetched again
+        onSuccess: () => queryClient.invalidateQueries({ queryKey: ['saved-views-global', pageId, blockId] }),
     });
 
     const saveView = async (input: SaveViewInput) => {
@@ -144,6 +152,7 @@ export function useSavedViews() {
                           name: input.name ?? v.name,
                           filters: input.filters ?? v.filters,
                           searchTerm: input.searchTerm !== undefined ? input.searchTerm : v.searchTerm,
+                          columnConfig: input.columnConfig ?? v.columnConfig,
                           updatedAt: new Date().toISOString(),
                       }
                     : v,
@@ -157,6 +166,7 @@ export function useSavedViews() {
                           name: input.name ?? v.name,
                           filters: input.filters ?? v.filters,
                           searchTerm: input.searchTerm !== undefined ? input.searchTerm : v.searchTerm,
+                          columnConfig: input.columnConfig ?? v.columnConfig,
                           updatedAt: new Date().toISOString(),
                       }
                     : v,

@@ -36,6 +36,7 @@ const REMOVED_VENDURE_PACKAGES: Record<string, string> = {
     '@vendure/admin-ui': 'migrate to @vendure/dashboard',
     '@vendure/admin-ui-plugin': 'replace AdminUiPlugin with DashboardPlugin from @vendure/dashboard',
     '@vendure/ui-devkit': 'migrate Angular UI extensions to Dashboard extensions',
+    '@vendure/v4-upgrade-plugin': 'only used on Vendure 3.x before upgrading; remove it after upgrading to v4',
 };
 
 /**

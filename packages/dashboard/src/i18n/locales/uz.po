@@ -160,6 +160,7 @@ msgid "Implicit"
 msgstr ""
 
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Sellers..."
 msgstr ""
 
@@ -380,6 +381,12 @@ msgstr ""
 
 #~ msgid "Successfully cancelled {fulfilled} job"
 #~ msgstr "{fulfilled} ta ish bekor qilindi"
+
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+#: src/lib/components/shared/customer-selector.tsx
+msgctxt "customer"
+msgid "Title"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "You can copy or download the API key only now."
@@ -1845,6 +1852,10 @@ msgstr "{display} bo'yicha saralash"
 msgid "No products found"
 msgstr "Mahsulotlar topilmadi"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund processed, but the order items were not cancelled"
+msgstr ""
+
 #: src/lib/components/shared/rich-text-editor/table-edit-icons.tsx
 msgid "Add row before"
 msgstr "Oldin qator qo'shish"
@@ -1879,8 +1890,8 @@ msgid "Select one or more Stores to list {count, plural, one {# selected collect
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
-msgid "Failed to cancel order items"
-msgstr "Buyurtma elementlarini bekor qilib bo'lmadi"
+#~ msgid "Failed to cancel order items"
+#~ msgstr "Buyurtma elementlarini bekor qilib bo'lmadi"
 
 #: src/app/routes/_authenticated/_orders/components/add-manual-payment-dialog.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -3077,6 +3088,10 @@ msgstr "Standart yetkazib berish hududi"
 msgid "Reason:"
 msgstr "Sabab:"
 
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Update view"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Units which carts and other holds reserve until they expire, at no particular stock location."
 msgstr ""
@@ -3617,6 +3632,10 @@ msgstr "Chiqish"
 msgid "Remove role"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The payment provider did not complete the refund. The order items were not cancelled."
+msgstr ""
+
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
 msgid "fieldName.attempts"
@@ -4111,7 +4130,6 @@ msgid "Rate"
 msgstr "Stavka"
 
 #: src/lib/components/shared/store-listings-block.tsx
-#: src/lib/components/shared/store-listings-block.tsx
 msgid "Failed to load Store listings."
 msgstr ""
 
@@ -4489,7 +4507,6 @@ msgstr ""
 msgid "The clipboard is not available. Select the API key and copy it by hand."
 msgstr ""
 
-#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "Loading stores..."
@@ -6145,6 +6162,10 @@ msgstr ""
 msgid "Select Available Languages"
 msgstr "Mavjud tillarni tanlang"
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Other payments may have been refunded. The order items were not cancelled. Check the order's payments before trying again."
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Change selected products"
 msgstr ""
@@ -6232,6 +6253,10 @@ msgstr ""
 #~ msgid "Search currencies..."
 #~ msgstr "Valyutalarni qidirish..."
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund pending"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
 msgid "Pick a Store to see whether the variant can be bought"
 msgstr ""
@@ -6241,8 +6266,6 @@ msgstr ""
 #~ msgid "Remove from channel"
 #~ msgstr "Kanaldan olib tashlash"
 
-#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-#: src/lib/components/shared/customer-selector.tsx
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Title"
 msgstr "Sarlavha"
@@ -6299,6 +6322,10 @@ msgstr "{0} ta variant"
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Failed to settle payment"
 msgstr "To'lovni yakunlab bo'lmadi"
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "View \"{viewName}\" updated"
+msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-order-table.tsx
 msgid "Total with Tax"
@@ -6517,6 +6544,10 @@ msgstr "Ushbu bajarishga kiritilgan elementlar."
 
 #~ msgid "No widgets available"
 #~ msgstr "Mavjud vidjetlar yo'q"
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "The refund has not been confirmed yet. Check that it settles."
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -7528,7 +7559,6 @@ msgstr "Yangi sotuvchi"
 #: src/lib/components/layout/route-pending.tsx
 #: src/lib/components/shared/configurable-operation-arg-summary.tsx
 #: src/lib/components/shared/configurable-operation-multi-selector.tsx
-#: src/lib/components/ui/state-views.tsx
 #: src/lib/framework/dashboard-widget/orders-summary/index.tsx
 #: src/lib/framework/dashboard-widget/widget-skeletons.tsx
 #: src/lib/providers/format-messages.ts
@@ -7745,6 +7775,10 @@ msgstr "Tanlangan elementlar yuklanmoqda..."
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant paused in Store"
+msgstr ""
+
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "{cancelError}. The refund was kept; cancel the items separately."
 msgstr ""
 
 #. placeholder {0}: error.message
@@ -8255,6 +8289,10 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 msgid "Use {sourceExtensionLabel} or remove the extension from the display name."
+msgstr ""
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Unsaved changes"
 msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
@@ -8798,6 +8836,7 @@ msgid "Cancel order"
 msgstr ""
 
 #: src/app/common/settings-store/store-picker.tsx
+#: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_stores/stores.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -9116,6 +9155,7 @@ msgstr "Qo'shish uchun yangi faset qiymatlari:"
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Failed to process refund"
 msgstr "Pul qaytarishni qayta ishlab bo'lmadi"
 
@@ -9364,6 +9404,10 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 msgid "Cancelled"
+msgstr ""
+
+#: src/lib/components/data-table/data-table-views-tabs.tsx
+msgid "Failed to update view \"{viewName}\""
 msgstr ""
 
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -10016,6 +10060,10 @@ msgstr "Saqlanmoqda..."
 msgid "<0/> including {taxRate}% tax"
 msgstr ""
 
+#: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
+msgid "Refund failed for the first payment"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/job-queue.tsx
 #: src/app/routes/_authenticated/_system/scheduled-tasks.tsx
 msgid "View result"
@@ -10092,7 +10140,6 @@ msgstr "Optsiya qiymatini qo'shish amalga oshmadi"
 msgid "Add option value to {groupName}"
 msgstr "{groupName} ga optsiya qiymatini qo'shish"
 
-#: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
 msgid "No stores found."
@@ -10249,8 +10296,6 @@ msgstr "Kupon kodlari qo'shildi"
 msgid "Tax base"
 msgstr "Soliq asosi"
 
-#: src/app/common/settings-store/store-picker.tsx
-#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-container.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-container.tsx
@@ -10320,6 +10365,7 @@ msgstr ""
 msgid "Customer pools are managed in the All Stores scope. Switch to All Stores to see them."
 msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 #: src/app/routes/_authenticated/_administrators/components/scope-entity-combobox.tsx
 msgid "Search Stores..."
 msgstr ""

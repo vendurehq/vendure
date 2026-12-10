@@ -350,6 +350,11 @@ test.describe('Stored user settings on login', () => {
     const MARKER_TABLE_ID = 'e2e-5595';
     const markerTableSettings = { pageSize: 37 };
 
+    // The emulated store may still be handling a request when a test ends, which would then fail
+    test.afterEach(async ({ page }) => {
+        await page.unrouteAll({ behavior: 'ignoreErrors' });
+    });
+
     /**
      * The e2e server has no DashboardPlugin, so the user settings store is emulated here. Each
      * request still goes to the server first, so that the server decides whether the session
