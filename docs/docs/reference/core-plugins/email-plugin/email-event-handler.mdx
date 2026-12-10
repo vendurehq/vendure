@@ -30,7 +30,7 @@ also to locate the directory of the email template files. So in the example abov
 
 ## Handling other languages
 
-By default, the handler will respond to all events on all channels and use the same subject ("Order confirmation for #12345" above)
+By default, the handler will respond to all events on all Stores and use the same subject ("Order confirmation for #12345" above)
 and body template.
 
 Since v2.0 the `.addTemplate()` method has been **deprecated**. To serve different templates — for example, based on the current
@@ -258,7 +258,7 @@ const testAttachmentHandler = new EmailEventListener('activate-voucher')
 <MemberInfo kind="method" type={`(config: EmailTemplateConfig) => <a href='/reference/core-plugins/email-plugin/email-event-handler#emaileventhandler'>EmailEventHandler</a><T, Event>`}   />
 
 Add configuration for another template other than the default `"body.hbs"`. Use this method to define specific
-templates for channels or languageCodes other than the default.
+templates for Stores or languageCodes other than the default.
 ### loadData
 
 <MemberInfo kind="method" type={`(loadDataFn: <a href='/reference/core-plugins/email-plugin/email-plugin-types#loaddatafn'>LoadDataFn</a><Event, R>) => <a href='/reference/core-plugins/email-plugin/email-event-handler-with-async-data#emaileventhandlerwithasyncdata'>EmailEventHandlerWithAsyncData</a><R, T, Event, <a href='/reference/core-plugins/email-plugin/email-plugin-types#eventwithasyncdata'>EventWithAsyncData</a><Event, R>>`}   />

@@ -1,4 +1,4 @@
-import { mergeConfig } from '@vendure/core';
+import { EntityInterceptor, mergeConfig, VendureEntity } from '@vendure/core';
 import {
     testConfig as defaultTestConfig,
     getTestDatabaseName,
@@ -56,8 +56,19 @@ export const testConfig = () => {
             importAssetsDir: path.join(packageDir, 'fixtures/assets'),
         },
         dbConnectionOptions: getDbConfig(),
+        entityOptions:
+            process.env.PACKAGE === 'core'
+                ? { entityInterceptors: [new SkippedWriteCheckInterceptor()] }
+                : {},
     });
 };
+
+class SkippedWriteCheckInterceptor implements EntityInterceptor {
+    entities = [VendureEntity];
+    willCreate() {}
+    willUpdate() {}
+    willDelete() {}
+}
 
 export function getDbConfig(): DataSourceOptions {
     const dbType = process.env.DB || 'sqljs';

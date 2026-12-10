@@ -41,6 +41,7 @@ import { CustomFields } from './custom-field/custom-field-types';
 import { EntityMetadataModifier } from './entity-metadata/entity-metadata-modifier';
 import { EntityDuplicator } from './entity/entity-duplicator';
 import { EntityIdStrategy } from './entity/entity-id-strategy';
+import { EntityInterceptor } from './entity/entity-interceptor';
 import { MoneyStrategy } from './entity/money-strategy';
 import { SlugStrategy } from './entity/slug-strategy';
 import { FulfillmentHandler } from './fulfillment/fulfillment-handler';
@@ -1491,6 +1492,15 @@ export interface EntityOptions {
      * @default defaultEntityDuplicators
      */
     entityDuplicators?: Array<EntityDuplicator<any>>;
+    /**
+     * @description
+     * An array of {@link EntityInterceptor} instances which can reject the creation, update or
+     * deletion of an entity before it is saved. They run in the order of this array.
+     *
+     * @default []
+     * @since 4.0.0
+     */
+    entityInterceptors?: EntityInterceptor[];
     /**
      * @description
      * Defines the strategy used to store and round monetary values.

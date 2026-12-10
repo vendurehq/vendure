@@ -239,38 +239,66 @@ Parameters
 
 <MemberInfo kind="parameter" type={`readonly string[]`} />
 
-## useListInStoreBulkAction
+## UseListInStoreBulkActionOptions
 
 <GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="660" packageName="@vendure/dashboard" since="4.0.0" />
 
-Encapsulates dialog state, scope visibility, and mutation execution for [ListInStoreBulkAction](/reference/dashboard/components/list-in-store-bulk-action#listinstorebulkaction).
+Options for [useListInStoreBulkAction](/reference/dashboard/hooks/use-store-listings#uselistinstorebulkaction).
 
 ```ts title="Signature"
-function useListInStoreBulkAction({
-    table,
-    mutationFn,
-    successMessage,
-    errorMessage,
-    onSuccess,
-}: Readonly<{
+interface UseListInStoreBulkActionOptions {
     table: any;
     mutationFn: (storeIds: string[]) => Promise<unknown>;
     successMessage: string;
     errorMessage?: string;
     onSuccess?: () => void;
-}>): void
+}
+```
+
+<div className="members-wrapper">
+
+### table
+
+<MemberInfo kind="property" type={`any`}   />
+
+
+### mutationFn
+
+<MemberInfo kind="property" type={`(storeIds: string[]) => Promise<unknown>`}   />
+
+
+### successMessage
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### errorMessage
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### onSuccess
+
+<MemberInfo kind="property" type={`() => void`}   />
+
+
+
+
+</div>
+## useListInStoreBulkAction
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="676" packageName="@vendure/dashboard" since="4.0.0" />
+
+Encapsulates dialog state, scope visibility, and mutation execution for [ListInStoreBulkAction](/reference/dashboard/components/list-in-store-bulk-action#listinstorebulkaction).
+
+```ts title="Signature"
+function useListInStoreBulkAction(options: Readonly<UseListInStoreBulkActionOptions>): void
 ```
 Parameters
 
-### {
-    table,
-    mutationFn,
-    successMessage,
-    errorMessage,
-    onSuccess,
-}
+### options
 
-<MemberInfo kind="parameter" type={`Readonly<{     table: any;     mutationFn: (storeIds: string[]) => Promise<unknown>;     successMessage: string;     errorMessage?: string;     onSuccess?: () => void; }>`} />
+<MemberInfo kind="parameter" type={`Readonly<<a href='/reference/dashboard/hooks/use-store-listings#uselistinstorebulkactionoptions'>UseListInStoreBulkActionOptions</a>>`} />
 
 ## StoreListingStatus
 

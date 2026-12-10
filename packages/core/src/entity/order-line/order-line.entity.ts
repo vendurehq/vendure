@@ -75,7 +75,7 @@ export class OrderLine extends VendureEntity implements HasCustomFields {
     shippingLine?: ShippingLine;
 
     @EntityId({ nullable: true })
-    shippingLineId?: ID;
+    shippingLineId?: ID | null;
 
     /**
      * @description

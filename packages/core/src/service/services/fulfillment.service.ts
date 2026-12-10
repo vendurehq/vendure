@@ -94,22 +94,15 @@ export class FulfillmentService {
                 handlerCode: fulfillmentHandler.code,
             }),
         );
-        const fulfillmentLines: FulfillmentLine[] = [];
         for (const { orderLineId, quantity } of lines) {
-            const fulfillmentLine = await this.connection.getRepository(ctx, FulfillmentLine).save(
+            await this.connection.getRepository(ctx, FulfillmentLine).save(
                 new FulfillmentLine({
+                    fulfillment: { id: newFulfillment.id },
                     orderLineId,
                     quantity,
                 }),
             );
-            fulfillmentLines.push(fulfillmentLine);
         }
-        await this.connection
-            .getRepository(ctx, Fulfillment)
-            .createQueryBuilder()
-            .relation('lines')
-            .of(newFulfillment)
-            .add(fulfillmentLines);
         const fulfillmentWithRelations = await this.customFieldRelationService.updateRelations(
             ctx,
             Fulfillment,

@@ -1,0 +1,215 @@
+---
+title: 'Entity interceptors'
+metaTitle: 'Entity Interceptors - Reject Entity Changes Before They Are Saved'
+metaDescription: 'Use an EntityInterceptor to validate or reject the creation, update or deletion of any Vendure entity before it is saved, and pick the right hook for your use case.'
+---
+
+An [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor/) can reject the creation, update or deletion of an entity before Vendure saves it. It works for every entity class which extends `VendureEntity`, both the ones in Vendure core and the ones your plugins define.
+
+Say your Customers are synced with an ERP, and the ERP identifies each Customer by an `externalId` custom field. Once that field is set, nobody should change it. An interceptor checks each Customer update and returns a message when the field changes. Vendure then throws an `EntityInterceptorRejection`, a `UserInputError` with that message, the API caller gets it as an error, and the transaction is rolled back, so nothing the request wrote is saved.
+
+This holds when code between the write and the resolver catches the error and carries on, for example a service which turns errors into a `NOT_DELETED` result. The transaction throws the rejection again when its work ends. A rejection inside a nested `withTransaction()` only rolls back that nested transaction, so code which catches the error outside it can recover.
+
+Vendure translates the message as it does its own error messages, so it can be a translation key from your plugin's translations. A message which is not a key is returned as it is.
+
+:::caution
+An interceptor is not a security or data integrity boundary. It sees the writes that Vendure and your plugins make through TypeORM in a transaction of a request. A raw SQL query, a write outside a transaction, a migration or another application on the same database skips it. Use [permissions](/guides/core-concepts/permissions/) to decide who may change data, and database constraints to keep data valid.
+:::
+
+## Writing an interceptor
+
+An interceptor lists the entities it runs for, and implements any of `willCreate()`, `willUpdate()` and `willDelete()`. Each method returns nothing to let the change through, or a string to reject it. It can be `async`.
+
+```ts title="src/plugins/erp/external-id-interceptor.ts"
+import { Customer, EntityInterceptor, EntityInterceptorUpdateContext, RequestContext } from '@vendure/core';
+
+export class ExternalIdInterceptor implements EntityInterceptor<Customer> {
+    entities = [Customer];
+
+    willUpdate(
+        ctx: RequestContext,
+        customer: Customer,
+        { before, changedFields }: EntityInterceptorUpdateContext<Customer>,
+    ) {
+        if (changedFields.includes('customFields.externalId') && before.customFields?.externalId) {
+            return 'The external ID of a customer cannot be changed';
+        }
+    }
+}
+```
+
+Register it in `entityOptions.entityInterceptors`, for example in the `configuration` function of your plugin:
+
+```ts title="src/plugins/erp/erp.plugin.ts"
+import { PluginCommonModule, VendurePlugin } from '@vendure/core';
+
+import { ExternalIdInterceptor } from './external-id-interceptor';
+
+@VendurePlugin({
+    imports: [PluginCommonModule],
+    configuration: config => {
+        config.entityOptions.entityInterceptors.push(new ExternalIdInterceptor());
+        return config;
+    },
+})
+export class ErpPlugin {}
+```
+
+An interceptor is an [InjectableStrategy](/reference/typescript-api/common/injectable-strategy/), so its `init()` method can get services from the injector.
+
+## What an interceptor receives
+
+Every method gets a `RequestContext`, the entity and a context object.
+
+The `RequestContext` is the one of the transaction which the write is made in. When a service writes with a different context inside that transaction, for example one for another Channel, the interceptor still gets the context of the transaction.
+
+`context.apiInput` describes the GraphQL mutation which caused the write. It has the `apiType` (`'admin'` or `'shop'`), the `operation`, which is the name of the mutation such as `updateCustomer`, and the `args` the resolver received, with decoded IDs. One mutation can write several entities, and each of them gets the same `apiInput`, so check the operation before you rely on the arguments. The `args` are the raw input of the mutation and can hold secrets such as a password, so don't log them.
+
+`apiInput` is set for every write made while the transaction of the mutation runs, when the mutation has the `Transaction` decorator. It is `undefined` for every other write, for example in a job, or in a `withTransaction()` call of a mutation which has no decorator.
+
+For `willUpdate()` the context object also has:
+
+- `before`: the entity as `save()` loaded it from the database, without a lock. It has every column apart from columns with `select: false`, such as the password hash of a `NativeAuthenticationMethod`. When another request changes the same row at the same time, `before` can be out of date, so a rule which compares with it, such as a value which may only be set once, needs the service to lock the row with `TransactionalConnection.lockRow()` before it loads the entity. A relation is only there when the saved entity has it too, and then it only has the `id` of the related entity. When a service saves the same entity twice in one mutation, the second `willUpdate()` gets the result of the first save as `before`, not the entity as it was when the request started.
+- `changedFields`: the property paths of the columns and relations which change, for example `['emailAddress', 'customFields.externalId']`.
+
+In `willCreate()` the entity has no `id` yet when the database generates it.
+
+## When interceptors run
+
+Interceptors run in the order of the `entityInterceptors` array, and only for the entities listed in their `entities` array. An entity matches when its class or a parent class is listed, so `Session` matches both `AuthenticatedSession` and `AnonymousSession`. The first rejection stops the change, and the interceptors after it are not called.
+
+That order holds for the interceptors of one entity. One `save()` can write several entities, for example a Product and its translations, and TypeORM calls the hooks of all of them at the same time. Don't rely on the hooks of one entity running before the hooks of another.
+
+Vendure deletes some entities by setting their `deletedAt` column: Products, ProductVariants, ProductOptions, ProductOptionGroups, ShippingMethods, Customers, Administrators, Users, API keys, Promotions and Sellers. For these, interceptors get `willDelete()`, not `willUpdate()`.
+
+When the database reports a deadlock, or another error which a second attempt may fix, Vendure runs the whole transaction again, up to 5 times. The interceptors run again too. An interceptor which calls an external system must be safe to call more than once for the same change.
+
+Interceptors run for writes inside a database transaction which has a `RequestContext`. That covers every call to `TransactionalConnection.withTransaction()` and every resolver with the [`Transaction` decorator](/reference/typescript-api/request/transaction-decorator/). All of Vendure's own mutations use the decorator, apart from the ones listed below. Outside a transaction, a rejection cannot undo the writes the request made before it, so interceptors do not run there.
+
+Interceptors do not run for:
+
+- writes without a `RequestContext`, such as the ones Vendure makes when it starts and in migrations.
+- writes outside a transaction. Jobs only run interceptors when they use `withTransaction()`. These Admin API mutations have no transaction: `reindex`, `runPendingSearchIndexUpdates`, `importProducts`, `updateScheduledTask`, `runScheduledTask`, `setSettingsStoreValue`, `setSettingsStoreValues`, `removeSettledJobs`, `cancelJob` and `flushBufferedJobs`.
+- writes which a request makes outside its own transaction, through `rawConnection` or through a `RequestContext` which has no transaction. Vendure logs a warning for such a write of an entity which has an interceptor, once for each entity and kind of write. SQLite and sql.js give every request the same database connection, so on these databases the write is part of the transaction and runs the interceptors.
+
+A `RequestContext` which `RequestContextService.create()` makes has no transaction, unless you pass the context of the request as `ctx`. Then the new context writes in the transaction of the request, and its writes run the interceptors:
+
+```ts
+const superAdminCtx = await this.requestContextService.create({
+    apiType: 'admin',
+    user: superAdminUser,
+    ctx,
+});
+```
+
+A resolver with `@Transaction('manual')` runs interceptors for all its writes, also the ones before `startTransaction()` and after `commitOpenTransaction()`. A rejection there stops the write it rejects, but the writes before it stay saved, because no transaction holds them. After a rejection, `commitOpenTransaction()` throws it instead of committing.
+
+Imports and seed scripts do run interceptors for the writes which core wraps in `withTransaction()`. Stock adjustments always run in `withTransaction()`, and presets and seed scenarios run all their writes in one transaction. An interceptor which rejects those changes makes the import or the seed fail.
+
+`withTransaction()` called without a `RequestContext` runs interceptors with `RequestContext.empty()`, which has no user and no `apiInput`.
+
+Interceptors also run for the writes of a `modifyOrder` mutation with `dryRun: true`. Vendure makes the changes and then rolls them back to show the result. A rejection turns the preview into an error. To skip a dry run, check `context.apiInput?.args`, whose `input.dryRun` is `true`.
+
+Interceptors run inside the transaction of the request, which keeps its database connection and row locks until the interceptor returns. An interceptor can call an external system, for example to ask an ERP whether a change is allowed, but a slow call slows down every request which waits for those locks.
+
+SQLite and sql.js give every request the same database connection, so a second request does not wait: its transaction runs inside the transaction of the first. When an interceptor awaits a slow call on these databases, a rejection of one request can undo the writes of the other, or leave its own writes saved. A hook which is still running when another hook of the same `save()` rejects can also save what it writes. Use these databases for development and tests only, and don't await slow calls in an interceptor there.
+
+## Bulk writes
+
+TypeORM only passes the entity to interceptors for `save()`, `remove()`, `softRemove()` and `recover()`, which calls `willUpdate()`. A call to `update()`, `updateAll()`, `delete()`, `deleteAll()`, `softDelete()`, `increment()` or `decrement()` of a repository changes rows without loading them, so TypeORM has no entity to pass.
+
+In a transaction, the EntityManager of the transaction runs these methods through the interceptors, and so does every repository which it returns. That covers the repository which `getRepository(ctx, Entity)` of the [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection/) returns, and `manager.getRepository()` of that repository. You write the update as usual:
+
+```ts title="src/plugins/loyalty/loyalty.service.ts"
+import { Injectable } from '@nestjs/common';
+import { RequestContext, TransactionalConnection } from '@vendure/core';
+import { LessThan } from 'typeorm';
+
+import { LoyaltyCard } from './loyalty-card.entity';
+
+@Injectable()
+export class LoyaltyService {
+    constructor(private connection: TransactionalConnection) {}
+
+    async expireCards(ctx: RequestContext, before: Date) {
+        await this.connection
+            .getRepository(ctx, LoyaltyCard)
+            .update({ validUntil: LessThan(before) }, { active: false });
+    }
+}
+```
+
+The write is the same single UPDATE or DELETE statement. When an interceptor is registered for the entity and the write is made in a transaction, Vendure first loads the rows which match and calls the interceptor for each of them. `willUpdate()` gets the stored row with the new values, the stored row as `before`, and the fields whose value changes. A row which the update does not change is left out. A relation which the update sets always counts as a change, so set its foreign key column instead, such as `shippingLineId`, to have it compared. A value which is a function, an SQL expression such as `() => 'count * 2'`, reaches `willUpdate()` as that function. When no interceptor is registered, the rows are not loaded.
+
+Loading the rows is one extra SELECT, and it loads every row which matches. An update of 50,000 rows loads 50,000 rows first. Keep this in mind before you register an interceptor for an entity which your code writes in large batches.
+
+The rows are loaded without a lock. A row which another transaction writes between the load and the update can change without the interceptors seeing it, and the value which `increment()` passes to `willUpdate()` can differ from the stored result.
+
+These writes skip the interceptors: `restore()`, an update or delete built with the QueryBuilder, and a write through a repository or EntityManager which is not part of the transaction of the request, such as `rawConnection.getRepository()`. When such a write changes an entity which has an interceptor, in a transaction where the interceptor would otherwise run, Vendure logs a warning. It logs it once for each entity and kind of write.
+
+Inserts always run `willCreate()`, also when they are made with `insert()`, `upsert()` or the QueryBuilder. Then the `entity` argument holds the inserted values rather than an instance of the class. `upsert()` runs `willCreate()` even when the row already exists.
+
+`clear()` empties the table of the entity without running the interceptors, and logs no warning, because TypeORM sends no event for it.
+
+A write which turns TypeORM's listeners off, with `save(entity, { listeners: false })` or the QueryBuilder's `callListeners(false)`, runs no interceptors and logs no warning, because TypeORM sends no event for it.
+
+Vendure core makes its own bulk updates and deletes of entity rows through these repositories, apart from the ones listed under [known gaps](#known-gaps). Its e2e tests fail when a test runs one which skips the interceptors, or a write outside the transaction of its request, and the write is not in that list. Writes of join tables are not entity rows, and interceptors do not see them, as [Changes which only touch a many-to-many or one-to-many relation](#changes-which-only-touch-a-many-to-many-or-one-to-many-relation) describes.
+
+## Performance
+
+Without an interceptor in `entityInterceptors`, Vendure runs none of the interceptor code, and writes cost what they cost without the feature.
+
+With interceptors, what a write costs depends on how it is made:
+
+- `save()`, `remove()` and `insert()` of an entity which an interceptor lists cost only the time of its hooks. TypeORM loads the row for `save()` anyway.
+- A bulk write of an entity which an interceptor lists, with `update()`, `delete()`, `increment()` and the other methods under [Bulk writes](#bulk-writes), costs one more SELECT, which loads every row the write matches.
+- A write of an entity which no interceptor lists costs nothing more.
+
+So list only the entities you need. Vendure core writes some of its own entities with bulk writes in every cart change, such as `StockReservation` and `StockLevel`, which hold the stock that orders reserve and allocate. An interceptor which lists `VendureEntity`, or another parent class of these entities, also runs for them, and adds SELECTs to every cart change and checkout. The larger the cart, the more rows these SELECTs load. List the entities your rule is about, such as `Customer` or `Product`, rather than a parent class.
+
+## Which hook to use
+
+| To do this                                                                                       | Use                                                                              | Configured in                      |
+| ------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------- | ---------------------------------- |
+| Reject the creation, update or deletion of any entity                                            | [EntityInterceptor](/reference/typescript-api/configuration/entity-interceptor/) | `entityOptions.entityInterceptors` |
+| Reject adding, adjusting or removing an order line, with an error result the storefront can show | [OrderInterceptor](/reference/typescript-api/orders/order-interceptor/)          | `orderOptions.orderInterceptors`   |
+| Allow, prevent or react to a change of an Order's state                                          | [OrderProcess](/reference/typescript-api/orders/order-process/)                  | `orderOptions.process`             |
+| Allow, prevent or react to a change of a Payment's state                                         | [PaymentProcess](/reference/typescript-api/payment/payment-process/)             | `paymentOptions.process`           |
+| Allow, prevent or react to a change of a Fulfillment's state                                     | [FulfillmentProcess](/reference/typescript-api/fulfillment/fulfillment-process/) | `shippingOptions.process`          |
+| Allow, prevent or react to a change of a Refund's state                                          | [RefundProcess](/reference/typescript-api/payment/refund-process/)               | `paymentOptions.refundProcess`     |
+
+A state change also updates the `state` column, so an EntityInterceptor for `Order` sees it as an update. Use the process for state changes: its `onTransitionStart()` gets the states it moves between, and its error message is returned as a typed error result.
+
+To react to a change after it is saved, without the option to reject it, subscribe to [events](/guides/developer-guide/events/) instead.
+
+## Known gaps
+
+### Writes outside a transaction
+
+Vendure core makes some writes outside a transaction, so they run no interceptors. [When interceptors run](#when-interceptors-run) lists them. For example, the expiry date of a Session and the `lastUsedAt` date of an API key are written when a request is authenticated, before its transaction starts. The job queue and scheduler plugins write their own tables, such as `JobRecord`, outside a transaction too, and so does the cache plugin when it sets or deletes a `CacheItem`.
+
+### Rows the database deletes through a foreign key
+
+Some relations are declared with `onDelete: 'CASCADE'`, so the database deletes the child rows itself when the parent row is deleted. TypeORM does not load those rows, and `willDelete()` is not called for them. For example, deleting a Facet removes its FacetValues and the translations of both, but only the Facet reaches `willDelete()`. To protect child rows, also check the deletion of the parent.
+
+### Changes which only touch a many-to-many or one-to-many relation
+
+TypeORM only counts a change to a column, or to a relation which has its own column such as a many-to-one relation. When a save only changes a many-to-many or one-to-many relation, for example the FacetValues of a Product or the Customers of a CustomerGroup, TypeORM writes the join table, or the foreign key of the related rows, without updating the entity. `willUpdate()` is not called for either side. Assigning an entity to a Channel or Store is such a change too.
+
+### Translated fields
+
+The name, slug and description of a translatable entity are stored on its translation entity, for example `ProductTranslation` for a `Product`. To check a change of a Product's name, list `ProductTranslation` in `entities`.
+
+### Store-scoped custom fields
+
+A custom field with `scope: 'store'` is stored on the assignment entity of the entity in each Store, for example `ProductStore` for a Product, not on the entity itself. To check a change of such a field, list the assignment entity in `entities`.
+
+### Merging orders at login
+
+When a Customer with a guest order logs in, Vendure merges the guest order into the Customer's active order. When an interceptor rejects a write of the merge, Vendure logs the error, keeps the Customer's order as it was, and the login succeeds.
+
+### Other gaps
+
+- A rejection is an error, not a typed error result in a GraphQL result union.
+- There are no higher-level hooks for stock adjustments, or for account flows such as registration, an email address change or a password reset. The entity writes of those flows are intercepted one by one.
+- There is no built-in hook which calls an external HTTP endpoint. Write an interceptor which calls your system.

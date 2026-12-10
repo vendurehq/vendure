@@ -316,6 +316,7 @@ export class MultivendorService {
             apiType: 'shop',
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             user: superAdminUser!,
+            ctx,
         });
     }
 }

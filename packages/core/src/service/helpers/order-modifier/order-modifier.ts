@@ -326,6 +326,7 @@ export class OrderModifier {
         const featuredAssetId = variant.featuredAssetId ?? variant.product.featuredAssetId;
         const orderLine = await this.connection.getRepository(ctx, OrderLine).save(
             new OrderLine({
+                order: { id: order.id },
                 productVariant: variant,
                 taxCategory: variant.taxCategory,
                 featuredAsset: featuredAssetId ? { id: featuredAssetId } : undefined,
@@ -346,12 +347,6 @@ export class OrderModifier {
             }),
         );
         order.lines.push(orderLine);
-        await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder()
-            .relation('lines')
-            .of(order)
-            .add(orderLine);
         await this.completeNewOrderLine(ctx, order, orderLine, customFields);
         return orderLine;
     }
@@ -1694,10 +1689,7 @@ export class OrderModifier {
         // does not assign below keeps no reference to a removed or changed ShippingLine
         await this.connection
             .getRepository(ctx, OrderLine)
-            .createQueryBuilder('line')
-            .update({ shippingLineId: () => 'NULL' })
-            .whereInIds(order.lines.map(l => l.id))
-            .execute();
+            .update({ id: In(order.lines.map(l => l.id)) }, { shippingLineId: null });
         for (const line of order.lines) {
             line.shippingLine = undefined;
             line.shippingLineId = undefined;
@@ -1718,10 +1710,10 @@ export class OrderModifier {
             }
             await this.connection
                 .getRepository(ctx, OrderLine)
-                .createQueryBuilder('line')
-                .update({ shippingLineId: shippingLine.id })
-                .whereInIds(orderLinesForShippingLine.map(l => l.id))
-                .execute();
+                .update(
+                    { id: In(orderLinesForShippingLine.map(l => l.id)) },
+                    { shippingLineId: shippingLine.id },
+                );
             // Matched by id, as the strategy may return other instances than those of order.lines
             for (const line of order.lines) {
                 if (orderLinesForShippingLine.some(assigned => idsAreEqual(assigned.id, line.id))) {
