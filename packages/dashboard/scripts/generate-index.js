@@ -19,6 +19,8 @@ const EXCLUDED_PATHS = [
     'framework/platform-promotion/register-locked-navigation.tsx',
     'framework/form-engine/relation-id-value.ts',
     'framework/page/strip-unchanged-translations.ts',
+    'components/data-table/filters/filter-input-values.ts',
+    'components/data-table/filters/use-text-filter-state.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');
