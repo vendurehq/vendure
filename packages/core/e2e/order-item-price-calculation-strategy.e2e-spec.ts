@@ -1,15 +1,14 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
+    CacheService,
     ConfigService,
     DefaultOrderItemPriceCalculationStrategy,
-    EventBus,
     mergeConfig,
     Order,
     OrderLine,
     PluginCommonModule,
     PriceCalculationResult,
     PriceList,
-    PriceListEvent,
     PriceListTarget,
     ProductVariant,
     RequestContext,
@@ -294,8 +293,8 @@ describe('custom OrderItemPriceCalculationStrategy', () => {
                 { priceListId: list.id, variantId: variantId.replace('T_', ''), price: 777 },
             ]);
             await server.app
-                .get(EventBus)
-                .publish(new PriceListEvent(RequestContext.empty(), list, 'created'));
+                .get(CacheService)
+                .invalidateTags(['DefaultProductVariantBuyerPriceStrategy:targetTypes']);
         });
 
         afterAll(async () => {

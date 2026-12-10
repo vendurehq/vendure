@@ -266,4 +266,37 @@ describe('OrderService DataLoader batching', () => {
         expect(error?.productVariantId).toBe(2);
         expect(error?.reason).toBe('NO_BUYER_PRICE');
     });
+
+    it('findUnpurchasableLine returns an earlier line UnpurchasableVariantError even if a later line rejects in applyOfferPriceAndTax', async () => {
+        const service = Object.create(OrderService.prototype) as OrderService;
+        Object.assign(service, {
+            requestContextService: { forOrderMarket: async (ctx: RequestContext) => ctx },
+            productVariantService: {
+                applyOfferPriceAndTax: async (variant: ProductVariant) => {
+                    if (variant.id === 2) {
+                        throw new Error('later offer failure');
+                    }
+                    return variant;
+                },
+                calculateBuyerPriceForOrder: async (_ctx: RequestContext, variant: ProductVariant) => {
+                    if (variant.id === 1) {
+                        throw new UnpurchasableVariantError(1, 'NO_BUYER_PRICE');
+                    }
+                    return { price: 100, priceIncludesTax: false };
+                },
+            },
+        });
+
+        const order = new Order({ id: 1, storeId: 1, marketId: 1 });
+        const lines = [
+            { variant: new ProductVariant({ id: 1 }), quantity: 1 },
+            { variant: new ProductVariant({ id: 2 }), quantity: 1 },
+        ];
+
+        const error = await (service as any).findUnpurchasableLine(createContext(), order, lines);
+
+        expect(error).toBeInstanceOf(UnpurchasableVariantError);
+        expect(error?.productVariantId).toBe(1);
+        expect(error?.reason).toBe('NO_BUYER_PRICE');
+    });
 });

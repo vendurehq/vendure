@@ -38,7 +38,7 @@ import {
 } from './product-variant-buyer-price-strategy';
 
 const TARGET_TYPES_CACHE_TAG = 'DefaultProductVariantBuyerPriceStrategy:targetTypes';
-const TARGET_TYPES_CACHE_TTL = ms('1 hour');
+const TARGET_TYPES_CACHE_TTL = ms('1 minute');
 
 /**
  * @description
@@ -53,8 +53,11 @@ const TARGET_TYPES_CACHE_TTL = ms('1 hour');
  * uses the Seller's base list.
  *
  * No database query runs for a quantity of 1 when no PriceList in the Store (or for the Seller)
- * targets a specific buyer. Otherwise, Vendure batches buyer price lookups within the same
- * event-loop tick into a single query.
+ * targets a specific buyer. Active non-public target types are cached via {@link CacheService}
+ * (invalidated on {@link PriceListEvent}, with a 1-minute TTL); use a shared {@link CacheStrategy}
+ * (such as Redis) in multi-instance deployments so invalidations reach every instance immediately.
+ * Otherwise, Vendure batches buyer price lookups within the same event-loop tick into a single
+ * query.
  *
  * @docsCategory products & stock
  * @docsPage ProductVariantBuyerPriceStrategy
@@ -68,6 +71,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
     private productPriceApplicator: ProductPriceApplicator;
     private buyerTargetService: BuyerTargetService;
     private priceListSubscription: Subscription | undefined;
+    private cacheEpoch = 0;
 
     async init(injector: Injector) {
         // Dynamic import breaks a circular dependency with VendureConfig.
@@ -196,6 +200,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
             if (cached !== undefined) {
                 return cached;
             }
+            const epoch = this.cacheEpoch;
             const qb = this.connection
                 .getRepository(ctx, PriceListTarget)
                 .createQueryBuilder('target')
@@ -212,13 +217,15 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
                     : qb.andWhere(storePriceListCondition(qb, 'list', scope.storeId))
             ).getRawMany<{ type: string }>();
             const types = rows.map(row => row.type);
-            const tags = [
-                TARGET_TYPES_CACHE_TAG,
-                scope.sellerId != null
-                    ? `${TARGET_TYPES_CACHE_TAG}:seller:${String(scope.sellerId)}`
-                    : `${TARGET_TYPES_CACHE_TAG}:store:${String(scope.storeId)}`,
-            ];
-            await this.cacheService.set(cacheKey, types, { tags, ttl: TARGET_TYPES_CACHE_TTL });
+            if (this.cacheEpoch === epoch) {
+                const tags = [
+                    TARGET_TYPES_CACHE_TAG,
+                    scope.sellerId != null
+                        ? `${TARGET_TYPES_CACHE_TAG}:seller:${String(scope.sellerId)}`
+                        : `${TARGET_TYPES_CACHE_TAG}:store:${String(scope.storeId)}`,
+                ];
+                await this.cacheService.set(cacheKey, types, { tags, ttl: TARGET_TYPES_CACHE_TTL });
+            }
             return types;
         });
     }
@@ -291,6 +298,7 @@ export class DefaultProductVariantBuyerPriceStrategy implements ProductVariantBu
     }
 
     private invalidateTargetTypes(priceList: PriceList): Promise<void> {
+        this.cacheEpoch++;
         const tag =
             priceList.ownerSellerId != null
                 ? `${TARGET_TYPES_CACHE_TAG}:seller:${String(priceList.ownerSellerId)}`

@@ -61,7 +61,7 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
     }
 
     async function setup(options: {
-        activeTypesByQuery?: () => string[];
+        activeTypesByQuery?: () => string[] | Promise<string[]>;
         matchingTargetsByQuery?: (call: QueryCall) => BuyerTargetKey[];
         buyerKeys?: BuyerTargetKey[];
         resolvedPrices?: Array<{
@@ -118,7 +118,8 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
                     queryCalls.push(call);
                     // Active target-type query selects only target.type
                     if (call.selects.length === 1 && call.selects[0] === 'target.type') {
-                        return (options.activeTypesByQuery?.() ?? []).map(type => ({ type }));
+                        const types = (await options.activeTypesByQuery?.()) ?? [];
+                        return types.map(type => ({ type }));
                     }
                     return options.matchingTargetsByQuery?.(call) ?? [];
                 },
@@ -342,6 +343,47 @@ describe('DefaultProductVariantBuyerPriceStrategy', () => {
         expect(resolveBuyerPrices.mock.calls[0][2].targetKeys).toEqual([
             { type: 'customerGroup', targetId: '7' },
         ]);
+
+        strategy.destroy();
+    });
+
+    it('does not write stale target types to CacheService when a PriceListEvent fires mid-query', async () => {
+        let resolveQuery!: (types: string[]) => void;
+        let queryCount = 0;
+        const { strategy, cacheSet, eventSubject } = await setup({
+            activeTypesByQuery: () => {
+                queryCount++;
+                if (queryCount === 1) {
+                    return new Promise<string[]>(resolve => {
+                        resolveQuery = resolve;
+                    });
+                }
+                return ['customer'];
+            },
+        });
+
+        const inFlight = strategy.calculateUnitPrice(createCtx(1), createVariant(1, 1000), {
+            quantity: 1,
+            buyer: createBuyer(),
+            data: {},
+        });
+        // Wait for the query to start, then fire a PriceListEvent before it resolves
+        await new Promise(resolve => setImmediate(resolve));
+        eventSubject.next(new PriceListEvent(createCtx(1), new PriceList({ ownerStoreId: 1 }), 'created'));
+        resolveQuery([]);
+        await inFlight;
+
+        // The stale in-flight result must NOT have been cached
+        expect(cacheSet).not.toHaveBeenCalled();
+
+        // Next request re-queries and caches the fresh ['customer'] types
+        await strategy.calculateUnitPrice(createCtx(1), createVariant(1, 1000), {
+            quantity: 1,
+            buyer: createBuyer(),
+            data: {},
+        });
+        expect(queryCount).toBe(2);
+        expect(cacheSet).toHaveBeenCalledTimes(1);
 
         strategy.destroy();
     });

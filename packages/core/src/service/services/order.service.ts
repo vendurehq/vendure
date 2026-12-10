@@ -1642,25 +1642,36 @@ export class OrderService implements OnApplicationBootstrap {
     ): Promise<UnpurchasableVariantError | undefined> {
         // In the Order's Market, or the Market it would move to
         const ctx = await this.requestContextService.forOrderMarket(requestCtx, market);
-        const pricedVariants = await Promise.all(
-            lines.map(({ variant, sellerId = null }) =>
-                // A Seller's line is priced with the Seller's offer
-                this.productVariantService.applyOfferPriceAndTax(variant, ctx, sellerId, order),
-            ),
+        const offerResults = await Promise.all(
+            lines.map(async ({ variant, sellerId = null }) => {
+                try {
+                    // A Seller's line is priced with the Seller's offer
+                    return {
+                        ok: true as const,
+                        variant: await this.productVariantService.applyOfferPriceAndTax(
+                            variant,
+                            ctx,
+                            sellerId,
+                            order,
+                        ),
+                    };
+                } catch (error: unknown) {
+                    return { ok: false as const, error };
+                }
+            }),
         );
         const errors = await Promise.all(
             lines.map(async ({ quantity, customFields, sellerId = null }, i) => {
+                const offer = offerResults[i];
+                if (!offer.ok) {
+                    return offer.error;
+                }
                 try {
-                    await this.productVariantService.calculateBuyerPriceForOrder(
-                        ctx,
-                        pricedVariants[i],
-                        order,
-                        {
-                            quantity,
-                            orderLineCustomFields: customFields ?? {},
-                            sellerId,
-                        },
-                    );
+                    await this.productVariantService.calculateBuyerPriceForOrder(ctx, offer.variant, order, {
+                        quantity,
+                        orderLineCustomFields: customFields ?? {},
+                        sellerId,
+                    });
                     return undefined;
                 } catch (e: unknown) {
                     return e;
