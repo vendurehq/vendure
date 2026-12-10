@@ -2,7 +2,7 @@
 title: "MarketService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="105" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/market.service.ts" sourceLine="103" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Market](/reference/typescript-api/entities/market#market) entities.
 
@@ -98,10 +98,10 @@ context's Store. Its code must be unused in the Store.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, rawInput: UpdateMarketInput) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}   />
 
 Updates a Market. The settings of a Store's default Market are its Channel's, so they are
-written with [ChannelService](/reference/typescript-api/services/channel-service#channelservice)`.update()`, which needs the `UpdateChannel` permission
-on the Channel. The default Market's code is its Channel's code, and can't be changed here.
-`null` for a field which can't be empty, such as the code or currency, leaves it unchanged.
-A Market with Orders can't change its currency.
+written with [ChannelService](/reference/typescript-api/services/channel-service#channelservice)`.update()`, accepting `UpdateMarket`, `UpdateSettings`,
+`UpdateChannel` or `UpdateStore` on the Store. The default Market's code is its Channel's
+code, and can't be changed here. `null` for a field which can't be empty, such as the code
+or currency, leaves it unchanged. A Market with Orders can't change its currency.
 ### delete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />

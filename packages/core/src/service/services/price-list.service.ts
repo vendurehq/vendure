@@ -400,14 +400,16 @@ export class PriceListService {
             Permission.DeleteCatalog,
             Permission.DeletePriceList,
         ]);
-        if (list.isBase || isGlobalDefaultPriceList(list)) {
+        if (list.isBase) {
             return {
                 result: DeletionResult.NOT_DELETED,
-                message: ctx.translate(
-                    list.isBase
-                        ? 'error.price-list-base-cannot-be-deleted'
-                        : 'error.price-list-global-default-cannot-be-deleted',
-                ),
+                message: ctx.translate('error.price-list-base-cannot-be-deleted'),
+            };
+        }
+        if (isGlobalDefaultPriceList(list)) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('error.price-list-global-default-cannot-be-deleted'),
             };
         }
         const deleted = new PriceList(list);
