@@ -19,7 +19,14 @@ export function DataTableFilterBadge({
     currencyCode: string;
 }) {
     const { getTranslatedFieldName } = useDynamicTranslations();
-    const [operator, value] = Object.entries(filter.value as Record<string, unknown>)[0];
+    const entries =
+        filter.value && typeof filter.value === 'object'
+            ? Object.entries(filter.value as Record<string, unknown>)
+            : [];
+    if (entries.length === 0) {
+        return null;
+    }
+    const [operator, value] = entries[0];
     return (
         <div className="inline-flex items-center h-8 rounded-md border border-input bg-background text-sm">
             <button

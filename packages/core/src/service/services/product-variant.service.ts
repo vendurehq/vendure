@@ -229,6 +229,8 @@ export class ProductVariantService {
             relations.push('facetValues');
             customPropertyMap.facetValueId = 'facetValues.id';
         }
+        // A variant is owned by its Product
+        this.addProductOwnerFilterMap(options, customPropertyMap);
         return this.listQueryBuilder
             .build(ProductVariant, options, {
                 relations,
@@ -326,6 +328,7 @@ export class ProductVariantService {
         // API type, and prices are per price scope
         const scope = priceScopeOf(ctx);
         const key = [
+            ctx.store?.id ?? ctx.channelId,
             ctx.channelId,
             ctx.apiType,
             scope?.storeId,
@@ -406,6 +409,23 @@ export class ProductVariantService {
         });
     }
 
+    private addProductOwnerFilterMap(
+        options: ListQueryOptions<ProductVariant> | undefined,
+        customPropertyMap: Record<string, string> = {},
+    ): Record<string, string> {
+        for (const ownerKey of ['ownerStoreId', 'ownerSellerId'] as const) {
+            if (
+                this.listQueryBuilder.filterObjectHasProperty<ProductVariantFilterParameter>(
+                    options?.filter,
+                    ownerKey,
+                )
+            ) {
+                customPropertyMap[ownerKey] = `product.${ownerKey}`;
+            }
+        }
+        return customPropertyMap;
+    }
+
     private async buildProductVariantsQuery(
         ctx: RequestContext,
         options: ListQueryOptions<ProductVariant>,
@@ -420,6 +440,7 @@ export class ProductVariantService {
             orderBy: { id: 'ASC' },
             where: { deletedAt: IsNull() },
             ctx,
+            customPropertyMap: this.addProductOwnerFilterMap(options),
             ignoreQueryLimits,
         });
 
@@ -460,6 +481,7 @@ export class ProductVariantService {
                 // active Channel, so the ListQueryBuilder does not need to join it as well
                 channelId: isShop ? undefined : getStoreIdOfRead(ctx),
                 ctx,
+                customPropertyMap: this.addProductOwnerFilterMap(options),
                 // After any sort of the options: without one, the database may return the variants
                 // in any order, which depends on the query plan of the Store conditions
                 orderBy: options?.sort?.id ? undefined : { id: 'ASC' },
@@ -854,7 +876,7 @@ export class ProductVariantService {
         // variant created directly within a non-default channel the channel-filtered `stockLevels`
         // field resolves to a real entry rather than an empty array until stock is first adjusted.
         if (!heldInNoStore) {
-            await this.ensureStockLevelsForChannel(ctx, [createdVariant.id], ctx.channelId);
+            await this.ensureStockLevelsForChannel(ctx, [createdVariant.id], ctx.storeId);
         }
 
         // The variant is listed wherever its Product is. A Store which lists the Product without a row
@@ -1503,6 +1525,10 @@ export class ProductVariantService {
     ): Promise<PurchasableStatus> {
         const { buyer, explicitBuyer, sellerId, orderId } = options;
         const notPurchasable = (reason: NotPurchasableReason) => ({ isPurchasable: false, reason });
+        // Without an active Store (for example a Seller-only context), there is no Store to buy in.
+        if (!ctx.store) {
+            return notPurchasable('NOT_LISTED');
+        }
         // A Seller's offer is listed by the Seller's own Listing in the Store, whatever the shop's
         const listed =
             sellerId == null
@@ -2045,6 +2071,47 @@ export class ProductVariantService {
             {},
         );
         return this.removeVariantsFromChannel(ctx, variants, input.channelId);
+    }
+
+    /**
+     * @description
+     * Puts the shop's Listing of ProductVariants which are in the Store on sale there, or takes it
+     * off sale (`APPROVED` or `PAUSED`). A variant the Store lists without a Listing gets one. It
+     * publishes a {@link ListingEvent} for each variant. Requires the `UpdateCatalog` permission in
+     * the Store. The variants must be visible in the context; those which are not are ignored. Use
+     * `assignProductVariantsToChannel()` for variants not yet in the Store.
+     *
+     * @since 4.0.0
+     */
+    async setEnabledInStore(ctx: RequestContext, productVariantIds: ID[], storeId: ID, enabled: boolean) {
+        const hasPermission = await this.roleService.userHasPermissionOn(
+            ctx,
+            { storeId },
+            Permission.UpdateCatalog,
+        );
+        if (!hasPermission) {
+            throw new ForbiddenError();
+        }
+        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
+        const variants = await this.connection.findByIdsInChannel(
+            ctx,
+            ProductVariant,
+            productVariantIds,
+            getStoreIdOfRead(ctx),
+            { loadEagerRelations: false },
+        );
+        if (!variants.length) {
+            return;
+        }
+        await this.withListingEvents(ctx, variants, [storeId], () =>
+            this.channelEnabledChecker.updateEnabledInChannel(
+                ctx,
+                ProductVariant,
+                variants.map(v => v.id),
+                { enabledInChannel: enabled },
+                storeId,
+            ),
+        );
     }
 
     /**

@@ -1,0 +1,20 @@
+---
+title: "ScopeProvider"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/providers/scope-provider.tsx" sourceLine="120" packageName="@vendure/dashboard" since="4.0.0" />
+
+Holds the active scope of the Dashboard: global, a Store, or a Seller, with a Market of the
+Store. It keeps the scope in localStorage, where the API client reads it for the Store, Seller
+and Market headers, and in the user settings. It chooses the default scope and lists the Stores
+and Sellers the administrator can switch to. It renders nothing of its own.
+
+```ts title="Signature"
+function ScopeProvider(props: Readonly<{ children: React.ReactNode }>): void
+```
+Parameters
+
+### props
+
+<MemberInfo kind="parameter" type={`Readonly<{ children: React.ReactNode }>`} />
+

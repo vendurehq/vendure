@@ -1,4 +1,4 @@
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { motion, useSpring, useTransform } from 'motion/react';
 import { useEffect } from 'react';
@@ -33,13 +33,12 @@ export function AnimatedCurrency({
     value: number;
     animationConfig?: AnimationConfig;
 }) {
-    const { activeChannel } = useChannel();
+    const { market, store } = useScope();
     const { formatCurrency } = useLocalFormat();
+    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode ?? 'USD';
 
     let spring = useSpring(value, animationConfig);
-    let display = useTransform(spring, current =>
-        formatCurrency(current, activeChannel?.defaultCurrencyCode ?? 'USD'),
-    );
+    let display = useTransform(spring, current => formatCurrency(current, currencyCode));
 
     useEffect(() => {
         spring.set(value);

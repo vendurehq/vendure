@@ -194,27 +194,27 @@ exports[`mergeStores > 'regions' > previews the merge without changing anything 
     "conflicts": [
       {
         "key": "fixture.tableFilters",
-        "scope": "user:3:channel:3",
+        "scope": "user:3:store:3",
       },
       {
         "key": "fixture.tableFilters",
-        "scope": "user:3:channel:4",
+        "scope": "user:3:store:4",
       },
       {
         "key": "fixture.theme",
-        "scope": "channel:3",
+        "scope": "store:3",
       },
       {
         "key": "fixture.tableFilters",
-        "scope": "user:1:channel:3",
+        "scope": "user:1:store:3",
       },
       {
         "key": "fixture.theme",
-        "scope": "channel:4",
+        "scope": "store:4",
       },
       {
         "key": "fixture.tableFilters",
-        "scope": "user:1:channel:4",
+        "scope": "user:1:store:4",
       },
     ],
     "moved": 0,
@@ -397,15 +397,15 @@ exports[`mergeStores > 'touchpoints' > previews the merge without changing anyth
     "conflicts": [
       {
         "key": "fixture.tableFilters",
-        "scope": "user:3:channel:3",
+        "scope": "user:3:store:3",
       },
       {
         "key": "fixture.theme",
-        "scope": "channel:3",
+        "scope": "store:3",
       },
       {
         "key": "fixture.tableFilters",
-        "scope": "user:1:channel:3",
+        "scope": "user:1:store:3",
       },
     ],
     "moved": 0,

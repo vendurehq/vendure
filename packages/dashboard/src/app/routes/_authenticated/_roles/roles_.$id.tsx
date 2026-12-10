@@ -1,9 +1,8 @@
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
 import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
-import { DEFAULT_CHANNEL_CODE, NEW_ENTITY_PATH } from '@/vdb/constants.js';
+import { NEW_ENTITY_PATH } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     CustomFieldsPageBlock,
@@ -16,12 +15,17 @@ import {
 } from '@/vdb/framework/layout-engine/page-layout.js';
 import { detailPageRouteLoader } from '@/vdb/framework/page/detail-page-route-loader.js';
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
-import { useChannel } from '@/vdb/hooks/use-channel.js';
+import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
+import { RoleScope } from '@/vdb/utils/role-grants.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
 import { PermissionsTableGrid } from './components/permissions-table-grid.js';
+import { RoleOwnerLabel } from './components/role-owner-label.js';
+import { RoleOwnerPicker } from './components/role-owner-picker.js';
+import { useNewRoleOwner } from './hooks/use-new-role-owner.js';
 import { createRoleDocument, roleDetailDocument, updateRoleDocument } from './roles.graphql.js';
+import { permissionsForOwner } from './utils/role-owner.js';
 
 const pageId = 'role-detail';
 
@@ -45,12 +49,24 @@ function RoleDetailPage() {
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
     const { t } = useLingui();
-    const { activeChannel, channels } = useChannel();
+    const newOwner = useNewRoleOwner();
+    const scopesByName = usePermissionScopesByName();
 
     const { form, submitHandler, entity, isPending, resetForm } = useDetailPage({
         pageId,
         queryDocument: roleDetailDocument,
         createDocument: createRoleDocument,
+        createRequestHeaders: newOwner.requestHeaders,
+        // The grid hides the permissions which don't apply for the owner, but keeps those ticked
+        // before the owner changed, which the server would refuse
+        transformCreateInput: input => ({
+            ...input,
+            permissions: permissionsForOwner(
+                input.permissions,
+                newOwner.owner?.kind ?? 'GLOBAL',
+                scopesByName,
+            ) as typeof input.permissions,
+        }),
         updateDocument: updateRoleDocument,
         setValuesForUpdate: entity => {
             return {
@@ -76,22 +92,10 @@ function RoleDetailPage() {
         },
     });
 
-    // A new Role is owned by the active channel; an existing one keeps its owner
-    // (a Store has the id of its Channel)
-    const ownerChannel = creatingNewEntity
-        ? activeChannel
-        : entity?.owner.kind === 'STORE'
-          ? channels.find(channel => channel.id === entity.owner.storeId)
-          : undefined;
-    const hasGlobalOwner = !creatingNewEntity && entity?.owner.kind === 'GLOBAL';
-    const isShared = hasGlobalOwner || ownerChannel?.code === DEFAULT_CHANNEL_CODE;
-    // A shared role is global. Otherwise the owner is a Store, or a Seller for an existing role.
-    const ownerKind =
-        isShared || !(entity || creatingNewEntity)
-            ? 'GLOBAL'
-            : !creatingNewEntity && entity?.owner.kind === 'SELLER'
-              ? 'SELLER'
-              : 'STORE';
+    // A new Role is owned by the active scope, or the owner a global admin picks; an existing
+    // one keeps its owner
+    const owner: RoleScope | undefined = creatingNewEntity ? newOwner.owner : entity?.owner;
+    const ownerKind = owner?.kind ?? 'GLOBAL';
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
@@ -103,7 +107,12 @@ function RoleDetailPage() {
                 >
                     <Button
                         type="submit"
-                        disabled={!form.formState.isDirty || !form.formState.isValid || isPending}
+                        disabled={
+                            !form.formState.isDirty ||
+                            !form.formState.isValid ||
+                            isPending ||
+                            (creatingNewEntity && !newOwner.isComplete)
+                        }
                     >
                         {creatingNewEntity ? <Trans>Create</Trans> : <Trans>Update</Trans>}
                     </Button>
@@ -125,28 +134,38 @@ function RoleDetailPage() {
                             render={({ field }) => <Input {...field} />}
                         />
                     </DetailFormGrid>
-                    {(ownerChannel || hasGlobalOwner) && (
+                    {creatingNewEntity && newOwner.canPickOwner && (
+                        <div className="mt-4 max-w-md">
+                            <RoleOwnerPicker
+                                owner={newOwner.owner}
+                                onKindChange={newOwner.setOwnerKind}
+                                onChange={newOwner.setOwner}
+                            />
+                        </div>
+                    )}
+                    {owner && (!creatingNewEntity || newOwner.isComplete) && (
                         <p className="text-sm text-muted-foreground mt-4" data-testid="role-owner-note">
-                            {isShared ? (
+                            {owner.kind === 'GLOBAL' ? (
                                 creatingNewEntity ? (
                                     <Trans>
-                                        This role will be shared: it is created on the default channel, so it
-                                        can be assigned on every channel.
+                                        This role will be shared, so it can be assigned in every Store and for
+                                        every Seller.
                                     </Trans>
                                 ) : (
-                                    <Trans>This is a shared role. It can be assigned on every channel.</Trans>
+                                    <Trans>
+                                        This is a shared role. It can be assigned in every Store and for every
+                                        Seller.
+                                    </Trans>
                                 )
                             ) : creatingNewEntity ? (
                                 <Trans>
-                                    This role will be owned by the channel{' '}
-                                    <ChannelCodeLabel code={ownerChannel?.code} /> and can only be assigned
-                                    there. Create it on the default channel to share it across channels.
+                                    This role will be owned by <RoleOwnerLabel owner={owner} /> and can only
+                                    be assigned there.
                                 </Trans>
                             ) : (
                                 <Trans>
-                                    This role is owned by the channel{' '}
-                                    <ChannelCodeLabel code={ownerChannel?.code} /> and can only be assigned
-                                    there.
+                                    This role is owned by <RoleOwnerLabel owner={owner} /> and can only be
+                                    assigned there.
                                 </Trans>
                             )}
                         </p>

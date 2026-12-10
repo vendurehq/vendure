@@ -194,7 +194,7 @@ All that's left is to run your tests to find out whether your code behaves as ex
 
 :::caution
 **Note:** When using **Vitest** with multiple test suites (multiple `.e2e-spec.ts` files), it will attempt to run them in parallel. If all the test servers are running
-on the same port (the default in the `testConfig` is `3050`), then this will cause a port conflict. To avoid this, you can manually set a unique port for each test suite. Be aware that `mergeConfig` is used here:
+on the same port (the default in the `testConfig` is `3050`), then this will cause a port conflict. To avoid this, set the port to `0`. The operating system then gives each test server a free port. When the server listens, the `TestServer` writes the real port into `apiOptions.port` of the config that you gave to `createTestEnvironment`, and the clients send their requests to that port. If your tests build URLs from the port, read it after `server.init()`. Be aware that `mergeConfig` is used here:
 
 ```ts title="src/plugins/my-plugin/e2e/my-plugin.e2e-spec.ts"
 import { createTestEnvironment, testConfig } from '@vendure/testing';
@@ -206,7 +206,7 @@ describe('my plugin', () => {
 
     const {server, adminClient, shopClient} = createTestEnvironment(mergeConfig(testConfig, {
         apiOptions: { // [!code highlight]
-            port: 3051, // [!code highlight]
+            port: 0, // [!code highlight]
         }, // [!code highlight]
         plugins: [MyPlugin],
     }));

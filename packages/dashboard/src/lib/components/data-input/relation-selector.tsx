@@ -1,5 +1,4 @@
 import { Button } from '@/vdb/components/ui/button.js';
-import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Checkbox } from '@/vdb/components/ui/checkbox.js';
 import {
     Command,
@@ -9,6 +8,7 @@ import {
     CommandList,
 } from '@/vdb/components/ui/command.js';
 import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/popover.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { getQueryName } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { api } from '@/vdb/graphql/api.js';
 import { cn } from '@/vdb/lib/utils.js';
@@ -38,6 +38,13 @@ export interface RelationSelectorConfig<T = any> {
     buildIdsFilter?: (ids: string[]) => any;
     /** Custom label renderer function for rich display */
     label?: (item: T) => React.ReactNode;
+    /**
+     * Request headers sent with every query of the selector, for example a Store header which
+     * lists the items of that Store instead of the active scope's. Memoise the object, for
+     * example with useMemo: a new object on every render changes the selector's query key and
+     * callbacks each time.
+     */
+    headers?: Record<string, string>;
 }
 
 export interface RelationSelectorProps<T = any> {
@@ -120,7 +127,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
     );
 
     const { data, isLoading, fetchNextPage, hasNextPage, isFetchingNextPage, error } = useInfiniteQuery({
-        queryKey: ['relationSelector', getQueryName(config.listQuery), debouncedSearch],
+        queryKey: ['relationSelector', getQueryName(config.listQuery), debouncedSearch, config.headers],
         queryFn: async ({ pageParam = 0 }) => {
             const variables: any = {
                 options: {
@@ -135,7 +142,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
                 variables.options.filter = buildFilter(debouncedSearch.trim());
             }
 
-            const response = (await api.query(config.listQuery, variables)) as any;
+            const response = (await api.query(config.listQuery, variables, config.headers)) as any;
             return response[getQueryName(config.listQuery)];
         },
         getNextPageParam: (lastPage, allPages) => {
@@ -161,7 +168,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
             };
 
             try {
-                const response = (await api.query(config.listQuery, variables)) as any;
+                const response = (await api.query(config.listQuery, variables, config.headers)) as any;
                 const result = response[getQueryName(config.listQuery)];
                 return result?.items ?? [];
             } catch (error) {
@@ -169,7 +176,7 @@ export function useRelationSelector<T>(config: RelationSelectorConfig<T>) {
                 return [];
             }
         },
-        [buildIdsFilter, config.listQuery],
+        [buildIdsFilter, config.listQuery, config.headers],
     );
 
     return {
@@ -402,15 +409,29 @@ export function RelationSelector<T>({
 
             {/* Selector trigger */}
             <Popover open={open} onOpenChange={setOpen}>
-                <PopoverTrigger render={<Button variant="outline" size="sm" type="button" disabled={disabled} className="gap-2" />}>
-                        <Plus className="h-4 w-4" />
-                        {isMultiple
-                            ? selectedItems.length > 0
-                                ? <Trans>Add more ({selectedItems.length} selected)</Trans>
-                                : (selectorLabel ?? <Trans>Select items</Trans>)
-                            : selectedItems.length > 0
-                                ? <Trans>Change selection</Trans>
-                                : (selectorLabel ?? <Trans>Select item</Trans>)}
+                <PopoverTrigger
+                    render={
+                        <Button
+                            variant="outline"
+                            size="sm"
+                            type="button"
+                            disabled={disabled}
+                            className="gap-2"
+                        />
+                    }
+                >
+                    <Plus className="h-4 w-4" />
+                    {isMultiple ? (
+                        selectedItems.length > 0 ? (
+                            <Trans>Add more ({selectedItems.length} selected)</Trans>
+                        ) : (
+                            (selectorLabel ?? <Trans>Select items</Trans>)
+                        )
+                    ) : selectedItems.length > 0 ? (
+                        <Trans>Change selection</Trans>
+                    ) : (
+                        (selectorLabel ?? <Trans>Select item</Trans>)
+                    )}
                 </PopoverTrigger>
                 <PopoverContent className="p-0 w-[400px]" align="start">
                     <Command shouldFilter={false}>

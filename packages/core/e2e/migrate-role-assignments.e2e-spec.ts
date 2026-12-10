@@ -8,7 +8,12 @@ import {
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
 import { ConfigService, TransactionalConnection } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN, probeVisibleOrders } from '@vendure/testing';
+import {
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+    probeVisibleOrders,
+} from '@vendure/testing';
 import path from 'path';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -35,7 +40,6 @@ import { graphql } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
 import {
     createAdministratorDocument,
-    createChannelDocument,
     createRoleDocument,
     MeDocument,
 } from './graphql/shared-definitions';
@@ -70,7 +74,8 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
     const config = testConfig();
     config.authOptions.tokenMethod = ['bearer', 'api-key'];
     const { server, adminClient, shopClient } = createTestEnvironment(config);
-    const adminApiUrl = `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
+    const adminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
 
     const ADMINS = {
         orders: 'orders@test.com',
@@ -161,21 +166,16 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
     });
 
     async function createChannel(code: string) {
-        const { createChannel: channel } = await adminClient.query(createChannelDocument, {
-            input: {
-                code,
-                token: `${code}-token`,
-                defaultLanguageCode: LanguageCode.en,
-                defaultCurrencyCode: CurrencyCode.GBP,
-                pricesIncludeTax: true,
-                defaultShippingZoneId: 'T_1',
-                defaultTaxZoneId: 'T_1',
-            },
+        const { storeId, token } = await createStore(adminClient, {
+            code,
+            token: `${code}-token`,
+            defaultLanguageCode: LanguageCode.en,
+            currencyCode: CurrencyCode.GBP,
+            pricesIncludeTax: true,
+            defaultShippingZoneId: 'T_1',
+            defaultTaxZoneId: 'T_1',
         });
-        if (!('token' in channel)) {
-            throw new Error(`Could not create channel ${code}`);
-        }
-        return channel;
+        return { id: storeId, token, code };
     }
 
     async function createRole(code: string, permissions: Permission[]) {
@@ -244,7 +244,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         for (const channel of channels) {
             const allowed: string[] = [];
             for (const probe of probes) {
-                const response = await fetch(adminApiUrl, {
+                const response = await fetch(adminApiUrl(), {
                     method: 'POST',
                     headers: {
                         'Content-Type': 'application/json',

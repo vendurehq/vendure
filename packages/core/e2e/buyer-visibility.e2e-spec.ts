@@ -8,7 +8,7 @@ import {
     ProductVariant,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -24,7 +24,6 @@ import {
     assignProductToChannelDocument,
     attemptLoginDocument,
     createAdministratorDocument,
-    createChannelDocument,
     createCustomerGroupDocument,
     createRoleDocument,
     getCustomerListDocument,
@@ -1018,20 +1017,18 @@ describe('Buyer visibility', () => {
             expect(modifyOrder).toEqual({ reason: 'NOT_VISIBLE_TO_BUYER' });
         });
 
-        it("checks the catalogs of the draft order's Store, from another Channel", async () => {
-            const { createChannel } = await adminClient.query(createChannelDocument, {
-                input: {
-                    code: 'store-b',
-                    token: 'store-b-token',
-                    defaultLanguageCode: LanguageCode.en,
-                    defaultCurrencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: false,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                },
+        it("checks the catalogs of the draft order's Store, from another Store", async () => {
+            const { storeId } = await createStore(adminClient, {
+                code: 'store-b',
+                token: 'store-b-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
             await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: (createChannel as { id: string }).id, productIds: [LAPTOP] },
+                input: { channelId: storeId, productIds: [LAPTOP] },
             });
             adminClient.setChannelToken('store-b-token');
             await adminClient.query(setCatalogDocument, {

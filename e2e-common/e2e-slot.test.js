@@ -10,8 +10,10 @@ const {
     acquireSlot,
     clearRedisKeys,
     FIRST_LOCAL_SLOT,
+    getDashboardE2ePorts,
     getE2eSlot,
     LEASE_CODE_MARKER,
+    LOCK_BASE_PORT,
     SLOT_COUNT,
     withE2eSlot,
 } = require('./e2e-slot');
@@ -301,4 +303,15 @@ test('clearRedisKeys() deletes the keys of the slot only', async t => {
 test('withE2eSlot() keeps names in slot 0 and puts the slot in front otherwise', () => {
     assert.equal(withE2eSlot('joblist-e2e', 0), 'joblist-e2e');
     assert.equal(withE2eSlot('joblist-e2e', 7), 's7-joblist-e2e');
+});
+
+test('getDashboardE2ePorts() gives each slot its own ports, below the lock ports', () => {
+    const ports = [];
+    for (let slot = 0; slot < SLOT_COUNT; slot++) {
+        const { vendurePort, vitePort } = getDashboardE2ePorts(slot);
+        ports.push(vendurePort, vitePort);
+    }
+    assert.equal(new Set(ports).size, ports.length);
+    assert.ok(Math.max(...ports) < LOCK_BASE_PORT);
+    assert.throws(() => getDashboardE2ePorts(SLOT_COUNT), /from 0 to 13/);
 });

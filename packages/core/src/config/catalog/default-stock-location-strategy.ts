@@ -247,7 +247,7 @@ export abstract class BaseStockLocationStrategy implements StockLocationStrategy
 
     /**
      * Resolves the ProductVariant setting which decides how much of it may be allocated: the
-     * threshold below which its stock may not fall, taken from `ctx.channel` when the variant
+     * threshold below which its stock may not fall, taken from `ctx.store` when the variant
      * uses the Channel's threshold (see {@link resolveOutOfStockThreshold}).
      *
      * `inventoryNotTracked` is the variant/Channel-level setting only. It ignores StockLevel

@@ -22,7 +22,8 @@ describe('API-key scope', () => {
     config.authOptions.tokenMethod = ['cookie', 'bearer', 'api-key'];
 
     const { server, adminClient } = createTestEnvironment(config);
-    const adminApiUrl = `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
+    const adminApiUrl = () =>
+        `http://localhost:${config.apiOptions.port}/${String(config.apiOptions.adminApiPath)}`;
     const apiKeyHeader = String(config.authOptions.apiKeyHeaderKey);
     const channelTokenHeader = String(config.apiOptions.channelTokenKey);
     const DEFAULT_TOKEN = 'e2e-default-channel';
@@ -36,7 +37,7 @@ describe('API-key scope', () => {
 
     /** Reads the products list in a Store with a raw API key: it needs `ReadCatalog` there. */
     async function canReadCatalog(apiKey: string, channelToken: string): Promise<boolean> {
-        const response = await fetch(adminApiUrl, {
+        const response = await fetch(adminApiUrl(), {
             method: 'POST',
             headers: {
                 'Content-Type': 'application/json',

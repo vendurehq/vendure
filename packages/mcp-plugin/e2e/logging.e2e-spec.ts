@@ -25,7 +25,8 @@ import { runAuthorizationCodeFlow } from './utils/oauth-test-client';
 import { testServerInit } from './utils/test-server';
 
 const TOKEN_SECRET = 'logging-secret-000000000000000000000000000';
-const ISSUER = `http://localhost:${testConfig().apiOptions.port}`;
+// The plugin's default issuer: localhost on the port that the test server listens on.
+const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 describe('MCP tool-call logging', () => {
     const options: McpPluginOptions = { oauth: { tokenSecret: TOKEN_SECRET } };
@@ -61,7 +62,7 @@ describe('MCP tool-call logging', () => {
     async function adminAccessToken(): Promise<string> {
         const flow = await runAuthorizationCodeFlow({
             baseUrl: baseUrl(),
-            issuer: ISSUER,
+            issuer: getIssuer(),
             superAdminToken: adminClient.getAuthToken(),
         });
         return flow.access_token;
@@ -168,17 +169,21 @@ describe('MCP tool-call logging', () => {
         `);
         const active = await adminClient.query(gql`
             query {
-                activeChannel {
-                    defaultLanguageCode
-                    defaultCurrencyCode
+                activeScope {
+                    store {
+                        defaultLanguageCode
+                        defaultMarket {
+                            currencyCode
+                        }
+                    }
                 }
             }
         `);
         const created = await createStore(adminClient, {
             code: 'logging-second-channel',
             token: 'logging-second-channel-token',
-            defaultLanguageCode: active.activeChannel.defaultLanguageCode,
-            currencyCode: active.activeChannel.defaultCurrencyCode,
+            defaultLanguageCode: active.activeScope.store.defaultLanguageCode,
+            currencyCode: active.activeScope.store.defaultMarket.currencyCode,
             pricesIncludeTax: false,
             defaultShippingZoneId: zones.items[0].id,
             defaultTaxZoneId: zones.items[0].id,
@@ -248,14 +253,16 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
 
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
-        defaultChannelGqlId = activeChannel.id;
+        defaultChannelGqlId = activeScope.store.id;
 
         await postMcp(baseUrl(), 'shop', callTool('shop_ping', { text: 'jane.doe@example.com' }, 1));
     }, TEST_SETUP_TIMEOUT_MS);

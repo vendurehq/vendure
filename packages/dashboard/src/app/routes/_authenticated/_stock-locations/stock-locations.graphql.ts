@@ -3,6 +3,11 @@ import { graphql } from '@/vdb/graphql/graphql.js';
 export const stockLocationFragment = graphql(`
     fragment StockLocationItem on StockLocation {
         id
+        owner {
+            kind
+            storeId
+            sellerId
+        }
         createdAt
         updatedAt
         name
@@ -66,22 +71,6 @@ export const deleteStockLocationsDocument = graphql(`
         deleteStockLocations(input: $input) {
             result
             message
-        }
-    }
-`);
-
-export const assignStockLocationsToChannelDocument = graphql(`
-    mutation AssignStockLocationsToChannel($input: AssignStockLocationsToChannelInput!) {
-        assignStockLocationsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-export const removeStockLocationsFromChannelDocument = graphql(`
-    mutation RemoveStockLocationsFromChannel($input: RemoveStockLocationsFromChannelInput!) {
-        removeStockLocationsFromChannel(input: $input) {
-            id
         }
     }
 `);

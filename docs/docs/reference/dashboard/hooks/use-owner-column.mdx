@@ -1,0 +1,69 @@
+---
+title: "UseOwnerColumn"
+generated: true
+---
+## useOwnerColumn
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-owner-column.tsx" sourceLine="76" packageName="@vendure/dashboard" since="4.0.0" />
+
+Returns what a `ListPage` of owned entities, such as Products, Collections or Promotions, needs
+for an Owner column and an Owner filter. Both are shown when the server lists the rows of every
+owner, in a global scope, and left out in a Store or Seller scope, where every row is the
+scope's own or global. The filter offers the global rows, the rows of any Seller, and those of
+each Store loaded by [useScope](/reference/dashboard/hooks/use-scope#usescope).
+
+The list query selects `owner { kind storeId sellerId }`, or `getOwner` reads it from another
+field. Spread the returned objects into the `ListPage` props, and pass the list's own
+`transformVariables` through `transformVariables`.
+
+*Example*
+
+```tsx
+const owner = useOwnerColumn();
+<ListPage
+    customizeColumns={{ ...owner.customizeColumns }}
+    additionalColumns={{ ...owner.additionalColumns }}
+    facetedFilters={{ ...owner.facetedFilters }}
+    defaultVisibility={{ name: true, ...owner.defaultVisibility }}
+    transformVariables={owner.transformVariables}
+    ...
+/>
+```
+
+```ts title="Signature"
+function useOwnerColumn(options: OwnerColumnOptions = {}): void
+```
+Parameters
+
+### options
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/hooks/use-owner-column#ownercolumnoptions'>OwnerColumnOptions</a>`} />
+
+## OwnerColumnOptions
+
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-owner-column.tsx" sourceLine="25" packageName="@vendure/dashboard" since="4.0.0" />
+
+The options of [useOwnerColumn](/reference/dashboard/hooks/use-owner-column#useownercolumn).
+
+```ts title="Signature"
+interface OwnerColumnOptions {
+    getOwner?: (row: any) => RoleScope | null | undefined;
+    dependencies?: string[];
+}
+```
+
+<div className="members-wrapper">
+
+### getOwner
+
+<MemberInfo kind="property" type={`(row: any) => <a href='/reference/dashboard/utils/role-scope#rolescope'>RoleScope</a> | null | undefined`}   />
+
+
+### dependencies
+
+<MemberInfo kind="property" type={`string[]`}   />
+
+
+
+
+</div>

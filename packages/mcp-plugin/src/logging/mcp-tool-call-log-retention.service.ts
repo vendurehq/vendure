@@ -27,8 +27,10 @@ export class McpToolCallLogRetentionService {
                 .select('log.id', 'id')
                 .where('log.createdAt < :cutoff', { cutoff })
                 .limit(RETENTION_DELETE_BATCH_SIZE);
-            if (channelId != null) {
-                // A channel only ever prunes its own rows, matching what it can see in the dashboard log list.
+            if (channelId === null) {
+                query.andWhere('log.channelId IS NULL');
+            } else if (channelId !== undefined) {
+                // A store only ever prunes its own rows, matching what it can see in the dashboard log list.
                 query.andWhere('log.channelId = :channelId', { channelId });
             }
             return query.getRawMany<{ id: ID }>();

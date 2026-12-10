@@ -306,7 +306,7 @@ export class AdminProxy {
         return result ?? {};
     }
 
-    /** The channel token this connection sends, set by `set_active_channel`. */
+    /** The channel/sales-channel token this connection sends, set by `set_active_store` (or legacy `set_active_channel`). */
     get activeChannelToken(): string | undefined {
         return this.channelToken;
     }
@@ -316,7 +316,11 @@ export class AdminProxy {
         result: { structuredContent?: any; isError?: boolean } | undefined,
     ) {
         const { channelToken, channelTokenHeader } = result?.structuredContent ?? {};
-        if (storeName === 'set_active_channel' && !result?.isError && typeof channelToken === 'string') {
+        if (
+            (storeName === 'set_active_store' || storeName === 'set_active_channel') &&
+            !result?.isError &&
+            typeof channelToken === 'string'
+        ) {
             this.channelToken = channelToken;
             if (typeof channelTokenHeader === 'string' && channelTokenHeader) {
                 this.channelHeader = channelTokenHeader;

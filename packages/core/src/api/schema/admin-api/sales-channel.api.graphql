@@ -40,26 +40,7 @@ enum SalesChannelAssortment {
     ONLY
 }
 
-"""
-Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
-
-@since 4.0.0
-"""
-type SalesChannel implements Node {
-    id: ID!
-    createdAt: DateTime!
-    updatedAt: DateTime!
-    storeId: ID!
-    "Identifies the SalesChannel within its Store"
-    code: String!
-    "The token which Shop API requests send to name the SalesChannel"
-    token: String!
-    "True for the Store's default SalesChannel, the SalesChannel of its Channel"
-    isDefault: Boolean!
-    "The Market of requests which name none. One of the allowed Markets"
-    defaultMarket: Market
-    "The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"
-    allowedMarkets: [Market!]!
+extend type SalesChannel {
     "Which of the Store's products the SalesChannel offers"
     assortment: SalesChannelAssortment!
     """

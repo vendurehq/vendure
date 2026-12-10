@@ -1,0 +1,31 @@
+---
+title: "ScopeKindOptions"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/role-grants.ts" sourceLine="224" packageName="@vendure/dashboard" since="4.0.0" />
+
+The kinds of scope (all Stores, a Store, a Seller) offered for granting the Role, each with
+the reason it cannot be picked: a Store or Seller kind is refused when there is no Store or
+Seller where the active user may grant the Role.
+
+```ts title="Signature"
+function scopeKindOptions(role: GrantableRole, scopes: UserScopes | undefined, scopesByName: PermissionScopesByName, options: GrantOptions = {}): ScopeKindOption[]
+```
+Parameters
+
+### role
+
+<MemberInfo kind="parameter" type={`GrantableRole`} />
+
+### scopes
+
+<MemberInfo kind="parameter" type={`UserScopes | undefined`} />
+
+### scopesByName
+
+<MemberInfo kind="parameter" type={`PermissionScopesByName`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`GrantOptions`} />
+

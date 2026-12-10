@@ -1,6 +1,10 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { CurrencyCode, StockMovementListOptions } from '@vendure/common/lib/generated-types';
-import { PaginatedList } from '@vendure/common/lib/shared-types';
+import {
+    CurrencyCode,
+    PriceListEntryListOptions,
+    StockMovementListOptions,
+} from '@vendure/common/lib/generated-types';
+import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
@@ -9,6 +13,7 @@ import { Translated } from '../../../common/types/locale-types';
 import { idsAreEqual } from '../../../common/utils';
 import { ProductVariantOffer } from '../../../config/catalog/offer-selection-strategy';
 import { Asset, Channel, FacetValue, Product, ProductOption, StockLevel, TaxRate } from '../../../entity';
+import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
 import { StockReservation } from '../../../entity/stock-reservation/stock-reservation.entity';
@@ -21,6 +26,7 @@ import {
 } from '../../../service/helpers/utils/not-purchasable-reason';
 import { isReadableOwned, readableOrUndefined } from '../../../service/helpers/utils/owner-scope';
 import { AssetService } from '../../../service/services/asset.service';
+import { PriceListService } from '../../../service/services/price-list.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { StockLevelService } from '../../../service/services/stock-level.service';
 import { StockMovementService } from '../../../service/services/stock-movement.service';
@@ -31,7 +37,11 @@ import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
-import { resolveChannelsOfMember, resolveEnabledInStore } from './store-membership-fields';
+import {
+    resolveChannelsOfMember,
+    resolveEnabledInStore,
+    resolveStoreIdsOfMember,
+} from './store-membership-fields';
 
 /**
  * The parent object of the GraphQL `Offer` type: an offer with its variant.
@@ -188,7 +198,15 @@ export class ProductVariantEntityResolver {
             // Loaded with the variant, with all their Channels.
             // A Store sees the global FacetValues and its own, even on a global variant.
             facetValues = (productVariant.facetValues as Array<Translated<FacetValue>>).filter(
-                fv => fv.channels.some(c => idsAreEqual(c.id, ctx.channelId)) && isReadableOwned(ctx, fv),
+                fv => {
+                    const storeId = ctx.store?.id;
+                    return (
+                        (ctx.isGlobal && storeId == null
+                            ? true
+                            : storeId != null && fv.channels.some(c => idsAreEqual(c.id, storeId))) &&
+                        isReadableOwned(ctx, fv)
+                    );
+                },
             );
         } else {
             // Already limited to the active Channel.
@@ -212,7 +230,17 @@ export class ProductVariantAdminEntityResolver {
         private channelAssignmentService: ChannelAssignmentService,
         private requestContextCache: RequestContextCacheService,
         private stockReservationService: StockReservationService,
+        private priceListService: PriceListService,
     ) {}
+
+    @ResolveField()
+    priceListEntries(
+        @Ctx() ctx: RequestContext,
+        @Parent() productVariant: ProductVariant,
+        @Args() args: { options?: PriceListEntryListOptions },
+    ): Promise<PaginatedList<PriceListEntry>> {
+        return this.priceListService.findEntriesOfVariant(ctx, productVariant.id, args.options ?? undefined);
+    }
 
     @ResolveField()
     enabledInChannel(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<boolean> {
@@ -278,6 +306,18 @@ export class ProductVariantAdminEntityResolver {
         @Parent() productVariant: ProductVariant,
     ): Promise<StockReservation[]> {
         return this.stockReservationService.getActiveReservationsForVariant(ctx, productVariant.id);
+    }
+
+    @ResolveField()
+    storeIds(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<ID[]> {
+        return resolveStoreIdsOfMember(
+            ctx,
+            this.requestContextCache,
+            this.channelAssignmentService,
+            ProductVariant,
+            CacheKey.ProductVariantStoreIdsLoader,
+            productVariant.id,
+        );
     }
 
     @ResolveField()

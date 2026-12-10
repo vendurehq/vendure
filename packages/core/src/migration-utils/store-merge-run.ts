@@ -1399,7 +1399,7 @@ export class StoreMergeRun {
         }
     }
 
-    /** Settings scoped to a source Store's Channel move to the target's. A key the target has keeps its value. */
+    /** Settings scoped to a source Store move to the target's. A key the target has keeps its value. */
     private async mergeSettings(): Promise<void> {
         const { esc, tbl } = this.sql;
         if (!(await this.sql.hasTable('settings_store_entry'))) {
@@ -1407,18 +1407,19 @@ export class StoreMergeRun {
         }
         const rows = await this.sql.rows<{ id: ID; key: string; scope: string }>(
             `SELECT ${this.cols('e', ['id', 'key', 'scope'])} FROM ${tbl('settings_store_entry')} e
-             WHERE e.${esc('scope')} LIKE :pattern ORDER BY e.${esc('id')}`,
-            { pattern: '%channel:%' },
+             WHERE e.${esc('scope')} LIKE :storePattern OR e.${esc('scope')} LIKE :channelPattern
+             ORDER BY e.${esc('id')}`,
+            { storePattern: '%store:%', channelPattern: '%channel:%' },
         );
         const sourceIds = new Set(this.sourceIds.map(norm));
         const existing = new Set(rows.map(r => `${r.key}\n${r.scope}`));
-        const pattern = /(^|:)channel:([^:]+)/;
+        const pattern = /(^|:)(store|channel):([^:]+)/;
         for (const row of rows) {
             const match = pattern.exec(row.scope);
-            if (!match || !sourceIds.has(match[2])) {
+            if (!match || !sourceIds.has(match[3])) {
                 continue;
             }
-            const scope = row.scope.replace(pattern, `$1channel:${String(this.targetId)}`);
+            const scope = row.scope.replace(pattern, `$1store:${String(this.targetId)}`);
             if (existing.has(`${row.key}\n${scope}`)) {
                 await this.exec(
                     'settings_store_entry',

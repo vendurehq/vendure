@@ -10,11 +10,13 @@ import {
     getMaxRefundableQuantity,
     getPricingProblemTarget,
     getRefundableQuantity,
+    getSeller,
     getShippingLineLabel,
     lineCanBeRefunded,
     toAddressCustomFieldsInput,
     toCustomFieldsInput,
     toModifyOrderInput,
+    transformOrderListVariables,
 } from './order-utils.js';
 
 // #4728 — refund dialog must reflect quantities/items changed during order modification.
@@ -470,5 +472,80 @@ describe('computePendingOrder kits', () => {
             ['L3', 6],
         ]);
         expect(pending.lines[1].charges).toEqual([]);
+    });
+});
+
+describe('getSeller', () => {
+    it('returns order.seller directly when present', () => {
+        expect(
+            getSeller({
+                seller: { id: '2', name: 'Acme' },
+            }),
+        ).toEqual({ id: '2', name: 'Acme' });
+    });
+
+    it('returns undefined when seller is not present', () => {
+        expect(getSeller({ seller: null })).toBeUndefined();
+    });
+});
+
+describe('transformOrderListVariables', () => {
+    it('maps seller faceted filter to sellerId in Store and Global scopes', () => {
+        expect(
+            transformOrderListVariables(
+                {
+                    options: {
+                        filter: {
+                            _and: [{ state: { in: ['PaymentSettled'] } }, { seller: { in: ['2'] } }],
+                        },
+                    },
+                },
+                { isSellerScope: false },
+            ),
+        ).toEqual({
+            options: {
+                filter: {
+                    _and: [{ state: { in: ['PaymentSettled'] } }, { sellerId: { in: ['2'] } }],
+                },
+            },
+        });
+    });
+
+    it('strips any persisted seller filter clause in Seller scope while preserving other filters', () => {
+        expect(
+            transformOrderListVariables(
+                {
+                    options: {
+                        filter: {
+                            _and: [{ state: { in: ['PaymentSettled'] } }, { seller: { in: ['2'] } }],
+                        },
+                    },
+                },
+                { isSellerScope: true },
+            ),
+        ).toEqual({
+            options: {
+                filter: {
+                    _and: [{ state: { in: ['PaymentSettled'] } }],
+                },
+            },
+        });
+
+        expect(
+            transformOrderListVariables(
+                {
+                    options: {
+                        filter: {
+                            _and: [{ seller: { in: ['2'] } }],
+                        },
+                    },
+                },
+                { isSellerScope: true },
+            ),
+        ).toEqual({
+            options: {
+                filter: undefined,
+            },
+        });
     });
 });

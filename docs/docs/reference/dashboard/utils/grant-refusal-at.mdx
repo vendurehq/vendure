@@ -1,0 +1,40 @@
+---
+title: "GrantRefusalAt"
+generated: true
+---
+<GenerationInfo sourceFile="packages/dashboard/src/lib/utils/role-grants.ts" sourceLine="132" packageName="@vendure/dashboard" since="4.0.0" />
+
+Why the active user may not grant the Role at the scope, or `undefined` if they may. The same
+rule as the server's `RoleService.canGrant`: the Role is assignable there (see
+[GrantRefusalReason](/reference/dashboard/utils/grant-refusal-reason#grantrefusalreason)), and the user holds every permission of the Role which applies
+at that kind of scope. A permission which applies only globally is not needed for a Store or
+Seller grant, because it grants nothing there.
+
+The server enforces the rule on save. This only keeps a grant that would be refused from
+being offered.
+
+```ts title="Signature"
+function grantRefusalAt(role: GrantableRole, scope: RoleScope, scopes: UserScopes | undefined, scopesByName: PermissionScopesByName, options: GrantOptions = {}): GrantRefusalReason | undefined
+```
+Parameters
+
+### role
+
+<MemberInfo kind="parameter" type={`GrantableRole`} />
+
+### scope
+
+<MemberInfo kind="parameter" type={`<a href='/reference/dashboard/utils/role-scope#rolescope'>RoleScope</a>`} />
+
+### scopes
+
+<MemberInfo kind="parameter" type={`UserScopes | undefined`} />
+
+### scopesByName
+
+<MemberInfo kind="parameter" type={`PermissionScopesByName`} />
+
+### options
+
+<MemberInfo kind="parameter" type={`GrantOptions`} />
+

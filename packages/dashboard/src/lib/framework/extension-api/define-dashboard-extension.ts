@@ -17,6 +17,7 @@ import {
     registerLayoutExtensions,
     registerLoginExtensions,
     registerNavigationExtensions,
+    registerPriceListTargetInputExtensions,
     registerRefundDestinationExtensions,
     registerToolbarExtensions,
 } from './logic/index.js';
@@ -145,6 +146,9 @@ export function defineDashboardExtension(extension: DashboardExtension) {
 
         // Register refund destination presentation extensions
         registerRefundDestinationExtensions(extension.refundDestinations);
+
+        // Register inputs for price list target types
+        registerPriceListTargetInputExtensions(extension.priceListTargetInputs);
 
         // Register dashboard custom providers
         registerDashboardCustomProviders(extension.customProviders);

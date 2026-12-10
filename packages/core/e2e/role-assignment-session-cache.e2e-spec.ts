@@ -133,7 +133,8 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 authOptions: { ...variant.config.authOptions, tokenMethod: ['bearer', 'api-key'] },
             });
             const { server, adminClient, shopClient } = createTestEnvironment(config);
-            const adminApiUrl = `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
+            const adminApiUrl = () =>
+                `http://localhost:${config.apiOptions.port}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
             // The administrator under test keeps a live session here while adminClient, as the
             // SuperAdmin, changes its assignments.
             const victimClient = new SimpleGraphQLClient(config, adminApiUrl);

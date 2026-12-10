@@ -164,8 +164,7 @@ async function readOrderCodes(adminClient: SimpleGraphQLClient): Promise<string[
  * The `orderDestinations` probe of {@link captureBehaviour}: for each token of the plan, and each
  * order other than active ones which the SuperAdmin lists with it, the order's Store, Market,
  * SalesChannel and Seller, its aggregate order and that order's Store, and the Seller and unit
- * price of each line. While Channels exist, a Store has the id of its Channel, which names it here
- * by its code.
+ * price of each line.
  *
  * @docsCategory testing
  * @docsPage Migration rehearsal
@@ -177,18 +176,14 @@ export async function probeOrderDestinations(
 ): Promise<Record<string, Record<string, OrderDestination>>> {
     await adminClient.asSuperAdmin();
     adminClient.setChannelToken(null);
-    const channels = await readAll<{ id: string; code: string }>(
-        adminClient,
-        channelNamesDocument,
-        'channels',
-    );
+    const stores = await readAll<{ id: string; code: string }>(adminClient, storeNamesDocument, 'stores');
     const sellers = await readAll<{ id: string; name: string }>(adminClient, sellerNamesDocument, 'sellers');
     const byId = (items: Array<{ id: string }>, label: (item: any) => string) =>
         new Map(items.map(item => [String(item.id), label(item)]));
-    const storeName = byId(channels, c => c.code);
+    const storeName = byId(stores, s => s.code);
     // The SalesChannels of each Store: the query lists those of one Store
     const salesChannels: Array<{ id: string; code: string }> = [];
-    for (const { id } of channels) {
+    for (const { id } of stores) {
         salesChannels.push(
             ...(await readAll<{ id: string; code: string }>(
                 adminClient,
@@ -308,9 +303,9 @@ interface AddItemResult {
 /**
  * @description
  * The `storefronts` probe of {@link captureBehaviour}: what each token, and each of its other
- * Markets, opens for an anonymous shopper: the active Channel, with `readScope` the Store, Market
- * and SalesChannel, and the first page of products by id with their variants' prices, whether
- * they can be bought, and their `defaultOffer`: its Seller and prices.
+ * Markets, opens for an anonymous shopper: with `readScope` the Store, Market and SalesChannel,
+ * and the first page of products by id with their variants' prices, whether they can be bought,
+ * and their `defaultOffer`: its Seller and prices.
  *
  * @docsCategory testing
  * @docsPage Migration rehearsal
@@ -377,9 +372,9 @@ const orderCodesDocument = gql`
     }
 `;
 
-const channelNamesDocument = gql`
-    query RehearsalChannelNames($skip: Int!, $take: Int!) {
-        channels(options: { skip: $skip, take: $take, sort: { id: ASC } }) {
+const storeNamesDocument = gql`
+    query RehearsalStoreNames($skip: Int!, $take: Int!) {
+        stores(options: { skip: $skip, take: $take, sort: { id: ASC } }) {
             totalItems
             items {
                 id
@@ -490,6 +485,7 @@ const removeAllLinesDocument = gql`
     }
 `;
 
+// Wave 1 keeps `activeChannel { code }` for migration-rehearsal snapshots; Wave 2 switches to `activeStore { code }`.
 const storefrontFields = `
     activeChannel {
         code

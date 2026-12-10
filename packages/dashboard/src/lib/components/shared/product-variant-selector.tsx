@@ -10,11 +10,11 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/vdb/components/ui/pop
 import { api } from '@/vdb/graphql/api.js';
 import { AssetFragment, assetFragment } from '@/vdb/graphql/fragments.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
+import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
-import { Trans } from '@lingui/react/macro';
 import { Plus } from 'lucide-react';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { Button } from '../ui/button.js';
 import { VendureImage } from './vendure-image.js';
 
@@ -53,9 +53,25 @@ export interface ProductVariantSelectorProps {
         price?: number;
         priceWithTax?: number;
     }) => void;
+    /**
+     * The label of the button that opens the picker. Defaults to "Add item to order".
+     *
+     * @since 4.0.0
+     */
+    label?: ReactNode;
+    /**
+     * The placeholder of the search input. Defaults to "Add item to order...".
+     *
+     * @since 4.0.0
+     */
+    searchPlaceholder?: string;
 }
 
-export function ProductVariantSelector({ onProductVariantSelect }: Readonly<ProductVariantSelectorProps>) {
+export function ProductVariantSelector({
+    onProductVariantSelect,
+    label,
+    searchPlaceholder,
+}: Readonly<ProductVariantSelectorProps>) {
     const [search, setSearch] = useState('');
     const [open, setOpen] = useState(false);
     const debouncedSearch = useDebounce(search, 500);
@@ -79,13 +95,13 @@ export function ProductVariantSelector({ onProductVariantSelect }: Readonly<Prod
     return (
         <Popover open={open} onOpenChange={setOpen}>
             <PopoverTrigger render={<Button variant="outline" role="combobox" className="w-full" />}>
-                    <Trans>Add item to order</Trans>
-                    <Plus className="opacity-50" />
+                {label ?? <Trans>Add item to order</Trans>}
+                <Plus className="opacity-50" />
             </PopoverTrigger>
             <PopoverContent className="p-0">
                 <Command shouldFilter={false}>
                     <CommandInput
-                        placeholder="Add item to order..."
+                        placeholder={searchPlaceholder ?? 'Add item to order...'}
                         className="h-9"
                         onValueChange={value => setSearch(value)}
                     />

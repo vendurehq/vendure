@@ -4,6 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { Request } from 'express';
 import { GraphQLResolveInfo } from 'graphql';
 import ms from 'ms';
+import { EntityManager } from 'typeorm';
 
 import { ApiType, getApiType } from '../../../api/common/get-api-type';
 import {
@@ -11,6 +12,7 @@ import {
     RequestContextScope,
     SerializedRequestContext,
 } from '../../../api/common/request-context';
+import { TRANSACTION_MANAGER_KEY } from '../../../common/constants';
 import {
     ChannelNotFoundError,
     EntityNotFoundError,
@@ -145,8 +147,9 @@ export class RequestContextService {
         seller?: Seller;
         /**
          * @description
-         * The context of the caller, so that a Channel which was created or changed in the
-         * caller's transaction is read through that transaction. Since 4.0.0.
+         * The context of the caller. The new context reads and writes through the caller's
+         * transaction, so it finds a Channel which was created in that transaction, and its
+         * writes are rolled back with it. Since 4.0.0.
          */
         ctx?: RequestContext;
     }): Promise<RequestContext> {
@@ -217,6 +220,11 @@ export class RequestContextService {
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
         });
+        const transactionManager: EntityManager | undefined =
+            config.ctx && (config.ctx as any)[TRANSACTION_MANAGER_KEY];
+        if (transactionManager?.queryRunner && !transactionManager.queryRunner.isReleased) {
+            (ctx as any)[TRANSACTION_MANAGER_KEY] = transactionManager;
+        }
         return currencyCode && ctx.market ? this.forCurrency(ctx, currencyCode) : ctx;
     }
 

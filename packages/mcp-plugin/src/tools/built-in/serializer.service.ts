@@ -10,7 +10,6 @@ import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constant
 import {
     Address,
     Asset,
-    Channel,
     Collection,
     ConfigArgService,
     ConfigDefType,
@@ -37,10 +36,12 @@ import {
     Refund,
     RequestContext,
     Role,
+    SalesChannel,
     ShippingMethod,
     StockLevel,
     StockLocation,
     StockReservation,
+    Store,
     TaxCategory,
     TaxRate,
     TransactionalConnection,
@@ -188,11 +189,11 @@ export class McpToolSerializerService {
         };
     }
 
-    channel(channel: Channel) {
+    store(store: Store, defaultSalesChannel?: SalesChannel | null) {
         return {
-            id: channel.id,
-            code: channel.code,
-            token: channel.token,
+            id: store.id,
+            code: store.code,
+            token: (defaultSalesChannel ?? store.defaultSalesChannel)?.token ?? null,
         };
     }
 
@@ -515,33 +516,53 @@ export class McpToolSerializerService {
     }
 
     /**
-     * A channel with its store settings. `channel()` stays small because `list_channels` and
-     * `set_active_channel` only need the code and the token.
+     * A store with its inventory settings, default market and default sales channel. `store()` stays
+     * small because `list_stores` and `set_active_store` only need the id, code and token.
      */
-    channelDetails(channel: Channel) {
+    async storeDetails(ctx: RequestContext, store: Store) {
+        const hydrated = await this.connection.getRepository(ctx, Store).findOne({
+            where: { id: store.id },
+            relations: {
+                defaultMarket: {
+                    defaultTaxZone: true,
+                    defaultShippingZone: true,
+                },
+                defaultSalesChannel: true,
+            },
+        });
+        const target = hydrated ?? store;
+        const market = target.defaultMarket;
+        const salesChannel = target.defaultSalesChannel;
         return {
-            ...this.channel(channel),
-            defaultLanguageCode: channel.defaultLanguageCode,
-            availableLanguageCodes: channel.availableLanguageCodes,
-            defaultCurrencyCode: channel.defaultCurrencyCode,
-            availableCurrencyCodes: channel.availableCurrencyCodes,
-            pricesIncludeTax: channel.pricesIncludeTax,
-            taxCountryCode: channel.taxCountryCode ?? null,
-            defaultTaxZone: channel.defaultTaxZone ? this.zoneReference(channel.defaultTaxZone) : null,
-            defaultShippingZone: channel.defaultShippingZone
-                ? this.zoneReference(channel.defaultShippingZone)
+            ...this.store(target, salesChannel),
+            poolId: target.poolId,
+            globalCatalog: target.globalCatalog,
+            defaultLanguageCode: target.defaultLanguageCode,
+            trackInventory: target.trackInventory,
+            outOfStockThreshold: target.outOfStockThreshold,
+            defaultMarket: market
+                ? {
+                      id: market.id,
+                      code: market.code,
+                      currencyCode: market.currencyCode,
+                      defaultLanguageCode: market.defaultLanguageCode,
+                      availableLanguageCodes: market.availableLanguageCodes,
+                      pricesIncludeTax: market.pricesIncludeTax,
+                      taxCountryCode: market.taxCountryCode ?? null,
+                      defaultTaxZone: market.defaultTaxZone ? this.zoneReference(market.defaultTaxZone) : null,
+                      defaultShippingZone: market.defaultShippingZone
+                          ? this.zoneReference(market.defaultShippingZone)
+                          : null,
+                  }
                 : null,
-            trackInventory: channel.trackInventory,
-            outOfStockThreshold: channel.outOfStockThreshold,
+            defaultSalesChannel: salesChannel
+                ? {
+                      id: salesChannel.id,
+                      code: salesChannel.code,
+                      token: salesChannel.token,
+                  }
+                : null,
         };
-    }
-
-    // Errors are returned directly so the registry can report them as failed tool calls.
-    channelOrError(result: Channel | GraphQLErrorResult) {
-        if (!isGraphQlErrorResult(result)) {
-            return { channel: this.channelDetails(result) };
-        }
-        return { ...result };
     }
 
     private zoneReference(zone: Zone) {

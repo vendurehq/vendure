@@ -1,0 +1,77 @@
+import { Args, Parent, ResolveField, Resolver } from '@nestjs/graphql';
+import { Permission, StoreMarketsArgs, StoreSalesChannelsArgs } from '@vendure/common/lib/generated-types';
+import { PaginatedList } from '@vendure/common/lib/shared-types';
+
+import { ForbiddenError } from '../../../common/error/errors';
+import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
+import { Market } from '../../../entity/market/market.entity';
+import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { Store } from '../../../entity/store/store.entity';
+import { CustomerPoolService } from '../../../service/services/customer-pool.service';
+import { MarketService } from '../../../service/services/market.service';
+import { SalesChannelService } from '../../../service/services/sales-channel.service';
+import { StoreService } from '../../../service/services/store.service';
+import { RequestContext } from '../../common/request-context';
+import { Ctx } from '../../decorators/request-context.decorator';
+
+@Resolver('Store')
+export class StoreEntityResolver {
+    constructor(private storeService: StoreService) {}
+
+    @ResolveField()
+    defaultMarket(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<Market> {
+        return this.storeService.getDefaultMarket(ctx, store);
+    }
+}
+
+@Resolver('Store')
+export class StoreAdminEntityResolver {
+    constructor(
+        private storeService: StoreService,
+        private customerPoolService: CustomerPoolService,
+        private marketService: MarketService,
+        private salesChannelService: SalesChannelService,
+    ) {}
+
+    @ResolveField()
+    defaultSalesChannel(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<SalesChannel> {
+        return this.storeService.getDefaultSalesChannel(ctx, store);
+    }
+
+    @ResolveField()
+    pool(@Ctx() ctx: RequestContext, @Parent() store: Store): Promise<CustomerPool> {
+        return this.customerPoolService.findOneForPoolScoped(ctx, store.poolId);
+    }
+
+    /**
+     * Any administrator who covers the Store reads its Markets, as a Market picker lists them.
+     */
+    @ResolveField()
+    markets(
+        @Ctx() ctx: RequestContext,
+        @Parent() store: Store,
+        @Args() args: StoreMarketsArgs,
+    ): Promise<PaginatedList<Market>> {
+        return this.marketService.findAllOfStore(ctx, store.id, args.options || undefined);
+    }
+
+    /**
+     * The permission is checked in the parent Store, not the Store of the request, since a
+     * SalesChannel carries its token.
+     */
+    @ResolveField()
+    salesChannels(
+        @Ctx() ctx: RequestContext,
+        @Parent() store: Store,
+        @Args() args: StoreSalesChannelsArgs,
+    ): Promise<PaginatedList<SalesChannel>> {
+        if (
+            !ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadSalesChannel], {
+                storeId: store.id,
+            })
+        ) {
+            throw new ForbiddenError();
+        }
+        return this.salesChannelService.findAllOfStore(ctx, store.id, args.options || undefined);
+    }
+}

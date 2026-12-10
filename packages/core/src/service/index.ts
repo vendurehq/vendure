@@ -13,7 +13,6 @@ export * from './helpers/facet-value-checker/facet-value-checker';
 export * from './helpers/fulfillment-state-machine/fulfillment-state';
 export * from './helpers/list-query-builder/list-query-builder';
 export * from './helpers/locale-string-hydrator/locale-string-hydrator';
-export * from './helpers/order-pricing/prorate';
 export * from './helpers/order-merger/order-merger';
 export * from './helpers/order-modifier/order-modifier';
 export * from './helpers/order-pricing/order-price-snapshot';
@@ -22,6 +21,7 @@ export {
     createPricingWorkingCopy,
     isPricingWorkingCopy,
 } from './helpers/order-pricing/order-pricing-working-copy';
+export * from './helpers/order-pricing/prorate';
 export * from './helpers/order-splitter/order-splitter';
 export * from './helpers/order-state-machine/order-state';
 export * from './helpers/order-state-machine/order-state-machine';
@@ -96,7 +96,9 @@ export * from './services/stock-level.service';
 export * from './services/stock-location.service';
 export * from './services/stock-movement.service';
 export * from './services/stock-reservation.service';
+export * from './services/store-listing.service';
 export * from './services/store-readiness.service';
+export * from './services/store.service';
 export * from './services/tag.service';
 export * from './services/tax-category.service';
 export * from './services/tax-rate.service';

@@ -153,14 +153,16 @@ describe('Promotion and ShippingMethod owners', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
-        defaultStoreId = activeChannel.id;
+        defaultStoreId = activeScope.store.id;
         storeBId = await addStore('owner-b', STORE_B_TOKEN);
         const { createSeller } = await adminClient.query(gql`
             mutation {

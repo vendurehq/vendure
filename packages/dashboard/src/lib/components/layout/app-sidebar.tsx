@@ -11,7 +11,9 @@ import { useDashboardExtensions } from '@/vdb/framework/extension-api/use-dashbo
 import { getNavMenuConfig } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
 import * as React from 'react';
-import { ChannelSwitcher } from './channel-switcher.js';
+import { ContentLanguageMenu } from './content-language-menu.js';
+import { MarketPicker } from './market-picker.js';
+import { ScopeSwitcher } from './scope-switcher.js';
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
     const { extensionsLoaded } = useDashboardExtensions();
@@ -22,7 +24,9 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
         extensionsLoaded && (
             <Sidebar collapsible="icon" variant="inset" {...props} side={isRTL ? 'right' : 'left'}>
                 <SidebarHeader className="md:pt-0">
-                    <ChannelSwitcher />
+                    <ScopeSwitcher />
+                    <MarketPicker />
+                    <ContentLanguageMenu />
                 </SidebarHeader>
                 <SidebarContent>
                     <NavMain items={sections} />

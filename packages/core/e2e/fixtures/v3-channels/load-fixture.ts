@@ -24,6 +24,7 @@ import {
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { In, IsNull, Not } from 'typeorm';
+import { expect } from 'vitest';
 
 import { initialData } from '../../../../../e2e-common/e2e-initial-data';
 import {
@@ -81,8 +82,8 @@ const zonedCountries = [
  *
  * The caller must call `server.destroy()`.
  *
- * @param config the result of `testConfig()` of the calling spec file. Its port is unique per
- * spec file, so it is also part of the database name.
+ * @param config the result of `testConfig()` of the calling spec file. The database name contains
+ * the name of the spec file, and the database initializer puts the prefix of the e2e slot in front.
  */
 export async function loadFixture(
     fixture: FixtureDefinition,
@@ -106,7 +107,7 @@ export async function loadFixture(
         initialData: { ...initialData, countries: [...initialData.countries, ...zonedCountries] },
         productsCsvPath: path.join(__dirname, 'products.csv'),
         customerCount: 0,
-        databaseName: `fixture_${config.apiOptions.port}_${fixture.name}`,
+        databaseName: `fixture_${path.basename(expect.getState().testPath ?? '', '.e2e-spec.ts')}_${fixture.name}`,
     });
     try {
         await assignCatalogToDefaultStore(env.server.app.get(TransactionalConnection));

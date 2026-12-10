@@ -86,6 +86,8 @@ type PriceListEntry implements Node {
     createdAt: DateTime!
     updatedAt: DateTime!
     priceListId: ID!
+    "The list of the entry. Since 4.0.0"
+    priceList: PriceList
     productVariantId: ID!
     productVariant: ProductVariant
     type: PriceListEntryType!

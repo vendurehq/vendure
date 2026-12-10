@@ -60,6 +60,16 @@ export const SEARCH_CONTRACT_CATALOG = {
 
 type Sku = keyof typeof SEARCH_CONTRACT_CATALOG.prices.usd;
 
+// Retained in Wave 1 while FacetValueService.findByIds still calls findByIdsInChannel;
+// remove in Wave 2 once FacetValueService.findByIds drops findByIdsInChannel.
+const ASSIGN_FACETS = gql`
+    mutation SearchContractAssignFacets($input: AssignFacetsToChannelInput!) {
+        assignFacetsToChannel(input: $input) {
+            id
+        }
+    }
+`;
+
 const ZONES_AND_LOCATIONS = gql`
     query SearchContractZonesAndLocations {
         zones(options: { take: 1, sort: { id: ASC } }) {
@@ -93,19 +103,9 @@ const UPDATE_GLOBAL_LANGUAGES = gql`
     }
 `;
 
-const UPDATE_CHANNEL = gql`
-    mutation SearchContractUpdateChannel($input: UpdateChannelInput!) {
-        updateChannel(input: $input) {
-            ... on Channel {
-                id
-            }
-        }
-    }
-`;
-
 const ASSIGN_STOCK_LOCATIONS = gql`
-    mutation SearchContractAssignStockLocations($input: AssignStockLocationsToChannelInput!) {
-        assignStockLocationsToChannel(input: $input) {
+    mutation SearchContractAssignStockLocations($input: StockLocationsToStoresInput!) {
+        assignStockLocationsToStores(input: $input) {
             id
         }
     }
@@ -119,14 +119,6 @@ const CREATE_FACET = gql`
                 id
                 code
             }
-        }
-    }
-`;
-
-const ASSIGN_FACETS = gql`
-    mutation SearchContractAssignFacets($input: AssignFacetsToChannelInput!) {
-        assignFacetsToChannel(input: $input) {
-            id
         }
     }
 `;
@@ -176,10 +168,10 @@ const UPDATE_VARIANTS = gql`
     }
 `;
 
-const ASSIGN_PRODUCTS = gql`
-    mutation SearchContractAssignProducts($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
-            id
+const LIST_PRODUCTS = gql`
+    mutation SearchContractListProducts($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
         }
     }
 `;
@@ -298,9 +290,13 @@ export async function setUpSearchContractFixture(
 ): Promise<SearchContractFixture> {
     const { adminClient } = env;
     const startToken = adminClient.getChannelToken();
+    const startStoreHeader = adminClient.getStoreHeader();
+    adminClient.setChannelToken(null);
+    adminClient.setStoreHeader(undefined);
     try {
-        return await createFixture(env, adminClient, startToken);
+        return await createFixture(env, adminClient);
     } finally {
+        adminClient.setStoreHeader(startStoreHeader);
         adminClient.setChannelToken(startToken);
     }
 }
@@ -308,7 +304,6 @@ export async function setUpSearchContractFixture(
 async function createFixture(
     env: SearchContractEnvironment,
     adminClient: SimpleGraphQLClient,
-    startToken: string | null,
 ): Promise<SearchContractFixture> {
     const { zones, stockLocations } = await adminClient.query(ZONES_AND_LOCATIONS);
     const zoneId: string | undefined = zones.items[0]?.id;
@@ -327,19 +322,16 @@ async function createFixture(
     const storeA = await createStore(adminClient, {
         code: 'search-contract-a',
         currencyCode: CurrencyCode.USD,
+        availableLanguageCodes: languages,
     });
     const storeB = await createStore(adminClient, {
         code: 'search-contract-b',
         currencyCode: CurrencyCode.USD,
+        availableLanguageCodes: languages,
     });
-    for (const store of [storeA, storeB]) {
-        await adminClient.query(UPDATE_CHANNEL, {
-            input: { id: store.storeId, availableLanguageCodes: languages },
-        });
-        await adminClient.query(ASSIGN_STOCK_LOCATIONS, {
-            input: { channelId: store.storeId, stockLocationIds: [stockLocationId] },
-        });
-    }
+    await adminClient.query(ASSIGN_STOCK_LOCATIONS, {
+        input: { stockLocationIds: [stockLocationId], storeIds: [storeA.storeId, storeB.storeId] },
+    });
     const gbp = await createMarket(adminClient, {
         storeId: storeA.storeId,
         code: 'search-contract-a-gbp',
@@ -372,6 +364,7 @@ async function createFixture(
         createFacet.values.find((v: { code: string }) => v.code === `search-contract-${code}`).id;
     const red = facetValueId('red');
     const blue = facetValueId('blue');
+    // Wave 1: keep facets assigned to Store A & B while FacetValueService.findByIds uses findByIdsInChannel.
     for (const store of [storeA, storeB]) {
         await adminClient.query(ASSIGN_FACETS, {
             input: { channelId: store.storeId, facetIds: [createFacet.id] },
@@ -405,11 +398,13 @@ async function createFixture(
         variants: [{ sku: 'LAMP', facetValueIds: [] }],
     });
     const shared = [kettle, toaster, mug, lamp];
-    for (const store of [storeA, storeB]) {
-        await adminClient.query(ASSIGN_PRODUCTS, {
-            input: { channelId: store.storeId, productIds: shared.map(p => p.productId) },
-        });
-    }
+    await adminClient.query(LIST_PRODUCTS, {
+        input: {
+            productIds: shared.map(p => p.productId),
+            storeIds: [storeA.storeId, storeB.storeId],
+            status: 'LISTED',
+        },
+    });
 
     // Each Store prices the shared catalogue in its own base lists
     const variantPrices = (currencies: Array<[CurrencyCode, Partial<Record<Sku, number>>]>) =>
@@ -422,7 +417,7 @@ async function createFixture(
                 }),
             })),
         );
-    adminClient.setChannelToken(storeA.token);
+    adminClient.setStoreHeader(storeA.storeId);
     await adminClient.query(UPDATE_VARIANTS, {
         input: variantPrices([
             [CurrencyCode.USD, SEARCH_CONTRACT_CATALOG.prices.usd],
@@ -470,7 +465,7 @@ async function createFixture(
         input: { salesChannelId: exceptChannel.id, productIds: [toaster.productId] },
     });
 
-    adminClient.setChannelToken(storeB.token);
+    adminClient.setStoreHeader(storeB.storeId);
     await adminClient.query(UPDATE_VARIANTS, {
         input: variantPrices([[CurrencyCode.USD, SEARCH_CONTRACT_CATALOG.prices.usd]]),
     });
@@ -487,7 +482,7 @@ async function createFixture(
         ],
     });
 
-    adminClient.setChannelToken(startToken);
+    adminClient.setStoreHeader(undefined);
     // Store C sells no global product itself: its catalog is the Seller's Lamp alone
     const storeC = await createStore(adminClient, {
         code: 'search-contract-c',

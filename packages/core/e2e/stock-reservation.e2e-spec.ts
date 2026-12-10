@@ -3,6 +3,7 @@ import { CurrencyCode, GlobalFlag, LanguageCode } from '@vendure/common/lib/gene
 import {
     CartHoldStockReservationStrategy,
     mergeConfig,
+    NoStockReservationStrategy,
     type Order,
     type OrderLine,
     type RequestContext,
@@ -20,7 +21,7 @@ import {
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '../../../e2e-common/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
@@ -39,8 +40,12 @@ import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order
 class SwitchableStockReservationStrategy implements StockReservationStrategy {
     inner: StockReservationStrategy = new CartHoldStockReservationStrategy();
 
-    getReservation(ctx: RequestContext, order: Order, orderLine: OrderLine) {
-        return this.inner.getReservation(ctx, order, orderLine);
+    getReservationExpiry(ctx: RequestContext, order: Order) {
+        return this.inner.getReservationExpiry(ctx, order);
+    }
+
+    getQuantityToReserve(ctx: RequestContext, order: Order, orderLine: OrderLine) {
+        return this.inner.getQuantityToReserve(ctx, order, orderLine);
     }
 }
 
@@ -270,7 +275,8 @@ describe('Stock reservations', () => {
         },
     });
     const { server, adminClient } = createTestEnvironment(testEnvConfig);
-    const shopApiUrl = `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
+    const shopApiUrl = () =>
+        `http://localhost:${testEnvConfig.apiOptions.port}/${testEnvConfig.apiOptions.shopApiPath}`;
 
     beforeAll(async () => {
         await server.init({
@@ -457,6 +463,50 @@ describe('Stock reservations', () => {
             expect(secondExpiry).toBeGreaterThanOrEqual(firstExpiry + 1000);
         });
 
+        it('a change to one line restarts the hold of every line', async () => {
+            await setVariantStock('T_1', 5);
+            await setVariantStock('T_2', 5);
+            const client = await customerClient(CUSTOMER_A);
+            await addItem(client, 'T_1', 1);
+            const first = await addItem(client, 'T_2', 1);
+            const firstExpiry = new Date(lineOf(first, 'T_1').stockReservationExpiresAt).getTime();
+
+            await wait(1100);
+            const { adjustOrderLine } = await client.query(adjustLineDocument, {
+                orderLineId: lineOf(first, 'T_2').id,
+                quantity: 2,
+            });
+
+            const expiry = lineOf(adjustOrderLine, 'T_2').stockReservationExpiresAt;
+            expect(lineOf(adjustOrderLine, 'T_1').stockReservationExpiresAt).toBe(expiry);
+            expect(new Date(expiry).getTime()).toBeGreaterThanOrEqual(firstExpiry + 1000);
+        });
+
+        it('a change to one line updates that line, and refreshes all the other lines in one update', async () => {
+            const client = await customerClient(CUSTOMER_A);
+            for (const variantId of ['T_1', 'T_2', 'T_3']) {
+                await setVariantStock(variantId, 5);
+                await addItem(client, variantId, 1);
+            }
+            const order = await addItem(client, 'T_1', 1);
+            const logQuery = vi.spyOn(
+                server.app.get(TransactionalConnection).rawConnection.logger,
+                'logQuery',
+            );
+            let queries: string[];
+            try {
+                await client.query(adjustLineDocument, { orderLineId: lineOf(order, 'T_1').id, quantity: 3 });
+                queries = logQuery.mock.calls.map(([query]) => query.trim());
+            } finally {
+                logQuery.mockRestore();
+            }
+
+            const reservationWrites = queries
+                .filter(query => /^(INSERT|UPDATE|DELETE)\b/i.test(query) && /stock_reservation/i.test(query))
+                .map(query => query.split(' ')[0].toUpperCase());
+            expect(reservationWrites).toEqual(['UPDATE', 'UPDATE']);
+        });
+
         it('an expired reservation no longer counts, and checkout checks the stock again', async () => {
             strategy.inner = new CartHoldStockReservationStrategy({
                 guestHoldTime: 1000,
@@ -524,6 +574,27 @@ describe('Stock reservations', () => {
             const resultB = await addItem(clientB, 'T_4', 4);
             expect(resultB.errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
             expect(resultB.quantityAvailable).toBe(3);
+        });
+
+        it('a higher maximum resizes every line on the next change', async () => {
+            strategy.inner = new CartHoldStockReservationStrategy({ maxReservedQuantityPerOrderLine: 1 });
+            const client = await customerClient(CUSTOMER_A);
+            await setVariantStock('T_1', 5);
+            await setVariantStock('T_2', 5);
+            await setVariantStock('T_3', 5);
+            await addItem(client, 'T_1', 3);
+            await addItem(client, 'T_2', 2);
+            const order = await addItem(client, 'T_3', 2);
+
+            strategy.inner = new CartHoldStockReservationStrategy();
+            const { adjustOrderLine } = await client.query(adjustLineDocument, {
+                orderLineId: lineOf(order, 'T_1').id,
+                quantity: 4,
+            });
+
+            expect(lineOf(adjustOrderLine, 'T_1').stockReservedQuantity).toBe(4);
+            expect(lineOf(adjustOrderLine, 'T_2').stockReservedQuantity).toBe(2);
+            expect(lineOf(adjustOrderLine, 'T_3').stockReservedQuantity).toBe(2);
         });
     });
 
@@ -713,6 +784,44 @@ describe('Stock reservations', () => {
 
             expect((addItemToDraftOrder as any).lines[0].stockReservationExpiresAt).toBeNull();
             expect((await getVariant('T_1')).stockReserved).toBe(0);
+        });
+
+        it('an Order for which the strategy returns no expiry, which releases its reservations', async () => {
+            await setVariantStock('T_1', 5);
+            const client = await customerClient(CUSTOMER_A);
+            const order = await addItem(client, 'T_1', 1);
+            expect((await getVariant('T_1')).stockReserved).toBe(1);
+
+            strategy.inner = {
+                getReservationExpiry: () => undefined,
+                getQuantityToReserve: (ctx, o, orderLine) => orderLine.quantity,
+            };
+            const { adjustOrderLine } = await client.query(adjustLineDocument, {
+                orderLineId: lineOf(order, 'T_1').id,
+                quantity: 2,
+            });
+
+            expect(lineOf(adjustOrderLine, 'T_1').stockReservedQuantity).toBeNull();
+            expect((await getVariant('T_1')).stockReserved).toBe(0);
+        });
+
+        it('an Order which reserved nothing reserves every line on the next change', async () => {
+            strategy.inner = new NoStockReservationStrategy();
+            const client = await customerClient(CUSTOMER_A);
+            await setVariantStock('T_1', 5);
+            await setVariantStock('T_2', 5);
+            await addItem(client, 'T_1', 1);
+            const order = await addItem(client, 'T_2', 2);
+            expect(lineOf(order, 'T_2').stockReservedQuantity).toBeNull();
+
+            strategy.inner = new CartHoldStockReservationStrategy();
+            const { adjustOrderLine } = await client.query(adjustLineDocument, {
+                orderLineId: lineOf(order, 'T_1').id,
+                quantity: 3,
+            });
+
+            expect(lineOf(adjustOrderLine, 'T_1').stockReservedQuantity).toBe(3);
+            expect(lineOf(adjustOrderLine, 'T_2').stockReservedQuantity).toBe(2);
         });
     });
 

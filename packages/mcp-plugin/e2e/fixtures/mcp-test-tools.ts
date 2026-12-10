@@ -15,7 +15,7 @@ import { McpTool, McpToolHandler } from '@vendure/mcp-sdk';
 @Injectable()
 @McpTool({
     name: 'shop_ping',
-    description: 'Shop readonly ping — reports the resolved session and channel.',
+    description: 'Shop readonly ping — reports the resolved session and store.',
     toolset: 'shop',
     behavior: 'readonly',
     permissions: [Permission.Public],
@@ -27,7 +27,7 @@ export class ShopPingTool implements McpToolHandler {
             text: input?.text ?? 'pong',
             sessionId: ctx.session?.id ?? null,
             sessionToken: ctx.session?.token ?? null,
-            channelId: ctx.channelId ?? null,
+            channelId: ctx.store?.id ?? null,
             languageCode: ctx.languageCode,
         };
     }

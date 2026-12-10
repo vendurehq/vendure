@@ -266,7 +266,12 @@ export class CustomFieldRelationResolverService {
                 }
             }
         } else if (scope.channelAware) {
-            this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, ctx.channelId);
+            this.channelAssignmentService.restrictToChannel(
+                qb,
+                fieldDef.entity,
+                qb.alias,
+                ctx.store?.id ?? ctx.channelId,
+            );
         } else if (scope.storeScope) {
             const storeId = getReadStoreId(ctx);
             if (storeId != null) {
