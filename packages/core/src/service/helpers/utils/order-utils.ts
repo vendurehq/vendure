@@ -146,11 +146,36 @@ function isOrderPartiallyFulfilled(order: Order) {
     return order.lines.some(line => line.quantity > lines[line.id]);
 }
 
+/**
+ * Returns the stringified ids of the subset of `orderIds` visible to the active Seller context,
+ * applying {@link restrictToSellerRows} (matching `order.sellerId = ctx.sellerId`, and
+ * `order.storeId` when the context names a Store).
+ */
+export async function getSellerVisibleOrderIds(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    orderIds: ID[],
+): Promise<Set<string>> {
+    const uniqueOrderIds = unique(orderIds);
+    if (uniqueOrderIds.length === 0) {
+        return new Set();
+    }
+    const qb = connection
+        .getRepository(ctx, Order)
+        .createQueryBuilder('order')
+        .select('order.id')
+        .where('order.id IN (:...orderIds)', { orderIds: uniqueOrderIds });
+    restrictToSellerRows(qb, ctx);
+    const visibleOrders = await qb.getMany();
+    return new Set(visibleOrders.map(o => String(o.id)));
+}
+
 export async function getOrdersFromLines(
     ctx: RequestContext,
     connection: TransactionalConnection,
     orderLinesInput: OrderLineInput[],
 ): Promise<Order[]> {
+    // Skip the OrderLine query when no lines are requested (e.g. a shipping-only refund).
     if (orderLinesInput.length === 0) {
         return [];
     }
@@ -160,18 +185,14 @@ export async function getOrdersFromLines(
         relations: { order: { channels: true } },
         order: { id: 'ASC' },
     });
-    let sellerVisibleOrderIds: Set<string> | undefined;
-    if (readsSellerRowsOnly(ctx) && lines.length > 0) {
-        const orderIds = unique(lines.map(l => l.order.id));
-        const qb = connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .select('order.id')
-            .where('order.id IN (:...orderIds)', { orderIds });
-        restrictToSellerRows(qb, ctx);
-        const visibleOrders = await qb.getMany();
-        sellerVisibleOrderIds = new Set(visibleOrders.map(o => String(o.id)));
-    }
+    const sellerVisibleOrderIds =
+        readsSellerRowsOnly(ctx) && lines.length > 0
+            ? await getSellerVisibleOrderIds(
+                  ctx,
+                  connection,
+                  lines.map(l => l.order.id),
+              )
+            : undefined;
     for (const line of lines) {
         const inputLine = orderLinesInput.find(l => idsAreEqual(l.orderLineId, line.id));
         if (!inputLine) {

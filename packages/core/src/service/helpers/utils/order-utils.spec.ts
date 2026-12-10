@@ -9,7 +9,12 @@ import { Order } from '../../../entity/order/order.entity';
 import { Payment } from '../../../entity/payment/payment.entity';
 import { Refund } from '../../../entity/refund/refund.entity';
 
-import { assertOrderIsInChannel, getOrdersFromLines, totalCoveredByPayments } from './order-utils';
+import {
+    assertOrderIsInChannel,
+    getOrdersFromLines,
+    getSellerVisibleOrderIds,
+    totalCoveredByPayments,
+} from './order-utils';
 
 describe('totalCoveredByPayments()', () => {
     it('single payment, any state, no refunds', () => {
@@ -366,5 +371,30 @@ describe('getOrdersFromLines()', () => {
         }
         expect(error).toBeInstanceOf(EntityNotFoundError);
         expect(error.variables).toEqual({ entityName: 'OrderLine', id: 101 });
+    });
+});
+
+describe('getSellerVisibleOrderIds()', () => {
+    it('returns an empty set without querying when given no order ids', async () => {
+        const { connection, params } = connectionReturning(false);
+        const visible = await getSellerVisibleOrderIds(contextForSeller(SELLER_A_ID), connection, []);
+        expect(visible.size).toBe(0);
+        expect(params).toEqual({});
+    });
+
+    it('deduplicates ids and applies seller and store constraints', async () => {
+        const order = new Order({ id: 20, sellerId: SELLER_A_ID, storeId: STORE_A_ID });
+        const { connection, params } = connectionReturning(true, { visibleOrders: [order] });
+        const visible = await getSellerVisibleOrderIds(
+            contextForSeller(SELLER_A_ID, STORE_A_ID),
+            connection,
+            [20, 20, 21],
+        );
+        expect(Array.from(visible)).toEqual(['20']);
+        expect(params).toEqual({
+            orderIds: [20, 21],
+            order__readSellerId: SELLER_A_ID,
+            order__readStoreId: STORE_A_ID,
+        });
     });
 });
