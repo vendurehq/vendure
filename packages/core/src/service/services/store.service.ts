@@ -263,5 +263,6 @@ export class StoreService {
         patchEntity(store, { customFields: input.customFields });
         await this.connection.getRepository(ctx, Store).save(store, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Store, input, store);
+        this.channelService.clearStoreCaches(ctx);
     }
 }

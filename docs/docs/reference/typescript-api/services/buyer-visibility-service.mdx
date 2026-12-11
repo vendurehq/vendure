@@ -24,7 +24,7 @@ const visibleIds = await this.buyerVisibilityService.isVisible(ctx, variantIds, 
 ```
 
 The keys of a buyer are cached in the [CacheService](/reference/typescript-api/cache/cache-service#cacheservice) for each Store, Seller, Customer and
-Company, or, in the Shop API, for each session for a buyer without a Customer, for up to
+Company, or, in the Shop API, under a shared guest key for a buyer without a Customer, for up to
 `authOptions.sessionCacheTTL`. So a change that another server process makes can take that long to
 reach browsing. Changes to a Customer's groups and Store links in this process clear the cache at
 once, and a plugin clears it with `invalidate()`. The checks of an Order's lines pass

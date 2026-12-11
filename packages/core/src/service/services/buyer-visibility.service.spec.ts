@@ -367,14 +367,19 @@ describe('BuyerVisibilityService', () => {
                 session: token ? ({ token } as any) : undefined,
             });
 
-        it('caches a buyer without a Customer for each Shop API session', async () => {
-            const { service, cache } = setUp([catalogs()]);
+        it('shares one cache entry between the Shop API sessions of buyers without a Customer', async () => {
+            // A cache entry for each guest session would fill the cache with crawler sessions
+            const strategyA = catalogs();
+            const { service, cache } = setUp([strategyA]);
             await service.getVisibility(contextOf('shop', 'token-a'), { buyer: buyer() });
+            await service.getVisibility(contextOf('shop', 'token-b'), { buyer: buyer() });
+            expect(cache.set).toHaveBeenCalledTimes(1);
             expect(cache.set).toHaveBeenCalledWith(
-                expect.stringContaining(':session:'),
+                expect.stringContaining(':guest:'),
                 expect.anything(),
                 expect.anything(),
             );
+            expect(strategyA.getVisibility).toHaveBeenCalledTimes(1);
         });
 
         it('does not share the cache of a buyer without a Customer outside the Shop API', async () => {
