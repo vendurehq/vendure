@@ -36,7 +36,7 @@ export function BasePriceSummary({ markets }: Readonly<{ markets: MarketPrice[] 
     }
     const amounts = [...byCurrency.entries()].sort(([a], [b]) => a.localeCompare(b));
     return (
-        <span className="flex min-w-48 max-w-80 flex-wrap gap-x-3 gap-y-0.5 tabular-nums">
+        <span className="grid grid-cols-[repeat(3,max-content)] gap-x-4 gap-y-0.5 tabular-nums">
             {amounts.map(([currency, prices]) => {
                 const others = prices.size - 1;
                 return (

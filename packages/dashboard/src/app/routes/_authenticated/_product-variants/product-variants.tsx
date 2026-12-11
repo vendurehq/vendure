@@ -98,6 +98,7 @@ function ProductListPage() {
                     header: t`Base prices`,
                     enableSorting: false,
                     cell: BasePricesCell,
+                    meta: { width: '24rem' },
                 },
                 facetValueId: {
                     header: '',
