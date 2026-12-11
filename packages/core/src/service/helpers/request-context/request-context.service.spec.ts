@@ -220,12 +220,25 @@ describe('RequestContextService', () => {
         });
 
         it('gives a context with a marketCode that Market of the Store', async () => {
-            const usd = new Market({ id: '3', storeId: '1', code: 'us', currencyCode: CurrencyCode.USD });
+            const usd = new Market({
+                id: '3',
+                storeId: '1',
+                code: 'us',
+                currencyCode: CurrencyCode.USD,
+                defaultLanguageCode: LanguageCode.en,
+            });
             const { service } = createService(fullMirror(), 1, undefined, undefined, [usd]);
             const ctx = await service.create({ apiType: 'admin', marketCode: 'us' });
             expect(ctx.marketId).toBe('3');
             expect(ctx.currencyCode).toBe(CurrencyCode.USD);
-            expect(ctx.languageCode).toBe(LanguageCode.de);
+            // The Market's language, as a request which names the Market gets
+            expect(ctx.languageCode).toBe(LanguageCode.en);
+            const inGerman = await service.create({
+                apiType: 'admin',
+                marketCode: 'us',
+                languageCode: LanguageCode.de,
+            });
+            expect(inGerman.languageCode).toBe(LanguageCode.de);
             await expect(service.create({ apiType: 'admin', marketCode: 'nope' })).rejects.toThrow(
                 'error.market-code-not-found',
             );

@@ -29,7 +29,7 @@ import {
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
-import { getDefaultMarket } from '../../../config/market/market-resolution-strategy';
+import { getDefaultMarket } from '../../../config/market/default-market';
 import {
     CACHED_SESSION_USER_SHAPE_VERSION,
     CachedSession,
@@ -277,7 +277,7 @@ export class RequestContextService {
             (ctx as any)[TRANSACTION_MANAGER_KEY] = transactionManager;
         }
         if (marketCode != null) {
-            return this.forMarketCode(ctx, marketCode, currencyCode);
+            return this.forMarketCode(ctx, marketCode, currencyCode, languageCode != null);
         }
         return currencyCode && ctx.market ? this.forCurrency(ctx, currencyCode) : ctx;
     }
@@ -289,6 +289,7 @@ export class RequestContextService {
         ctx: T,
         marketCode: string,
         currencyCode: CurrencyCode | undefined,
+        keepLanguage: boolean,
     ): Promise<T> {
         const market =
             ctx.store &&
@@ -310,8 +311,9 @@ export class RequestContextService {
         if (currencyCode && market.currencyCode !== currencyCode) {
             throw new UserInputError('error.currency-not-available', { currencyCode });
         }
+        // In the Market's language, as a request which names the Market, unless one was given
         const scope = { store: ctx.store, market, salesChannel: ctx.salesChannel };
-        return ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
+        return ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: keepLanguage }) as T;
     }
 
     /**
@@ -867,7 +869,8 @@ export class RequestContextService {
                 storeCode: store.code,
             });
         }
-        // Without a choice of the strategy, the default Market which DefaultMarketResolutionStrategy picks
+        // A strategy which returns undefined gets the default Market, as
+        // DefaultMarketResolutionStrategy picks it
         const market = resolved ?? getDefaultMarket({ store, salesChannel, markets }) ?? scope.market;
         if (market && salesChannel && !isAllowed(market)) {
             throw new UserInputError('error.market-not-allowed-in-sales-channel', {

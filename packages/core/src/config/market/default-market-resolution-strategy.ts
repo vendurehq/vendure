@@ -3,8 +3,8 @@ import { UserInputError } from '../../common/error/errors';
 import { Market } from '../../entity/market/market.entity';
 import type { Order } from '../../entity/order/order.entity';
 
+import { getDefaultMarket } from './default-market';
 import {
-    getDefaultMarket,
     MarketResolutionInput,
     MarketResolutionStrategy,
     marketSellsInto,

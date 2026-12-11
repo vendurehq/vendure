@@ -590,8 +590,9 @@ export class AssetService {
      * @description
      * Assigns the Assets to the Channel, as {@link AssetService.assignToChannel} does, without
      * checking the user's permission in that Channel. For a caller which has checked a permission
-     * that covers the Assets, such as `ProductService.assignProductsToChannel()`, which assigns
-     * the Assets of the Products.
+     * that covers the Assets, such as `ProductService.assignProductsToChannel()` and
+     * `CollectionService.assignCollectionsToChannel()`, which assign the Assets of the Products
+     * and Collections.
      *
      * @internal
      */

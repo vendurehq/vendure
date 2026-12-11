@@ -80,7 +80,7 @@ export function warnOnDroppedLayers(
     pluginName: string,
 ) {
     for (const [path, oldChain] of before) {
-        const newChain = after.get(path);
+        const newChain = after.get(path) ?? findMovedChain(oldChain, before, after);
         if (newChain === oldChain) {
             continue;
         }
@@ -104,6 +104,26 @@ export function warnOnDroppedLayers(
             );
         }
     }
+}
+
+/**
+ * The chain that a plugin gave another path, which is a chain in a list of strategies whose base
+ * class `replaceBase()` changed: a new path with every layer of the old chain.
+ */
+function findMovedChain(
+    oldChain: StrategyChain,
+    before: Map<string, StrategyChain>,
+    after: Map<string, StrategyChain>,
+): StrategyChain | undefined {
+    for (const [path, chain] of after) {
+        if (
+            !before.has(path) &&
+            oldChain.entries.every(old => chain.entries.some(e => e.layer === old.layer))
+        ) {
+            return chain;
+        }
+    }
+    return undefined;
 }
 
 /**

@@ -1553,7 +1553,8 @@ export class CollectionService implements OnModuleInit {
         const assetIds: ID[] = unique(
             ([] as ID[]).concat(...collectionsToAssign.map(c => c.assets.map(a => a.assetId))),
         );
-        await this.assetService.assignToChannel(ctx, { channelId: input.channelId, assetIds });
+        // Covered by the permission checked above, as for the Assets of a Product
+        await this.assetService.assignToChannelUnchecked(ctx, { channelId: input.channelId, assetIds });
         const changeOf = await listingChanges();
         // Filters match the same variants in every Store, and each Store's reads keep only the ones
         // it sells, so the filters are not applied again. Search indexes record collections per

@@ -880,6 +880,7 @@ describe('assign-to-channel source Channel scoping', () => {
         const GLOBAL_ADMIN_EMAIL = 'global-catalog-admin@test.com';
         const GLOBAL_READER_EMAIL = 'global-catalog-reader@test.com';
         const GLOBAL_PRODUCT_EDITOR_EMAIL = 'global-product-editor@test.com';
+        const GLOBAL_COLLECTION_EDITOR_EMAIL = 'global-collection-editor@test.com';
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
@@ -904,6 +905,15 @@ describe('assign-to-channel source Channel scoping', () => {
                     code: 'global-product-editor',
                     email: GLOBAL_PRODUCT_EDITOR_EMAIL,
                     permissions: [Permission.ReadProduct, Permission.UpdateProduct],
+                },
+                {
+                    code: 'global-collection-editor',
+                    email: GLOBAL_COLLECTION_EDITOR_EMAIL,
+                    permissions: [
+                        Permission.ReadCollection,
+                        Permission.CreateCollection,
+                        Permission.UpdateCollection,
+                    ],
                 },
             ];
             for (const { code, email, permissions } of roles) {
@@ -965,6 +975,23 @@ describe('assign-to-channel source Channel scoping', () => {
             // Restore the state the later tests expect
             await adminClient.query(removeProductFromChannelDocument, {
                 input: { channelId: attackerChannelId, productIds: ['T_3'] },
+            });
+        });
+
+        // Assigning a Collection assigns its Assets, which the Collection permissions cover
+        it('can assign a Collection without a Catalog permission', async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asUserWithCredentials(GLOBAL_COLLECTION_EDITOR_EMAIL, 'test');
+
+            const { assignCollectionsToChannel } = await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { channelId: attackerChannelId, collectionIds: ['T_2'] },
+            });
+            expect(assignCollectionsToChannel.map(c => c.id)).toEqual(['T_2']);
+
+            // Restore the state the later tests expect
+            await adminClient.asSuperAdmin();
+            await adminClient.query(removeCollectionsFromChannelDocument, {
+                input: { channelId: attackerChannelId, collectionIds: ['T_2'] },
             });
         });
 

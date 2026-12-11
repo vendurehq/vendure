@@ -1,10 +1,8 @@
-import { ID } from '@vendure/common/lib/shared-types';
 import { Request } from 'express';
 
 import { ApiType } from '../../api/common/get-api-type';
 import type { RequestContext } from '../../api/common/request-context';
 import { InjectableStrategy } from '../../common/types/injectable-strategy';
-import { idsAreEqual } from '../../common/utils';
 import { Market } from '../../entity/market/market.entity';
 import type { Order } from '../../entity/order/order.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
@@ -123,20 +121,4 @@ export interface MarketResolutionStrategy extends InjectableStrategy {
  */
 export function marketSellsInto(market: Market, countryCode: string): boolean {
     return !market.countries?.length || market.countries.some(country => country.code === countryCode);
-}
-
-/**
- * The Market of a request which names none: the SalesChannel's default Market, else the Store's
- * default Market, else the first of the Markets, among the Markets the request may be in.
- *
- * @internal
- */
-export function getDefaultMarket({
-    store,
-    salesChannel,
-    markets,
-}: Pick<MarketResolutionInput, 'store' | 'salesChannel' | 'markets'>): Market | undefined {
-    const byId = (id: ID | null | undefined) =>
-        id != null ? markets.find(market => idsAreEqual(market.id, id)) : undefined;
-    return byId(salesChannel?.defaultMarketId) ?? byId(store.defaultMarketId) ?? markets[0];
 }

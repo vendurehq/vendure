@@ -2078,8 +2078,9 @@ export class ProductVariantService {
      * Puts the shop's Listing of ProductVariants which are in the Store on sale there, or takes it
      * off sale (`APPROVED` or `PAUSED`). A variant the Store lists without a Listing gets one. It
      * publishes a {@link ListingEvent} for each variant. Requires the `UpdateCatalog` or
-     * `UpdateProduct` permission in the Store. The variants must be visible in the context; those which are not are ignored. Use
-     * `assignProductVariantsToChannel()` for variants not yet in the Store.
+     * `UpdateProduct` permission in the Store. The variants must be visible in the context; those
+     * which are not are ignored. Use `assignProductVariantsToChannel()` for variants not yet in the
+     * Store.
      *
      * @since 4.0.0
      */

@@ -438,6 +438,25 @@ describe('runPluginConfigurations() with strategy layers', () => {
         );
     });
 
+    it('does not warn when a plugin changes the base class of a chain in a list of strategies', async () => {
+        const warn = vi.spyOn(Logger, 'warn');
+        class OtherBasePrice extends TestBasePrice {}
+        @VendurePlugin({
+            configuration: cfg => {
+                const list = (cfg.authOptions as any).shopAuthenticationStrategy;
+                list[0] = replaceBase(list[0], new OtherBasePrice());
+                return cfg;
+            },
+        })
+        class ReplacingBasePlugin {}
+        const config = makeLayerConfig([ReplacingBasePlugin]);
+        (config as any).authOptions = {
+            shopAuthenticationStrategy: [composeStrategy(Layer100, new TestBasePrice())],
+        };
+        await runPluginConfigurations(config);
+        expect(warn).not.toHaveBeenCalled();
+    });
+
     it('logs a layer that a plugin composes again with another priority, which the chain ignores', async () => {
         const info = vi.spyOn(Logger, 'info');
         const config = await runPluginConfigurations(
