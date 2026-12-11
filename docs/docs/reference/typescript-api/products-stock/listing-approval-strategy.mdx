@@ -1,0 +1,132 @@
+---
+title: "ListingApprovalStrategy"
+generated: true
+---
+## ListingApprovalStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/listing-approval-strategy.ts" sourceLine="79" packageName="@vendure/core" since="4.0.0" />
+
+Decides the status of a Seller's [Listing](/reference/typescript-api/entities/listing#listing) when it is created with `createListing`. The
+default, [DefaultListingApprovalStrategy](/reference/typescript-api/products-stock/listing-approval-strategy#defaultlistingapprovalstrategy), creates every Listing `PENDING`, and an
+administrator of the Store approves it. A marketplace can approve the Listings of trusted Sellers
+at once instead.
+
+The strategy is the marketplace's approval policy, so a Listing it creates `APPROVED` needs no
+permission of the Store. Approving a Listing later, with `setListingStatus`, still needs
+`ApproveListing` in its Store.
+
+A Listing which is created `APPROVED` is checked as an approval with `setListingStatus` is: it
+fails when the variant's Product is not yet in the Store and one of its slugs is taken there.
+
+:::info
+
+This is configured via the `catalogOptions.listingApprovalStrategy` property of
+your VendureConfig.
+
+:::
+
+*Example*
+
+```ts
+import {
+    Injector,
+    ListingApprovalInput,
+    ListingApprovalStrategy,
+    ListingStatus,
+    RequestContext,
+} from '@vendure/core';
+
+// Approves the Listings of the Sellers whose `trusted` custom field is set
+export class TrustedSellerListingApprovalStrategy implements ListingApprovalStrategy {
+    getInitialStatus(ctx: RequestContext, input: ListingApprovalInput) {
+        return input.seller.customFields.trusted ? ListingStatus.APPROVED : ListingStatus.PENDING;
+    }
+}
+```
+
+```ts title="Signature"
+interface ListingApprovalStrategy extends InjectableStrategy {
+    getInitialStatus(
+        ctx: RequestContext,
+        input: ListingApprovalInput,
+    ):
+        | ListingStatus.PENDING
+        | ListingStatus.APPROVED
+        | Promise<ListingStatus.PENDING | ListingStatus.APPROVED>;
+}
+```
+* Extends: [`InjectableStrategy`](/reference/typescript-api/common/injectable-strategy#injectablestrategy)
+
+
+
+<div className="members-wrapper">
+
+### getInitialStatus
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: <a href='/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalinput'>ListingApprovalInput</a>) => | <a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.PENDING         | <a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.APPROVED         | Promise<<a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.PENDING | <a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.APPROVED>`}   />
+
+Returns the status of the new Listing: `PENDING`, to wait for an administrator of the Store,
+or `APPROVED`, to put the Seller's offer on sale at once.
+
+
+</div>
+## DefaultListingApprovalStrategy
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/default-listing-approval-strategy.ts" sourceLine="14" packageName="@vendure/core" since="4.0.0" />
+
+The default [ListingApprovalStrategy](/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalstrategy) creates every Seller Listing `PENDING`. An
+administrator with `ApproveListing` in the Store approves it with `setListingStatus`.
+
+```ts title="Signature"
+class DefaultListingApprovalStrategy implements ListingApprovalStrategy {
+    getInitialStatus() => ListingStatus.PENDING;
+}
+```
+* Implements: [`ListingApprovalStrategy`](/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalstrategy)
+
+
+
+<div className="members-wrapper">
+
+### getInitialStatus
+
+<MemberInfo kind="method" type={`() => <a href='/reference/typescript-api/entities/listing-status#listingstatus'>ListingStatus</a>.PENDING`}   />
+
+
+
+
+</div>
+## ListingApprovalInput
+
+<GenerationInfo sourceFile="packages/core/src/config/catalog/listing-approval-strategy.ts" sourceLine="17" packageName="@vendure/core" since="4.0.0" />
+
+The Listing which a [ListingApprovalStrategy](/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalstrategy) gets the initial status for.
+
+```ts title="Signature"
+interface ListingApprovalInput {
+    productVariant: ProductVariant;
+    storeId: ID;
+    seller: Seller;
+}
+```
+
+<div className="members-wrapper">
+
+### productVariant
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product-variant#productvariant'>ProductVariant</a>`}   />
+
+The ProductVariant which the Seller offers, with its Product.
+### storeId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The Store in which the Seller offers the variant.
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/seller#seller'>Seller</a>`}   />
+
+The Seller of the Listing.
+
+
+</div>

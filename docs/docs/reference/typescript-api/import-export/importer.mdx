@@ -22,7 +22,7 @@ survive it. See [FastImporterService](/reference/typescript-api/import-export/fa
 class Importer {
     parseAndImport(input: string | Stream, ctxOrLanguageCode: RequestContext | LanguageCode, reportProgress: boolean = false) => Observable<ImportProgress>;
     importProducts(ctx: RequestContext, rows: ParsedProductWithVariants[], onProgress: OnProgressFn) => Promise<string[]>;
-    getFacetValueIds(ctx: RequestContext, facets: ParsedFacet[], languageCode: LanguageCode) => Promise<ID[]>;
+    getFacetValueIds(ctx: RequestContext, facets: ParsedFacet[], languageCode: LanguageCode, errors: string[] = []) => Promise<ID[]>;
     processCustomFieldValues(customFields: { [field: string]: string }, config: CustomFieldConfig[]) => ;
 }
 ```
@@ -44,7 +44,7 @@ The `ctxOrLanguageCode` argument is used to specify the languageCode to be used 
 Imports the products specified in the rows object. Return an array of error messages.
 ### getFacetValueIds
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, facets: <a href='/reference/typescript-api/import-export/import-parser#parsedfacet'>ParsedFacet</a>[], languageCode: <a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, facets: <a href='/reference/typescript-api/import-export/import-parser#parsedfacet'>ParsedFacet</a>[], languageCode: <a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>, errors: string[] = []) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
 
 
 ### processCustomFieldValues
