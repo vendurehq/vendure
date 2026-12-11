@@ -1624,7 +1624,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         },
     );
 
-    it('get_stock_levels refuses a variant that is not in the active channel', async () => {
+    it('get_stock_levels refuses a variant that is not in the active store', async () => {
         const token = await adminAccessToken();
         // The seeded variant belongs to the default channel only, so once this grant is switched to the
         // second channel the variant is out of scope for it.
@@ -1642,7 +1642,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
 
         expect(response.body.result.isError).toBe(true);
         expect(response.body.result.content[0].text).toContain(
-            `Product variant ${String(variantId)} is not available in the active channel.`,
+            `Product variant ${String(variantId)} is not available in the active store.`,
         );
     });
 
@@ -1733,7 +1733,7 @@ describe('MCP built-in admin tools (direct mode)', () => {
         // the generic failure an unhandled database error would produce.
         expect(response.body.result.isError).toBe(true);
         expect(response.body.result.content[0].text).toContain(
-            'Stock location 99999 is not available in the active channel.',
+            'Stock location 99999 is not available in the active store.',
         );
         expect((await stockLevel()).stockOnHand).toBe(before.stockOnHand);
     });

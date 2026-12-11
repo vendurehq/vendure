@@ -81,7 +81,7 @@ then \`vendure devserver start --json\`. Otherwise run \`vendure migrate run\`.
   the admin tools of the project's running dev server as \`admin_*\` tools. Add it to a client
   with \`vendure mcp install --client <${MCP_CLIENTS.join('|')}>\`.
 - The **Store MCP** is the MCP server of \`@vendure/mcp-plugin\`, inside a running Vendure server,
-  local or deployed. Its tools work with the store's data: products, orders, customers, channels,
+  local or deployed. Its tools work with the store's data: products, orders, customers, stores,
   tax and shipping setup, and a store check.
 
 Working on the code, use the Developer MCP. Working with a running store, use the Store MCP.
@@ -103,8 +103,8 @@ discovery mode, find a tool with \`search_tools\`, then run it with the executor
 - A destructive tool first returns an \`incomplete\` result with a preview and a consent digest.
   Show the preview to the person you work for, then call the tool again with \`confirm\` set to
   the digest, inside \`input\` when you call it through an executor.
-- \`admin_set_active_channel\` selects the channel for the later calls of the same MCP connection.
-  Without it, the tools act on the default channel.
+- \`admin_set_active_store\` selects the store for the later calls of the same MCP connection.
+  Without it, the tools act on the default store.
 - If a write fails with a notice that it may still have run, check its effect with a read-only
   tool before you call it again.
 

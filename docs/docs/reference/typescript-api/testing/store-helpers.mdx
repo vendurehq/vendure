@@ -14,7 +14,7 @@ context.
 
 ```ts
 const { storeId, token } = await createStore(adminClient, { code: 'de', currencyCode: CurrencyCode.EUR });
-shopClient.setChannelToken(token);
+shopClient.setSalesChannelToken(token);
 ```
 
 ```ts title="Signature"
@@ -360,7 +360,7 @@ of the client's context. Shop API requests name it by its token.
 
 ```ts
 const { token } = await createSalesChannel(adminClient, { code: 'app' });
-shopClient.setChannelToken(token);
+shopClient.setSalesChannelToken(token);
 ```
 
 ```ts title="Signature"

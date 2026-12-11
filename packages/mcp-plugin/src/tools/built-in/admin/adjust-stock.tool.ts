@@ -61,13 +61,13 @@ export class AdjustStockTool implements McpToolHandler<AdjustStockInput> {
         const variant = await this.productVariantService.findOne(ctx, input.variantId);
         if (!variant) {
             throw new UserInputError(
-                `Product variant ${input.variantId} is not available in the active channel.`,
+                `Product variant ${input.variantId} is not available in the active store.`,
             );
         }
         const location = await this.stockLocationService.findOne(ctx, input.locationId);
         if (!location) {
             throw new UserInputError(
-                `Stock location ${input.locationId} is not available in the active channel.`,
+                `Stock location ${input.locationId} is not available in the active store.`,
             );
         }
         const change = input.delta >= 0 ? `Add ${input.delta} to` : `Remove ${-input.delta} from`;
@@ -83,12 +83,12 @@ export class AdjustStockTool implements McpToolHandler<AdjustStockInput> {
         // It comes before any other read: on MySQL and MariaDB the first plain read fixes the snapshot
         // which core's write later looks the row up in, so that snapshot must not predate the lock.
         let current = await this.findLockedStockLevel(ctx, input);
-        // The locked stock read above and the write below are not limited to the active channel, so we
-        // check the location here to avoid silently overwriting another channel's stock.
+        // The locked stock read above and the write below are not limited to the active store, so we
+        // check the location here to avoid silently overwriting another store's stock.
         const location = await this.stockLocationService.findOne(ctx, input.locationId);
         if (!location) {
             throw new UserInputError(
-                `Stock location ${input.locationId} is not available in the active channel.`,
+                `Stock location ${input.locationId} is not available in the active store.`,
             );
         }
         if (!current) {

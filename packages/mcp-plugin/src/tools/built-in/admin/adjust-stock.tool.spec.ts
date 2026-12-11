@@ -33,7 +33,7 @@ function build(location: unknown, levels: Levels, secondLockedLevels?: Levels) {
 }
 
 describe('AdjustStockTool', () => {
-    it('refuses a location the active channel cannot see, and writes nothing', async () => {
+    it('refuses a location the active store cannot see, and writes nothing', async () => {
         const { tool, update } = build(undefined, []);
 
         await expect(

@@ -95,14 +95,14 @@ async function search(
     extra: Extra = {},
 ): Promise<SearchResult> {
     const client = where.admin ? env.adminClient : env.shopClient;
-    const startToken = client.getChannelToken();
+    const startToken = client.getSalesChannelToken();
     const startStoreHeader = client.getStoreHeader();
     const startMarketCode = client.getMarketCode();
     if (where.admin && where.storeId) {
-        client.setChannelToken(null);
+        client.setSalesChannelToken(null);
         client.setStoreHeader(where.storeId);
     } else {
-        client.setChannelToken(where.token);
+        client.setSalesChannelToken(where.token);
     }
     client.setMarketCode(where.marketCode ?? null);
     try {
@@ -115,7 +115,7 @@ async function search(
     } finally {
         client.setMarketCode(startMarketCode);
         client.setStoreHeader(startStoreHeader);
-        client.setChannelToken(startToken);
+        client.setSalesChannelToken(startToken);
     }
 }
 
@@ -689,8 +689,8 @@ const sellerOnlyCatalog: SearchContractCase = {
     async run(env, f) {
         const checks = new ContractChecks();
         const { shopClient } = env;
-        const startToken = shopClient.getChannelToken();
-        shopClient.setChannelToken(f.storeC.token);
+        const startToken = shopClient.getSalesChannelToken();
+        shopClient.setSalesChannelToken(f.storeC.token);
         try {
             const catalog = await shopClient.query<{
                 product: { id: string; variants: Array<{ sku: string }> } | null;
@@ -712,7 +712,7 @@ const sellerOnlyCatalog: SearchContractCase = {
                 [f.products.lamp.productId],
             );
         } finally {
-            shopClient.setChannelToken(startToken);
+            shopClient.setSalesChannelToken(startToken);
         }
         return checks.failures;
     },

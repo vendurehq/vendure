@@ -189,7 +189,7 @@ const CREATE_MARKET = gql`
  * @example
  * ```ts
  * const { storeId, token } = await createStore(adminClient, { code: 'de', currencyCode: CurrencyCode.EUR });
- * shopClient.setChannelToken(token);
+ * shopClient.setSalesChannelToken(token);
  * ```
  *
  * @docsCategory testing
@@ -352,7 +352,7 @@ export async function createMarket(
  * @example
  * ```ts
  * const { token } = await createSalesChannel(adminClient, { code: 'app' });
- * shopClient.setChannelToken(token);
+ * shopClient.setSalesChannelToken(token);
  * ```
  *
  * @docsCategory testing

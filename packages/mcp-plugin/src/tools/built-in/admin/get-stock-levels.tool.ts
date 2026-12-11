@@ -46,7 +46,7 @@ export class GetStockLevelsTool implements McpToolHandler<GetStockLevelsInput> {
         const variant = await this.productVariantService.findOne(ctx, input.variantId, []);
         if (!variant) {
             throw new UserInputError(
-                `Product variant ${input.variantId} is not available in the active channel.`,
+                `Product variant ${input.variantId} is not available in the active store.`,
             );
         }
         const levels = await this.stockLevelService.getStockLevelsForVariant(ctx, input.variantId);

@@ -16,7 +16,7 @@ type CreatePaymentMethodToolInput = z.infer<typeof createPaymentMethodInput>;
     name: 'create_payment_method',
     toolset: 'admin',
     description:
-        'Create a payment method in the active channel. Get valid handler and checker codes and their arguments from list_payment_options.',
+        'Create a payment method in the active store. Get valid handler and checker codes and their arguments from list_payment_options.',
     keywords: [
         'accept card payments',
         'add a payment provider',

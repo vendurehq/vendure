@@ -37,8 +37,8 @@ function state(overrides: Partial<DevServerState> = {}): DevServerState {
 
 const STORE_TOOLS = [
     {
-        name: 'list_channels',
-        description: 'List channels',
+        name: 'list_stores',
+        description: 'List stores',
         inputSchema: { type: 'object', properties: {} },
         annotations: { readOnlyHint: true, destructiveHint: false },
         _meta: { 'vendure.io/keywords': ['stores'] },
@@ -95,7 +95,7 @@ describe('AdminProxy', () => {
         const store = fakeStore();
         const tools = await proxyWith(store.send).tools();
         expect(tools.map(t => [t.name, t.storeName, t.behavior])).toEqual([
-            ['admin_list_channels', 'list_channels', 'readonly'],
+            ['admin_list_stores', 'list_stores', 'readonly'],
             ['admin_create_zone', 'create_zone', 'mutating'],
             ['admin_delete_zone', 'delete_zone', 'destructive'],
         ]);
@@ -117,7 +117,7 @@ describe('AdminProxy', () => {
                 ? rpcResult({ tools: [STORE_TOOLS[1]] })
                 : rpcResult({ tools: [STORE_TOOLS[0]], nextCursor: 'page-2' });
         const tools = await proxyWith(send).tools();
-        expect(tools.map(t => t.name)).toEqual(['admin_list_channels', 'admin_create_zone']);
+        expect(tools.map(t => t.name)).toEqual(['admin_list_stores', 'admin_create_zone']);
     });
 
     it('reads the tool list again after the dev server restarts', async () => {
@@ -135,10 +135,10 @@ describe('AdminProxy', () => {
 
     it('calls the Store MCP tool by its own name', async () => {
         const store = fakeStore();
-        await proxyWith(store.send).call('admin_list_channels', { take: 5 }, signal());
+        await proxyWith(store.send).call('admin_list_stores', { take: 5 }, signal());
         expect(store.sent[0].message).toMatchObject({
             method: 'tools/call',
-            params: { name: 'list_channels', arguments: { take: 5 } },
+            params: { name: 'list_stores', arguments: { take: 5 } },
         });
     });
 
@@ -162,8 +162,8 @@ describe('AdminProxy', () => {
                 ? rpcResult({
                       structuredContent: {
                           store: { code: 'eu' },
-                          channelToken: 'eu-token',
-                          channelTokenHeader: 'vendure-sales-channel',
+                          salesChannelToken: 'eu-token',
+                          salesChannelTokenHeader: 'vendure-sales-channel',
                       },
                   })
                 : rpcResult({ content: [] }),
@@ -178,38 +178,42 @@ describe('AdminProxy', () => {
             undefined,
             'eu-token',
         ]);
-        expect(proxy.activeChannelToken).toBe('eu-token');
+        expect(proxy.activeSalesChannelToken).toBe('eu-token');
     });
 
-    it('sends the channel that set_active_channel returned as the vendure-token header', async () => {
+    it('sends the SalesChannel token in the default header when the server names none', async () => {
         const store = fakeStore(message =>
-            message.params.name === 'set_active_channel'
-                ? rpcResult({ structuredContent: { channel: { code: 'eu' }, channelToken: 'eu-token' } })
+            message.params.name === 'set_active_store'
+                ? rpcResult({ structuredContent: { store: { code: 'eu' }, salesChannelToken: 'eu-token' } })
                 : rpcResult({ content: [] }),
         );
         const proxy = proxyWith(store.send);
-        await proxy.call('admin_list_channels', {}, signal());
-        await proxy.call('admin_set_active_channel', { channelToken: 'eu-token', confirm: 'd' }, signal());
-        await proxy.call('admin_list_channels', {}, signal());
+        await proxy.call('admin_list_stores', {}, signal());
+        await proxy.call('admin_set_active_store', { token: 'eu-token', confirm: 'd' }, signal());
+        await proxy.call('admin_list_stores', {}, signal());
         const calls = store.sent.filter(r => r.message.method === 'tools/call');
-        expect(calls.map(r => r.headers['vendure-token'])).toEqual([undefined, undefined, 'eu-token']);
-        expect(proxy.activeChannelToken).toBe('eu-token');
+        expect(calls.map(r => r.headers['vendure-sales-channel-token'])).toEqual([
+            undefined,
+            undefined,
+            'eu-token',
+        ]);
+        expect(proxy.activeSalesChannelToken).toBe('eu-token');
     });
 
-    it('keeps the channel when set_active_channel only asks for consent', async () => {
+    it('keeps the active store when set_active_store only asks for consent', async () => {
         const store = fakeStore(() =>
             rpcResult({ structuredContent: { status: 'incomplete', needs: [{ kind: 'consent' }] } }),
         );
         const proxy = proxyWith(store.send);
-        await proxy.call('admin_set_active_channel', { channelToken: 'eu-token' }, signal());
-        expect(proxy.activeChannelToken).toBeUndefined();
+        await proxy.call('admin_set_active_store', { token: 'eu-token' }, signal());
+        expect(proxy.activeSalesChannelToken).toBeUndefined();
     });
 
-    it('clears a channel token the server refuses', async () => {
+    it('clears a SalesChannel token the server refuses', async () => {
         let refuse = false;
         const store = fakeStore(message => {
-            if (message.params.name === 'set_active_channel') {
-                return rpcResult({ structuredContent: { channelToken: 'gone' } });
+            if (message.params.name === 'set_active_store') {
+                return rpcResult({ structuredContent: { salesChannelToken: 'gone' } });
             }
             return refuse
                 ? {
@@ -217,26 +221,26 @@ describe('AdminProxy', () => {
                       body: {
                           statusCode: 400,
                           message:
-                              'The vendure-token query parameter or header does not name a sales channel of this server.',
+                              'The vendure-sales-channel-token query parameter or header does not name a sales channel of this server.',
                           error: 'Bad Request',
                       },
                   }
                 : rpcResult({ content: [] });
         });
         const proxy = proxyWith(store.send);
-        await proxy.call('admin_set_active_channel', { channelToken: 'gone' }, signal());
+        await proxy.call('admin_set_active_store', { token: 'gone' }, signal());
         refuse = true;
-        const result: any = await proxy.call('admin_list_channels', {}, signal());
+        const result: any = await proxy.call('admin_list_stores', {}, signal());
         expect(result.isError).toBe(true);
-        expect(result.structuredContent.error.code).toBe('mcp.admin-tools.channel-refused');
-        expect(proxy.activeChannelToken).toBeUndefined();
+        expect(result.structuredContent.error.code).toBe('mcp.admin-tools.sales-channel-refused');
+        expect(proxy.activeSalesChannelToken).toBeUndefined();
     });
 
     it('reports a stopped dev server with a fix that starts it', async () => {
         const store = fakeStore();
         const proxy = proxyWith(store.send, () => undefined);
         expect(await proxy.tools()).toEqual([]);
-        const result: any = await proxy.call('admin_list_channels', {}, signal());
+        const result: any = await proxy.call('admin_list_stores', {}, signal());
         expect(result.isError).toBe(true);
         expect(result.structuredContent.error.code).toBe('devserver.not-running');
         expect(result.structuredContent.error.fixes).toEqual([
@@ -294,7 +298,7 @@ describe('AdminProxy', () => {
     it('sends a call to the target it resolved from the state', async () => {
         const store = fakeStore();
         const proxy = proxyWith(store.send);
-        await proxy.call('admin_list_channels', {}, signal());
+        await proxy.call('admin_list_stores', {}, signal());
         expect(store.sent.map(r => r.target)).toEqual([{ url: MCP_URL, secret: 'secret-1' }]);
     });
 
@@ -319,7 +323,7 @@ describe('AdminProxy', () => {
 
     it('reports a refused secret', async () => {
         const proxy = proxyWith(async () => ({ status: 401, body: { message: 'Unauthorized' } }));
-        const result: any = await proxy.call('admin_list_channels', {}, signal());
+        const result: any = await proxy.call('admin_list_stores', {}, signal());
         expect(result.structuredContent.error.message).toContain('refused the local-trust secret');
     });
 
@@ -340,7 +344,7 @@ describe('AdminProxy', () => {
         let changes = 0;
         proxy.onListChanged(() => changes++);
         await proxy.tools();
-        await proxy.call('admin_list_channels', {}, signal());
+        await proxy.call('admin_list_stores', {}, signal());
         expect(changes).toBe(1);
         expect(proxy.unavailable()?.error?.code).toBe('devserver.not-running');
     });
@@ -353,7 +357,7 @@ describe('AdminProxy', () => {
         proxy.onListChanged(() => changes++);
         proxy.checkForChange();
         changes = 0;
-        const result: any = await proxy.call('admin_list_channels', {}, signal());
+        const result: any = await proxy.call('admin_list_stores', {}, signal());
         expect(changes).toBe(0);
         expect(result.structuredContent.error.code).toBe('mcp.admin-tools.store-unreachable');
     });
@@ -378,7 +382,7 @@ describe('AdminProxy', () => {
         );
         const write: any = await proxy.call('admin_create_zone', {}, signal());
         expect(write.structuredContent.notices[0].message).toContain('may still have run');
-        const read: any = await proxy.call('admin_list_channels', {}, signal(), { readonly: true });
+        const read: any = await proxy.call('admin_list_stores', {}, signal(), { readonly: true });
         expect(read.structuredContent.notices).toEqual([]);
     });
 
@@ -401,7 +405,7 @@ describe('AdminProxy', () => {
             return store.send(dir, message, headers, sig);
         });
         await proxy.tools();
-        await proxy.call('admin_list_channels', {}, signal());
+        await proxy.call('admin_list_stores', {}, signal());
         expect(timeouts).toEqual([
             ['tools/list', 5000],
             ['tools/call', 60000],
@@ -430,36 +434,39 @@ describe('AdminProxy', () => {
         expect(proxy.unavailable()).toBeUndefined();
     });
 
-    it('sends the channel in the header the server names', async () => {
+    it('sends the SalesChannel token in the header the server names', async () => {
         const store = fakeStore(message =>
-            message.params.name === 'set_active_channel'
+            message.params.name === 'set_active_store'
                 ? rpcResult({
-                      structuredContent: { channelToken: 'eu', channelTokenHeader: 'x-shop-channel' },
+                      structuredContent: {
+                          salesChannelToken: 'eu',
+                          salesChannelTokenHeader: 'x-shop-channel',
+                      },
                   })
                 : rpcResult({ content: [] }),
         );
         const proxy = proxyWith(store.send);
-        await proxy.call('admin_set_active_channel', { channelToken: 'eu' }, signal());
-        await proxy.call('admin_list_channels', {}, signal());
+        await proxy.call('admin_set_active_store', { token: 'eu' }, signal());
+        await proxy.call('admin_list_stores', {}, signal());
         expect(store.sent.at(-1)?.headers).toEqual({ 'x-shop-channel': 'eu' });
     });
 
-    it('keeps the channel when a 400 is not about the channel token', async () => {
+    it('keeps the active store when a 400 is not about the SalesChannel token', async () => {
         let bad = false;
         const store = fakeStore(message => {
-            if (message.params.name === 'set_active_channel') {
-                return rpcResult({ structuredContent: { channelToken: 'eu' } });
+            if (message.params.name === 'set_active_store') {
+                return rpcResult({ structuredContent: { salesChannelToken: 'eu' } });
             }
             return bad
                 ? { status: 400, body: { statusCode: 400, message: 'Unexpected token in JSON' } }
                 : rpcResult({ content: [] });
         });
         const proxy = proxyWith(store.send);
-        await proxy.call('admin_set_active_channel', { channelToken: 'eu' }, signal());
+        await proxy.call('admin_set_active_store', { token: 'eu' }, signal());
         bad = true;
-        const result: any = await proxy.call('admin_list_channels', {}, signal());
+        const result: any = await proxy.call('admin_list_stores', {}, signal());
         expect(result.structuredContent.error.code).toBe('mcp.admin-tools.store-refused');
-        expect(proxy.activeChannelToken).toBe('eu');
+        expect(proxy.activeSalesChannelToken).toBe('eu');
     });
 
     describe('watching the state file', () => {

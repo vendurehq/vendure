@@ -60,7 +60,7 @@ const TOKEN_SECRET = 'shop-tools-secret-000000000000000000000';
 // The plugin's default issuer: localhost on the port that the test server listens on.
 const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
-const CHANNEL_TOKEN_HEADER = 'vendure-token';
+const SALES_CHANNEL_TOKEN_HEADER = 'vendure-sales-channel-token';
 
 /**
  * The fixture prices the shirt's Small, Medium and Large sizes at 500.00, 600.00 and 700.00 net,
@@ -577,7 +577,7 @@ describe('MCP built-in shop tools', () => {
         shirtCollectionSlug = shirtCollection.createCollection.slug;
         await awaitRunningJobs(adminClient);
 
-        shopClient.setChannelToken(secondChannelToken);
+        shopClient.setSalesChannelToken(secondChannelToken);
         const login = await shopClient.asUserWithCredentials(customerEmail, 'test');
         if (!login || login.errorCode) {
             throw new Error(`Customer login failed: ${JSON.stringify(login)}`);
@@ -739,7 +739,7 @@ describe('MCP built-in shop tools', () => {
             baseUrl: baseUrl(),
             issuer: getIssuer(),
             vendureAuthToken: customerAuthToken,
-            channelToken: secondChannelToken,
+            salesChannelToken: secondChannelToken,
         });
     }
 
@@ -978,12 +978,12 @@ describe('MCP built-in shop tools', () => {
         expect(stored.lines[0].listPrice).toBe(2000);
     });
 
-    it('creates an anonymous cart in the channel selected by vendure-token', async () => {
+    it('creates an anonymous cart in the channel selected by vendure-sales-channel-token', async () => {
         const added = await postMcp(
             baseUrl(),
             'shop',
             callTool('add_to_cart', { variantId, quantity: 1 }, 1),
-            { headers: { [CHANNEL_TOKEN_HEADER]: secondChannelToken } },
+            { headers: { [SALES_CHANNEL_TOKEN_HEADER]: secondChannelToken } },
         );
 
         expect(added.body.result.isError).toBeUndefined();
@@ -1310,7 +1310,7 @@ describe('MCP built-in shop tools', () => {
 
     // The suite's only test of the answer to an unknown channel token: a looser duplicate in
     // mcp-transport.e2e-spec.ts accepted any status at or above 400.
-    it('rejects an invalid vendure-token instead of falling back to the default channel', async () => {
+    it('rejects an invalid vendure-sales-channel-token instead of falling back to the default channel', async () => {
         // Created here rather than shared: the second channel is deleted by an earlier test.
         const created = await createStore(adminClient, {
             code: 'shop-tools-invalid-token-channel',
@@ -1320,7 +1320,7 @@ describe('MCP built-in shop tools', () => {
         expect(created.storeId).toBeDefined();
         try {
             const response = await postMcp(baseUrl(), 'shop', callTool('get_product', { id: productId }), {
-                headers: { [CHANNEL_TOKEN_HEADER]: 'not-a-real-channel-token' },
+                headers: { [SALES_CHANNEL_TOKEN_HEADER]: 'not-a-real-channel-token' },
             });
 
             expect(response.status).toBe(400);
@@ -1468,8 +1468,8 @@ describe('MCP built-in shop tools', () => {
         expect(await search('shirt product')).toEqual({ names: [], total: 0 });
     });
 
-    // #3777 — a product disabled in the active channel only is hidden from the shop tools
-    it('hides a product disabled in the active channel from search_products and get_product', async () => {
+    // #3777 — a product disabled in the active store only is hidden from the shop tools
+    it('hides a product disabled in the active store from search_products and get_product', async () => {
         const { products } = await adminClient.query(gql`
             query TestProductId {
                 products(options: { filter: { name: { eq: "Test Product" } } }) {
@@ -1673,7 +1673,7 @@ describe('MCP built-in shop tools', () => {
         }
     });
 
-    it('search_products prices a product from the variants in the active channel only', async () => {
+    it('search_products prices a product from the variants in the active store only', async () => {
         // A channel holding the Small and Medium shirt only; the Large one stays in the default
         // channel alone. Created here rather than shared: the second channel is deleted by an
         // earlier test.
@@ -1704,7 +1704,7 @@ describe('MCP built-in shop tools', () => {
                     },
                 },
             );
-            expect(await shirtRange({ [CHANNEL_TOKEN_HEADER]: created.token })).toEqual({
+            expect(await shirtRange({ [SALES_CHANNEL_TOKEN_HEADER]: created.token })).toEqual({
                 ...SHIRT_SMALL_TO_MEDIUM,
                 currencyCode: defaultCurrencyCode,
             });
