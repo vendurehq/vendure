@@ -1464,7 +1464,7 @@
                   "title": "AddStrategyToList",
                   "slug": "add-strategy-to-list",
                   "file": "docs/reference/typescript-api/configuration/add-strategy-to-list.mdx",
-                  "lastModified": "2026-11-11T10:16:09Z"
+                  "lastModified": "2026-12-11T15:26:13+01:00"
                 },
                 {
                   "title": "ApiOptions",
@@ -1482,7 +1482,7 @@
                   "title": "ComposeStrategy",
                   "slug": "compose-strategy",
                   "file": "docs/reference/typescript-api/configuration/compose-strategy.mdx",
-                  "lastModified": "2026-11-13T16:01:44Z"
+                  "lastModified": "2026-12-11T15:26:13+01:00"
                 },
                 {
                   "title": "DefaultConfig",
@@ -2396,7 +2396,7 @@
                   "title": "Store",
                   "slug": "store",
                   "file": "docs/reference/typescript-api/entities/store.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-11T15:26:13+01:00"
                 },
                 {
                   "title": "StoreAssignment",
@@ -2420,7 +2420,7 @@
                   "title": "StoreGlobalCatalog",
                   "slug": "store-global-catalog",
                   "file": "docs/reference/typescript-api/entities/store-global-catalog.mdx",
-                  "lastModified": "2026-12-03T14:54:52Z"
+                  "lastModified": "2026-12-11T15:26:13+01:00"
                 },
                 {
                   "title": "StoreLink",
@@ -2884,7 +2884,7 @@
                   "title": "MarketResolutionStrategy",
                   "slug": "market-resolution-strategy",
                   "file": "docs/reference/typescript-api/markets/market-resolution-strategy.mdx",
-                  "lastModified": "2026-12-10T11:01:20+01:00"
+                  "lastModified": "2026-12-11T15:26:13+01:00"
                 }
               ],
               "lastModified": "2026-12-06T10:11:30Z"
@@ -4220,7 +4220,7 @@
                   "title": "RequestContextService",
                   "slug": "request-context-service",
                   "file": "docs/reference/typescript-api/request/request-context-service.mdx",
-                  "lastModified": "2026-12-11T14:31:46+01:00"
+                  "lastModified": "2026-12-11T15:26:13+01:00"
                 },
                 {
                   "title": "SerializedMarket",
@@ -4670,7 +4670,7 @@
                   "title": "ProductVariantService",
                   "slug": "product-variant-service",
                   "file": "docs/reference/typescript-api/services/product-variant-service.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-11T15:26:13+01:00"
                 },
                 {
                   "title": "ProductVariantStoreListing",
