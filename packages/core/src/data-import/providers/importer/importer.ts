@@ -226,10 +226,7 @@ export class Importer {
         }
         const priceFactor = 10 ** getMoneyPrecision(this.configService.entityOptions.moneyStrategy);
         await this.fastImporter.initialize(ctx);
-        errors = errors.concat(
-            this.getSkippedStoreValueErrors(ctx, rows),
-            this.getSkippedFacetErrors(ctx, rows),
-        );
+        errors = errors.concat(this.getSkippedStoreValueErrors(ctx, rows));
         // The ProductVariants this import creates: a later row with the same SKU does not update them
         const createdVariantIds = new Set<string>();
         // The existing ProductVariants this import updates: a later row with the same SKU is an error
@@ -292,11 +289,15 @@ export class Importer {
             }
             const productCustomFields = (fields: { [name: string]: string }) =>
                 this.processRowCustomFields(fields, this.configService.customFields.Product, isUpdate);
-            const productFacets = this.getImportedFacets(ctx, product.facets);
-            const productFacetValueIds = await this.getFacetValueIds(ctx, productFacets, ctx.languageCode);
+            const productFacetValueIds = await this.getFacetValueIds(
+                ctx,
+                product.facets,
+                ctx.languageCode,
+                errors,
+            );
             const productInput = {
                 featuredAssetId: productAssets.length ? productAssets[0].id : undefined,
-                facetValueIds: isUpdate && !productFacets.length ? undefined : productFacetValueIds,
+                facetValueIds: isUpdate && !product.facets.length ? undefined : productFacetValueIds,
                 translations: product.translations.map(translation => {
                     return {
                         languageCode: translation.languageCode,
@@ -400,10 +401,10 @@ export class Importer {
                 if (createVariantAssets.errors.length) {
                     errors = errors.concat(createVariantAssets.errors);
                 }
-                const variantFacets = this.getImportedFacets(ctx, variant.facets);
+                const variantFacets = variant.facets;
                 let facetValueIds: ID[] = [];
                 if (0 < variantFacets.length) {
-                    facetValueIds = await this.getFacetValueIds(ctx, variantFacets, languageCode);
+                    facetValueIds = await this.getFacetValueIds(ctx, variantFacets, languageCode, errors);
                 }
                 const variantCustomFieldValues = (fields: { [name: string]: string }) =>
                     this.processRowCustomFields(
@@ -480,10 +481,16 @@ export class Importer {
         return errors;
     }
 
+    /**
+     * The ids of the FacetValues of a row, which are found by name, or created with their Facet.
+     * A Seller import uses the global Facets and FacetValues and creates none, since a Seller owns
+     * no Facets: a value which is not found is left out, with an error in `errors`.
+     */
     protected async getFacetValueIds(
         ctx: RequestContext,
         facets: ParsedFacet[],
         languageCode: LanguageCode,
+        errors: string[] = [],
     ): Promise<ID[]> {
         const facetValueIds: ID[] = [];
         for (const item of facets) {
@@ -504,6 +511,9 @@ export class Importer {
                 if (existing) {
                     facetEntity = existing;
                     await this.assignToImportChannel(ctx, Facet, facetEntity.id);
+                } else if (ctx.isSellerContext) {
+                    this.addMissingSellerFacetError(errors, facetName, valueName);
+                    continue;
                 } else {
                     facetEntity = await this.facetService.create(ctx, {
                         isPrivate: false,
@@ -529,6 +539,9 @@ export class Importer {
                 if (existing) {
                     facetValueEntity = existing;
                     await this.assignToImportChannel(ctx, FacetValue, facetValueEntity.id);
+                } else if (ctx.isSellerContext) {
+                    this.addMissingSellerFacetError(errors, facetName, valueName);
+                    continue;
                 } else {
                     facetValueEntity = await this.facetValueService.create(ctx, facetEntity, {
                         code: normalizeString(valueName, '-'),
@@ -816,23 +829,13 @@ export class Importer {
     }
 
     /**
-     * The Facet values of a row which the import assigns. A Seller import assigns none: a Seller
-     * can neither own a Facet nor read one it does not own, so it cannot find or create them.
+     * One error for each Facet value which a Seller import does not find, however many rows use it.
      */
-    private getImportedFacets(ctx: RequestContext, facets: ParsedFacet[]): ParsedFacet[] {
-        return ctx.isSellerContext ? [] : facets;
-    }
-
-    /**
-     * One error if a Seller import has rows with Facet values, which it does not assign.
-     */
-    private getSkippedFacetErrors(ctx: RequestContext, rows: ParsedProductWithVariants[]): string[] {
-        const hasFacets = rows.some(
-            ({ product, variants }) => product.facets.length || variants.some(v => v.facets.length),
-        );
-        return ctx.isSellerContext && hasFacets
-            ? ['Facets are not imported in a Seller context, so the rows were imported without them.']
-            : [];
+    private addMissingSellerFacetError(errors: string[], facetName: string, valueName: string) {
+        const error = `The Facet value "${facetName}:${valueName}" does not exist. A Seller import only assigns existing global Facet values, so it was not assigned`;
+        if (!errors.includes(error)) {
+            errors.push(error);
+        }
     }
 
     /**

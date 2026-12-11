@@ -4,6 +4,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { Owned } from '../../../common/types/common-types';
 import { idsAreEqual } from '../../../common/utils';
+import { sellerReadsGlobalRows } from '../../../connection/seller-read-scope';
 import { EntityOwner } from '../../../connection/types';
 
 /**
@@ -101,7 +102,8 @@ export function toOwnerResult(entity: Owned): { kind: OwnerKind; storeId: ID | n
 
 /**
  * @description
- * True if the entity can be read in the context, as {@link getReadableOwners} defines it.
+ * True if the entity can be read in the context, as {@link getReadableOwners} defines it. A Seller
+ * context also reads the global Facets and FacetValues (see `restrictToSellerRows()`).
  *
  * @internal
  */
@@ -110,7 +112,10 @@ export function isReadableOwned(ctx: RequestContext, entity: Owned): boolean {
         return true;
     }
     if (ctx.isSellerContext) {
-        return entity.ownerSellerId != null && idsAreEqual(entity.ownerSellerId, ctx.sellerId);
+        if (entity.ownerSellerId != null) {
+            return idsAreEqual(entity.ownerSellerId, ctx.sellerId);
+        }
+        return entity.ownerStoreId == null && sellerReadsGlobalRows(entity);
     }
     return isVisibleInStore(entity, ctx.store?.id);
 }
@@ -150,8 +155,9 @@ export function isVisibleInStore(entity: Owned, storeId: ID | null | undefined):
 /**
  * @description
  * The FacetValues of an entity which the context does not see: those which are not assigned to the
- * context's Store, and those owned by another Store. An input which sets an entity's FacetValues
- * lists only the ones the context sees, so these are kept.
+ * context's Store, and those owned by another Store. A Seller context, which reads no Store's rows,
+ * sees the global ones only. An input which sets an entity's FacetValues lists only the ones the
+ * context sees, so these are kept.
  *
  * Requires `channels` to be loaded on each FacetValue.
  *
@@ -161,6 +167,9 @@ export function getFacetValuesHiddenFromContext<T extends Owned & { channels: Ar
     ctx: RequestContext,
     facetValues: T[],
 ): T[] {
+    if (ctx.isSellerContext) {
+        return facetValues.filter(fv => !isReadableOwned(ctx, fv));
+    }
     return facetValues.filter(
         fv =>
             // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store id = Channel id.

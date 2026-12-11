@@ -77,6 +77,8 @@ export type ProductVariantSkuMatch = { id: ID; sku: string; productId: ID };
  * types a Seller may own, and writes the prices to the Seller's base lists, which the Seller must
  * have for each currency. Like a shared import it writes no Store rows, also when the context has a
  * Store: a Seller's ProductVariants reach a Store through its Listings, which the Store approves.
+ * A Seller owns no Facets, so its Products and ProductVariants use global FacetValues, which the
+ * {@link Importer} finds by name. Like slugs and SKUs, the given FacetValue ids are not checked.
  *
  * The service is a singleton, and `initialize()` sets the context of every later call, which
  * The `ctx` parameter on each import method (added in 4.0.0) lets callers pass a per-call

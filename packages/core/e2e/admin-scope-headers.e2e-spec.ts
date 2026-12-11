@@ -25,6 +25,7 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import {
+    assignFacetsToChannelDocument,
     createAdministratorDocument,
     createCollectionDocument,
     createFacetDocument,
@@ -289,6 +290,91 @@ const sellerReadsDocument = gql`
             items {
                 id
             }
+        }
+    }
+`;
+
+const sellerFacetReadsDocument = gql`
+    query SellerFacetReads(
+        $codes: [String!]!
+        $globalFacetId: ID!
+        $globalFacetIdFilter: String!
+        $storeFacetId: ID!
+    ) {
+        facets(options: { filter: { code: { in: $codes } } }) {
+            items {
+                code
+            }
+        }
+        globalFacet: facet(id: $globalFacetId) {
+            values {
+                code
+            }
+        }
+        storeFacet: facet(id: $storeFacetId) {
+            id
+        }
+        facetValues(options: { filter: { facetId: { eq: $globalFacetIdFilter } } }) {
+            items {
+                code
+            }
+        }
+    }
+`;
+
+const createProductWithFacetValuesDocument = gql`
+    mutation CreateProductWithFacetValues($input: CreateProductInput!) {
+        createProduct(input: $input) {
+            id
+            facetValues {
+                code
+            }
+        }
+    }
+`;
+
+const updateProductFacetValuesDocument = gql`
+    mutation UpdateProductFacetValues($input: UpdateProductInput!) {
+        updateProduct(input: $input) {
+            id
+            facetValues {
+                code
+            }
+        }
+    }
+`;
+
+const createVariantsWithFacetValuesDocument = gql`
+    mutation CreateVariantsWithFacetValues($input: [CreateProductVariantInput!]!) {
+        createProductVariants(input: $input) {
+            id
+            facetValues {
+                code
+            }
+        }
+    }
+`;
+
+const updateFacetForSellerDocument = gql`
+    mutation UpdateFacetForSeller($input: UpdateFacetInput!) {
+        updateFacet(input: $input) {
+            id
+        }
+    }
+`;
+
+const deleteFacetForSellerDocument = gql`
+    mutation DeleteFacetForSeller($id: ID!) {
+        deleteFacet(id: $id, force: true) {
+            result
+        }
+    }
+`;
+
+const updateFacetValuesForSellerDocument = gql`
+    mutation UpdateFacetValuesForSeller($input: [UpdateFacetValueInput!]!) {
+        updateFacetValues(input: $input) {
+            id
         }
     }
 `;
@@ -1056,6 +1142,154 @@ describe('Admin API Store and Seller headers', () => {
                 expect(updateProductOption).toEqual({ id: optionId, code: `acme-xl-${name}` });
             });
         }
+
+        // A Seller reads the platform's global Facets and uses their values on its own Products. It
+        // reads no Store's Facets or values, and edits no Facet
+        describe('Facets', () => {
+            const facets = { globalId: '', storeId: '', globalValueId: '', storeValueId: '' };
+
+            beforeAll(async () => {
+                await adminClient.asSuperAdmin();
+                adminClient.setChannelToken(null);
+                adminClient.setSellerHeader(undefined);
+                adminClient.setStoreHeader(undefined);
+                const { createFacet: globalFacet } = await adminClient.query(createFacetDocument, {
+                    input: {
+                        code: 'material',
+                        isPrivate: false,
+                        translations: [{ languageCode: LanguageCode.en, name: 'Material' }],
+                        values: [
+                            {
+                                code: 'steel',
+                                translations: [{ languageCode: LanguageCode.en, name: 'Steel' }],
+                            },
+                        ],
+                    },
+                });
+                facets.globalId = globalFacet.id;
+                facets.globalValueId = globalFacet.values[0].id;
+                await adminClient.query(assignFacetsToChannelDocument, {
+                    input: { facetIds: [facets.globalId], channelId: m.megaMart.id },
+                });
+                adminClient.setStoreHeader(m.megaMart.id);
+                const { createFacet: storeFacet } = await adminClient.query(createFacetDocument, {
+                    input: {
+                        code: 'mega-range',
+                        isPrivate: false,
+                        translations: [{ languageCode: LanguageCode.en, name: 'Mega range' }],
+                    },
+                });
+                facets.storeId = storeFacet.id;
+                // A value of MegaMart on the global Facet
+                const { createFacetValue } = await adminClient.query(createFacetValueDocument, {
+                    input: {
+                        facetId: facets.globalId,
+                        code: 'mega-steel',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Mega steel' }],
+                    },
+                });
+                facets.storeValueId = createFacetValue.id;
+                adminClient.setStoreHeader(undefined);
+            });
+
+            for (const actor of actors) {
+                for (const storeHeader of [false, true]) {
+                    const label = storeHeader ? 'with the Store header' : 'without a Store header';
+
+                    it(`as a ${actor}, reads the global Facets and values only, ${label}`, async () => {
+                        await actAs(actor, storeHeader ? m.megaMart.id : undefined);
+                        const result = await adminClient.query(sellerFacetReadsDocument, {
+                            codes: ['material', 'mega-range'],
+                            globalFacetId: facets.globalId,
+                            globalFacetIdFilter: facets.globalId,
+                            storeFacetId: facets.storeId,
+                        });
+                        expect(result).toEqual({
+                            facets: { items: [{ code: 'material' }] },
+                            globalFacet: { values: [{ code: 'steel' }] },
+                            storeFacet: null,
+                            facetValues: { items: [{ code: 'steel' }] },
+                        });
+                    });
+                }
+
+                it(`as a ${actor}, assigns a global FacetValue to its own Product and variant`, async () => {
+                    await actAs(actor);
+                    const name = actor === 'seller admin' ? 'seller-admin' : 'global-admin';
+                    // A Store's value is not read, so it is not assigned
+                    const facetValueIds = [facets.globalValueId, facets.storeValueId];
+                    const { createProduct } = await adminClient.query(createProductWithFacetValuesDocument, {
+                        input: {
+                            facetValueIds,
+                            translations: [
+                                {
+                                    languageCode: LanguageCode.en,
+                                    name: `Acme pot ${name}`,
+                                    slug: `acme-pot-${name}`,
+                                    description: '',
+                                },
+                            ],
+                        },
+                    });
+                    expect(createProduct.facetValues).toEqual([{ code: 'steel' }]);
+                    const { createProductVariants } = await adminClient.query(
+                        createVariantsWithFacetValuesDocument,
+                        {
+                            input: [
+                                {
+                                    productId: createProduct.id,
+                                    sku: `ACME-POT-${name}`,
+                                    facetValueIds,
+                                    prices: [{ currencyCode: CurrencyCode.EUR, price: 2000 }],
+                                    optionIds: [],
+                                    translations: [
+                                        { languageCode: LanguageCode.en, name: `Acme pot ${name}` },
+                                    ],
+                                },
+                            ],
+                        },
+                    );
+                    expect(createProductVariants[0].facetValues).toEqual([{ code: 'steel' }]);
+
+                    // An update replaces the values, and removes a global one
+                    const { updateProduct: cleared } = await adminClient.query(
+                        updateProductFacetValuesDocument,
+                        {
+                            input: { id: createProduct.id, facetValueIds: [] },
+                        },
+                    );
+                    expect(cleared.facetValues).toEqual([]);
+                    const { updateProduct } = await adminClient.query(updateProductFacetValuesDocument, {
+                        input: { id: rows.sellerProductId, facetValueIds },
+                    });
+                    expect(updateProduct.facetValues).toEqual([{ code: 'steel' }]);
+                });
+
+                it(`as a ${actor}, cannot create, update or delete a Facet or FacetValue`, async () => {
+                    await actAs(actor);
+                    // UpdateFacet and DeleteFacet do not apply to a Seller, also through a global
+                    // assignment, and the service refuses an edit of a global Facet too
+                    await expect(
+                        adminClient.query(updateFacetForSellerDocument, {
+                            input: { id: facets.globalId, code: 'material-2' },
+                        }),
+                    ).rejects.toThrow(NOT_AUTHORIZED);
+                    await expect(
+                        adminClient.query(deleteFacetForSellerDocument, { id: facets.globalId }),
+                    ).rejects.toThrow(NOT_AUTHORIZED);
+                    await expect(
+                        adminClient.query(updateFacetValuesForSellerDocument, {
+                            input: [{ id: facets.globalValueId, code: 'steel-2' }],
+                        }),
+                    ).rejects.toThrow(NOT_AUTHORIZED);
+                    await expect(
+                        adminClient.query(createFacetValueDocument, {
+                            input: { facetId: facets.globalId, code: 'acme-steel', translations: [] },
+                        }),
+                    ).rejects.toThrow(NOT_AUTHORIZED);
+                });
+            }
+        });
 
         it('a global admin outside a Seller context still reads every row', async () => {
             await adminClient.asSuperAdmin();

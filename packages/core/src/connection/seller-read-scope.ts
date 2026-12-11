@@ -9,7 +9,9 @@ import { Seller } from '../entity/seller/seller.entity';
  * @description
  * How the rows of an entity type belong to a Seller, which decides what a Seller context reads:
  *
- * - `owned`: an {@link Owned} entity, the Seller's when `ownerSellerId` is the Seller.
+ * - `owned`: an {@link Owned} entity, the Seller's when `ownerSellerId` is the Seller. With
+ *   `includesGlobal`, a Seller also reads the global rows, as it reads the platform's Facets and
+ *   FacetValues to use them on its own Products.
  * - `ownedVia`: a child of an Owned entity, such as a ProductVariant of its Product.
  * - `sellerRecord`: a row with a `sellerId` column, such as an Order or a Listing of the Seller.
  *   A context with a Store reads only those in that Store, or in none, when the row has a
@@ -20,7 +22,7 @@ import { Seller } from '../entity/seller/seller.entity';
  * @internal
  */
 export type SellerReadShape =
-    | { kind: 'owned' }
+    | { kind: 'owned'; includesGlobal: boolean }
     | { kind: 'ownedVia'; relation: RelationMetadata; foreignKey: string }
     | { kind: 'sellerRecord'; hasStoreId: boolean }
     | { kind: 'seller' }
@@ -53,6 +55,32 @@ const SELLER_ROW_PARENTS: Readonly<Record<string, string>> = {
     ProductOption: 'group',
 };
 
+/**
+ * The Owned entity types whose global rows a Seller reads, by entity name: the platform's one
+ * taxonomy, which a Seller uses on its own Products but does not own: a Seller owns no Facets.
+ */
+const SELLER_READS_GLOBAL_ROWS: ReadonlySet<string> = new Set(['Facet', 'FacetValue']);
+
+/**
+ * @description
+ * True if a Seller context reads the global rows of the entity's type, as well as its own: those
+ * of Facets and FacetValues.
+ *
+ * @internal
+ */
+export function sellerReadsGlobalRows(entity: object): boolean {
+    for (
+        let prototype = Object.getPrototypeOf(entity);
+        prototype && prototype !== Object.prototype;
+        prototype = Object.getPrototypeOf(prototype)
+    ) {
+        if (SELLER_READS_GLOBAL_ROWS.has(prototype.constructor.name)) {
+            return true;
+        }
+    }
+    return false;
+}
+
 function getSellerRowParentProperty(metadata: EntityMetadata): string | undefined {
     for (const target of metadata.inheritanceTree) {
         const property = SELLER_ROW_PARENTS[target.name];
@@ -68,7 +96,12 @@ function computeSellerReadShape(metadata: EntityMetadata): SellerReadShape {
         return { kind: 'seller' };
     }
     if (metadata.findColumnsWithPropertyPath('ownerSellerId').length) {
-        return { kind: 'owned' };
+        return {
+            kind: 'owned',
+            includesGlobal: metadata.inheritanceTree.some(target =>
+                SELLER_READS_GLOBAL_ROWS.has(target.name),
+            ),
+        };
     }
     if (metadata.findColumnsWithPropertyPath('sellerId').length) {
         return {
@@ -108,8 +141,8 @@ export function readsSellerRowsOnly(ctx: RequestContext | undefined): boolean {
 /**
  * @description
  * Limits the query to the rows of the context's Seller, as {@link SellerReadShape} defines them:
- * the rows it owns, the children of those, and its records, which a context with a Store reads in
- * that Store only. An entity type with no rows of a Seller matches nothing. Returns false in that
+ * the rows it owns (and the global Facets and FacetValues), the children of those, and its records,
+ * which a context with a Store reads in that Store only. An entity type with no rows of a Seller matches nothing. Returns false in that
  * case, so a caller may skip the query.
  *
  * @internal
@@ -128,7 +161,12 @@ export function restrictToSellerRows<T extends ObjectLiteral>(
             qb.andWhere(`${alias}.id = :${sellerParam}`, { [sellerParam]: sellerId });
             return true;
         case 'owned':
-            qb.andWhere(`${alias}.ownerSellerId = :${sellerParam}`, { [sellerParam]: sellerId });
+            qb.andWhere(
+                shape.includesGlobal
+                    ? `(${alias}.ownerSellerId = :${sellerParam} OR (${alias}.ownerSellerId IS NULL AND ${alias}.ownerStoreId IS NULL))`
+                    : `${alias}.ownerSellerId = :${sellerParam}`,
+                { [sellerParam]: sellerId },
+            );
             return true;
         case 'ownedVia': {
             const parentAlias = `${alias}__sellerParent`;
