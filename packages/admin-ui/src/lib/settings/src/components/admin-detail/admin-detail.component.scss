@@ -17,3 +17,9 @@ ul.nav {
     font-size: var(--font-size-xs);
     color: var(--color-text-200);
 }
+
+// Roles sit in the main column next to the sidebar, which can be narrower than the permission
+// table, so the table scrolls sideways rather than spilling out of its card.
+vdr-permission-grid {
+    overflow-x: auto;
+}
