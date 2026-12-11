@@ -232,7 +232,8 @@ describe('Catalog in a global context without a Store', () => {
         const { search } = await adminClient.query(searchProductsAdminDocument, {
             input: { term: 'Global ctx variant', groupByProduct: false },
         });
-        expect(search.items.map(i => i.sku)).toEqual(['GLOBAL-CTX-1']);
+        // MySQL and MariaDB match any word of the term, so other variants may match too
+        expect(search.items.map(i => i.sku)).toContain('GLOBAL-CTX-1');
     });
 
     describe('reads', () => {
