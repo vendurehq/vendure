@@ -10,7 +10,7 @@ import { getInviteDaysLeft } from './administrator-invite-utils';
     selector: 'vdr-administrator-invite-status',
     template: `
         <ng-container *ngIf="invite; else active">
-            <vdr-chip *ngIf="invite.status === 'EXPIRED'; else pending" colorType="error">
+            <vdr-chip *ngIf="invite.status === 'EXPIRED'; else pending">
                 {{ 'admin.invite-status-expired' | translate }}
             </vdr-chip>
             <ng-template #pending>
