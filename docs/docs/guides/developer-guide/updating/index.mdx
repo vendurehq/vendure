@@ -89,8 +89,9 @@ This adds about 32 MB to your install, unless your project uses the same TypeScr
 
 #### Moving to TypeScript 7
 
-The `@nestjs/graphql` compiler plugin (for code-first GraphQL) and `nest build` do not work with TypeScript 7,
-because they use the compiler API of TypeScript 5 and 6. If your project uses one of them, stay on TypeScript 5.x.
+The `@nestjs/graphql` compiler plugin (for code-first GraphQL) and the Nest CLI (`nest build`, `nest start`) do not
+work with TypeScript 7, because they use the compiler API of TypeScript 5 and 6. If your project uses one of them,
+stay on TypeScript 5.x. See [nestjs/nest-cli#3479](https://github.com/nestjs/nest-cli/issues/3479).
 
 1. Update the `typescript` dev dependency to `"~7.1.1-rc"`. This is the range that `@vendure/cli` and
    `@vendure/dashboard` use, so your project only installs one copy of TypeScript.
@@ -138,7 +139,9 @@ because they use the compiler API of TypeScript 5 and 6. If your project uses on
    The override keeps the TypeScript versions that `@nestjs/graphql` accepts and adds TypeScript 7, so it also
    works in workspaces where another package (such as a storefront) uses TypeScript 6. `@nestjs/graphql` only uses
    TypeScript for its optional compiler plugin.
-   New projects created with npm include this. pnpm, Yarn and Bun are not affected.
+   New projects created with npm include this. pnpm, Yarn and Bun are not affected. You can remove the override
+   when `@nestjs/graphql` accepts TypeScript 7 in its peer range
+   (see [nestjs/graphql#4296](https://github.com/nestjs/graphql/issues/4296)).
 
    ```diff title="package.json"
    {
