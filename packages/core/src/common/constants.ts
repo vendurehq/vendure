@@ -219,6 +219,7 @@ export const CacheKey = {
         `ActiveTaxZone_PPA:${ctx.store?.id ?? ''}:${ctx.market?.id ?? ''}:${orderId ?? ''}`,
     CollectionVariantCounts: 'CollectionService.getProductVariantCounts',
     CollectionVariantCountLoader: 'CollectionEntityResolver.productVariantCountLoader',
+    CollectionReadableLoader: 'CollectionEntityResolver.readableLoader',
     CollectionBreadcrumbs: 'CollectionService.getBreadcrumbsForMany',
     ProductChannelsLoader: 'ProductAdminEntityResolver.channelsLoader',
     ProductEnabledInChannelLoader: 'ProductAdminEntityResolver.enabledInChannelLoader',

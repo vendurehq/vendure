@@ -2551,9 +2551,11 @@ describe('Collection resolver', () => {
         let parentId: string;
         let childId: string;
         // Expected counts come from `productVariants.totalItems`, which is resolved independently
-        // of `productVariantCount`. Earlier tests delete some of the fixture variants.
+        // of `productVariantCount`. Earlier tests delete some of the fixture variants. The Shop API
+        // counts only the variants it shows, so each API has its own counts.
         let expectedParentCount: number;
         let expectedChildCount: number;
+        const shopExpected = { parent: 0, child: 0 };
 
         beforeAll(async () => {
             const createFilteredCollection = async (slug: string, facetCode: string, parent?: string) => {
@@ -2586,6 +2588,21 @@ describe('Collection resolver', () => {
             });
             expectedParentCount = parent!.productVariants.totalItems;
             expectedChildCount = child!.productVariants.totalItems;
+            for (const key of ['parent', 'child'] as const) {
+                const { collection } = await shopClient.query(getCollectionVariantCountDocument, {
+                    id: key === 'parent' ? parentId : childId,
+                });
+                shopExpected[key] = collection?.productVariants.totalItems ?? 0;
+            }
+        });
+
+        // v4 channels review #16: the Shop API count leaves out the variants the Shop API does not show
+        it('the Shop API counts only the variants which it shows', async () => {
+            for (const id of [parentId, childId]) {
+                const { collection } = await shopClient.query(getCollectionVariantCountDocument, { id });
+                expect(collection?.productVariantCount).toBe(collection?.productVariants.totalItems);
+            }
+            expect(shopExpected.child).toBeGreaterThan(0);
         });
 
         it('counts are correct when queried directly', async () => {
@@ -2603,6 +2620,10 @@ describe('Collection resolver', () => {
 
         for (const apiName of ['admin', 'shop'] as const) {
             const client = () => (apiName === 'admin' ? adminClient : shopClient);
+            const counts = () =>
+                apiName === 'admin'
+                    ? { parent: expectedParentCount, child: expectedChildCount }
+                    : shopExpected;
 
             it(`${apiName} API: children not included in items (topLevelOnly)`, async () => {
                 const { collections } = await client().query(getCollectionListVariantCountsDocument, {
@@ -2610,7 +2631,7 @@ describe('Collection resolver', () => {
                 });
                 expect(collections.items.map(i => i.id)).toEqual([parentId]);
                 expect(collections.items[0].children).toEqual([
-                    { id: childId, productVariantCount: expectedChildCount },
+                    { id: childId, productVariantCount: counts().child },
                 ]);
             });
 
@@ -2619,9 +2640,9 @@ describe('Collection resolver', () => {
                     options: { filter: { id: { in: [parentId, childId] } } },
                 });
                 const parent = collections.items.find(i => i.id === parentId);
-                expect(parent?.children).toEqual([{ id: childId, productVariantCount: expectedChildCount }]);
+                expect(parent?.children).toEqual([{ id: childId, productVariantCount: counts().child }]);
                 expect(collections.items.find(i => i.id === childId)?.productVariantCount).toBe(
-                    expectedChildCount,
+                    counts().child,
                 );
             });
 
@@ -2630,7 +2651,7 @@ describe('Collection resolver', () => {
                     options: { topLevelOnly: true, filter: { id: { eq: parentId } } },
                 });
                 expect(collections.items[0].children).toEqual([
-                    { id: childId, productVariantCount: expectedChildCount },
+                    { id: childId, productVariantCount: counts().child },
                 ]);
             });
 
@@ -2641,8 +2662,8 @@ describe('Collection resolver', () => {
                 expect(collections.items).toEqual([
                     {
                         id: childId,
-                        productVariantCount: expectedChildCount,
-                        parent: { id: parentId, productVariantCount: expectedParentCount },
+                        productVariantCount: counts().child,
+                        parent: { id: parentId, productVariantCount: counts().parent },
                     },
                 ]);
             });

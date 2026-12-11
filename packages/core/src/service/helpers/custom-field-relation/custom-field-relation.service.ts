@@ -23,7 +23,7 @@ import { ChannelAssignmentService } from '../channel-assignment/channel-assignme
 import { getReadPoolId, restrictToPool } from '../utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../utils/store-scope';
 
-import { getRelationTargetScope } from './relation-target-scope';
+import { getRelationTargetScope, restrictToReadableOwnersAndCustomers } from './relation-target-scope';
 
 @Injectable()
 export class CustomFieldRelationService {
@@ -252,6 +252,9 @@ export class CustomFieldRelationService {
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, 'target', storeId);
             }
+        }
+        if (!readsSellerRowsOnly(ctx)) {
+            restrictToReadableOwnersAndCustomers(ctx, qb, 'target', scope, channelId);
         }
         if (scope.poolScoped && !readsSellerRowsOnly(ctx)) {
             const poolId = await getReadPoolId(ctx, this.connection);

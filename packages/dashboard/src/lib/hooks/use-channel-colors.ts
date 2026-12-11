@@ -37,7 +37,7 @@ function normalizeChannelColors(value: unknown): ChannelColorMap {
 
 export function useChannelColors() {
     const queryClient = useQueryClient();
-    const { hasPermissions } = usePermissions();
+    const { hasGlobalPermissions } = usePermissions();
     const query = useQuery({
         queryKey,
         queryFn: () => api.query(getSettingsStoreValueDocument, { key: CHANNEL_COLOR_SETTINGS_KEY }),
@@ -85,7 +85,8 @@ export function useChannelColors() {
         colors,
         getColor: (channelId: string): ChannelColor => colors[channelId] ?? 'neutral',
         setColor,
-        canEdit: !query.isError && hasPermissions(['UpdateStore']),
+        // The colours are a global settings store value, which only a global role assignment may write
+        canEdit: !query.isError && hasGlobalPermissions(['UpdateStore']),
         isAvailable: !query.isError,
         isLoading: query.isLoading,
         isSaving: mutation.isPending,

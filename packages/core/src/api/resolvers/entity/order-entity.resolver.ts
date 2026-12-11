@@ -1,5 +1,10 @@
 import { Args, Info, Parent, ResolveField, Resolver } from '@nestjs/graphql';
-import { HistoryEntryListOptions, OrderHistoryArgs, SortOrder } from '@vendure/common/lib/generated-types';
+import {
+    HistoryEntryListOptions,
+    OrderHistoryArgs,
+    Permission,
+    SortOrder,
+} from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
@@ -179,20 +184,43 @@ export class OrderAdminEntityResolver {
     @ResolveField()
     async sellerOrders(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const sellerOrders = await this.orderService.getSellerOrders(ctx, order);
-        // Only return seller orders on those channels to which the active user has access.
-        return sellerOrders.filter(sellerOrder =>
-            sellerOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id)),
-        );
+        // Only the seller Orders the active user may read: a Seller context reads its own Seller's
+        // only, with ReadOrder for that Seller, and any other context those in a Channel where the
+        // user holds ReadOrder
+        if (ctx.isSellerContext) {
+            if (!ctx.userHasPermissions([Permission.ReadOrder], { sellerId: ctx.sellerId })) {
+                return [];
+            }
+            return sellerOrders.filter(
+                sellerOrder =>
+                    sellerOrder.sellerId != null && idsAreEqual(sellerOrder.sellerId, ctx.sellerId),
+            );
+        }
+        return sellerOrders.filter(sellerOrder => this.canReadOrdersInAnyChannel(ctx, sellerOrder));
     }
 
     @ResolveField()
     async aggregateOrder(@Ctx() ctx: RequestContext, @Parent() order: Order) {
+        // The aggregate Order holds the lines of every Seller, so a Seller context never reads it.
+        // getAggregateOrder() also returns nothing there.
+        if (ctx.isSellerContext) {
+            return undefined;
+        }
         const aggregateOrder = await this.orderService.getAggregateOrder(ctx, order);
-        // Only return the aggregate order if the active user has permissions on one of its channels
-        return aggregateOrder &&
-            aggregateOrder.channels.some(channel => this.holdsPermissionsInChannel(ctx, channel.id))
+        return aggregateOrder && this.canReadOrdersInAnyChannel(ctx, aggregateOrder)
             ? aggregateOrder
             : undefined;
+    }
+
+    /**
+     * Whether the active user holds ReadOrder in the Store of one of the Order's Channels, which
+     * has the Channel's id. Any other permission there does not let the user read the Order.
+     */
+    private canReadOrdersInAnyChannel(ctx: RequestContext, order: Order): boolean {
+        // TODO(v4-channels P6-3): an Order's Channels stand for its Store and its Seller; check the Order's Store and Seller instead.
+        return order.channels.some(channel =>
+            ctx.userHasPermissions([Permission.ReadOrder], { storeId: channel.id }),
+        );
     }
 
     /**

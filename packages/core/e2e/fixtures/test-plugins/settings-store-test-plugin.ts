@@ -26,6 +26,10 @@ import { Permission, SettingsStoreScopes, VendurePlugin } from '@vendure/core';
                     scope: SettingsStoreScopes.userAndStore,
                 },
                 {
+                    name: 'channelSetting',
+                    scope: SettingsStoreScopes.channel,
+                },
+                {
                     name: 'readonlyField',
                     scope: SettingsStoreScopes.global,
                     readonly: true,

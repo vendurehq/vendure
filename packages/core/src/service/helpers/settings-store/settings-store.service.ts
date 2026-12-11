@@ -7,6 +7,7 @@ import ms, { type StringValue } from 'ms';
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError, UserInputError } from '../../../common/error/errors';
 import { Injector } from '../../../common/injector';
+import { PermissionTarget } from '../../../common/permission-coverage';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import {
@@ -474,30 +475,37 @@ export class SettingsStoreService implements OnModuleInit {
 
     /**
      * @description
-     * Check if the current user has permission to write a field.
+     * Check if the current user has permission to write a field. Since 4.0.0, a field with the
+     * `global` scope needs the permission from a global role assignment, since its value is
+     * shared by every Store and Seller.
+     *
      * @since 3.5.0
      */
     hasWritePermission(ctx: RequestContext, key: string): boolean {
         const fieldConfig = this.getFieldConfig(key); // Let validation errors bubble up
         try {
             const requiredPermissions = fieldConfig.requiresPermission;
+            // A global value is shared by every Store and Seller, so only a global role assignment
+            // may change it
+            const target =
+                this.getScopeType(fieldConfig) === SettingsStoreScopeType.GLOBAL ? 'global' : undefined;
 
             if (requiredPermissions) {
                 if (this.isReadWritePermissionObject(requiredPermissions)) {
                     const writePerms = requiredPermissions.write;
                     if (writePerms) {
-                        return this.checkSimplePermissions(ctx, writePerms);
+                        return this.checkSimplePermissions(ctx, writePerms, target);
                     }
                     // If no write permission specified but read is, fall back to authenticated
                     if (requiredPermissions.read) {
-                        return ctx.userHasPermissions([Permission.Authenticated]);
+                        return ctx.userHasPermissions([Permission.Authenticated], target);
                     }
                 } else {
-                    return this.checkSimplePermissions(ctx, requiredPermissions);
+                    return this.checkSimplePermissions(ctx, requiredPermissions, target);
                 }
             }
 
-            return ctx.userHasPermissions([Permission.Authenticated]);
+            return ctx.userHasPermissions([Permission.Authenticated], target);
         } catch (error) {
             Logger.error(
                 `Error evaluating write permissions for settings store key "${key}": ${JSON.stringify(error)}`,
@@ -528,9 +536,10 @@ export class SettingsStoreService implements OnModuleInit {
     private checkSimplePermissions(
         ctx: RequestContext,
         permissions: Array<Permission | string> | Permission | string,
+        target?: PermissionTarget,
     ): boolean {
         const permissionArray = Array.isArray(permissions) ? permissions : [permissions];
-        return ctx.userHasPermissions(permissionArray as Permission[]);
+        return ctx.userHasPermissions(permissionArray as Permission[], target);
     }
 
     /**

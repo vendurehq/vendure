@@ -276,12 +276,85 @@ describe('SettingsStore system', () => {
             expect(sellerNoStoreCtx.store).toBeUndefined();
 
             await expect(settingsStoreService.get(sellerNoStoreCtx, 'test.storeSetting')).rejects.toThrow(
-                'SettingsStoreScopes.store requires a Store-scoped RequestContext',
+                'SettingsStoreScopes.store is not available in a Seller context',
             );
 
             // Restore Store scope for subsequent tests
             adminClient.setStoreHeader(undefined);
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        // The values of a Store are shared by its administrators, and a Seller context which names
+        // the Store does not act for it
+        it('does not read or write the values of a Store in a Seller context which names it', async () => {
+            const ctxService = server.app.get(RequestContextService);
+            const settingsStoreService = server.app.get(SettingsStoreService);
+            const seller = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Seller)
+                .findOneOrFail({ where: {} });
+            const sellerInStoreACtx = await ctxService.create({
+                apiType: 'admin',
+                seller,
+                channelOrToken: 'test-store-a-token',
+            });
+            expect(sellerInStoreACtx.isSellerContext).toBe(true);
+            // The API returns encoded ids, such as `T_2`
+            expect(`T_${String(sellerInStoreACtx.store?.id)}`).toBe(storeAId);
+
+            await expect(settingsStoreService.get(sellerInStoreACtx, 'test.storeSetting')).rejects.toThrow(
+                'SettingsStoreScopes.store is not available in a Seller context',
+            );
+            const setRes = await settingsStoreService.set(sellerInStoreACtx, 'test.storeSetting', 'seller');
+            expect(setRes.result).toBe(false);
+
+            const storeACtx = await ctxService.create({
+                apiType: 'admin',
+                channelOrToken: 'test-store-a-token',
+            });
+            expect(await settingsStoreService.get(storeACtx, 'test.storeSetting')).toBe('store-a-value');
+        });
+
+        it('keeps a channel-scoped value per Store, and not in a context without a Store or in a Seller context', async () => {
+            const ctxService = server.app.get(RequestContextService);
+            const settingsStoreService = server.app.get(SettingsStoreService);
+            const storeACtx = await ctxService.create({
+                apiType: 'admin',
+                channelOrToken: 'test-store-a-token',
+            });
+            const storeBCtx = await ctxService.create({
+                apiType: 'admin',
+                channelOrToken: 'test-store-b-token',
+            });
+            expect((await settingsStoreService.set(storeACtx, 'test.channelSetting', 'a')).result).toBe(true);
+            expect((await settingsStoreService.set(storeBCtx, 'test.channelSetting', 'b')).result).toBe(true);
+            expect(await settingsStoreService.get(storeACtx, 'test.channelSetting')).toBe('a');
+            expect(await settingsStoreService.get(storeBCtx, 'test.channelSetting')).toBe('b');
+            // The key is the id of the Channel the Store mirrors, as before 4.0
+            const entries = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(SettingsStoreEntry)
+                .find({ where: { key: 'test.channelSetting' } });
+            expect(entries.map(e => e.scope).sort()).toEqual(
+                [`channel:${storeAId.replace('T_', '')}`, `channel:${storeBId.replace('T_', '')}`].sort(),
+            );
+
+            // Both of these used to fall back to the default Channel, and so to the default Store's value
+            const globalNoStoreCtx = await ctxService.create({ apiType: 'admin', isGlobal: true });
+            expect(globalNoStoreCtx.store).toBeUndefined();
+            await expect(settingsStoreService.get(globalNoStoreCtx, 'test.channelSetting')).rejects.toThrow(
+                'SettingsStoreScopes.channel requires a Store-scoped RequestContext',
+            );
+            const seller = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Seller)
+                .findOneOrFail({ where: {} });
+            const sellerCtx = await ctxService.create({ apiType: 'admin', seller });
+            const setRes = await settingsStoreService.set(sellerCtx, 'test.channelSetting', 'seller');
+            expect(setRes.result).toBe(false);
+            expect(setRes.error).toContain(
+                'SettingsStoreScopes.channel is not available in a Seller context',
+            );
         });
     });
 

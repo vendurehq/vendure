@@ -22,6 +22,7 @@ import { ChannelEnabledChecker } from '../../service/helpers/channel-enabled-che
 import {
     getRelationTargetScope,
     isScopedRelationTarget,
+    restrictToReadableOwnersAndCustomers,
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
@@ -236,8 +237,9 @@ export class CustomFieldRelationResolverService {
     /**
      * Limits the related entities to those the caller may see: entities assigned to the active
      * Channel if the target is ChannelAware, entities in the active Store if it is StoreAware or a
-     * Store record (except in a global admin context), entities in the pool the context reads if it
-     * is PoolScoped, and in the Shop API, entities which are not
+     * Store record (except in a global admin context), the global entities and those of the
+     * Store if it is Owned, Customers the administrator may see, entities in the pool the
+     * context reads if it is PoolScoped, and in the Shop API, entities which are not
      * soft-deleted and, for Products and ProductVariants, enabled in the active Channel.
      */
     private async applyTargetScope(
@@ -278,6 +280,7 @@ export class CustomFieldRelationResolverService {
                 restrictToStore(qb, scope.storeScope, qb.alias, storeId);
             }
         }
+        restrictToReadableOwnersAndCustomers(ctx, qb, qb.alias, scope);
         if (scope.poolScoped) {
             const poolId = await getReadPoolId(ctx, this.connection);
             if (poolId != null) {

@@ -113,6 +113,34 @@ export class CollectionEntityResolver {
         );
     }
 
+    /**
+     * Whether the context may read the Collection, with the checks of Collections resolved in the
+     * same tick batched into one query. `cache: false`, so a write earlier in the request is not
+     * masked.
+     */
+    private isReadable(ctx: RequestContext, collection: Collection): Promise<boolean> {
+        if (collection.isRoot) {
+            return Promise.resolve(true);
+        }
+        return this.requestContextCache
+            .get(
+                ctx,
+                CacheKey.CollectionReadableLoader,
+                () =>
+                    new DataLoader<Collection, boolean, string>(
+                        async collections => {
+                            const readable = await this.collectionService.filterReadable(ctx, [
+                                ...collections,
+                            ]);
+                            const ids = new Set(readable.map(c => String(c.id)));
+                            return collections.map(c => ids.has(String(c.id)));
+                        },
+                        { cache: false, cacheKeyFn: c => String(c.id) },
+                    ),
+            )
+            .load(collection);
+    }
+
     @ResolveField()
     async breadcrumbs(
         @Ctx() ctx: RequestContext,
@@ -141,7 +169,8 @@ export class CollectionEntityResolver {
     ): Promise<Collection | undefined> {
         let parent: Collection | undefined;
         if (collection.parent) {
-            parent = collection.parent;
+            // A loaded parent is not scoped to what the context may read
+            parent = (await this.isReadable(ctx, collection.parent)) ? collection.parent : undefined;
         } else {
             parent = await this.collectionService.getParent(ctx, collection.id);
         }
@@ -156,11 +185,14 @@ export class CollectionEntityResolver {
     ): Promise<Collection[]> {
         let children: Collection[] = [];
         if (collection.children) {
-            children = collection.children.sort((a, b) => a.position - b.position);
+            // Loaded children are not scoped to what the context may read
+            const readable = await Promise.all(collection.children.map(c => this.isReadable(ctx, c)));
+            children = collection.children
+                .filter((_, i) => readable[i])
+                .sort((a, b) => a.position - b.position);
         } else {
             children = (await this.collectionService.getChildren(ctx, collection.id)) as any;
         }
-        // TODO(v4-channels P1-2): the Shop API shows children which the Store does not list (getChildren is not scoped to a Store).
         return children.filter(c => (apiType === 'shop' ? !c.isPrivate : true));
     }
 

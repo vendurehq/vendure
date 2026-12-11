@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { ListingStatus } from '@vendure/common/lib/generated-types';
+import { ListingStatus, Permission } from '@vendure/common/lib/generated-types';
 import {
     mergeConfig,
     PriceList,
@@ -20,6 +20,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { getOrderWithSellerOrdersDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
 import { FragmentOf } from './graphql/graphql-shop';
+import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import {
     activeOrderCustomerDocument,
     addItemToOrderDocument,
@@ -34,6 +35,7 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { setListingStatusDocument } from './utils/marketplace-fixture';
+import { globalScope } from './utils/role-scope';
 import { listSellerOffers } from './utils/seller-offers';
 
 declare module '@vendure/core/dist/entity/custom-entity-fields' {
@@ -90,6 +92,26 @@ const orderSellersDocument = graphql(`
                 seller {
                     id
                     name
+                }
+            }
+        }
+    }
+`);
+
+const customerOrderTreeDocument = graphql(`
+    query MultivendorCustomerOrderTree($email: String!) {
+        customers(options: { filter: { emailAddress: { eq: $email } } }) {
+            items {
+                orders {
+                    items {
+                        id
+                        aggregateOrder {
+                            id
+                        }
+                        sellerOrders {
+                            id
+                        }
+                    }
                 }
             }
         }
@@ -274,6 +296,47 @@ describe('Multi-vendor orders', () => {
         expect(orders.items).toEqual([
             { aggregateOrderId: orderId, seller: { id: alicesWares.sellerId, name: "Alice's Wares" } },
         ]);
+    });
+
+    // v4 channels review #16: an administrator who reaches an Order without ReadOrder, here through
+    // Customer.orders, cannot traverse from it to the aggregate and seller Orders
+    it('needs ReadOrder to traverse to the aggregate and seller Orders', async () => {
+        const customerOrders = async () => {
+            const { customers } = await adminClient.query(customerOrderTreeDocument, {
+                email: 'hayden.zieme12@hotmail.com',
+            });
+            return customers.items[0].orders.items;
+        };
+        const asSuperAdmin = await customerOrders();
+        const aggregate = asSuperAdmin.find(o => o.id === orderId);
+        expect(aggregate?.sellerOrders.length).toBe(2);
+        const sellerOrderIds = aggregate!.sellerOrders.map(o => o.id);
+        const sellerOrder = asSuperAdmin.find(o => sellerOrderIds.includes(o.id));
+        expect(sellerOrder?.aggregateOrder?.id).toBe(orderId);
+
+        const { createRole } = await adminClient.query(createRoleDocument, {
+            input: { code: 'customer-reader', description: '', permissions: [Permission.ReadCustomer] },
+        });
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Customer',
+                lastName: 'Reader',
+                emailAddress: 'customer-reader@test.com',
+                password: 'test',
+                roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
+            },
+        });
+        await adminClient.asUserWithCredentials('customer-reader@test.com', 'test');
+        try {
+            const asCustomerReader = await customerOrders();
+            expect(asCustomerReader.length).toBeGreaterThan(0);
+            for (const order of asCustomerReader) {
+                expect(order.aggregateOrder).toBeNull();
+                expect(order.sellerOrders).toEqual([]);
+            }
+        } finally {
+            await adminClient.asSuperAdmin();
+        }
     });
 
     it('order lines get split', async () => {

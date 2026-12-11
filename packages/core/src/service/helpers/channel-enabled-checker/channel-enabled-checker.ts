@@ -71,6 +71,9 @@ export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean |
  * of that Channel. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
  * is the global value.
  *
+ * A Product which the Store lists without a row, such as a global Product in a Store whose
+ * `globalCatalog` is `ALL`, is enabled in the Channel.
+ *
  * @docsCategory service-helpers
  * @docsPage ChannelEnabledChecker
  * @since 4.0.0
@@ -89,7 +92,6 @@ export interface EnabledInChannelFilter {
  * @docsPage ChannelEnabledChecker
  * @since 4.0.0
  */
-// TODO(v4-channels P1-2): leaves out a Product listed in a Store without a row; the Shop API products query uses the listed condition of ProductService.findAll instead.
 export function enabledInChannelFilter(): EnabledInChannelFilter {
     return { enabled: { eq: true }, enabledInChannel: { eq: true } };
 }

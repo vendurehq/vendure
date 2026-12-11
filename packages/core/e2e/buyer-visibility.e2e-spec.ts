@@ -1,5 +1,6 @@
 import { ErrorCode } from '@vendure/common/lib/generated-shop-types';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { unique } from '@vendure/common/lib/unique';
 import {
     BuyerVisibility,
     BuyerVisibilityService,
@@ -48,6 +49,25 @@ const getPurchasableDocument = graphql(`
                 purchasable {
                     isPurchasable
                     reason
+                }
+            }
+        }
+    }
+`);
+
+const getOptionGroupsDocument = graphql(`
+    query GetOptionGroupsForBuyerVisibility($id: ID!) {
+        product(id: $id) {
+            optionGroups {
+                code
+                options {
+                    code
+                }
+            }
+            variants {
+                id
+                options {
+                    code
                 }
             }
         }
@@ -156,6 +176,14 @@ describe('Buyer visibility', () => {
         return Object.fromEntries((product?.variants ?? []).map(v => [v.id, v.purchasable]));
     }
 
+    async function optionsOf(productId: string) {
+        const { product } = await shopClient.query(getOptionGroupsDocument, { id: productId });
+        return {
+            groupOptions: (product?.optionGroups ?? []).flatMap(g => g.options.map(o => o.code)).sort(),
+            variantOptions: (product?.variants ?? []).map(v => v.options.map(o => o.code)),
+        };
+    }
+
     async function asCustomer(customer: { email: string }) {
         await shopClient.asUserWithCredentials(customer.email, 'test');
     }
@@ -184,6 +212,19 @@ describe('Buyer visibility', () => {
                 T_2: PURCHASABLE,
             });
             expect(await purchasable(MONITOR)).toEqual({});
+        });
+
+        // v4 channels review #16: the options of the variants a buyer may not see are not listed
+        it('lists only the options of the variants a Company A buyer may see in Product.optionGroups', async () => {
+            await shopClient.asAnonymousUser();
+            const guest = await optionsOf(LAPTOP);
+            await asCustomer(companyA);
+            const buyer = await optionsOf(LAPTOP);
+
+            const optionsOfVariants = buyer.variantOptions.flat().sort();
+            expect(buyer.groupOptions).toEqual(unique(optionsOfVariants));
+            expect(buyer.groupOptions.length).toBeLessThan(guest.groupOptions.length);
+            expect(guest.groupOptions).toEqual(unique(guest.variantOptions.flat().sort()));
         });
 
         it('restricts nothing for a guest or another buyer while there is no public catalog', async () => {
