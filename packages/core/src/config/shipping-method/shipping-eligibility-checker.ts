@@ -91,7 +91,7 @@ export class ShippingEligibilityChecker<
             return this.checkFn(ctx, order, this.argsArrayToHash(args), method);
         }
         const input = await this.shouldRunCheckFn(ctx, order, this.argsArrayToHash(args), method);
-        const inputHash = createHash('sha1').update(JSON.stringify(input)).digest('base64');
+        const inputHash = createHash('sha256').update(JSON.stringify(input)).digest('base64');
         const lastCheck = await this.cacheService.get<LastCheck>(cacheKey);
         if (lastCheck?.inputHash === inputHash && typeof lastCheck.eligible === 'boolean') {
             return lastCheck.eligible;
