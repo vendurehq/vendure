@@ -79,10 +79,10 @@ test.describe('Dashboard shell sidebar', () => {
             await withOwnSession(browser, async page => {
                 const storeId = await fixtures.createStore(`e2e-sidebar-scope-${Date.now()}`);
                 await page.goto('/');
-                // The default scope is the first Store
+                // The default scope of a global admin is All Stores
                 await expect
                     .poll(() => page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE))
-                    .toContain('"kind":"STORE"');
+                    .toContain('"kind":"GLOBAL"');
 
                 // Saved as a switch saves it: for the headers, and in the user settings, which win
                 await page.evaluate(
@@ -126,6 +126,8 @@ test.describe('Scope switcher', () => {
     const sellerName = `E2E A3 Seller ${suffix}`;
     const storeAdminName = `a3-store-admin-${suffix}`;
     const sellerAdminName = `a3-seller-admin-${suffix}`;
+    const globalAdminName = `a3-global-admin-${suffix}`;
+    const twoStoreAdminName = `a3-two-store-admin-${suffix}`;
     let fixtures: ScopeFixtures;
 
     test.beforeAll(async ({ browser }) => {
@@ -157,6 +159,19 @@ test.describe('Scope switcher', () => {
         await fixtures.createAdministrator(sellerAdminName, [
             { roleId: sellerRole, scope: { kind: 'SELLER', sellerId } },
         ]);
+        await fixtures.createAdministrator(globalAdminName, [
+            { roleId: storeRole, scope: { kind: 'GLOBAL' } },
+        ]);
+        // The active scope query reads the Store's default SalesChannel, which needs ReadSettings
+        const twoStoreRole = await fixtures.createRole({
+            code: `a3-two-store-${suffix}`,
+            description: 'A3 two-Store role',
+            permissions: ['ReadCatalog', 'ReadStore', 'ReadSettings'],
+        });
+        await fixtures.createAdministrator(twoStoreAdminName, [
+            { roleId: twoStoreRole, scope: { kind: 'STORE', storeId: alphaId } },
+            { roleId: twoStoreRole, scope: { kind: 'STORE', storeId: betaId } },
+        ]);
     });
 
     test.afterAll(async () => {
@@ -164,6 +179,7 @@ test.describe('Scope switcher', () => {
     });
 
     const switcher = (page: Page) => page.getByTestId('scope-switcher');
+    const asAdmin = (name: string) => ({ username: `${name}@test.com`, password: E2E_ADMIN_PASSWORD });
     const search = (page: Page) => page.getByRole('textbox', { name: 'Search Stores and Sellers' });
 
     async function openSwitcher(page: Page) {
@@ -241,7 +257,36 @@ test.describe('Scope switcher', () => {
         });
     });
 
-    const asAdmin = (name: string) => ({ username: `${name}@test.com`, password: E2E_ADMIN_PASSWORD });
+    // A scope with a Store is never global on the server, so a global admin with no saved scope
+    // opens in All Stores
+    test('opens in All Stores for a global admin with no saved scope', async ({ browser }) => {
+        await withOwnSession(
+            browser,
+            async page => {
+                await page.goto('/products');
+                await expect(switcher(page)).toContainText('All Stores');
+                await expect
+                    .poll(() => page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE))
+                    .toBe(JSON.stringify({ kind: 'GLOBAL' }));
+                await saveScreenshot(page, 'default-scope-global-admin');
+            },
+            asAdmin(globalAdminName),
+        );
+    });
+
+    test('opens in the first Store for an admin of several Stores with no saved scope', async ({
+        browser,
+    }) => {
+        await withOwnSession(
+            browser,
+            async page => {
+                await page.goto('/products');
+                await expect(switcher(page)).toContainText(alphaCode);
+                await saveScreenshot(page, 'default-scope-store-admin');
+            },
+            asAdmin(twoStoreAdminName),
+        );
+    });
 
     test('shows no switcher to the admin of one Store', async ({ browser }) => {
         await withOwnSession(

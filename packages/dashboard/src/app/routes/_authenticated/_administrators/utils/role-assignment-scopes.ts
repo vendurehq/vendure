@@ -1,4 +1,4 @@
-import { RoleScope } from '@/vdb/utils/role-grants.js';
+import { defaultScopeKind, RoleScope, ScopeKindOption } from '@/vdb/utils/role-grants.js';
 
 /**
  * The scope of a role assignment as the Admin API takes and returns it.
@@ -14,6 +14,20 @@ export interface RoleAssignmentValue {
 }
 
 export const GLOBAL_SCOPE: AssignmentScope = { kind: 'GLOBAL' };
+
+/**
+ * The kind of scope and the scopes the "add a role" row starts on when a Role is picked: the
+ * Role's default scopes (see `defaultGrantScopes`) and their kind. Without default scopes, the
+ * first kind the Role can be granted at. The global kind has one scope, so starting on it picks
+ * the global scope, as switching to it does.
+ */
+export function initialAssignmentScopes(
+    kinds: readonly ScopeKindOption[],
+    defaults: readonly AssignmentScope[],
+): { kind: AssignmentScope['kind']; scopes: AssignmentScope[] } {
+    const kind = defaultScopeKind(kinds, defaults);
+    return { kind, scopes: kind === 'GLOBAL' ? [GLOBAL_SCOPE] : [...defaults] };
+}
 
 export const storeScope = (storeId: string): AssignmentScope => ({ kind: 'STORE', storeId });
 

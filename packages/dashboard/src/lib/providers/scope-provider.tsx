@@ -184,9 +184,7 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
                 ? { ...savedScope, marketCode: undefined }
                 : savedScope;
         const chosen = chooseDefaultScope({ lastScope, coverage, firstStoreId, firstSellerId });
-        // Without a Store, for example when the Stores could not be loaded, a global admin is not
-        // put in the global scope unless they chose it
-        if (!chosen || (chosen.kind === 'GLOBAL' && lastScope?.kind !== 'GLOBAL')) {
+        if (!chosen) {
             return;
         }
         if (getScopeKey(chosen) !== getScopeKey(readStoredScope())) {

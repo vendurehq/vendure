@@ -263,6 +263,24 @@ export async function startInStore(page: Page, storeId: string) {
     await startInScope(page, { kind: 'STORE', storeId });
 }
 
+let defaultStoreIdOfWorker: string | undefined;
+
+/**
+ * Makes every page load of the page start in the Store scope of the default Store, for a test of
+ * what a Store sees. Call it before the first navigation.
+ */
+export async function startInDefaultStore(page: Page, browser: Browser) {
+    if (!defaultStoreIdOfWorker) {
+        const fixtures = await ScopeFixtures.open(browser);
+        try {
+            defaultStoreIdOfWorker = await fixtures.defaultStoreId();
+        } finally {
+            await fixtures.cleanUp();
+        }
+    }
+    await startInStore(page, defaultStoreIdOfWorker);
+}
+
 /**
  * Makes every page load of the page start in the All Stores scope, as a switch to it would. Call
  * it before the first navigation.

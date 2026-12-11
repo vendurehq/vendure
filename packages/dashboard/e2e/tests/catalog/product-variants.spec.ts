@@ -1583,7 +1583,8 @@ test.describe('purchasable status of variants', () => {
                     title: 'Product Variants',
                     newButtonLabel: 'New',
                 });
-                // The default scope is the first Store, the default Channel's
+                // The purchasable status is per Store, so it is shown in the default Store
+                await setDashboardScope(page, { kind: 'STORE', storeId: await fixtures.defaultStoreId() });
                 await lp.goto();
                 await lp.expectLoaded();
                 await lp.search(name);
@@ -1807,7 +1808,8 @@ test.describe('purchasable status of variants', () => {
                     newButtonLabel: 'New',
                 });
                 const purchasableChip = page.locator('[data-slot="chip-edit"]', { hasText: 'Purchasable' });
-                // Starts in the default Store scope
+                // The purchasable status is per Store, so it is shown in the default Store
+                await setDashboardScope(page, { kind: 'STORE', storeId: await fixtures.defaultStoreId() });
                 await lp.goto();
                 await lp.expectLoaded();
                 await lp.search(prefix);

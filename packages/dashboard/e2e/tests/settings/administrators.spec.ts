@@ -3,7 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInDefaultStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Administrators have a password field and a role assignment builder
@@ -167,6 +167,11 @@ test.describe('Administrator role assignments at scale', () => {
         await fixtures?.cleanUp();
     });
 
+    // In the default Store, a shared Role's scope picker starts on that Store
+    test.beforeEach(async ({ page, browser }) => {
+        await startInDefaultStore(page, browser);
+    });
+
     const roleRow = (page: Page) =>
         page.getByTestId('role-assignment-row').filter({ hasText: roleDescription });
 
@@ -260,6 +265,11 @@ test.describe('Administrator role assignment scopes', () => {
 
     test.afterAll(async () => {
         await fixtures?.cleanUp();
+    });
+
+    // In the default Store, a shared Role's scope picker starts on that Store
+    test.beforeEach(async ({ page, browser }) => {
+        await startInDefaultStore(page, browser);
     });
 
     const roleRow = (page: Page) =>
