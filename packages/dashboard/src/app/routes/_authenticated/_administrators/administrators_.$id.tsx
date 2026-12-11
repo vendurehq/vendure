@@ -3,6 +3,7 @@ import { FormFieldWrapper } from '@/vdb/components/shared/form-field-wrapper.js'
 import { RoleSelector } from '@/vdb/components/shared/role-selector.js';
 import { Alert, AlertDescription } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { Field, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Label } from '@/vdb/components/ui/label.js';
 import { PasswordInput } from '@/vdb/components/ui/password-input.js';
@@ -237,10 +238,10 @@ function AdministratorDetailPage() {
                                         label={<Trans>Password</Trans>}
                                         render={({ field }) => <PasswordInput {...field} />}
                                     />
-                                    <div className="flex flex-col gap-2">
-                                        <Label htmlFor="confirm-password">
+                                    <Field data-invalid={passwordsMismatch || undefined}>
+                                        <FieldLabel htmlFor="confirm-password">
                                             <Trans>Confirm password</Trans>
-                                        </Label>
+                                        </FieldLabel>
                                         <PasswordInput
                                             id="confirm-password"
                                             value={confirmPassword}
@@ -248,11 +249,11 @@ function AdministratorDetailPage() {
                                             aria-invalid={passwordsMismatch || undefined}
                                         />
                                         {passwordsMismatch && (
-                                            <p className="text-sm text-destructive">
+                                            <FieldError>
                                                 <Trans>Passwords do not match</Trans>
-                                            </p>
+                                            </FieldError>
                                         )}
-                                    </div>
+                                    </Field>
                                 </div>
                             )}
                         </>
