@@ -113,7 +113,7 @@ function getTsconfigFiles(pkg, rootLib) {
 function format(json) {
     const text = JSON.stringify(json, null, 4).replace(
         /^( *"[^"]*": )\[\n([^\][{}]*)\n *\]/gm,
-        (array, start, items) => {
+        (array, start, /** @type {string} */ items) => {
             const values = items.split(',\n').map(item => item.trim());
             const line = `${start}[${values.join(', ')}]`;
             return line.length < PRINT_WIDTH ? line : array;
