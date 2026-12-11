@@ -21,7 +21,7 @@ import gql from 'graphql-tag';
 import { Column, Entity, Index } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { McpPlugin } from '../src/plugin';
 
 import { callTool, postMcp } from './utils/mcp-http-client';

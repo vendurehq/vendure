@@ -48,7 +48,7 @@ if (process.env.PACKAGE === 'core') {
             [...skipped].sort((a, b) => a.localeCompare(b)).join(', '),
             'Writes which skip the EntityInterceptors. Write through the repository which ' +
                 'TransactionalConnection.getRepository(ctx, entity) returns, in the transaction of the request, ' +
-                'or add the write to e2e-common/skipped-write-check.ts.',
+                'or add the write to tools/e2e/skipped-write-check.ts.',
         ).toBe('');
     });
 }

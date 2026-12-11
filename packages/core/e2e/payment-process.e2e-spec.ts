@@ -20,8 +20,8 @@ import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { FragmentOf as ShopFragmentOf } from './graphql/graphql-shop';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { type orderFragment, orderWithLinesFragment } from './graphql/fragments-admin';
 import { type FragmentOf, graphql, type ResultOf } from './graphql/graphql-admin';

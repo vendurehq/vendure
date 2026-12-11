@@ -19,8 +19,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { testConfig } from '../../../e2e-common/test-config';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { testConfig } from '@tools/e2e/test-config';
 
 import {
     TestSearchVisibilityMember,
@@ -37,7 +37,7 @@ import { awaitRunningJobs } from './utils/await-running-jobs';
  * directly, so the times are the statement's, without the GraphQL layer.
  *
  * Not run in CI. Run it with:
- * DB=postgres VENDURE_BENCH_PG=1 bunx vitest --config ../../e2e-common/vitest.config.bench.ts --run default-search-plugin-visibility
+ * DB=postgres VENDURE_BENCH_PG=1 bunx vitest --config ../../tools/e2e/vitest.config.bench.mts --run default-search-plugin-visibility
  *
  * It writes the p50 and p95 in ms to SEARCH_BENCH_OUT (default: a file in the temp directory).
  */

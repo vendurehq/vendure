@@ -8,7 +8,7 @@ const test = require('node:test');
 const script = path.join(__dirname, 'detect-changes.sh');
 
 // Stands in for `bun run nx show projects --affected --base=<sha> --head=HEAD`.
-// It reports one project when the diff touches `packages/` or `e2e-common/`, as
+// It reports one project when the diff touches `packages/` or `tools/e2e/`, as
 // Nx does for those inputs. The real Nx graph is out of scope for this test.
 function makeFakeBin() {
     const bin = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-detect-changes-bin-'));
@@ -22,7 +22,7 @@ function makeFakeBin() {
             // A here-string, not a pipe: with `pipefail`, `grep -q` closes the pipe early on a
             // long diff and the failed `git diff` would hide the match.
             'changed=$(git diff --name-only "$base" HEAD)',
-            'grep -qE "^(packages|e2e-common)/" <<< "$changed" && echo "@vendure/core" || true',
+            'grep -qE "^(packages|tools/e2e)/" <<< "$changed" && echo "@vendure/core" || true',
             '',
         ].join('\n'),
         { mode: 0o755 },
@@ -175,7 +175,7 @@ test('unrelated documentation changes do not enable package jobs', () => {
 });
 
 test('changes that Nx maps to a project enable package jobs', () => {
-    assert.equal(runClassifier('e2e-common/test-config.ts').packages, 'true');
+    assert.equal(runClassifier('tools/e2e/test-config.ts').packages, 'true');
 });
 
 test('root scripts and ESLint config enable package jobs without an affected project', () => {

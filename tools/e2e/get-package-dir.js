@@ -10,7 +10,7 @@ function getPackageDir() {
         process.exit(1);
     }
     const packageDirname = packageArg.split('=')[1];
-    return path.join(__dirname, '../packages', packageDirname ?? packageArg, 'e2e');
+    return path.join(__dirname, '../../packages', packageDirname ?? packageArg, 'e2e');
 }
 
 module.exports = { getPackageDir };

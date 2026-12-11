@@ -3,7 +3,7 @@ import { mergeConfig, Order, RequestContext, Seller, Store, TransactionalConnect
 import { createTestEnvironment } from '@vendure/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../../e2e-common/test-config.js';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DashboardPlugin } from '../dashboard.plugin.js';
 import { DashboardMetricType } from '../types.js';
 import { MetricsService } from './metrics.service.js';

@@ -2,7 +2,7 @@ import { PaymentMethod } from '@vendure/core';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { describe, expect } from 'vitest';
 
-import { testConfig } from '../../../e2e-common/test-config';
+import { testConfig } from '@tools/e2e/test-config';
 
 import { multivendor } from './fixtures/v3-channels/multivendor';
 import { channelsMigrationSuite } from './utils/channels-migration-suite';

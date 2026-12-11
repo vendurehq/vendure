@@ -174,7 +174,7 @@ describe('createTargets', () => {
             executor: 'nx:run-commands',
             options: {
                 command:
-                    'cross-env PACKAGE=foo-plugin vitest --config ../../e2e-common/vitest.config.mts --run',
+                    'cross-env PACKAGE=foo-plugin vitest --config ../../tools/e2e/vitest.config.mts --run',
                 cwd: '{projectRoot}',
             },
         });
@@ -214,8 +214,8 @@ describe('createTargets', () => {
             );
         });
 
-        it('a change to e2e-common invalidates e2e', () => {
-            expect(inputsInclude(inputsOf('e2e'), root, 'e2e-common/test-config.ts')).toBe(true);
+        it('a change to tools/e2e invalidates e2e', () => {
+            expect(inputsInclude(inputsOf('e2e'), root, 'tools/e2e/test-config.ts')).toBe(true);
         });
     });
 });

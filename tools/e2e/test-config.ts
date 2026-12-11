@@ -29,7 +29,7 @@ if (typeof getTestDatabaseName !== 'function') {
 }
 /**
  * The database server is shared by the e2e tests of all checkouts on the machine, so the name of
- * each database contains the e2e slot of the run (see e2e-common/e2e-slot.js). A checkout can get
+ * each database contains the e2e slot of the run (see tools/e2e/e2e-slot.js). A checkout can get
  * another slot on each run, so a database named after a slot may hold the schema of another
  * branch. The initializers drop and create each database at the start of its test file, and never
  * reuse one. The SQLite seed caches in `e2e/__data__` belong to the checkout.

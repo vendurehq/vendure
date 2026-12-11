@@ -2,7 +2,7 @@ import { ConfigService, EntityIdStrategy } from '@vendure/core';
 import { TestServerOptions } from '@vendure/testing';
 import path from 'node:path';
 
-import { initialData } from '../../../../e2e-common/e2e-initial-data';
+import { initialData } from '@tools/e2e/e2e-initial-data';
 
 const productsCsvPath = path.join(__dirname, '../fixtures/e2e-products.csv');
 

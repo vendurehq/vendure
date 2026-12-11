@@ -4,8 +4,8 @@ import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '../../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../../e2e-common/test-config';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { searchProductsAdminDocument } from '../graphql/admin-definitions';
 import { ResultOf, VariablesOf } from '../graphql/graphql-admin';
 import { ResultOf as ShopResultOf, VariablesOf as ShopVariablesOf } from '../graphql/graphql-shop';

@@ -26,7 +26,7 @@ import path from 'path';
 import { In, IsNull, Not } from 'typeorm';
 import { expect } from 'vitest';
 
-import { initialData } from '../../../../../e2e-common/e2e-initial-data';
+import { initialData } from '@tools/e2e/e2e-initial-data';
 import {
     testAssignStockLocationToChannelDocument,
     testCreateStockLocationDocument,

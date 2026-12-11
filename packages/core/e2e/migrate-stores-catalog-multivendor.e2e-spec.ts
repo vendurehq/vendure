@@ -1,6 +1,6 @@
 import { describe } from 'vitest';
 
-import { testConfig } from '../../../e2e-common/test-config';
+import { testConfig } from '@tools/e2e/test-config';
 
 import { multivendor } from './fixtures/v3-channels/multivendor';
 import { storeCatalogMigrationSuite } from './utils/store-catalog-migration-suite';

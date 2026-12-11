@@ -4,7 +4,7 @@ import Redis, { RedisOptions } from 'ioredis';
 import { firstValueFrom, Subject } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { withE2eSlot } from '../../../e2e-common/e2e-slot';
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
 import { BullMQJobQueueStrategy } from '../src/bullmq/bullmq-job-queue-strategy';
 import { BULLMQ_PLUGIN_OPTIONS } from '../src/bullmq/constants';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';

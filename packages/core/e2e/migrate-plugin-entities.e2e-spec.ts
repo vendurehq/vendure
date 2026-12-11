@@ -9,7 +9,7 @@ import {
 import { DataSource, IsNull, QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { TestOwnedThing, TestOwnerColumnsPlugin } from './fixtures/test-plugins/owner-columns-test-plugin';
 import {

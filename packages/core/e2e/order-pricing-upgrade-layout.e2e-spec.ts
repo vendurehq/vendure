@@ -10,7 +10,7 @@ import { EntityMetadata, QueryRunner, Table, TableColumn, TableIndex } from 'typ
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 import { describe, expect, it } from 'vitest';
 
-import { testConfig } from '../../../e2e-common/test-config';
+import { testConfig } from '@tools/e2e/test-config';
 
 import { setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';
 

@@ -15,7 +15,7 @@ import {
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS } from '../../../../e2e-common/test-config';
+import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import {
     DEFAULT,
     FixtureDefinition,

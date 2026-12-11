@@ -46,7 +46,7 @@ jobs:
             # Nx needs the installed workspace to compute the project graph.
             - uses: $/.github/actions/setup
             - name: Test the workflow scripts
-              run: node --test .github/workflows/scripts/*.test.js e2e-common/*.test.js
+              run: node --test .github/workflows/scripts/*.test.js tools/e2e/*.test.js
             - name: Detect changed paths
               id: check
               env:

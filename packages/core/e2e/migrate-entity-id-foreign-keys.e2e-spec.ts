@@ -2,7 +2,7 @@ import { AutoIncrementIdStrategy } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import { beforeAll } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import {
     entityIdMigrationConfig,

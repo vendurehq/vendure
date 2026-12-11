@@ -32,7 +32,7 @@
         "i18n:apply": "node ./scripts/translate/i18n-tool.js apply",
         "i18n:check": "node ./scripts/translate/check-translations.js",
         "storybook": "storybook dev -p 6006",
-        "e2e": "cross-env PACKAGE=dashboard vitest run --config ../../e2e-common/vitest.config.mts plugin/service/metrics.service.e2e-spec.ts",
+        "e2e": "cross-env PACKAGE=dashboard vitest run --config ../../tools/e2e/vitest.config.mts plugin/service/metrics.service.e2e-spec.ts",
         "e2e:pw": "playwright test --config e2e/playwright.config.ts",
         "e2e:ui": "playwright test --config e2e/playwright.config.ts --ui",
         "storybook:build": "storybook build",
