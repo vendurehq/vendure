@@ -329,6 +329,8 @@ export class ProductVariantService {
         const scope = priceScopeOf(ctx);
         const key = [
             ctx.store?.id ?? 'global',
+            // TODO(v4-channels P11-2): a context's Channel can carry its own prices and settings; it goes with Channel.
+            ctx.channelId,
             ctx.salesChannel?.id,
             ctx.isSellerContext ? `seller:${String(ctx.sellerId)}` : '',
             ctx.apiType,
