@@ -21,7 +21,7 @@
     },
     "scripts": {
         "dev": "npm run build && node index.js",
-        "copy-assets": "ts-node ./build.cts",
+        "copy-assets": "tsx ./build.cts",
         "build": "npm run copy-assets && rimraf lib && tsc -p ./tsconfig.build.json",
         "watch": "npm run copy-assets && rimraf lib && tsc -p ./tsconfig.build.json -w",
         "lint": "eslint --fix .",
@@ -38,8 +38,7 @@
         "@types/semver": "^7.5.8",
         "@vendure/core": "3.8.2",
         "rimraf": "^5.0.5",
-        "ts-node": "^10.9.2",
-        "typescript": "5.8.2",
+        "typescript": "7.1.0-beta",
         "vitest": "^4.1.12"
     },
     "dependencies": {

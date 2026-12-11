@@ -30,7 +30,7 @@
     },
     "devDependencies": {
         "rimraf": "^5.0.5",
-        "typescript": "5.8.2"
+        "typescript": "7.1.0-beta"
     },
     "nx": {
         "tags": [

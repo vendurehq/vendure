@@ -5,7 +5,7 @@ export const input = z.object({
     check: z
         .array(z.string())
         .optional()
-        .describe('Run these checks only: project, dependencies, config, schema, database'),
+        .describe('Run these checks only: project, dependencies, typescript, config, schema, database'),
     profile: z.string().optional().describe('Run the checks of a profile: production'),
     strict: z.boolean().optional().describe('Treat warnings as failures, which is useful for CI'),
 });
