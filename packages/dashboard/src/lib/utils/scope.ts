@@ -113,8 +113,9 @@ export function isScopeCovered(scope: DashboardScope, coverage: ScopeCoverage): 
 
 /**
  * Chooses the scope to work in: the last one used, if the administrator still covers it;
- * otherwise the first Store; otherwise the first Seller. The global scope is the choice only for
- * an administrator with a global assignment and no Store, because most pages need a Store.
+ * otherwise the global scope for an administrator with a global assignment; otherwise the first
+ * Store; otherwise the first Seller. A global administrator does not get the first Store: a scope
+ * with a Store is never global on the server, also for the default Store.
  */
 export function chooseDefaultScope(input: {
     lastScope: DashboardScope | undefined;
@@ -126,14 +127,14 @@ export function chooseDefaultScope(input: {
     if (lastScope && isScopeCovered(lastScope, coverage)) {
         return lastScope;
     }
+    if (coverage.global) {
+        return { kind: 'GLOBAL' };
+    }
     if (firstStoreId) {
         return { kind: 'STORE', storeId: firstStoreId };
     }
     if (firstSellerId) {
         return { kind: 'SELLER', sellerId: firstSellerId };
-    }
-    if (coverage.global) {
-        return { kind: 'GLOBAL' };
     }
     return undefined;
 }
@@ -240,23 +241,20 @@ export function pickLastScope(
 
 /**
  * Chooses the scope to log in to, before the Stores are loaded: the first saved scope (see
- * {@link getSavedScopes}) which is still covered, otherwise the first Store or Seller of the role assignments. A global admin's saved
- * global scope is kept, but the global scope is not chosen for them: the ScopeProvider picks
- * their first Store once the Stores load.
+ * {@link getSavedScopes}) which is still covered, otherwise the global scope for a global admin,
+ * otherwise the first Store or Seller of the role assignments.
  */
 export function chooseLoginScope(
     scopes: UserScopes | undefined,
     savedScopes: ReadonlyArray<DashboardScope | undefined>,
 ): DashboardScope | undefined {
     const coverage = getScopeCoverage(scopes);
-    const savedScope = pickLastScope(savedScopes, coverage);
-    const chosen = chooseDefaultScope({
-        lastScope: savedScope,
+    return chooseDefaultScope({
+        lastScope: pickLastScope(savedScopes, coverage),
         coverage,
         firstStoreId: coverage.storeIds[0],
         firstSellerId: coverage.sellerIds[0],
     });
-    return chosen?.kind === 'GLOBAL' && savedScope?.kind !== 'GLOBAL' ? undefined : chosen;
 }
 
 /**

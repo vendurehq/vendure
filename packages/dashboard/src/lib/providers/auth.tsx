@@ -243,8 +243,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                         // Write the scope to localStorage before the queries are invalidated, so
                         // that they are sent with its headers. An admin whose assignments are only in
                         // Stores or for Sellers is refused without a Store or Seller header. The
-                        // ScopeProvider then adopts it, and saves it in the user settings. A global
-                        // admin gets their first Store from the ScopeProvider, once the Stores load.
+                        // ScopeProvider then adopts it, and saves it in the user settings.
                         writeStoredScope(
                             chooseLoginScope(refetchedData?.me?.scopes, getSavedScopes(settings)),
                         );

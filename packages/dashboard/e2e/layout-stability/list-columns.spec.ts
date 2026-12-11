@@ -1,5 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { ScopeFixtures, startInStore } from '../utils/scope-fixtures.js';
+
 import { TABLE } from './harness/anchors.js';
 
 // OSS-1641 — list columns take their widths from the column definitions, so the
@@ -37,8 +39,21 @@ async function holdListQuery(page: Page) {
     return release;
 }
 
+let defaultStoreId = '';
+
+test.beforeAll(async ({ browser }) => {
+    const fixtures = await ScopeFixtures.open(browser);
+    try {
+        defaultStoreId = await fixtures.defaultStoreId();
+    } finally {
+        await fixtures.cleanUp();
+    }
+});
+
 for (const list of ['/product-variants', '/customers', '/collections', '/tax-rates']) {
     test(`${list}: the headers keep their place when the rows arrive`, async ({ page }) => {
+        // A global admin opens in All Stores; these lists are measured in the default Store
+        await startInStore(page, defaultStoreId);
         await page.goto(list);
         await page.locator(ROWS).first().waitFor();
         const release = await holdListQuery(page);
