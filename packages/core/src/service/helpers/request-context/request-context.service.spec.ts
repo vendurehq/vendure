@@ -194,6 +194,70 @@ describe('RequestContextService', () => {
             ).rejects.toThrow('error.currency-not-available');
         });
 
+        it('uses the given session, authorization and translation of the request', async () => {
+            const { service } = createService(fullMirror());
+            const session = {
+                id: 's1',
+                token: 'session-token',
+                expires: new Date(Date.now() + 60_000),
+                cacheExpiry: 60,
+            } as CachedSession;
+            const req = { headers: {}, query: {}, t: (key: string) => `translated:${key}` } as any;
+            const ctx = await service.create({
+                req,
+                apiType: 'shop',
+                session,
+                isAuthorized: false,
+                authorizedAsOwnerOnly: true,
+            });
+            expect(ctx.session).toBe(session);
+            expect(ctx.serialize()._isAuthorized).toBe(false);
+            expect(ctx.authorizedAsOwnerOnly).toBe(true);
+            expect(ctx.translate('greeting')).toBe('translated:greeting');
+            const defaults = await service.create({ apiType: 'admin' });
+            expect(defaults.serialize()._isAuthorized).toBe(true);
+            expect(defaults.authorizedAsOwnerOnly).toBe(false);
+        });
+
+        it('gives a context with a marketCode that Market of the Store', async () => {
+            const usd = new Market({
+                id: '3',
+                storeId: '1',
+                code: 'us',
+                currencyCode: CurrencyCode.USD,
+                defaultLanguageCode: LanguageCode.en,
+            });
+            const { service } = createService(fullMirror(), 1, undefined, undefined, [usd]);
+            const ctx = await service.create({ apiType: 'admin', marketCode: 'us' });
+            expect(ctx.marketId).toBe('3');
+            expect(ctx.currencyCode).toBe(CurrencyCode.USD);
+            // The Market's language, as a request which names the Market gets
+            expect(ctx.languageCode).toBe(LanguageCode.en);
+            const inGerman = await service.create({
+                apiType: 'admin',
+                marketCode: 'us',
+                languageCode: LanguageCode.de,
+            });
+            expect(inGerman.languageCode).toBe(LanguageCode.de);
+            await expect(service.create({ apiType: 'admin', marketCode: 'nope' })).rejects.toThrow(
+                'error.market-code-not-found',
+            );
+            await expect(
+                service.create({ apiType: 'admin', marketCode: 'us', currencyCode: CurrencyCode.EUR }),
+            ).rejects.toThrow('error.currency-not-available');
+        });
+
+        it('rejects a marketCode which the SalesChannel does not allow in a Shop API context', async () => {
+            const usd = new Market({ id: '3', storeId: '1', code: 'us', currencyCode: CurrencyCode.USD });
+            const scope = fullMirror();
+            scope.salesChannel.allowedMarkets = [scope.market];
+            const { service } = createService(scope, 1, undefined, undefined, [usd]);
+            await expect(service.create({ apiType: 'shop', marketCode: 'us' })).rejects.toThrow(
+                'error.market-not-allowed-in-sales-channel',
+            );
+            expect((await service.create({ apiType: 'admin', marketCode: 'us' })).marketId).toBe('3');
+        });
+
         it('keeps the given currency of a global context without a Store', async () => {
             const { service } = createService(fullMirror(), 2);
             const ctx = await service.create({
@@ -285,9 +349,28 @@ describe('RequestContextService', () => {
                 const scope = mirrorWithDefault();
                 scope.salesChannel.allowedMarkets = [at];
                 const { service, configService } = createService(scope, 1, undefined, undefined, [at]);
-                configService.apiOptions.marketResolutionStrategy = { resolveMarket: () => undefined };
+                const storeDefault = scope.market;
+                configService.apiOptions.marketResolutionStrategy = { resolveMarket: () => storeDefault };
                 await expect(service.fromRequest({ query: {}, headers: {} } as any)).rejects.toThrow(
                     'error.market-not-allowed-in-sales-channel',
+                );
+            });
+
+            // As DefaultMarketResolutionStrategy picks it: the SalesChannel's default, the Store's
+            // default, then the first allowed Market
+            it('is the default Market among the allowed ones when a custom strategy returns undefined', async () => {
+                const scope = mirrorWithDefault();
+                scope.salesChannel.allowedMarkets = [at];
+                const { service, configService } = createService(scope, 1, undefined, undefined, [at]);
+                configService.apiOptions.marketResolutionStrategy = { resolveMarket: () => undefined };
+                expect((await service.fromRequest({ query: {}, headers: {} } as any)).marketId).toBe('7');
+
+                const withDefault = mirrorWithDefault();
+                withDefault.salesChannel.defaultMarketId = '7';
+                const second = createService(withDefault, 1, undefined, undefined, [at]);
+                second.configService.apiOptions.marketResolutionStrategy = { resolveMarket: () => undefined };
+                expect((await second.service.fromRequest({ query: {}, headers: {} } as any)).marketId).toBe(
+                    '7',
                 );
             });
 
@@ -851,15 +934,34 @@ describe('RequestContextService', () => {
             expect(result.languageCode).toBe(LanguageCode.fr);
         });
 
-        it("keeps the currency in the target Store's default Market when no Market of the Store has it", async () => {
+        // A Market of the Store with another currency would give an Order a Market and a currency
+        // which do not match
+        it('throws when keeping a currency which no Market of the target Store has', async () => {
             const { service } = createService(fullMirror(), 2, branchMirror());
 
-            const result = await service.forStore(storeCtx(), '2', { keepCurrencyAndLanguage: true });
+            await expect(
+                service.forStore(storeCtx(), '2', { keepCurrencyAndLanguage: true }),
+            ).rejects.toThrow('error.currency-not-available');
+        });
 
-            expect(result.storeId).toBe('2');
-            expect(result.marketId).toBe('2');
-            expect(result.currencyCode).toBe(CurrencyCode.EUR);
+        it("keeps the context's Market and SalesChannel when the target Store is its own", async () => {
+            const { service, channelService } = createService(fullMirror(), 2, branchMirror());
+            const market = new Market({
+                id: '5',
+                storeId: '1',
+                code: 'other',
+                currencyCode: CurrencyCode.EUR,
+            });
+            const salesChannel = new SalesChannel({ id: '6', storeId: '1', code: 'app', token: 'app' });
+            const ctx = storeCtx({ market, salesChannel });
+
+            const result = await service.forStore(ctx, '1', { keepCurrencyAndLanguage: true });
+
+            expect(result).not.toBe(ctx);
+            expect(result.marketId).toBe('5');
+            expect(result.salesChannelId).toBe('6');
             expect(result.languageCode).toBe(LanguageCode.fr);
+            expect(channelService.getChannelOfStore).not.toHaveBeenCalled();
         });
 
         it('gives a global context without a Store the default Store scope while staying global', async () => {
@@ -995,6 +1097,77 @@ describe('RequestContextService', () => {
             const ctx = ctxIn(seller('2'));
             await service.forOrder(ctx, 'O1');
             expect(connection.getRepository).toHaveBeenCalledWith(ctx, expect.anything());
+        });
+    });
+
+    describe('forOrderMarket()', () => {
+        function createOrderMarketService() {
+            const created = createService(fullMirror(), 2, secondMirror());
+            // The Channel of the Order's Store
+            created.connection.getRepository.mockReturnValue({
+                findOne: vi.fn(() => Promise.resolve({ id: '2', token: 'token-2' })),
+            } as any);
+            created.channelService.getChannelFromToken.mockResolvedValue(secondChannel);
+            return created;
+        }
+
+        it("scopes a context without a Store to the Order's Store when the Order records no Market", async () => {
+            const { service } = createOrderMarketService();
+            const ctx = new RequestContext({
+                apiType: 'admin',
+                channel,
+                isGlobal: true,
+                languageCode: LanguageCode.fr,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+
+            const result = await service.forOrderMarket(ctx, { storeId: '2', marketId: null as any });
+
+            expect(result.storeId).toBe('2');
+            expect(result.marketId).toBe('2');
+            expect(result.salesChannelId).toBe('2');
+        });
+
+        it("keeps the language of a context in another Store, and takes the currency of the Order's Market", async () => {
+            const { service } = createOrderMarketService();
+            const ctx = new RequestContext({
+                apiType: 'admin',
+                channel,
+                ...fullMirror(),
+                languageCode: LanguageCode.fr,
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+
+            const result = await service.forOrderMarket(ctx, {
+                storeId: '2',
+                marketId: '2',
+                salesChannelId: '2',
+            });
+
+            expect(result.storeId).toBe('2');
+            expect(result.marketId).toBe('2');
+            expect(result.currencyCode).toBe(CurrencyCode.EUR);
+            // The Store's default language is ja
+            expect(result.languageCode).toBe(LanguageCode.fr);
+        });
+
+        it("returns the context itself when it is in the Order's Store, Market and SalesChannel", async () => {
+            const { service } = createOrderMarketService();
+            const ctx = new RequestContext({
+                apiType: 'admin',
+                channel,
+                ...fullMirror(),
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+            expect(
+                await service.forOrderMarket(ctx, { storeId: '1', marketId: '1', salesChannelId: '1' }),
+            ).toBe(ctx);
+            expect(await service.forOrderMarket(ctx, { storeId: null as any, marketId: null as any })).toBe(
+                ctx,
+            );
         });
     });
 

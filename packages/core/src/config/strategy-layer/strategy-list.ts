@@ -5,9 +5,11 @@ import { ActiveOrderStrategy } from '../order/active-order-strategy';
 import { assertValidPriority } from './strategy-chain';
 import {
     getListEntryClass,
+    getRemovedListEntryClasses,
     RemovedStrategyListEntry,
     setListEntryPriority,
     toArray,
+    withRemovalsOf,
 } from './strategy-list-entries';
 
 /**
@@ -22,6 +24,11 @@ import {
  *
  * The class of an entry is its identity. For an entry with layers, the class of its base strategy
  * is the identity. If the list has an entry of the same class, the list does not change.
+ *
+ * A plugin changes the list only with this function and {@link removeStrategyFromList}. The list
+ * records the removals of `removeStrategyFromList()`, and these two functions carry the record over
+ * to the list they return. A list built another way, for example with a spread or `concat()`, loses
+ * the removals.
  *
  * @example
  * ```ts
@@ -49,7 +56,7 @@ export function addStrategyToList<S extends ActiveOrderStrategy<any>>(
         return entries;
     }
     setListEntryPriority(entry, priority);
-    return [...entries, entry];
+    return withRemovalsOf(entries, [...entries, entry]);
 }
 
 /**
@@ -58,6 +65,10 @@ export function addStrategyToList<S extends ActiveOrderStrategy<any>>(
  * Core applies the removal after the `configuration` functions of all plugins have run, so the
  * removal also applies to an entry that a plugin adds later. Thus a project can remove the entry of
  * a plugin, or the default entry, in the project config.
+ *
+ * The removal is recorded on the returned list, not as an entry of it. Change the list only with
+ * {@link addStrategyToList} and this function, which carry the record over. A list built another
+ * way, for example with a spread or `concat()`, loses the removal.
  *
  * @example
  * ```ts
@@ -79,8 +90,8 @@ export function removeStrategyFromList<S extends ActiveOrderStrategy<any>>(
     entryClass: Type<S>,
 ): S[] {
     const entries = toArray(list);
-    if (entries.some(e => e instanceof RemovedStrategyListEntry && e.removed === entryClass)) {
+    if (getRemovedListEntryClasses(entries).includes(entryClass)) {
         return entries;
     }
-    return [...entries, new RemovedStrategyListEntry(entryClass) as unknown as S];
+    return withRemovalsOf(entries, [...entries, new RemovedStrategyListEntry(entryClass) as unknown as S]);
 }

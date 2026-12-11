@@ -32,6 +32,7 @@ import { getChannelAssignmentEntities } from './channel-assignment/channel-assig
 import { getAssignmentScopeIdProperty } from './channel-assignment/channel-assignment-registry';
 import { coreEntitiesMap } from './entities';
 import { EntityId } from './entity-id.decorator';
+import { getScopeKeyColumns } from './owner/owner-registry';
 import { EncryptedFieldTransformer } from './value-transformers';
 
 /**
@@ -553,12 +554,26 @@ function registerStoreScopedCustomFields(config: VendureConfig, entityName: stri
     }
     // A `unique` Store-scoped field is unique within each Store (or Channel, for a Channel
     // assignment entity): the same value can be used in another one, so the unique index covers
-    // the Store or Channel as well as the value.
+    // the Store or Channel as well as the value. A table which also holds rows that are not
+    // assignments, such as the Listings of Sellers, keys the index by the scope key of the columns
+    // that tell them apart (`sellerScopeKey`), so a value of a Seller's row does not collide with
+    // the shop's row in the same Store.
+    const rowFilterScopeKeys = getScopeKeyColumns()
+        .filter(
+            c =>
+                c.target === assignmentEntity &&
+                c.sourceProperties.some(p => Object.keys(assignmentOptions.rowFilter ?? {}).includes(p)),
+        )
+        .map(c => c.propertyName);
     for (const field of storeScoped) {
         if (field.unique !== true || field.type === 'relation') {
             continue;
         }
-        const columns = [getAssignmentScopeIdProperty(assignmentOptions), `customFields.${field.name}`];
+        const columns = [
+            getAssignmentScopeIdProperty(assignmentOptions),
+            ...rowFilterScopeKeys,
+            `customFields.${field.name}`,
+        ];
         const alreadyRegistered = metadataArgsStorage.indices.some(
             index =>
                 index.target === assignmentEntity &&

@@ -63,8 +63,9 @@ export interface MarketResolutionInput {
  * falls back to the SalesChannel's default Market, then the Store's. A custom strategy can pick
  * the Market from the domain, the shipping country or the locale instead.
  *
- * `resolveMarket()` must return one of the given `markets`, or `undefined` to use the Store's
- * default Market. Returning a Market from another Store, or a Market disallowed by the request's
+ * `resolveMarket()` must return one of the given `markets`, or `undefined` for the default
+ * Market: the SalesChannel's default Market, else the Store's, else the first of `markets`.
+ * Returning a Market from another Store, or a Market disallowed by the request's
  * SalesChannel, throws an error. Throw an error to reject an invalid request, such as a request
  * naming a Market the Store does not have.
  *
@@ -86,8 +87,9 @@ export interface MarketResolutionInput {
 export interface MarketResolutionStrategy extends InjectableStrategy {
     /**
      * @description
-     * Returns the Market of the request: one of `input.markets`, or `undefined` for the Store's
-     * default Market. Throws an error to reject the request.
+     * Returns the Market of the request: one of `input.markets`, or `undefined` for the default
+     * Market, as {@link DefaultMarketResolutionStrategy} picks it without a Market header. Throws
+     * an error to reject the request.
      */
     resolveMarket(input: MarketResolutionInput): Market | undefined | Promise<Market | undefined>;
 

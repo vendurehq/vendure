@@ -266,6 +266,7 @@ describe('Store-scoped custom fields (#490)', () => {
                 // (listing_custom_fields_channel_gallery_asset), not by the variant and the Store.
                 ProductVariant: [
                     { name: 'channelBarcode', type: 'string', scope: 'store', nullable: true },
+                    { name: 'channelGtin', type: 'string', unique: true, scope: 'store', nullable: true },
                     {
                         name: 'channelGallery',
                         type: 'relation',
@@ -718,6 +719,18 @@ describe('Store-scoped custom fields (#490)', () => {
             .indices.find(i => i.columns.some(c => c.propertyPath === 'customFields.channelSku'));
         expect(index?.isUnique).toBe(true);
         expect(index?.columns.map(c => c.propertyPath)).toEqual(['storeId', 'customFields.channelSku']);
+
+        // The Listing table also holds the rows of Sellers, so the index is per Seller as well
+        const listingIndex = server.app
+            .get(TransactionalConnection)
+            .rawConnection.getMetadata('Listing')
+            .indices.find(i => i.columns.some(c => c.propertyPath === 'customFields.channelGtin'));
+        expect(listingIndex?.isUnique).toBe(true);
+        expect(listingIndex?.columns.map(c => c.propertyPath)).toEqual([
+            'storeId',
+            'sellerScopeKey',
+            'customFields.channelGtin',
+        ]);
     });
 
     it('a secret field is encrypted on the row, redacted without ReadSecret, and kept on a placeholder', async () => {

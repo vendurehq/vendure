@@ -29,6 +29,7 @@ import {
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { getDefaultMarket } from '../../../config/market/default-market';
 import {
     CACHED_SESSION_USER_SHAPE_VERSION,
     CachedSession,
@@ -123,7 +124,16 @@ export class RequestContextService {
      * Market of the SalesChannel which the token names. Pass `currencyCode` for a Market of the
      * Store in that currency, as {@link RequestContextService.forCurrency} chooses it. It throws
      * when the Store has no Market in that currency. A global context without a Store has no
-     * Market, and takes `currencyCode` as given.
+     * Market, and takes `currencyCode` as given. Pass `marketCode` for the Market of the Store with
+     * that code instead. It throws when the Store has no such Market, or when `currencyCode` is
+     * given too and is not the currency of that Market. A context without a Store, such as a
+     * global admin context of an install with several Stores, has no Markets, so `marketCode`
+     * throws there too.
+     *
+     * The context is authorized, as one of a request which passed the auth guard. A plugin which
+     * authenticates its own requests, such as one which reads an access token, passes the `session`
+     * it resolved and the `isAuthorized` and `authorizedAsOwnerOnly` of that request, instead of a
+     * `user`. The context has the translation function of the `req`, if it has one.
      *
      * @since 1.5.0
      */
@@ -155,9 +165,43 @@ export class RequestContextService {
          * writes are rolled back with it. Since 4.0.0.
          */
         ctx?: RequestContext;
+        /**
+         * @description
+         * The session of the context, in place of the one which is created for the user. Since 4.0.0.
+         */
+        session?: CachedSession;
+        /**
+         * @description
+         * Whether the context is authorized, as RequestContext.isAuthorized. Since 4.0.0.
+         *
+         * @default true
+         */
+        isAuthorized?: boolean;
+        /**
+         * @description
+         * Whether the context is authorized only as the owner of the entities it reads, as
+         * RequestContext.authorizedAsOwnerOnly. Since 4.0.0.
+         *
+         * @default false
+         */
+        authorizedAsOwnerOnly?: boolean;
+        /**
+         * @description
+         * The code of the Market of the context, one of the Store's Markets. Since 4.0.0.
+         */
+        marketCode?: string;
     }): Promise<RequestContext> {
-        const { req, apiType, channelOrToken, languageCode, currencyCode, user, activeOrderId, seller } =
-            config;
+        const {
+            req,
+            apiType,
+            channelOrToken,
+            languageCode,
+            currencyCode,
+            user,
+            activeOrderId,
+            seller,
+            marketCode,
+        } = config;
         const explicitlyGlobal = !seller && apiType !== 'shop' && (config.isGlobal ?? false);
         let channel: Channel;
         let salesChannelOfToken: SalesChannel | undefined;
@@ -174,8 +218,8 @@ export class RequestContextService {
         }
         const namesStore = !!channelOrToken;
         RequestContext.assertGlobalInDefaultChannel(explicitlyGlobal, channel);
-        let session: CachedSession | undefined;
-        if (user) {
+        let session: CachedSession | undefined = config.session;
+        if (user && !session) {
             const { globalPermissions, storePermissions, sellerPermissions } =
                 await this.rolePermissionResolver.resolvePermissions(user.id);
             session = {
@@ -225,15 +269,53 @@ export class RequestContextService {
             acceptedLanguageCodes: this.getAcceptedLanguageCodes(req),
             currencyCode: scope.market ? undefined : currencyCode,
             session,
-            isAuthorized: true,
-            authorizedAsOwnerOnly: false,
+            isAuthorized: config.isAuthorized ?? true,
+            authorizedAsOwnerOnly: config.authorizedAsOwnerOnly ?? false,
+            translationFn: (req as any)?.t,
         });
         const transactionManager: EntityManager | undefined =
             config.ctx && (config.ctx as any)[TRANSACTION_MANAGER_KEY];
         if (transactionManager?.queryRunner && !transactionManager.queryRunner.isReleased) {
             (ctx as any)[TRANSACTION_MANAGER_KEY] = transactionManager;
         }
+        if (marketCode != null) {
+            return this.forMarketCode(ctx, marketCode, currencyCode, languageCode != null);
+        }
         return currencyCode && ctx.market ? this.forCurrency(ctx, currencyCode) : ctx;
+    }
+
+    /**
+     * A copy of the context in the Market of its Store with the given code, for create().
+     */
+    private async forMarketCode<T extends RequestContext>(
+        ctx: T,
+        marketCode: string,
+        currencyCode: CurrencyCode | undefined,
+        keepLanguage: boolean,
+    ): Promise<T> {
+        const market =
+            ctx.store &&
+            (await this.channelService.getStoreMarkets(ctx, ctx.store.id)).find(m => m.code === marketCode);
+        if (!ctx.store || !market) {
+            throw new UserInputError('error.market-code-not-found', {
+                marketCode,
+                storeCode: ctx.store?.code ?? '',
+            });
+        }
+        // As in a request: a Shop API context is in a Market its SalesChannel allows
+        const allowed = (ctx.apiType !== 'admin' && ctx.salesChannel?.allowedMarkets) || [];
+        if (ctx.salesChannel && allowed.length && !allowed.some(a => idsAreEqual(a.id, market.id))) {
+            throw new UserInputError('error.market-not-allowed-in-sales-channel', {
+                marketCode: market.code,
+                salesChannelCode: ctx.salesChannel.code,
+            });
+        }
+        if (currencyCode && market.currencyCode !== currencyCode) {
+            throw new UserInputError('error.currency-not-available', { currencyCode });
+        }
+        // In the Market's language, as a request which names the Market, unless one was given
+        const scope = { store: ctx.store, market, salesChannel: ctx.salesChannel };
+        return ctx.copy(ctx.channel, scope, { keepCurrencyAndLanguage: keepLanguage }) as T;
     }
 
     /**
@@ -387,7 +469,10 @@ export class RequestContextService {
      *
      * By default the copy switches to the target Store's default language and currency (from its
      * default Market). Pass `{ keepCurrencyAndLanguage: true }` to keep the caller's language and
-     * currency, choosing a Market of the target Store in that currency when one exists.
+     * currency, in a Market of the target Store in that currency, as
+     * {@link RequestContextService.forCurrency} chooses it. It throws when the target Store has no
+     * Market in that currency. When the target Store is the context's own, the copy then keeps the
+     * context's Market and SalesChannel.
      *
      * A global context copied to a non-default Store becomes non-global. A global context without
      * a Store copied to the default Store receives that Store's scope while remaining global. A
@@ -418,13 +503,17 @@ export class RequestContextService {
         if (storeId == null || storeId === '') {
             throw new EntityNotFoundError('Store', storeId ?? '');
         }
+        if (options?.keepCurrencyAndLanguage && ctx.store && idsAreEqual(ctx.store.id, storeId)) {
+            return ctx.copy() as T;
+        }
         const channel = await this.channelService.getChannelOfStore(ctx, storeId);
         if (!channel) {
             throw new EntityNotFoundError('Store', storeId);
         }
-        return this.forChannel(ctx, channel, {
+        return this.copyForChannel(ctx, channel, {
             keepCurrencyAndLanguage: options?.keepCurrencyAndLanguage,
             withStore: true,
+            requireCurrency: true,
         });
     }
 
@@ -467,6 +556,18 @@ export class RequestContextService {
         channel: Channel,
         options?: { keepCurrencyAndLanguage?: boolean; withStore?: boolean },
     ): Promise<T> {
+        return this.copyForChannel(ctx, channel, options);
+    }
+
+    /**
+     * forChannel(), and with `requireCurrency` a kept currency must be one of a Market of the
+     * Store, as forStore() needs.
+     */
+    private async copyForChannel<T extends RequestContext>(
+        ctx: T,
+        channel: Channel,
+        options?: { keepCurrencyAndLanguage?: boolean; withStore?: boolean; requireCurrency?: boolean },
+    ): Promise<T> {
         // A global context without a Store is in the default Channel, and stays without one there,
         // unless the caller needs the Channel's Store
         const keepsNoStore =
@@ -478,7 +579,15 @@ export class RequestContextService {
         const currencyCode = ctx.currencyCode;
         const scope =
             mirror && options?.keepCurrencyAndLanguage && currencyCode
-                ? { ...mirror, market: await this.marketForKeptCurrency(ctx, mirror, currencyCode) }
+                ? {
+                      ...mirror,
+                      market: await this.marketForKeptCurrency(
+                          ctx,
+                          mirror,
+                          currencyCode,
+                          options?.requireCurrency,
+                      ),
+                  }
                 : mirror;
         return ctx.copy(channel, scope, options) as T;
     }
@@ -529,17 +638,22 @@ export class RequestContextService {
 
     /**
      * The Market in which a copy keeps the currency of its context: a Market of the new Store with
-     * that currency. A Store without one keeps its default Market, with the kept currency.
+     * that currency. A Store without one keeps its default Market, with the kept currency, or with
+     * `requireCurrency` throws.
      */
     private async marketForKeptCurrency(
         ctx: RequestContext,
         scope: RequestContextScope,
         currencyCode: CurrencyCode,
+        requireCurrency = false,
     ): Promise<Market | undefined> {
         if (!scope.store || scope.market?.currencyCode === currencyCode) {
             return scope.market;
         }
         const market = await this.findMarketInCurrency(ctx, scope.store, currencyCode);
+        if (!market && requireCurrency) {
+            throw new UserInputError('error.currency-not-available', { currencyCode });
+        }
         if (market || !scope.market) {
             return market ?? scope.market;
         }
@@ -604,7 +718,16 @@ export class RequestContextService {
             return ctx;
         }
         const channel = await this.channelService.getChannelFromToken(ctx, orderChannel.token);
-        return this.forChannel(ctx, channel);
+        return this.inScopeOf(ctx, await this.forChannel(ctx, channel));
+    }
+
+    /**
+     * A copy of the context in the Channel, Store, Market and SalesChannel of `scoped`, which keeps
+     * the language of the context. The currency is that of the Market.
+     */
+    private inScopeOf<T extends RequestContext>(ctx: T, scoped: RequestContext): T {
+        const scope = { store: scoped.store, market: scoped.market, salesChannel: scoped.salesChannel };
+        return ctx.copy(scoped.channel, scope, { keepCurrencyAndLanguage: true }) as T;
     }
 
     /**
@@ -654,9 +777,12 @@ export class RequestContextService {
      * @description
      * Returns a copy of the context in the Market and SalesChannel the Order records, so that its
      * prices, currency, promotions, shipping and taxes are those of the Order's Market, whichever
-     * Market the request is in. The context itself is returned when it is already in them, or the
-     * Order records none (an Order of a v3 database which `migrateOrdersToStores()` has not
-     * reached, or one created in a context without a Store).
+     * Market the request is in. The copy keeps the language of the context. The context itself is
+     * returned when it is already in the Order's Store, Market and SalesChannel, or the Order
+     * records none of them (one created in a context without a Store). For an Order which records
+     * its Store but no Market (an Order of a v3 database which `migrateOrdersToStores()` has not
+     * fully reached), a context in that Store is returned as it is, and a context in another Store
+     * moves to the default Market of the Order's Store.
      *
      * A context in another Store, such as an Administrator's in the default Channel acting on an
      * Order of another Channel, is first scoped to the Order's Store, as
@@ -669,9 +795,10 @@ export class RequestContextService {
         order: Pick<Order, 'marketId' | 'storeId'> & Partial<Pick<Order, 'salesChannelId'>>,
     ): Promise<T> {
         const { marketId, storeId, salesChannelId } = order;
+        const inStore = storeId == null || idsAreEqual(ctx.store?.id, storeId);
         const inMarket = marketId == null || idsAreEqual(ctx.market?.id, marketId);
         const inSalesChannel = salesChannelId == null || idsAreEqual(ctx.salesChannel?.id, salesChannelId);
-        if (inMarket && inSalesChannel) {
+        if (inStore && inMarket && inSalesChannel) {
             return ctx;
         }
         let storeCtx = ctx;
@@ -704,8 +831,9 @@ export class RequestContextService {
                 : ((await this.channelService.getStoreSalesChannels(ctx, storeCtx.store.id)).find(sc =>
                       idsAreEqual(sc.id, salesChannelId),
                   ) ?? storeCtx.salesChannel);
+        // Copied from the given context, so that it keeps its language
         const scope = { store: storeCtx.store, market, salesChannel };
-        return storeCtx.copy(storeCtx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
+        return ctx.copy(storeCtx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
     }
 
     /**
@@ -713,7 +841,8 @@ export class RequestContextService {
      * request's Store which its SalesChannel allows. An Admin API request may work in any Market of
      * the Store: an administrator manages them all, not only those one SalesChannel sells in. A
      * request without a Store, such as a global admin's with several Stores, has no Market. The
-     * strategy returns undefined for the Store's default Market, which must then be allowed too.
+     * strategy returns undefined for the default Market among the allowed ones, as
+     * DefaultMarketResolutionStrategy picks it.
      */
     private async resolveMarket(
         req: Request,
@@ -728,13 +857,14 @@ export class RequestContextService {
         const allowed = (apiType !== 'admin' && salesChannel?.allowedMarkets) || [];
         const isAllowed = (candidate: Market) =>
             !allowed.length || allowed.some(a => idsAreEqual(a.id, candidate.id));
+        const markets = storeMarkets.filter(isAllowed);
         const resolved = await this.configService.apiOptions.marketResolutionStrategy.resolveMarket({
             req,
             apiType,
             marketCode: this.getMarketCode(req),
             store,
             salesChannel,
-            markets: storeMarkets.filter(isAllowed),
+            markets,
         });
         if (resolved && !idsAreEqual(resolved.storeId, store.id)) {
             throw new InternalServerError('error.market-not-in-store', {
@@ -742,7 +872,9 @@ export class RequestContextService {
                 storeCode: store.code,
             });
         }
-        const market = resolved ?? scope.market;
+        // A strategy which returns undefined gets the default Market, as
+        // DefaultMarketResolutionStrategy picks it
+        const market = resolved ?? getDefaultMarket({ store, salesChannel, markets }) ?? scope.market;
         if (market && salesChannel && !isAllowed(market)) {
             throw new UserInputError('error.market-not-allowed-in-sales-channel', {
                 marketCode: market.code,

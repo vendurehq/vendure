@@ -1,6 +1,7 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ID,
+    MarketService,
     Order,
     OrderService,
     RequestContextService,
@@ -113,6 +114,18 @@ describe('RequestContextService.forStore()', () => {
         expect(persistedB).toBeNull();
     });
 
+    // A Market of the target Store in another currency would give the Order a Market and a
+    // currency which do not match
+    it('rejects keepCurrencyAndLanguage when the target Store has no Market in the currency', async () => {
+        const globalCtx = await requestContextService.create({ apiType: 'admin', isGlobal: true });
+        const sourceCtx = await requestContextService.forStore(globalCtx, branchAId);
+        expect(sourceCtx.currencyCode).toBe(CurrencyCode.USD);
+
+        await expect(
+            requestContextService.forStore(sourceCtx, branchBId, { keepCurrencyAndLanguage: true }),
+        ).rejects.toThrow('error.currency-not-available');
+    });
+
     it('commits writes across two Store contexts atomically and supports keepCurrencyAndLanguage', async () => {
         const globalCtx = await requestContextService.create({ apiType: 'admin', isGlobal: true });
         const sourceCtx = await requestContextService.forStore(globalCtx, branchAId);
@@ -120,12 +133,20 @@ describe('RequestContextService.forStore()', () => {
         if (!targetStore) {
             throw new Error(`Expected Store ${String(branchBId)} to exist`);
         }
+        const usdMarket = await server.app.get(MarketService).create(globalCtx, {
+            storeId: branchBId,
+            code: 'branch-b-usd',
+            currencyCode: CurrencyCode.USD,
+            defaultLanguageCode: LanguageCode.en,
+            pricesIncludeTax: false,
+        });
 
         const { orderAId, orderBId } = await connection.withTransaction(sourceCtx, async txCtx => {
             const targetCtx = await requestContextService.forStore(txCtx, targetStore, {
                 keepCurrencyAndLanguage: true,
             });
             expect(String(targetCtx.storeId)).toBe(String(branchBId));
+            expect(String(targetCtx.marketId)).toBe(String(usdMarket.id));
             expect(targetCtx.currencyCode).toBe(CurrencyCode.USD);
             expect(targetCtx.languageCode).toBe(txCtx.languageCode);
 
@@ -144,6 +165,8 @@ describe('RequestContextService.forStore()', () => {
         expect(persistedB).not.toBeNull();
         expect(String(persistedA?.storeId)).toBe(String(branchAId));
         expect(String(persistedB?.storeId)).toBe(String(branchBId));
+        expect(String(persistedB?.marketId)).toBe(String(usdMarket.id));
+        expect(persistedB?.currencyCode).toBe(CurrencyCode.USD);
     });
 
     it('finds a Store created earlier in the same uncommitted transaction', async () => {

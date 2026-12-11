@@ -4,7 +4,7 @@ generated: true
 ---
 ## MarketResolutionStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/market/market-resolution-strategy.ts" sourceLine="86" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/market/market-resolution-strategy.ts" sourceLine="87" packageName="@vendure/core" since="4.0.0" />
 
 Picks the [Market](/reference/typescript-api/entities/market#market) of each Shop API and Admin API request which has a Store. A Market
 holds the currency, languages, and tax settings of a region. For example, a custom strategy can
@@ -16,8 +16,9 @@ The default, [DefaultMarketResolutionStrategy](/reference/typescript-api/markets
 falls back to the SalesChannel's default Market, then the Store's. A custom strategy can pick
 the Market from the domain, the shipping country or the locale instead.
 
-`resolveMarket()` must return one of the given `markets`, or `undefined` to use the Store's
-default Market. Returning a Market from another Store, or a Market disallowed by the request's
+`resolveMarket()` must return one of the given `markets`, or `undefined` for the default
+Market: the SalesChannel's default Market, else the Store's, else the first of `markets`.
+Returning a Market from another Store, or a Market disallowed by the request's
 SalesChannel, throws an error. Throw an error to reject an invalid request, such as a request
 naming a Market the Store does not have.
 
@@ -52,8 +53,9 @@ interface MarketResolutionStrategy extends InjectableStrategy {
 
 <MemberInfo kind="method" type={`(input: <a href='/reference/typescript-api/markets/market-resolution-strategy#marketresolutioninput'>MarketResolutionInput</a>) => <a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined | Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a> | undefined>`}   />
 
-Returns the Market of the request: one of `input.markets`, or `undefined` for the Store's
-default Market. Throws an error to reject the request.
+Returns the Market of the request: one of `input.markets`, or `undefined` for the default
+Market, as [DefaultMarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#defaultmarketresolutionstrategy) picks it without a Market header. Throws
+an error to reject the request.
 ### acceptsShippingCountry
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, market: <a href='/reference/typescript-api/entities/market#market'>Market</a>, countryCode: string, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => boolean | Promise<boolean>`}  since="4.0.0"  />
@@ -71,7 +73,7 @@ by country.
 </div>
 ## DefaultMarketResolutionStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/market/default-market-resolution-strategy.ts" sourceLine="34" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/market/default-market-resolution-strategy.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
 
 The default [MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy). It picks, in this order:
 

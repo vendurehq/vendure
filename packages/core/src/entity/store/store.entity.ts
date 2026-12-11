@@ -21,10 +21,14 @@ import { SalesChannel } from '../sales-channel/sales-channel.entity';
  *
  * Either way, a Store sells the products and collections it owns, with or without a row.
  *
- * Variants are not listed this way. They are assigned to Channels with their prices, as before. So
- * an `ALL` Store lists a global product which was never assigned to it, but shows none of its
- * variants: it can't be bought there, and search doesn't find it, until its variants are assigned
- * to the Store with the Store's own prices.
+ * The variants of a product follow it, by the shop's {@link Listing} of each variant: an `ALL`
+ * Store lists the variants of a global product without a Listing, as if each had an `APPROVED`
+ * one, and a `SELECTED` Store lists a global variant only with a Listing.
+ *
+ * Changing an `ALL` Store to `SELECTED` keeps the rows written while it was `ALL`. A product,
+ * collection or variant with a row stays in the Store: one taken off sale (a row with
+ * `enabled: false`, or a `PAUSED` Listing) stays off sale, and one with a Store-scoped custom
+ * field value (whose first write inserts a row) stays on sale. The others leave the Store.
  *
  * @docsCategory entities
  * @since 4.0.0

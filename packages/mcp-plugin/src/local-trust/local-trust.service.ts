@@ -28,7 +28,6 @@ import { getClientIp } from '../get-client-ip';
 import { getLanguageCodeFromQuery } from '../get-language-code';
 import { deleteCachedVendureSession } from '../oauth/oauth-utils';
 import { McpRateLimiterService } from '../rate-limit/mcp-rate-limiter.service';
-import { withRequestContextOverrides } from '../request-context-overrides';
 import { isLoopbackHostname } from '../shared/loopback';
 
 import { hashLocalTrustSecret, LocalTrustActivation } from './local-trust-activation';
@@ -178,18 +177,13 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
      */
     async createRequestContext(req: I18nRequest, channelToken: string | undefined): Promise<RequestContext> {
         const user = await this.getSuperadmin();
-        const base = await this.requestContextService.create({
+        return this.requestContextService.create({
             req,
             apiType: 'admin',
             user,
             channelOrToken: channelToken,
             isGlobal: !channelToken ? true : undefined,
             languageCode: getLanguageCodeFromQuery(req),
-        });
-        return withRequestContextOverrides(base, {
-            req,
-            isAuthorized: true,
-            authorizedAsOwnerOnly: false,
         });
     }
 

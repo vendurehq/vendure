@@ -24,6 +24,11 @@ export interface StrategyChainDefinition {
     removed: Array<StrategyLayerClass<any>>;
     /** The priorities that `setLayerPriority()` recorded. */
     priorities: Map<StrategyLayerClass<any>, number>;
+    /**
+     * The layers that `composeStrategy()` did not add, because the chain already had their class
+     * with other options or another priority. Core logs them.
+     */
+    ignored: StrategyLayerEntry[];
 }
 
 /**
@@ -76,16 +81,31 @@ export function getStrategyChain(strategy: unknown): StrategyChain | undefined {
  * Returns a copy of the definition of the chain, or a new definition with the strategy as base.
  */
 export function getChainDefinition(strategy: InjectableStrategy): StrategyChainDefinition {
+    assertStrategy(strategy);
     const chain = getStrategyChain(strategy);
     if (!chain) {
-        return { base: strategy, entries: [], removed: [], priorities: new Map() };
+        return { base: strategy, entries: [], removed: [], priorities: new Map(), ignored: [] };
     }
     return {
         base: chain.base,
         entries: [...chain.entries],
         removed: [...chain.removed],
         priorities: new Map(chain.priorities),
+        ignored: [...chain.ignored],
     };
+}
+
+/**
+ * Throws if there is no strategy to compose, as for an optional strategy option that is not set.
+ * A chain without a base would fail only when it is called or logged.
+ */
+export function assertStrategy(strategy: unknown) {
+    if (strategy == null || typeof strategy !== 'object') {
+        throw new Error(
+            `A strategy layer needs a strategy object to wrap, but got "${String(strategy)}". ` +
+                'Set the strategy option before a layer is composed with it.',
+        );
+    }
 }
 
 export function toLayerEntry(layerType: StrategyLayerType<any>): StrategyLayerEntry {

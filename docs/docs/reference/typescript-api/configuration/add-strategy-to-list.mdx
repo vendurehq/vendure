@@ -4,7 +4,7 @@ generated: true
 ---
 ## addStrategyToList
 
-<GenerationInfo sourceFile="packages/core/src/config/strategy-layer/strategy-list.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/strategy-layer/strategy-list.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
 
 Adds an entry to a strategy list option and returns the new list. Use it in place of
 a new array. In 4.0 this applies to `orderOptions.activeOrderStrategy`.
@@ -16,6 +16,11 @@ the other entries with priority 0. Use a negative priority to call an entry befo
 
 The class of an entry is its identity. For an entry with layers, the class of its base strategy
 is the identity. If the list has an entry of the same class, the list does not change.
+
+A plugin changes the list only with this function and [removeStrategyFromList](/reference/typescript-api/configuration/add-strategy-to-list#removestrategyfromlist). The list
+records the removals of `removeStrategyFromList()`, and these two functions carry the record over
+to the list they return. A list built another way, for example with a spread or `concat()`, loses
+the removals.
 
 *Example*
 
@@ -46,12 +51,16 @@ Parameters
 
 ## removeStrategyFromList
 
-<GenerationInfo sourceFile="packages/core/src/config/strategy-layer/strategy-list.ts" sourceLine="77" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/strategy-layer/strategy-list.ts" sourceLine="88" packageName="@vendure/core" since="4.0.0" />
 
 Records that the list must not contain an entry of the given class, and returns the new list.
 Core applies the removal after the `configuration` functions of all plugins have run, so the
 removal also applies to an entry that a plugin adds later. Thus a project can remove the entry of
 a plugin, or the default entry, in the project config.
+
+The removal is recorded on the returned list, not as an entry of it. Change the list only with
+[addStrategyToList](/reference/typescript-api/configuration/add-strategy-to-list#addstrategytolist) and this function, which carry the record over. A list built another
+way, for example with a spread or `concat()`, loses the removal.
 
 *Example*
 
