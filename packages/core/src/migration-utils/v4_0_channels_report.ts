@@ -74,7 +74,11 @@ export interface ChannelPattern {
     channelCodes: string[];
     /** What the detection found, one line each. */
     signals: string[];
-    /** What to merge the Stores into, or `null` when the report suggests no merge. */
+    /**
+     * What to merge the Stores into, or `null` when the report suggests no merge. `markets` and
+     * `salesChannels` are modes of `mergeStores()`. `priceLists` is done by hand: `mergeStores()`
+     * refuses it.
+     */
     mergeInto: 'markets' | 'salesChannels' | 'priceLists' | null;
     /** The next step, in words. */
     suggestion: string;
@@ -628,7 +632,10 @@ async function detectPatterns(
             channelCodes: codes(segments),
             signals: segmentSignals.sort(compareStrings),
             mergeInto: 'priceLists',
-            suggestion: `Merge into price lists for customer groups in the Store of ${DEFAULT_CHANNEL_CODE}.`,
+            suggestion:
+                `Merge into price lists for customer groups in the Store of ${DEFAULT_CHANNEL_CODE}. ` +
+                'mergeStores() has no priceLists mode yet: create a customer group and a price list for each ' +
+                'segment, and move its customers, yourself.',
         });
     }
     if (segmentsWithOtherProducts.length) {
@@ -950,7 +957,8 @@ async function readTranslatedNames(sql: MigrationSql, table: string): Promise<Ma
 /**
  * The SKUs which variants of the same predicted owner share. The owner follows the migration's
  * rule: a Product assigned to exactly one Channel other than the default Channel goes to its
- * Store, or to its Seller for a Seller Channel, and every other Product is global.
+ * Store, or to its Seller for a Seller Channel, and every other Product is global. A Seller with
+ * several Channels is one owner, named after all of them.
  */
 async function findPredictedSkuConflicts(
     sql: MigrationSql,
@@ -961,16 +969,32 @@ async function findPredictedSkuConflicts(
     const { esc, tbl } = sql;
     const others = channels.filter(c => c.id !== defaultChannel.id);
     const memberships = await readMemberships(sql, 'product_channels_channel', 'productId', others);
-    const sellerKind = new Map(sellerChannels.map(c => [String(c.channelId), c.kind]));
-    const ownerOf = (productId: string) => {
+    // A Seller with several Channels owns the Products of each, so its SKUs are compared together
+    const sellerOf = new Map(
+        sellerChannels
+            .filter(c => c.kind !== 'store' && c.sellerId != null)
+            .map(c => [String(c.channelId), String(c.sellerId)]),
+    );
+    const sellerCodes = new Map<string, string[]>();
+    for (const c of sellerChannels) {
+        const sellerId = sellerOf.get(String(c.channelId));
+        if (sellerId != null) {
+            sellerCodes.set(sellerId, [...(sellerCodes.get(sellerId) ?? []), c.code].sort(compareStrings));
+        }
+    }
+    const ownerOf = (productId: string): { key: string; label: string } => {
         const productChannels = memberships.get(productId) ?? [];
         if (productChannels.length !== 1) {
-            return 'global';
+            return { key: 'global', label: 'global' };
         }
         const [channel] = productChannels;
-        return (sellerKind.get(channel.id) ?? 'store') === 'store'
-            ? `Store ${channel.code}`
-            : `Seller of ${channel.code}`;
+        const sellerId = sellerOf.get(channel.id);
+        return sellerId == null
+            ? { key: `store:${channel.id}`, label: `Store ${channel.code}` }
+            : {
+                  key: `seller:${sellerId}`,
+                  label: `Seller of ${(sellerCodes.get(sellerId) ?? [channel.code]).join(', ')}`,
+              };
     };
     const variants = await sql.rows<{ id: ID; sku: string; productId: ID }>(
         `SELECT v.${esc('id')} AS ${esc('id')}, v.${esc('sku')} AS ${esc('sku')}, v.${esc('productId')} AS ${esc('productId')}
@@ -980,8 +1004,8 @@ async function findPredictedSkuConflicts(
     const byKey = new Map<string, { owner: string; sku: string; variantIds: string[] }>();
     for (const variant of variants) {
         const owner = ownerOf(String(variant.productId));
-        const key = `${owner}\u0000${variant.sku}`;
-        const entry = byKey.get(key) ?? { owner, sku: variant.sku, variantIds: [] };
+        const key = `${owner.key}\u0000${variant.sku}`;
+        const entry = byKey.get(key) ?? { owner: owner.label, sku: variant.sku, variantIds: [] };
         entry.variantIds.push(String(variant.id));
         byKey.set(key, entry);
     }

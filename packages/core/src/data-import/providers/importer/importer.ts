@@ -38,6 +38,7 @@ import {
 
 import { FastImporterService, ProductVariantSkuMatch } from './fast-importer.service';
 import { ProgressBar } from './progress-bar';
+import { writesStoreRows } from './writes-store-rows';
 
 export interface ImportProgress extends ImportInfo {
     currentProduct: string;
@@ -225,7 +226,10 @@ export class Importer {
         }
         const priceFactor = 10 ** getMoneyPrecision(this.configService.entityOptions.moneyStrategy);
         await this.fastImporter.initialize(ctx);
-        errors = errors.concat(this.getSkippedStoreValueErrors(ctx, rows));
+        errors = errors.concat(
+            this.getSkippedStoreValueErrors(ctx, rows),
+            this.getSkippedFacetErrors(ctx, rows),
+        );
         // The ProductVariants this import creates: a later row with the same SKU does not update them
         const createdVariantIds = new Set<string>();
         // The existing ProductVariants this import updates: a later row with the same SKU is an error
@@ -288,10 +292,11 @@ export class Importer {
             }
             const productCustomFields = (fields: { [name: string]: string }) =>
                 this.processRowCustomFields(fields, this.configService.customFields.Product, isUpdate);
-            const productFacetValueIds = await this.getFacetValueIds(ctx, product.facets, ctx.languageCode);
+            const productFacets = this.getImportedFacets(ctx, product.facets);
+            const productFacetValueIds = await this.getFacetValueIds(ctx, productFacets, ctx.languageCode);
             const productInput = {
                 featuredAssetId: productAssets.length ? productAssets[0].id : undefined,
-                facetValueIds: isUpdate && !product.facets.length ? undefined : productFacetValueIds,
+                facetValueIds: isUpdate && !productFacets.length ? undefined : productFacetValueIds,
                 translations: product.translations.map(translation => {
                     return {
                         languageCode: translation.languageCode,
@@ -395,9 +400,10 @@ export class Importer {
                 if (createVariantAssets.errors.length) {
                     errors = errors.concat(createVariantAssets.errors);
                 }
+                const variantFacets = this.getImportedFacets(ctx, variant.facets);
                 let facetValueIds: ID[] = [];
-                if (0 < variant.facets.length) {
-                    facetValueIds = await this.getFacetValueIds(ctx, variant.facets, languageCode);
+                if (0 < variantFacets.length) {
+                    facetValueIds = await this.getFacetValueIds(ctx, variantFacets, languageCode);
                 }
                 const variantCustomFieldValues = (fields: { [name: string]: string }) =>
                     this.processRowCustomFields(
@@ -410,7 +416,7 @@ export class Importer {
                     (v, index) => optionsMap[`${index}_${v}`],
                 );
                 const variantInput = {
-                    facetValueIds: existingVariant && !variant.facets.length ? undefined : facetValueIds,
+                    facetValueIds: existingVariant && !variantFacets.length ? undefined : facetValueIds,
                     featuredAssetId: variantAssets.length ? variantAssets[0].id : undefined,
                     assetIds: variantAssets.map(a => a.id),
                     sku: variant.sku,
@@ -749,14 +755,15 @@ export class Importer {
 
     /**
      * An existing Facet or FacetValue which a Store import uses is assigned to the import Channel,
-     * so that the Store sees it. A shared import assigns nothing: it writes no Store rows.
+     * so that the Store sees it. A shared import and a Seller import assign nothing: they write no
+     * Store rows.
      */
     private async assignToImportChannel<T extends Facet | FacetValue>(
         ctx: RequestContext,
         entityType: Type<T>,
         id: ID,
     ) {
-        if (ctx.isGlobal) {
+        if (!writesStoreRows(ctx)) {
             return;
         }
         // TODO(v4-channels P11-2): the Facet and FacetValue Channel tables filter next to the owner until Channel goes; then this assigns nothing.
@@ -809,11 +816,31 @@ export class Importer {
     }
 
     /**
-     * A shared import does not write the values of Store-scoped custom fields, which belong to a
-     * Store. One error for each such field which has a value in the rows.
+     * The Facet values of a row which the import assigns. A Seller import assigns none: a Seller
+     * can neither own a Facet nor read one it does not own, so it cannot find or create them.
+     */
+    private getImportedFacets(ctx: RequestContext, facets: ParsedFacet[]): ParsedFacet[] {
+        return ctx.isSellerContext ? [] : facets;
+    }
+
+    /**
+     * One error if a Seller import has rows with Facet values, which it does not assign.
+     */
+    private getSkippedFacetErrors(ctx: RequestContext, rows: ParsedProductWithVariants[]): string[] {
+        const hasFacets = rows.some(
+            ({ product, variants }) => product.facets.length || variants.some(v => v.facets.length),
+        );
+        return ctx.isSellerContext && hasFacets
+            ? ['Facets are not imported in a Seller context, so the rows were imported without them.']
+            : [];
+    }
+
+    /**
+     * A shared import and a Seller import do not write the values of Store-scoped custom fields,
+     * which belong to a Store. One error for each such field which has a value in the rows.
      */
     private getSkippedStoreValueErrors(ctx: RequestContext, rows: ParsedProductWithVariants[]): string[] {
-        if (!ctx.isGlobal) {
+        if (writesStoreRows(ctx)) {
             return [];
         }
         const errors: string[] = [];
@@ -822,7 +849,7 @@ export class Importer {
                 if (values.some(v => v[field.name] != null && v[field.name] !== '')) {
                     errors.push(
                         `The Store-scoped custom field "${entityName}.${field.name}" is not imported in a global ` +
-                            'context. Import it in the context of the Store it is for.',
+                            'or a Seller context. Import it in the context of the Store it is for.',
                     );
                 }
             }

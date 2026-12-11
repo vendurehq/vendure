@@ -1,5 +1,11 @@
 import { Query, Resolver } from '@nestjs/graphql';
-import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import {
+    CurrencyCode,
+    DeletionResult,
+    LanguageCode,
+    ListingStatus,
+    Permission,
+} from '@vendure/common/lib/generated-types';
 import {
     Ctx,
     EventBus,
@@ -43,7 +49,12 @@ import {
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
-import { storeScope } from './utils/role-scope';
+import {
+    createListingDocument,
+    createSellerDocument,
+    setListingStatusDocument,
+} from './utils/marketplace-fixture';
+import { sellerScope, storeScope } from './utils/role-scope';
 
 async function expectRejects(operation: () => Promise<unknown>, message: string) {
     await expect(operation()).rejects.toThrow(message);
@@ -116,8 +127,8 @@ const marketFragment = graphql(`
 
 const marketsDocument = graphql(
     `
-        query Markets($storeId: ID, $options: MarketListOptions) {
-            markets(storeId: $storeId, options: $options) {
+        query Markets($storeId: ID, $sellerId: ID, $options: MarketListOptions) {
+            markets(storeId: $storeId, sellerId: $sellerId, options: $options) {
                 items {
                     ...MarketFields
                 }
@@ -752,6 +763,124 @@ describe('Markets', () => {
                 adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await adminClient.asSuperAdmin();
             }
+        });
+    });
+
+    // The Markets a price list of a Seller can name
+    describe('of a Seller', () => {
+        const sellerAdmin = { emailAddress: 'market-seller-admin@test.com', password: 'test-password' };
+        let sellerId: string;
+        let idleSellerId: string;
+        let sellerStore: { storeId: string; token: string; defaultMarketId: string };
+        let pendingListingId: string;
+
+        beforeAll(async () => {
+            sellerId = (await adminClient.query(createSellerDocument, { input: { name: 'Market Seller' } }))
+                .createSeller.id;
+            idleSellerId = (await adminClient.query(createSellerDocument, { input: { name: 'Idle Seller' } }))
+                .createSeller.id;
+            sellerStore = await createStore(adminClient, { code: 'seller-store' });
+            const { createListing: approved } = await adminClient.query(createListingDocument, {
+                input: { productVariantId: 'T_1', storeId: euStore.storeId, sellerId },
+            });
+            await adminClient.query(setListingStatusDocument, {
+                id: approved.id,
+                status: ListingStatus.APPROVED,
+            });
+            const { createListing: pending } = await adminClient.query(createListingDocument, {
+                input: { productVariantId: 'T_1', storeId: sellerStore.storeId, sellerId },
+            });
+            pendingListingId = pending.id;
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'seller-market-reader',
+                    description: 'Reads Markets',
+                    permissions: [Permission.ReadMarket],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: sellerAdmin.emailAddress,
+                    firstName: 'Seller',
+                    lastName: 'Admin',
+                    password: sellerAdmin.password,
+                    roleAssignments: [{ roleId: createRole.id, scope: sellerScope(sellerId) }],
+                },
+            });
+        });
+
+        afterEach(async () => {
+            adminClient.setSellerHeader(undefined);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+        });
+
+        it('lists the Markets of the Stores where the Seller has an approved Listing', async () => {
+            const { markets } = await adminClient.query(marketsDocument, {
+                sellerId,
+                options: { sort: { code: 'ASC' } },
+            });
+            // Not those of seller-store, whose Listing is still pending
+            expect(markets.items.map(m => m.id)).toEqual([atMarketId, euStore.defaultMarketId]);
+            expect(markets.totalItems).toBe(2);
+        });
+
+        it('pages them', async () => {
+            const { markets } = await adminClient.query(marketsDocument, {
+                sellerId,
+                options: { sort: { code: 'ASC' }, take: 1, skip: 1 },
+            });
+            expect(markets.items.map(m => m.id)).toEqual([euStore.defaultMarketId]);
+            expect(markets.totalItems).toBe(2);
+        });
+
+        it('lists no Market for a Seller with no approved Listing', async () => {
+            const { markets } = await adminClient.query(marketsDocument, { sellerId: idleSellerId });
+            expect(markets).toEqual({ items: [], totalItems: 0 });
+        });
+
+        it('narrows them to the given Store, which is empty when the Seller does not sell there', async () => {
+            const { markets: inEuStore } = await adminClient.query(marketsDocument, {
+                sellerId,
+                storeId: euStore.storeId,
+            });
+            expect(inEuStore.totalItems).toBe(2);
+            const { markets: inDefaultStore } = await adminClient.query(marketsDocument, {
+                sellerId,
+                storeId: defaultStoreId,
+            });
+            expect(inDefaultStore).toEqual({ items: [], totalItems: 0 });
+        });
+
+        it('adds the Markets of a Store once its Listing is approved', async () => {
+            await adminClient.query(setListingStatusDocument, {
+                id: pendingListingId,
+                status: ListingStatus.APPROVED,
+            });
+            const { markets } = await adminClient.query(marketsDocument, { sellerId });
+            expect(markets.items.map(m => m.id).sort()).toEqual(
+                [atMarketId, euStore.defaultMarketId, sellerStore.defaultMarketId].sort(),
+            );
+        });
+
+        it("lists only the context's Store in a Store context", async () => {
+            await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
+            adminClient.setChannelToken(euStore.token);
+            const { markets } = await adminClient.query(marketsDocument, { sellerId });
+            expect(markets.items.map(m => m.id).sort()).toEqual([atMarketId, euStore.defaultMarketId].sort());
+            await expectRejects(
+                () => adminClient.query(marketsDocument, { sellerId, storeId: sellerStore.storeId }),
+                'You are not currently authorized to perform this action',
+            );
+        });
+
+        it("can't be read by a Seller's admin, whose role holds no Market permission", async () => {
+            await adminClient.asUserWithCredentials(sellerAdmin.emailAddress, sellerAdmin.password);
+            adminClient.setSellerHeader(sellerId);
+            await expectRejects(
+                () => adminClient.query(marketsDocument, { sellerId }),
+                'You are not currently authorized to perform this action',
+            );
         });
     });
 

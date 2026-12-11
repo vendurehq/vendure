@@ -394,7 +394,7 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > migrates the v3 data as the 
         "education: 100% of the default Channel's products, 5 of 5 prices differ, 1 Customer(s)",
         "wholesale: 100% of the default Channel's products, 5 of 5 prices differ, 1 Customer(s)",
       ],
-      "suggestion": "Merge into price lists for customer groups in the Store of __default_channel__.",
+      "suggestion": "Merge into price lists for customer groups in the Store of __default_channel__. mergeStores() has no priceLists mode yet: create a customer group and a price list for each segment, and move its customers, yourself.",
     },
     {
       "channelCodes": [

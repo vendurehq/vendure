@@ -719,7 +719,7 @@ describe('checkPrices', () => {
     // No variant has tiers, and every count of unpriced variants is the one for its currency. The
     // Seller Listing query reads the rows of its currency.
     function connection(
-        markets: Array<{ id: number; code: string }>,
+        markets: Array<{ id: number; code: string; currencyCode: CurrencyCode }>,
         unpriced: Record<string, number>,
         sellerRows: Record<string, Array<{ sellerName: string; missing: string }>> = {},
     ) {
@@ -761,10 +761,17 @@ describe('checkPrices', () => {
         } as any;
     }
 
-    it('reports each channel currency in which some variants have no price', async () => {
+    // A Market sells in its own currency only, so the USD Market isn't checked in EUR
+    it('reports each Market whose currency some variants have no price in', async () => {
         const findings = await checkPrices(
             input({ channel: channel({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }) }),
-            connection([{ id: 1, code: 'main' }], { EUR: 2 }),
+            connection(
+                [
+                    { id: 1, code: 'us', currencyCode: CurrencyCode.USD },
+                    { id: 2, code: 'main', currencyCode: CurrencyCode.EUR },
+                ],
+                { EUR: 2 },
+            ),
             {} as any,
         );
         expect(findings).toEqual([
@@ -784,10 +791,17 @@ describe('checkPrices', () => {
         ]);
     });
 
-    it("warns of each Seller's approved Listings without a price in a channel currency", async () => {
+    it("warns of each Seller's approved Listings without a price in a currency of the Store's Markets", async () => {
         const findings = await checkPrices(
             input({ channel: channel({ availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] }) }),
-            connection([{ id: 1, code: 'main' }], {}, { EUR: [{ sellerName: 'Acme', missing: '2' }] }),
+            connection(
+                [
+                    { id: 1, code: 'us', currencyCode: CurrencyCode.USD },
+                    { id: 2, code: 'main', currencyCode: CurrencyCode.EUR },
+                ],
+                {},
+                { EUR: [{ sellerName: 'Acme', missing: '2' }] },
+            ),
             {} as any,
         );
         expect(findings).toEqual([

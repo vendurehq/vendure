@@ -2,6 +2,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { randomUUID } from 'crypto';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
 import { coreEntitiesMap } from '../entity/entities';
 
 import { retiredColumnName, V39_QUOTE_COLUMNS } from './v4_0_order_pricing_v39_columns';
@@ -41,8 +42,8 @@ export class BackfillTables {
 
     constructor(private queryRunner: QueryRunner) {
         const connection = queryRunner.connection;
-        this.isPostgres = connection.options.type === 'postgres';
-        this.isMysql = ['mysql', 'mariadb', 'aurora-mysql'].includes(connection.options.type);
+        this.isPostgres = isPostgresDatabase(connection.options.type);
+        this.isMysql = isMysqlDatabase(connection.options.type);
         this.isSqlite = ['sqlite', 'sqljs', 'better-sqlite3', 'capacitor', 'cordova', 'expo'].includes(
             connection.options.type,
         );

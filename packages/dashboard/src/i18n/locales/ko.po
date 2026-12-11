@@ -5506,6 +5506,10 @@ msgstr "표시 언어 선택"
 msgid "Failed to delete {count} {entityName}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
+msgid "Showing the first {shownStores} of {totalStores} Stores."
+msgstr ""
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
 msgstr "결제 처리기 선택"
@@ -7372,8 +7376,8 @@ msgid "Stock levels"
 msgstr "재고 수준"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
-msgid "Only the first {MAX_STORES} Stores were checked."
-msgstr ""
+#~ msgid "Only the first {MAX_STORES} Stores were checked."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to update API key"

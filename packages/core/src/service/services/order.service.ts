@@ -832,7 +832,7 @@ export class OrderService implements OnApplicationBootstrap {
      * @since 2.2.0
      */
     async updateOrderCustomer(ctx: RequestContext, { customerId, orderId, note }: SetOrderCustomerInput) {
-        const order = await this.getOrderOrThrow(ctx, orderId, ['channels', 'customer']);
+        const order = await this.getOrderOrThrow(ctx, orderId, ['customer']);
         const currentCustomer = order.customer;
         if (currentCustomer?.id === customerId) {
             // No change in customer, so just return the order as-is
@@ -843,16 +843,13 @@ export class OrderService implements OnApplicationBootstrap {
             throw new EntityNotFoundError('Customer', customerId);
         }
 
-        // The Customer must be in the pool of the order's own Store. Each Store has its Channel's id.
-        // The order is also in the default Channel, whose Store can belong to another pool.
-        // TODO(v4-channels P3-2): read the order's storeId once Orders carry it.
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        const ownChannelIds = order.channels.map(c => c.id).filter(id => !idsAreEqual(id, defaultChannel.id));
+        // The Customer must be in the pool of the order's Store. An order without a Store, such
+        // as a Seller's order from before 4.0, is checked against the default Channel's Store.
+        // TODO(v4-channels P11-2): the default Channel's Store has the Channel's id while Channel exists.
+        const orderStoreId = order.storeId ?? (await this.channelService.getDefaultChannel(ctx)).id;
         const orderStore = await this.connection.getRepository(ctx, Store).findOne({
-            where: { id: ownChannelIds.length ? In(ownChannelIds) : defaultChannel.id },
+            where: { id: orderStoreId },
             select: { id: true, poolId: true },
-            // An order is in one Store besides the default Channel's; the first is taken if there are more
-            order: { id: 'ASC' },
         });
         if (orderStore && !idsAreEqual(orderStore.poolId, targetCustomer.poolId)) {
             throw new UserInputError('error.target-customer-not-in-order-pool', {

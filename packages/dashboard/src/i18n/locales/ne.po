@@ -5522,6 +5522,10 @@ msgstr "प्रदर्शन भाषा चयन गर्नुहोस
 msgid "Failed to delete {count} {entityName}"
 msgstr ""
 
+#: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
+msgid "Showing the first {shownStores} of {totalStores} Stores."
+msgstr ""
+
 #: src/app/routes/_authenticated/_payment-methods/components/payment-handler-selector.tsx
 msgid "Select Payment Handler"
 msgstr "भुक्तानी ह्यान्डलर चयन गर्नुहोस्"
@@ -7400,8 +7404,8 @@ msgid "Stock levels"
 msgstr "स्टक स्तरहरू"
 
 #: src/app/routes/_authenticated/_customer-pools/components/customer-pool-stores.tsx
-msgid "Only the first {MAX_STORES} Stores were checked."
-msgstr ""
+#~ msgid "Only the first {MAX_STORES} Stores were checked."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to update API key"

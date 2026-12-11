@@ -47,7 +47,10 @@ export class StoreResolver {
         @Args() args: QueryStoresArgs,
         @Relations(Store) relations: RelationPaths<Store>,
     ): Promise<PaginatedList<Store>> {
-        return this.storeService.findCovered(ctx, args.options || undefined, { relations });
+        return this.storeService.findCovered(ctx, args.options || undefined, {
+            relations,
+            poolId: args.poolId ?? undefined,
+        });
     }
 
     @Query()

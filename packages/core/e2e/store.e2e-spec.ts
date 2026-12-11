@@ -48,8 +48,8 @@ const storeFragment = graphql(`
 
 const storesDocument = graphql(
     `
-        query Stores($options: StoreListOptions) {
-            stores(options: $options) {
+        query Stores($poolId: ID, $options: StoreListOptions) {
+            stores(poolId: $poolId, options: $options) {
                 items {
                     ...StoreFields
                 }
@@ -538,6 +538,42 @@ describe('Store Admin API', () => {
             expect(stores.items.map(s => s.id)).toEqual([storeB.storeId]);
             const { store } = await adminClient.query(storeDocument, { id: storeB.storeId });
             expect(store?.markets.totalItems).toBe(2);
+        });
+
+        it('lists only the Stores of a CustomerPool, paged, within the Stores the admin covers', async () => {
+            const { createCustomerPool: pool } = await adminClient.query(createCustomerPoolDocument, {
+                input: { code: 'filter-pool' },
+            });
+            for (const code of ['pool-b', 'pool-c', 'pool-a']) {
+                await createStore(adminClient, { code, poolId: pool.id });
+            }
+            const { stores: page } = await adminClient.query(storesDocument, {
+                poolId: pool.id,
+                options: { take: 2, sort: { code: 'ASC' } },
+            });
+            expect(page.totalItems).toBe(3);
+            expect(page.items.map(s => [s.code, s.pool.id])).toEqual([
+                ['pool-a', pool.id],
+                ['pool-b', pool.id],
+            ]);
+
+            const { store } = await adminClient.query(storeDocument, { id: storeA.storeId });
+            const defaultPoolId = store?.pool.id;
+            expect(defaultPoolId).toBeDefined();
+            const { stores: defaultPool } = await adminClient.query(storesDocument, {
+                poolId: defaultPoolId,
+                options: { take: 100 },
+            });
+            expect(defaultPool.items.map(s => s.id)).toContain(storeA.storeId);
+            expect(defaultPool.items.every(s => s.pool.id === defaultPoolId)).toBe(true);
+
+            // store-admin-a covers store-a only, whatever the pool
+            await loginAs('store-admin-a');
+            adminClient.setStoreHeader(storeA.storeId);
+            const { stores: covered } = await adminClient.query(storesDocument, { poolId: defaultPoolId });
+            expect(covered.items.map(s => s.id)).toEqual([storeA.storeId]);
+            const { stores: otherPool } = await adminClient.query(storesDocument, { poolId: pool.id });
+            expect(otherPool).toEqual({ items: [], totalItems: 0 });
         });
     });
 

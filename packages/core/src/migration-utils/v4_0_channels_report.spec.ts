@@ -832,79 +832,79 @@ describe('buildChannelsMigrationReport() cross-DB determinism', () => {
     });
 });
 
-describe('buildChannelsMigrationReport() multi-branch pattern detection', () => {
-    async function createV3Schema(queryRunner: QueryRunner) {
-        for (const ddl of [
-            `CREATE TABLE "channel" (
-                "id" integer PRIMARY KEY AUTOINCREMENT,
-                "code" varchar NOT NULL,
-                "createdAt" varchar NOT NULL,
-                "defaultCurrencyCode" varchar NOT NULL,
-                "availableCurrencyCodes" text,
-                "defaultLanguageCode" varchar NOT NULL,
-                "availableLanguageCodes" text,
-                "defaultTaxZoneId" integer
-            )`,
-            `CREATE TABLE "product" ("id" integer PRIMARY KEY, "deletedAt" datetime)`,
-            `CREATE TABLE "product_translation" (
-                "id" integer PRIMARY KEY AUTOINCREMENT,
-                "baseId" integer NOT NULL,
-                "languageCode" varchar NOT NULL,
-                "slug" varchar
-            )`,
-            `CREATE TABLE "product_channels_channel" ("productId" integer NOT NULL, "channelId" integer NOT NULL)`,
-            `CREATE TABLE "collection" ("id" integer PRIMARY KEY)`,
-            `CREATE TABLE "collection_translation" (
-                "id" integer PRIMARY KEY AUTOINCREMENT,
-                "baseId" integer NOT NULL,
-                "languageCode" varchar NOT NULL,
-                "slug" varchar
-            )`,
-            `CREATE TABLE "collection_channels_channel" ("collectionId" integer NOT NULL, "channelId" integer NOT NULL)`,
-            `CREATE TABLE "product_variant" (
-                "id" integer PRIMARY KEY,
-                "productId" integer NOT NULL,
-                "sku" varchar NOT NULL,
-                "deletedAt" datetime
-            )`,
-            `CREATE TABLE "product_variant_price" (
-                "id" integer PRIMARY KEY AUTOINCREMENT,
-                "variantId" integer NOT NULL,
-                "channelId" integer NOT NULL,
-                "currencyCode" varchar NOT NULL,
-                "price" integer NOT NULL
-            )`,
-            `CREATE TABLE "promotion" ("id" integer PRIMARY KEY, "deletedAt" datetime)`,
-            `CREATE TABLE "promotion_translation" (
-                "id" integer PRIMARY KEY AUTOINCREMENT,
-                "baseId" integer NOT NULL,
-                "name" varchar
-            )`,
-            `CREATE TABLE "promotion_channels_channel" ("promotionId" integer NOT NULL, "channelId" integer NOT NULL)`,
-            `CREATE TABLE "customer" ("id" integer PRIMARY KEY, "deletedAt" datetime, "userId" integer)`,
-            `CREATE TABLE "customer_channels_channel" ("customerId" integer NOT NULL, "channelId" integer NOT NULL)`,
-            `CREATE TABLE "administrator" ("id" integer PRIMARY KEY, "deletedAt" datetime, "userId" integer)`,
-            `CREATE TABLE "user" ("id" integer PRIMARY KEY, "identifier" varchar NOT NULL, "deletedAt" datetime)`,
-            `CREATE TABLE "role" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, "permissions" text NOT NULL)`,
-            `CREATE TABLE "user_roles_role" ("userId" integer NOT NULL, "roleId" integer NOT NULL)`,
-            `CREATE TABLE "role_channels_channel" ("roleId" integer NOT NULL, "channelId" integer NOT NULL)`,
-            `CREATE TABLE "api_key" ("id" integer PRIMARY KEY, "userId" integer NOT NULL)`,
-            `CREATE TABLE "api_key_translation" (
-                "id" integer PRIMARY KEY AUTOINCREMENT,
-                "baseId" integer NOT NULL,
-                "name" varchar
-            )`,
-            `CREATE TABLE "stock_location" ("id" integer PRIMARY KEY, "name" varchar NOT NULL)`,
-            `CREATE TABLE "stock_location_channels_channel" ("stockLocationId" integer NOT NULL, "channelId" integer NOT NULL)`,
-            `CREATE TABLE "shipping_method" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, "deletedAt" datetime)`,
-            `CREATE TABLE "shipping_method_channels_channel" ("shippingMethodId" integer NOT NULL, "channelId" integer NOT NULL)`,
-            `CREATE TABLE "payment_method" ("id" integer PRIMARY KEY, "code" varchar NOT NULL)`,
-            `CREATE TABLE "payment_method_channels_channel" ("paymentMethodId" integer NOT NULL, "channelId" integer NOT NULL)`,
-        ]) {
-            await queryRunner.query(ddl);
-        }
+async function createV3Schema(queryRunner: QueryRunner) {
+    for (const ddl of [
+        `CREATE TABLE "channel" (
+            "id" integer PRIMARY KEY AUTOINCREMENT,
+            "code" varchar NOT NULL,
+            "createdAt" varchar NOT NULL,
+            "defaultCurrencyCode" varchar NOT NULL,
+            "availableCurrencyCodes" text,
+            "defaultLanguageCode" varchar NOT NULL,
+            "availableLanguageCodes" text,
+            "defaultTaxZoneId" integer
+        )`,
+        `CREATE TABLE "product" ("id" integer PRIMARY KEY, "deletedAt" datetime)`,
+        `CREATE TABLE "product_translation" (
+            "id" integer PRIMARY KEY AUTOINCREMENT,
+            "baseId" integer NOT NULL,
+            "languageCode" varchar NOT NULL,
+            "slug" varchar
+        )`,
+        `CREATE TABLE "product_channels_channel" ("productId" integer NOT NULL, "channelId" integer NOT NULL)`,
+        `CREATE TABLE "collection" ("id" integer PRIMARY KEY)`,
+        `CREATE TABLE "collection_translation" (
+            "id" integer PRIMARY KEY AUTOINCREMENT,
+            "baseId" integer NOT NULL,
+            "languageCode" varchar NOT NULL,
+            "slug" varchar
+        )`,
+        `CREATE TABLE "collection_channels_channel" ("collectionId" integer NOT NULL, "channelId" integer NOT NULL)`,
+        `CREATE TABLE "product_variant" (
+            "id" integer PRIMARY KEY,
+            "productId" integer NOT NULL,
+            "sku" varchar NOT NULL,
+            "deletedAt" datetime
+        )`,
+        `CREATE TABLE "product_variant_price" (
+            "id" integer PRIMARY KEY AUTOINCREMENT,
+            "variantId" integer NOT NULL,
+            "channelId" integer NOT NULL,
+            "currencyCode" varchar NOT NULL,
+            "price" integer NOT NULL
+        )`,
+        `CREATE TABLE "promotion" ("id" integer PRIMARY KEY, "deletedAt" datetime)`,
+        `CREATE TABLE "promotion_translation" (
+            "id" integer PRIMARY KEY AUTOINCREMENT,
+            "baseId" integer NOT NULL,
+            "name" varchar
+        )`,
+        `CREATE TABLE "promotion_channels_channel" ("promotionId" integer NOT NULL, "channelId" integer NOT NULL)`,
+        `CREATE TABLE "customer" ("id" integer PRIMARY KEY, "deletedAt" datetime, "userId" integer)`,
+        `CREATE TABLE "customer_channels_channel" ("customerId" integer NOT NULL, "channelId" integer NOT NULL)`,
+        `CREATE TABLE "administrator" ("id" integer PRIMARY KEY, "deletedAt" datetime, "userId" integer)`,
+        `CREATE TABLE "user" ("id" integer PRIMARY KEY, "identifier" varchar NOT NULL, "deletedAt" datetime)`,
+        `CREATE TABLE "role" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, "permissions" text NOT NULL)`,
+        `CREATE TABLE "user_roles_role" ("userId" integer NOT NULL, "roleId" integer NOT NULL)`,
+        `CREATE TABLE "role_channels_channel" ("roleId" integer NOT NULL, "channelId" integer NOT NULL)`,
+        `CREATE TABLE "api_key" ("id" integer PRIMARY KEY, "userId" integer NOT NULL)`,
+        `CREATE TABLE "api_key_translation" (
+            "id" integer PRIMARY KEY AUTOINCREMENT,
+            "baseId" integer NOT NULL,
+            "name" varchar
+        )`,
+        `CREATE TABLE "stock_location" ("id" integer PRIMARY KEY, "name" varchar NOT NULL)`,
+        `CREATE TABLE "stock_location_channels_channel" ("stockLocationId" integer NOT NULL, "channelId" integer NOT NULL)`,
+        `CREATE TABLE "shipping_method" ("id" integer PRIMARY KEY, "code" varchar NOT NULL, "deletedAt" datetime)`,
+        `CREATE TABLE "shipping_method_channels_channel" ("shippingMethodId" integer NOT NULL, "channelId" integer NOT NULL)`,
+        `CREATE TABLE "payment_method" ("id" integer PRIMARY KEY, "code" varchar NOT NULL)`,
+        `CREATE TABLE "payment_method_channels_channel" ("paymentMethodId" integer NOT NULL, "channelId" integer NOT NULL)`,
+    ]) {
+        await queryRunner.query(ddl);
     }
+}
 
+describe('buildChannelsMigrationReport() multi-branch pattern detection', () => {
     async function runMultiBranchReport(options: {
         branchCodes: string[];
         differingPrices: boolean;
@@ -1209,10 +1209,10 @@ describe('buildChannelsMigrationReport() multi-branch pattern detection', () => 
                     `INSERT INTO "role" ("id", "code", "permissions") VALUES (?, ?, 'ReadCatalog')`,
                     [id, `${code}-api-key`],
                 );
-                await queryRunner.query(
-                    `INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (?, ?)`,
-                    [id, id],
-                );
+                await queryRunner.query(`INSERT INTO "user_roles_role" ("userId", "roleId") VALUES (?, ?)`, [
+                    id,
+                    id,
+                ]);
                 await queryRunner.query(
                     `INSERT INTO "role_channels_channel" ("roleId", "channelId") VALUES (?, ?)`,
                     [id, idOf(code)],
@@ -1223,6 +1223,65 @@ describe('buildChannelsMigrationReport() multi-branch pattern detection', () => 
             expect(report.patterns.map(p => [p.kind, p.channelCodes, p.mergeInto])).toEqual([
                 ['touchpoints', ['app', 'web'], 'salesChannels'],
                 ['b2bSegments', ['education', 'wholesale'], 'priceLists'],
+            ]);
+        } finally {
+            await queryRunner.release();
+            await dataSource.destroy();
+        }
+    });
+});
+
+describe('buildChannelsMigrationReport() SKU conflicts', () => {
+    // A Seller with two Channels owns the Products of both, so their SKUs conflict
+    it('compares the SKUs of a Seller across its Channels', async () => {
+        const dataSource = new DataSource({ type: 'better-sqlite3', database: ':memory:' });
+        await dataSource.initialize();
+        const queryRunner = dataSource.createQueryRunner();
+        try {
+            await createV3Schema(queryRunner);
+            const codes = ['__default_channel__', 'seller-a', 'seller-b', 'shop'];
+            for (const [index, code] of codes.entries()) {
+                await queryRunner.query(
+                    `INSERT INTO "channel" (
+                        "id", "code", "createdAt", "defaultCurrencyCode", "availableCurrencyCodes",
+                        "defaultLanguageCode", "availableLanguageCodes", "defaultTaxZoneId"
+                    ) VALUES (?, ?, ?, 'USD', 'USD', 'en', 'en', 1)`,
+                    [index + 1, code, new Date(Date.UTC(2026, 0, 1, 0, 0, index)).toISOString()],
+                );
+            }
+            // Products 1 and 2 are in one Channel each of the Seller, product 3 in a Store's
+            for (const [productId, channelId] of [
+                [1, 2],
+                [2, 3],
+                [3, 4],
+            ]) {
+                await queryRunner.query(`INSERT INTO "product" ("id", "deletedAt") VALUES (?, NULL)`, [
+                    productId,
+                ]);
+                await queryRunner.query(
+                    `INSERT INTO "product_variant" ("id", "productId", "sku", "deletedAt") VALUES (?, ?, 'DUP', NULL)`,
+                    [productId, productId],
+                );
+                await queryRunner.query(
+                    `INSERT INTO "product_channels_channel" ("productId", "channelId") VALUES (?, ?)`,
+                    [productId, channelId],
+                );
+            }
+            const sellerChannel = (code: string, channelId: string): SellerChannelClassification => ({
+                code,
+                channelId,
+                sellerId: '7',
+                kind: 'seller',
+                detectedKind: 'seller',
+                signals: null,
+            });
+            const report = await buildChannelsMigrationReport(
+                queryRunner,
+                {},
+                { sellerChannels: [sellerChannel('seller-a', '2'), sellerChannel('seller-b', '3')] },
+            );
+            expect(report.review.skuConflicts).toEqual([
+                { owner: 'Seller of seller-a, seller-b', sku: 'DUP', variantIds: ['1', '2'] },
             ]);
         } finally {
             await queryRunner.release();

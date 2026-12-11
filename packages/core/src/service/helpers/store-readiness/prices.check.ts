@@ -74,17 +74,17 @@ export const pricesRiseWithQuantity = defineError<{ channel: Channel; variants: 
 export const RISING_PRICE_SAMPLE = 500;
 
 /**
- * Every variant which the Store lists has a catalog price in each of its Markets, in every currency
- * of the Channel, and no price rises with quantity: an error for a missing price, as the shop's own
+ * Every variant which the Store lists has a catalog price in each of its Markets, in the Market's
+ * currency, and no price rises with quantity: an error for a missing price, as the shop's own
  * offer can't be bought. And every `APPROVED` Listing of a Seller in the Store has a price in each
- * currency in the Seller's lists: a warning for each Seller, as the shop's offer, or another
- * Seller's, may still sell the variant. The Markets, validity and buyer targets of the Seller's
- * lists are not checked.
+ * currency of the Store's Markets in the Seller's lists: a warning for each Seller, as the shop's
+ * offer, or another Seller's, may still sell the variant. The Markets, validity and buyer targets
+ * of the Seller's lists are not checked.
  *
- * Cost, per currency: one count query per Market for the missing prices, one query for the rises
- * within a list, and the resolution of at most {@link RISING_PRICE_SAMPLE} tiered variants per
- * Market. No query returns all the Store's variants. A rise across lists in a variant beyond the
- * sample is not reported, and the count then reads "at least".
+ * Cost, per currency: one count query per Market of the currency for the missing prices, one
+ * query for the rises within a list, and the resolution of at most {@link RISING_PRICE_SAMPLE}
+ * tiered variants per Market. No query returns all the Store's variants. A rise across lists in a
+ * variant beyond the sample is not reported, and the count then reads "at least".
  *
  * On Postgres, with 100,000 variants, 3 currencies and 5 Markets, the whole check took about 3
  * seconds.
@@ -103,8 +103,8 @@ export async function checkPrices(
     if (markets.length === 0) {
         return [toFinding(noMarkets, StoreReadinessSeverity.ERROR, { channel }, { channelId: channel.id })];
     }
-    // TODO(v4-channels P3-1): a Market's only currency is its currencyCode.
-    const currencies = new Set([channel.defaultCurrencyCode, ...(channel.availableCurrencyCodes ?? [])]);
+    // A Market sells in its own currency only, so the Store's currencies are its Markets'
+    const currencies = new Set(markets.map(market => market.currencyCode));
     const findings: StoreReadinessFinding[] = [];
     const rising = new Set<string>();
     let sampled = false;
@@ -115,7 +115,7 @@ export async function checkPrices(
         for (const id of await findRisingTiers(ctx, connection, storeId, currencyCode)) {
             rising.add(String(id));
         }
-        for (const market of markets) {
+        for (const market of markets.filter(m => m.currencyCode === currencyCode)) {
             const scope = { storeId, marketId: market.id, currencyCode };
             const missing = await countUnpricedVariants(ctx, connection, scope);
             if (missing > 0) {

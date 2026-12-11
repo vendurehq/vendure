@@ -2,7 +2,7 @@
 title: "FastImporterService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/fast-importer.service.ts" sourceLine="86" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/fast-importer.service.ts" sourceLine="93" packageName="@vendure/core" />
 
 A service to import entities into the database. This replaces the regular `create` methods of the service layer with faster
 versions which skip much of the defensive checks and other DB calls which are not needed when running an import. It also
@@ -23,6 +23,11 @@ Store whose `globalCatalog` is `SELECTED`.
 An import in the context of a Store creates Products owned by that Store, assigns them to the
 Store and to the default Channel, and writes the Store-scoped custom field values for that
 Store, as the Admin API does.
+
+An import in a Seller context creates Products and ProductOptionGroups owned by the Seller, the
+types a Seller may own, and writes the prices to the Seller's base lists, which the Seller must
+have for each currency. Like a shared import it writes no Store rows, also when the context has a
+Store: a Seller's ProductVariants reach a Store through its Listings, which the Store approves.
 
 The service is a singleton, and `initialize()` sets the context of every later call, which
 The `ctx` parameter on each import method (added in 4.0.0) lets callers pass a per-call

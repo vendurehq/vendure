@@ -46,6 +46,13 @@ export interface OwnedRowCopy {
  * Gives each row without an owner the Store of one of its Channels: the default Channel's if it
  * had it, and otherwise its oldest Channel's. A row in no Channel gets the default Store and
  * stays unassigned, so that it is not offered. Every other Store whose Channel had it gets a copy.
+ *
+ * A row gets its owner after its copies, so a row is never left with an owner and without its
+ * copies. A copy takes its Channel's assignment from the row, so if a run stops after some copies
+ * of a row, the next run makes the copies for the Channels the row still has. The steps of one
+ * copy are not atomic: a stop between them leaves an extra copy, so run it in a transaction, as
+ * TypeORM runs a migration by default. A Channel without a Store row gets no copy, and keeps its
+ * assignment to the row.
  */
 export async function migrateOwnedRows(
     queryRunner: QueryRunner,
@@ -87,7 +94,10 @@ export async function migrateOwnedRows(
             { id, channelId },
         );
 
+    const storeIds = (await sql.rows<{ id: ID }>(`SELECT ${esc('id')} FROM ${tbl('store')}`)).map(s => s.id);
+    const hasStore = (channelId: ID) => storeIds.some(id => idsAreEqual(id, getStoreIdOfChannel(channelId)));
     const copies: OwnedRowCopy[] = [];
+    const withoutStore = new Set<string>();
     for (const row of rows) {
         const code = String((row as any)[codeColumn] ?? '');
         const channels = await sql.rows<{ id: ID }>(
@@ -96,17 +106,17 @@ export async function migrateOwnedRows(
              WHERE a.${esc(assignmentKey)} = :id ORDER BY c.${esc('createdAt')}, c.${esc('id')}`,
             { id: row.id },
         );
-        const ownerChannel =
-            channels.find(c => idsAreEqual(c.id, defaultChannel.id)) ?? channels[0] ?? defaultChannel;
-        await sql.run(`UPDATE ${tbl(table)} SET ${esc('ownerStoreId')} = :storeId WHERE ${esc('id')} = :id`, {
-            storeId: getStoreIdOfChannel(ownerChannel.id),
-            id: row.id,
-        });
-        // A deleted row is not offered anywhere, so it needs no copies
-        if (row.deletedAt != null) {
-            continue;
+        for (const channel of channels.filter(c => !hasStore(c.id))) {
+            withoutStore.add(String(channel.id));
         }
-        for (const channel of channels) {
+        const storeChannels = channels.filter(c => hasStore(c.id));
+        const ownerChannel =
+            storeChannels.find(c => idsAreEqual(c.id, defaultChannel.id)) ??
+            storeChannels[0] ??
+            defaultChannel;
+        // A deleted row is not offered anywhere, so it needs no copies
+        const copyChannels = row.deletedAt != null ? [] : storeChannels;
+        for (const channel of copyChannels) {
             if (idsAreEqual(channel.id, ownerChannel.id)) {
                 continue;
             }
@@ -145,9 +155,19 @@ export async function migrateOwnedRows(
             await options.afterCopy?.(sql, copy);
             copies.push(copy);
         }
+        await sql.run(`UPDATE ${tbl(table)} SET ${esc('ownerStoreId')} = :storeId WHERE ${esc('id')} = :id`, {
+            storeId: getStoreIdOfChannel(ownerChannel.id),
+            id: row.id,
+        });
     }
     for (const { code, storeId, copyId } of copies) {
         Logger.info(`Copied ${options.label} "${code}" for Store ${storeId} (new id ${copyId}).`);
+    }
+    if (withoutStore.size) {
+        Logger.warn(
+            `The Channels ${[...withoutStore].join(', ')} have no Store, so they got no copy of a ${options.label}. ` +
+                'Their assignments stay with the original.',
+        );
     }
     return { migrated: rows.length, copies };
 }

@@ -46,6 +46,7 @@ import { canAccessStore, resolveStoreOfInput } from '../helpers/utils/store-of-i
 
 import { ChannelService } from './channel.service';
 import { GlobalSettingsService } from './global-settings.service';
+import { ListingService } from './listing.service';
 import { StockLocationService } from './stock-location.service';
 
 const MARKET_EXCLUSIONS: CatalogLinkPair = ['excludedProducts', 'excludedVariants'];
@@ -111,6 +112,7 @@ export class MarketService {
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
         private translator: TranslatorService,
+        private listingService: ListingService,
     ) {}
 
     /**
@@ -126,6 +128,44 @@ export class MarketService {
     ): Promise<PaginatedList<Market>> {
         const id = await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
         return this.findAllOfStore(ctx, id, options, relations);
+    }
+
+    /**
+     * @description
+     * Returns the Markets of the Stores the Seller sells in: those where it has an `APPROVED`
+     * Listing (see {@link ListingService}.getStoreIdsOfSeller()). These are the Markets a price
+     * list of the Seller can name.
+     *
+     * With a `storeId`, only the Markets of that Store, if the Seller sells in it: the two narrow
+     * each other. As in findAll(), the `storeId` must be the context's Store unless the context is
+     * global, and a context which is not global reads only the Markets of its own Store. When no
+     * Store is left, the list is empty.
+     *
+     * @since 4.0.0
+     */
+    async findAllOfSeller(
+        ctx: RequestContext,
+        sellerId: ID,
+        storeId?: ID | null,
+        options?: ListQueryOptions<Market>,
+        relations?: RelationPaths<Market>,
+    ): Promise<PaginatedList<Market>> {
+        if (storeId != null) {
+            await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
+        }
+        const storeIds = (await this.listingService.getStoreIdsOfSeller(ctx, sellerId)).filter(
+            id => (storeId == null || idsAreEqual(id, storeId)) && canAccessStore(ctx, id),
+        );
+        if (!storeIds.length) {
+            return { items: [], totalItems: 0 };
+        }
+        const qb = this.listQueryBuilder.build(Market, options, {
+            ctx,
+            relations: relations ?? ['defaultTaxZone', 'defaultShippingZone'],
+        });
+        qb.andWhere(`${qb.alias}.storeId IN (:...sellerStoreIds)`, { sellerStoreIds: storeIds });
+        const [items, totalItems] = await qb.getManyAndCount();
+        return { items, totalItems };
     }
 
     /**

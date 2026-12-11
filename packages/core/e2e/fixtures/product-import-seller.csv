@@ -1,0 +1,2 @@
+name,slug,description,assets,facets,optionGroups,optionValues,sku,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets,variant:storeNote
+Seller Lamp,seller-lamp,A lamp,,brand:Steam,,,SELLER-LAMP-1,30,standard,5,false,,,seller value

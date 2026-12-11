@@ -52,7 +52,8 @@ export function getReadableOwners(ctx: RequestContext): EntityOwner[] | undefine
  */
 export function getDefaultCreateOwner(ctx: RequestContext): OwnerColumnValues {
     if (ctx.isSellerContext) {
-        // TODO(v4-channels P6-1): imports skip resolveCreateOwner and its owner-kind check; limit them to the types a Seller may own.
+        // A caller without resolveCreateOwner() must create only types a Seller may own, as the
+        // FastImporterService does with its Products and ProductOptionGroups
         return { ownerStoreId: null, ownerSellerId: ctx.sellerId };
     }
     return {

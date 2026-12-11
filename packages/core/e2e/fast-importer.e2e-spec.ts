@@ -8,10 +8,15 @@ import {
     FastImporterService,
     LanguageCode,
     Listing,
+    PriceList,
+    PriceListEntry,
+    Product,
     ProductStore,
+    RequestContextService,
+    Seller,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -103,5 +108,68 @@ describe('FastImporterService resolver', () => {
         expect(await connection.getRepository(Listing).countBy({ productVariantId: variantId as any })).toBe(
             0,
         );
+    });
+
+    // A Seller import owns what it creates, matches only the Seller's rows, prices into the
+    // Seller's base list, and writes no Store rows, also in a context with a Store
+    it('imports in a Seller context for the Seller', async () => {
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        const seller = await connection.getRepository(Seller).save(new Seller({ name: 'Import seller' }));
+        const sellerList = await connection.getRepository(PriceList).save(
+            new PriceList({
+                name: 'Import seller USD',
+                code: 'import-seller-usd',
+                currencyCode: CurrencyCode.USD,
+                isBase: true,
+                ownerSellerId: seller.id,
+            }),
+        );
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+            seller,
+        });
+        expect(ctx.isSellerContext).toBe(true);
+
+        // The shop's variant of the earlier shared import is not the Seller's
+        expect(await fastImporterService.findProductVariantsBySku(['GLOBAL-1'], ctx)).toEqual([]);
+
+        const productId = await fastImporterService.createProduct(
+            {
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'seller product',
+                        slug: 'seller-product',
+                        description: '',
+                    },
+                ],
+            },
+            ctx,
+        );
+        const variantId = await fastImporterService.createProductVariant(
+            {
+                productId,
+                sku: 'GLOBAL-1',
+                price: 250,
+                stockOnHand: 1,
+                taxCategoryId: 1,
+                translations: [{ languageCode: LanguageCode.en, name: 'seller product' }],
+            },
+            ctx,
+        );
+        const product = await connection.getRepository(Product).findOneByOrFail({ id: productId });
+        expect([product.ownerStoreId, product.ownerSellerId]).toEqual([null, seller.id]);
+        expect(await connection.getRepository(ProductStore).countBy({ productId: productId as any })).toBe(0);
+        expect(await connection.getRepository(Listing).countBy({ productVariantId: variantId as any })).toBe(
+            0,
+        );
+        const entries = await connection
+            .getRepository(PriceListEntry)
+            .findBy({ productVariantId: variantId });
+        expect(entries.map(e => [e.priceListId, e.price])).toEqual([[sellerList.id, 250]]);
+        expect(
+            (await fastImporterService.findProductVariantsBySku(['GLOBAL-1'], ctx)).map(v => v.id),
+        ).toEqual([variantId]);
     });
 });

@@ -59,6 +59,8 @@ interface MergeCase {
 
 interface Conflict {
     blocker: string;
+    /** Part of the blocker's message */
+    message?: string;
     /** Runs outside the transaction, as MySQL commits DDL. Returns the cleanup. */
     prepare?: (db: Db) => Promise<() => Promise<void>>;
     change: (db: Db) => Promise<void>;
@@ -352,10 +354,15 @@ const cases: MergeCase[] = [
                 },
             },
             {
-                // The web's poster and the app's lamp have the same SKU
+                // The web's poster and the app's lamp have the same SKU, with a colon in it
                 blocker: 'sku-conflict',
+                message: 'would share the SKU "POSTER:A1"',
                 change: async db => {
                     const [poster, lamp] = [await db.productId('poster'), await db.productId('lamp')];
+                    await db.query('UPDATE product_variant SET sku = :sku WHERE "productId" = :poster', {
+                        sku: 'POSTER:A1',
+                        poster,
+                    });
                     await db.query('UPDATE product SET "ownerStoreId" = :web WHERE id = :poster', {
                         web: await db.storeId('web'),
                         poster,
@@ -365,7 +372,7 @@ const cases: MergeCase[] = [
                         lamp,
                     });
                     await db.query('UPDATE product_variant SET sku = :sku WHERE "productId" = :lamp', {
-                        sku: 'POSTER',
+                        sku: 'POSTER:A1',
                         lamp,
                     });
                 },
@@ -498,6 +505,15 @@ describe('mergeStores', () => {
             expect(await blockers({ ...merge, sources: ['nope'] })).toEqual(['unknown-store']);
             expect(await blockers({ ...merge, sources: [DEFAULT_CHANNEL_CODE] })).toContain('default-store');
             expect(await blockers({ ...merge, sources: [] })).toEqual(['no-sources']);
+            // The migration report suggests priceLists for customer segments, which has no merge yet
+            const priceLists = { ...merge, mode: 'priceLists' } as unknown as StoreMergeOptions;
+            expect(await blockers(priceLists)).toEqual(['unsupported-mode']);
+            // Only priceLists gets the price list advice
+            const typo = { ...merge, mode: 'markts' } as unknown as StoreMergeOptions;
+            const [typoBlocker] = (await previewStoreMerge(queryRunner, typo)).blocking;
+            expect(typoBlocker.message).toBe(
+                "Stores can't be merged into markts, only into markets or salesChannels.",
+            );
             if (refused) {
                 expect(
                     [...new Set(await blockers({ ...merge, mode: refused.mode }))].sort((a, b) =>
@@ -517,9 +533,13 @@ describe('mergeStores', () => {
                     try {
                         const blockers = await db.rolledBack(async () => {
                             await conflict.change(db);
-                            return (await previewStoreMerge(queryRunner, merge)).blocking.map(b => b.code);
+                            return (await previewStoreMerge(queryRunner, merge)).blocking;
                         });
-                        expect(blockers).toContain(conflict.blocker);
+                        const blocker = blockers.find(b => b.code === conflict.blocker);
+                        expect(blocker?.code).toBe(conflict.blocker);
+                        if (conflict.message) {
+                            expect(blocker?.message).toContain(conflict.message);
+                        }
                     } finally {
                         await cleanup?.();
                     }

@@ -583,6 +583,8 @@ const CATALOG_MIGRATION_LOCK = 'vendure_store_catalog_migration';
  */
 async function withCatalogMigrationLock<T>(queryRunner: QueryRunner, work: () => Promise<T>): Promise<T> {
     const type = queryRunner.connection.options.type;
+    // A session lock needs one database session for the whole run. The Aurora Data API drivers
+    // may send each statement in another session, so they take no lock, as SQLite takes none.
     const lock =
         type === 'postgres'
             ? {

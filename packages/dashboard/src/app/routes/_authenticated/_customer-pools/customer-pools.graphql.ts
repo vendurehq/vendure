@@ -60,14 +60,11 @@ export const deleteCustomerPoolDocument = graphql(`
 `);
 
 export const customerPoolStoresDocument = graphql(`
-    query CustomerPoolStores($options: StoreListOptions) {
-        stores(options: $options) {
+    query CustomerPoolStores($poolId: ID!, $options: StoreListOptions) {
+        stores(poolId: $poolId, options: $options) {
             items {
                 id
                 code
-                pool {
-                    id
-                }
             }
             totalItems
         }
