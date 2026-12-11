@@ -618,17 +618,25 @@ describe('Default search plugin', () => {
             const second = await query(5);
             const pastTheEnd = await query(1000);
 
+            // The counts come from an aggregate with no order, so they are compared by id
+            const statsOf = ({ search }: typeof first) => ({
+                totalItems: search.totalItems,
+                prices: search.prices,
+                facetValues: [...search.facetValues].sort((a, b) =>
+                    a.facetValue.id.localeCompare(b.facetValue.id),
+                ),
+                collections: [...search.collections].sort((a, b) =>
+                    a.collection.id.localeCompare(b.collection.id),
+                ),
+            });
             expect(first.search.items).toHaveLength(5);
-            expect(first.search.totalItems).toBeGreaterThan(5);
+            expect(first.search.totalItems).toBe(20);
             expect(first.search.facetValues.length).toBeGreaterThan(0);
             expect(first.search.prices.range).not.toBeNull();
             expect(second.search.items).toHaveLength(5);
             expect(pastTheEnd.search.items).toEqual([]);
-            for (const page of [second, pastTheEnd]) {
-                expect(pick(page.search, ['totalItems', 'facetValues', 'collections', 'prices'])).toEqual(
-                    pick(first.search, ['totalItems', 'facetValues', 'collections', 'prices']),
-                );
-            }
+            expect(statsOf(second)).toEqual(statsOf(first));
+            expect(statsOf(pastTheEnd)).toEqual(statsOf(first));
         });
 
         it('returns correct facetValues when not grouped by product', async () => {

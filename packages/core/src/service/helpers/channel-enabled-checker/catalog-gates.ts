@@ -34,14 +34,18 @@ export interface CatalogGates {
 export type CatalogGateReason = 'MARKET_EXCLUDED' | 'NOT_IN_SALES_CHANNEL';
 
 /**
+ * The owners of the catalog lists: a Market's exclusions and a SalesChannel's assortment list.
+ *
+ * @internal
+ */
+export type CatalogLinkOwner = typeof Market | typeof SalesChannel;
+
+/**
  * Whether the Market has exclusions, or the SalesChannel has an assortment list.
  *
  * @internal
  */
-export type CatalogLinksLookup = (
-    owner: typeof Market | typeof SalesChannel,
-    ownerId: ID,
-) => Promise<boolean>;
+export type CatalogLinksLookup = (owner: CatalogLinkOwner, ownerId: ID) => Promise<boolean>;
 
 /**
  * @description
@@ -78,9 +82,7 @@ export async function findCatalogGates(
  *
  * @internal
  */
-export function catalogLinkPropertiesOf(
-    owner: typeof Market | typeof SalesChannel,
-): [CatalogLinkProperty, CatalogLinkProperty] {
+export function catalogLinkPropertiesOf(owner: CatalogLinkOwner): [CatalogLinkProperty, CatalogLinkProperty] {
     return owner === Market
         ? ['excludedProducts', 'excludedVariants']
         : ['assortmentProducts', 'assortmentVariants'];
@@ -188,7 +190,7 @@ export type CatalogLinkProperty =
  */
 function linkedCondition(
     qb: SelectQueryBuilder<any>,
-    owner: typeof Market | typeof SalesChannel,
+    owner: CatalogLinkOwner,
     ownerId: ID,
     [productProperty, variantProperty]: [CatalogLinkProperty, CatalogLinkProperty],
     alias: string,
@@ -217,7 +219,7 @@ function linkedCondition(
  */
 export async function catalogLinksExist(
     manager: EntityManager,
-    owner: typeof Market | typeof SalesChannel,
+    owner: CatalogLinkOwner,
     ownerId: ID,
     properties: CatalogLinkProperty[],
 ): Promise<boolean> {
@@ -245,7 +247,7 @@ export async function catalogLinksExist(
  */
 export function getJunction(
     manager: EntityManager,
-    owner: typeof Market | typeof SalesChannel,
+    owner: CatalogLinkOwner,
     property: CatalogLinkProperty,
 ): { table: string; ownerColumn: string; targetColumn: string } {
     const relation = manager.connection.getMetadata(owner).findRelationWithPropertyPath(property);

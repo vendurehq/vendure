@@ -69,6 +69,11 @@ export interface SearchSqlDialect {
     jsonPairs(id: string, count: string): string;
     /** The expression to sort by name */
     nameOrder(expression: string): string;
+    /**
+     * Whether the database takes the `MATERIALIZED` hint on a common table expression, which makes
+     * it compute the expression once. Postgres and SQLite do. MySQL and MariaDB have no such hint.
+     */
+    materializedCte?: boolean;
     /** An extra condition on a Store's search which lets the database use its text index */
     ownerCondition?(col: (name: string) => string, param: (value: unknown) => string, storeId: ID): string;
 }
@@ -414,12 +419,10 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
                 `(SELECT ${this.dialect.idArray(`c.${e('collectionId')}`)} FROM ${table(SearchItemCollection)} c WHERE ${ofPage('c')}) AS ${e('collectionIds')}`,
                 `(SELECT ${this.dialect.idArray(`s.${e('storeId')}`)} FROM ${table(SearchPrice)} s WHERE ${storeIdsWhere}) AS ${e('storeIds')}`,
             ];
-            // The stats are computed once: Postgres and SQLite would otherwise evaluate the joined
-            // row again for each row of the page. MySQL and MariaDB have no such hint, and
-            // materialise the aggregate once anyway.
-            const type = this.connection.rawConnection.options.type;
-            const materialized =
-                type === 'mysql' || type === 'mariadb' || type === 'aurora-mysql' ? '' : 'MATERIALIZED ';
+            // The stats are computed once. Joined without the hint, Postgres and SQLite would
+            // evaluate them again for each row of the page. MySQL and MariaDB materialise an
+            // aggregate once anyway.
+            const materialized = this.dialect.materializedCte ? 'MATERIALIZED ' : '';
             ctes.push(`stats AS ${materialized}(${statsRow})`);
             // One row per item of the page, or one empty row when the page is empty. The stats are
             // on the first row only, so the JSON of the counts is not repeated on every row.

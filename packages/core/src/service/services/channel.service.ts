@@ -75,7 +75,11 @@ import {
     StoreStockSettingsEvent,
 } from '../../event-bus/events/store-stock-settings-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { catalogLinkPropertiesOf, catalogLinksExist } from '../helpers/channel-enabled-checker/catalog-gates';
+import {
+    CatalogLinkOwner,
+    catalogLinkPropertiesOf,
+    catalogLinksExist,
+} from '../helpers/channel-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -653,7 +657,7 @@ export class ChannelService {
      */
     async hasCatalogLinks(
         ctx: RequestContext | undefined,
-        owner: typeof Market | typeof SalesChannel,
+        owner: CatalogLinkOwner,
         ownerId: ID,
     ): Promise<boolean> {
         const properties = catalogLinkPropertiesOf(owner);
@@ -671,7 +675,8 @@ export class ChannelService {
      * Returns whether the Seller sells in the Store: whether it has an `APPROVED` Listing there.
      * A Seller's Admin API request is checked against it, so it is cached per process. The cache is
      * cleared when a Listing's status changes through the `ListingService`, and when a Seller,
-     * Store or Channel is written.
+     * Store or Channel is written. Another instance clears it only after `channelCacheTtl`, so a
+     * Listing paused there keeps the Seller's access to the Store for up to that long.
      *
      * @internal
      */
@@ -680,6 +685,7 @@ export class ChannelService {
             ctx,
             this.sellerStoreCache,
             `${String(sellerId)}:${String(storeId)}`,
+            // A miss is undefined rather than false, so that it goes to the bounded miss cache
             async repository =>
                 (await repository.manager.getRepository(Listing).exists({
                     where: { sellerId, storeId, status: ListingStatus.APPROVED },
