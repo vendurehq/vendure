@@ -113,37 +113,6 @@ describe('chooseDefaultScope()', () => {
         ).toEqual({ kind: 'STORE', storeId: '1' });
     });
 
-    // The server gives a global context the only Store; a request naming it is not global
-    it('chooses the global scope for a global admin with a single Store, which sends no header', () => {
-        const input = { coverage: globalAdmin, firstStoreId: '1', firstSellerId: undefined, soleStoreId: '1' };
-        expect(chooseDefaultScope({ ...input, lastScope: { kind: 'STORE', storeId: '1' } })).toEqual({
-            kind: 'GLOBAL',
-        });
-        expect(chooseDefaultScope({ ...input, lastScope: undefined })).toEqual({ kind: 'GLOBAL' });
-    });
-
-    it('keeps a Market chosen in the only Store, and the Store scope of an admin without a global role', () => {
-        const withMarket = { kind: 'STORE' as const, storeId: '1', marketCode: 'ch' };
-        expect(
-            chooseDefaultScope({
-                lastScope: withMarket,
-                coverage: globalAdmin,
-                firstStoreId: '1',
-                firstSellerId: undefined,
-                soleStoreId: '1',
-            }),
-        ).toBe(withMarket);
-        expect(
-            chooseDefaultScope({
-                lastScope: { kind: 'STORE', storeId: '2' },
-                coverage: storeAdmin,
-                firstStoreId: '2',
-                firstSellerId: undefined,
-                soleStoreId: '2',
-            }),
-        ).toEqual({ kind: 'STORE', storeId: '2' });
-    });
-
     it('chooses nothing without coverage', () => {
         expect(
             chooseDefaultScope({
@@ -296,6 +265,28 @@ describe('chooseLoginScope() with a Dashboard before 4.0.0', () => {
                 getSavedScopes({ activeChannelId: '3' }),
             ),
         ).toEqual({ kind: 'STORE', storeId: '3' });
+    });
+});
+
+describe('getSavedScopes() with a single Store', () => {
+    // The server gives a global context the only Store; a request which names it is not global
+    it('reads the active Channel of a Dashboard before 4.0.0 as the global scope', () => {
+        expect(getSavedScopes({ activeChannelId: '1' }, '1')[2]).toEqual({ kind: 'GLOBAL' });
+        expect(getSavedScopes({ activeChannelId: '1' }, '2')[2]).toEqual({ kind: 'STORE', storeId: '1' });
+        expect(getSavedScopes({ activeChannelId: '1' })[2]).toEqual({ kind: 'STORE', storeId: '1' });
+    });
+
+    it('keeps the scope saved by this Dashboard', () => {
+        const activeScope = { kind: 'STORE', storeId: '1' };
+        expect(getSavedScopes({ activeScope, activeChannelId: '1' }, '1')[0]).toEqual(activeScope);
+    });
+
+    it('leaves a Store admin in their Store, as they do not cover the global scope', () => {
+        const scopes = { global: [], stores: [{ storeId: '2', permissions: ['ReadProduct'] }] };
+        expect(chooseLoginScope(scopes, getSavedScopes({ activeChannelId: '2' }, '2'))).toEqual({
+            kind: 'STORE',
+            storeId: '2',
+        });
     });
 });
 

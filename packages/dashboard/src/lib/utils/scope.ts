@@ -116,22 +116,16 @@ export function isScopeCovered(scope: DashboardScope, coverage: ScopeCoverage): 
  * otherwise the global scope for an administrator with a global assignment; otherwise the first
  * Store; otherwise the first Seller. A scope with a Store is never global on the server, so a
  * global administrator defaults to the global scope.
- *
- * With a single Store (`soleStoreId`), a global administrator works in the global scope, which
- * sends no Store header: the server gives a global context the only Store, and a request which
- * names that Store would be a Store context instead, which is not global. A Store scope with a
- * Market of its own is kept, as only a Store scope sends a Market.
  */
 export function chooseDefaultScope(input: {
     lastScope: DashboardScope | undefined;
     coverage: ScopeCoverage;
     firstStoreId: string | undefined;
     firstSellerId: string | undefined;
-    soleStoreId?: string;
 }): DashboardScope | undefined {
-    const { lastScope, coverage, firstStoreId, firstSellerId, soleStoreId } = input;
+    const { lastScope, coverage, firstStoreId, firstSellerId } = input;
     if (lastScope && isScopeCovered(lastScope, coverage)) {
-        return isSoleStoreScope(lastScope, coverage, soleStoreId) ? { kind: 'GLOBAL' } : lastScope;
+        return lastScope;
     }
     if (coverage.global) {
         return { kind: 'GLOBAL' };
@@ -143,25 +137,6 @@ export function chooseDefaultScope(input: {
         return { kind: 'SELLER', sellerId: firstSellerId };
     }
     return undefined;
-}
-
-/**
- * True for a Store scope of the only Store, without a Market of its own, which a global
- * administrator replaces by the global scope. See {@link chooseDefaultScope}.
- */
-function isSoleStoreScope(
-    scope: DashboardScope,
-    coverage: ScopeCoverage,
-    soleStoreId: string | undefined,
-): boolean {
-    return (
-        coverage.global &&
-        !!soleStoreId &&
-        scope.kind === 'STORE' &&
-        scope.storeId === soleStoreId &&
-        !scope.sellerId &&
-        !scope.marketCode
-    );
 }
 
 /**
@@ -319,19 +294,31 @@ export function getScopeRefusal(
  * The scopes saved by an earlier session, in order of preference: in the user settings, which
  * follow the administrator across browsers, in localStorage, and the active Channel of a
  * Dashboard before 4.0.0, whose id is its Store's id.
+ *
+ * With a single Store (`soleStoreId`), the Channel of the old Dashboard is read as the global
+ * scope, which sends no Store header: the server gives a global context the only Store, and a
+ * request which names that Store would be a Store context instead, which is not global. An
+ * administrator without a global assignment doesn't cover the global scope, so they keep their
+ * Store scope.
  */
-export function getSavedScopes(settings: {
-    activeScope?: unknown;
-    activeChannelId?: unknown;
-}): Array<DashboardScope | undefined> {
+export function getSavedScopes(
+    settings: {
+        activeScope?: unknown;
+        activeChannelId?: unknown;
+    },
+    soleStoreId?: string,
+): Array<DashboardScope | undefined> {
     const legacyChannelId =
         typeof settings.activeChannelId === 'string' && settings.activeChannelId
             ? settings.activeChannelId
             : undefined;
+    const legacyScope: DashboardScope | undefined = legacyChannelId
+        ? { kind: 'STORE', storeId: legacyChannelId }
+        : undefined;
     return [
         toDashboardScope(settings.activeScope),
         readStoredScope(),
-        legacyChannelId ? { kind: 'STORE', storeId: legacyChannelId } : undefined,
+        legacyChannelId && legacyChannelId === soleStoreId ? { kind: 'GLOBAL' } : legacyScope,
     ];
 }
 

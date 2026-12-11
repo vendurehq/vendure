@@ -195,21 +195,28 @@ describe('ScopeProvider', () => {
     });
 
     // The server gives a global context the only Store; a request which names it is not global
-    it('works in the global scope of a global admin with a single Store, saved Store included', async () => {
+    it('reads the active Channel of a Dashboard before 4.0.0 as the global scope with a single Store', async () => {
         asGlobalAdmin();
         storeIds = ['1'];
-        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '1' }));
-        settings = { activeScope: { kind: 'STORE', storeId: '1' } };
+        settings = { activeChannelId: '1' };
         await render();
         await settleOnGlobal();
         expect(storedScope()).toEqual({ kind: 'GLOBAL' });
         expect(setActiveScope).toHaveBeenCalledWith({ kind: 'GLOBAL' });
     });
 
-    it('keeps the saved Store of a global admin once there are several Stores', async () => {
+    it('keeps the Store scope this Dashboard saved, also with a single Store', async () => {
+        asGlobalAdmin();
+        storeIds = ['1'];
+        settings = { activeScope: { kind: 'STORE', storeId: '1' } };
+        await render();
+        await settleOn('1');
+    });
+
+    it('keeps the active Channel of a global admin as a Store once there are several Stores', async () => {
         asGlobalAdmin();
         storeIds = ['1', '2'];
-        settings = { activeScope: { kind: 'STORE', storeId: '1' } };
+        settings = { activeChannelId: '1' };
         await render();
         await settleOn('1');
     });
