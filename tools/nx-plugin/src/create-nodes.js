@@ -74,7 +74,7 @@ function createTargets(pkg) {
     const targets = {
         build: runCommand(`rimraf ${pkg.outDir} && tsc -p ./tsconfig.build.json`),
         watch: runCommand('tsc -p ./tsconfig.build.json --watch'),
-        lint: runCommand('eslint --fix .'),
+        lint: runCommand('oxlint --fix .'),
     };
     if (pkg.hasUnitTests) {
         const typecheck = pkg.hasTypeTests ? ' --typecheck' : '';

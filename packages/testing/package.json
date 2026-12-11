@@ -30,7 +30,7 @@
     "scripts": {
         "build": "tsc -p ./tsconfig.build.json",
         "watch": "tsc -p ./tsconfig.build.json -w",
-        "lint": "eslint --fix .",
+        "lint": "oxlint --fix .",
         "test": "vitest --config vitest.config.mts --run"
     },
     "bugs": {

@@ -24,7 +24,7 @@
         "copy-assets": "tsx ./build.cts",
         "build": "npm run copy-assets && rimraf lib && tsc -p ./tsconfig.build.json",
         "watch": "npm run copy-assets && rimraf lib && tsc -p ./tsconfig.build.json -w",
-        "lint": "eslint --fix .",
+        "lint": "oxlint --fix .",
         "test": "vitest --config vitest.config.mts --run"
     },
     "homepage": "https://www.vendure.io",

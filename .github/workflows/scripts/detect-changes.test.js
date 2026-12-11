@@ -178,9 +178,9 @@ test('changes that Nx maps to a project enable package jobs', () => {
     assert.equal(runClassifier('tools/e2e/test-config.ts').packages, 'true');
 });
 
-test('root scripts and ESLint config enable package jobs without an affected project', () => {
+test('root scripts and oxlint config enable package jobs without an affected project', () => {
     assert.equal(runClassifier('package.json').packages, 'true');
-    assert.equal(runClassifier('.eslintrc.boundaries.js').packages, 'true');
+    assert.equal(runClassifier('.oxlintrc.boundaries.json').packages, 'true');
 });
 
 test('workflow dispatch enables both classifiers for all projects without a diff', () => {

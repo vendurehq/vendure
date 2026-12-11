@@ -215,7 +215,7 @@ export function HotspotCanvas({
     return (
         <div ref={canvasRef} style={style} className={cn('relative', className)}>
             {children}
-            {/* eslint-disable-next-line raw-button/no-restricted-syntax -- a transparent layer over the image that takes the click to place a hotspot */}
+            {/* eslint-disable-next-line vendure/raw-button-syntax -- a transparent layer over the image that takes the click to place a hotspot */}
             <button
                 type="button"
                 aria-label={t`Place hotspot`}
@@ -230,7 +230,7 @@ export function HotspotCanvas({
                 }
                 const isSelected = item.id === selectedId;
                 return (
-                    // eslint-disable-next-line raw-button/no-restricted-syntax -- a draggable marker placed by percent over the image
+                    // eslint-disable-next-line vendure/raw-button-syntax -- a draggable marker placed by percent over the image
                     <button
                         key={item.id}
                         type="button"

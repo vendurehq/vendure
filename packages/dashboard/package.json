@@ -28,7 +28,7 @@
         "watch": "tsc --project tsconfig.vite.json --watch",
         "test": "vitest run && vitest run --config vitest.plugin.config.mts",
         "audit:bundle": "cross-env RUN_BUNDLE_AUDIT=true vitest run vite/tests/bundle-singleton.spec.ts vite/tests/bundle-singleton-dev-serving.spec.ts",
-        "lint": "eslint .",
+        "lint": "oxlint .",
         "preview": "vite preview",
         "generate-index": "node scripts/generate-index.js",
         "i18n:extract": "lingui extract && node ./scripts/translate/i18n-tool.js extract",
@@ -136,7 +136,6 @@
         "zod": "^3.25.0 || ^4.0.0"
     },
     "devDependencies": {
-        "@eslint/js": "^9.39.0",
         "@playwright/test": "^1.58.2",
         "@storybook/addon-a11y": "^10.3.1",
         "@storybook/addon-docs": "^10.3.1",
@@ -147,12 +146,7 @@
         "@vendure/common": "3.8.2",
         "@vendure/core": "3.8.2",
         "es-module-lexer": "^2.3.2",
-        "eslint": "^9.39.0",
-        "eslint-plugin-react": "^7.37.4",
-        "eslint-plugin-react-hooks": "^5.0.0",
-        "eslint-plugin-react-refresh": "^0.5.4",
         "eslint-plugin-storybook": "^10.3.1",
-        "globals": "^15.14.0",
         "playwright": "^1.55.1",
         "storybook": "^10.3.1",
         "vite": "^8.3.5"

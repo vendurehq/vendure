@@ -317,7 +317,7 @@ export function EntityAssets({
         ) : (
             <Button
                 variant="outline"
-                // eslint-disable-next-line button-repaint/no-restricted-syntax -- OSS-1775: the Button sizes have no square tile size
+                // eslint-disable-next-line vendure/button-repaint-syntax -- OSS-1775: the Button sizes have no square tile size
                 className={empty ? 'size-34 flex-col gap-2' : 'size-16'}
                 onClick={handleSelectAssets}
             >
