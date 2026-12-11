@@ -6493,7 +6493,7 @@
                   "title": "UseScope",
                   "slug": "use-scope",
                   "file": "docs/reference/dashboard/hooks/use-scope.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T13:53:56+01:00"
                 },
                 {
                   "title": "UseScopeLabels",
@@ -6523,7 +6523,7 @@
                   "title": "UseStoreListings",
                   "slug": "use-store-listings",
                   "file": "docs/reference/dashboard/hooks/use-store-listings.mdx",
-                  "lastModified": "2026-12-10T10:06:33+01:00"
+                  "lastModified": "2026-12-11T13:53:56+01:00"
                 },
                 {
                   "title": "UseUiLanguageLoader",
