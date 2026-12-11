@@ -31,6 +31,15 @@ export class MarketResolver {
         @Args() args: QueryMarketsArgs,
         @Relations(Market) relations: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
+        if (args.sellerId != null) {
+            return this.marketService.findAllOfSeller(
+                ctx,
+                args.sellerId,
+                args.storeId,
+                args.options || undefined,
+                relations,
+            );
+        }
         return this.marketService.findAll(ctx, args.storeId, args.options || undefined, relations);
     }
 

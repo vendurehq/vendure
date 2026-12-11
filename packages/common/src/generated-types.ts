@@ -7490,7 +7490,12 @@ export type Query = {
   market?: Maybe<Market>;
   /**
    * Lists the Markets of a Store: the given Store in a global context, and otherwise the context's
-   * Store. Since 4.0.0
+   * Store.
+   *
+   * With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
+   * has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
+   * them to that Store, so a Store the Seller doesn't sell in gives an empty list. A context which
+   * is not global only sees the Markets of its own Store. Since 4.0.0
    */
   markets: MarketList;
   me?: Maybe<CurrentUser>;
@@ -7780,6 +7785,7 @@ export type QueryMarketArgs = {
 
 export type QueryMarketsArgs = {
   options?: InputMaybe<MarketListOptions>;
+  sellerId?: InputMaybe<Scalars['ID']['input']>;
   storeId?: InputMaybe<Scalars['ID']['input']>;
 };
 

@@ -118,10 +118,13 @@ export const deletePriceListEntriesDocument = graphql(`
     }
 `);
 
-/** The Markets a list can name: those of the owner Store, or every Market for other owners. */
+/**
+ * The Markets a list can name: those of the owner Store, those of the Stores the owner Seller sells
+ * in, or the context's Markets for a global owner.
+ */
 export const priceListMarketsDocument = graphql(`
-    query PriceListMarkets($storeId: ID, $options: MarketListOptions) {
-        markets(storeId: $storeId, options: $options) {
+    query PriceListMarkets($storeId: ID, $sellerId: ID, $options: MarketListOptions) {
+        markets(storeId: $storeId, sellerId: $sellerId, options: $options) {
             items {
                 id
                 code
