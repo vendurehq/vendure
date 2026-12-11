@@ -1,5 +1,7 @@
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
-import { QueryRunner, Table } from 'typeorm';
+import { QueryRunner, Table, TableColumn } from 'typeorm';
+
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
 
 import { getExplicitIdClauses, MigrationSql, qualifiedTableName } from './migration-sql';
 import { StoreCatalogMigrationOptions, StoreCatalogMigrationResult } from './v4_0_stores_catalog';
@@ -185,8 +187,7 @@ export async function prepareStoreCatalogMigrationRecord(queryRunner: QueryRunne
                 columns: [{ name: 'id', type: 'integer', isPrimary: true }],
             }),
         );
-        const type = queryRunner.connection.options.type;
-        if ((type === 'mysql' || type === 'mariadb') && queryRunner.isTransactionActive) {
+        if (isMysqlDatabase(queryRunner.connection.options.type) && queryRunner.isTransactionActive) {
             await queryRunner.query('START TRANSACTION');
         }
     }
@@ -677,13 +678,42 @@ export async function holdsNoValue(
             return [];
         }
         // A custom field with a default value holds it unless it was set
-        return [
-            column.default == null
-                ? `${value} IS NULL`
-                : `(${value} IS NULL OR ${value} = ${String(column.default)})`,
-        ];
+        const isDefault = equalsDefault(queryRunner, value, column);
+        return [isDefault ? `(${value} IS NULL OR ${isDefault})` : `${value} IS NULL`];
     });
     return conditions.length ? `(${conditions.join(' AND ')})` : '1 = 1';
+}
+
+/**
+ * The condition that the column at `value` holds its default, or `undefined` when the column has
+ * no default which can be compared: none, or an expression such as a function call. A value then
+ * counts as one of the row's own, so the row is kept.
+ *
+ * `TableColumn.default` is the SQL of the default: a number, a boolean or a quoted string. On
+ * MySQL, TypeORM quotes the default without escaping it, so a default with a quote in it, and an
+ * expression default, are not compared. A json column is compared as text, as Postgres has no `=`
+ * for json, and MySQL would compare a string with it as a JSON string.
+ */
+function equalsDefault(queryRunner: QueryRunner, value: string, column: TableColumn): string | undefined {
+    const literal = column.default == null ? undefined : String(column.default).trim();
+    if (
+        literal === undefined ||
+        !(
+            /^-?\d+(\.\d+)?$/.test(literal) ||
+            /^(true|false)$/i.test(literal) ||
+            /^'(?:[^']|'')*'$/.test(literal)
+        )
+    ) {
+        return undefined;
+    }
+    if (column.type === 'json') {
+        const type = queryRunner.connection.options.type;
+        const text = isPostgresDatabase(type) ? 'TEXT' : isMysqlDatabase(type) ? 'CHAR' : undefined;
+        if (text) {
+            return `CAST(${value} AS ${text}) = CAST(${literal} AS ${text})`;
+        }
+    }
+    return `${value} = ${literal}`;
 }
 
 /**

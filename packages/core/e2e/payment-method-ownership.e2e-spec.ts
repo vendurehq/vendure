@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
+    Channel,
     DefaultOrderPlacedStrategy,
     mergeConfig,
     migratePaymentMethodOwners,
@@ -370,6 +371,46 @@ describe('PaymentMethod owners and Market restriction', () => {
         expect(`T_${String(migrated.ownerStoreId)}`).toBe(defaultStoreId);
         expect(migrated.channels).toEqual([]);
         await repository.remove(migrated);
+    });
+
+    it('gives no copy to a Channel without a Store, which keeps its assignment', async () => {
+        const connection = server.app.get(TransactionalConnection).rawConnection;
+        // Saved through the repository, the Channel gets no Store, Market or SalesChannel
+        const storeless = await connection.getRepository(Channel).save(
+            new Channel({
+                code: 'storeless',
+                token: 'storeless',
+                defaultLanguageCode: LanguageCode.en,
+                availableLanguageCodes: [LanguageCode.en],
+                defaultCurrencyCode: CurrencyCode.USD,
+                availableCurrencyCodes: [CurrencyCode.USD],
+                pricesIncludeTax: false,
+            }),
+        );
+        const repository = connection.getRepository(PaymentMethod);
+        const method = await repository.save(
+            new PaymentMethod({
+                code: 'storeless-method',
+                enabled: true,
+                handler: { code: accountHandler.code, args: [{ name: 'account', value: 'x' }] },
+                channels: [storeless],
+                translations: [],
+            }),
+        );
+        const queryRunner = connection.createQueryRunner();
+        try {
+            expect(await migratePaymentMethodOwners(queryRunner)).toEqual({ migrated: 1, copies: [] });
+        } finally {
+            await queryRunner.release();
+        }
+        const migrated = await repository.findOneOrFail({
+            where: { id: method.id },
+            relations: { channels: true },
+        });
+        expect(`T_${String(migrated.ownerStoreId)}`).toBe(defaultStoreId);
+        expect(migrated.channels.map(c => c.id)).toEqual([storeless.id]);
+        await repository.remove(migrated);
+        await connection.getRepository(Channel).delete(storeless.id);
     });
 
     it('refunds with the method of the Order Store, not one with the same code', async () => {

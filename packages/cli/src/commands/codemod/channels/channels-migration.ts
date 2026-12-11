@@ -6,6 +6,7 @@ import { coreSymbolName } from '../shared/core-symbols.js';
 import { FlagCollector } from '../shared/flag-collector.js';
 import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
+import { transformFiles } from '../shared/transform-files.js';
 
 import { planApiBreaks } from './api-breaks.js';
 import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './current-user-documents.js';
@@ -194,31 +195,6 @@ export async function channelsMigration(targetPath?: string) {
                 'Search for "TODO(vendure-v4)" to find them, and for "TODO(v4-channels)" if an earlier version ran.',
         );
     }
-}
-
-export interface FileTransformOutcome {
-    sourceFile: SourceFile;
-    result?: ChannelsTransformResult;
-    error?: unknown;
-}
-
-/**
- * Transforms each file. A file whose transform throws is restored to its original text, so a
- * half-done transform is never saved.
- */
-export function transformFiles(
-    sourceFiles: SourceFile[],
-    transform: (sourceFile: SourceFile) => ChannelsTransformResult = transformSourceFile,
-): FileTransformOutcome[] {
-    return sourceFiles.map(sourceFile => {
-        const originalText = sourceFile.getFullText();
-        try {
-            return { sourceFile, result: transform(sourceFile) };
-        } catch (error: unknown) {
-            sourceFile.replaceWithText(originalText);
-            return { sourceFile, error };
-        }
-    });
 }
 
 export type RequestContextScopeCheck = 'ok' | 'missing' | 'unresolved';
@@ -586,8 +562,5 @@ function isCopiedIntoRequestContext(access: PropertyAccessExpression): boolean {
     const newExpression = assignment
         .getParentIfKind(SyntaxKind.ObjectLiteralExpression)
         ?.getParentIfKind(SyntaxKind.NewExpression);
-    return (
-        !!newExpression &&
-        coreSymbolName(newExpression.getExpression()) === 'RequestContext'
-    );
+    return !!newExpression && coreSymbolName(newExpression.getExpression()) === 'RequestContext';
 }

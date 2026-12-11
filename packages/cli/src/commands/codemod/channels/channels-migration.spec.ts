@@ -2,12 +2,9 @@ import { log } from '@clack/prompts';
 import { ModuleResolutionKind, Project, QuoteKind, ScriptTarget } from 'ts-morph';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-import {
-    checkRequestContextScopes,
-    FLAG_PREFIX,
-    transformFiles,
-    transformSourceFile,
-} from './channels-migration.js';
+import { transformFiles } from '../shared/transform-files.js';
+
+import { checkRequestContextScopes, FLAG_PREFIX, transformSourceFile } from './channels-migration.js';
 
 vi.mock('@clack/prompts', () => ({
     log: {
@@ -430,7 +427,7 @@ async function load() {
 `);
         expect(rewritten).toBe(3);
         expect(text).toContain('listQueryBuilder.build(Product, {}, { ctx, storeId: ctx.storeId });');
-        expect(text).toContain("restrictToChannel(qb, ProductVariant, 'variant', ctx.storeId);")
+        expect(text).toContain("restrictToChannel(qb, ProductVariant, 'variant', ctx.storeId);");
         expect(text).not.toContain('owner filters');
         expect(reads.map(r => r.notes)).toEqual([[], [], []]);
     });

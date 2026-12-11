@@ -6,7 +6,6 @@ import { Logger } from '../config/logger/vendure-logger';
 import { getStoreRecordEntities } from '../entity/store-record/store-record-registry';
 import {
     isPureSellerChannelSql,
-    PURE_SELLER_KIND,
     SELLER_CHANNEL_TABLE,
 } from '../service/helpers/store-mirror/seller-channel-record';
 
@@ -16,6 +15,7 @@ import {
     defaultChannelJoinTableName,
     findDefaultStore,
     readChannelJoinTable,
+    readSellerChannels,
 } from './plugin-entity-channels';
 
 type RawId = string | number;
@@ -514,34 +514,6 @@ async function readPluginEntity(
         rootColumn: join.rootColumn,
         channelsOf,
     };
-}
-
-/**
- * The Channels which the v3 data migration converted to Sellers (see `detectSellerChannels()`),
- * by Channel id, with their Seller. A pure Seller has no Store of its own, and has the Store its
- * SalesChannel moved to. Empty before the conversion.
- */
-async function readSellerChannels(
-    sql: MigrationSql,
-): Promise<Map<string, { sellerId: RawId; marketplaceStoreId?: RawId }>> {
-    const result = new Map<string, { sellerId: RawId; marketplaceStoreId?: RawId }>();
-    if (!(await sql.hasTable(SELLER_CHANNEL_TABLE))) {
-        return result;
-    }
-    const e = sql.esc;
-    const rows = await sql.rows<{ channelId: RawId; sellerId: RawId; kind: string; storeId: RawId | null }>(
-        `SELECT sc.${e('channelId')} AS ${e('channelId')}, sc.${e('sellerId')} AS ${e('sellerId')},
-                sc.${e('kind')} AS ${e('kind')}, s.${e('storeId')} AS ${e('storeId')}
-         FROM ${sql.tbl(SELLER_CHANNEL_TABLE)} sc
-         LEFT JOIN ${sql.tbl('sales_channel')} s ON s.${e('id')} = sc.${e('channelId')}`,
-    );
-    for (const row of rows) {
-        result.set(String(row.channelId), {
-            sellerId: row.sellerId,
-            marketplaceStoreId: row.kind === PURE_SELLER_KIND ? (row.storeId ?? undefined) : undefined,
-        });
-    }
-    return result;
 }
 
 /**

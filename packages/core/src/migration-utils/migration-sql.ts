@@ -1,5 +1,7 @@
 import { ObjectLiteral, QueryResult, QueryRunner, TableColumn, TableColumnOptions } from 'typeorm';
 
+import { isPostgresDatabase } from '../connection/timezone-utils';
+
 // SQL helpers shared by the migration helpers.
 
 /**
@@ -21,11 +23,10 @@ export const SELLER_ORDER_TYPE = 'Seller';
 export function qualifiedTableName(queryRunner: QueryRunner, table: string): string {
     const options = queryRunner.connection.options;
     const prefixed = `${options.entityPrefix ?? ''}${table}`;
-    const schema =
-        (options.type === 'postgres' || options.type === 'cockroachdb') && options.schema
-            ? options.schema
-            : undefined;
-    return schema ? `${schema}.${prefixed}` : prefixed;
+    const { schema } = options as { schema?: string };
+    return (isPostgresDatabase(options.type) || options.type === 'cockroachdb') && schema
+        ? `${schema}.${prefixed}`
+        : prefixed;
 }
 
 /**

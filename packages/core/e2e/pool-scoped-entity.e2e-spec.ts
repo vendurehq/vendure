@@ -7,6 +7,8 @@ import {
     migratePoolScopedEntity,
     RequestContext,
     RequestContextService,
+    SalesChannel,
+    Seller,
     StoreLinkEvent,
     StoreLinkService,
     TransactionalConnection,
@@ -296,5 +298,73 @@ describe('Pool-scoped plugin entities with Store links', () => {
         const accounts = connection().getRepository(BuyerAccount);
         expect((await accounts.findOneByOrFail({ id: noPool.id })).poolId).toBe(defaultPoolId);
         expect(await linkedStoreIds(noPool)).toEqual([]);
+    });
+
+    // A pure Seller's Channel has no Store after migrateChannelsFromV3(): its rows go to the Store
+    // which its SalesChannel moved to, as v4_seller_channel records it. Here the second Store's
+    // Channel is the Seller's, and its SalesChannel moved to the other Store, in the other pool.
+    it("gives the row of a pure Seller's Channel the pool of the Store where the Seller sells", async () => {
+        const ofSeller = await createAccount('of-seller', defaultPoolId);
+        const seller = await connection()
+            .getRepository(Seller)
+            .save(new Seller({ name: 'Pure seller' }));
+        const salesChannels = connection().getRepository(SalesChannel);
+        const queryRunner = connection().createQueryRunner();
+        try {
+            await queryRunner.createTable(
+                new Table({
+                    name: 'v4_seller_channel',
+                    columns: [
+                        { name: 'channelId', type: 'int', isPrimary: true },
+                        { name: 'sellerId', type: 'int' },
+                        { name: 'kind', type: 'varchar', length: '32' },
+                    ],
+                }),
+            );
+            await queryRunner.query(
+                `INSERT INTO v4_seller_channel VALUES (${secondStoreId}, ${Number(seller.id)}, 'seller')`,
+            );
+            await salesChannels.update(secondStoreId, { storeId: otherStoreId });
+            await createJoinTable(queryRunner, [
+                [ofSeller.id, 1],
+                [ofSeller.id, secondStoreId],
+            ]);
+            const result = await migratePoolScopedEntity(queryRunner, BuyerAccount, {
+                channelJoinTable: JOIN_TABLE,
+                linkEntity: BuyerAccountStore,
+            });
+            expect(result).toEqual({ assigned: 1, linked: 1, conflicts: [] });
+        } finally {
+            await salesChannels.update(secondStoreId, { storeId: secondStoreId });
+            await queryRunner.dropTable('v4_seller_channel', true);
+            await queryRunner.dropTable(JOIN_TABLE, true);
+            await queryRunner.release();
+        }
+        const accounts = connection().getRepository(BuyerAccount);
+        expect((await accounts.findOneByOrFail({ id: ofSeller.id })).poolId).toBe(otherPoolId);
+        expect(await linkedStoreIds(ofSeller)).toEqual([otherStoreId]);
+    });
+
+    it('reports a row whose Channels have no Store', async () => {
+        const storeless = await createAccount('storeless', defaultPoolId);
+        const queryRunner = connection().createQueryRunner();
+        try {
+            await createJoinTable(queryRunner, [
+                [storeless.id, 1],
+                [storeless.id, 9999],
+            ]);
+            const result = await migratePoolScopedEntity(queryRunner, BuyerAccount, {
+                channelJoinTable: JOIN_TABLE,
+                linkEntity: BuyerAccountStore,
+            });
+            expect(result).toEqual({
+                assigned: 0,
+                linked: 0,
+                conflicts: [{ id: String(storeless.id), poolIds: [] }],
+            });
+        } finally {
+            await queryRunner.dropTable(JOIN_TABLE, true);
+            await queryRunner.release();
+        }
     });
 });

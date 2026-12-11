@@ -3,6 +3,7 @@ import { ID } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, QueryRunner, Table } from 'typeorm';
 
 import { StoredTaxLine } from '../common/tax-utils';
+import { isPostgresDatabase } from '../connection/timezone-utils';
 
 import {
     backfillV3Order,
@@ -1104,7 +1105,7 @@ export function upgradeTablePath(qr: QueryRunner, name = UPGRADE_STATE_TABLE): s
     return qr.connection.driver.buildTableName(
         `${options.entityPrefix ?? ''}${name}`,
         options.schema,
-        typeof options.database === 'string' && qr.connection.options.type !== 'postgres'
+        typeof options.database === 'string' && !isPostgresDatabase(qr.connection.options.type)
             ? options.database
             : undefined,
     );

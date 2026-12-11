@@ -1,7 +1,7 @@
-import type { StoreMergeOptions, StoreMergePreview } from './store-merge';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
+import type { StoreMergeMode, StoreMergeOptions, StoreMergePreview } from './store-merge';
 
 import { Market } from '../entity/market/market.entity';
 import { Order } from '../entity/order/order.entity';
@@ -24,6 +24,8 @@ import { chunks, freeCode, isTrue, isUniqueViolation, Junction, normalizeId } fr
 import { findTableReferences, lastSegment, TableReference } from './table-references';
 import { findSkuConflicts } from './v4_0_sku_conflicts';
 import { findSlugConflicts } from './v4_0_slug_conflicts';
+
+const STORE_MERGE_MODES: readonly StoreMergeMode[] = ['markets', 'salesChannels'];
 
 /** @internal */
 export interface StoreRow {
@@ -152,6 +154,7 @@ export class StoreMergeRun {
     private catalog!: StoreMergeCatalog;
     private catalogBefore!: CatalogSnapshot;
     private stockOf = new Map<string, string[]>();
+    /** The keys of the slug and SKU conflicts before the merge, which it does not block on */
     private conflictsBefore = new Set<string>();
     private driftBefore = new Set<string>();
 
@@ -249,7 +252,17 @@ export class StoreMergeRun {
     // ---- Reading -------------------------------------------------------------------------------
 
     private async loadStores(): Promise<void> {
-        const { target, sources } = this.options;
+        const { target, sources, mode } = this.options;
+        // The report of the v3 migration may suggest priceLists, which has no merge yet
+        if (!STORE_MERGE_MODES.includes(mode)) {
+            this.block(
+                'unsupported-mode',
+                `Stores can't be merged into ${String(mode)}, only into markets or salesChannels. ` +
+                    'To turn Stores for customer segments into price lists, create a customer group and a ' +
+                    'price list for each segment in the target Store, and move their customers yourself.',
+            );
+            return;
+        }
         if (!sources.length) {
             this.block('no-sources', 'Name at least one Store to merge into the target.');
             return;
@@ -364,7 +377,7 @@ export class StoreMergeRun {
         this.catalog = new StoreMergeCatalog(this);
         this.catalogBefore = await this.catalog.snapshot();
         for (const conflict of await this.findConflicts()) {
-            this.conflictsBefore.add(conflict);
+            this.conflictsBefore.add(conflict.key);
         }
         for (const drift of await this.findDrift()) {
             this.driftBefore.add(drift);
@@ -677,14 +690,28 @@ export class StoreMergeRun {
         return this.stores.filter(s => ids.has(norm(s.id))).map(s => s.code);
     }
 
-    private async findConflicts(): Promise<string[]> {
-        const slugs = (await findSlugConflicts(this.queryRunner)).map(
-            c =>
-                `slug:${c.entity}:${c.languageCode}:${c.slug}:${[...c.entityIds].sort((a, b) => a.localeCompare(b)).join(',')}`,
-        );
-        const skus = (await findSkuConflicts(this.queryRunner)).map(
-            c => `sku:${c.sku}:${[...c.variantIds].sort((a, b) => a.localeCompare(b)).join(',')}`,
-        );
+    /**
+     * The slug and SKU conflicts, each with a key which tells it from the others, and the blocker
+     * it is when the merge makes it.
+     */
+    private async findConflicts(): Promise<Array<{ key: string; code: string; message: string }>> {
+        const sorted = (ids: string[]) => [...ids].sort((a, b) => a.localeCompare(b));
+        const slugs = (await findSlugConflicts(this.queryRunner)).map(c => {
+            const entityIds = sorted(c.entityIds);
+            return {
+                key: JSON.stringify(['slug', c.entity, c.languageCode, c.slug, entityIds]),
+                code: 'slug-conflict',
+                message: `In the merged Store, the ${c.entity}s ${entityIds.join(',')} would share the slug "${c.slug}" (${c.languageCode}). Change the slugs first.`,
+            };
+        });
+        const skus = (await findSkuConflicts(this.queryRunner)).map(c => {
+            const variantIds = sorted(c.variantIds);
+            return {
+                key: JSON.stringify(['sku', c.sku, variantIds]),
+                code: 'sku-conflict',
+                message: `In the merged Store, the ProductVariants ${variantIds.join(',')} would share the SKU "${c.sku}". Change the SKUs first.`,
+            };
+        });
         return [...slugs, ...skus];
     }
 
@@ -697,14 +724,8 @@ export class StoreMergeRun {
             );
         }
         for (const conflict of await this.findConflicts()) {
-            if (!this.conflictsBefore.has(conflict)) {
-                const [kind, ...rest] = conflict.split(':');
-                this.block(
-                    kind === 'slug' ? 'slug-conflict' : 'sku-conflict',
-                    kind === 'slug'
-                        ? `In the merged Store, the ${rest[0]}s ${rest[3]} would share the slug "${rest[2]}" (${rest[1]}). Change the slugs first.`
-                        : `In the merged Store, the ProductVariants ${rest.slice(1).join(':')} would share the SKU "${rest[0]}". Change the SKUs first.`,
-                );
+            if (!this.conflictsBefore.has(conflict.key)) {
+                this.block(conflict.code, conflict.message);
             }
         }
     }

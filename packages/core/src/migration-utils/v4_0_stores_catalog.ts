@@ -1,6 +1,7 @@
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
 import { isWriteConflict } from '../service/helpers/store-mirror/store-mirror';
 
 import { qualifiedTableName } from './migration-sql';
@@ -583,18 +584,17 @@ const CATALOG_MIGRATION_LOCK = 'vendure_store_catalog_migration';
  */
 async function withCatalogMigrationLock<T>(queryRunner: QueryRunner, work: () => Promise<T>): Promise<T> {
     const type = queryRunner.connection.options.type;
-    const lock =
-        type === 'postgres'
-            ? {
-                  acquire: `SELECT pg_advisory_lock(hashtext('${CATALOG_MIGRATION_LOCK}'))`,
-                  release: `SELECT pg_advisory_unlock(hashtext('${CATALOG_MIGRATION_LOCK}'))`,
-              }
-            : type === 'mysql' || type === 'mariadb'
-              ? {
-                    acquire: `SELECT GET_LOCK('${CATALOG_MIGRATION_LOCK}', 300)`,
-                    release: `SELECT RELEASE_LOCK('${CATALOG_MIGRATION_LOCK}')`,
-                }
-              : undefined;
+    const lock = isPostgresDatabase(type)
+        ? {
+              acquire: `SELECT pg_advisory_lock(hashtext('${CATALOG_MIGRATION_LOCK}'))`,
+              release: `SELECT pg_advisory_unlock(hashtext('${CATALOG_MIGRATION_LOCK}'))`,
+          }
+        : isMysqlDatabase(type)
+          ? {
+                acquire: `SELECT GET_LOCK('${CATALOG_MIGRATION_LOCK}', 300)`,
+                release: `SELECT RELEASE_LOCK('${CATALOG_MIGRATION_LOCK}')`,
+            }
+          : undefined;
     if (!lock) {
         return work();
     }
@@ -602,7 +602,7 @@ async function withCatalogMigrationLock<T>(queryRunner: QueryRunner, work: () =>
         `${lock.acquire} AS ${queryRunner.connection.driver.escape('acquired')}`,
     );
     // GET_LOCK returns 0 on a timeout, and NULL on an error
-    if (type !== 'postgres' && Number(acquired?.acquired) !== 1) {
+    if (!isPostgresDatabase(type) && Number(acquired?.acquired) !== 1) {
         throw new Error(
             `Could not take the ${CATALOG_MIGRATION_LOCK} lock: another process has held it for 5 minutes.`,
         );

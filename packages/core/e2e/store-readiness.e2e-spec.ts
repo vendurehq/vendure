@@ -506,9 +506,16 @@ describe('storeReadiness', () => {
         );
         try {
             const report = await check();
-            const finding = report.findings.find(f => f.code === 'store.channel.missing-prices');
-            expect(finding).toMatchObject({ severity: 'ERROR', channelId: activeChannel.id });
-            expect(finding?.message).toContain('EUR');
+            const findings = report.findings.filter(f => f.code === 'store.channel.missing-prices');
+            // The EUR Market lacks EUR prices. The USD Market sells in USD only, so it lacks none.
+            expect(findings).toHaveLength(1);
+            expect(findings[0]).toMatchObject({ severity: 'ERROR', channelId: activeChannel.id });
+            expect(findings[0].message).toContain('EUR');
+            const eurMarket = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Market)
+                .findOneByOrFail({ storeId: 1, currencyCode: CurrencyCode.EUR });
+            expect(findings[0].message).toContain(`in EUR in market "${eurMarket.code}",`);
         } finally {
             await adminClient.query(
                 gql`

@@ -1,3 +1,5 @@
+import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
+
 import { MigrationSql } from './migration-sql';
 
 // Shared by the helpers which move or remove the rows of a Store: they must find every column
@@ -62,7 +64,7 @@ export async function findTableReferences(
     // database on the server and times out when many databases exist.
     const type = connection.options.type;
     const referencedNames = [...names.keys()];
-    if (referencedNames.length && (type === 'mysql' || type === 'mariadb')) {
+    if (referencedNames.length && isMysqlDatabase(type)) {
         const rows = await sql.rows<{ table: string; column: string; referenced: string }>(
             `SELECT TABLE_NAME AS \`table\`, COLUMN_NAME AS \`column\`, REFERENCED_TABLE_NAME AS \`referenced\`
              FROM INFORMATION_SCHEMA.KEY_COLUMN_USAGE
@@ -78,8 +80,8 @@ export async function findTableReferences(
                 add(row.table, row.column, referencedTable);
             }
         }
-    } else if (referencedNames.length && type === 'postgres') {
-        const schema = connection.options.schema;
+    } else if (referencedNames.length && isPostgresDatabase(type)) {
+        const { schema } = connection.options as { schema?: string };
         const rows = await sql.rows<{
             schema: string;
             table: string;

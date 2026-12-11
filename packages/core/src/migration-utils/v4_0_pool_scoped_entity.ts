@@ -7,9 +7,17 @@ import { getStoreLinkOptions } from '../service/helpers/store-link/store-link-vi
 import { isPoolScoped } from '../service/helpers/utils/pool-scope';
 
 import { escTable, MigrationSql } from './migration-sql';
-import { chunks, columnName, findDefaultStore, readChannelJoinTable } from './plugin-entity-channels';
+import {
+    chunks,
+    columnName,
+    findDefaultStore,
+    readChannelJoinTable,
+    readSellerChannels,
+} from './plugin-entity-channels';
 
 const HELPER = 'migratePoolScopedEntity';
+
+type RawId = string | number;
 
 /**
  * @description
@@ -49,8 +57,9 @@ export interface PoolScopedEntityMigrationResult {
     /** The Store links written. */
     linked: number;
     /**
-     * Rows whose Channels have Stores in more than one pool. They are left as they are: decide
-     * which pool each belongs to, or copy it, yourself.
+     * Rows whose Channels have Stores in more than one pool, or whose Channels have no Store, with
+     * no `poolIds`. They are left as they are: decide which pool each belongs to, or copy it,
+     * yourself.
      */
     conflicts: Array<{ id: string; poolIds: string[] }>;
 }
@@ -66,11 +75,13 @@ export interface PoolScopedEntityMigrationResult {
  *   is not linked.
  * - A row whose Channels are on **one** pool goes to that pool and is linked to each of those
  *   Stores.
+ * - The Channel of a pure Seller (see `detectSellerChannels()`) counts as the Store which its
+ *   SalesChannel moved to, as `migrateStoreRecordEntity()` counts it.
  * - A row whose Channels are on **several** pools is not split. It is listed in the result's
- *   `conflicts`, and nothing is linked for it.
+ *   `conflicts`, and nothing is linked for it. So is a row whose Channels have no Store.
  *
  * Call it after `migrateChannelsToStores()` and `migrateCustomersToPools()`, which moves Stores to
- * their pools. It can be run again. It leaves the v3 join table in place.
+ * their pools, and after the Channels of Sellers are converted, as `migrateChannelsFromV3()` does. It can be run again. It leaves the v3 join table in place.
  *
  * @example
  * ```ts
@@ -109,47 +120,63 @@ export async function migratePoolScopedEntity(
     const poolColumn = e(columnName(metadata, 'poolId', HELPER));
     const defaultStore = await findDefaultStore(sql, HELPER);
 
-    const memberships = await sql.rows<{ rootId: string | number; poolId: string | number }>(
-        `SELECT m.${rootColumn} AS ${e('rootId')}, s.${e('poolId')} AS ${e('poolId')}
-         FROM ${joinTable} m INNER JOIN ${sql.tbl('store')} s ON s.${e('id')} = m.${e('channelId')}
-         WHERE m.${e('channelId')} <> :defaultStoreId`,
+    // A pure Seller's Channel has no Store: its rows go to the Store its SalesChannel moved to, as
+    // migrateStoreRecordEntity() gives them
+    const sellerChannels = await readSellerChannels(sql);
+    const stores = new Map(
+        (
+            await sql.rows<{ id: RawId; poolId: RawId }>(
+                `SELECT ${e('id')} AS ${e('id')}, ${e('poolId')} AS ${e('poolId')} FROM ${sql.tbl('store')}`,
+            )
+        ).map(store => [String(store.id), store]),
+    );
+    const memberships = await sql.rows<{ rootId: RawId; channelId: RawId }>(
+        `SELECT m.${rootColumn} AS ${e('rootId')}, m.${e('channelId')} AS ${e('channelId')}
+         FROM ${joinTable} m WHERE m.${e('channelId')} <> :defaultStoreId`,
         { defaultStoreId: defaultStore.id },
     );
-    const poolsByRoot = new Map<string | number, Set<string | number>>();
-    for (const { rootId, poolId } of memberships) {
-        poolsByRoot.set(rootId, (poolsByRoot.get(rootId) ?? new Set()).add(poolId));
+    const storesByRoot = new Map<
+        string,
+        { rootId: RawId; stores: Map<string, { id: RawId; poolId: RawId }> }
+    >();
+    for (const { rootId, channelId } of memberships) {
+        const entry = storesByRoot.get(String(rootId)) ?? { rootId, stores: new Map() };
+        const storeId = sellerChannels.get(String(channelId))?.marketplaceStoreId ?? channelId;
+        const store = stores.get(String(storeId));
+        if (store) {
+            entry.stores.set(String(store.id), store);
+        }
+        storesByRoot.set(String(rootId), entry);
     }
-    const rootsByPool = new Map<string | number, Array<string | number>>();
-    for (const [rootId, poolIds] of poolsByRoot) {
-        if (poolIds.size > 1) {
-            const sortedPoolIds = [...poolIds].map(String).sort((a, b) => a.localeCompare(b));
+    const rootsByPool = new Map<
+        string,
+        { poolId: RawId; roots: Array<{ rootId: RawId; storeIds: RawId[] }> }
+    >();
+    for (const { rootId, stores: rootStores } of storesByRoot.values()) {
+        const poolIds = [...new Set([...rootStores.values()].map(store => String(store.poolId)))];
+        // In several pools, or only in Channels without a Store
+        if (poolIds.length !== 1) {
+            const sortedPoolIds = poolIds.sort((a, b) => a.localeCompare(b));
             result.conflicts.push({ id: String(rootId), poolIds: sortedPoolIds });
             continue;
         }
-        const [poolId] = poolIds;
-        rootsByPool.set(poolId, [...(rootsByPool.get(poolId) ?? []), rootId]);
+        const [first] = rootStores.values();
+        const group = rootsByPool.get(poolIds[0]) ?? { poolId: first.poolId, roots: [] };
+        group.roots.push({ rootId, storeIds: [...rootStores.values()].map(store => store.id) });
+        rootsByPool.set(poolIds[0], group);
     }
 
     const link = options.linkEntity && linkColumns(queryRunner, options.linkEntity);
-    for (const [poolId, rootIds] of rootsByPool) {
-        for (const ids of chunks(rootIds)) {
+    for (const { poolId, roots } of rootsByPool.values()) {
+        for (const chunk of chunks(roots)) {
+            const ids = chunk.map(root => root.rootId);
             await sql.run(`UPDATE ${table} SET ${poolColumn} = :poolId WHERE ${e('id')} IN (:...ids)`, {
                 poolId,
                 ids,
             });
             result.assigned += ids.length;
             if (link) {
-                result.linked += await sql.run(
-                    `INSERT INTO ${link.table} (${link.rootId}, ${link.storeId})
-                     SELECT m.${rootColumn}, m.${e('channelId')} FROM ${joinTable} m
-                     WHERE m.${rootColumn} IN (:...ids) AND m.${e('channelId')} <> :defaultStoreId
-                     AND EXISTS (SELECT 1 FROM ${sql.tbl('store')} s WHERE s.${e('id')} = m.${e('channelId')})
-                     AND NOT EXISTS (
-                         SELECT 1 FROM ${link.table} t
-                         WHERE t.${link.rootId} = m.${rootColumn} AND t.${link.storeId} = m.${e('channelId')}
-                     )`,
-                    { ids, defaultStoreId: defaultStore.id },
-                );
+                result.linked += await writeLinks(sql, link, chunk);
             }
         }
     }
@@ -163,7 +190,7 @@ export async function migratePoolScopedEntity(
     if (result.conflicts.length) {
         Logger.warn(
             `migratePoolScopedEntity: ${result.conflicts.length} ${entity.name} rows have Channels in ` +
-                `several pools and were left as they are: ids ${result.conflicts.map(c => c.id).join(', ')}`,
+                `several pools, or only Channels without a Store, and were left as they are: ids ${result.conflicts.map(c => c.id).join(', ')}`,
         );
     }
     Logger.info(
@@ -171,6 +198,43 @@ export async function migratePoolScopedEntity(
             `${result.linked} Store links written`,
     );
     return result;
+}
+
+/** Writes the Store links which the rows lack, and returns how many. */
+async function writeLinks(
+    sql: MigrationSql,
+    link: ReturnType<typeof linkColumns>,
+    roots: Array<{ rootId: RawId; storeIds: RawId[] }>,
+): Promise<number> {
+    const e = sql.esc;
+    const existing = new Set(
+        (
+            await sql.rows<{ rootId: RawId; storeId: RawId }>(
+                `SELECT ${link.rootId} AS ${e('rootId')}, ${link.storeId} AS ${e('storeId')}
+                 FROM ${link.table} WHERE ${link.rootId} IN (:...ids)`,
+                { ids: roots.map(root => root.rootId) },
+            )
+        ).map(row => `${String(row.rootId)}:${String(row.storeId)}`),
+    );
+    const missing = roots.flatMap(({ rootId, storeIds }) =>
+        storeIds
+            .filter(storeId => !existing.has(`${String(rootId)}:${String(storeId)}`))
+            .map(storeId => ({ rootId, storeId })),
+    );
+    let written = 0;
+    for (const chunk of chunks(missing)) {
+        const parameters: Record<string, RawId> = {};
+        const values = chunk.map(({ rootId, storeId }, i) => {
+            parameters[`root${i}`] = rootId;
+            parameters[`store${i}`] = storeId;
+            return `(:root${i}, :store${i})`;
+        });
+        written += await sql.run(
+            `INSERT INTO ${link.table} (${link.rootId}, ${link.storeId}) VALUES ${values.join(', ')}`,
+            parameters,
+        );
+    }
+    return written;
 }
 
 function linkColumns(queryRunner: QueryRunner, linkEntity: Type<StoreLink>) {
