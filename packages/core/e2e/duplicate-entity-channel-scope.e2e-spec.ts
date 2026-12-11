@@ -2,7 +2,16 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, freeShipping, LanguageCode, minimumOrderAmount, Permission } from '@vendure/core';
+import {
+    CurrencyCode,
+    Facet,
+    FacetValue,
+    freeShipping,
+    LanguageCode,
+    minimumOrderAmount,
+    Permission,
+    TransactionalConnection,
+} from '@vendure/core';
 import {
     createErrorResultGuard,
     createStore,
@@ -15,9 +24,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { ResultOf } from './graphql/graphql-admin';
 import {
-    assignFacetsToChannelDocument,
     assignProductToChannelDocument,
     createAdministratorDocument,
+    createFacetDocument,
     createFacetValuesDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -45,7 +54,10 @@ const ENTITY_NOT_FOUND_ERROR = 'error.entity-with-id-not-found';
 // These ids come from the `initialData` plus the `e2e-products-minimal.csv` fixture,
 // all of which are created in the default channel (channel A) only.
 const CHANNEL_A_COLLECTION_ID = 'T_2';
-const CHANNEL_A_FACET_ID = 'T_1';
+// A global Facet, which every Store reads
+const GLOBAL_FACET_ID = 'T_1';
+// The default Store, the Store of channel A
+const CHANNEL_A_STORE_ID = 1;
 const SHARED_PRODUCT_ID = 'T_1';
 
 describe('duplicateEntity channel scope', () => {
@@ -59,6 +71,7 @@ describe('duplicateEntity channel scope', () => {
     let channelBId: string;
     let channelAProductId: string;
     let channelAPromotionId: string;
+    let channelAFacetId: string;
 
     /**
      * Authenticates as the administrator whose role is scoped to channel B only,
@@ -87,6 +100,21 @@ describe('duplicateEntity channel scope', () => {
             defaultTaxZoneId: 'T_1',
         });
         channelBId = storeId;
+
+        // A Facet which the Store of channel A owns, so that channel B cannot read it
+        const { createFacet } = await adminClient.query(createFacetDocument, {
+            input: {
+                code: 'channel-a-facet',
+                isPrivate: false,
+                translations: [{ languageCode: LanguageCode.en, name: 'Channel A Facet' }],
+                values: [],
+            },
+        });
+        channelAFacetId = createFacet.id;
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.getRepository(Facet)
+            .update(channelAFacetId.replace('T_', ''), { ownerStoreId: CHANNEL_A_STORE_ID });
 
         // A Product with a variant which exists in the default channel (channel A) only.
         const { createProduct } = await adminClient.query(createProductDocument, {
@@ -222,7 +250,7 @@ describe('duplicateEntity channel scope', () => {
             const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
                 input: {
                     entityName: 'Facet',
-                    entityId: CHANNEL_A_FACET_ID,
+                    entityId: channelAFacetId,
                     duplicatorInput: {
                         code: 'facet-duplicator',
                         arguments: [{ name: 'includeFacetValues', value: 'true' }],
@@ -263,7 +291,8 @@ describe('duplicateEntity channel scope', () => {
 
             expect(products.items).toEqual([]);
             expect(collections.items).toEqual([]);
-            expect(facets.items).toEqual([]);
+            // Only the global Facet, which every Store reads
+            expect(facets.items.map(f => f.name)).toEqual(['category']);
             expect(promotions.items).toEqual([]);
 
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
@@ -376,40 +405,40 @@ describe('duplicateEntity channel scope', () => {
 
     // A Facet can be assigned to a channel while some of its FacetValues are not, so the
     // FacetValue fetch has to be scoped to the active channel as well as to the parent Facet.
-    describe('facet values which are not in the caller channel are not copied', () => {
+    describe('facet values which the caller cannot read are not copied', () => {
         const CHANNEL_A_ONLY_VALUE_CODE = 'channel-a-only';
-        let channelAValueCount: number;
+        let globalValueCount: number;
         let duplicatedFacetId: string;
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
-            // Assigning the Facet carries its current values into channel B.
-            await adminClient.query(assignFacetsToChannelDocument, {
-                input: { channelId: channelBId, facetIds: [CHANNEL_A_FACET_ID] },
-            });
-            // A value created afterwards in channel A is not in channel B.
-            await adminClient.query(createFacetValuesDocument, {
+            // A value of the global Facet which the Store of channel A owns
+            const { createFacetValues } = await adminClient.query(createFacetValuesDocument, {
                 input: [
                     {
-                        facetId: CHANNEL_A_FACET_ID,
+                        facetId: GLOBAL_FACET_ID,
                         code: CHANNEL_A_ONLY_VALUE_CODE,
                         translations: [{ languageCode: LanguageCode.en, name: 'Channel A only' }],
                     },
                 ],
             });
-            const { facet } = await adminClient.query(getFacetWithValuesDocument, { id: CHANNEL_A_FACET_ID });
-            channelAValueCount = facet!.values.length;
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(FacetValue)
+                .update(createFacetValues[0].id.replace('T_', ''), { ownerStoreId: CHANNEL_A_STORE_ID });
+            const { facet } = await adminClient.query(getFacetWithValuesDocument, { id: GLOBAL_FACET_ID });
+            globalValueCount = facet!.values.length;
         });
 
-        it('duplicates only the values assigned to the active channel', async () => {
+        it('duplicates only the values the caller reads', async () => {
             await asChannelBAdmin();
 
             const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
                 input: {
                     entityName: 'Facet',
-                    entityId: CHANNEL_A_FACET_ID,
+                    entityId: GLOBAL_FACET_ID,
                     duplicatorInput: {
                         code: 'facet-duplicator',
                         arguments: [{ name: 'includeFacetValues', value: 'true' }],
@@ -427,7 +456,7 @@ describe('duplicateEntity channel scope', () => {
 
             const { facet } = await adminClient.query(getFacetWithValuesDocument, { id: duplicatedFacetId });
 
-            expect(facet?.values.length).toBe(channelAValueCount - 1);
+            expect(facet?.values.length).toBe(globalValueCount - 1);
             expect(facet?.values.map(v => v.code)).not.toContain(`${CHANNEL_A_ONLY_VALUE_CODE}-copy`);
 
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);

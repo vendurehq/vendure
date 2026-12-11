@@ -106,7 +106,7 @@ The match is among the variants with the same owner as the import: global produc
   * a product row with a new option value for a product-specific group which other products also use. The new option would be added to all of them, so the whole row is skipped. Add the option in the Admin.
   * a product row, or a variant, whose SKUs an earlier row of the same file already updated.
 * **The `imported` count** of the result counts the product rows the import created or updated. The rows it skipped are not counted.
-* **Imports run one at a time.** The `Importer` queues an import which starts while another one runs, as they share the `FastImporterService`.
+* **Imports can run at the same time.** The `Importer` keeps its state per `RequestContext`, so two imports, for example in two Stores, run concurrently.
 * **Rebuild the search index after a reimport.** The import publishes no events, so the search index keeps the old names and prices until it is rebuilt, for example with the `reindex` mutation.
 * **There is no `id` column.** A custom importer which knows the ids can update by id with the `updateProduct()` and `updateProductVariant()` methods of the [FastImporterService](/reference/typescript-api/import-export/fast-importer-service/).
 
@@ -117,6 +117,8 @@ An import in a global context is a **shared import**. The `importProducts` mutat
 * a new product is on sale at once in every Store whose `globalCatalog` is `ALL`, and waits for the merchant to list it in a Store whose `globalCatalog` is `SELECTED`;
 * what a Store keeps for a product survives every reimport: its pause, its own price and its values of Store-scoped custom fields;
 * Store-scoped custom field columns are not imported, and the import reports one error for each. Import them in the context of the Store they are for.
+
+A global context without a Store has no Market, so it has no currency. The `price` column needs a context with a currency, for example `RequestContextService.create({ apiType: 'admin', isGlobal: true, currencyCode })`. The `price` field of `createProductVariant` needs a Store. In a global context, give `prices` with currency codes instead.
 
 `populate()` without a Channel token also creates the Collections of the initial data as global Collections, and a Store whose `globalCatalog` is `ALL` lists them without a row.
 

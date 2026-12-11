@@ -124,12 +124,8 @@ export class ProductEntityResolver {
         if (product.facetValues?.length === 0) {
             return [];
         }
-        const filteredFacetValues = product.facetValues?.[0]?.channels
-            ? await this.facetValueService.findByIds(
-                  ctx,
-                  product.facetValues.map(facetValue => facetValue.id),
-              )
-            : await this.facetValueService.findByProductId(ctx, product.id);
+        // Batched over the Products of a list, and limited to the FacetValues the context reads
+        const filteredFacetValues = await this.facetValueService.findByProductId(ctx, product.id);
 
         if (apiType === 'shop') {
             return filteredFacetValues.filter(fv => !fv.facet.isPrivate);

@@ -4,6 +4,7 @@ import { NEVER } from 'rxjs';
 import { UpsertType } from 'typeorm/driver/types/UpsertType';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { EntityNotFoundError } from '../../common/error/errors';
 import { Collection } from '../../entity/collection/collection.entity';
 import { CollectionModificationEvent } from '../../event-bus/events/collection-modification-event';
 
@@ -57,6 +58,7 @@ describe('CollectionService apply-collection-filters job', () => {
     let writeQueryBuilders: RecordedCall[][];
     let process: (job: any) => Promise<any>;
     let createContext: ReturnType<typeof vi.fn>;
+    let forStore: ReturnType<typeof vi.fn>;
 
     function mockJob(data: Partial<ApplyCollectionFiltersJobData> = {}) {
         return {
@@ -125,15 +127,16 @@ describe('CollectionService apply-collection-filters job', () => {
 
         // Each context records the options it was created with
         createContext = vi.fn((config: any) => Promise.resolve({ createdWith: config }));
-        const mockChannelService = {
-            // Store 8 has no Channel, so its context cannot be created
-            findOne: (ctx: any, id: ID) =>
-                Promise.resolve(id === 8 ? undefined : { id, token: `store-${String(id)}` }),
-        };
+        // Store 8 does not exist, so its context cannot be created
+        forStore = vi.fn((ctx: any, storeId: ID) =>
+            storeId === 8
+                ? Promise.reject(new EntityNotFoundError('Store', storeId))
+                : Promise.resolve({ createdWith: { storeId } }),
+        );
 
         const service = new CollectionService(
             mockConnection,
-            mockChannelService as any,
+            {} as any,
             {} as any,
             {} as any,
             {} as any,
@@ -145,7 +148,7 @@ describe('CollectionService apply-collection-filters job', () => {
             {} as any,
             { translate: (collection: Collection) => collection } as any,
             {} as any,
-            { create: createContext } as any,
+            { create: createContext, forStore } as any,
             {} as any,
             {} as any,
             {} as any,
@@ -273,16 +276,10 @@ describe('CollectionService apply-collection-filters job', () => {
 
             await process(mockJob());
 
-            expect(eventContexts().map(ctx => ctx.createdWith.channelOrToken?.token)).toEqual([
-                undefined,
-                'store-7',
-                'store-7',
-            ]);
+            expect(eventContexts().map(ctx => ctx.createdWith.storeId)).toEqual([undefined, 7, 7]);
             // One global context, and one for the Store
-            expect(createContext.mock.calls.map(([config]) => config.channelOrToken?.token)).toEqual([
-                undefined,
-                'store-7',
-            ]);
+            expect(createContext.mock.calls.map(([config]) => config.isGlobal)).toEqual([true]);
+            expect(forStore.mock.calls.map(([, storeId]) => storeId)).toEqual([7]);
         });
 
         it("records a Collection whose owner's context cannot be created as failed, and goes on", async () => {

@@ -37,7 +37,7 @@ import {
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { getStoreIdOfChannel, getStoreIdOfContext, getStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { getStoreIdOfChannel, getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
 
@@ -79,10 +79,15 @@ export class StockLocationService {
      *
      * @since 4.0.0
      */
-    getUsableStockLocationIds(ctx: RequestContext, sellerId: ID | null = null): Promise<ID[]> {
-        // Order work runs in a context of the Order's Market (RequestContextService.forOrder)
+    async getUsableStockLocationIds(ctx: RequestContext, sellerId: ID | null = null): Promise<ID[]> {
+        if (ctx.isSellerContext && !ctx.store) {
+            // A Seller context without a Store sells only the Seller's own offer, from its own locations
+            return this.getSellerStockLocationsLoader(ctx).load(sellerId ?? ctx.sellerId);
+        }
+        // Order work runs in a context of the Order's Market (RequestContextService.forOrder).
+        // Throws in a global context without a Store.
         return this.getOfferStockLocationIds(ctx, {
-            storeId: getStoreIdOfContext(ctx),
+            storeId: ctx.storeId,
             marketId: ctx.market?.id,
             salesChannelId: ctx.salesChannel?.id,
             sellerId,
@@ -599,16 +604,19 @@ export class StockLocationService {
         // the active Channel so that e.g. a numeric `stockOnHand` supplied on variant create/update is
         // recorded against a location that is actually visible in that Channel, rather than the global
         // default location (which would leave the entered stock invisible in a non-default channel).
-        const channelStockLocation = await this.connection
-            .getRepository(ctx, StockLocation)
-            .createQueryBuilder('stockLocation')
-            .innerJoin('stockLocation.channels', 'channel')
-            .where('channel.id = :channelId', { channelId: ctx.storeId })
-            // One which the Store owns first: it may not edit the stock of the others.
-            .orderBy('CASE WHEN stockLocation.ownerStoreId = :channelId THEN 0 ELSE 1 END', 'ASC')
-            .addOrderBy('stockLocation.createdAt', 'ASC')
-            .addOrderBy('stockLocation.id', 'ASC')
-            .getOne();
+        // A global context without a Store, such as a shared import, uses the oldest StockLocation
+        const channelStockLocation = ctx.store
+            ? await this.connection
+                  .getRepository(ctx, StockLocation)
+                  .createQueryBuilder('stockLocation')
+                  .innerJoin('stockLocation.channels', 'channel')
+                  .where('channel.id = :channelId', { channelId: ctx.store.id })
+                  // One which the Store owns first: it may not edit the stock of the others.
+                  .orderBy('CASE WHEN stockLocation.ownerStoreId = :channelId THEN 0 ELSE 1 END', 'ASC')
+                  .addOrderBy('stockLocation.createdAt', 'ASC')
+                  .addOrderBy('stockLocation.id', 'ASC')
+                  .getOne()
+            : undefined;
         if (channelStockLocation) {
             return channelStockLocation;
         }
@@ -666,7 +674,7 @@ export class StockLocationService {
         if (id == null) {
             return;
         }
-        const storeIds = await this.getStoreStockLocationIds(ctx, order?.storeId ?? getStoreIdOfContext(ctx));
+        const storeIds = await this.getStoreStockLocationIds(ctx, order?.storeId ?? ctx.storeId);
         if (storeIds.some(storeLocationId => idsAreEqual(storeLocationId, id))) {
             return (await this.getAllStockLocations(ctx)).find(location => idsAreEqual(location.id, id));
         }

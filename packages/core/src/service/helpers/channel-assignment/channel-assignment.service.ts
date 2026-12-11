@@ -186,9 +186,13 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         ctx: RequestContext,
         entityType: AnyEntity,
         entityOrId: ID | { id: ID },
-        // TODO(v4-channels P11-2): defaults to ctx.channelId, which is also the Store id of Store assignment rows; ctx.storeId once contexts have no Channel.
-        channelId: ID = ctx.channelId,
+        // The context's Store by default. A context without one, such as a global one with
+        // several Stores, has no row.
+        channelId: ID | undefined = getAssignmentScopeId(ctx),
     ): Promise<T | undefined> {
+        if (channelId == null) {
+            return Promise.resolve(undefined);
+        }
         if (typeof entityOrId === 'object') {
             const loaded = this.getLoadedAssignment<T>(entityType, entityOrId, channelId);
             if (loaded) {
@@ -238,11 +242,12 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         ctx: RequestContext,
         entityType: AnyEntity,
         entityIds: ID[],
-        // TODO(v4-channels P11-2): defaults to ctx.channelId, which is also the Store id of Store assignment rows; ctx.storeId once contexts have no Channel.
-        channelId: ID = ctx.channelId,
+        // The context's Store by default. A context without one, such as a global one with
+        // several Stores, has no rows.
+        channelId: ID | undefined = getAssignmentScopeId(ctx),
     ): Promise<Map<string, T>> {
         const meta = this.getMetadataOrThrow(entityType);
-        if (!entityIds.length) {
+        if (!entityIds.length || channelId == null) {
             return new Map();
         }
         requireChannelId(channelId);
@@ -737,18 +742,6 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             return;
         }
         await this.connection.getRepository(ctx, meta.target).delete(rowWhere(meta, entityId, In(scopeIds)));
-    }
-
-    /**
-     * @description
-     * Returns the Store which an assignment input names by a Channel id, such as the target of
-     * `assignProductsToChannel`.
-     *
-     * @since 4.0.0
-     */
-    getStoreOfChannel(ctx: RequestContext, channelId: ID): Promise<Store> {
-        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
-        return this.connection.getEntityOrThrow(ctx, Store, channelId);
     }
 
     /**

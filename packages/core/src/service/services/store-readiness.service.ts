@@ -41,7 +41,7 @@ import { checkSuperadminCredentials } from '../helpers/store-readiness/superadmi
 import { checkTaxInclusiveRates } from '../helpers/store-readiness/tax-inclusive-rates.check';
 import { checkTaxRateOverlaps } from '../helpers/store-readiness/tax-rate-overlaps.check';
 import { checkTaxRates } from '../helpers/store-readiness/tax-rates.check';
-import { getStoreIdOfChannel, getStoreIdOfContext } from '../helpers/utils/owner-scope';
+import { getStoreIdOfChannel } from '../helpers/utils/owner-scope';
 
 import { ChannelService } from './channel.service';
 import { OrderTestingService } from './order-testing.service';
@@ -199,7 +199,7 @@ export class StoreReadinessService {
             );
             const input: ChannelReadinessInput = {
                 ctx: channelCtx,
-                callerStoreId: getStoreIdOfContext(ctx),
+                callerStoreId: ctx.store?.id,
                 newContext: () => this.createChannelContext(ctx, channel),
                 channel,
                 allZones: channelZones,

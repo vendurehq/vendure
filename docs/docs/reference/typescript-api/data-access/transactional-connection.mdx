@@ -2,7 +2,7 @@
 title: "TransactionalConnection"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="162" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="165" packageName="@vendure/core" />
 
 The TransactionalConnection is a wrapper around the TypeORM `Connection` object which works in conjunction
 with the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator to implement per-request transactions. All services which access the
@@ -229,9 +229,9 @@ is found.
 
 Like the TypeOrm `Repository.findOne()` method, but limits the result to an entity in the
 given Store: a [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entity assigned to it, or a [StoreRecord](/reference/typescript-api/entities/interfaces#storerecord) which
-belongs to it. Product and Collection, whose `channels` relation is keyed by Store, are found
-as `findOneInChannel()` finds them, since each Store has the id of the Channel it mirrors.
-Throws an error for an entity which is not scoped to Stores.
+belongs to it. A Product, Collection or ProductVariant is found if it is in the Store's
+catalog, with or without an assignment row (a ProductVariant through its Listings). Throws
+an error for an entity which is not scoped to Stores.
 
 To scope a read to the active Store, pass `ctx.storeId`, which throws in a global context
 without a Store.

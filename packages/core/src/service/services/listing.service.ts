@@ -244,7 +244,7 @@ export class ListingService {
      * one there.
      */
     private assertCanBeApproved(ctx: RequestContext, variant: ProductVariant, storeId: ID): Promise<void> {
-        return this.slugValidator.assertNoConflictsInChannel(
+        return this.slugValidator.assertNoConflictsInStore(
             ctx,
             ProductTranslation,
             [variant.productId],

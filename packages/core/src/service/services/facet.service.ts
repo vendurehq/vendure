@@ -40,12 +40,8 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import {
-    getReadableOwners,
-    getStoreIdOfRead,
-    isReadableOwned,
-    isVisibleInStore,
-} from '../helpers/utils/owner-scope';
+import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
+import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
 import { ChannelService } from './channel.service';
@@ -84,7 +80,6 @@ export class FacetService {
             .build(Facet, options, {
                 relations: relations ?? ['values', 'values.facet', 'channels'],
                 ctx,
-                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
@@ -108,22 +103,15 @@ export class FacetService {
     }
 
     /**
-     * A Facet of the active Channel which the context may read: a global one, or one of the
-     * Store of the context. A global context reads every owner.
+     * A Facet which the context may read: a global one, or one of the Store of the context. A
+     * global context reads every owner.
      */
-    private async findOneReadable(
+    private findOneReadable(
         ctx: RequestContext,
         facetId: ID,
         options: VendureFindOneOptions<Facet> = {},
     ): Promise<Facet | undefined> {
-        const facet = await this.connection.findOneInChannel(
-            ctx,
-            Facet,
-            facetId,
-            getStoreIdOfRead(ctx),
-            options,
-        );
-        return facet && isReadableOwned(ctx, facet) ? facet : undefined;
+        return findOneReadableOwned(ctx, this.connection, Facet, facetId, options);
     }
 
     private async getReadableOrThrow(
@@ -340,12 +328,10 @@ export class FacetService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const facetsToAssign = await this.connection
-            .findByIdsInChannel(ctx, Facet, input.facetIds, getStoreIdOfRead(ctx), {
-                relations: { values: true },
-            })
-            .then(facets => facets.filter(facet => isReadableOwned(ctx, facet)));
+        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
+        const facetsToAssign = await findReadableOwnedByIds(ctx, this.connection, Facet, input.facetIds, {
+            relations: { values: true },
+        });
         // Only the values which the target Channel's Store can see: the global ones and its own. A
         // value of another Store would be hidden there anyway.
         // TODO(v4-channels P11-2): the target Channel's Store has the Channel's id while Channel exists.
@@ -361,15 +347,12 @@ export class FacetService {
                 this.channelService.assignToChannels(ctx, FacetValue, value.id, [input.channelId]),
             ),
         ]);
-        return this.connection
-            .findByIdsInChannel(
-                ctx,
-                Facet,
-                facetsToAssign.map(f => f.id),
-                getStoreIdOfRead(ctx),
-                {},
-            )
-            .then(facets => facets.map(facet => translateDeep(facet, ctx.languageCode)));
+        return findReadableOwnedByIds(
+            ctx,
+            this.connection,
+            Facet,
+            facetsToAssign.map(f => f.id),
+        ).then(facets => facets.map(facet => translateDeep(facet, ctx.languageCode)));
     }
 
     /**
@@ -392,12 +375,10 @@ export class FacetService {
         if (idsAreEqual(input.channelId, defaultChannel.id)) {
             throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const facetsToRemove = await this.connection
-            .findByIdsInChannel(ctx, Facet, input.facetIds, getStoreIdOfRead(ctx), {
-                relations: { values: true },
-            })
-            .then(facets => facets.filter(facet => isReadableOwned(ctx, facet)));
+        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
+        const facetsToRemove = await findReadableOwnedByIds(ctx, this.connection, Facet, input.facetIds, {
+            relations: { values: true },
+        });
 
         // Every value of a removed Facet leaves the Channel, whoever owns it: a value whose Facet is
         // not in the Channel would be an orphan there. The in-use check counts them all.

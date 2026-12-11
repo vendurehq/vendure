@@ -439,7 +439,7 @@ export class ChannelEnabledChecker {
 
     /**
      * @description
-     * Sets whether the entities are enabled in the Store of the given Channel (defaults to the active
+     * Sets whether the entities are enabled in the given Store (defaults to the active
      * Store) from the `enabledInChannel` field of a create, update or assign-to-channel input: a
      * Product's `ProductStore.enabled`, or a ProductVariant's {@link Listing} status (`APPROVED` or
      * `PAUSED`). Does nothing if the field is omitted. The entities must be members of the Store. A
@@ -453,14 +453,14 @@ export class ChannelEnabledChecker {
         entityType: ChannelEnabledEntityType,
         entityIds: ID | ID[],
         input: { enabledInChannel?: boolean | null },
-        // TODO(v4-channels P11-2): the target is given as a Channel id, which is also the id of its Store while Channel exists.
-        channelId?: ID,
+        // The context's Store by default
+        storeId?: ID,
     ): Promise<void> {
         if (input.enabledInChannel == null) {
             return;
         }
         // Read after the check, so an update which sets no flag needs no Store, as in a Seller context
-        const targetId = channelId ?? ctx.storeId;
+        const targetId = storeId ?? ctx.storeId;
         const ids = Array.isArray(entityIds) ? entityIds : [entityIds];
         if (input.enabledInChannel && (await this.hasSellerOwned(ctx, entityType, ids))) {
             throw new UserInputError('error.seller-product-not-sold-by-shop');

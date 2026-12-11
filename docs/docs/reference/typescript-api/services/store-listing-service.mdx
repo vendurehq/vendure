@@ -5,10 +5,10 @@ generated: true
 <GenerationInfo sourceFile="packages/core/src/service/services/store-listing.service.ts" sourceLine="86" packageName="@vendure/core" since="4.0.0" />
 
 Reads and sets where Products, ProductVariants, Collections and StockLocations are listed, by
-Store id. It lists the Stores the active administrator reads the catalog of, and works over the
-same writes as the Channel assignment mutations, such as
-`ProductService.assignProductsToChannel()`, so the permission checks, events and side effects
-are the same.
+Store id. It lists the Stores the active administrator reads the catalog of. It checks the
+permissions in each Store, then writes through the Store methods of the services, such as
+`ProductService.addProductsToStore()`, which publish the same events. Any Store can be unlisted
+from, the default one too.
 
 The reads take one query per kind of row for a page of Stores, whatever the number of Stores.
 
@@ -53,9 +53,9 @@ The shop's listing of the ProductVariant in each Store of a page of
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SetProductsStoreListingInput) => Promise<<a href='/reference/typescript-api/services/product-store-listing#productstorelisting'>ProductStoreListing</a>[]>`}   />
 
 Lists, pauses or unlists the Products in each of the Stores. A Product which is not in a Store
-is assigned to it, with its variants, by `ProductService.assignProductsToChannel()`. One which
-is in it is put on or off sale by its row there, which the Store gets if it lists it without
-one. Unlisting removes it with `ProductService.removeProductsFromChannel()`. Returns the
+is added to it, with its variants, by `ProductService.addProductsToStore()`. One which is in
+it is put on or off sale by its row there, which the Store gets if it lists it without one.
+Unlisting removes it with `ProductService.removeProductsFromStore()`. Returns the
 listings of the Products in the Stores afterwards.
 ### setProductVariantsStoreListing
 
@@ -68,8 +68,8 @@ the variants in the Stores afterwards.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: SetCollectionsStoreListingInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>>`}   />
 
-Lists the Collections in each of the Stores, with `CollectionService.assignCollectionsToChannel()`,
-or unlists them with `CollectionService.removeCollectionsFromChannel()`.
+Lists the Collections in each of the Stores, with `CollectionService.addCollectionsToStore()`,
+or unlists them with `CollectionService.removeCollectionsFromStore()`.
 ### assignStockLocationsToStores
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: StockLocationsToStoresInput) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}   />
