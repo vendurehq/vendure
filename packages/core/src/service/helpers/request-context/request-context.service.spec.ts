@@ -211,11 +211,11 @@ describe('RequestContextService', () => {
                 authorizedAsOwnerOnly: true,
             });
             expect(ctx.session).toBe(session);
-            expect((ctx as any)._isAuthorized).toBe(false);
+            expect(ctx.serialize()._isAuthorized).toBe(false);
             expect(ctx.authorizedAsOwnerOnly).toBe(true);
             expect(ctx.translate('greeting')).toBe('translated:greeting');
             const defaults = await service.create({ apiType: 'admin' });
-            expect((defaults as any)._isAuthorized).toBe(true);
+            expect(defaults.serialize()._isAuthorized).toBe(true);
             expect(defaults.authorizedAsOwnerOnly).toBe(false);
         });
 

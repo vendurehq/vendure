@@ -588,11 +588,12 @@ export class AssetService {
 
     /**
      * @description
-     * Assigns the Assets to the Channel, as {@link AssetService.assignToChannel} does, without
-     * checking the user's permission in that Channel. For a caller which has checked a permission
-     * that covers the Assets, such as `ProductService.assignProductsToChannel()` and
-     * `CollectionService.assignCollectionsToChannel()`, which assign the Assets of the Products
-     * and Collections.
+     * Assigns the Assets to the Channel, as {@link AssetService.assignToChannel} does, but checks
+     * no permission. The caller must already have checked a permission in the target Channel that
+     * covers the Assets. `ProductService.assignProductsToChannel()` and
+     * `CollectionService.assignCollectionsToChannel()` use it for the Assets of the Products and
+     * Collections they assign, after checking the Product or Collection permission. Plugins use
+     * {@link AssetService.assignToChannel}.
      *
      * @internal
      */

@@ -25,6 +25,11 @@ import {
  * The class of an entry is its identity. For an entry with layers, the class of its base strategy
  * is the identity. If the list has an entry of the same class, the list does not change.
  *
+ * A plugin changes the list only with this function and {@link removeStrategyFromList}. The list
+ * records the removals of `removeStrategyFromList()`, and these two functions carry the record over
+ * to the list they return. A list built another way, for example with a spread or `concat()`, loses
+ * the removals.
+ *
  * @example
  * ```ts
  * config.orderOptions.activeOrderStrategy = addStrategyToList(
@@ -60,6 +65,10 @@ export function addStrategyToList<S extends ActiveOrderStrategy<any>>(
  * Core applies the removal after the `configuration` functions of all plugins have run, so the
  * removal also applies to an entry that a plugin adds later. Thus a project can remove the entry of
  * a plugin, or the default entry, in the project config.
+ *
+ * The removal is recorded on the returned list, not as an entry of it. Change the list only with
+ * {@link addStrategyToList} and this function, which carry the record over. A list built another
+ * way, for example with a spread or `concat()`, loses the removal.
  *
  * @example
  * ```ts

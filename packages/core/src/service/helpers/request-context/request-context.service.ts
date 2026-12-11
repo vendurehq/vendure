@@ -126,7 +126,9 @@ export class RequestContextService {
      * when the Store has no Market in that currency. A global context without a Store has no
      * Market, and takes `currencyCode` as given. Pass `marketCode` for the Market of the Store with
      * that code instead. It throws when the Store has no such Market, or when `currencyCode` is
-     * given too and is not the currency of that Market.
+     * given too and is not the currency of that Market. A context without a Store, such as a
+     * global admin context of an install with several Stores, has no Markets, so `marketCode`
+     * throws there too.
      *
      * The context is authorized, as one of a request which passed the auth guard. A plugin which
      * authenticates its own requests, such as one which reads an access token, passes the `session`
@@ -777,9 +779,10 @@ export class RequestContextService {
      * prices, currency, promotions, shipping and taxes are those of the Order's Market, whichever
      * Market the request is in. The copy keeps the language of the context. The context itself is
      * returned when it is already in the Order's Store, Market and SalesChannel, or the Order
-     * records none of them (one created in a context without a Store). An Order which records its
-     * Store but no Market (an Order of a v3 database which `migrateOrdersToStores()` has not fully
-     * reached) is in the default Market of its Store.
+     * records none of them (one created in a context without a Store). For an Order which records
+     * its Store but no Market (an Order of a v3 database which `migrateOrdersToStores()` has not
+     * fully reached), a context in that Store is returned as it is, and a context in another Store
+     * moves to the default Market of the Order's Store.
      *
      * A context in another Store, such as an Administrator's in the default Channel acting on an
      * Order of another Channel, is first scoped to the Order's Store, as

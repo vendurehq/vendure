@@ -69,17 +69,36 @@ export function composeStrategy<S extends InjectableStrategy>(
 }
 
 function isSameLayerEntry(a: StrategyLayerEntry, b: StrategyLayerEntry): boolean {
-    if (a.priority !== b.priority) {
-        return false;
-    }
-    if (a.options === b.options) {
+    return a.priority === b.priority && isSameOption(a.options, b.options);
+}
+
+/**
+ * Compares plain objects and arrays by their contents, and any other value by identity, so that
+ * options which differ in a function, a `Map` or a class instance are not the same.
+ */
+function isSameOption(a: unknown, b: unknown): boolean {
+    if (a === b) {
         return true;
     }
-    try {
-        return JSON.stringify(a.options) === JSON.stringify(b.options);
-    } catch {
+    if (Array.isArray(a) && Array.isArray(b)) {
+        return a.length === b.length && a.every((value, i) => isSameOption(value, b[i]));
+    }
+    if (!isPlainObject(a) || !isPlainObject(b)) {
         return false;
     }
+    const keys = Object.keys(a);
+    return (
+        keys.length === Object.keys(b).length &&
+        keys.every(key => Object.prototype.hasOwnProperty.call(b, key) && isSameOption(a[key], b[key]))
+    );
+}
+
+function isPlainObject(value: unknown): value is Record<string, unknown> {
+    if (value === null || typeof value !== 'object') {
+        return false;
+    }
+    const proto = Object.getPrototypeOf(value);
+    return proto === Object.prototype || proto === null;
 }
 
 /**
