@@ -54,8 +54,10 @@ describe('FastImporterService resolver', () => {
         const createProductInput: CreateProductInput = {
             translations: [productTranslation],
         };
-        await fastImporterService.initialize();
-        const productId = await fastImporterService.createProduct(createProductInput);
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
+        const productId = await fastImporterService.createProduct(createProductInput, ctx);
 
         const { product } = await adminClient.query(getProductWithVariantsDocument, {
             id: productId as string,
@@ -64,9 +66,8 @@ describe('FastImporterService resolver', () => {
         expect(product?.slug).toMatch('test-product');
     });
 
-    // Without an argument the import runs in the default Channel, in a global context, also when
-    // there are other Channels: it needs the Channel for the default stock location
-    it('initialize() without an argument imports global data when there are several Channels', async () => {
+    // A global context imports global data, which no Store lists, also when there are several Stores
+    it('imports global data in a global context when there are several Stores', async () => {
         await createStore(adminClient, {
             code: 'second-channel',
             token: 'second-channel',
@@ -76,26 +77,36 @@ describe('FastImporterService resolver', () => {
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
         });
-        await fastImporterService.initialize();
-        expect(fastImporterService.isSharedImport).toBe(true);
-        const productId = await fastImporterService.createProduct({
-            translations: [
-                {
-                    languageCode: LanguageCode.en,
-                    name: 'global product',
-                    slug: 'global-product',
-                    description: '',
-                },
-            ],
-        });
-        const variantId = await fastImporterService.createProductVariant({
-            productId,
-            sku: 'GLOBAL-1',
-            price: 100,
-            stockOnHand: 3,
-            taxCategoryId: 1,
-            translations: [{ languageCode: LanguageCode.en, name: 'global product' }],
-        });
+        // The default Channel's context is global. It has the default Store, whose default stock
+        // location the import uses.
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
+        expect(ctx.isGlobal).toBe(true);
+        const productId = await fastImporterService.createProduct(
+            {
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'global product',
+                        slug: 'global-product',
+                        description: '',
+                    },
+                ],
+            },
+            ctx,
+        );
+        const variantId = await fastImporterService.createProductVariant(
+            {
+                productId,
+                sku: 'GLOBAL-1',
+                price: 100,
+                stockOnHand: 3,
+                taxCategoryId: 1,
+                translations: [{ languageCode: LanguageCode.en, name: 'global product' }],
+            },
+            ctx,
+        );
 
         const { product } = await adminClient.query(getProductWithVariantsDocument, {
             id: productId as string,

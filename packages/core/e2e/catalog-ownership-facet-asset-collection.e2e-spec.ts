@@ -30,6 +30,7 @@ import {
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { channelIdsOfEntity } from './utils/channel-ids-of-entity';
 import { storeScope } from './utils/role-scope';
 
 /**
@@ -761,7 +762,9 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             }
         });
 
-        it('removes every value of a Facet from a Channel, and assigns only those its Store sees', async () => {
+        // A Store reads the global Facets and FacetValues, and its own, whatever Channels they
+        // are assigned to
+        it('reads the values of a Facet by owner, whatever Channels they are assigned to', async () => {
             await asSuperAdminIn(STORE_B_TOKEN);
             await adminClient.query(createFacetValuesDocument, {
                 input: [{ facetId: globalFacetId, code: 'b-only', translations: [] }],
@@ -773,20 +776,23 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 });
                 return facetValues.items.map(v => v.code).sort();
             };
+            // The mutations write the Channel rows, which hold the Store-scoped custom field values
             expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
 
-            // Removed in Store A's context: Store B's own value leaves Channel B too
             adminClient.setChannelToken(STORE_A_TOKEN);
-            await adminClient.query(removeFacetsFromChannelDocument, {
+            const { removeFacetsFromChannel } = await adminClient.query(removeFacetsFromChannelDocument, {
                 input: { facetIds: [globalFacetId], channelId: storeBId, force: true },
             });
-            expect(await valueCodesInB()).toEqual([]);
+            expect(removeFacetsFromChannel).toEqual([expect.objectContaining({ id: globalFacetId })]);
+            expect(await channelIdsOfEntity(server, Facet, globalFacetId)).not.toContain(storeBId);
+            expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
 
-            // Assigned in Store A's context: the values Store B sees, but not Store A's own
             adminClient.setChannelToken(STORE_A_TOKEN);
-            await adminClient.query(assignFacetsToChannelDocument, {
+            const { assignFacetsToChannel } = await adminClient.query(assignFacetsToChannelDocument, {
                 input: { facetIds: [globalFacetId], channelId: storeBId },
             });
+            expect(assignFacetsToChannel).toEqual([expect.objectContaining({ id: globalFacetId })]);
+            expect(await channelIdsOfEntity(server, Facet, globalFacetId)).toContain(storeBId);
             expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
         });
     });
@@ -866,14 +872,14 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
             await awaitRunningJobs(adminClient);
         });
 
-        it('removes a global Asset from the Store only, when deleted there', async () => {
+        // Deleting needs the rights to edit the Asset, which a Store has on its own Assets only
+        it('does not delete a global Asset in a Store', async () => {
             await asStoreAAdmin();
-            const { deleteAsset } = await adminClient.query(deleteAssetDocument, {
-                input: { assetId: globalAssetId },
-            });
-            expect(deleteAsset.result).toBe(DeletionResult.DELETED);
+            await expect(
+                adminClient.query(deleteAssetDocument, { input: { assetId: globalAssetId } }),
+            ).rejects.toThrow('You are not currently authorized to perform this action');
             const { asset: inA } = await adminClient.query(assetDocument, { id: globalAssetId });
-            expect(inA).toBeNull();
+            expect(inA?.id).toBe(globalAssetId);
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
             const { asset: inGlobal } = await adminClient.query(assetDocument, { id: globalAssetId });
             expect(inGlobal?.id).toBe(globalAssetId);

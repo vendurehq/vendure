@@ -23,7 +23,7 @@ entity. A Store-owned entity which is only in the default Channel is checked aga
 class SlugValidator {
     constructor(connection: TransactionalConnection, configService: ConfigService, channelService: ChannelService, channelAssignmentService: ChannelAssignmentService)
     validateSlugs(ctx: RequestContext, input: T, translationEntity: Type<E>, owner?: OwnerColumnValues, options: ValidateSlugsOptions = {}) => Promise<T>;
-    assertNoConflictsInChannel(ctx: RequestContext, translationEntity: Type<E>, entityIds: ID[], channelId: ID) => Promise<void>;
+    assertNoConflictsInStore(ctx: RequestContext, translationEntity: Type<E>, entityIds: ID[], storeId: ID) => Promise<void>;
     resolveSlug(ctx: RequestContext, translationEntity: Type<E>, slug: string) => Promise<ID | undefined>;
     getScope(ctx: RequestContext, translationEntity: Type<any>, baseId?: ID, owner?: OwnerColumnValues) => Promise<SlugScope>;
 }
@@ -36,16 +36,16 @@ class SlugValidator {
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: T, translationEntity: Type<E>, owner?: OwnerColumnValues, options: <a href='/reference/typescript-api/service-helpers/slug-validator#validateslugsoptions'>ValidateSlugsOptions</a> = {}) => Promise<T>`}   />
 
 
-### assertNoConflictsInChannel
+### assertNoConflictsInStore
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, translationEntity: Type<E>, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, translationEntity: Type<E>, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}  since="4.0.0"  />
 
-Throws if assigning the given entities to the channel would leave two non-deleted entities
-with the same slug and language in that channel. Called before the assignment is written.
+Throws if adding the given entities to the Store would leave two non-deleted entities
+with the same slug and language in that Store. Called before the assignment is written.
 
-The slug lives on the translation row, which is shared by every channel the entity is in,
-so the conflict cannot be resolved by renaming in the target channel only. Rejecting the
-assignment is the only behaviour that cannot silently change a URL in another channel.
+The slug lives on the translation row, which is shared by every Store the entity is in,
+so the conflict cannot be resolved by renaming in the target Store only. Rejecting the
+assignment is the only behaviour that cannot silently change a URL in another Store.
 ### resolveSlug
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, translationEntity: Type<E>, slug: string) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a> | undefined>`}   />

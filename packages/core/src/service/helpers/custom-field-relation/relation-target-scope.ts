@@ -5,10 +5,14 @@ import { RequestContext } from '../../../api/common/request-context';
 import { applyOwnerFilter } from '../../../connection/owner-filter';
 import { EntityOwner } from '../../../connection/types';
 import { Customer } from '../../../entity/customer/customer.entity';
+import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
+import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
 import { restrictToVisibleCustomers } from '../customer-store-link/customer-visibility';
+import { isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
+import { applyReadableOptionGroupFilter } from '../utils/option-group-readability';
 import { getReadableOwners } from '../utils/owner-scope';
 import { isPoolScoped } from '../utils/pool-scope';
 import { getStoreScope, StoreScope } from '../utils/store-scope';
@@ -20,7 +24,8 @@ import { getStoreScope, StoreScope } from '../utils/store-scope';
 export interface RelationTargetScope {
     /**
      * The target has a `channels` relation, or is listed in Stores (a ProductVariant). Only entities
-     * in the active Channel, or its Store, can be linked, and only those are returned.
+     * in the active Channel, or its Store, can be linked, and only those are returned. The catalog
+     * entities which are read by owner only, such as a Facet or an Asset, are `owned` instead.
      */
     channelAware: boolean;
     /**
@@ -50,6 +55,12 @@ export interface RelationTargetScope {
      */
     owned: boolean;
     /**
+     * The target is a ProductOptionGroup (`group`) or a ProductOption (`option`). Only the groups
+     * which can be read in the context, and the options of those groups, can be linked, and only
+     * those are returned (see `applyReadableOptionGroupFilter()`).
+     */
+    optionGroup?: 'group' | 'option';
+    /**
      * The target is a Customer. In the Admin API, only the Customers which the administrator may
      * see can be linked, and only those are returned (see `restrictToVisibleCustomers()`).
      */
@@ -70,8 +81,11 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
         const storeScope = getStoreScope(metadata);
         const hasColumn = (name: string) => metadata.columns.some(c => c.propertyPath === name);
         // A ProductVariant has no `channels` relation: its Listings say which Stores list it
+        const optionGroup =
+            entity === ProductOptionGroup ? 'group' : entity === ProductOption ? 'option' : undefined;
         const channelAware =
-            metadata.relations.some(r => r.propertyPath === 'channels') ||
+            (metadata.relations.some(r => r.propertyPath === 'channels') &&
+                !isCatalogEntityReadByOwner(entity)) ||
             !!getStoreCatalogAssignment(entity);
         scope = {
             channelAware,
@@ -79,7 +93,13 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
             channelEnabled: entity === Product || entity === ProductVariant,
             storeScope: storeScope === 'storeAssignment' ? undefined : storeScope,
             poolScoped: isPoolScoped(metadata),
-            owned: !channelAware && !storeScope && hasColumn('ownerStoreId') && hasColumn('ownerSellerId'),
+            owned:
+                !channelAware &&
+                !storeScope &&
+                !optionGroup &&
+                hasColumn('ownerStoreId') &&
+                hasColumn('ownerSellerId'),
+            optionGroup,
             customerVisibility: entity === Customer,
         };
         byEntity.set(entity, scope);
@@ -99,6 +119,7 @@ export function isScopedRelationTarget(scope: RelationTargetScope): boolean {
         !!scope.storeScope ||
         scope.poolScoped ||
         scope.owned ||
+        !!scope.optionGroup ||
         scope.customerVisibility
     );
 }
@@ -123,7 +144,28 @@ export function restrictToReadableOwnersAndCustomers(
             applyOwnerFilter(qb, owners, alias);
         }
     }
+    restrictToReadableOptionGroups(ctx, qb, alias, scope);
     if (scope.customerVisibility) {
         restrictToVisibleCustomers(ctx, qb, alias);
+    }
+}
+
+/**
+ * Limits a query of a ProductOptionGroup or ProductOption target, at `alias`, to the groups which
+ * can be read in the context and the options of those groups (see {@link RelationTargetScope}).
+ * Also for a Seller context, which reads its own groups only.
+ */
+export function restrictToReadableOptionGroups(
+    ctx: RequestContext,
+    qb: SelectQueryBuilder<any>,
+    alias: string,
+    scope: RelationTargetScope,
+): void {
+    if (scope.optionGroup === 'group') {
+        applyReadableOptionGroupFilter(ctx, qb, alias);
+    } else if (scope.optionGroup === 'option') {
+        const groupAlias = `${alias}_group`;
+        qb.innerJoin(`${alias}.group`, groupAlias);
+        applyReadableOptionGroupFilter(ctx, qb, groupAlias);
     }
 }
