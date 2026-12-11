@@ -1,7 +1,8 @@
 {
     "name": "@vendure/v4-upgrade-plugin",
-    "version": "3.8.2",
+    "version": "3.8.3",
     "license": "GPL-3.0-or-later",
+    "private": true,
     "main": "lib/index.js",
     "types": "lib/index.d.ts",
     "files": [
@@ -21,16 +22,13 @@
     },
     "homepage": "https://www.vendure.io/",
     "funding": "https://github.com/sponsors/michaelbromley",
-    "publishConfig": {
-        "access": "public"
-    },
     "peerDependencies": {
         "@vendure/core": ">=3.7.0 <4.0.0-0"
     },
     "devDependencies": {
         "@types/semver": "^7.5.8",
-        "@vendure/common": "3.8.2",
-        "@vendure/core": "3.8.2",
+        "@vendure/common": "3.8.3",
+        "@vendure/core": "3.8.3",
         "semver": "^7.6.0"
     }
 }
