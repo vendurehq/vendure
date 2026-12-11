@@ -1021,6 +1021,58 @@ describe('Store listing API', () => {
         );
     });
 
+    // A variant follows the permissions of its Product: UpdateProduct is enough to list it, as it is
+    // for the Product
+    describe('a Store product editor', () => {
+        const productEditor = { emailAddress: 'selected-product-editor@test.com', password: 'test' };
+
+        beforeAll(async () => {
+            adminClient.setChannelToken('listing-selected');
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'listing-selected-product-editor',
+                    description: 'Product editor of one Store',
+                    permissions: [Permission.ReadProduct, Permission.UpdateProduct],
+                },
+            });
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    ...productEditor,
+                    firstName: 'Pat',
+                    lastName: 'Product',
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(selectedStoreId) }],
+                },
+            });
+            await adminClient.query(setProductsStoreListingDocument, {
+                input: {
+                    productIds: [productId],
+                    storeIds: [selectedStoreId],
+                    status: StoreListingStatus.LISTED,
+                },
+            });
+            adminClient.setChannelToken('listing-selected');
+            await adminClient.asUserWithCredentials(productEditor.emailAddress, productEditor.password);
+        });
+
+        afterAll(async () => {
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+        });
+
+        it('pauses and resumes a variant in their own Store', async () => {
+            const setStatus = async (status: StoreListingStatus) => {
+                const { setProductVariantsStoreListing } = await adminClient.query(
+                    setVariantsStoreListingDocument,
+                    { input: { productVariantIds: [variantIds[0]], storeIds: [selectedStoreId], status } },
+                );
+                return setProductVariantsStoreListing.map(r => r.status);
+            };
+            expect(await setStatus(StoreListingStatus.PAUSED)).toEqual([StoreListingStatus.PAUSED]);
+            expect(await setStatus(StoreListingStatus.LISTED)).toEqual([StoreListingStatus.LISTED]);
+        });
+    });
+
     describe('paging', () => {
         beforeAll(async () => {
             for (let i = 0; i < 46; i++) {

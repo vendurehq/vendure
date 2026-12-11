@@ -245,7 +245,10 @@ export class StoreListingService {
         ctx: RequestContext,
         input: SetProductVariantsStoreListingInput,
     ): Promise<ProductVariantStoreListing[]> {
-        const stores = await this.getStores(ctx, input.storeIds, [Permission.UpdateCatalog]);
+        const stores = await this.getStores(ctx, input.storeIds, [
+            Permission.UpdateCatalog,
+            Permission.UpdateProduct,
+        ]);
         for (const store of stores) {
             const { members, others } = await this.splitByMembership(
                 ctx,

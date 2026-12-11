@@ -39,7 +39,6 @@ import { McpOauthClient } from '../entities/mcp-oauth-client.entity';
 import { McpOauthGrant } from '../entities/mcp-oauth-grant.entity';
 import { getLanguageCodeFromQuery } from '../get-language-code';
 import { McpAuthenticatedContext, ResolvedMcpPluginOptions } from '../internal-types';
-import { withRequestContextOverrides } from '../request-context-overrides';
 import { resolveMcpAdminScope } from '../resolve-mcp-admin-scope';
 import { McpGrantUserType } from '../types';
 
@@ -454,18 +453,13 @@ export class McpOauthService {
             const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
             channelToken = defaultSalesChannel.token;
         }
-        const base = await this.requestContextService.create({
+        const ctx = await this.requestContextService.create({
             req,
             apiType,
             channelOrToken: channelToken,
             isGlobal: apiType === 'admin' && grant.channelId == null,
             languageCode: getLanguageCodeFromQuery(req),
-        });
-        const ctx = withRequestContextOverrides(base, {
-            req,
             session: vendureSession,
-            isAuthorized: true,
-            authorizedAsOwnerOnly: false,
         });
         this.touchGrantActivity(adminCtx, grant);
         return { ctx, grant };

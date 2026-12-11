@@ -10,6 +10,7 @@ import {
     replaceBase,
     setLayerPriority,
 } from './compose-strategy';
+import { getStrategyChain } from './strategy-chain';
 import { StrategyLayer } from './strategy-layer';
 
 interface GreetingStrategy extends InjectableStrategy {
@@ -85,8 +86,26 @@ describe('composeStrategy()', () => {
     it('applies a layer class one time, and the first options win', () => {
         const once = composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'first' }), new BaseGreeting());
         const twice = composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'second' }), once);
-        expect(twice).toBe(once);
         expect(twice.greet('a')).toEqual(['base:a', 'first']);
+        // The ignored options are kept, so that core logs them
+        expect(getStrategyChain(twice)?.ignored.map(e => e.options)).toEqual([{ suffix: 'second' }]);
+        expect(getStrategyChain(once)?.ignored).toEqual([]);
+    });
+
+    it('does not record a layer composed again with the same options and priority', () => {
+        const once = composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'same' }), new BaseGreeting());
+        expect(composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'same' }), once)).toBe(once);
+        const ignored = composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'other' }), once);
+        expect(composeStrategy<GreetingStrategy>(SuffixLayer.with({ suffix: 'other' }), ignored)).toBe(ignored);
+    });
+
+    it('throws if there is no strategy to compose', () => {
+        const unset = undefined as unknown as GreetingStrategy;
+        expect(() => composeStrategy<GreetingStrategy>(Layer100, unset)).toThrow(
+            'A strategy layer needs a strategy object to wrap, but got "undefined"',
+        );
+        const composed = composeStrategy<GreetingStrategy>(Layer100, new BaseGreeting());
+        expect(() => replaceBase(composed, unset)).toThrow('A strategy layer needs a strategy object');
     });
 
     it('returns the same object when no layer is added', () => {

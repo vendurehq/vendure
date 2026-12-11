@@ -1,12 +1,10 @@
-import { ID } from '@vendure/common/lib/shared-types';
-
 import type { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
-import { idsAreEqual } from '../../common/utils';
 import { Market } from '../../entity/market/market.entity';
 import type { Order } from '../../entity/order/order.entity';
 
 import {
+    getDefaultMarket,
     MarketResolutionInput,
     MarketResolutionStrategy,
     marketSellsInto,
@@ -43,9 +41,7 @@ export class DefaultMarketResolutionStrategy implements MarketResolutionStrategy
             }
             return named;
         }
-        const byId = (id: ID | null | undefined) =>
-            id != null ? markets.find(market => idsAreEqual(market.id, id)) : undefined;
-        return byId(salesChannel?.defaultMarketId) ?? byId(store.defaultMarketId) ?? markets[0];
+        return getDefaultMarket({ store, salesChannel, markets });
     }
 
     acceptsShippingCountry(ctx: RequestContext, market: Market, countryCode: string, order: Order): boolean {

@@ -12,7 +12,8 @@ const listPriorities = new WeakMap<object, number>();
 
 /**
  * Records that `removeStrategyFromList()` removed an entry class. It is a valid entry that does
- * nothing, so code that reads the list before core sorts it does not fail.
+ * nothing, so code that reads the list before core sorts it does not fail. Core takes the records
+ * out of the list when it sorts it.
  */
 export class RemovedStrategyListEntry implements ActiveOrderStrategy {
     readonly name: string;
@@ -58,16 +59,46 @@ export function hasListEntryPriority(entry: object): boolean {
 }
 
 /**
- * Returns the list with the removed entries filtered out, sorted by priority. The removal records
- * stay at the end, so a second run of the `configuration` functions gives the same list.
+ * The classes that `removeStrategyFromList()` removed from a list that core has sorted. The sorted
+ * list has no removal records, so that the code which reads the option finds only real entries.
+ * The removals are kept here, so a second run of the `configuration` functions gives the same list.
+ */
+const removalsOfSortedLists = new WeakMap<object, Array<Type<unknown>>>();
+
+/**
+ * Returns the classes that `removeStrategyFromList()` removed from the list: those of its removal
+ * records, and those of the list that it was sorted from.
+ */
+export function getRemovedListEntryClasses(list: object[]): Array<Type<unknown>> {
+    const recorded = list
+        .filter((e): e is RemovedStrategyListEntry => e instanceof RemovedStrategyListEntry)
+        .map(e => e.removed);
+    const sorted = removalsOfSortedLists.get(list) ?? [];
+    return [...sorted, ...recorded.filter(c => !sorted.includes(c))];
+}
+
+/**
+ * Gives the list `to`, which is made from the list `from`, the removals of `from`. Returns `to`.
+ */
+export function withRemovalsOf<S>(from: object[], to: S[]): S[] {
+    const removed = removalsOfSortedLists.get(from);
+    if (removed) {
+        removalsOfSortedLists.set(to, removed);
+    }
+    return to;
+}
+
+/**
+ * Returns the list with the removed entries and the removal records filtered out, sorted by
+ * priority. The removals stay with the returned list, see `getRemovedListEntryClasses()`.
  */
 export function sortStrategyList<S extends object>(list: S[]): S[] {
-    const markers = list.filter(
-        e => e instanceof RemovedStrategyListEntry,
-    ) as unknown as RemovedStrategyListEntry[];
-    const removed = markers.map(m => m.removed);
+    const removed = getRemovedListEntryClasses(list);
     const entries = list
         .filter(e => !(e instanceof RemovedStrategyListEntry) && !removed.includes(getListEntryClass(e)))
         .sort((a, b) => getListEntryPriority(a) - getListEntryPriority(b));
-    return [...entries, ...(markers as unknown as S[])];
+    if (removed.length) {
+        removalsOfSortedLists.set(entries, removed);
+    }
+    return entries;
 }

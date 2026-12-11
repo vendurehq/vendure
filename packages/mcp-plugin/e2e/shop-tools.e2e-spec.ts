@@ -44,7 +44,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { awaitRunningJobs } from '../../core/e2e/utils/await-running-jobs';
-import { withRequestContextOverrides } from '../src/request-context-overrides';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';
 import { McpToolCallLog } from '../src/entities/mcp-tool-call-log.entity';
 import { McpOauthService } from '../src/oauth/oauth.service';
@@ -708,12 +707,10 @@ describe('MCP built-in shop tools', () => {
         }
         const defaultSalesChannel = await storeService.getDefaultSalesChannel(adminCtx, store);
         const requestContextService = server.app.get(RequestContextService);
-        const base = await requestContextService.create({
+        return requestContextService.create({
             apiType: 'shop',
             channelOrToken: defaultSalesChannel.token,
             currencyCode,
-        });
-        return withRequestContextOverrides(base, {
             session,
             isAuthorized: false,
             authorizedAsOwnerOnly: true,

@@ -1744,10 +1744,10 @@ export class ProductVariantService {
         ctx: RequestContext,
         input: AssignProductVariantsToChannelInput,
     ): Promise<Array<Translated<ProductVariant>>> {
-        const hasPermission = await this.roleService.userHasPermissionOn(
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
             ctx,
             { storeId: input.channelId },
-            Permission.UpdateCatalog,
+            [Permission.UpdateCatalog, Permission.UpdateProduct],
         );
         if (!hasPermission) {
             throw new ForbiddenError();
@@ -2054,10 +2054,10 @@ export class ProductVariantService {
         ctx: RequestContext,
         input: RemoveProductVariantsFromChannelInput,
     ): Promise<Array<Translated<ProductVariant>>> {
-        const hasPermission = await this.roleService.userHasPermissionOn(
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
             ctx,
             { storeId: input.channelId },
-            Permission.UpdateCatalog,
+            [Permission.UpdateCatalog, Permission.UpdateProduct],
         );
         if (!hasPermission) {
             throw new ForbiddenError();
@@ -2077,18 +2077,17 @@ export class ProductVariantService {
      * @description
      * Puts the shop's Listing of ProductVariants which are in the Store on sale there, or takes it
      * off sale (`APPROVED` or `PAUSED`). A variant the Store lists without a Listing gets one. It
-     * publishes a {@link ListingEvent} for each variant. Requires the `UpdateCatalog` permission in
-     * the Store. The variants must be visible in the context; those which are not are ignored. Use
+     * publishes a {@link ListingEvent} for each variant. Requires the `UpdateCatalog` or
+     * `UpdateProduct` permission in the Store. The variants must be visible in the context; those which are not are ignored. Use
      * `assignProductVariantsToChannel()` for variants not yet in the Store.
      *
      * @since 4.0.0
      */
     async setEnabledInStore(ctx: RequestContext, productVariantIds: ID[], storeId: ID, enabled: boolean) {
-        const hasPermission = await this.roleService.userHasPermissionOn(
-            ctx,
-            { storeId },
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
             Permission.UpdateCatalog,
-        );
+            Permission.UpdateProduct,
+        ]);
         if (!hasPermission) {
             throw new ForbiddenError();
         }

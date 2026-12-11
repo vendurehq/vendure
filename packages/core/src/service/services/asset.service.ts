@@ -583,6 +583,22 @@ export class AssetService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
+        return this.assignToChannelUnchecked(ctx, input);
+    }
+
+    /**
+     * @description
+     * Assigns the Assets to the Channel, as {@link AssetService.assignToChannel} does, without
+     * checking the user's permission in that Channel. For a caller which has checked a permission
+     * that covers the Assets, such as `ProductService.assignProductsToChannel()`, which assigns
+     * the Assets of the Products.
+     *
+     * @internal
+     */
+    async assignToChannelUnchecked(
+        ctx: RequestContext,
+        input: AssignAssetsToChannelInput,
+    ): Promise<Array<Translated<Asset>>> {
         const assets = (
             await this.connection.findByIdsInChannel(ctx, Asset, input.assetIds, getStoreIdOfRead(ctx), {})
         ).filter(asset => asset.usage === AssetUsage.LIBRARY && isReadableOwned(ctx, asset));

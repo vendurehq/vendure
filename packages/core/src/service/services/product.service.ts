@@ -494,7 +494,8 @@ export class ProductService {
         const assetIds: ID[] = unique(
             ([] as ID[]).concat(...productsWithVariants.map(p => p.assets.map(a => a.assetId))),
         );
-        await this.assetService.assignToChannel(ctx, { channelId: input.channelId, assetIds });
+        // Covered by the permission checked above, as the variants' Assets are
+        await this.assetService.assignToChannelUnchecked(ctx, { channelId: input.channelId, assetIds });
         // Also assign option groups and options to the target channel.
         // deletedAt is a normal column, so the relations above include soft-deleted
         // rows. assignToChannels throws on those.

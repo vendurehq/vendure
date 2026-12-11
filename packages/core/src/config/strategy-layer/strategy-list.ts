@@ -5,9 +5,11 @@ import { ActiveOrderStrategy } from '../order/active-order-strategy';
 import { assertValidPriority } from './strategy-chain';
 import {
     getListEntryClass,
+    getRemovedListEntryClasses,
     RemovedStrategyListEntry,
     setListEntryPriority,
     toArray,
+    withRemovalsOf,
 } from './strategy-list-entries';
 
 /**
@@ -49,7 +51,7 @@ export function addStrategyToList<S extends ActiveOrderStrategy<any>>(
         return entries;
     }
     setListEntryPriority(entry, priority);
-    return [...entries, entry];
+    return withRemovalsOf(entries, [...entries, entry]);
 }
 
 /**
@@ -79,8 +81,8 @@ export function removeStrategyFromList<S extends ActiveOrderStrategy<any>>(
     entryClass: Type<S>,
 ): S[] {
     const entries = toArray(list);
-    if (entries.some(e => e instanceof RemovedStrategyListEntry && e.removed === entryClass)) {
+    if (getRemovedListEntryClasses(entries).includes(entryClass)) {
         return entries;
     }
-    return [...entries, new RemovedStrategyListEntry(entryClass) as unknown as S];
+    return withRemovalsOf(entries, [...entries, new RemovedStrategyListEntry(entryClass) as unknown as S]);
 }

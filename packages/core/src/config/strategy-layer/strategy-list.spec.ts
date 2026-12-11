@@ -80,12 +80,15 @@ describe('sortStrategyList()', () => {
         expect(names(sortStrategyList(list))).toEqual(['third', 'first', 'second']);
     });
 
-    it('applies a removal to an entry that is added later, and keeps the removal record', () => {
+    it('applies a removal to an entry that is added later, and keeps the removal outside the list', () => {
         let list = removeStrategyFromList([new FirstStrategy()], SecondStrategy);
         list = addStrategyToList(list, new SecondStrategy(), { priority: -10 });
         const sorted = sortStrategyList(list);
-        expect(names(sorted)).toEqual(['first']);
+        // The sorted list has no removal record, which code that reads the option would run
+        expect(sorted.map(e => e.name)).toEqual(['first']);
+        // A second run of the configuration functions gives the same list
         expect(names(sortStrategyList(addStrategyToList(sorted, new SecondStrategy())))).toEqual(['first']);
+        expect(removeStrategyFromList(sorted, SecondStrategy)).toBe(sorted);
     });
 });
 

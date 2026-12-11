@@ -419,6 +419,41 @@ describe('runPluginConfigurations() with strategy layers', () => {
         );
     });
 
+    it('logs a chain deeper in the config, and one in a list of strategies by its base class', async () => {
+        const info = vi.spyOn(Logger, 'info');
+        const config = makeLayerConfig([]);
+        (config as any).authOptions = {
+            customerImpersonation: { impersonationStrategy: composeStrategy(Layer100, new TestBasePrice()) },
+            shopAuthenticationStrategy: [
+                new TestBasePrice('Plain'),
+                composeStrategy(Layer200, new TestBasePrice()),
+            ],
+        };
+        await runPluginConfigurations(config);
+        expect(info).toHaveBeenCalledWith(
+            'Strategy chain "authOptions.customerImpersonation.impersonationStrategy": Layer100 -> TestBasePrice',
+        );
+        expect(info).toHaveBeenCalledWith(
+            'Strategy chain "authOptions.shopAuthenticationStrategy[TestBasePrice]": Layer200 -> TestBasePrice',
+        );
+    });
+
+    it('logs a layer that a plugin composes again with another priority, which the chain ignores', async () => {
+        const info = vi.spyOn(Logger, 'info');
+        const config = await runPluginConfigurations(
+            makeLayerConfig(
+                [layerPlugin(Layer100.with(undefined, { priority: 500 }) as any)],
+                composeStrategy(Layer100, new TestBasePrice()),
+            ),
+        );
+        expect(await callOrder(config)).toEqual(['Layer100', 'TestBasePrice']);
+        expect(info).toHaveBeenCalledWith(
+            expect.stringContaining(
+                'The strategy layer "Layer100" was composed into "orderOptions.orderItemPriceCalculationStrategy" again',
+            ),
+        );
+    });
+
     it('does not log when no strategy is composed', async () => {
         const info = vi.spyOn(Logger, 'info');
         const warn = vi.spyOn(Logger, 'warn');
@@ -627,6 +662,14 @@ describe('runPluginConfigurations() with a strategy list', () => {
             makeListConfig([LatePlugin, EarlyPlugin], removeStrategyFromList(new DefaultEntry(), LateEntry)),
         );
         expect(names(config)).toEqual(['early', 'default']);
+    });
+
+    it('takes the removal records out of the list, so the code that reads the option never runs them', async () => {
+        const config = await runPluginConfigurations(
+            makeListConfig([LatePlugin, EarlyPlugin], removeStrategyFromList(new DefaultEntry(), LateEntry)),
+        );
+        const list = config.orderOptions.activeOrderStrategy as ActiveOrderStrategy[];
+        expect(list.map(e => e.name)).toEqual(['early', 'default']);
     });
 
     it('does not change the list when the configuration functions run again', async () => {
