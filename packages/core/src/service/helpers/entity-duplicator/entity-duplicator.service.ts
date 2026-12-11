@@ -9,13 +9,16 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError } from '../../../common/error/errors';
 import { DuplicateEntityError } from '../../../common/error/generated-graphql-admin-errors';
+import { Owned } from '../../../common/types/common-types';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { readsSellerRowsOnly } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../config-arg/config-arg.service';
+import { isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
 import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
+import { isReadableOwned } from '../utils/owner-scope';
 import { getReadStoreId, getStoreScope } from '../utils/store-scope';
 
 /**
@@ -100,8 +103,9 @@ export class EntityDuplicatorService {
 
     /**
      * If the entity being duplicated is StoreAware or a Store record, then the source entity must be
-     * in the active Store, except in a global admin context. If it is ChannelAware, then the source
-     * entity must belong to the active Channel. Without this check, an Administrator with a Channel-scoped role could copy
+     * in the active Store, except in a global admin context. A catalog entity which is read by owner,
+     * such as a Facet, must be readable in the context. If it is another ChannelAware entity, then
+     * the source entity must belong to the active Channel. Without this check, an Administrator with a Channel-scoped role could copy
      * an entity out of a Channel they have no access to. The built-in duplicators also scope their
      * own lookups, but a custom duplicator cannot be relied on to do so.
      */
@@ -113,6 +117,16 @@ export class EntityDuplicatorService {
         const storeScope = getStoreScope(metadata);
         if (storeScope === 'storeAware' || storeScope === 'storeRecord') {
             await this.assertSourceEntityIsInStore(ctx, metadata.target as Type<any>, entityName, id);
+            return;
+        }
+        if (isCatalogEntityReadByOwner(metadata.target as Type<any>)) {
+            const found = await this.connection.getRepository(ctx, metadata.target).findOne({
+                where: { id },
+                loadEagerRelations: false,
+            });
+            if (!found || !isReadableOwned(ctx, found as Owned)) {
+                throw new EntityNotFoundError(entityName, id);
+            }
             return;
         }
         if (!isChannelAwareMetadata(metadata)) {

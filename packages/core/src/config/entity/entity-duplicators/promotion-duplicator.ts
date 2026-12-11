@@ -6,17 +6,15 @@ import {
 } from '@vendure/common/lib/generated-types';
 
 import { isGraphQlErrorResult } from '../../../common/error/error-result';
+import { EntityNotFoundError } from '../../../common/error/errors';
 import { DuplicateCouponCodeError } from '../../../common/error/generated-graphql-admin-errors';
 import { Injector } from '../../../common/injector';
-import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
-import { getStoreIdOfRead } from '../../../service/helpers/utils/owner-scope';
 import { PromotionService } from '../../../service/services/promotion.service';
 import { EntityDuplicator } from '../entity-duplicator';
 
 let channelAssignmentService: ChannelAssignmentService;
-let connection: TransactionalConnection;
 let promotionService: PromotionService;
 /** How many suffixed coupon codes a copy tries before it gives up */
 const MAX_COUPON_CODE_ATTEMPTS = 20;
@@ -37,15 +35,15 @@ export const promotionDuplicator = new EntityDuplicator({
     forEntities: ['Promotion'],
     args: {},
     init(injector: Injector) {
-        connection = injector.get(TransactionalConnection);
         channelAssignmentService = injector.get(ChannelAssignmentService);
         promotionService = injector.get(PromotionService);
     },
     async duplicate({ ctx, id }) {
-        const promotion = await connection.getEntityOrThrow(ctx, Promotion, id, {
-            // TODO(v4-channels P11-2): compares a Store id with Channel rows; valid only while Store id = Channel id.
-            channelId: getStoreIdOfRead(ctx),
-        });
+        // Only a Promotion the context may read can be copied
+        const promotion = await promotionService.findOne(ctx, id);
+        if (!promotion) {
+            throw new EntityNotFoundError('Promotion', id);
+        }
         const translations: PromotionTranslationInput[] = promotion.translations.map(translation => {
             return {
                 name: translation.name + ' (copy)',

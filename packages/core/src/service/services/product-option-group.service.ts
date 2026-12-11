@@ -10,7 +10,7 @@ import {
     UpdateProductOptionGroupInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
-import { IsNull } from 'typeorm';
+import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -20,6 +20,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
@@ -42,7 +43,6 @@ import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
-import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -80,11 +80,9 @@ export class ProductOptionGroupService {
         options?: ListQueryOptions<ProductOptionGroup>,
         relations?: RelationPaths<ProductOptionGroup>,
     ): Promise<PaginatedList<Translated<ProductOptionGroup>>> {
-        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
         const qb = this.listQueryBuilder.build(ProductOptionGroup, options, {
             relations: relations ?? ['options'],
             ctx,
-            channelId: getStoreIdOfRead(ctx),
             where: {
                 deletedAt: IsNull(),
             },
@@ -103,10 +101,11 @@ export class ProductOptionGroupService {
         relations?: RelationPaths<ProductOptionGroup>,
         findOneOptions?: { includeSoftDeleted: boolean },
     ): Promise<Translated<ProductOptionGroup> | undefined> {
-        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
         return this.connection
-            .findOneInChannel(ctx, ProductOptionGroup, id, getStoreIdOfRead(ctx), {
-                relations: relations ?? ['options'],
+            .getRepository(ctx, ProductOptionGroup)
+            .findOne({
+                where: { id },
+                relations: findOptionsArrayToObject<ProductOptionGroup>(relations ?? ['options']),
             })
             .then(async group => {
                 const includeSoftDeleted = findOneOptions?.includeSoftDeleted ?? false;
@@ -490,20 +489,17 @@ export class ProductOptionGroupService {
     }
 
     /**
-     * The groups with the given ids which can be read in the context: those in the active Channel,
-     * with an owner the context can read. The options are loaded too.
+     * The groups with the given ids which can be read in the context (see
+     * applyReadableOptionGroupFilter()). The options are loaded too.
      */
     private async findReadableByIds(ctx: RequestContext, ids: ID[]): Promise<ProductOptionGroup[]> {
-        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
-        const groups = await this.connection.findByIdsInChannel(
-            ctx,
-            ProductOptionGroup,
-            ids,
-            getStoreIdOfRead(ctx),
-            {
-                relations: { options: true },
-            },
-        );
+        if (!ids.length) {
+            return [];
+        }
+        const groups = await this.connection.getRepository(ctx, ProductOptionGroup).find({
+            where: { id: In(ids) },
+            relations: { options: true },
+        });
         if (!groups.length) {
             return groups;
         }
@@ -523,11 +519,7 @@ export class ProductOptionGroupService {
         id: ID,
         options: VendureFindOneOptions<ProductOptionGroup> = {},
     ): Promise<ProductOptionGroup> {
-        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
-        const group = await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, id, {
-            ...options,
-            channelId: getStoreIdOfRead(ctx),
-        });
+        const group = await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, id, options);
         if (!(await isOptionGroupReadable(ctx, this.connection, group))) {
             throw new EntityNotFoundError('ProductOptionGroup', id);
         }

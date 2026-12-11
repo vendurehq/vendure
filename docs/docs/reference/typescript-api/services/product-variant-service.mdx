@@ -2,13 +2,13 @@
 title: "ProductVariantService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="183" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/product-variant.service.ts" sourceLine="186" packageName="@vendure/core" />
 
 Contains methods relating to [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant) entities.
 
 ```ts title="Signature"
 class ProductVariantService {
-    constructor(connection: TransactionalConnection, configService: ConfigService, taxCategoryService: TaxCategoryService, facetValueService: FacetValueService, assetService: AssetService, translatableSaver: TranslatableSaver, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, stockMovementService: StockMovementService, stockLevelService: StockLevelService, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, productPriceApplicator: ProductPriceApplicator, translator: TranslatorService, slugValidator: SlugValidator, buyerIdentityService: BuyerIdentityService, buyerVisibilityService: BuyerVisibilityService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, basePriceService: BasePriceService, listingService: ListingService, stockReservationService: StockReservationService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, taxCategoryService: TaxCategoryService, facetValueService: FacetValueService, assetService: AssetService, translatableSaver: TranslatableSaver, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, stockMovementService: StockMovementService, stockLevelService: StockLevelService, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, requestCache: RequestContextCacheService, productPriceApplicator: ProductPriceApplicator, translator: TranslatorService, slugValidator: SlugValidator, buyerIdentityService: BuyerIdentityService, buyerVisibilityService: BuyerVisibilityService, channelEnabledChecker: ChannelEnabledChecker, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, basePriceService: BasePriceService, listingService: ListingService, stockReservationService: StockReservationService, stockLocationService: StockLocationService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<ProductVariant>) => Promise<PaginatedList<Translated<ProductVariant>>>;
     findOne(ctx: RequestContext, productVariantId: ID, relations?: RelationPaths<ProductVariant>) => Promise<Translated<ProductVariant> | undefined>;
     findByIds(ctx: RequestContext, ids: ID[]) => Promise<Array<Translated<ProductVariant>>>;
@@ -146,8 +146,8 @@ for those variants which are tracking inventory.
 
 Soft-deletes the ProductVariant(s) with the given id(s).
 
-The lookup is scoped to the active Channel, so an id which does not belong to
-`ctx.channelId` throws an [EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror). Previously an unknown or
+The lookup is scoped to the catalog the context reads, so an id which is not in it throws an
+[EntityNotFoundError](/reference/typescript-api/errors/error-types#entitynotfounderror). Previously an unknown or
 out-of-channel id was silently reported as deleted.
 ### hydratePriceFields
 

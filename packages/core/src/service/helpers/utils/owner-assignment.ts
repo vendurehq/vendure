@@ -1,11 +1,13 @@
 import { OwnerInput, Permission } from '@vendure/common/lib/generated-types';
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import { In } from 'typeorm';
+import { FindOneOptions, In } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { UserInputError } from '../../../common/error/errors';
 import { ChannelAware, Owned } from '../../../common/types/common-types';
+import { toTypeOrmFindOptions } from '../../../connection/to-typeorm-find-options';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import { VendureFindManyOptions, VendureFindOneOptions } from '../../../connection/types';
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { EventBus } from '../../../event-bus/event-bus';
@@ -15,9 +17,12 @@ import { OwnerAccessChecker, STORE_OR_SELLER_OWNED } from '../owner-access-check
 
 import {
     getAdminReadChannelId,
+    getCatalogStoreIdOfRead,
     getOwnerChannelIds,
     hasSameOwner,
+    isReadableOwned,
     OwnerColumnValues,
+    readableOrUndefined,
     readsEveryOwner,
 } from './owner-scope';
 
@@ -108,4 +113,76 @@ export async function assignToOwnerChannel(
         // TODO(v4-channels P11-2): ChangeChannelEvent goes with Channel.
         await eventBus.publish(new ChangeChannelEvent(ctx, entity, channelIds, 'assigned'));
     }
+}
+
+/**
+ * @description
+ * The {@link Owned} entity with the id, if the context can read it: its owner decides, as
+ * {@link isReadableOwned} defines it. No Store assignment is checked.
+ *
+ * @internal
+ */
+export async function findOneReadableOwned<T extends Owned & VendureEntity>(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    entityType: Type<T>,
+    id: ID,
+    options: VendureFindOneOptions<T> = {},
+): Promise<T | undefined> {
+    const entity = await connection.getRepository(ctx, entityType).findOne({
+        ...toTypeOrmFindOptions(options),
+        where: { ...(options.where ?? {}), id },
+    } as FindOneOptions<T>);
+    return readableOrUndefined(ctx, entity);
+}
+
+/**
+ * @description
+ * The {@link Owned} entities with the ids which the context can read, as
+ * {@link findOneReadableOwned} finds one.
+ *
+ * @internal
+ */
+export async function findReadableOwnedByIds<T extends Owned & VendureEntity>(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    entityType: Type<T>,
+    ids: ID[],
+    options: VendureFindManyOptions<T> = {},
+): Promise<T[]> {
+    if (!ids.length) {
+        return [];
+    }
+    const entities = await connection.getRepository(ctx, entityType).find({
+        ...toTypeOrmFindOptions(options),
+        where: { ...(options.where ?? {}), id: In(ids) },
+    } as any);
+    return entities.filter(entity => isReadableOwned(ctx, entity));
+}
+
+/**
+ * @description
+ * The Products, ProductVariants or Collections with the ids which are in the catalog the context
+ * reads (see {@link getCatalogStoreIdOfRead}): the members of the context's Store, the Seller's
+ * own rows in a Seller context, and every row in a global context without a Store.
+ *
+ * @internal
+ */
+export async function findInCatalogOfRead<T extends VendureEntity>(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    entityType: Type<T>,
+    ids: ID[],
+    options: VendureFindManyOptions<T> = {},
+): Promise<T[]> {
+    if (!ids.length) {
+        return [];
+    }
+    const where = { ...(options.where ?? {}), id: In(ids) } as any;
+    const storeId = getCatalogStoreIdOfRead(ctx);
+    if (storeId == null && !ctx.isSellerContext) {
+        return connection.getRepository(ctx, entityType).find({ ...toTypeOrmFindOptions(options), where });
+    }
+    // For a catalog entity, the Channel read is the Store's catalog: see restrictToChannel()
+    return connection.findByIdsInChannel(ctx, entityType, ids, storeId, { ...options, where });
 }

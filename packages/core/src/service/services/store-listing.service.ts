@@ -26,7 +26,7 @@ import { Product } from '../../entity/product/product.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
-import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
 
 import { CollectionService } from './collection.service';
 import { ProductVariantService } from './product-variant.service';
@@ -193,9 +193,9 @@ export class StoreListingService {
     /**
      * @description
      * Lists, pauses or unlists the Products in each of the Stores. A Product which is not in a Store
-     * is assigned to it, with its variants, by `ProductService.assignProductsToChannel()`. One which
-     * is in it is put on or off sale by its row there, which the Store gets if it lists it without
-     * one. Unlisting removes it with `ProductService.removeProductsFromChannel()`. Returns the
+     * is added to it, with its variants, by `ProductService.addProductsToStore()`. One which is in
+     * it is put on or off sale by its row there, which the Store gets if it lists it without one.
+     * Unlisting removes it with `ProductService.removeProductsFromStore()`. Returns the
      * listings of the Products in the Stores afterwards.
      */
     async setProductsStoreListing(
@@ -208,22 +208,15 @@ export class StoreListingService {
         ]);
         for (const store of stores) {
             const { members, others } = await this.splitByMembership(ctx, Product, input.productIds, store);
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
-            const channelId = store.id;
             if (input.status === StoreListingStatus.NOT_LISTED) {
                 if (members.length) {
-                    await this.productService.removeProductsFromChannel(ctx, {
-                        productIds: members,
-                        channelId,
-                    });
+                    await this.productService.removeProductsFromStore(ctx, members, store);
                 }
                 continue;
             }
             const enabled = input.status === StoreListingStatus.LISTED;
             if (others.length) {
-                await this.productService.assignProductsToChannel(ctx, {
-                    productIds: others,
-                    channelId,
+                await this.productService.addProductsToStore(ctx, others, store, {
                     enabledInChannel: enabled,
                 });
             }
@@ -256,22 +249,16 @@ export class StoreListingService {
                 input.productVariantIds,
                 store,
             );
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
-            const channelId = store.id;
             if (input.status === StoreListingStatus.NOT_LISTED) {
                 if (members.length) {
-                    await this.productVariantService.removeProductVariantsFromChannel(ctx, {
-                        productVariantIds: members,
-                        channelId,
-                    });
+                    const variants = await findInCatalogOfRead(ctx, this.connection, ProductVariant, members);
+                    await this.productVariantService.removeVariantsFromStore(ctx, variants, store);
                 }
                 continue;
             }
             const enabled = input.status === StoreListingStatus.LISTED;
             if (others.length) {
-                await this.productVariantService.assignProductVariantsToChannel(ctx, {
-                    productVariantIds: others,
-                    channelId,
+                await this.productVariantService.addVariantsToStore(ctx, others, store, {
                     enabledInChannel: enabled,
                 });
             }
@@ -285,8 +272,8 @@ export class StoreListingService {
 
     /**
      * @description
-     * Lists the Collections in each of the Stores, with `CollectionService.assignCollectionsToChannel()`,
-     * or unlists them with `CollectionService.removeCollectionsFromChannel()`.
+     * Lists the Collections in each of the Stores, with `CollectionService.addCollectionsToStore()`,
+     * or unlists them with `CollectionService.removeCollectionsFromStore()`.
      */
     async setCollectionsStoreListing(
         ctx: RequestContext,
@@ -300,12 +287,10 @@ export class StoreListingService {
                 : [Permission.DeleteCatalog, Permission.DeleteCollection],
         );
         for (const store of stores) {
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
-            const channelInput = { collectionIds: input.collectionIds, channelId: store.id };
             if (input.listed) {
-                await this.collectionService.assignCollectionsToChannel(ctx, channelInput);
+                await this.collectionService.addCollectionsToStore(ctx, input.collectionIds, store);
             } else {
-                await this.collectionService.removeCollectionsFromChannel(ctx, channelInput);
+                await this.collectionService.removeCollectionsFromStore(ctx, input.collectionIds, store);
             }
         }
         return this.collectionService.findByIds(ctx, input.collectionIds);
@@ -562,12 +547,12 @@ export class StoreListingService {
         entityType: typeof Product | typeof ProductVariant,
         ids: ID[],
     ): Promise<ID[]> {
-        // Visible in the context, as the reads and the Channel mutations require
-        const found = await this.connection.findByIdsInChannel(
+        // Readable in the context, as the reads and the Store methods require
+        const found = await findInCatalogOfRead<Product | ProductVariant>(
             ctx,
-            entityType as typeof Product,
+            this.connection,
+            entityType,
             unique(ids),
-            getStoreIdOfRead(ctx),
             { where: { deletedAt: IsNull() }, loadEagerRelations: false },
         );
         return found.map(entity => entity.id);

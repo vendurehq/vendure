@@ -2,7 +2,8 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { Asset, TransactionalConnection } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -11,10 +12,12 @@ import { assignAssetsToChannelDocument, getCollectionWithAssetsDocument } from '
 import {
     assignCollectionsToChannelDocument,
     assignProductToChannelDocument,
+    createAdministratorDocument,
     createAssetsDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
+    createRoleDocument,
     deleteAssetDocument,
     getAssetDocument,
     getProductWithVariantsDocument,
@@ -24,12 +27,27 @@ import {
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { storeScope } from './utils/role-scope';
 
 const { server, adminClient } = createTestEnvironment(testConfig());
 const SECOND_CHANNEL_TOKEN = 'second_channel_token';
 let createdAssetId: string;
 let channel2Id: string;
 let featuredAssetId: string;
+
+// Logs in as an admin who holds catalog permissions in channel2 only, not as a global admin.
+async function asChannel2Admin() {
+    adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+    await adminClient.asUserWithCredentials('channel2-admin@test.com', 'test');
+}
+
+// Makes the default Store the owner of the Assets, so that channel2 cannot read them.
+async function ownByDefaultStore(...assetIds: string[]) {
+    const repository = server.app.get(TransactionalConnection).rawConnection.getRepository(Asset);
+    for (const id of assetIds) {
+        await repository.update(id.replace('T_', ''), { ownerStoreId: 1 });
+    }
+}
 
 beforeAll(async () => {
     await server.init({
@@ -48,6 +66,29 @@ beforeAll(async () => {
         defaultTaxZoneId: 'T_1',
     });
     channel2Id = store.storeId;
+    adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+    const { createRole } = await adminClient.query(createRoleDocument, {
+        input: {
+            code: 'channel2-catalog',
+            description: 'Catalog admin of channel2',
+            permissions: [
+                Permission.CreateCatalog,
+                Permission.ReadCatalog,
+                Permission.UpdateCatalog,
+                Permission.DeleteCatalog,
+            ],
+        },
+    });
+    await adminClient.query(createAdministratorDocument, {
+        input: {
+            firstName: 'Channel',
+            lastName: 'Two',
+            emailAddress: 'channel2-admin@test.com',
+            password: 'test',
+            roleAssignments: [{ roleId: createRole.id, scope: storeScope(channel2Id) }],
+        },
+    });
+    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 }, TEST_SETUP_TIMEOUT_MS);
 
 afterAll(async () => {
@@ -77,15 +118,38 @@ describe('ChannelAware Assets', () => {
         expect(asset?.id).toEqual(createdAssetId);
     });
 
-    it('Asset is not in channel2', async () => {
+    it('Global asset is readable in channel2', async () => {
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        const { asset } = await adminClient.query(getAssetDocument, {
+            id: createdAssetId,
+        });
+        expect(asset?.id).toBe(createdAssetId);
+    });
+
+    it('Global asset cannot be deleted in channel2', async () => {
+        await asChannel2Admin();
+        await expect(
+            adminClient.query(deleteAssetDocument, {
+                input: {
+                    assetId: createdAssetId,
+                },
+            }),
+        ).rejects.toThrow('You are not currently authorized to perform this action');
+        await adminClient.asSuperAdmin();
+        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        const { asset } = await adminClient.query(getAssetDocument, { id: createdAssetId });
+        expect(asset?.id).toBe(createdAssetId);
+    });
+
+    it('Asset owned by the default Store is not readable in channel2', async () => {
+        await ownByDefaultStore(createdAssetId);
         const { asset } = await adminClient.query(getAssetDocument, {
             id: createdAssetId,
         });
         expect(asset).toBe(null);
     });
 
-    it('Add asset to channel2', async () => {
+    it('Assigning the asset to channel2 does not make it readable', async () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { assignAssetsToChannel: assets } = await adminClient.query(assignAssetsToChannelDocument, {
             input: {
@@ -94,23 +158,27 @@ describe('ChannelAware Assets', () => {
             },
         });
         expect(assets[0].id).toBe(createdAssetId);
-    });
 
-    it('Get asset from channel2', async () => {
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
         const { asset } = await adminClient.query(getAssetDocument, {
             id: createdAssetId,
         });
-        expect(asset?.id).toBe(createdAssetId);
+        expect(asset).toBe(null);
     });
 
-    it('Delete asset from channel2', async () => {
-        const { deleteAsset } = await adminClient.query(deleteAssetDocument, {
-            input: {
-                assetId: createdAssetId,
-            },
-        });
-        expect(deleteAsset.result).toBe(DeletionResult.DELETED);
+    it('Asset of the default Store is not deleted in channel2', async () => {
+        await asChannel2Admin();
+        await adminClient
+            .query(deleteAssetDocument, {
+                input: {
+                    assetId: createdAssetId,
+                },
+            })
+            .catch(() => undefined);
+        await adminClient.asSuperAdmin();
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { asset } = await adminClient.query(getAssetDocument, { id: createdAssetId });
+        expect(asset?.id).toBe(createdAssetId);
     });
 
     it('Asset is available in default channel', async () => {
@@ -119,17 +187,6 @@ describe('ChannelAware Assets', () => {
             id: createdAssetId,
         });
         expect(asset?.id).toEqual(createdAssetId);
-    });
-
-    it('Add asset to channel2', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { assignAssetsToChannel: assets } = await adminClient.query(assignAssetsToChannelDocument, {
-            input: {
-                assetIds: [createdAssetId],
-                channelId: channel2Id,
-            },
-        });
-        expect(assets[0].id).toBe(createdAssetId);
     });
 
     it(
@@ -145,24 +202,46 @@ describe('ChannelAware Assets', () => {
         }, 'You are not currently authorized to perform this action'),
     );
 
-    it('Delete asset from all channels as superadmin', async () => {
+    it('Delete asset in the default channel as superadmin', async () => {
         await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { deleteAsset } = await adminClient.query(deleteAssetDocument, {
             input: {
                 assetId: createdAssetId,
-                deleteFromAllChannels: true,
             },
         });
         expect(deleteAsset.result).toEqual(DeletionResult.DELETED);
     });
 
-    it('Asset is also deleted in default channel', async () => {
+    it('Asset is deleted', async () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { asset } = await adminClient.query(getAssetDocument, {
             id: createdAssetId,
         });
         expect(asset?.id).toBeUndefined();
+    });
+
+    it('Asset created in channel2 is owned by channel2 and can be deleted there', async () => {
+        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        const { createAssets } = await adminClient.fileUploadMutation({
+            mutation: createAssetsDocument,
+            filePaths: [path.join(__dirname, 'fixtures/assets/pps2.jpg')],
+            mapVariables: filePaths => ({
+                input: filePaths.map(() => ({ file: null })),
+            }),
+        });
+        const assetId = createAssets[0].id;
+
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { asset } = await adminClient.query(getAssetDocument, { id: assetId });
+        expect(asset?.id).toBe(assetId);
+
+        await asChannel2Admin();
+        const { deleteAsset } = await adminClient.query(deleteAssetDocument, {
+            input: { assetId },
+        });
+        expect(deleteAsset.result).toBe(DeletionResult.DELETED);
+        await adminClient.asSuperAdmin();
     });
 });
 
@@ -182,12 +261,12 @@ describe('Product related assets', () => {
         expect(asset?.id).toEqual(featuredAssetId);
     });
 
-    it('Featured asset is not available in channel2', async () => {
+    it('Global featured asset is available in channel2', async () => {
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
         const { asset } = await adminClient.query(getAssetDocument, {
             id: featuredAssetId,
         });
-        expect(asset?.id).toBeUndefined();
+        expect(asset?.id).toEqual(featuredAssetId);
     });
 
     it('Add Product to channel2', async () => {
@@ -234,6 +313,7 @@ describe('Product related assets', () => {
     });
 
     it('Channel2 does not have asset A', async () => {
+        await ownByDefaultStore('T_3');
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
         const { product } = await adminClient.query(getProductWithVariantsDocument, {
             id: 'T_2',
@@ -241,10 +321,10 @@ describe('Product related assets', () => {
         expect(product!.assets.find(a => a.id === 'T_3')).toBeUndefined();
     });
 
-    it('Updating product with asset IDs not in channel does not crash', async () => {
+    it('Updating product with asset IDs channel2 cannot read does not crash', async () => {
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-        // T_3 is not assigned to channel2, so findByIdsInChannel returns empty.
-        // This should not crash and should clear the product's assets.
+        // T_3 is owned by the default Store, so channel2 cannot read it.
+        // This should not crash, and channel2 still sees no assets.
         const { updateProduct } = await adminClient.query(updateProductDocument, {
             input: {
                 id: 'T_2',
@@ -255,10 +335,10 @@ describe('Product related assets', () => {
     });
 
     // #5629 — updating the assets of a Product in one channel should keep its assets of other channels
-    describe('updating assets in channel2', () => {
+    describe('updating assets in channel2 with assets it cannot read', () => {
         let productId: string;
         let variantId: string;
-        let defaultChannelAssetId: string;
+        let defaultStoreAssetId: string;
         let sharedAssetId: string;
         let productCount = 0;
 
@@ -276,14 +356,13 @@ describe('Product related assets', () => {
         }
 
         // Each test gets a new Product with one ProductVariant, in both channels.
-        // The Product has one Asset, defaultChannelAssetId, which is only in the default channel.
-        // That Asset is also its featured Asset.
-        // sharedAssetId is in both channels and is not yet an Asset of the Product.
-        // New entities are used because assigning a Product to a channel also assigns its Assets.
-        // Other tests in this file depend on which of the existing Assets are in channel2.
+        // The Product has one Asset, defaultStoreAssetId, which the default Store owns.
+        // Channel2 cannot read it. That Asset is also the featured Asset.
+        // sharedAssetId is global, so channel2 can read it, and is not yet an Asset of the Product.
         beforeEach(async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            [defaultChannelAssetId, sharedAssetId] = await createAssets(2);
+            [defaultStoreAssetId, sharedAssetId] = await createAssets(2);
+            await ownByDefaultStore(defaultStoreAssetId);
             productCount++;
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
@@ -314,19 +393,16 @@ describe('Product related assets', () => {
             await adminClient.query(assignProductToChannelDocument, {
                 input: { channelId: channel2Id, productIds: [productId] },
             });
-            await adminClient.query(assignAssetsToChannelDocument, {
-                input: { assetIds: [sharedAssetId], channelId: channel2Id },
-            });
             await adminClient.query(updateProductDocument, {
                 input: {
                     id: productId,
-                    assetIds: [defaultChannelAssetId],
-                    featuredAssetId: defaultChannelAssetId,
+                    assetIds: [defaultStoreAssetId],
+                    featuredAssetId: defaultStoreAssetId,
                 },
             });
         });
 
-        it('keeps the assets of other channels', async () => {
+        it('keeps the assets channel2 cannot read', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { updateProduct } = await adminClient.query(updateProductDocument, {
                 input: { id: productId, assetIds: [sharedAssetId] },
@@ -338,13 +414,13 @@ describe('Product related assets', () => {
                 id: productId,
             });
             // The Asset added in channel2 is placed after the existing Assets
-            expect(product!.assets.map(a => a.id)).toEqual([defaultChannelAssetId, sharedAssetId]);
+            expect(product!.assets.map(a => a.id)).toEqual([defaultStoreAssetId, sharedAssetId]);
         });
 
         // #5629 — saving the assets in channel2 should not change their order in other channels
-        it('preserves the order of the assets in other channels', async () => {
+        it('preserves the order of the assets channel2 cannot read', async () => {
             await adminClient.query(updateProductDocument, {
-                input: { id: productId, assetIds: [sharedAssetId, defaultChannelAssetId] },
+                input: { id: productId, assetIds: [sharedAssetId, defaultStoreAssetId] },
             });
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
@@ -356,17 +432,14 @@ describe('Product related assets', () => {
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: productId,
             });
-            expect(product!.assets.map(a => a.id)).toEqual([sharedAssetId, defaultChannelAssetId]);
+            expect(product!.assets.map(a => a.id)).toEqual([sharedAssetId, defaultStoreAssetId]);
         });
 
         // #5629 — an asset added in channel2 should go after all existing assets
-        it('places an asset added in channel2 after the assets of other channels', async () => {
+        it('places an asset added in channel2 after the assets it cannot read', async () => {
             const [sharedAssetId2] = await createAssets(1);
-            await adminClient.query(assignAssetsToChannelDocument, {
-                input: { assetIds: [sharedAssetId2], channelId: channel2Id },
-            });
             await adminClient.query(updateProductDocument, {
-                input: { id: productId, assetIds: [sharedAssetId, defaultChannelAssetId] },
+                input: { id: productId, assetIds: [sharedAssetId, defaultStoreAssetId] },
             });
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
@@ -381,19 +454,16 @@ describe('Product related assets', () => {
             });
             expect(product!.assets.map(a => a.id)).toEqual([
                 sharedAssetId,
-                defaultChannelAssetId,
+                defaultStoreAssetId,
                 sharedAssetId2,
             ]);
         });
 
         // #5629 — reordering the assets in channel2 should keep the positions of other channels' assets
-        it('reorders the assets of channel2 around the assets of other channels', async () => {
+        it('reorders the assets of channel2 around the assets it cannot read', async () => {
             const [sharedAssetId2] = await createAssets(1);
-            await adminClient.query(assignAssetsToChannelDocument, {
-                input: { assetIds: [sharedAssetId2], channelId: channel2Id },
-            });
             await adminClient.query(updateProductDocument, {
-                input: { id: productId, assetIds: [sharedAssetId, defaultChannelAssetId, sharedAssetId2] },
+                input: { id: productId, assetIds: [sharedAssetId, defaultStoreAssetId, sharedAssetId2] },
             });
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
@@ -408,7 +478,7 @@ describe('Product related assets', () => {
             });
             expect(product!.assets.map(a => a.id)).toEqual([
                 sharedAssetId2,
-                defaultChannelAssetId,
+                defaultStoreAssetId,
                 sharedAssetId,
             ]);
         });
@@ -427,13 +497,13 @@ describe('Product related assets', () => {
                 id: productId,
             });
             expect(product!.featuredAsset).toBeNull();
-            expect(product!.assets.map(a => a.id)).toEqual([defaultChannelAssetId]);
+            expect(product!.assets.map(a => a.id)).toEqual([defaultStoreAssetId]);
         });
 
         // #5629 — the same applies to the assets of a ProductVariant
-        it('keeps the assets of other channels of a ProductVariant', async () => {
+        it('keeps the assets channel2 cannot read of a ProductVariant', async () => {
             await adminClient.query(updateProductVariantsDocument, {
-                input: [{ id: variantId, assetIds: [defaultChannelAssetId] }],
+                input: [{ id: variantId, assetIds: [defaultStoreAssetId] }],
             });
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
@@ -447,11 +517,11 @@ describe('Product related assets', () => {
                 id: productId,
             });
             const variant = product!.variants.find(v => v.id === variantId);
-            expect(variant!.assets.map(a => a.id)).toEqual([defaultChannelAssetId, sharedAssetId]);
+            expect(variant!.assets.map(a => a.id)).toEqual([defaultStoreAssetId, sharedAssetId]);
         });
 
         // #5629 — the same applies to the assets of a Collection
-        it('keeps the assets of other channels of a Collection', async () => {
+        it('keeps the assets channel2 cannot read of a Collection', async () => {
             const { createCollection } = await adminClient.query(createCollectionDocument, {
                 input: {
                     filters: [],
@@ -470,7 +540,7 @@ describe('Product related assets', () => {
                 input: { channelId: channel2Id, collectionIds: [collectionId] },
             });
             await adminClient.query(updateCollectionDocument, {
-                input: { id: collectionId, assetIds: [defaultChannelAssetId] },
+                input: { id: collectionId, assetIds: [defaultStoreAssetId] },
             });
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
@@ -483,10 +553,10 @@ describe('Product related assets', () => {
             const { collection } = await adminClient.query(getCollectionWithAssetsDocument, {
                 id: collectionId,
             });
-            expect(collection!.assets.map(a => a.id)).toEqual([defaultChannelAssetId, sharedAssetId]);
+            expect(collection!.assets.map(a => a.id)).toEqual([defaultStoreAssetId, sharedAssetId]);
         });
 
-        it('keeps the featured asset of another channel when all assets are removed', async () => {
+        it('keeps a featured asset channel2 cannot read when all assets are removed', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { updateProduct } = await adminClient.query(updateProductDocument, {
                 input: { id: productId, assetIds: [] },
@@ -497,8 +567,8 @@ describe('Product related assets', () => {
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: productId,
             });
-            expect(product!.assets.map(a => a.id)).toEqual([defaultChannelAssetId]);
-            expect(product!.featuredAsset?.id).toBe(defaultChannelAssetId);
+            expect(product!.assets.map(a => a.id)).toEqual([defaultStoreAssetId]);
+            expect(product!.featuredAsset?.id).toBe(defaultStoreAssetId);
         });
 
         // #5629 — removing all assets in channel2 should clear a featured asset of channel2
@@ -525,7 +595,7 @@ describe('Product related assets', () => {
                 id: productId,
             });
             expect(product!.featuredAsset).toBeNull();
-            expect(product!.assets.map(a => a.id)).toEqual([defaultChannelAssetId]);
+            expect(product!.assets.map(a => a.id)).toEqual([defaultStoreAssetId]);
         });
     });
 });
@@ -556,7 +626,8 @@ describe('Collection related assets', () => {
         expect(asset?.id).toEqual(collectionFeaturedAssetId);
     });
 
-    it('Featured asset is not available in channel2', async () => {
+    it('Featured asset owned by the default Store is not available in channel2', async () => {
+        // T_3 is owned by the default Store since the Product tests
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
         const { asset } = await adminClient.query(getAssetDocument, {
             id: collectionFeaturedAssetId,
@@ -575,12 +646,12 @@ describe('Collection related assets', () => {
         expect(assignCollectionsToChannel[0].id).toEqual('T_2');
     });
 
-    it('Get featured asset from channel2', async () => {
+    it('Featured asset stays unavailable in channel2 after the Collection is assigned', async () => {
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
         const { asset } = await adminClient.query(getAssetDocument, {
             id: collectionFeaturedAssetId,
         });
-        expect(asset?.id).toEqual(collectionFeaturedAssetId);
+        expect(asset?.id).toBeUndefined();
     });
 });
 

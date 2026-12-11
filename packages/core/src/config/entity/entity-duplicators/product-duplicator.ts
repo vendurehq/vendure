@@ -19,7 +19,10 @@ import { ProductVariant } from '../../../entity/product-variant/product-variant.
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { OwnerAccessChecker } from '../../../service/helpers/owner-access-checker/owner-access-checker';
-import { getStoreIdOfRead, isOwnedBySameOwnerOrGlobal } from '../../../service/helpers/utils/owner-scope';
+import {
+    getCatalogStoreIdOfRead,
+    isOwnedBySameOwnerOrGlobal,
+} from '../../../service/helpers/utils/owner-scope';
 import { ProductOptionGroupService } from '../../../service/services/product-option-group.service';
 import { ProductOptionService } from '../../../service/services/product-option.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
@@ -102,7 +105,7 @@ export const productDuplicator = new EntityDuplicator({
     },
     async duplicate({ ctx, id, args }) {
         const product = await connection.getEntityOrThrow(ctx, Product, id, {
-            storeId: getStoreIdOfRead(ctx),
+            storeId: getCatalogStoreIdOfRead(ctx),
             relations: {
                 featuredAsset: true,
                 assets: true,

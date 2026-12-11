@@ -272,7 +272,8 @@ describe('assign-to-channel source Channel scoping', () => {
         partnerChannelId = partnerStoreId;
 
         // Everything below is created in the default Channel and then assigned to the victim
-        // Channel. The attacker's Channel has no relationship with any of it.
+        // Channel, or created in the victim Channel. The attacker's Channel has no relationship
+        // with any of it.
         const { product } = await adminClient.query(getProductWithVariantsDocument, { id: 'T_1' });
         victimProduct = product as NonNullable<typeof product>;
 
@@ -291,6 +292,9 @@ describe('assign-to-channel source Channel scoping', () => {
         });
         victimCollectionId = createCollection.id;
 
+        // Every Store reads the global Facets and option groups, so the victim's are created in the
+        // victim Channel, which makes its Store their owner
+        adminClient.setChannelToken(VICTIM_CHANNEL_TOKEN);
         const { createFacet } = await adminClient.query(createFacetDocument, {
             input: {
                 code: 'victim-facet',
@@ -319,18 +323,13 @@ describe('assign-to-channel source Channel scoping', () => {
             },
         });
         victimOptionGroupId = createProductOptionGroup.id;
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         await adminClient.query(assignProductToChannelDocument, {
             input: { channelId: victimChannelId, productIds: [victimProduct.id] },
         });
         await adminClient.query(assignCollectionsToChannelDocument, {
             input: { channelId: victimChannelId, collectionIds: [victimCollectionId] },
-        });
-        await adminClient.query(assignFacetsToChannelDocument, {
-            input: { channelId: victimChannelId, facetIds: [victimFacetId] },
-        });
-        await adminClient.query(assignProductOptionGroupsToChannelDocument, {
-            input: { channelId: victimChannelId, productOptionGroupIds: [victimOptionGroupId] },
         });
 
         // Created in the victim Channel, so that its Store owns it and sees it

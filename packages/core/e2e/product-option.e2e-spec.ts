@@ -543,12 +543,13 @@ describe('ProductOption resolver', () => {
             channelGroup = createProductOptionGroup;
         });
 
-        it('option group created in default channel is not visible in second channel', async () => {
+        // A global option group is read by every Store, whatever Channels it is assigned to
+        it('option group created in default channel is visible in second channel', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
                 id: channelGroup.id,
             });
-            expect(productOptionGroup).toBeNull();
+            expect(productOptionGroup?.code).toBe('channel-test-group');
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
@@ -590,12 +591,12 @@ describe('ProductOption resolver', () => {
             );
             expect(removeProductOptionGroupsFromChannel.length).toBe(1);
 
-            // Verify it's gone from second channel
+            // The second channel still reads the global group
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
                 id: channelGroup.id,
             });
-            expect(productOptionGroup).toBeNull();
+            expect(productOptionGroup?.code).toBe('channel-test-group');
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 

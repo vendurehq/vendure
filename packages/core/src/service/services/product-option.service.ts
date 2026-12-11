@@ -17,6 +17,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound } from '../../common/utils';
 import { Logger } from '../../config/logger/vendure-logger';
+import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
 import { ProductOptionTranslation } from '../../entity/product-option/product-option-translation.entity';
@@ -33,7 +34,6 @@ import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
-import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { ChannelService } from './channel.service';
@@ -64,11 +64,9 @@ export class ProductOptionService {
         groupId?: ID,
         relations?: RelationPaths<ProductOption>,
     ): Promise<PaginatedList<Translated<ProductOption>>> {
-        // TODO(v4-channels P11-2): the option channel table stays as a filter next to the group's owner until Channel goes.
         const qb = this.listQueryBuilder.build(ProductOption, options, {
             entityAlias: 'option',
             ctx,
-            channelId: getStoreIdOfRead(ctx),
             where: {
                 deletedAt: IsNull(),
             },
@@ -100,7 +98,7 @@ export class ProductOptionService {
         id: ID,
         relations?: RelationPaths<ProductOption>,
     ): Promise<Translated<ProductOption> | undefined> {
-        return this.findOneInChannel(ctx, id, relations ?? ['group']).then(async option => {
+        return this.findOneById(ctx, id, relations ?? ['group']).then(async option => {
             if (!option || option.deletedAt || !(await this.groupIsReadable(ctx, option))) {
                 return undefined;
             }
@@ -113,13 +111,10 @@ export class ProductOptionService {
         group: ProductOptionGroup | ID,
         input: CreateGroupOptionInput | CreateProductOptionInput,
     ): Promise<Translated<ProductOption>> {
-        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner filter until Channel goes.
         const productOptionGroup =
             group instanceof ProductOptionGroup
                 ? group
-                : await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, group, {
-                      channelId: getStoreIdOfRead(ctx),
-                  });
+                : await this.connection.getEntityOrThrow(ctx, ProductOptionGroup, group);
         // A group passed in was just created, or already loaded by the caller.
         if (
             !(group instanceof ProductOptionGroup) &&
@@ -221,13 +216,21 @@ export class ProductOptionService {
         };
     }
 
-    private findOneInChannel(
+    /**
+     * The option with the id. Whether the context can read it is its group's: see groupIsReadable().
+     */
+    private findOneById(
         ctx: RequestContext,
         id: ID,
         relations: RelationPaths<ProductOption>,
     ): Promise<ProductOption | undefined> {
-        // TODO(v4-channels P11-2): the option channel table stays as a filter next to the group's owner until Channel goes.
-        return this.connection.findOneInChannel(ctx, ProductOption, id, getStoreIdOfRead(ctx), { relations });
+        return this.connection
+            .getRepository(ctx, ProductOption)
+            .findOne({
+                where: { id },
+                relations: findOptionsArrayToObject<ProductOption>(relations as string[]),
+            })
+            .then(option => option ?? undefined);
     }
 
     /**
@@ -261,7 +264,7 @@ export class ProductOptionService {
      * Loads an option, with its group and translations, which can be read in the context.
      */
     private async getReadableOptionOrThrow(ctx: RequestContext, id: ID): Promise<ProductOption> {
-        const option = await this.findOneInChannel(ctx, id, ['group', 'translations']);
+        const option = await this.findOneById(ctx, id, ['group', 'translations']);
         if (!option || !option.group || !(await isOptionGroupReadable(ctx, this.connection, option.group))) {
             throw new EntityNotFoundError('ProductOption', id);
         }

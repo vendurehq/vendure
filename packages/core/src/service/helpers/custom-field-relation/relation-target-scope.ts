@@ -5,10 +5,12 @@ import { RequestContext } from '../../../api/common/request-context';
 import { applyOwnerFilter } from '../../../connection/owner-filter';
 import { EntityOwner } from '../../../connection/types';
 import { Customer } from '../../../entity/customer/customer.entity';
+import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
 import { restrictToVisibleCustomers } from '../customer-store-link/customer-visibility';
+import { isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
 import { getReadableOwners } from '../utils/owner-scope';
 import { isPoolScoped } from '../utils/pool-scope';
 import { getStoreScope, StoreScope } from '../utils/store-scope';
@@ -20,7 +22,8 @@ import { getStoreScope, StoreScope } from '../utils/store-scope';
 export interface RelationTargetScope {
     /**
      * The target has a `channels` relation, or is listed in Stores (a ProductVariant). Only entities
-     * in the active Channel, or its Store, can be linked, and only those are returned.
+     * in the active Channel, or its Store, can be linked, and only those are returned. The catalog
+     * entities which are read by owner only, such as a Facet or an Asset, are `owned` instead.
      */
     channelAware: boolean;
     /**
@@ -50,6 +53,11 @@ export interface RelationTargetScope {
      */
     owned: boolean;
     /**
+     * The target is read by the owner of the entity it belongs to: a ProductOption by the owner of
+     * its ProductOptionGroup. The value is the relation to that entity.
+     */
+    ownedThrough?: string;
+    /**
      * The target is a Customer. In the Admin API, only the Customers which the administrator may
      * see can be linked, and only those are returned (see `restrictToVisibleCustomers()`).
      */
@@ -71,7 +79,8 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
         const hasColumn = (name: string) => metadata.columns.some(c => c.propertyPath === name);
         // A ProductVariant has no `channels` relation: its Listings say which Stores list it
         const channelAware =
-            metadata.relations.some(r => r.propertyPath === 'channels') ||
+            (metadata.relations.some(r => r.propertyPath === 'channels') &&
+                !isCatalogEntityReadByOwner(entity)) ||
             !!getStoreCatalogAssignment(entity);
         scope = {
             channelAware,
@@ -80,6 +89,7 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
             storeScope: storeScope === 'storeAssignment' ? undefined : storeScope,
             poolScoped: isPoolScoped(metadata),
             owned: !channelAware && !storeScope && hasColumn('ownerStoreId') && hasColumn('ownerSellerId'),
+            ownedThrough: entity === ProductOption ? 'group' : undefined,
             customerVisibility: entity === Customer,
         };
         byEntity.set(entity, scope);
@@ -99,6 +109,7 @@ export function isScopedRelationTarget(scope: RelationTargetScope): boolean {
         !!scope.storeScope ||
         scope.poolScoped ||
         scope.owned ||
+        !!scope.ownedThrough ||
         scope.customerVisibility
     );
 }
@@ -116,10 +127,14 @@ export function restrictToReadableOwnersAndCustomers(
     scope: RelationTargetScope,
     storeId?: ID,
 ): void {
-    if (scope.owned) {
+    if (scope.owned || scope.ownedThrough) {
         const owners: EntityOwner[] | undefined =
             storeId != null ? [{ kind: 'global' }, { kind: 'store', storeId }] : getReadableOwners(ctx);
-        if (owners) {
+        if (owners && scope.ownedThrough) {
+            const ownerAlias = `${alias}_${scope.ownedThrough}`;
+            qb.innerJoin(`${alias}.${scope.ownedThrough}`, ownerAlias);
+            applyOwnerFilter(qb, owners, ownerAlias);
+        } else if (owners) {
             applyOwnerFilter(qb, owners, alias);
         }
     }

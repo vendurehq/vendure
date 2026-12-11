@@ -2,7 +2,7 @@
 title: "FastImporterService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/fast-importer.service.ts" sourceLine="95" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/data-import/providers/importer/fast-importer.service.ts" sourceLine="92" packageName="@vendure/core" />
 
 A service to import entities into the database. This replaces the regular `create` methods of the service layer with faster
 versions which skip much of the defensive checks and other DB calls which are not needed when running an import. It also
@@ -21,8 +21,7 @@ Product is on sale at once in a Store whose `globalCatalog` is `ALL`, and waits 
 Store whose `globalCatalog` is `SELECTED`.
 
 An import in the context of a Store creates Products owned by that Store, assigns them to the
-Store and to the default Channel, and writes the Store-scoped custom field values for that
-Store, as the Admin API does.
+Store, and writes the Store-scoped custom field values for that Store, as the Admin API does.
 
 An import in a Seller context creates Products and ProductOptionGroups owned by the Seller, the
 types a Seller may own, and writes the prices to the Seller's base lists, which the Seller must
@@ -31,10 +30,9 @@ Store: a Seller's ProductVariants reach a Store through its Listings, which the 
 A Seller owns no Facets, so its Products and ProductVariants use global FacetValues, which the
 [Importer](/reference/typescript-api/import-export/importer#importer) finds by name. Like slugs and SKUs, the given FacetValue ids are not checked.
 
-The service is a singleton, and `initialize()` sets the context of every later call, which
-The `ctx` parameter on each import method (added in 4.0.0) lets callers pass a per-call
-[RequestContext](/reference/typescript-api/request/request-context#requestcontext) without calling `initialize()`, so concurrent imports do not share state.
-When `ctx` is omitted, `initialize()` sets the fallback context on this singleton instance.
+The service is a singleton and keeps no state for an import. Each import method takes the
+[RequestContext](/reference/typescript-api/request/request-context#requestcontext) of the import as its last parameter, so concurrent imports do not share
+state.
 
 The `update` methods let an import upsert: the [Importer](/reference/typescript-api/import-export/importer#importer) matches a ProductVariant by its
 SKU, among the ProductVariants with the same owner as the import, and updates it in place,
@@ -43,18 +41,17 @@ a new ProductVariant, with none of the old one's Store rows.
 
 ```ts title="Signature"
 class FastImporterService {
-    initialize(channelOrCtx?: Channel | RequestContext) => ;
-    isSharedImport: boolean
-    createProduct(input: CreateProductInput, ctx?: RequestContext) => Promise<ID>;
-    updateProduct(input: UpdateProductInput, ctx?: RequestContext) => Promise<ID>;
-    createProductOptionGroup(input: CreateProductOptionGroupInput, ctx?: RequestContext) => Promise<ID>;
-    createProductOption(input: CreateProductOptionInput, ctx?: RequestContext) => Promise<ID>;
-    addOptionGroupToProduct(productId: ID, optionGroupId: ID, ctx?: RequestContext) => ;
-    getProductOptionGroups(productId: ID, ctx?: RequestContext) => Promise<ProductOptionGroup[]>;
-    findProductOptionGroupByCode(code: string, ctx?: RequestContext) => Promise<ProductOptionGroup | undefined>;
-    findProductVariantsBySku(skus: string[], ctx?: RequestContext) => Promise<ProductVariantSkuMatch[]>;
-    createProductVariant(input: CreateProductVariantInput, ctx?: RequestContext) => Promise<ID>;
-    updateProductVariant(input: UpdateProductVariantInput, ctx?: RequestContext) => Promise<ID>;
+    initialize(_channelOrCtx?: unknown) => Promise<void>;
+    createProduct(input: CreateProductInput, ctx: RequestContext) => Promise<ID>;
+    updateProduct(input: UpdateProductInput, ctx: RequestContext) => Promise<ID>;
+    createProductOptionGroup(input: CreateProductOptionGroupInput, ctx: RequestContext) => Promise<ID>;
+    createProductOption(input: CreateProductOptionInput, ctx: RequestContext) => Promise<ID>;
+    addOptionGroupToProduct(productId: ID, optionGroupId: ID, ctx: RequestContext) => ;
+    getProductOptionGroups(productId: ID, ctx: RequestContext) => Promise<ProductOptionGroup[]>;
+    findProductOptionGroupByCode(code: string, ctx: RequestContext) => Promise<ProductOptionGroup | undefined>;
+    findProductVariantsBySku(skus: string[], ctx: RequestContext) => Promise<ProductVariantSkuMatch[]>;
+    createProductVariant(input: CreateProductVariantInput, ctx: RequestContext) => Promise<ID>;
+    updateProductVariant(input: UpdateProductVariantInput, ctx: RequestContext) => Promise<ID>;
 }
 ```
 
@@ -62,29 +59,18 @@ class FastImporterService {
 
 ### initialize
 
-<MemberInfo kind="method" type={`(channelOrCtx?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
+<MemberInfo kind="method" type={`(_channelOrCtx?: unknown) => Promise<void>`}   />
 
-This should be called prior to any of the import methods, as it establishes the
-default Channel as well as the context in which the new entities will be created.
-
-Without an argument, the import runs in the default Channel, in a global context: a shared
-import. A global RequestContext, or the default Channel, also gives a shared import. Another
-Channel, or a RequestContext which is not global, gives an import for that Channel's Store.
-See the description of this service. Since v4.0, it accepts a RequestContext, and an import
-without a Channel writes global data only.
-### isSharedImport
-
-<MemberInfo kind="property" type={`boolean`}  since="4.0.0"  />
-
-True if the import runs in a global context, and so writes only global data.
+Does nothing. Every import method takes the [RequestContext](/reference/typescript-api/request/request-context#requestcontext) of the import as its last
+parameter.
 ### createProduct
 
-<MemberInfo kind="method" type={`(input: CreateProductInput, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
+<MemberInfo kind="method" type={`(input: CreateProductInput, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
 
-Creates a Product. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+Creates a Product.
 ### updateProduct
 
-<MemberInfo kind="method" type={`(input: UpdateProductInput, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(input: UpdateProductInput, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}  since="4.0.0"  />
 
 Updates a Product which an earlier import created, as [FastImporterService](/reference/typescript-api/import-export/fast-importer-service#fastimporterservice) `createProduct()`
 creates one. Its translations are matched by language. Its FacetValues are replaced by the
@@ -92,35 +78,35 @@ given ones, and its Assets too if `assetIds` is given. In a shared import, it wr
 row; see the description of this service.
 ### createProductOptionGroup
 
-<MemberInfo kind="method" type={`(input: CreateProductOptionGroupInput, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
+<MemberInfo kind="method" type={`(input: CreateProductOptionGroupInput, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
 
-Creates a ProductOptionGroup. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+Creates a ProductOptionGroup.
 ### createProductOption
 
-<MemberInfo kind="method" type={`(input: CreateProductOptionInput, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
+<MemberInfo kind="method" type={`(input: CreateProductOptionInput, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
 
-Creates a ProductOption. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+Creates a ProductOption.
 ### addOptionGroupToProduct
 
-<MemberInfo kind="method" type={`(productId: <a href='/reference/typescript-api/common/id#id'>ID</a>, optionGroupId: <a href='/reference/typescript-api/common/id#id'>ID</a>, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
+<MemberInfo kind="method" type={`(productId: <a href='/reference/typescript-api/common/id#id'>ID</a>, optionGroupId: <a href='/reference/typescript-api/common/id#id'>ID</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
 
-Adds a ProductOptionGroup to a Product. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+Adds a ProductOptionGroup to a Product.
 ### getProductOptionGroups
 
-<MemberInfo kind="method" type={`(productId: <a href='/reference/typescript-api/common/id#id'>ID</a>, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a>[]>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(productId: <a href='/reference/typescript-api/common/id#id'>ID</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a>[]>`}  since="4.0.0"  />
 
 Returns the ProductOptionGroups of the Product, with their options and the translations of
 both, so that an import which updates the Product can reuse them.
 ### findProductOptionGroupByCode
 
-<MemberInfo kind="method" type={`(code: string, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a> | undefined>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(code: string, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a> | undefined>`}  since="4.0.0"  />
 
 Returns the ProductOptionGroup with the given code and the owner of the import (global in a
 shared import, the Store otherwise), with its options and the translations of both. With
 several, the oldest.
 ### findProductVariantsBySku
 
-<MemberInfo kind="method" type={`(skus: string[], ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/import-export/product-variant-sku-match#productvariantskumatch'>ProductVariantSkuMatch</a>[]>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(skus: string[], ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/import-export/product-variant-sku-match#productvariantskumatch'>ProductVariantSkuMatch</a>[]>`}  since="4.0.0"  />
 
 Returns the ProductVariants with the given SKUs whose Product has the owner of the import:
 global in a shared import, the Store otherwise, oldest first. Deleted ProductVariants and
@@ -128,12 +114,12 @@ Products are left out. The Admin API keeps SKUs unique per owner, but an import 
 them, so a SKU can have several variants; the [Importer](/reference/typescript-api/import-export/importer#importer) updates the oldest.
 ### createProductVariant
 
-<MemberInfo kind="method" type={`(input: CreateProductVariantInput, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
+<MemberInfo kind="method" type={`(input: CreateProductVariantInput, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />
 
-Creates a ProductVariant. Pass `ctx` (`@since 4.0.0`) to scope the call without relying on `initialize()`.
+Creates a ProductVariant.
 ### updateProductVariant
 
-<MemberInfo kind="method" type={`(input: UpdateProductVariantInput, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(input: UpdateProductVariantInput, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}  since="4.0.0"  />
 
 Updates a ProductVariant which an earlier import created. Its translations are matched by
 language. Its options and FacetValues are replaced by the given ones, and its Assets too if

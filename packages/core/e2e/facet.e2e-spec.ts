@@ -39,7 +39,6 @@ import {
     updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
-import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
@@ -551,12 +550,16 @@ describe('Facet resolver', () => {
             createdFacet = createFacet;
         });
 
+        // A Store reads the global Facets and its own. All but the Store's Facet are global.
         it('facets list in channel', async () => {
             const result = await adminClient.query(getFacetListDocument);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const all = await adminClient.query(getFacetListDocument);
+            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
 
-            const { items } = result.facets;
-            expect(items.length).toBe(1);
-            expect(items.map(i => i.code)).toEqual(['channel-facet']);
+            const codes = result.facets.items.map(i => i.code).sort();
+            expect(codes).toContain('channel-facet');
+            expect(codes).toEqual(all.facets.items.map(i => i.code).sort());
         });
 
         it('Product.facetValues in channel', async () => {
@@ -581,10 +584,9 @@ describe('Facet resolver', () => {
                 id: 'T_1',
             });
 
-            expect(product?.facetValues.map(fv => fv.code).sort()).toEqual([
-                'channel-value-1',
-                'channel-value-2',
-            ]);
+            expect(product?.facetValues.map(fv => fv.code).sort()).toEqual(
+                [brandFacet.values[0].code, 'channel-value-1', 'channel-value-2'].sort(),
+            );
         });
 
         it('ProductVariant.facetValues in channel', async () => {
@@ -592,13 +594,13 @@ describe('Facet resolver', () => {
                 id: 'T_1',
             });
 
-            expect(product?.variants[0].facetValues.map(fv => fv.code).sort()).toEqual([
-                'channel-value-1',
-                'channel-value-2',
-            ]);
+            expect(product?.variants[0].facetValues.map(fv => fv.code).sort()).toEqual(
+                [brandFacet.values[0].code, 'channel-value-1', 'channel-value-2'].sort(),
+            );
         });
 
-        it('updating Product facetValuesIds in channel only affects that channel', async () => {
+        // The Store reads the global value too, so it replaces it
+        it('updating Product facetValuesIds in channel replaces the values the Store reads', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             await adminClient.query(updateProductDocument, {
                 input: {
@@ -618,13 +620,10 @@ describe('Facet resolver', () => {
                 id: 'T_1',
             });
 
-            expect(productCD?.facetValues.map(fv => fv.code)).toEqual([
-                brandFacet.values[0].code,
-                createdFacet.values[0].code,
-            ]);
+            expect(productCD?.facetValues.map(fv => fv.code)).toEqual([createdFacet.values[0].code]);
         });
 
-        it('updating ProductVariant facetValuesIds in channel only affects that channel', async () => {
+        it('updating ProductVariant facetValuesIds in channel replaces the values the Store reads', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             await adminClient.query(updateProductVariantsDocument, {
                 input: [
@@ -649,31 +648,29 @@ describe('Facet resolver', () => {
             });
 
             expect(productCD?.variants.find(v => v.id === 'T_1')?.facetValues.map(fv => fv.code)).toEqual([
-                brandFacet.values[0].code,
                 createdFacet.values[0].code,
             ]);
         });
 
-        it(
-            'attempting to create FacetValue in Facet from another Channel throws',
-            assertThrowsWithMessage(async () => {
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-                await adminClient.query(createFacetValuesDocument, {
-                    input: [
-                        {
-                            facetId: brandFacet.id,
-                            code: 'channel-brand',
-                            translations: [{ languageCode: LanguageCode.en, name: 'Channel Brand' }],
-                        },
-                    ],
-                });
-            }, 'No Facet with the id "1" could be found'),
-        );
+        // A Store reads the global Facets, and can add its own values to them
+        it('creates a FacetValue of the Store in a global Facet', async () => {
+            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            const { createFacetValues } = await adminClient.query(createFacetValuesDocument, {
+                input: [
+                    {
+                        facetId: brandFacet.id,
+                        code: 'channel-brand',
+                        translations: [{ languageCode: LanguageCode.en, name: 'Channel Brand' }],
+                    },
+                ],
+            });
+            expect(createFacetValues.map(v => v.code)).toEqual(['channel-brand']);
+        });
 
         it('removing from channel with error', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: before } = await adminClient.query(getFacetListSimpleDocument);
-            expect(before.items).toEqual([{ id: 'T_4', name: 'Channel Facet' }]);
+            expect(before.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
 
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { removeFacetsFromChannel } = await adminClient.query(removeFacetsFromChannelDocument, {
@@ -696,13 +693,14 @@ describe('Facet resolver', () => {
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
-            expect(after.items).toEqual([{ id: 'T_4', name: 'Channel Facet' }]);
+            expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
         });
 
+        // The Store owns the Facet, so it still reads it without the Channel row
         it('force removing from channel', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: before } = await adminClient.query(getFacetListSimpleDocument);
-            expect(before.items).toEqual([{ id: 'T_4', name: 'Channel Facet' }]);
+            expect(before.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
 
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { removeFacetsFromChannel } = await adminClient.query(removeFacetsFromChannelDocument, {
@@ -717,13 +715,13 @@ describe('Facet resolver', () => {
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
-            expect(after.items).toEqual([]);
+            expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
         });
 
         it('assigning to channel', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: before } = await adminClient.query(getFacetListSimpleDocument);
-            expect(before.items).toEqual([]);
+            expect(before.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
 
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { assignFacetsToChannel } = await adminClient.query(assignFacetsToChannelDocument, {
@@ -737,7 +735,7 @@ describe('Facet resolver', () => {
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
-            expect(after.items).toEqual([{ id: 'T_4', name: 'Channel Facet' }]);
+            expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
         });
     });
 
