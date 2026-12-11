@@ -24,7 +24,7 @@ import { Transaction } from '../../decorators/transaction.decorator';
 /**
  * The scope of an Admin API request, as the ActiveScope type returns it.
  */
-interface ActiveScope {
+export interface ActiveScope {
     isGlobal: boolean;
     store?: Store;
     market?: Market;

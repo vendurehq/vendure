@@ -105,7 +105,7 @@ type ScopeSeller = ResultOf<typeof scopeSellerFragment>
 ```
 ## ScopeContextValue
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/providers/scope-provider.tsx" sourceLine="68" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/providers/scope-provider.tsx" sourceLine="66" packageName="@vendure/dashboard" since="4.0.0" />
 
 The active scope of the Dashboard and the means to change it. See [useScope](/reference/dashboard/hooks/use-scope#usescope).
 
@@ -115,7 +115,6 @@ interface ScopeContextValue {
     store: ScopeStore | undefined;
     market: ScopeMarket | undefined;
     seller: ScopeSeller | undefined;
-    salesChannel: ActiveScopeResult['salesChannel'] | undefined;
     isGlobal: boolean;
     canUseGlobal: boolean;
     coverage: ScopeCoverage;
@@ -148,11 +147,6 @@ interface ScopeContextValue {
 ### seller
 
 <MemberInfo kind="property" type={`<a href='/reference/dashboard/hooks/use-scope#scopeseller'>ScopeSeller</a> | undefined`}   />
-
-
-### salesChannel
-
-<MemberInfo kind="property" type={`ActiveScopeResult['salesChannel'] | undefined`}   />
 
 
 ### isGlobal

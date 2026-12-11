@@ -51,11 +51,6 @@ export const activeScopeDocument = graphql(
                 market {
                     ...ScopeMarket
                 }
-                salesChannel {
-                    id
-                    code
-                    token
-                }
                 seller {
                     ...ScopeSeller
                 }

@@ -103,7 +103,6 @@ describe('ScopeProvider', () => {
                         isGlobal: scope?.kind === 'GLOBAL',
                         store: scope?.storeId ? store(scope.storeId) : null,
                         market: null,
-                        salesChannel: null,
                         seller: null,
                     },
                 };

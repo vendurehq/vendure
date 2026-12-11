@@ -133,12 +133,20 @@ const activeScopeDocument = graphql(`
             market {
                 code
             }
-            salesChannel {
-                id
-            }
             seller {
                 id
                 name
+            }
+        }
+    }
+`);
+
+const activeScopeSalesChannelDocument = graphql(`
+    query ActiveScopeSalesChannel {
+        activeScope {
+            salesChannel {
+                id
+                token
             }
         }
     }
@@ -607,7 +615,22 @@ describe('Store Admin API', () => {
                 seller: null,
             });
             const { store } = await adminClient.query(storeDocument, { id: storeB.storeId });
-            expect(activeScope.salesChannel?.id).toBe(store?.defaultSalesChannel.id);
+            const { activeScope: withSalesChannel } = await adminClient.query(
+                activeScopeSalesChannelDocument,
+            );
+            expect(withSalesChannel.salesChannel?.id).toBe(store?.defaultSalesChannel.id);
+        });
+
+        it("returns the SalesChannel only with a SalesChannel permission in the request's Store", async () => {
+            await loginAs('split-admin');
+            adminClient.setStoreHeader(storeA.storeId);
+            const { activeScope } = await adminClient.query(activeScopeSalesChannelDocument);
+            expect(activeScope.salesChannel?.token).toBe(storeA.token);
+            // split-admin covers store B, but holds only ReadProduct there
+            adminClient.setStoreHeader(storeB.storeId);
+            await expect(adminClient.query(activeScopeSalesChannelDocument)).rejects.toThrow(NOT_AUTHORIZED);
+            const { activeScope: withoutSalesChannel } = await adminClient.query(activeScopeDocument);
+            expect(withoutSalesChannel.store?.id).toBe(storeB.storeId);
         });
 
         it('has the Seller of a Seller header, with no Store', async () => {
@@ -641,6 +664,8 @@ describe('Store Admin API', () => {
                 store: { id: marketplace.megaMart.id },
                 seller: { id: marketplace.acme.id },
             });
+            // A Seller context grants only Seller permissions, which don't read the Store's SalesChannel
+            await expect(adminClient.query(activeScopeSalesChannelDocument)).rejects.toThrow(NOT_AUTHORIZED);
         });
     });
 
