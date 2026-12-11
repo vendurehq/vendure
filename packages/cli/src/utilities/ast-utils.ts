@@ -1,6 +1,6 @@
 import fs from 'fs-extra';
 import path from 'node:path';
-import { Directory, Node, Project, ProjectOptions, ScriptKind, SourceFile } from 'ts-morph';
+import { Directory, Node, Project, ProjectOptions, SourceFile } from 'ts-morph';
 
 import { defaultManipulationSettings } from '../constants.js';
 import { EntityRef } from '../shared/entity-ref.js';
@@ -180,10 +180,9 @@ export function getRelativeImportPath(locations: {
 
 export function createFile(project: Project, templatePath: string, filePath: string) {
     const template = fs.readFileSync(templatePath, 'utf-8');
-    const file = project.createSourceFile(filePath, template, {
-        overwrite: true,
-        scriptKind: ScriptKind.TS,
-    });
+    // The script kind follows the extension of `filePath`. A `.tsx` file must be parsed as TSX,
+    // or organizeImports() does not see the JSX uses and removes their imports.
+    const file = project.createSourceFile(filePath, template, { overwrite: true });
     project.resolveSourceFileDependencies();
     return file;
 }
