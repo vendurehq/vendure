@@ -149,7 +149,7 @@ describe('MCP tool-call logging', () => {
         expect(row.actor).not.toBeNull(); // stringified user id
         // An admin approval records the channel the approver was on, so its calls are logged
         // against that channel, here the default channel the flow was approved from.
-        expect(String(row.channelId)).toBe(String(adminCtx.channelId));
+        expect(String(row.channelId)).toBe(String(adminCtx.storeId));
     });
 
     it("hides an admin grant's activity from the log and stats of another channel", async () => {
@@ -195,7 +195,7 @@ describe('MCP tool-call logging', () => {
             headers: {
                 'content-type': 'application/json',
                 Authorization: `Bearer ${adminClient.getAuthToken()}`,
-                'vendure-token': created.token,
+                'vendure-sales-channel-token': created.token,
             },
             body: JSON.stringify({
                 query: `query {
@@ -245,7 +245,7 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
     const adminApiUrl = () => `${baseUrl()}/${config.apiOptions.adminApiPath ?? 'admin-api'}`;
 
     let superAdminToken: string;
-    let defaultChannelGqlId: string;
+    let defaultStoreGqlId: string;
 
     beforeAll(async () => {
         McpPlugin.init(options);
@@ -262,7 +262,7 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
                 }
             }
         `);
-        defaultChannelGqlId = activeScope.store.id;
+        defaultStoreGqlId = activeScope.store.id;
 
         await postMcp(baseUrl(), 'shop', callTool('shop_ping', { text: 'jane.doe@example.com' }, 1));
     }, TEST_SETUP_TIMEOUT_MS);
@@ -287,7 +287,7 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
 
     it('an admin with only ReadMcpServer sees metadata but gets null input/output/clientIp', async () => {
         const limitedToken = await provisionAdmin(
-            { adminClient, adminApiUrl: adminApiUrl(), channelId: defaultChannelGqlId },
+            { adminClient, adminApiUrl: adminApiUrl(), storeId: defaultStoreGqlId },
             'mcp-read-only-log',
             ['ReadMcpServer'],
         );
@@ -306,7 +306,7 @@ describe('MCP tool-call log input/output permission gating (full capture)', () =
 
     it('an admin without ReadCustomer cannot filter or sort the list by clientIp', async () => {
         const limitedToken = await provisionAdmin(
-            { adminClient, adminApiUrl: adminApiUrl(), channelId: defaultChannelGqlId },
+            { adminClient, adminApiUrl: adminApiUrl(), storeId: defaultStoreGqlId },
             'mcp-read-only-log-filter',
             ['ReadMcpServer'],
         );

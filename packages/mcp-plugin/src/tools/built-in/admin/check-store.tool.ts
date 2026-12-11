@@ -39,9 +39,6 @@ export class CheckStoreTool implements McpToolHandler<CheckStoreInput> {
 
     execute(ctx: RequestContext, input: CheckStoreInput) {
         const options = input.storeIds ? { storeIds: input.storeIds, channelIds: input.storeIds } : {};
-        return this.storeReadinessService.check(
-            ctx,
-            options as Parameters<StoreReadinessService['check']>[1],
-        );
+        return this.storeReadinessService.check(ctx, options);
     }
 }

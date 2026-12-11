@@ -9,7 +9,6 @@ import {
     TransactionalConnection,
     Importer,
     Populator,
-    ChannelService,
     ProductService,
 } from '@vendure/core';
 import fs from 'fs';
@@ -28,7 +27,6 @@ export class SupplierStockAdminResolver {
         private readonly supplierStockService: SupplierStockService,
         private readonly connection: TransactionalConnection,
         private readonly populator: Populator,
-        private readonly channelService: ChannelService,
         private readonly productService: ProductService,
         private readonly importer: Importer,
     ) {}
@@ -47,8 +45,7 @@ export class SupplierStockAdminResolver {
     }
 
     private async initVendureData(@Ctx() ctx: RequestContext) {
-        const channel = await this.channelService.getDefaultChannel();
-        await this.populator.populateInitialData(initialData, channel);
+        await this.populator.populateInitialData(initialData);
 
         const assetsDir = path.join(__dirname, '../../../../mock-data');
         const productsCsvPath = path.join(assetsDir, '/data-sources/products.csv');
@@ -67,7 +64,7 @@ export class SupplierStockAdminResolver {
         }
         Logger.info(`Imported ${importResult.imported} products`, LOGGER_CTX);
 
-        await this.populator.populateCollections(initialData, channel);
+        await this.populator.populateCollections(initialData);
     }
 
     @Mutation()

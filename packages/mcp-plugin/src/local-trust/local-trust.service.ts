@@ -175,14 +175,17 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
      * The superadmin context for a local-trust MCP call. It carries the superadmin's permissions
      * but no session row. The store comes from the sales channel token, or is global when none is sent.
      */
-    async createRequestContext(req: I18nRequest, channelToken: string | undefined): Promise<RequestContext> {
+    async createRequestContext(
+        req: I18nRequest,
+        salesChannelToken: string | undefined,
+    ): Promise<RequestContext> {
         const user = await this.getSuperadmin();
         return this.requestContextService.create({
             req,
             apiType: 'admin',
             user,
-            channelOrToken: channelToken,
-            isGlobal: !channelToken ? true : undefined,
+            channelOrToken: salesChannelToken,
+            isGlobal: !salesChannelToken ? true : undefined,
             languageCode: getLanguageCodeFromQuery(req),
         });
     }

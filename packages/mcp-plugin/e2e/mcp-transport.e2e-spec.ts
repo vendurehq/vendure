@@ -30,7 +30,7 @@ const TOKEN_SECRET = 'mcp-transport-secret-0000000000000000000000';
 const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
-const CHANNEL_TOKEN_HEADER = 'vendure-token';
+const SALES_CHANNEL_TOKEN_HEADER = 'vendure-sales-channel-token';
 
 /** Anonymous session rows are the thing an unmetered public endpoint accumulates, so tests count them. */
 const countAnonymousSessions = (server: TestServer) =>
@@ -147,7 +147,7 @@ describe('MCP transport (auth, session, channel, destructive)', () => {
         const defaultChannelId = defaultCall.body.result.structuredContent.channelId;
 
         const scoped = await postMcp(baseUrl(), 'shop', callTool('shop_ping', {}, 2), {
-            headers: { [CHANNEL_TOKEN_HEADER]: secondChannelToken as string },
+            headers: { [SALES_CHANNEL_TOKEN_HEADER]: secondChannelToken as string },
         });
         const scopedChannelId = scoped.body.result.structuredContent.channelId;
         expect(scopedChannelId).toBeTruthy();

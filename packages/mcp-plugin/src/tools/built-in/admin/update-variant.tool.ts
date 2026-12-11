@@ -61,7 +61,7 @@ export class UpdateVariantTool implements McpToolHandler<UpdateVariantToolInput>
         await this.customFieldInput.assertWritable(ctx, 'ProductVariant', input.input.customFields);
         const existing = await this.productVariantService.findOne(ctx, input.id, []);
         if (!existing) {
-            throw new UserInputError(`Product variant ${input.id} is not available in the active channel.`);
+            throw new UserInputError(`Product variant ${input.id} is not available in the active store.`);
         }
         const [variant] = await this.productVariantService.update(ctx, [{ ...input.input, id: input.id }]);
         const { stockOnHand } = await this.stockLevelService.getAvailableStock(ctx, variant.id);

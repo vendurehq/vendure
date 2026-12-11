@@ -53,14 +53,18 @@ describe('SetActiveStoreTool', () => {
     it('returns the token and the header to send it in under local trust, and stores nothing', async () => {
         const { tool, update } = build();
 
-        const result = await tool.execute(ctxWithStoreAccess(2), { token: 'st-2' }, {
-            localTrust: true,
-        } as any);
+        const result = await tool.execute(
+            ctxWithStoreAccess(2),
+            { token: 'st-2' },
+            {
+                localTrust: true,
+            },
+        );
 
         expect(result).toEqual({
             store: { id: 2, code: 'store-2', token: 'st-2' },
-            channelToken: 'st-2',
-            channelTokenHeader: 'x-sales-channel',
+            salesChannelToken: 'st-2',
+            salesChannelTokenHeader: 'x-sales-channel',
         });
         expect(update).not.toHaveBeenCalled();
     });
@@ -83,14 +87,18 @@ describe('SetActiveStoreTool', () => {
             fallbackConfig,
         );
 
-        const result = await fallbackTool.execute(ctxWithStoreAccess(2), { token: 'st-2' }, {
-            localTrust: true,
-        } as any);
+        const result = await fallbackTool.execute(
+            ctxWithStoreAccess(2),
+            { token: 'st-2' },
+            {
+                localTrust: true,
+            },
+        );
 
         expect(result).toEqual({
             store: { id: 2, code: 'store-2', token: 'st-2' },
-            channelToken: 'st-2',
-            channelTokenHeader: 'x-shop-channel',
+            salesChannelToken: 'st-2',
+            salesChannelTokenHeader: 'x-shop-channel',
         });
         expect(update).not.toHaveBeenCalled();
     });

@@ -289,15 +289,15 @@ export async function setUpSearchContractFixture(
     env: SearchContractEnvironment,
 ): Promise<SearchContractFixture> {
     const { adminClient } = env;
-    const startToken = adminClient.getChannelToken();
+    const startToken = adminClient.getSalesChannelToken();
     const startStoreHeader = adminClient.getStoreHeader();
-    adminClient.setChannelToken(null);
+    adminClient.setSalesChannelToken(null);
     adminClient.setStoreHeader(undefined);
     try {
         return await createFixture(env, adminClient);
     } finally {
         adminClient.setStoreHeader(startStoreHeader);
-        adminClient.setChannelToken(startToken);
+        adminClient.setSalesChannelToken(startToken);
     }
 }
 

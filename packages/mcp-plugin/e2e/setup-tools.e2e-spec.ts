@@ -598,7 +598,7 @@ describe('MCP setup-entity admin tools', () => {
             expect(refused.content[0].text).toContain('is a system role and cannot be deleted');
         });
 
-        it('refuses the active store and the default store, and deletes another store', async () => {
+        it('refuses the active store and the store which core keeps, and deletes another store', async () => {
             const { store } = await call('create_store', {
                 input: {
                     code: 'mcp-temporary-store',
@@ -624,15 +624,19 @@ describe('MCP setup-entity admin tools', () => {
                 expect(switched.body.result.isError).toBeUndefined();
             };
 
-            // While the new store is active, deleting it is refused, and so is the default store.
+            // While the new store is active, deleting it is refused, and so is the store which core keeps.
             await switchTo('mcp-temporary-store-token');
             try {
                 const active = await callRaw('delete_store', { id: store.id });
                 expect(active.isError).toBe(true);
                 expect(active.content[0].text).toContain('"mcp-temporary-store" is the active store');
-                const defaultRefused = await callRaw('delete_store', { id: defaultStore.id });
+                const defaultRefused = await deleteWithConsent(
+                    'delete_store',
+                    { id: defaultStore.id },
+                    `Delete store "${defaultStore.code}"`,
+                );
                 expect(defaultRefused.isError).toBe(true);
-                expect(defaultRefused.content[0].text).toContain('The default store cannot be deleted');
+                expect(defaultRefused.content[0].text).toContain('cannot be deleted');
             } finally {
                 await switchTo(defaultStore.token);
             }

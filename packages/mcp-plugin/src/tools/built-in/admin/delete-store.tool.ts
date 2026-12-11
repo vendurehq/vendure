@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     EntityNotFoundError,
     idsAreEqual,
@@ -24,7 +23,7 @@ type DeleteStoreToolInput = z.infer<typeof deleteStoreInput>;
     name: 'delete_store',
     toolset: 'admin',
     description:
-        'Delete a store, with its markets, sales channels and the roles it owns. The default store and the active store cannot be deleted. ' +
+        'Delete a store, with its markets, sales channels and the roles it owns. The active store cannot be deleted. ' +
         'MCP grants whose active store it is are revoked on their next call, and admin sessions in it are signed out.',
     keywords: ['delete a store', 'remove a storefront for good', 'permanently remove a shop', 'drop a store'],
     permissions: [Permission.DeleteStore],
@@ -56,9 +55,6 @@ export class DeleteStoreTool implements McpToolHandler<DeleteStoreToolInput> {
         const store = await this.storeService.findOne(ctx, id);
         if (!store) {
             throw new EntityNotFoundError('Store', id);
-        }
-        if (store.code === DEFAULT_CHANNEL_CODE) {
-            throw new UserInputError('The default store cannot be deleted.');
         }
         if (ctx.store && idsAreEqual(store.id, ctx.store.id)) {
             throw new UserInputError(

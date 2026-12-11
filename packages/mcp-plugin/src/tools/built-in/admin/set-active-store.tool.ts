@@ -37,7 +37,7 @@ type SetActiveStoreInput = z.infer<typeof setActiveStoreInput>;
     toolset: 'admin',
     description:
         'Set the active store for this MCP grant by store id or sales channel token. Under local trust the server ' +
-        'keeps no state: send the returned channelToken in the returned channelTokenHeader on later calls.',
+        'keeps no state: send the returned salesChannelToken in the returned salesChannelTokenHeader on later calls.',
     keywords: [
         'switch to another store',
         'change the active store',
@@ -76,8 +76,8 @@ export class SetActiveStoreTool implements McpToolHandler<SetActiveStoreInput> {
             const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
             return {
                 store: serializedStore,
-                channelToken: serializedStore.token,
-                channelTokenHeader: salesChannelTokenKey ?? channelTokenKey,
+                salesChannelToken: serializedStore.token,
+                salesChannelTokenHeader: salesChannelTokenKey ?? channelTokenKey,
             };
         }
         // Update only channelId so a concurrent token refresh cannot overwrite rotated hashes.

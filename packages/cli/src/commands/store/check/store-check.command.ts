@@ -8,7 +8,7 @@ import { storeCheckErrors } from './store-check.errors.js';
 // Not an MCP tool: the McpPlugin has `check_store`, which runs the same check on the server.
 export const storeCheckDefinition = defineCommand({
     path: ['store', 'check'],
-    description: 'Check whether each channel of the running dev server can take an order',
+    description: 'Check whether each store of the running dev server can take an order',
     keywords: ['readiness', 'setup', 'tax', 'shipping', 'payment', 'onboarding'],
     behavior: 'readonly',
     expose: { mcp: false },

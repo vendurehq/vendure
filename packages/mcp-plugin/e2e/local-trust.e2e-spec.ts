@@ -327,8 +327,8 @@ describe('Local trust on a dev server the CLI started', () => {
             expect(switched.body.result.isError).toBeUndefined();
             expect(switched.body.result.structuredContent).toEqual({
                 store: { id: store.id, code: store.code, token: store.token },
-                channelToken: store.token,
-                channelTokenHeader: 'vendure-sales-channel-token',
+                salesChannelToken: store.token,
+                salesChannelTokenHeader: 'vendure-sales-channel-token',
             });
         });
 
@@ -351,7 +351,7 @@ describe('Local trust on a dev server the CLI started', () => {
 
             await postMcp(baseUrl, 'admin', callTool('list_stores', {}, 1), {
                 ...asLocal,
-                headers: { [config.apiOptions.channelTokenKey]: created.token },
+                headers: { [String(config.apiOptions.salesChannelTokenKey)]: created.token },
             });
             expect(String(await channelOfLastCall())).toBe(String(secondChannelId));
 
@@ -359,13 +359,13 @@ describe('Local trust on a dev server the CLI started', () => {
             expect(String(await channelOfLastCall())).not.toBe(String(secondChannelId));
         });
 
-        // The Developer MCP clears its active channel when the server refuses the token with this
+        // The Developer MCP clears its active store when the server refuses the token with this
         // message (packages/cli/src/command-host/mcp/admin-proxy.ts), so a reword must change both.
         // With one channel, core falls back to it for any token; the test above adds a second.
         it('refuses an unknown channel token with a 400 that names the sales channel', async () => {
             const refused = await postMcp(baseUrl, 'admin', callTool('list_stores'), {
                 ...asLocal,
-                headers: { 'vendure-token': 'no-such-channel-token' },
+                headers: { 'vendure-sales-channel-token': 'no-such-channel-token' },
             });
             expect(refused.status).toBe(400);
             expect(refused.body.message).toMatch(/sales channel/);
