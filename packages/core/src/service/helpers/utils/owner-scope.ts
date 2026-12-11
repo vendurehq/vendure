@@ -182,12 +182,13 @@ export function isOwnedBySameOwnerOrGlobal(entity: Owned, other: Owned): boolean
 }
 
 /**
- * The Store of the context: `ctx.storeId`, which throws without a Store.
+ * The Store of the context. A context without one has the Store of its Channel.
  *
  * @internal
  */
 export function getStoreIdOfContext(ctx: RequestContext): ID {
-    return ctx.storeId;
+    // TODO(v4-channels P11-2): every context which needs a Store has one once Channel goes.
+    return ctx.store?.id ?? getStoreIdOfChannel(ctx.channelId);
 }
 
 /**
