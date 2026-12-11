@@ -3,11 +3,13 @@ import { addDays, endOfDay, format, startOfDay } from 'date-fns';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DashboardMetricType } from '../types.js';
+
 import { MetricsService } from './metrics.service.js';
 
 describe('Dashboard MetricsService', () => {
     const queryBuilder = {
         select: vi.fn(),
+        setParameters: vi.fn(),
         addSelect: vi.fn(),
         innerJoin: vi.fn(),
         where: vi.fn(),
@@ -17,11 +19,13 @@ describe('Dashboard MetricsService', () => {
         getRawMany: vi.fn(),
     };
     const repository = {
+        metadata: { findColumnWithPropertyName: vi.fn(() => ({ type: Date })) },
         createQueryBuilder: vi.fn(() => queryBuilder),
     };
     const connection = {
         getRepository: vi.fn(() => repository),
         rawConnection: {
+            driver: { preparePersistentValue: vi.fn((date: Date) => date) },
             options: {
                 type: 'postgres',
             },
@@ -37,6 +41,7 @@ describe('Dashboard MetricsService', () => {
         connection.rawConnection.options.type = 'postgres';
         for (const method of [
             queryBuilder.select,
+            queryBuilder.setParameters,
             queryBuilder.addSelect,
             queryBuilder.innerJoin,
             queryBuilder.where,
@@ -45,6 +50,58 @@ describe('Dashboard MetricsService', () => {
             queryBuilder.orderBy,
         ]) {
             method.mockReturnValue(queryBuilder);
+        }
+    });
+
+    it.each(['2026-09-05', '2026-09-06', '2026-09-07'])(
+        'uses calendar midnights after Santiago DST starting %s',
+        async start => {
+            queryBuilder.getRawMany.mockResolvedValue([]);
+            const service = new MetricsService(connection as unknown as TransactionalConnection);
+            await service.getMetrics(ctx, {
+                startDate: `${start}T12:00:00-03:00`,
+                endDate: '2026-09-08T12:00:00-03:00',
+                timeZone: 'America/Santiago',
+                types: [DashboardMetricType.OrderCount],
+            });
+            const parameters = queryBuilder.setParameters.mock.calls[0][0];
+            const dayKey = Object.keys(parameters).find(key => parameters[key] === '2026-09-07');
+            if (dayKey === undefined) {
+                throw new Error('Missing September 7 metric bucket');
+            }
+            const index = dayKey.replace('dayKey', '');
+            expect(parameters[`dayStart${index}`].toISOString()).toBe('2026-09-07T03:00:00.000Z');
+            expect(parameters[`dayEnd${index}`].toISOString()).toBe('2026-09-08T03:00:00.000Z');
+        },
+    );
+
+    // #6215 - midnight conversion must not depend on the server timezone.
+    it('keeps all Santiago DST intervals non-empty with a New York server', async () => {
+        const originalTZ = process.env.TZ;
+        process.env.TZ = 'America/New_York';
+        try {
+            queryBuilder.getRawMany.mockResolvedValue([]);
+            const service = new MetricsService(connection as unknown as TransactionalConnection);
+            await service.getMetrics(ctx, {
+                startDate: '2026-09-05T12:00:00Z',
+                endDate: '2026-09-07T12:00:00Z',
+                timeZone: 'America/Santiago',
+                types: [DashboardMetricType.OrderCount],
+            });
+            const parameters = queryBuilder.setParameters.mock.calls[0][0];
+            const boundaries = [
+                '2026-09-05T04:00:00.000Z',
+                '2026-09-06T04:00:00.000Z',
+                '2026-09-07T03:00:00.000Z',
+                '2026-09-08T03:00:00.000Z',
+            ];
+            for (let i = 0; i < 3; i++) {
+                expect(parameters[`dayStart${i}`].toISOString()).toBe(boundaries[i]);
+                expect(parameters[`dayEnd${i}`].toISOString()).toBe(boundaries[i + 1]);
+            }
+        } finally {
+            if (originalTZ === undefined) delete process.env.TZ;
+            else process.env.TZ = originalTZ;
         }
     });
 
@@ -88,9 +145,7 @@ describe('Dashboard MetricsService', () => {
             'COALESCE(ROUND(AVG(order.subTotalWithTax + order.shippingWithTax)), 0)',
             'averageOrderValue',
         );
-        expect(queryBuilder.groupBy).toHaveBeenCalledWith(
-            `TO_CHAR(order.orderPlacedAt, 'YYYY-MM-DD')`,
-        );
+        expect(queryBuilder.groupBy).toHaveBeenCalledWith(`TO_CHAR(order.orderPlacedAt, 'YYYY-MM-DD')`);
         expect(queryBuilder.getRawMany).toHaveBeenCalledOnce();
     });
 
@@ -132,10 +187,10 @@ describe('Dashboard MetricsService', () => {
             channelId: ctx.channelId,
         });
         expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(1, 'order.orderPlacedAt >= :startDate', {
-            startDate: normalizedStart.toISOString(),
+            startDate: normalizedStart,
         });
         expect(queryBuilder.andWhere).toHaveBeenNthCalledWith(2, 'order.orderPlacedAt <= :endDate', {
-            endDate: normalizedEnd.toISOString(),
+            endDate: normalizedEnd,
         });
     });
 

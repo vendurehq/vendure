@@ -5,9 +5,10 @@ export const orderChartDataQuery = graphql(`
         $types: [DashboardMetricType!]!
         $startDate: DateTime!
         $endDate: DateTime!
+        $timeZone: String
     ) {
         dashboardMetricSummary(
-            input: { types: $types, startDate: $startDate, endDate: $endDate }
+            input: { types: $types, startDate: $startDate, endDate: $endDate, timeZone: $timeZone }
         ) {
             type
             entries {

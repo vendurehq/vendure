@@ -23,4 +23,10 @@ export interface DashboardMetricSummaryInput {
     refresh?: boolean;
     startDate: string;
     endDate: string;
+    /**
+     * IANA timezone used for calendar day boundaries and entry labels.
+     * Omit (or pass null) to retain server-local day boundaries and database-day grouping.
+     * Empty and unsupported timezone names are rejected with USER_INPUT_ERROR.
+     */
+    timeZone?: string | null;
 }
