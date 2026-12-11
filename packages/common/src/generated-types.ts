@@ -672,9 +672,12 @@ export type ChannelSortParameter = {
   id?: InputMaybe<SortOrder>;
   /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
   outOfStockThreshold?: InputMaybe<SortOrder>;
+  pricesIncludeTax?: InputMaybe<SortOrder>;
   /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
   taxCountryCode?: InputMaybe<SortOrder>;
   token?: InputMaybe<SortOrder>;
+  /** Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose `trackInventory` is `INHERIT`. Since 4.0.0 */
+  trackInventory?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
 };
 
@@ -784,6 +787,8 @@ export type CollectionSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   description?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
+  inheritFilters?: InputMaybe<SortOrder>;
+  isPrivate?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   parentId?: InputMaybe<SortOrder>;
   position?: InputMaybe<SortOrder>;
@@ -915,6 +920,7 @@ export type CountryListOptions = {
 export type CountrySortParameter = {
   code?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
+  enabled?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   parentId?: InputMaybe<SortOrder>;
@@ -2417,6 +2423,7 @@ export type FacetSortParameter = {
   code?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
+  isPrivate?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
 };
@@ -2669,6 +2676,7 @@ export type HistoryEntryListOptions = {
 export type HistoryEntrySortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
+  isPublic?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
 };
 
@@ -2879,6 +2887,7 @@ export type JobSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   duration?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
+  isSettled?: InputMaybe<SortOrder>;
   progress?: InputMaybe<SortOrder>;
   queueName?: InputMaybe<SortOrder>;
   retries?: InputMaybe<SortOrder>;
@@ -3460,6 +3469,9 @@ export type MarketSortParameter = {
   code?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
+  /** True for the Store's default Market, the Market of requests which name none */
+  isDefault?: InputMaybe<SortOrder>;
+  pricesIncludeTax?: InputMaybe<SortOrder>;
   storeId?: InputMaybe<SortOrder>;
   /** The code of the country whose tax rate the Market's tax-inclusive prices include */
   taxCountryCode?: InputMaybe<SortOrder>;
@@ -3665,7 +3677,8 @@ export type Mutation = {
   createFacetValues: Array<FacetValue>;
   /**
    * Create the Listing of a Seller for a ProductVariant in a Store. It starts as PENDING, and is on
-   * sale once the Store approves it with setListingStatus. Since 4.0.0
+   * sale once the Store approves it with setListingStatus, unless the ListingApprovalStrategy
+   * approves it at once. Since 4.0.0
    */
   createListing: Listing;
   /**
@@ -5806,6 +5819,8 @@ export type OrderProcessState = {
 };
 
 export type OrderSortParameter = {
+  /** An order is active as long as the payment process has not been completed */
+  active?: InputMaybe<SortOrder>;
   aggregateOrderId?: InputMaybe<SortOrder>;
   /** A unique code for the Order */
   code?: InputMaybe<SortOrder>;
@@ -6072,6 +6087,7 @@ export type PaymentMethodSortParameter = {
   code?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   description?: InputMaybe<SortOrder>;
+  enabled?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
@@ -6594,10 +6610,15 @@ export type PriceListListOptions = {
 export type PriceListSortParameter = {
   code?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
+  enabled?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
+  /** True for the base list of its owner and currency */
+  isBase?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   /** A percentage applied to the base price of every variant without an entry. A positive number is a discount. */
   percentageAdjustment?: InputMaybe<SortOrder>;
+  /** Whether the amounts include tax. Null means the Market's setting applies. */
+  pricesIncludeTax?: InputMaybe<SortOrder>;
   priority?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
   validFrom?: InputMaybe<SortOrder>;
@@ -6898,6 +6919,12 @@ export type ProductOptionTranslationInput = {
 export type ProductSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   description?: InputMaybe<SortOrder>;
+  enabled?: InputMaybe<SortOrder>;
+  /**
+   * Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
+   * also enabled globally (`enabled`).
+   */
+  enabledInChannel?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   slug?: InputMaybe<SortOrder>;
@@ -7163,6 +7190,12 @@ export type ProductVariantPrice = {
 
 export type ProductVariantSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
+  enabled?: InputMaybe<SortOrder>;
+  /**
+   * Whether the ProductVariant is enabled in the active Channel. It is available in the Channel only if it is
+   * also enabled globally (`enabled`).
+   */
+  enabledInChannel?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   outOfStockThreshold?: InputMaybe<SortOrder>;
@@ -7196,7 +7229,15 @@ export type ProductVariantSortParameter = {
    * the lines of active Orders, and the holds made by plugins. Since 4.0.0
    */
   stockReserved?: InputMaybe<SortOrder>;
+  /**
+   * Whether stock limits apply to this ProductVariant in the active Channel: false when any
+   * StockLevel the StockLocationStrategy counts does not track inventory, so the variant can be
+   * sold and fulfilled without limit.
+   */
+  tracksInventory?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
+  /** When true, the `outOfStockThreshold` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings */
+  useGlobalOutOfStockThreshold?: InputMaybe<SortOrder>;
 };
 
 /**
@@ -7300,6 +7341,7 @@ export type PromotionSortParameter = {
   couponCode?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   description?: InputMaybe<SortOrder>;
+  enabled?: InputMaybe<SortOrder>;
   endsAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
@@ -7379,6 +7421,7 @@ export type ProvinceListOptions = {
 export type ProvinceSortParameter = {
   code?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
+  enabled?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   parentId?: InputMaybe<SortOrder>;
@@ -7497,8 +7540,9 @@ export type Query = {
    *
    * With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
    * has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
-   * them to that Store, so a Store the Seller doesn't sell in gives an empty list. A context which
-   * is not global only sees the Markets of its own Store. Since 4.0.0
+   * them to that Store, so a Store the Seller doesn't sell in gives an empty list. A Store context
+   * only sees the Markets of its own Store. A Seller context, which needs ReadPriceList, may only
+   * pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
    */
   markets: MarketList;
   me?: Maybe<CurrentUser>;
@@ -8580,6 +8624,8 @@ export type SalesChannelSortParameter = {
   code?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
+  /** True for the Store's default SalesChannel, the SalesChannel of its Channel */
+  isDefault?: InputMaybe<SortOrder>;
   storeId?: InputMaybe<SortOrder>;
   /** The token which Shop API requests send to name the SalesChannel */
   token?: InputMaybe<SortOrder>;
@@ -9016,6 +9062,11 @@ export type ShippingMethodSelectionInput = {
 };
 
 export type ShippingMethodSortParameter = {
+  /**
+   * Whether a Store-owned method also ships the lines of Sellers. Otherwise it ships only the
+   * shop's own lines, and a Seller's method only that Seller's lines. Since 4.0.0
+   */
+  availableToSellers?: InputMaybe<SortOrder>;
   code?: InputMaybe<SortOrder>;
   createdAt?: InputMaybe<SortOrder>;
   description?: InputMaybe<SortOrder>;
@@ -9410,6 +9461,8 @@ export type StoreSortParameter = {
   id?: InputMaybe<SortOrder>;
   /** The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold */
   outOfStockThreshold?: InputMaybe<SortOrder>;
+  /** Whether inventory is tracked for the variants whose trackInventory is INHERIT */
+  trackInventory?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
 };
 
@@ -9626,6 +9679,7 @@ export type TaxCategoryListOptions = {
 export type TaxCategorySortParameter = {
   createdAt?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
+  isDefault?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
 };
@@ -9696,6 +9750,7 @@ export type TaxRateListOptions = {
 
 export type TaxRateSortParameter = {
   createdAt?: InputMaybe<SortOrder>;
+  enabled?: InputMaybe<SortOrder>;
   id?: InputMaybe<SortOrder>;
   name?: InputMaybe<SortOrder>;
   updatedAt?: InputMaybe<SortOrder>;
