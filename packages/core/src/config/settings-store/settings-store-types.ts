@@ -240,13 +240,11 @@ export const SettingsStoreScopes = {
      * @description
      * Channel-specific scoping - separate values per channel.
      *
-     * Since 4.0.0, the value is kept per Store, under the id of the Channel the Store mirrors. Like
-     * `store`, it throws in a context without a Store and in a Seller context.
+     * The key is `channel:<id>`, where the id is that of the Store, which is the id of the Channel
+     * it mirrors. Like `store`, it throws in a context without a Store and in a Seller context.
      */
     // TODO(v4-channels P11-2): remove legacy channel scope after cutover.
-    channel: ({ ctx }: { ctx: RequestContext }): string =>
-        // A Store has the id of the Channel it mirrors, so values stored before 4.0 keep their key
-        `channel:${getSharedStoreScopeId(ctx, 'channel')}`,
+    channel: ({ ctx }: { ctx: RequestContext }): string => `channel:${getSharedStoreScopeId(ctx, 'channel')}`,
 
     /**
      * @description

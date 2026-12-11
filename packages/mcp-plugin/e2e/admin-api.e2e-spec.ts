@@ -523,8 +523,10 @@ describe('MCP admin API', () => {
                 },
             );
             expect(directSettingsWrite.data?.setSettingsStoreValue?.result).toBe(false);
+            // The field is global, so a Store role assignment cannot write it, before the readonly
+            // check is reached
             expect(directSettingsWrite.data?.setSettingsStoreValue?.error).toBe(
-                'Cannot modify readonly settings store field via API',
+                'Insufficient permissions to set settings store value',
             );
 
             // Store-scoped UpdateMcpServer still covers Store-scoped MCP mutations.

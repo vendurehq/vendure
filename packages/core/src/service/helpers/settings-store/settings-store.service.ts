@@ -486,7 +486,7 @@ export class SettingsStoreService implements OnModuleInit {
         try {
             const requiredPermissions = fieldConfig.requiresPermission;
             // A global value is shared by every Store and Seller, so only a global role assignment
-            // may change it. Since 4.0.0.
+            // may change it
             const target =
                 this.getScopeType(fieldConfig) === SettingsStoreScopeType.GLOBAL ? 'global' : undefined;
 

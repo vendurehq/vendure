@@ -377,7 +377,14 @@ Facets, FacetValues, Assets and Collections now have an owner: global, or a Stor
 - **A Store-owned Facet, FacetValue or Asset is visible only in its Store**, even when it is assigned to another Channel and even on a global Product. A Store can add its own values to a global Facet. Only a global context in the Admin API sees every owner. A Shop API request in the default Channel is the default Store's shop, so it does not see the rows of other Stores. Collections are listed by their Channel assignment, as Products are.
 - **Facet codes are unique per owner.** A Store can have a Facet with the same code as a global Facet. `FacetService.findByCode()` returns the Store's own Facet first, then the global one. A global context finds only the global one.
 - **A Collection sits under the root, under a global Collection, or under a Collection with the same owner.** So a Store's Collection can sit under a global parent, but a global Collection cannot move under a Store's Collection. A Collection created in a global context under a Store's Collection belongs to that Store. A `parentId` which is not in the active Channel is now an error. In v3 the Collection was created without a parent. `updateCollection` with a new `parentId` now moves the Collection as `moveCollection` does, to the end of its new siblings, with the same checks.
+- **`CollectionService` reads only the Collections the context may read.** `getParent()`, `getChildren()`, `getDescendants()` and `getCollectionsByProductId()` leave out the Collections of other Stores, and in the Shop API also those which the Store does not list. A global context in the Admin API still reads every Collection. `Collection.productVariantCount` in the Shop API counts only the variants which the Shop API shows.
 - **`AssetChannelEvent` is removed.** Assigning an Asset to a Channel, or removing it from one, publishes an `AssetEvent` of type `updated`. Subscribe to `AssetEvent` instead.
+
+## Settings store scopes
+
+- **Writing a field with the `global` scope needs a global role assignment.** The value is shared by every Store, so a permission held only in a Store or for a Seller is not enough, as for `UpdateGlobalSettings`. Reading it is unchanged. In the Dashboard, `usePermissions().hasGlobalPermissions()` tells whether to offer such a control.
+- **The `store` and `channel` scopes throw in a Seller context**, also one which names a Store: a Seller does not act for the Store. Use `user` or `userAndStore` for a Seller's own values.
+- **The `channel` scope is keyed by the Store**, under the id of the Channel the Store mirrors, so existing values keep their keys. It throws in a context without a Store, as `store` does. In v3 such a context read and wrote the default Channel's value.
 
 ## Product and Collection Store events
 

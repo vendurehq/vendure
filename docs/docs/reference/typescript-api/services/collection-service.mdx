@@ -2,7 +2,7 @@
 title: "CollectionService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/collection.service.ts" sourceLine="160" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/collection.service.ts" sourceLine="161" packageName="@vendure/core" />
 
 Contains methods relating to [Collection](/reference/typescript-api/entities/collection#collection) entities.
 
@@ -113,16 +113,16 @@ the active buyer may see count.
 Returns the descendants of a Collection as a flat array. The depth of the traversal can be limited
 with the maxDepth argument. So to get only the immediate children, set maxDepth = 1.
 
-Since 4.0.0, only the Collections which the context may read are returned, as
-`CollectionService.findByIds` finds them: those in the Store of the context, the
-Seller's own in a Seller context, and in the Shop API only those which the Store lists.
+Since 4.0.0, only the Collections which the context may read are returned: see
+`CollectionService.filterReadable`.
 ### filterReadable
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, collections: T[]) => Promise<T[]>`}  since="4.0.0"  />
 
-Returns those of the given Collections which the context may read, as
-`CollectionService.findByIds` finds them. The root Collection is kept: it is the parent
-of the top-level Collections of every Store.
+Returns those of the given Collections which the context may read: in a Store context, those
+in the Store, and in the Shop API only those which it lists; in a Seller context, the
+Seller's own; in a global Admin API context, all of them. The root Collection is kept: it is
+the parent of the top-level Collections of every Store.
 ### getAncestors
 
 <MemberInfo kind="method" type={`(collectionId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>[]>`}   />

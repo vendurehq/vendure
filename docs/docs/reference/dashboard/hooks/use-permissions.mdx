@@ -4,7 +4,7 @@ generated: true
 ---
 ## usePermissions
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-permissions.ts" sourceLine="61" packageName="@vendure/dashboard" since="3.3.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-permissions.ts" sourceLine="71" packageName="@vendure/dashboard" since="3.3.0" />
 
 Returns a `hasPermissions` function that can be used to determine whether the active user
 has one of the given permissions in the active scope (see [useScope](/reference/dashboard/hooks/use-scope#usescope)): through a global
@@ -40,6 +40,7 @@ The return value of [usePermissions](/reference/dashboard/hooks/use-permissions#
 interface UsePermissionsResult {
     hasPermissions: (permissions: string[]) => boolean;
     permissionsLoaded: boolean;
+    hasGlobalPermissions: (permissions: string[]) => boolean;
 }
 ```
 
@@ -58,6 +59,14 @@ Answers `false` until the permissions have loaded.
 `false` until the permissions of the active user are known. Use it to tell a
 missing permission from one that has not loaded yet, e.g. to keep the place of a
 control that may appear.
+### hasGlobalPermissions
+
+<MemberInfo kind="property" type={`(permissions: string[]) => boolean`}  since="4.0.0"  />
+
+Whether the active user has any of the given permissions through a global role assignment,
+whatever the active scope. Use it for a control which changes something every Store shares,
+such as a settings store field with the `global` scope, which a Store or Seller role
+assignment may not write. Answers `false` until the permissions have loaded.
 
 
 </div>

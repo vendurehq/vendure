@@ -68,9 +68,11 @@ export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean |
  * Channel the list is scoped to (see {@link isEnabledInChannel}). The list must be scoped to a
  * Channel (the `channelId` option of `ListQueryBuilder.build()`, as `ProductService.findAll()`
  * does): the ListQueryBuilder then resolves `enabledInChannel` against the `ProductStore` row
- * of that Channel. A Product which the Store lists without a row, such as a global Product in a
- * Store whose `globalCatalog` is `ALL`, is enabled in the Channel. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
+ * of that Channel. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
  * is the global value.
+ *
+ * A Product which the Store lists without a row, such as a global Product in a Store whose
+ * `globalCatalog` is `ALL`, is enabled in the Channel.
  *
  * @docsCategory service-helpers
  * @docsPage ChannelEnabledChecker
