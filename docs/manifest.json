@@ -2644,13 +2644,13 @@
                   "title": "FastImporterService",
                   "slug": "fast-importer-service",
                   "file": "docs/reference/typescript-api/import-export/fast-importer-service.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "Importer",
                   "slug": "importer",
                   "file": "docs/reference/typescript-api/import-export/importer.mdx",
-                  "lastModified": "2026-12-04T10:22:07Z"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "ImportExportOptions",
@@ -2692,7 +2692,7 @@
                   "title": "ProductVariantSkuMatch",
                   "slug": "product-variant-sku-match",
                   "file": "docs/reference/typescript-api/import-export/product-variant-sku-match.mdx",
-                  "lastModified": "2026-12-05T09:34:25Z"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "Scenarios",
@@ -2904,13 +2904,13 @@
                   "title": "BackfillOrderPricingSnapshot",
                   "slug": "backfill-order-pricing-snapshot",
                   "file": "docs/reference/typescript-api/migration/backfill-order-pricing-snapshot.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "BuildChannelsMigrationReport",
                   "slug": "build-channels-migration-report",
                   "file": "docs/reference/typescript-api/migration/build-channels-migration-report.mdx",
-                  "lastModified": "2026-12-10T11:58:59Z"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "CatalogAssignmentsMigrationOptions",
@@ -3108,7 +3108,7 @@
                   "title": "MigratePoolScopedEntity",
                   "slug": "migrate-pool-scoped-entity",
                   "file": "docs/reference/typescript-api/migration/migrate-pool-scoped-entity.mdx",
-                  "lastModified": "2026-12-06T11:49:24Z"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "MigrateProductOptionGroupData",
@@ -3192,19 +3192,19 @@
                   "title": "OrderPricingBackfillOptions",
                   "slug": "order-pricing-backfill-options",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-options.mdx",
-                  "lastModified": "2026-12-03T16:36:51Z"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "OrderPricingBackfillPreview",
                   "slug": "order-pricing-backfill-preview",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-preview.mdx",
-                  "lastModified": "2026-12-03T16:36:51Z"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "OrderPricingBackfillResult",
                   "slug": "order-pricing-backfill-result",
                   "file": "docs/reference/typescript-api/migration/order-pricing-backfill-result.mdx",
-                  "lastModified": "2026-12-03T16:36:51Z"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "OrderPricingSnapshotColumn",
@@ -3282,7 +3282,7 @@
                   "title": "PreviewOrderPricingBackfill",
                   "slug": "preview-order-pricing-backfill",
                   "file": "docs/reference/typescript-api/migration/preview-order-pricing-backfill.mdx",
-                  "lastModified": "2026-12-06T20:45:24+01:00"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "PreviewRoleAssignmentMigration",
@@ -4610,7 +4610,7 @@
                   "title": "MarketService",
                   "slug": "market-service",
                   "file": "docs/reference/typescript-api/services/market-service.mdx",
-                  "lastModified": "2026-12-10T17:17:28+01:00"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "OrderService",
@@ -4808,7 +4808,7 @@
                   "title": "StoreService",
                   "slug": "store-service",
                   "file": "docs/reference/typescript-api/services/store-service.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "TagService",
@@ -5932,7 +5932,7 @@
                   "title": "Queries",
                   "slug": "queries",
                   "file": "docs/reference/graphql-api/admin/queries.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-11T13:56:23+01:00"
                 },
                 {
                   "title": "Types",
