@@ -53,7 +53,16 @@ export class McpCatalogQueryService {
             .andWhere('variant.productId IN (:...productIds)', { productIds })
             .orderBy('variant.id', 'ASC');
         if (options.includeDisabled) {
-            this.channelAssignmentService.restrictToChannel(query, ProductVariant, 'variant', ctx.storeId);
+            query.andWhere(
+                this.channelAssignmentService.storeCatalogConditionOrThrow(
+                    query,
+                    ProductVariant,
+                    'variant',
+                    ctx.storeId,
+                    'member',
+                    ctx,
+                ),
+            );
         } else {
             // Also restricts the query to the active Store and applies Market/SalesChannel gates.
             await this.channelEnabledChecker.applyToQuery(ctx, query, ProductVariant);

@@ -431,7 +431,7 @@ export class McpOauthService {
             throw new UnauthorizedException('Global MCP grant requires global permissions');
         }
 
-        let channelToken: string | undefined;
+        let salesChannelToken: string | undefined;
         if (grant.channelId != null) {
             const store = await this.storeService.findOne(adminCtx, grant.channelId);
             if (!store) {
@@ -439,7 +439,7 @@ export class McpOauthService {
                 throw new UnauthorizedException('Store no longer exists');
             }
             const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
-            channelToken = defaultSalesChannel.token;
+            salesChannelToken = defaultSalesChannel.token;
         } else if (apiType === 'shop') {
             const { items } = await this.storeService.findCovered(adminCtx, {
                 take: 1,
@@ -451,12 +451,12 @@ export class McpOauthService {
                 throw new UnauthorizedException('Store no longer exists');
             }
             const defaultSalesChannel = await this.storeService.getDefaultSalesChannel(adminCtx, store);
-            channelToken = defaultSalesChannel.token;
+            salesChannelToken = defaultSalesChannel.token;
         }
         const ctx = await this.requestContextService.create({
             req,
             apiType,
-            channelOrToken: channelToken,
+            channelOrToken: salesChannelToken,
             isGlobal: apiType === 'admin' && grant.channelId == null,
             languageCode: getLanguageCodeFromQuery(req),
             session: vendureSession,

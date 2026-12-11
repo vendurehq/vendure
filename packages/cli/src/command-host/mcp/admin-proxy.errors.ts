@@ -45,11 +45,11 @@ export const adminToolsErrors = {
         exit: 1,
         message: ({ message }) => `The Store MCP of the dev server refused the request: ${message}`,
     }),
-    channelRefused: defineError<{ message: string }>({
-        code: 'mcp.admin-tools.channel-refused',
+    salesChannelRefused: defineError<{ message: string }>({
+        code: 'mcp.admin-tools.sales-channel-refused',
         exit: 1,
         message: ({ message }) =>
-            `The active channel was refused, so it was cleared and later calls use the default channel: ${message}`,
+            `The active store was refused, so it was cleared and later calls use the default store: ${message}`,
         fix: () => [
             {
                 path: ['admin', 'list_stores'],

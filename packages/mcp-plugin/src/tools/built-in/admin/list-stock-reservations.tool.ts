@@ -43,11 +43,11 @@ export class ListStockReservationsTool implements McpToolHandler<ListStockReserv
     ) {}
 
     async execute(ctx: RequestContext, input: ListStockReservationsInput) {
-        // Reservations are kept per variant across all channels, so the variant's channel is checked here.
+        // Reservations are kept per variant across all stores, so the variant's store is checked here.
         const variant = await this.productVariantService.findOne(ctx, input.variantId, []);
         if (!variant) {
             throw new UserInputError(
-                `Product variant ${input.variantId} is not available in the active channel.`,
+                `Product variant ${input.variantId} is not available in the active store.`,
             );
         }
         const reservations = await this.stockReservationService.getActiveReservationsForVariant(

@@ -36,7 +36,7 @@ interface StoreReadinessData {
 
 /**
  * Runs the `storeReadiness` query on the Admin API of the `vendure dev` run serving the project, as
- * the superadmin, so every channel is checked. A report that is not ready is a `failed` result: the
+ * the superadmin, so every store is checked. A report that is not ready is a `failed` result: the
  * report is still the output, and the exit code is not zero.
  */
 export async function run(_input: Record<string, never>, ctx: CommandContext) {

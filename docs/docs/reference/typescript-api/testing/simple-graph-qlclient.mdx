@@ -10,6 +10,7 @@ A minimalistic GraphQL client for populating and querying test data.
 class SimpleGraphQLClient {
     constructor(vendureConfig: Required<VendureConfig>, apiUrl: string | (() => string) = '')
     setAuthToken(token: string) => ;
+    setSalesChannelToken(token: string | null) => ;
     setChannelToken(token: string | null) => ;
     setMarketCode(code: string | null) => ;
     setStoreHeader(storeId: string | undefined) => ;
@@ -17,7 +18,7 @@ class SimpleGraphQLClient {
     getMarketCode() => string | null;
     getStoreHeader() => string | undefined;
     getSellerHeader() => string | undefined;
-    getChannelToken() => string | null;
+    getSalesChannelToken() => string | null;
     setHeader(key: string, value: string | null) => ;
     getAuthToken() => string;
     query(query: DocumentNode | TypedDocumentNode<T, V>, variables?: V, queryParams?: QueryParams) => Promise<T>;
@@ -42,13 +43,19 @@ class SimpleGraphQLClient {
 <MemberInfo kind="method" type={`(token: string) => `}   />
 
 Sets the authToken to be used in each GraphQL request.
+### setSalesChannelToken
+
+<MemberInfo kind="method" type={`(token: string | null) => `}  since="4.0.0"  />
+
+Sets the token of the SalesChannel to be named in each GraphQL request. It is sent in the
+SalesChannel token header (`apiOptions.salesChannelTokenKey`). `null` stops sending the
+header.
 ### setChannelToken
 
 <MemberInfo kind="method" type={`(token: string | null) => `}   />
 
-Sets the token of the SalesChannel (formerly the Channel) to be named in each GraphQL
-request. It is sent in the SalesChannel token header (`apiOptions.salesChannelTokenKey`).
-`null` stops sending the header.
+Sets the SalesChannel token. It sends the same header as
+`SimpleGraphQLClient.setSalesChannelToken`.
 ### setMarketCode
 
 <MemberInfo kind="method" type={`(code: string | null) => `}  since="4.0.0"  />
@@ -82,11 +89,11 @@ Returns the Store id set by `SimpleGraphQLClient.setStoreHeader`, if any.
 <MemberInfo kind="method" type={`() => string | undefined`}  since="4.0.0"  />
 
 Returns the Seller id set by `SimpleGraphQLClient.setSellerHeader`, if any.
-### getChannelToken
+### getSalesChannelToken
 
 <MemberInfo kind="method" type={`() => string | null`}  since="4.0.0"  />
 
-Returns the SalesChannel token set by `SimpleGraphQLClient.setChannelToken`, if any.
+Returns the SalesChannel token set by `SimpleGraphQLClient.setSalesChannelToken`, if any.
 ### setHeader
 
 <MemberInfo kind="method" type={`(key: string, value: string | null) => `}  since="3.8.0"  />
@@ -107,7 +114,7 @@ Performs both query and mutation operations.
 
 <MemberInfo kind="method" type={`(url: string, options: RequestInit = {}) => Promise<Response>`}   />
 
-Performs a raw HTTP request to the given URL, but also includes the authToken & channelToken
+Performs a raw HTTP request to the given URL, but also includes the authToken & SalesChannel token
 headers if they have been set. Useful for testing non-GraphQL endpoints, e.g. for plugins
 which make use of REST controllers.
 ### queryStatus

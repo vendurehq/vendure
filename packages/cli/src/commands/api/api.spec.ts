@@ -31,7 +31,7 @@ afterEach(async () => {
 interface Seen {
     url?: string;
     authorization?: string;
-    channelToken?: string;
+    salesChannelToken?: string;
     body?: unknown;
 }
 
@@ -44,7 +44,7 @@ async function startServer(reply: unknown, raw = false): Promise<{ origin: strin
         req.on('end', () => {
             seen.url = req.url;
             seen.authorization = req.headers.authorization;
-            seen.channelToken = req.headers['vendure-token'] as string | undefined;
+            seen.salesChannelToken = req.headers['vendure-sales-channel-token'] as string | undefined;
             seen.body = JSON.parse(body);
             if (raw) {
                 res.statusCode = 502;
@@ -122,21 +122,26 @@ describe('vendure api', () => {
         const { origin, seen } = await startServer({ data: {} });
 
         await run(
-            { target: 'shop', query: 'query A { a } query B { b }', operationName: 'B', channelToken: 'eu' },
+            {
+                target: 'shop',
+                query: 'query A { a } query B { b }',
+                operationName: 'B',
+                salesChannelToken: 'eu',
+            },
             ctx(project(origin)),
         );
 
-        expect(seen.channelToken).toBe('eu');
+        expect(seen.salesChannelToken).toBe('eu');
         expect(seen.body).toEqual({ query: 'query A { a } query B { b }', operationName: 'B' });
     });
 
     it('sends the channel token with the secret on the Admin API', async () => {
         const { origin, seen } = await startServer({ data: {} });
 
-        await run({ target: 'admin', query: '{ a }', channelToken: 'eu' }, ctx(project(origin)));
+        await run({ target: 'admin', query: '{ a }', salesChannelToken: 'eu' }, ctx(project(origin)));
 
         expect(seen.authorization).toBe(`Bearer ${SECRET}`);
-        expect(seen.channelToken).toBe('eu');
+        expect(seen.salesChannelToken).toBe('eu');
     });
 
     it('rethrows when the caller aborts a Shop API call', async () => {
