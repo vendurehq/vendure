@@ -1,4 +1,3 @@
-import type { ActiveScope } from '../admin/store.resolver';
 import { Args, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Permission, StoreMarketsArgs, StoreSalesChannelsArgs } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -12,6 +11,7 @@ import { CustomerPoolService } from '../../../service/services/customer-pool.ser
 import { MarketService } from '../../../service/services/market.service';
 import { SalesChannelService } from '../../../service/services/sales-channel.service';
 import { StoreService } from '../../../service/services/store.service';
+import { ActiveScope } from '../../common/active-scope';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
 
