@@ -14,7 +14,7 @@ import { releaseVersion } from 'nx/release';
  *    staged changes and adds an annotated tag `v<version>`. `--skip-git` stops after step 2.
  *
  * Usage:
- *   ts-node scripts/release-version.ts [specifier] [--preid <id>] [--message <msg>] [--skip-git] [--dry-run]
+ *   tsx scripts/release-version.ts [specifier] [--preid <id>] [--message <msg>] [--skip-git] [--dry-run]
  *
  * `specifier` is a semver version or a bump keyword (patch, minor, prerelease, ...). Without it,
  * Nx asks for the version. `{version}` in `--message` is replaced with the new version.

@@ -7,8 +7,10 @@
  * would silently compile with the wrong TypeScript version.
  *
  * This does the same lookup, starting from the working directory of the build script, and reads
- * the version from the package.json of the package that the bin link points to. It does not run
- * `tsc` or search PATH.
+ * the version from the package.json of the package that the bin link points to. On Windows,
+ * .bin/tsc.cmd is a shim and not a link, so it reads the `typescript` package next to .bin
+ * instead, and does not detect a shim that another package created. It does not run `tsc` or
+ * search PATH.
  */
 const { existsSync, readFileSync, realpathSync } = require('node:fs');
 const path = require('node:path');
