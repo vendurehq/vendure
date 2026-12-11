@@ -89,6 +89,9 @@ This adds about 32 MB to your install, unless your project uses the same TypeScr
 
 #### Moving to TypeScript 7
 
+The `@nestjs/graphql` compiler plugin (for code-first GraphQL) and `nest build` do not work with TypeScript 7,
+because they use the compiler API of TypeScript 5 and 6. If your project uses one of them, stay on TypeScript 5.x.
+
 1. Update the `typescript` dev dependency to `"~7.1.1-rc"`. This is the range that `@vendure/cli` and
    `@vendure/dashboard` use, so your project only installs one copy of TypeScript.
 2. Update your `tsconfig.json` files. TypeScript 7 no longer accepts some options that v3 projects commonly use,
@@ -145,7 +148,7 @@ This adds about 32 MB to your install, unless your project uses the same TypeScr
      },
    + "overrides": {
    +   "@nestjs/graphql": {
-   +     "typescript": "^5.5.0 || ^6.0.0 || 7.1.0-beta || ~7.1.0"
+   +     "typescript": "^5.5.0 || ^6.0.0 || ~7.1.1-rc"
    +   }
    + }
    }
