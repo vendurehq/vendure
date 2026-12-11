@@ -183,22 +183,7 @@ base AS ${mat}(
     AND sb.is_base = :yes AND sb.kind = :fixed
   LEFT JOIN gp g ON g.qty = i.qty AND g.variant_id = i.variant_id
 ),
-cand AS (
-  SELECT qty, variant_id, 0 AS priority, price, created_at, list_id, list_code, pit
-  FROM base WHERE price IS NOT NULL
-  UNION ALL
-  SELECT b.qty, b.variant_id, p.priority,
-    CASE WHEN n.kind = :fixed THEN n.price
-         WHEN n.kind = :percentage THEN ${percentOf('b.price', 'n.pct4')}
-         ELSE ${percentOf('b.price', 'p.pct4')} END,
-    p.created_at, p.list_id, p.list_code,
-    CASE WHEN n.kind = :fixed THEN p.pit ELSE b.pit END
-  FROM base b
-  JOIN pl p ON p.own = 1 AND p.is_base = :no
-  LEFT JOIN pe n ON n.list_id = p.list_id AND n.qty = b.qty AND n.variant_id = b.variant_id
-  WHERE n.kind = :fixed
-    OR (b.price IS NOT NULL AND (n.kind = :percentage OR (n.kind IS NULL AND p.pct4 IS NOT NULL)))
-)
+${candidates(percentOf, false)}
 SELECT qty, variant_id, price, list_id, list_code, pit AS prices_include_tax${
         withSellerListings ? ', NULL AS seller_id' : ''
     } FROM (
@@ -304,27 +289,46 @@ base AS ${mat}(
   LEFT JOIN pe sb ON sb.qty = i.qty AND sb.seller_id = i.seller_id AND sb.variant_id = i.variant_id
     AND sb.is_base = :yes AND sb.kind = :fixed
 ),
-cand AS (
-  SELECT qty, seller_id, variant_id, 0 AS priority, price, created_at, list_id, list_code, pit
-  FROM base WHERE price IS NOT NULL
-  UNION ALL
-  SELECT b.qty, b.seller_id, b.variant_id, p.priority,
-    CASE WHEN n.kind = :fixed THEN n.price
-         WHEN n.kind = :percentage THEN ${percentOf('b.price', 'n.pct4')}
-         ELSE ${percentOf('b.price', 'p.pct4')} END,
-    p.created_at, p.list_id, p.list_code,
-    CASE WHEN n.kind = :fixed THEN p.pit ELSE b.pit END
-  FROM base b
-  JOIN pl p ON p.seller_id = b.seller_id AND p.is_base = :no
-  LEFT JOIN pe n ON n.list_id = p.list_id AND n.qty = b.qty AND n.variant_id = b.variant_id
-  WHERE n.kind = :fixed
-    OR (b.price IS NOT NULL AND (n.kind = :percentage OR (n.kind IS NULL AND p.pct4 IS NOT NULL)))
-)
+${candidates(percentOf, true)}
 SELECT qty, seller_id, variant_id, price, list_id, list_code, pit AS prices_include_tax FROM (
   SELECT cand.*, ROW_NUMBER() OVER (PARTITION BY seller_id, qty, variant_id
                                     ORDER BY priority DESC, price, created_at, list_id) AS rn
   FROM cand
 ) x WHERE rn = 1`;
+}
+
+/**
+ * The `cand` CTE: every price that competes for a (quantity, variant), from the base, from the
+ * entries of the other own lists, and from the list-level percentage of the own lists that have no
+ * entry for the variant. Entries and list-level percentages are two branches, so that a fixed-price
+ * list is only read through its entries, and never joined to every base row.
+ */
+function candidates(percentOf: (base: string, pct4: string) => string, multiSeller: boolean): string {
+    const seller = multiSeller ? 'seller_id, ' : '';
+    const bSeller = multiSeller ? 'b.seller_id, ' : '';
+    const ownEntry = multiSeller ? 'b.seller_id = n.seller_id' : 'n.own = 1';
+    const ownList = multiSeller ? 'p.seller_id = b.seller_id' : 'p.own = 1';
+    return `cand AS (
+  SELECT qty, ${seller}variant_id, 0 AS priority, price, created_at, list_id, list_code, pit
+  FROM base WHERE price IS NOT NULL
+  UNION ALL
+  SELECT b.qty, ${bSeller}b.variant_id, n.priority,
+    CASE WHEN n.kind = :fixed THEN n.price ELSE ${percentOf('b.price', 'n.pct4')} END,
+    n.created_at, n.list_id, n.list_code,
+    CASE WHEN n.kind = :fixed THEN n.pit ELSE b.pit END
+  FROM pe n
+  JOIN base b ON b.qty = n.qty AND b.variant_id = n.variant_id AND ${ownEntry}
+  WHERE n.is_base = :no
+    AND (n.kind = :fixed OR (n.kind = :percentage AND b.price IS NOT NULL))
+  UNION ALL
+  SELECT b.qty, ${bSeller}b.variant_id, p.priority, ${percentOf('b.price', 'p.pct4')},
+    p.created_at, p.list_id, p.list_code, b.pit
+  FROM base b
+  JOIN pl p ON ${ownList} AND p.is_base = :no AND p.pct4 IS NOT NULL
+  WHERE b.price IS NOT NULL
+    AND NOT EXISTS (SELECT 1 FROM ent n
+      WHERE n.list_id = p.list_id AND n.qty = b.qty AND n.variant_id = b.variant_id)
+)`;
 }
 
 /**

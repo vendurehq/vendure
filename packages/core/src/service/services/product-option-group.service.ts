@@ -189,6 +189,7 @@ export class ProductOptionGroupService {
                     'product',
                     ctx.storeId,
                     'member',
+                    ctx,
                 ),
             )
             .getCount();

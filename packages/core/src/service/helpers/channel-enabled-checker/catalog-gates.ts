@@ -34,26 +34,58 @@ export interface CatalogGates {
 export type CatalogGateReason = 'MARKET_EXCLUDED' | 'NOT_IN_SALES_CHANNEL';
 
 /**
- * @description
- * Finds the gates of the request's Market and SalesChannel. A context with neither, such as one
- * built by hand from a Channel, has no gates.
+ * The owners of the catalog lists: a Market's exclusions and a SalesChannel's assortment list.
  *
  * @internal
  */
-export async function findCatalogGates(manager: EntityManager, ctx: RequestContext): Promise<CatalogGates> {
+export type CatalogLinkOwner = typeof Market | typeof SalesChannel;
+
+/**
+ * Whether the Market has exclusions, or the SalesChannel has an assortment list.
+ *
+ * @internal
+ */
+export type CatalogLinksLookup = (owner: CatalogLinkOwner, ownerId: ID) => Promise<boolean>;
+
+/**
+ * @description
+ * Finds the gates of the request's Market and SalesChannel. A context with neither, such as one
+ * built by hand from a Channel, has no gates. Whether the Market and SalesChannel have lists is
+ * read with `lookup`, such as `ChannelService.hasCatalogLinks()`, which caches it, or else from the
+ * database.
+ *
+ * @internal
+ */
+export async function findCatalogGates(
+    manager: EntityManager,
+    ctx: RequestContext,
+    lookup: CatalogLinksLookup = (owner, ownerId) =>
+        catalogLinksExist(manager, owner, ownerId, catalogLinkPropertiesOf(owner)),
+): Promise<CatalogGates> {
     const market = ctx.market;
     const salesChannel = ctx.salesChannel;
     const assortment = salesChannel?.assortment ?? SalesChannelAssortment.ALL_EXCEPT;
     const [marketHasRows, salesChannelHasRows] = await Promise.all([
-        market ? hasLinks(manager, Market, market.id, ['excludedProducts', 'excludedVariants']) : false,
+        market ? lookup(Market, market.id) : false,
         salesChannel && assortment === SalesChannelAssortment.ALL_EXCEPT
-            ? hasLinks(manager, SalesChannel, salesChannel.id, ['assortmentProducts', 'assortmentVariants'])
+            ? lookup(SalesChannel, salesChannel.id)
             : true,
     ]);
     return {
         marketId: market && marketHasRows ? market.id : undefined,
         salesChannel: salesChannel && salesChannelHasRows ? { id: salesChannel.id, assortment } : undefined,
     };
+}
+
+/**
+ * The Product and variant links of the Market's exclusions, or of the SalesChannel's assortment.
+ *
+ * @internal
+ */
+export function catalogLinkPropertiesOf(owner: CatalogLinkOwner): [CatalogLinkProperty, CatalogLinkProperty] {
+    return owner === Market
+        ? ['excludedProducts', 'excludedVariants']
+        : ['assortmentProducts', 'assortmentVariants'];
 }
 
 /**
@@ -158,7 +190,7 @@ export type CatalogLinkProperty =
  */
 function linkedCondition(
     qb: SelectQueryBuilder<any>,
-    owner: typeof Market | typeof SalesChannel,
+    owner: CatalogLinkOwner,
     ownerId: ID,
     [productProperty, variantProperty]: [CatalogLinkProperty, CatalogLinkProperty],
     alias: string,
@@ -180,10 +212,14 @@ function linkedCondition(
     return `(${link(productProperty, `${alias}.productId`, 'p')} OR ${link(variantProperty, `${alias}.id`, 'v')})`;
 }
 
-// One query for the Product and the variant link together
-async function hasLinks(
+/**
+ * Whether the owner has any of the links, in one query for the Product and the variant link.
+ *
+ * @internal
+ */
+export async function catalogLinksExist(
     manager: EntityManager,
-    owner: typeof Market | typeof SalesChannel,
+    owner: CatalogLinkOwner,
     ownerId: ID,
     properties: CatalogLinkProperty[],
 ): Promise<boolean> {
@@ -211,7 +247,7 @@ async function hasLinks(
  */
 export function getJunction(
     manager: EntityManager,
-    owner: typeof Market | typeof SalesChannel,
+    owner: CatalogLinkOwner,
     property: CatalogLinkProperty,
 ): { table: string; ownerColumn: string; targetColumn: string } {
     const relation = manager.connection.getMetadata(owner).findRelationWithPropertyPath(property);

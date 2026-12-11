@@ -270,6 +270,7 @@ export class SlugValidator {
                           'base',
                           storeId,
                           'offered',
+                          ctx,
                       )
                     : undefined;
             if (listed) {

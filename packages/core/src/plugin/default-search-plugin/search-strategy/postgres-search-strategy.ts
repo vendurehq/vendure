@@ -44,6 +44,7 @@ export class PostgresSearchStrategy extends SqlSearchStrategy {
             };
         },
         idArray: expression => `json_agg(DISTINCT CAST(${expression} AS varchar))`,
+        materializedCte: true,
         boolOr: expression => `bool_or(${expression})`,
         jsonPairs: (id, count) => `json_agg(json_build_array(${id}, ${count}))`,
         nameOrder: expression => expression,

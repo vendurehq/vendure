@@ -4,9 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RequestContext } from '../../api/common/request-context';
 import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { Channel } from '../../entity/channel/channel.entity';
+import { ListingStatus } from '../../entity/listing/listing.entity';
+import { Market } from '../../entity/market/market.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { ChannelEvent } from '../../event-bus/events/channel-event';
+import { ListingEvent } from '../../event-bus/events/listing-event';
+import { MarketEvent } from '../../event-bus/events/market-event';
+import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
+
+import { catalogLinksExist } from '../helpers/channel-enabled-checker/catalog-gates';
 
 import { ChannelService } from './channel.service';
+
+vi.mock('../helpers/channel-enabled-checker/catalog-gates', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/channel-enabled-checker/catalog-gates')>()),
+    catalogLinksExist: vi.fn(() => Promise.resolve(true)),
+}));
 
 /**
  * Unit tests for the per-process Channel cache (#988). Each test counts the queries which reach
@@ -19,6 +32,11 @@ describe('ChannelService cache', () => {
     let service: ChannelService;
     let subscribedEvent: unknown;
     let onChannelEvent: () => void;
+    let onListingEvent: () => void;
+    let onMarketEvent: () => void;
+    let onSalesChannelEvent: () => void;
+    /** The `sellerId:storeId` pairs with an APPROVED Listing */
+    let approvedListings: Set<string>;
     let queryRunnerModes: string[];
     let queries: Array<{ source: Source; where?: any; mirror?: string }>;
     /** When set, queries on the pool never return, like when the pool is exhausted. */
@@ -35,6 +53,10 @@ describe('ChannelService cache', () => {
             // The Store, Market and SalesChannel mirror rows, which share the Channel's id
             manager: {
                 getRepository: (entity: { name: string }) => ({
+                    exists: ({ where }: any) => {
+                        queries.push({ source, where, mirror: `${entity.name}:exists` });
+                        return Promise.resolve(approvedListings.has(`${where.sellerId}:${where.storeId}`));
+                    },
                     count: () => {
                         queries.push({ source, mirror: `${entity.name}:count` });
                         return Promise.resolve(rows().length);
@@ -108,6 +130,7 @@ describe('ChannelService cache', () => {
 
     beforeEach(() => {
         queries = [];
+        approvedListings = new Set(['5:2']);
         queryRunnerModes = [];
         poolStalled = false;
         committed = [
@@ -167,6 +190,15 @@ describe('ChannelService cache', () => {
                     if (type === ChannelEvent) {
                         subscribedEvent = type;
                         onChannelEvent = fn;
+                    }
+                    if (type === ListingEvent) {
+                        onListingEvent = fn;
+                    }
+                    if (type === MarketEvent) {
+                        onMarketEvent = fn;
+                    }
+                    if (type === SalesChannelEvent) {
+                        onSalesChannelEvent = fn;
                     }
                 },
             }),
@@ -394,6 +426,79 @@ describe('ChannelService cache', () => {
             await service.getStoreMarkets(undefined, 2);
 
             expect(marketQueries()).toHaveLength(2);
+        });
+    });
+
+    // The catalog gates of every Shop API request
+    describe('hasCatalogLinks', () => {
+        beforeEach(() => {
+            vi.mocked(catalogLinksExist).mockClear();
+        });
+
+        it('reads whether a Market or SalesChannel has links once each', async () => {
+            expect(await service.hasCatalogLinks(undefined, Market, 2)).toBe(true);
+            expect(await service.hasCatalogLinks(undefined, Market, 2)).toBe(true);
+            expect(await service.hasCatalogLinks(undefined, SalesChannel, 2)).toBe(true);
+
+            expect(vi.mocked(catalogLinksExist).mock.calls.map(c => [c[1], c[2], c[3]])).toEqual([
+                [Market, 2, ['excludedProducts', 'excludedVariants']],
+                [SalesChannel, 2, ['assortmentProducts', 'assortmentVariants']],
+            ]);
+        });
+
+        it('reads again when a MarketEvent or SalesChannelEvent is published', async () => {
+            await service.hasCatalogLinks(undefined, Market, 2);
+            onMarketEvent();
+            await service.hasCatalogLinks(undefined, Market, 2);
+            onSalesChannelEvent();
+            await service.hasCatalogLinks(undefined, Market, 2);
+
+            expect(catalogLinksExist).toHaveBeenCalledTimes(3);
+        });
+    });
+
+    // A Seller's Admin API request is checked against the Stores of its APPROVED Listings
+    describe('sellerSellsInStore', () => {
+        function listingQueries() {
+            return queries.filter(q => q.mirror === 'Listing:exists');
+        }
+
+        it('checks a Seller and Store once, also when the Seller does not sell there', async () => {
+            expect(await service.sellerSellsInStore(undefined, 5, 2)).toBe(true);
+            expect(await service.sellerSellsInStore(undefined, 5, 2)).toBe(true);
+            expect(await service.sellerSellsInStore(undefined, 5, 3)).toBe(false);
+            expect(await service.sellerSellsInStore(undefined, 5, 3)).toBe(false);
+
+            expect(listingQueries().map(q => q.where)).toEqual([
+                { sellerId: 5, storeId: 2, status: ListingStatus.APPROVED },
+                { sellerId: 5, storeId: 3, status: ListingStatus.APPROVED },
+            ]);
+        });
+
+        it('checks again when a ListingEvent is published, so a paused Listing revokes access', async () => {
+            expect(await service.sellerSellsInStore(undefined, 5, 2)).toBe(true);
+            approvedListings.clear();
+            onListingEvent();
+
+            expect(await service.sellerSellsInStore(undefined, 5, 2)).toBe(false);
+            expect(listingQueries()).toHaveLength(2);
+        });
+
+        it('checks again when a ChannelEvent is published', async () => {
+            expect(await service.sellerSellsInStore(undefined, 5, 3)).toBe(false);
+            approvedListings.add('5:3');
+            onChannelEvent();
+
+            expect(await service.sellerSellsInStore(undefined, 5, 3)).toBe(true);
+        });
+
+        it('checks again after the TTL expires', async () => {
+            vi.useFakeTimers();
+            await service.sellerSellsInStore(undefined, 5, 2);
+            vi.advanceTimersByTime(30_001);
+            await service.sellerSellsInStore(undefined, 5, 2);
+
+            expect(listingQueries()).toHaveLength(2);
         });
     });
 

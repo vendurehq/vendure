@@ -40,6 +40,7 @@ import { VendureEntity } from '../../entity/base/base.entity';
 import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
+import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
@@ -60,6 +61,7 @@ import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event'
 import { ChannelEvent } from '../../event-bus/events/channel-event';
 import { CountryEvent } from '../../event-bus/events/country-event';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
+import { ListingEvent } from '../../event-bus/events/listing-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettings, MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { OrderEvent } from '../../event-bus/events/order-event';
@@ -73,6 +75,11 @@ import {
     StoreStockSettingsEvent,
 } from '../../event-bus/events/store-stock-settings-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
+import {
+    CatalogLinkOwner,
+    catalogLinkPropertiesOf,
+    catalogLinksExist,
+} from '../helpers/channel-enabled-checker/catalog-gates';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -156,6 +163,9 @@ export class ChannelService {
     private storeChannelMissCache = new Map<string, CacheEntry<Channel | undefined>>();
     private sellerCache = new Map<string, CacheEntry<Seller | undefined>>();
     private sellerMissCache = new Map<string, CacheEntry<Seller | undefined>>();
+    private catalogLinksCache = new Map<string, CacheEntry<boolean>>();
+    private sellerStoreCache = new Map<string, CacheEntry<true | undefined>>();
+    private sellerStoreMissCache = new Map<string, CacheEntry<true | undefined>>();
     /**
      * Transactions which have created, updated or deleted a Channel. They skip the cache entirely
      * until they end, because other requests may refill it from the committed data in the meantime.
@@ -189,7 +199,10 @@ export class ChannelService {
         this.eventBus.ofType(SellerEvent).subscribe(() => {
             this.sellerCache.clear();
             this.sellerMissCache.clear();
+            this.clearSellerStoreCache();
         });
+        // A Listing's status decides in which Stores its Seller sells
+        this.eventBus.ofType(ListingEvent).subscribe(() => this.clearSellerStoreCache());
     }
 
     /**
@@ -630,6 +643,56 @@ export class ChannelService {
                 }),
             { maxSize: TOKEN_CACHE_SIZE, isCacheable: markets => 0 < markets.length },
         );
+    }
+
+    /**
+     * @description
+     * Returns whether the Market excludes any Product or ProductVariant, or whether the
+     * SalesChannel names any in its assortment list. The catalog gates are left out of a request's
+     * SQL when they cannot hide anything, which this decides on every Shop API request, so it is
+     * cached per process like the Store's Markets. The cache is cleared whenever a Market or
+     * SalesChannel is written through its service, which also writes these lists.
+     *
+     * @internal
+     */
+    async hasCatalogLinks(
+        ctx: RequestContext | undefined,
+        owner: CatalogLinkOwner,
+        ownerId: ID,
+    ): Promise<boolean> {
+        const properties = catalogLinkPropertiesOf(owner);
+        return this.cached(
+            ctx,
+            this.catalogLinksCache,
+            `${owner.name}:${String(ownerId)}`,
+            repository => catalogLinksExist(repository.manager, owner, ownerId, properties),
+            { maxSize: TOKEN_CACHE_SIZE },
+        );
+    }
+
+    /**
+     * @description
+     * Returns whether the Seller sells in the Store: whether it has an `APPROVED` Listing there.
+     * A Seller's Admin API request is checked against it, so it is cached per process. The cache is
+     * cleared when a Listing's status changes through the `ListingService`, and when a Seller,
+     * Store or Channel is written. Another instance clears it only after `channelCacheTtl`, so a
+     * Listing paused there keeps the Seller's access to the Store for up to that long.
+     *
+     * @internal
+     */
+    async sellerSellsInStore(ctx: RequestContext | undefined, sellerId: ID, storeId: ID): Promise<boolean> {
+        const sells = await this.cached(
+            ctx,
+            this.sellerStoreCache,
+            `${String(sellerId)}:${String(storeId)}`,
+            // A miss is undefined rather than false, so that it goes to the bounded miss cache
+            async repository =>
+                (await repository.manager.getRepository(Listing).exists({
+                    where: { sellerId, storeId, status: ListingStatus.APPROVED },
+                })) || undefined,
+            { maxSize: TOKEN_CACHE_SIZE, missCache: this.sellerStoreMissCache },
+        );
+        return sells === true;
     }
 
     /**
@@ -1834,6 +1897,13 @@ export class ChannelService {
         this.storeChannelMissCache.clear();
         this.sellerCache.clear();
         this.sellerMissCache.clear();
+        this.catalogLinksCache.clear();
+        this.clearSellerStoreCache();
+    }
+
+    private clearSellerStoreCache() {
+        this.sellerStoreCache.clear();
+        this.sellerStoreMissCache.clear();
     }
 
     /**

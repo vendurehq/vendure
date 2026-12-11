@@ -19,11 +19,9 @@ import {
     variantNameCollectionFilter,
 } from '@vendure/core';
 import {
-    createErrorResultGuard,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
-    ErrorResultGuard,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import path from 'node:path';
@@ -38,8 +36,7 @@ import {
     searchGetPricesDocument,
     searchProductsAdminDocument,
 } from './graphql/admin-definitions';
-import { channelFragment } from './graphql/fragments-admin';
-import { FragmentOf, graphql as graphqlAdmin, ResultOf, VariablesOf } from './graphql/graphql-admin';
+import { graphql as graphqlAdmin, ResultOf, VariablesOf } from './graphql/graphql-admin';
 import {
     addOptionGroupToProductDocument,
     assignProductToChannelDocument,
@@ -69,6 +66,39 @@ import {
     searchProductsShopDocument,
 } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+
+const searchPageWithStatsDocument = graphqlAdmin(`
+    query SearchPageWithStats($input: SearchInput!) {
+        search(input: $input) {
+            totalItems
+            items {
+                productId
+            }
+            facetValues {
+                count
+                facetValue {
+                    id
+                }
+            }
+            collections {
+                count
+                collection {
+                    id
+                }
+            }
+            prices {
+                range {
+                    min
+                    max
+                }
+                rangeWithTax {
+                    min
+                    max
+                }
+            }
+        }
+    }
+`);
 
 type SearchInput = VariablesOf<typeof searchProductsAdminDocument>['input'];
 
@@ -576,6 +606,38 @@ describe('Default search plugin', () => {
         it('single prices', () => testSinglePrices(shopClient, searchGetPricesShopDocument));
 
         it('price ranges', () => testPriceRanges(shopClient, searchGetPricesShopDocument));
+
+        // The total, counts and price range are read from the first row of the page, and from an
+        // empty row when the page is past the end
+        it('returns the total, counts and price range with every page, also an empty one', async () => {
+            const query = (skip: number) =>
+                adminClient.query(searchPageWithStatsDocument, {
+                    input: { groupByProduct: true, take: 5, skip },
+                });
+            const first = await query(0);
+            const second = await query(5);
+            const pastTheEnd = await query(1000);
+
+            // The counts come from an aggregate with no order, so they are compared by id
+            const statsOf = ({ search }: typeof first) => ({
+                totalItems: search.totalItems,
+                prices: search.prices,
+                facetValues: [...search.facetValues].sort((a, b) =>
+                    a.facetValue.id.localeCompare(b.facetValue.id),
+                ),
+                collections: [...search.collections].sort((a, b) =>
+                    a.collection.id.localeCompare(b.collection.id),
+                ),
+            });
+            expect(first.search.items).toHaveLength(5);
+            expect(first.search.totalItems).toBe(20);
+            expect(first.search.facetValues.length).toBeGreaterThan(0);
+            expect(first.search.prices.range).not.toBeNull();
+            expect(second.search.items).toHaveLength(5);
+            expect(pastTheEnd.search.items).toEqual([]);
+            expect(statsOf(second)).toEqual(statsOf(first));
+            expect(statsOf(pastTheEnd)).toEqual(statsOf(first));
+        });
 
         it('returns correct facetValues when not grouped by product', async () => {
             const result = await shopClient.query(searchFacetValuesDocument, {

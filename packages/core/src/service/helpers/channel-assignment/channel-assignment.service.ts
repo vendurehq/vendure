@@ -41,7 +41,7 @@ import {
     unregisterChannelCustomFieldsStore,
 } from '../../../entity/channel-assignment/channel-custom-fields';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { Store } from '../../../entity/store/store.entity';
+import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
 import {
     getStoreIdsOf,
@@ -300,6 +300,12 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      *   Product or Collection, a Listing that is not `APPROVED` for a ProductVariant. The Shop API
      *   also requires the entity's own `enabled` flag, where it has one.
      *
+     * When `ctx` is an API request's context in the Store, the condition takes the Store's
+     * `globalCatalog` from `ctx.store` rather than reading the Store's row, which gives a simpler
+     * plan for a `SELECTED` Store. That value can be up to `channelCacheTtl` old on another
+     * instance after the Store changes. A job's context always reads the row. Leave `ctx` out
+     * where the condition must see a change made earlier in the same request.
+     *
      * @since 4.0.0
      */
     storeCatalogCondition(
@@ -308,8 +314,16 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         alias: string,
         storeId: ID,
         condition: StoreCatalogCondition,
+        ctx?: RequestContext,
     ): string | undefined {
-        return storeCatalogCondition(qb, entityType, alias, storeId, condition);
+        return storeCatalogCondition(
+            qb,
+            entityType,
+            alias,
+            storeId,
+            condition,
+            knownGlobalCatalog(ctx, storeId),
+        );
     }
 
     /**
@@ -428,8 +442,16 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         alias: string,
         storeId: ID,
         condition: StoreCatalogCondition,
+        ctx?: RequestContext,
     ): string {
-        return storeCatalogConditionOrThrow(qb, entityType, alias, storeId, condition);
+        return storeCatalogConditionOrThrow(
+            qb,
+            entityType,
+            alias,
+            storeId,
+            condition,
+            knownGlobalCatalog(ctx, storeId),
+        );
     }
 
     /**
@@ -1665,4 +1687,15 @@ export function validateChannelAssignmentMetadata(
             );
         }
     }
+}
+
+/**
+ * The `globalCatalog` of the Store, when the context is an API request's in that Store. Its Store
+ * comes from the per-process Store cache when the request starts, so it is at most
+ * `channelCacheTtl` old. A job's or a hand-built context may carry an older Store, so its
+ * condition reads the Store's row.
+ */
+function knownGlobalCatalog(ctx: RequestContext | undefined, storeId: ID): StoreGlobalCatalog | undefined {
+    const store = ctx?.req ? ctx.store : undefined;
+    return store && idsAreEqual(store.id, storeId) ? store.globalCatalog : undefined;
 }

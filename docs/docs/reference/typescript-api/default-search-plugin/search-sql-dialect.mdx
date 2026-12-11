@@ -20,6 +20,7 @@ interface SearchSqlDialect {
     boolOr(expression: string): string;
     jsonPairs(id: string, count: string): string;
     nameOrder(expression: string): string;
+    materializedCte?: boolean;
     ownerCondition?(col: (name: string) => string, param: (value: unknown) => string, storeId: ID): string;
 }
 ```
@@ -49,6 +50,11 @@ interface SearchSqlDialect {
 ### nameOrder
 
 <MemberInfo kind="method" type={`(expression: string) => string`}   />
+
+
+### materializedCte
+
+<MemberInfo kind="property" type={`boolean`}   />
 
 
 ### ownerCondition

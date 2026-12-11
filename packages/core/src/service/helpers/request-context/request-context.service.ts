@@ -36,7 +36,6 @@ import {
 } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
@@ -678,14 +677,9 @@ export class RequestContextService {
         let storeCtx = ctx;
         if (storeId != null && !idsAreEqual(ctx.store?.id, storeId)) {
             // TODO(v4-channels P11-2): the Store's Channel has the Store's id; scope to the Store itself once Channel goes.
-            const channel = await this.connection.getRepository(ctx, Channel).findOne({
-                where: { id: storeId },
-                select: { id: true, token: true },
-                loadEagerRelations: false,
-            });
+            const channel = await this.channelService.getChannelOfStore(ctx, storeId);
             if (channel) {
-                const fullChannel = await this.channelService.getChannelFromToken(ctx, channel.token);
-                storeCtx = await this.forChannel(ctx, fullChannel, { withStore: true });
+                storeCtx = await this.forChannel(ctx, channel, { withStore: true });
             }
         }
         const market =
@@ -707,9 +701,9 @@ export class RequestContextService {
             idsAreEqual(storeCtx.salesChannel?.id, salesChannelId) ||
             !storeCtx.store
                 ? storeCtx.salesChannel
-                : ((await this.connection.getRepository(ctx, SalesChannel).findOne({
-                      where: { id: salesChannelId, storeId: storeCtx.store.id },
-                  })) ?? storeCtx.salesChannel);
+                : ((await this.channelService.getStoreSalesChannels(ctx, storeCtx.store.id)).find(sc =>
+                      idsAreEqual(sc.id, salesChannelId),
+                  ) ?? storeCtx.salesChannel);
         const scope = { store: storeCtx.store, market, salesChannel };
         return storeCtx.copy(storeCtx.channel, scope, { keepCurrencyAndLanguage: true }) as T;
     }
@@ -1027,10 +1021,7 @@ export class RequestContextService {
      * Listings. Its reads there are still only the Seller's own rows.
      */
     private async assertSellerSellsIn(sellerId: ID, storeId: ID): Promise<void> {
-        const sells = await this.connection.rawConnection.getRepository(Listing).exists({
-            where: { sellerId, storeId, status: ListingStatus.APPROVED },
-        });
-        if (!sells) {
+        if (!(await this.channelService.sellerSellsInStore(undefined, sellerId, storeId))) {
             throw new ForbiddenError();
         }
     }
