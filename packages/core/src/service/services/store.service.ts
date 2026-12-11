@@ -49,6 +49,11 @@ export interface FindCoveredStoresOptions {
      * the list.
      */
     contextStoreOnly?: boolean;
+    /**
+     * Only the Stores whose customers come from this {@link CustomerPool}. Only findCovered()
+     * reads it.
+     */
+    poolId?: ID;
     relations?: RelationPaths<Store>;
 }
 
@@ -81,7 +86,8 @@ export class StoreService {
      * permission (or one of `options.permissions`), and every Store when they hold it globally.
      * A Seller assignment covers no Store. A global assignment is not expanded into the Stores: the
      * paging, the filter and the totals run in the database. A context with no active user, such
-     * as that of a server-side task, covers every Store.
+     * as that of a server-side task, covers every Store. With `options.poolId`, only the covered
+     * Stores of that CustomerPool are returned.
      */
     async findCovered(
         ctx: RequestContext,
@@ -100,6 +106,9 @@ export class StoreService {
                 qb.andWhere('1 = 0');
             }
         }
+        if (options.poolId != null) {
+            qb.andWhere(`${qb.alias}.poolId = :poolId`, { poolId: options.poolId });
+        }
         const [items, totalItems] = await qb.getManyAndCount();
         return { items, totalItems };
     }
@@ -111,7 +120,7 @@ export class StoreService {
     async findOne(
         ctx: RequestContext,
         id: ID,
-        options: FindCoveredStoresOptions = {},
+        options: Omit<FindCoveredStoresOptions, 'poolId'> = {},
     ): Promise<Store | undefined> {
         const storeIds = await this.getCoveredStoreIds(ctx, options);
         if (storeIds && !storeIds.some(storeId => idsAreEqual(storeId, id))) {
@@ -129,7 +138,7 @@ export class StoreService {
      */
     async getCoveredStoreIds(
         ctx: RequestContext,
-        options: Omit<FindCoveredStoresOptions, 'relations'> = {},
+        options: Omit<FindCoveredStoresOptions, 'relations' | 'poolId'> = {},
     ): Promise<ID[] | undefined> {
         const visible = await this.roleService.getActiveUserVisibleScopes(ctx, options.permissions);
         let storeIds: ID[] | undefined = visible && !visible.all ? visible.storeIds : undefined;

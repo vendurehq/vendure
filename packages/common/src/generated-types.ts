@@ -7595,7 +7595,8 @@ export type Query = {
   storeReadiness: StoreReadinessReport;
   /**
    * Lists the Stores the active administrator holds any permission in: every Store for an
-   * administrator with a global role assignment. A Seller assignment covers no Store. Since 4.0.0
+   * administrator with a global role assignment. A Seller assignment covers no Store. With a
+   * poolId, only those of them whose customers come from that CustomerPool. Since 4.0.0
    */
   stores: StoreList;
   tag: Tag;
@@ -7994,6 +7995,7 @@ export type QueryStoreReadinessArgs = {
 
 export type QueryStoresArgs = {
   options?: InputMaybe<StoreListOptions>;
+  poolId?: InputMaybe<Scalars['ID']['input']>;
 };
 
 

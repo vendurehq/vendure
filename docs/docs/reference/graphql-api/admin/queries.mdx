@@ -1650,15 +1650,17 @@ type Query {
   typeName="stores"
   typeLinks={{
     StoreList: '/reference/graphql-api/admin/object-types#storelist',
+    ID: '/reference/graphql-api/admin/object-types#id',
     StoreListOptions: '/reference/graphql-api/admin/input-types#storelistoptions',
   }}
 >
 {`"""
 Lists the Stores the active administrator holds any permission in: every Store for an
-administrator with a global role assignment. A Seller assignment covers no Store. Since 4.0.0
+administrator with a global role assignment. A Seller assignment covers no Store. With a
+poolId, only those of them whose customers come from that CustomerPool. Since 4.0.0
 """
 type Query {
-  stores(options: StoreListOptions): StoreList!
+  stores(poolId: ID, options: StoreListOptions): StoreList!
 }`}
 </GraphQLDoc>
 
