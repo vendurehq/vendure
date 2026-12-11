@@ -232,7 +232,7 @@
           "title": "CLI",
           "slug": "cli",
           "file": "docs/guides/developer-guide/cli/index.mdx",
-          "lastModified": "2026-12-10T14:09:54+01:00"
+          "lastModified": "2026-12-11T21:01:59+01:00"
         },
         {
           "title": "AI-assisted Development",
@@ -274,7 +274,7 @@
           "title": "Migrations",
           "slug": "migrations",
           "file": "docs/guides/developer-guide/migrations/index.mdx",
-          "lastModified": "2026-11-26T20:55:54+01:00"
+          "lastModified": "2026-12-11T21:01:59+01:00"
         },
         {
           "title": "Plugins",
@@ -316,7 +316,7 @@
           "title": "Updating",
           "slug": "updating",
           "file": "docs/guides/developer-guide/updating/index.mdx",
-          "lastModified": "2026-11-06T13:48:45Z"
+          "lastModified": "2026-12-11T21:01:59+01:00"
         },
         {
           "title": "Migrating from v3",
@@ -468,7 +468,7 @@
           "title": "Stand-alone Scripts",
           "slug": "stand-alone-scripts",
           "file": "docs/guides/developer-guide/stand-alone-scripts/index.mdx",
-          "lastModified": "2026-10-19T08:14:21+02:00"
+          "lastModified": "2026-12-11T21:01:59+01:00"
         },
         {
           "title": "Translations",
@@ -492,7 +492,7 @@
           "title": "Telemetry",
           "slug": "telemetry",
           "file": "docs/guides/developer-guide/telemetry/index.mdx",
-          "lastModified": "2026-10-15T14:50:01+02:00"
+          "lastModified": "2026-12-11T21:01:59+01:00"
         }
       ]
     },
@@ -564,7 +564,7 @@
           "title": "Telemetry",
           "slug": "telemetry",
           "file": "docs/guides/how-to/telemetry/index.mdx",
-          "lastModified": "2026-10-19T08:14:21+02:00"
+          "lastModified": "2026-12-11T21:01:59+01:00"
         }
       ]
     },
@@ -5604,7 +5604,7 @@
                   "lastModified": "2026-01-28T14:49:21+01:00"
                 }
               ],
-              "lastModified": "2026-10-19T08:14:21+02:00"
+              "lastModified": "2026-12-11T21:01:59+01:00"
             }
           ],
           "lastModified": "2026-11-05T14:55:16Z"
