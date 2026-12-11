@@ -89,7 +89,7 @@ describe('SimpleGraphQLClient single-Store auto-scoping', () => {
         expect(client.getStoreHeader()).toBe('T_3');
     });
 
-    it('clears the auto-scoped Store header when setChannelToken is called afterwards, while keeping an explicit Store header', async () => {
+    it('clears the auto-scoped Store header when setSalesChannelToken is called afterwards, while keeping an explicit Store header', async () => {
         const { client } = buildClient({
             id: '2',
             identifier: 'store-a@example.com',
@@ -103,11 +103,24 @@ describe('SimpleGraphQLClient single-Store auto-scoping', () => {
         await client.asUserWithCredentials('store-a@example.com', 'pw');
         expect(client.getStoreHeader()).toBe('T_2');
 
-        client.setChannelToken('other-token');
+        client.setSalesChannelToken('other-token');
         expect(client.getStoreHeader()).toBeUndefined();
 
         client.setStoreHeader('T_2');
-        client.setChannelToken('another-token');
+        client.setSalesChannelToken('another-token');
         expect(client.getStoreHeader()).toBe('T_2');
+    });
+
+    it('keeps setChannelToken() as a deprecated alias that sets the same SalesChannel token', () => {
+        const { client } = buildClient({ id: '1', identifier: 'superadmin' });
+
+        client.setSalesChannelToken('token-a');
+        expect(client.getSalesChannelToken()).toBe('token-a');
+
+        client.setChannelToken('token-b');
+        expect(client.getSalesChannelToken()).toBe('token-b');
+
+        client.setSalesChannelToken(null);
+        expect(client.getSalesChannelToken()).toBeNull();
     });
 });

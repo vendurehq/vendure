@@ -68,11 +68,11 @@ export async function readSeedState(config: VendureConfig, cwd?: string): Promis
             }
         }
         if (empty) {
-            const channels = await query()
+            const stores = await query()
                 .select('COUNT(*)', 'count')
-                .from(table('channel'), 't')
+                .from(table('store'), 't')
                 .getRawOne<{ count: string | number }>();
-            empty = Number(channels?.count ?? 0) <= 1;
+            empty = Number(stores?.count ?? 0) <= 1;
         }
         return {
             preset: asNamed(valueOf(SEED_PRESET_KEY)),

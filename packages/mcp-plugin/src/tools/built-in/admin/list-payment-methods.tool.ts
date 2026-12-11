@@ -15,7 +15,7 @@ type ListPaymentMethodsInput = z.infer<typeof listPaymentMethodsInput>;
     name: 'list_payment_methods',
     toolset: 'admin',
     description:
-        'List the payment methods of the active channel, with their handler, eligibility checker and enabled state. Secret arguments are never shown.',
+        'List the payment methods of the active store, with their handler, eligibility checker and enabled state. Secret arguments are never shown.',
     keywords: [
         'how can customers pay',
         'show payment options',

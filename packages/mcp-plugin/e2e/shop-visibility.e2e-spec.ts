@@ -332,14 +332,14 @@ describe('MCP shop product visibility & catalog gates', () => {
     });
 
     it('enforces BuyerVisibilityStrategy in get_product and search_products for authenticated buyers', async () => {
-        shopClient.setChannelToken(defaultSalesChannelToken);
+        shopClient.setSalesChannelToken(defaultSalesChannelToken);
         await shopClient.asUserWithCredentials(customerEmail, 'test');
         const customerSessionToken = shopClient.getAuthToken();
         const flow = await runShopAuthorizationCodeFlow({
             baseUrl: baseUrl(),
             issuer: getIssuer(),
             vendureAuthToken: customerSessionToken,
-            channelToken: defaultSalesChannelToken,
+            salesChannelToken: defaultSalesChannelToken,
         });
 
         const clearOnlyB = await McpTestBuyerVisibilityPlugin.restrictCustomer(

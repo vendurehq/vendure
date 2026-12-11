@@ -1,7 +1,6 @@
 /* eslint-disable no-console */
 import {
     bootstrapWorker,
-    ChannelService,
     FacetService,
     FacetValueService,
     LanguageCode,
@@ -16,12 +15,11 @@ generateManyFacetValues()
     .then(() => process.exit(0))
     .catch(() => process.exit(1));
 
-// Used for testing scenarios where there are many channels
+// Used for testing scenarios where there are many facet values
 // such as https://github.com/vendurehq/vendure/issues/2233
 async function generateManyFacetValues() {
     const { app } = await bootstrapWorker(devConfig);
     const requestContextService = app.get(RequestContextService);
-    const channelService = app.get(ChannelService);
     const facetService = app.get(FacetService);
     const facetValueService = app.get(FacetValueService);
 
@@ -40,6 +38,6 @@ async function generateManyFacetValues() {
             translations: [{ languageCode: LanguageCode.en, name: `Color ${i}` }],
             facetId: facet.id,
         });
-        console.log(`Created channel ${facetValue.code}`);
+        console.log(`Created facet value ${facetValue.code}`);
     }
 }

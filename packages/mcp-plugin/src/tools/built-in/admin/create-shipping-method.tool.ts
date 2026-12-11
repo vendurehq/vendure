@@ -16,7 +16,7 @@ type CreateShippingMethodToolInput = z.infer<typeof createShippingMethodInput>;
     name: 'create_shipping_method',
     toolset: 'admin',
     description:
-        'Create a shipping method in the active channel. Get valid checker, calculator and fulfillment handler codes and their arguments from list_shipping_options.',
+        'Create a shipping method in the active store. Get valid checker, calculator and fulfillment handler codes and their arguments from list_shipping_options.',
     keywords: [
         'add a delivery option',
         'set a flat shipping rate',
