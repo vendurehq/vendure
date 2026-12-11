@@ -4,6 +4,7 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { Column, DataSource, DefaultNamingStrategy, Entity, NamingStrategyInterface } from 'typeorm';
+import { Query } from 'typeorm/driver/Query';
 import { ScriptTarget } from 'typescript/ast';
 import { API, formatDiagnostics, ModuleKind, ModuleResolutionKind } from 'typescript/sync';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -11,6 +12,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreRecord } from './common/types/common-types';
 import { ensureConfigLoaded } from './config/config-helpers';
 import { AutoIncrementIdStrategy } from './config/entity/auto-increment-id-strategy';
+import { VendureDatabaseType } from './connection/database-type';
 import { VendureEntity } from './entity/base/base.entity';
 import { coreEntitiesMap } from './entity/entities';
 import { setEntityIdStrategy } from './entity/set-entity-id-strategy';
@@ -25,6 +27,7 @@ import {
     getTemplate,
     getTimestamptzMigrationTemplate,
     getTranslationTablesGainingUniqueConstraint,
+    makeMetadataQueryPortable,
     splitChannelsMigrationStatements,
     withDatabase,
 } from './migrate';
@@ -485,6 +488,188 @@ describe('getTemplate()', () => {
         expect(template).not.toContain('deduplicateTranslations');
         expect(template).not.toContain('@vendure/core');
         expect(template).toContain(upSqls[0]);
+    });
+});
+
+/**
+ * The queries are those that TypeORM writes into a generated migration for the scope key column
+ * of the `listing` table, generated against the database "shop".
+ */
+describe('makeMetadataQueryPortable()', () => {
+    const expression = "COALESCE(CAST(`sellerId` AS CHAR), '')";
+    const portable = (dbType: VendureDatabaseType, query: string, parameters?: any[]) => {
+        const result = makeMetadataQueryPortable(
+            new Query(query, parameters),
+            dbType,
+            'typeorm_metadata',
+            'shop',
+        );
+        return { query: result.query, parameters: result.parameters };
+    };
+
+    describe('postgres', () => {
+        it('uses current_database() in an INSERT', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'INSERT INTO "typeorm_metadata"("database", "schema", "table", "type", "name", "value") VALUES ($1, $2, $3, $4, $5, $6)',
+                    ['shop', 'public', 'listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression],
+                ),
+            ).toEqual({
+                query: 'INSERT INTO "typeorm_metadata"("database", "schema", "table", "type", "name", "value") VALUES (current_database(), $1, $2, $3, $4, $5)',
+                parameters: ['public', 'listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression],
+            });
+        });
+
+        it('uses current_database() in a DELETE and numbers the later parameters again', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'DELETE FROM "typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = $3 AND "schema" = $4 AND "table" = $5',
+                    ['GENERATED_COLUMN', 'sellerScopeKey', 'shop', 'public', 'listing'],
+                ),
+            ).toEqual({
+                query: 'DELETE FROM "typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = current_database() AND "schema" = $3 AND "table" = $4',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', 'public', 'listing'],
+            });
+        });
+
+        it('uses current_database() in the UPDATE of a column rename', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'UPDATE "typeorm_metadata" SET "name" = $1 WHERE "type" = $2 AND "name" = $3 AND "database" = $4 AND "schema" = $5 AND "table" = $6',
+                    ['newKey', 'GENERATED_COLUMN', 'oldKey', 'shop', 'public', 'listing'],
+                ),
+            ).toEqual({
+                query:
+                    'UPDATE "typeorm_metadata" SET "name" = $1 WHERE "type" = $2 AND "name" = $3 ' +
+                    'AND "database" = current_database() AND "schema" = $4 AND "table" = $5',
+                parameters: ['newKey', 'GENERATED_COLUMN', 'oldKey', 'public', 'listing'],
+            });
+        });
+
+        it('uses current_database() in the UPDATE of a table rename', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'UPDATE "typeorm_metadata" SET "table" = $1 WHERE "type" = $2 AND "database" = $3 AND "schema" = $4 AND "table" = $5',
+                    ['listing_new', 'GENERATED_COLUMN', 'shop', 'public', 'listing'],
+                ),
+            ).toEqual({
+                query: 'UPDATE "typeorm_metadata" SET "table" = $1 WHERE "type" = $2 AND "database" = current_database() AND "schema" = $3 AND "table" = $4',
+                parameters: ['listing_new', 'GENERATED_COLUMN', 'public', 'listing'],
+            });
+        });
+
+        it('keeps the name of another database', () => {
+            const query =
+                'DELETE FROM "typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = $3 AND "schema" = $4 AND "table" = $5';
+            const parameters = ['GENERATED_COLUMN', 'sellerScopeKey', 'other', 'public', 'listing'];
+            expect(portable('postgres', query, parameters)).toEqual({ query, parameters });
+        });
+
+        it('keeps the schema of a schema-qualified metadata table', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'DELETE FROM "public"."typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = $3 AND "schema" = $4 AND "table" = $5',
+                    ['GENERATED_COLUMN', 'sellerScopeKey', 'shop', 'public', 'listing'],
+                ),
+            ).toEqual({
+                query: 'DELETE FROM "public"."typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = current_database() AND "schema" = $3 AND "table" = $4',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', 'public', 'listing'],
+            });
+        });
+
+        it('finds the database value of an INSERT in which it is not the first column', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'INSERT INTO "typeorm_metadata"("type", "database", "name", "value") VALUES ($1, $2, $3, $4)',
+                    ['GENERATED_COLUMN', 'shop', 'sellerScopeKey', expression],
+                ),
+            ).toEqual({
+                query: 'INSERT INTO "typeorm_metadata"("type", "database", "name", "value") VALUES ($1, current_database(), $2, $3)',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', expression],
+            });
+        });
+    });
+
+    describe.each(['mysql', 'mariadb'] as const)('%s', dbType => {
+        it('uses DATABASE() and the table name without the database in an INSERT', () => {
+            expect(
+                portable(
+                    dbType,
+                    'INSERT INTO `shop`.`typeorm_metadata`(`database`, `schema`, `table`, `type`, `name`, `value`) VALUES (DEFAULT, ?, ?, ?, ?, ?)',
+                    ['shop', 'listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression],
+                ),
+            ).toEqual({
+                query: 'INSERT INTO `typeorm_metadata`(`database`, `schema`, `table`, `type`, `name`, `value`) VALUES (DEFAULT, DATABASE(), ?, ?, ?, ?)',
+                parameters: ['listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression],
+            });
+        });
+
+        it('uses DATABASE() and the table name without the database in a DELETE', () => {
+            expect(
+                portable(
+                    dbType,
+                    'DELETE FROM `shop`.`typeorm_metadata` WHERE `type` = ? AND `name` = ? AND `schema` = ? AND `table` = ?',
+                    ['GENERATED_COLUMN', 'sellerScopeKey', 'shop', 'listing'],
+                ),
+            ).toEqual({
+                query: 'DELETE FROM `typeorm_metadata` WHERE `type` = ? AND `name` = ? AND `schema` = DATABASE() AND `table` = ?',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', 'listing'],
+            });
+        });
+
+        it('uses DATABASE() and the table name without the database in an UPDATE', () => {
+            expect(
+                portable(
+                    dbType,
+                    'UPDATE `shop`.`typeorm_metadata` SET `value` = ? WHERE `type` = ? AND `name` = ? AND `schema` = ? AND `table` = ?',
+                    [expression, 'GENERATED_COLUMN', 'sellerScopeKey', 'shop', 'listing'],
+                ),
+            ).toEqual({
+                query: 'UPDATE `typeorm_metadata` SET `value` = ? WHERE `type` = ? AND `name` = ? AND `schema` = DATABASE() AND `table` = ?',
+                parameters: [expression, 'GENERATED_COLUMN', 'sellerScopeKey', 'listing'],
+            });
+        });
+
+        it('keeps a query whose schema value names another database', () => {
+            const query =
+                'DELETE FROM `shop`.`typeorm_metadata` WHERE `type` = ? AND `name` = ? AND `schema` = ? AND `table` = ?';
+            const parameters = ['GENERATED_COLUMN', 'sellerScopeKey', 'other', 'listing'];
+            expect(portable(dbType, query, parameters)).toEqual({ query, parameters });
+        });
+
+        it('keeps a query on the metadata table with an unknown shape, and warns', () => {
+            const warn = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+            const query = 'DELETE FROM `shop`.`typeorm_metadata` WHERE `schema` = ? OR `schema` IS NULL';
+            expect(portable(dbType, query, ['shop'])).toEqual({ query, parameters: ['shop'] });
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining(query));
+            warn.mockRestore();
+        });
+    });
+
+    it('keeps the queries of SQLite, which keep no database name', () => {
+        const query =
+            'INSERT INTO "typeorm_metadata"("database", "schema", "table", "type", "name", "value") VALUES (NULL, NULL, ?, ?, ?, ?)';
+        const parameters = ['listing', 'GENERATED_COLUMN', 'sellerScopeKey', expression];
+        expect(portable('better-sqlite3', query, parameters)).toEqual({ query, parameters });
+    });
+
+    it('keeps the queries on other tables', () => {
+        const query = 'ALTER TABLE "listing" DROP COLUMN "sellerScopeKey"';
+        expect(portable('postgres', query)).toEqual({ query, parameters: undefined });
+    });
+
+    it('keeps a query on the metadata table with an unknown shape, and warns', () => {
+        const warn = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+        const query = 'DELETE FROM "typeorm_metadata" WHERE "database" = $1 OR "database" IS NULL';
+        expect(portable('postgres', query, ['shop'])).toEqual({ query, parameters: ['shop'] });
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(query));
+        warn.mockRestore();
     });
 });
 
