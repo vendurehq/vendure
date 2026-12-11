@@ -23,8 +23,8 @@ class ChannelAssignmentService implements OnApplicationBootstrap, OnApplicationS
     onApplicationBootstrap() => ;
     onApplicationShutdown() => ;
     getMetadata(entityType: AnyEntity) => ChannelAssignmentMetadata | undefined;
-    getAssignment(ctx: RequestContext, entityType: AnyEntity, entityOrId: ID | { id: ID }, channelId: ID = ctx.channelId) => Promise<T | undefined>;
-    getAssignments(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelId: ID = ctx.channelId) => Promise<Map<string, T>>;
+    getAssignment(ctx: RequestContext, entityType: AnyEntity, entityOrId: ID | { id: ID }, channelId: ID | undefined = getAssignmentScopeId(ctx)) => Promise<T | undefined>;
+    getAssignments(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelId: ID | undefined = getAssignmentScopeId(ctx)) => Promise<Map<string, T>>;
     getIdsListedInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID, condition: StoreCatalogCondition = 'listed') => Promise<Set<string>>;
     storeCatalogCondition(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition, ctx?: RequestContext) => string | undefined;
     trackStoreListing(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => Promise<() => Promise<(entityId: ID) => StoreListingChange>>;
@@ -34,7 +34,6 @@ class ChannelAssignmentService implements OnApplicationBootstrap, OnApplicationS
     getChannelsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], relations?: FindOptionsRelations<Channel>, options?: StoreMembershipOptions) => Promise<Map<string, Channel[]>>;
     getStoreIdsWithImplicitMembership(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds: ID[]) => Promise<Map<string, string[]>>;
     relistInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => ;
-    getStoreOfChannel(ctx: RequestContext, channelId: ID) => Promise<Store>;
     getAssignmentsByChannel(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[]) => Promise<Map<string, Map<string, T>>>;
     update(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelIds: ID[], values: Partial<Omit<T, AssignmentKeys>>) => Promise<void>;
     assertWritable(entityType: AnyEntity, values: object) => ChannelAssignmentMetadata;
@@ -74,7 +73,7 @@ Returns how the channel assignment rows of the given entity type are stored, or 
 the entity has no channel assignment entity.
 ### getAssignment
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityOrId: <a href='/reference/typescript-api/common/id#id'>ID</a> | { id: <a href='/reference/typescript-api/common/id#id'>ID</a> }, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = ctx.channelId) => Promise<T | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityOrId: <a href='/reference/typescript-api/common/id#id'>ID</a> | { id: <a href='/reference/typescript-api/common/id#id'>ID</a> }, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = getAssignmentScopeId(ctx)) => Promise<T | undefined>`}   />
 
 Returns the assignment row of the entity in the given Channel (defaults to the active
 Channel), or `undefined` if the entity is not assigned to that Channel. Calls made in the
@@ -85,7 +84,7 @@ If an entity is passed which was loaded by a ListQueryBuilder list with the
 returned without a query.
 ### getAssignments
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> = ctx.channelId) => Promise<Map<string, T>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined = getAssignmentScopeId(ctx)) => Promise<Map<string, T>>`}   />
 
 Returns the assignment rows of the given entities in one Channel, keyed by entity id.
 ### getIdsListedInStore
@@ -180,12 +179,6 @@ Puts the given Products or Collections back on sale in a Store which lists them 
 row, by setting `enabled: true` on their rows there. Removing one from such a Store wrote a
 row with `enabled: false` (see `ChannelService.removeFromChannels()`). Disabling a Product in
 the Store writes the same row, so this also undoes an earlier `enabledInChannel: false`.
-### getStoreOfChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}  since="4.0.0"  />
-
-Returns the Store which an assignment input names by a Channel id, such as the target of
-`assignProductsToChannel`.
 ### getAssignmentsByChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<Map<string, Map<string, T>>>`}   />

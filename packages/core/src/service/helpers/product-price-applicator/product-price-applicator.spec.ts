@@ -1,10 +1,13 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { describe, expect, it } from 'vitest';
 
+import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
+import { Seller } from '../../../entity/seller/seller.entity';
 import { MutableRequestContext } from '../../../plugin/default-search-plugin/indexer/mutable-request-context';
 import {
     mirrorScopeOf,
@@ -152,6 +155,62 @@ describe('ProductPriceApplicator', () => {
         const variantA2 = createVariant();
         await applicator.applyChannelPriceAndTax(variantA2, ctx);
         expect(variantA2.taxRateApplied.value).toBe(20);
+    });
+
+    // Only a Seller context and a global context may have no Store, and so no Market
+    describe('a context without a Market', () => {
+        const defaultChannel = new Channel({
+            id: 'default',
+            code: DEFAULT_CHANNEL_CODE,
+            defaultTaxZone: zoneDefault,
+            defaultCurrencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+        });
+        const channelA = new Channel({
+            id: 'channel-a',
+            code: 'channel-a',
+            defaultTaxZone: zoneDefault,
+            defaultCurrencyCode: CurrencyCode.USD,
+            pricesIncludeTax: false,
+        });
+        const contextOptions = {
+            apiType: 'admin' as const,
+            authorizedAsOwnerOnly: false,
+            isAuthorized: true,
+        };
+        const variant = () => new ProductVariant({ id: 'variant-1', taxCategory: taxCategoryStandard });
+
+        it('gives no catalog price in a global context without a Store', async () => {
+            const ctx = new RequestContext({ ...contextOptions, channel: defaultChannel, isGlobal: true });
+            expect([ctx.store, ctx.market]).toEqual([undefined, undefined]);
+            const priced = await createApplicator().applyChannelPriceAndTax(variant(), ctx);
+            expect([priced.listPrice, priced.listPriceList]).toEqual([null, null]);
+        });
+
+        it('gives no catalog price in a Seller context without a Store', async () => {
+            const ctx = new RequestContext({
+                ...contextOptions,
+                channel: defaultChannel,
+                seller: new Seller({ id: 'seller-1', name: 'Seller' }),
+            });
+            expect([ctx.store, ctx.market]).toEqual([undefined, undefined]);
+            const priced = await createApplicator().applyChannelPriceAndTax(variant(), ctx);
+            expect([priced.listPrice, priced.listPriceList]).toEqual([null, null]);
+        });
+
+        it('throws in a Store context without a Market', async () => {
+            const ctx = new RequestContext({
+                ...contextOptions,
+                channel: channelA,
+                ...mirrorScopeOf(channelA),
+                market: undefined,
+            });
+            expect(ctx.store).toBeDefined();
+            expect(ctx.market).toBeUndefined();
+            await expect(createApplicator().applyChannelPriceAndTax(variant(), ctx)).rejects.toThrow(
+                'error.request-context-scope-not-set',
+            );
+        });
     });
 
     describe('resolving the catalog prices of the active Store', () => {

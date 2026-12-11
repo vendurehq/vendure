@@ -406,7 +406,6 @@ export class IndexerController {
             .createQueryBuilder('productvariant')
             .setFindOptions({ ...findOptions, loadEagerRelations: false, where });
         if (options.storeId != null) {
-            // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
             qb.andWhere(variantOfferedInStoreCondition(qb, 'productvariant', options.storeId));
         }
         return qb;
@@ -466,7 +465,6 @@ export class IndexerController {
             });
         }
         if (storeId != null) {
-            // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
             qb.andWhere(
                 this.channelAssignmentService.storeCatalogConditionOrThrow(
                     qb,

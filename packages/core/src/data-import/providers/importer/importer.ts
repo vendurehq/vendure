@@ -36,6 +36,7 @@ import {
     ParsedProductWithVariants,
 } from '../import-parser/import-parser';
 
+import { createOrFindConcurrent } from './create-or-find';
 import { FastImporterService, ProductVariantSkuMatch } from './fast-importer.service';
 import { ProgressBar } from './progress-bar';
 import { writesStoreRows } from './writes-store-rows';
@@ -48,6 +49,16 @@ export type OnProgressFn = (progess: ImportProgress) => void;
 
 // The shared option groups of an import by code, with the ids of their options by name
 type SharedOptionGroupMap = Map<string, { groupId: ID; optionIds: Map<string, ID> }>;
+
+interface ImportState {
+    taxCategoryMatches: { [name: string]: ID };
+    // These Maps are used to cache newly-created entities and prevent duplicates
+    // from being created.
+    facetMap: Map<string, Facet>;
+    facetValueMap: Map<string, FacetValue>;
+    // The `facet:value` names of a Seller import which name no global FacetValue
+    missingSellerFacetValues: Set<string>;
+}
 
 /**
  * @description
@@ -69,15 +80,8 @@ type SharedOptionGroupMap = Map<string, { groupId: ID; optionIds: Map<string, ID
  */
 @Injectable()
 export class Importer {
-    private taxCategoryMatches: { [name: string]: ID } = {};
-    // These Maps are used to cache newly-created entities and prevent duplicates
-    // from being created.
-    private facetMap = new Map<string, Facet>();
-    private facetValueMap = new Map<string, FacetValue>();
-    // The `facet:value` names of a Seller import which name no global FacetValue
-    private missingSellerFacetValues = new Set<string>();
-    // The imports in progress, which run one at a time
-    private importQueue: Promise<unknown> = Promise.resolve();
+    // The state of each import, by its RequestContext, so concurrent imports share none
+    private importStates = new WeakMap<RequestContext, ImportState>();
 
     /** @internal */
     constructor(
@@ -195,10 +199,21 @@ export class Importer {
         rows: ParsedProductWithVariants[],
         onProgress: OnProgressFn,
     ): Promise<string[]> {
-        // TODO(v4-channels P11-2): imports run one at a time, because they share the context of the FastImporterService; drop this once it takes the context per call.
-        const run = this.importQueue.then(() => this.importProductsInContext(ctx, rows, onProgress));
-        this.importQueue = run.catch(() => undefined);
-        return run;
+        return this.importProductsInContext(ctx, rows, onProgress);
+    }
+
+    private getImportState(ctx: RequestContext): ImportState {
+        let state = this.importStates.get(ctx);
+        if (!state) {
+            state = {
+                taxCategoryMatches: {},
+                facetMap: new Map(),
+                facetValueMap: new Map(),
+                missingSellerFacetValues: new Set(),
+            };
+            this.importStates.set(ctx, state);
+        }
+        return state;
     }
 
     private async importProductsInContext(
@@ -206,12 +221,8 @@ export class Importer {
         rows: ParsedProductWithVariants[],
         onProgress: OnProgressFn,
     ): Promise<string[]> {
-        // Clear caches to avoid stale references from previous imports
-        // (e.g. when importing into a different channel)
-        this.facetMap.clear();
-        this.facetValueMap.clear();
-        this.missingSellerFacetValues.clear();
-        this.taxCategoryMatches = {};
+        // Start with empty caches, so that an earlier import with the same context leaves no stale references
+        this.importStates.delete(ctx);
         let errors: string[] = [];
         let imported = 0;
         const languageCode = ctx.languageCode;
@@ -228,7 +239,6 @@ export class Importer {
             );
         }
         const priceFactor = 10 ** getMoneyPrecision(this.configService.entityOptions.moneyStrategy);
-        await this.fastImporter.initialize(ctx);
         errors = errors.concat(this.getSkippedStoreValueErrors(ctx, rows));
         // The ProductVariants this import creates: a later row with the same SKU does not update them
         const createdVariantIds = new Set<string>();
@@ -423,7 +433,7 @@ export class Importer {
                     taxCategoryId:
                         existingVariant && !variant.taxCategory
                             ? undefined
-                            : this.getMatchingTaxCategoryId(variant.taxCategory, taxCategories.items),
+                            : this.getMatchingTaxCategoryId(ctx, variant.taxCategory, taxCategories.items),
                     stockOnHand: variant.stockOnHand,
                     trackInventory: variant.trackInventory,
                     optionIds,
@@ -476,7 +486,7 @@ export class Importer {
                 currentProduct: productMainTranslation.name,
             });
         }
-        return errors.concat(this.getMissingSellerFacetErrors());
+        return errors.concat(this.getMissingSellerFacetErrors(ctx));
     }
 
     /**
@@ -489,6 +499,7 @@ export class Importer {
         facets: ParsedFacet[],
         languageCode: LanguageCode,
     ): Promise<ID[]> {
+        const state = this.getImportState(ctx);
         const facetValueIds: ID[] = [];
         for (const item of facets) {
             const itemMainTranslation = this.getTranslationByCodeOrFirst(item.translations, languageCode);
@@ -496,7 +507,7 @@ export class Importer {
             const valueName = itemMainTranslation.value;
 
             let facetEntity: Facet;
-            const cachedFacet = this.facetMap.get(facetName);
+            const cachedFacet = state.facetMap.get(facetName);
             if (cachedFacet) {
                 facetEntity = cachedFacet;
             } else {
@@ -507,37 +518,41 @@ export class Importer {
                 );
                 if (existing) {
                     facetEntity = existing;
-                    await this.assignToImportChannel(ctx, Facet, facetEntity.id);
                 } else if (ctx.isSellerContext) {
-                    this.missingSellerFacetValues.add(`${facetName}:${valueName}`);
+                    state.missingSellerFacetValues.add(`${facetName}:${valueName}`);
                     continue;
                 } else {
-                    facetEntity = await this.facetService.create(ctx, {
-                        isPrivate: false,
-                        code: normalizeString(facetName, '-'),
-                        translations: item.translations.map(translation => {
-                            return {
-                                languageCode: translation.languageCode,
-                                name: translation.facet,
-                            };
-                        }),
-                    });
+                    const code = normalizeString(facetName, '-');
+                    // Imports can run at the same time, and another one can create the Facet first
+                    facetEntity = await createOrFindConcurrent<Facet>(
+                        () =>
+                            this.facetService.create(ctx, {
+                                isPrivate: false,
+                                code,
+                                translations: item.translations.map(translation => {
+                                    return {
+                                        languageCode: translation.languageCode,
+                                        name: translation.facet,
+                                    };
+                                }),
+                            }),
+                        () => this.facetService.findByCode(ctx, code, languageCode),
+                    );
                 }
-                this.facetMap.set(facetName, facetEntity);
+                state.facetMap.set(facetName, facetEntity);
             }
 
             let facetValueEntity: FacetValue;
             const facetValueMapKey = `${facetName}:${valueName}`;
-            const cachedFacetValue = this.facetValueMap.get(facetValueMapKey);
+            const cachedFacetValue = state.facetValueMap.get(facetValueMapKey);
             if (cachedFacetValue) {
                 facetValueEntity = cachedFacetValue;
             } else {
                 const existing = facetEntity.values.find(v => v.name === valueName);
                 if (existing) {
                     facetValueEntity = existing;
-                    await this.assignToImportChannel(ctx, FacetValue, facetValueEntity.id);
                 } else if (ctx.isSellerContext) {
-                    this.missingSellerFacetValues.add(`${facetName}:${valueName}`);
+                    state.missingSellerFacetValues.add(`${facetName}:${valueName}`);
                     continue;
                 } else {
                     facetValueEntity = await this.facetValueService.create(ctx, facetEntity, {
@@ -550,7 +565,7 @@ export class Importer {
                         }),
                     });
                 }
-                this.facetValueMap.set(facetValueMapKey, facetValueEntity);
+                state.facetValueMap.set(facetValueMapKey, facetValueEntity);
             }
             facetValueIds.push(facetValueEntity.id);
         }
@@ -764,23 +779,6 @@ export class Importer {
     }
 
     /**
-     * An existing Facet or FacetValue which a Store import uses is assigned to the import Channel,
-     * so that the Store sees it. A shared import and a Seller import assign nothing: they write no
-     * Store rows.
-     */
-    private async assignToImportChannel<T extends Facet | FacetValue>(
-        ctx: RequestContext,
-        entityType: Type<T>,
-        id: ID,
-    ) {
-        if (!writesStoreRows(ctx)) {
-            return;
-        }
-        // TODO(v4-channels P11-2): the Facet and FacetValue Channel tables filter next to the owner until Channel goes; then this assigns nothing.
-        await this.channelService.assignToChannels(ctx, entityType, id, [ctx.storeId]);
-    }
-
-    /**
      * The option of the group with the code or the name of the value, if the group has one.
      */
     private findOption(group: ProductOptionGroup, value: string) {
@@ -828,8 +826,8 @@ export class Importer {
     /**
      * One error for each Facet value which a Seller import does not find, however many rows use it.
      */
-    private getMissingSellerFacetErrors(): string[] {
-        return [...this.missingSellerFacetValues].map(
+    private getMissingSellerFacetErrors(ctx: RequestContext): string[] {
+        return [...this.getImportState(ctx).missingSellerFacetValues].map(
             name =>
                 `The Facet value "${name}" does not exist. A Seller import only assigns existing global Facet values, so it was not assigned`,
         );
@@ -887,14 +885,15 @@ export class Importer {
      * Attempts to match a TaxCategory entity against the name supplied in the import table. If no matches
      * are found, the first TaxCategory id is returned.
      */
-    private getMatchingTaxCategoryId(name: string, taxCategories: TaxCategory[]): ID {
-        if (this.taxCategoryMatches[name]) {
-            return this.taxCategoryMatches[name];
+    private getMatchingTaxCategoryId(ctx: RequestContext, name: string, taxCategories: TaxCategory[]): ID {
+        const { taxCategoryMatches } = this.getImportState(ctx);
+        if (taxCategoryMatches[name]) {
+            return taxCategoryMatches[name];
         }
         const regex = new RegExp(name, 'i');
         const found = taxCategories.find(tc => !!tc.name.match(regex));
         const match = found ? found : taxCategories[0];
-        this.taxCategoryMatches[name] = match.id;
+        taxCategoryMatches[name] = match.id;
         return match.id;
     }
 

@@ -20,10 +20,15 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { requireAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { getCatalogStoreIdOfRead } from '../utils/owner-scope';
 import { getReadPoolId, restrictToPool } from '../utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../utils/store-scope';
 
-import { getRelationTargetScope, restrictToReadableOwnersAndCustomers } from './relation-target-scope';
+import {
+    getRelationTargetScope,
+    restrictToReadableOptionGroups,
+    restrictToReadableOwnersAndCustomers,
+} from './relation-target-scope';
 
 @Injectable()
 export class CustomFieldRelationService {
@@ -238,14 +243,17 @@ export class CustomFieldRelationService {
         const scope = getRelationTargetScope(this.connection.rawConnection, field.entity);
         if (readsSellerRowsOnly(ctx)) {
             // A Seller context links only its Seller's own rows
-            restrictToSellerRows(qb, ctx, 'target');
+            if (scope.optionGroup) {
+                restrictToReadableOptionGroups(ctx, qb, 'target', scope);
+            } else {
+                restrictToSellerRows(qb, ctx, 'target');
+            }
         } else if (scope.channelAware) {
-            this.channelAssignmentService.restrictToChannel(
-                qb,
-                field.entity,
-                'target',
-                channelId ?? ctx.store?.id ?? ctx.channelId,
-            );
+            // A global context without a Store links to the entities of every Store
+            const storeId = channelId ?? getCatalogStoreIdOfRead(ctx);
+            if (storeId != null) {
+                this.channelAssignmentService.restrictToChannel(qb, field.entity, 'target', storeId);
+            }
         } else if (scope.storeScope) {
             // Each Channel has a Store with the same id, so the Channel's id is its Store's id
             const storeId = channelId ?? getReadStoreId(ctx);

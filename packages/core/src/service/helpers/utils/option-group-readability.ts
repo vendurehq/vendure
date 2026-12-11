@@ -14,7 +14,7 @@ import { getReadableOwners } from './owner-scope';
  * Limits a query to the option groups which can be read in the context. A group is readable where
  * its owner is readable, and also wherever a Product which uses it is readable: a Store which
  * lists another Store's Product reads that Product's option groups. Edits still follow the
- * group's owner.
+ * group's owner. A Seller context reads its own groups only, whatever Store it names.
  *
  * `groupAlias` is the alias of the ProductOptionGroup in the query. Lists and single lookups use
  * this one condition, so that a list never leaves out a group which can be fetched by id.
@@ -33,7 +33,7 @@ export function applyReadableOptionGroupFilter<T extends ObjectLiteral>(
     }
     const { condition, parameters } = buildOwnerCondition(groupAlias, owners);
     const storeId = ctx.store?.id;
-    if (storeId == null) {
+    if (storeId == null || ctx.isSellerContext) {
         return qb.andWhere(new Brackets(where => where.where(condition, parameters)));
     }
     const productAlias = `${groupAlias}_rp`;

@@ -1238,18 +1238,20 @@ describe('Store-scoped custom fields (#490)', () => {
         const ctxB = await server.app
             .get(RequestContextService)
             .create({ apiType: 'admin', channelOrToken: CHANNEL_B_TOKEN });
-        await importer.initialize(ctxB);
-        const productId = await importer.createProduct({
-            translations: [
-                { languageCode: LanguageCode.en, name: 'Imported', slug: 'imported', description: '' },
-            ],
-            // Relations as the Importer gives them: keyed by the field name
-            customFields: {
-                channelNote: 'imported',
-                channelFeaturedAsset: { id: 1 },
-                channelGallery: [{ id: 1 }, { id: 2 }],
-            },
-        } as any);
+        const productId = await importer.createProduct(
+            {
+                translations: [
+                    { languageCode: LanguageCode.en, name: 'Imported', slug: 'imported', description: '' },
+                ],
+                // Relations as the Importer gives them: keyed by the field name
+                customFields: {
+                    channelNote: 'imported',
+                    channelFeaturedAsset: { id: 1 },
+                    channelGallery: [{ id: 1 }, { id: 2 }],
+                },
+            } as any,
+            ctxB,
+        );
         const values = await server.app
             .get(ChannelAssignmentService)
             .getCustomFieldValues(ctxB, 'Product', productId, ['channelNote']);

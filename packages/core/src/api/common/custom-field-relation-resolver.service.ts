@@ -22,10 +22,12 @@ import { ChannelEnabledChecker } from '../../service/helpers/channel-enabled-che
 import {
     getRelationTargetScope,
     isScopedRelationTarget,
+    restrictToReadableOptionGroups,
     restrictToReadableOwnersAndCustomers,
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
+import { getCatalogStoreIdOfRead } from '../../service/helpers/utils/owner-scope';
 import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
 import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
@@ -252,7 +254,11 @@ export class CustomFieldRelationResolverService {
         const isShop = ctx.apiType === 'shop';
         if (readsSellerRowsOnly(ctx)) {
             // A Seller context reads only its Seller's own rows
-            restrictToSellerRows(qb, ctx);
+            if (scope.optionGroup) {
+                restrictToReadableOptionGroups(ctx, qb, qb.alias, scope);
+            } else {
+                restrictToSellerRows(qb, ctx);
+            }
             return;
         }
         if (isShop && scope.channelEnabled) {
@@ -268,12 +274,11 @@ export class CustomFieldRelationResolverService {
                 }
             }
         } else if (scope.channelAware) {
-            this.channelAssignmentService.restrictToChannel(
-                qb,
-                fieldDef.entity,
-                qb.alias,
-                ctx.store?.id ?? ctx.channelId,
-            );
+            // A global context without a Store reads the entities of every Store
+            const storeId = getCatalogStoreIdOfRead(ctx);
+            if (storeId != null) {
+                this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, storeId);
+            }
         } else if (scope.storeScope) {
             const storeId = getReadStoreId(ctx);
             if (storeId != null) {

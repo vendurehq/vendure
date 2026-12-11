@@ -125,7 +125,7 @@ class ChannelEnabledChecker {
     applyCatalogGatesToQuery(ctx: RequestContext, qb: SelectQueryBuilder<T>, entityType: ChannelEnabledEntityType, alias: string = qb.alias) => Promise<void>;
     getCatalogGateReason(ctx: RequestContext, variant: { id: ID }) => Promise<CatalogGateReason | undefined>;
     passesCatalogGates(ctx: RequestContext, entityType: ChannelEnabledEntityType, id: ID) => Promise<boolean>;
-    updateEnabledInChannel(ctx: RequestContext, entityType: ChannelEnabledEntityType, entityIds: ID | ID[], input: { enabledInChannel?: boolean | null }, channelId?: ID) => Promise<void>;
+    updateEnabledInChannel(ctx: RequestContext, entityType: ChannelEnabledEntityType, entityIds: ID | ID[], input: { enabledInChannel?: boolean | null }, storeId?: ID) => Promise<void>;
     assertNotSellerOwned(ctx: RequestContext, entityType: ChannelEnabledEntityType, ids: ID[]) => Promise<void>;
 }
 ```
@@ -194,9 +194,9 @@ SalesChannel, as `applyCatalogGatesToQuery()` decides. A Product passes when one
 variants does.
 ### updateEnabledInChannel
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>[], input: { enabledInChannel?: boolean | null }, channelId?: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: <a href='/reference/typescript-api/service-helpers/channel-enabled-checker#channelenabledentitytype'>ChannelEnabledEntityType</a>, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a> | <a href='/reference/typescript-api/common/id#id'>ID</a>[], input: { enabledInChannel?: boolean | null }, storeId?: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
 
-Sets whether the entities are enabled in the Store of the given Channel (defaults to the active
+Sets whether the entities are enabled in the given Store (defaults to the active
 Store) from the `enabledInChannel` field of a create, update or assign-to-channel input: a
 Product's `ProductStore.enabled`, or a ProductVariant's [Listing](/reference/typescript-api/entities/listing#listing) status (`APPROVED` or
 `PAUSED`). Does nothing if the field is omitted. The entities must be members of the Store. A

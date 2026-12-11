@@ -4,6 +4,8 @@ import { LanguageCode, OwnerKind } from '@vendure/common/lib/generated-types';
 import {
     CollectionStore,
     DefaultJobQueuePlugin,
+    Facet,
+    FacetValue,
     DefaultSearchPlugin,
     mergeConfig,
     SearchItem,
@@ -398,7 +400,7 @@ describe('Default search plugin with several Stores', () => {
     });
 
     it('filters private and cross-Store Collections and FacetValues from Shop search inputs and results', async () => {
-        // 1. Create a private Facet + public Store-scoped Facet in default Store (not assigned to MegaMart)
+        // 1. Create a private Facet + public Facet owned by the default Store
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { createFacet: privateFacet } = await adminClient.query(createFacetDocument, {
             input: {
@@ -429,6 +431,9 @@ describe('Default search plugin with several Stores', () => {
             },
         });
         const defaultOnlyFacetValueId = defaultOnlyFacet.values[0].id;
+        // Every Store reads the global Facets, so the default Store owns this one (Store id 1)
+        await repository(Facet).update(numericId(defaultOnlyFacet.id), { ownerStoreId: 1 });
+        await repository(FacetValue).update(numericId(defaultOnlyFacetValueId), { ownerStoreId: 1 });
 
         // Attach both FacetValues to Kettle (which is listed in both default Store and MegaMart)
         await adminClient.query(updateProductDocument, {
