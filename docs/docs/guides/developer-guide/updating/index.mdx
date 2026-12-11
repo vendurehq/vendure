@@ -191,7 +191,7 @@ stay on TypeScript 5.x. See [nestjs/nest-cli#3479](https://github.com/nestjs/nes
 
 If your project can't move to TypeScript 7 yet, for example because it shares its TypeScript version with the
 rest of a monorepo, keep its `typescript` dependency and tsconfig files as they are. Vendure's type declarations
-are built with TypeScript 7 and work with TypeScript 5.4 and later.
+are built with TypeScript 7 and work with TypeScript 5.8 and later.
 
 `vendure build` runs your project's own `tsc`. The TypeScript 7 tsconfig checks described above only run when that
 is TypeScript 7 or later. Otherwise the build logs that it skips them. The `useDefineForClassFields` advice above

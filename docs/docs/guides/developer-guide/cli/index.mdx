@@ -1544,10 +1544,10 @@ await writeCommandManifest('./dist', '@acme/vendure-cli', '1.0.0', commands, { c
   because the command was cancelled ends it as `cli.cancelled`. When the CLI cannot read an enabled package's
   manifest, and finds no config in the source, its error names that package.
 - **`ctx.loadModule(path)`** imports a TypeScript or JavaScript module of the project, such as its config file, the
-  way the CLI loads the project's own config: it loads `.env` from the working directory, and registers ts-node with
-  the tsconfig nearest the file and its path mappings. The CLI does neither before a resolver calls it. ts-node is
-  registered once per process, so a later call, for a file whose nearest tsconfig is another one, uses the first
-  call's tsconfig. A relative path is resolved against `ctx.projectDir`. It returns the module's exports, and the resolver picks the one it needs
+  way the CLI loads the project's own config: it loads `.env` from the working directory, and registers the CLI's
+  TypeScript hook with the tsconfig nearest the file and its path mappings. The CLI does neither before a resolver
+  calls it. The hook is registered once per process, so a later call, for a file whose nearest tsconfig is another
+  one, compiles with the first call's compiler options. The path mappings of each tsconfig are registered. A relative path is resolved against `ctx.projectDir`. It returns the module's exports, and the resolver picks the one it needs
   and builds the config from it.
 - **The environment:** the resolver runs in the CLI's process, with the environment of the user's shell. While it
   runs, `.env` is loaded only if it calls `ctx.loadModule`.
@@ -1555,7 +1555,7 @@ await writeCommandManifest('./dist', '@acme/vendure-cli', '1.0.0', commands, { c
   database connection, the resolver must set the same connection, so doctor, migrate and seed use that database. That
   includes a `vendure seed --first-run` that `dev` starts, which asks the resolver too.
 - **TypeScript files the config points at:** once a resolver returns a config, the CLI loads `.env` and registers
-  ts-node for the project, so the files the config names, such as `.ts` migrations, load whether or not the resolver
+  its TypeScript hook for the project, so the files the config names, such as `.ts` migrations, load whether or not the resolver
   called `ctx.loadModule`.
 - **`vendure add plugin`** edits the source, so a resolved config is no use to it. It needs a plugin list in the
   source: one that a package describes (see below), or the `plugins` of a `VendureConfig`. When it finds neither,
@@ -1634,8 +1634,8 @@ export async function resolve(ctx: ConfigResolverContext): Promise<VendureConfig
   tsconfig nearest the module. They resolve against the `baseUrl`, or else the directory of the tsconfig that
   declares them, as TypeScript resolves them. So the module can import workspace packages through the `paths` of
   a base tsconfig that the app's tsconfig `extends`.
-- **TypeScript:** the module can be TypeScript. The CLI registers ts-node with the same tsconfig, unless ts-node
-  is already registered in the process. Then the module is compiled with the options ts-node already has.
+- **TypeScript:** the module can be TypeScript. The CLI registers its TypeScript hook with the same tsconfig, unless
+  a hook is already registered in the process. Then the module is compiled with the options of that hook.
 - **Order:** it runs before the resolvers of packages. When it returns `undefined`, the CLI asks those, and then
   looks in the source. It is asked even when the user names a file with `--config`, so return `undefined` for a
   `ctx.configFile` it does not handle, as the example does.
