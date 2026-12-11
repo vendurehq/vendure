@@ -150,6 +150,7 @@
       "name": "@vendure/admin-ui-plugin",
       "version": "3.8.3",
       "dependencies": {
+        "@nestjs/graphql": "~14.0.0",
         "date-fns": "^4.0.0",
         "express-rate-limit": "^7.5.0",
         "fs-extra": "^11.2.0",
