@@ -19,8 +19,10 @@ import {
 } from '@vendure-io/ui/components/molecules/list-row';
 import { Package } from 'lucide-react';
 import { useMemo } from 'react';
+
 import { DashboardBaseWidget } from '../base-widget.js';
 import { ListRowsSkeleton } from '../widget-skeletons.js';
+
 import { topProductsOrdersQuery } from './top-products-widget.graphql.js';
 
 const WIDGET_ID = 'top-products-widget';

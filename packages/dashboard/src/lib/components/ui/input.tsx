@@ -1,5 +1,5 @@
-import * as React from 'react';
 import { Input as UiInput } from '@vendure-io/ui/components/atoms/input';
+import * as React from 'react';
 
 /**
  * Thin wrapper around the v2 `@vendure-io/ui` Input atom that null-coalesces

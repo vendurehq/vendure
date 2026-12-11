@@ -13,7 +13,10 @@ import {
 
 @Resolver()
 export class CustomerAvatarResolver {
-    constructor(private assetService: AssetService, private customerService: CustomerService) {}
+    constructor(
+        private assetService: AssetService,
+        private customerService: CustomerService,
+    ) {}
 
     @Transaction()
     @Mutation()

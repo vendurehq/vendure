@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
     mergeConfig,
@@ -12,8 +13,6 @@ import { ensureProductVariantPricesMigrated } from '@vendure/core/dist/migration
 import { BehaviourSnapshot, captureBehaviour } from '@vendure/testing';
 import { DataSource, IsNull, QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { LoadedFixture, loadFixture, touchpoints, v3ChannelFixtures } from './fixtures/v3-channels';
 import { fixturePlan } from './migration-rehearsal/rehearsal-suite';

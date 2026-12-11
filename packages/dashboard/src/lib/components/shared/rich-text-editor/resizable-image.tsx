@@ -76,7 +76,7 @@ function ImageNodeView({ node, updateAttributes, selected, editor }: NodeViewPro
                 src={node.attrs.src}
                 alt={node.attrs.alt ?? ''}
                 // The image's own title attribute, stored in the content: not a hover hint.
-                // eslint-disable-next-line native-title/no-restricted-syntax
+                // eslint-disable-next-line vendure/native-title-syntax
                 title={node.attrs.title ?? undefined}
                 className={`rich-text-image ${selected ? 'ProseMirror-selectednode' : ''}`}
                 style={{

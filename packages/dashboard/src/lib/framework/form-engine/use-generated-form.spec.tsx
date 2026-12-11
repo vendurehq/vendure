@@ -4,6 +4,7 @@ import { createRoot } from 'react-dom/client';
 import { describe, expect, it, vi } from 'vitest';
 
 import { FieldInfo } from '../document-introspection/get-document-structure.js';
+
 import { useGeneratedForm } from './use-generated-form.js';
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -140,7 +141,10 @@ describe('useGeneratedForm with a nullable: false custom field', () => {
 describe('useGeneratedForm first render', () => {
     it('renders a loaded entity on the first render', async () => {
         const { getFirstRenderValues, getForm, unmount } = await renderForm(existingStockLocation);
-        expect(getFirstRenderValues()).toMatchObject({ name: 'Warehouse', customFields: { defaultMinStock: 5 } });
+        expect(getFirstRenderValues()).toMatchObject({
+            name: 'Warehouse',
+            customFields: { defaultMinStock: 5 },
+        });
         expect(getForm().formState.isDirty).toBe(false);
         unmount();
     });

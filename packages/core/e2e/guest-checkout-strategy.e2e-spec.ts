@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CreateCustomerInput, SetCustomerForOrderResult } from '@vendure/common/lib/generated-shop-types';
 import {
     Customer,
@@ -22,8 +24,6 @@ import path from 'path';
 import { IsNull } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { AlreadyLoggedInError } from '../src/common/error/generated-graphql-shop-errors';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';

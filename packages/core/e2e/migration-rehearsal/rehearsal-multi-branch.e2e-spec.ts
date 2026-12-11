@@ -1,6 +1,6 @@
+import { testConfig } from '@tools/e2e/test-config';
 import { describe } from 'vitest';
 
-import { testConfig } from '@tools/e2e/test-config';
 import { multiBranch } from '../fixtures/v3-channels/multi-branch';
 
 import { rehearsalSuite } from './rehearsal-suite';

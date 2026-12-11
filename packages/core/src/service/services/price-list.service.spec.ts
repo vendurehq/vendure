@@ -375,14 +375,18 @@ describe('PriceListService.upsertEntries()', () => {
 
 describe('PriceListService DataLoader batching & deleteEntries chunking', () => {
     it('batches getMarketIds, getTargets, getEntryVariant, and getEntryPriceList via DataLoader', async () => {
-        const priceListFind = vi.fn().mockResolvedValue([
-            new PriceList({ id: 10, ownerStoreId: 1, markets: [{ id: 100 }] }),
-            new PriceList({ id: 11, ownerStoreId: 1, markets: [{ id: 101 }, { id: 102 }] }),
-        ]);
-        const targetFind = vi.fn().mockResolvedValue([
-            new PriceListTarget({ priceListId: 10, type: 'public', targetId: '' }),
-            new PriceListTarget({ priceListId: 11, type: 'customer', targetId: '5' }),
-        ]);
+        const priceListFind = vi
+            .fn()
+            .mockResolvedValue([
+                new PriceList({ id: 10, ownerStoreId: 1, markets: [{ id: 100 }] }),
+                new PriceList({ id: 11, ownerStoreId: 1, markets: [{ id: 101 }, { id: 102 }] }),
+            ]);
+        const targetFind = vi
+            .fn()
+            .mockResolvedValue([
+                new PriceListTarget({ priceListId: 10, type: 'public', targetId: '' }),
+                new PriceListTarget({ priceListId: 11, type: 'customer', targetId: '5' }),
+            ]);
         const connection = {
             getRepository: (_ctx: RequestContext, entity: unknown) => {
                 if (entity === PriceList) return { find: priceListFind };

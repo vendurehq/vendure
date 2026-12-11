@@ -33,8 +33,7 @@ function VendureBranding({ className }: Readonly<{ className?: string }>) {
             >
                 <IconMark className="h-3 w-3.5 shrink-0 text-brand" />
                 <span className="text-xs leading-none whitespace-nowrap">
-                    Vendure{' '}
-                    <span className="opacity-60">v{uiConfig.version}</span>
+                    Vendure <span className="opacity-60">v{uiConfig.version}</span>
                 </span>
             </div>
         </>

@@ -1,8 +1,8 @@
+import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { migrateOrdersToStores, TransactionalConnection, VendureConfig } from '@vendure/core';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { FixtureDefinition, LoadedFixture, loadFixture } from '../fixtures/v3-channels';
 
 const COLUMNS = ['storeId', 'marketId', 'salesChannelId'];

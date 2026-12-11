@@ -1,7 +1,7 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import fs from 'fs-extra';
 import os from 'node:os';
 import path from 'node:path';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { runDependencyCheck } from './dependency-check.js';
 
@@ -31,7 +31,7 @@ describe('dependency-check', () => {
         // Config file that references postgres
         fs.writeFileSync(
             path.join(appDir, 'vendure-config.ts'),
-            'export const config = { dbConnectionOptions: { type: \'postgres\' } };',
+            "export const config = { dbConnectionOptions: { type: 'postgres' } };",
         );
         // @vendure/core hoisted to workspace root (needed so the "not installed" early return doesn't fire)
         const corePkgDir = path.join(tmpDir, 'node_modules', '@vendure', 'core');
@@ -128,7 +128,7 @@ describe('dependency-check', () => {
         fs.writeJsonSync(path.join(appDir, 'package.json'), { name: 'app' });
         fs.writeFileSync(
             path.join(appDir, 'vendure-config.ts'),
-            'export const config = { dbConnectionOptions: { type: \'mysql\' } };',
+            "export const config = { dbConnectionOptions: { type: 'mysql' } };",
         );
 
         // Create mysql2 with an exports map that omits ./package.json
@@ -149,7 +149,9 @@ describe('dependency-check', () => {
         const result = await runDependencyCheck();
 
         // Should find the driver despite the missing exports entry
-        expect(result.details?.some(d => d.includes('DB driver mysql2') && d.includes('installed'))).toBe(true);
+        expect(result.details?.some(d => d.includes('DB driver mysql2') && d.includes('installed'))).toBe(
+            true,
+        );
     });
 
     it('reports DB driver as not installed when truly missing', async () => {
@@ -159,7 +161,7 @@ describe('dependency-check', () => {
         fs.writeJsonSync(path.join(appDir, 'package.json'), { name: 'app' });
         fs.writeFileSync(
             path.join(appDir, 'vendure-config.ts'),
-            'export const config = { dbConnectionOptions: { type: \'postgres\' } };',
+            "export const config = { dbConnectionOptions: { type: 'postgres' } };",
         );
 
         process.chdir(appDir);

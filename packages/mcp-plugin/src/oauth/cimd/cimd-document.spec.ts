@@ -68,9 +68,9 @@ describe('parseCimdDocument', () => {
         expect(() =>
             parseCimdDocument(CLIENT_ID, doc({ redirect_uris: ['http://evil.example.com/cb'] })),
         ).toThrow('redirect_uri may only use HTTP on localhost');
-        expect(() =>
-            parseCimdDocument(CLIENT_ID, doc({ redirect_uris: ['javascript:alert(1)'] })),
-        ).toThrow('redirect_uri must not use the javascript: scheme');
+        expect(() => parseCimdDocument(CLIENT_ID, doc({ redirect_uris: ['javascript:alert(1)'] }))).toThrow(
+            'redirect_uri must not use the javascript: scheme',
+        );
         // A native app's private-use scheme (RFC 8252), as registered by Cursor.
         expect(() =>
             parseCimdDocument(

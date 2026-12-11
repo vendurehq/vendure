@@ -4,6 +4,7 @@ import { ColumnDef, HeaderContext } from '@tanstack/table-core';
 import type { DataTableColumnMeta } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import { DataTableColumnHeader as UiDataTableColumnHeader } from '@vendure-io/ui/components/molecules/data-table/data-table-column-header';
 import { useMemo } from 'react';
+
 import { ColumnHeaderWrapper } from './column-header-wrapper.js';
 
 export interface DataTableColumnHeaderProps {

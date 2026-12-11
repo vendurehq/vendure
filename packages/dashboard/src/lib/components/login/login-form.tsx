@@ -2,19 +2,20 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Card, CardContent } from '@/vdb/components/ui/card.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { PasswordInput } from '@/vdb/components/ui/password-input.js';
+import { toast } from '@/vdb/components/ui/sonner.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import * as React from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { toast } from '@/vdb/components/ui/sonner.js';
+
 import { useLoginExtensions } from '../../framework/extension-api/use-login-extensions.js';
 import { LogoMark } from '../shared/logo-mark.js';
-import { Form } from '../ui/form.js';
 import { Field, FieldError } from '../ui/field.js';
+import { Form } from '../ui/form.js';
 import { Separator } from '../ui/separator.js';
-import { Spinner } from '@/vdb/components/ui/spinner.js';
 
 export type LoginFormProps = Readonly<
     {
@@ -83,7 +84,12 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                                     name="username"
                                     render={({ field, fieldState }) => (
                                         <Field data-invalid={fieldState.invalid || undefined}>
-                                            <Input {...field} id="field-username" placeholder={t`Email`} aria-invalid={fieldState.invalid || undefined} />
+                                            <Input
+                                                {...field}
+                                                id="field-username"
+                                                placeholder={t`Email`}
+                                                aria-invalid={fieldState.invalid || undefined}
+                                            />
                                             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                                         </Field>
                                     )}
@@ -93,7 +99,12 @@ export function LoginForm({ className, onFormSubmit, isVerifying, loginError, ..
                                     name="password"
                                     render={({ field, fieldState }) => (
                                         <Field data-invalid={fieldState.invalid || undefined}>
-                                            <PasswordInput {...field} id="field-password" placeholder={t`Password`} aria-invalid={fieldState.invalid || undefined} />
+                                            <PasswordInput
+                                                {...field}
+                                                id="field-password"
+                                                placeholder={t`Password`}
+                                                aria-invalid={fieldState.invalid || undefined}
+                                            />
                                             {fieldState.invalid && <FieldError errors={[fieldState.error]} />}
                                             <div className="flex justify-end">
                                                 <Link

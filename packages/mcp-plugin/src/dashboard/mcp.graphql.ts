@@ -1,5 +1,6 @@
 import { graphql as dashboardGraphql } from '@vendure/dashboard';
 import type { initGraphQLTada } from 'gql.tada';
+
 import type { introspection } from '../../codegen/generated/graphql-env.d.ts';
 
 // The dashboard's `graphql` is typed against the core Admin API only. It parses a query the same

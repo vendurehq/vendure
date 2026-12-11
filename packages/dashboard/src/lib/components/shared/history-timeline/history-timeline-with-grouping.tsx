@@ -4,8 +4,10 @@ import { getCustomHistoryEntryForType } from '@/vdb/framework/history-entry/hist
 import { Trans } from '@lingui/react/macro';
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { Fragment, ReactNode, useState } from 'react';
+
 import { CustomerHistoryCustomerDetail } from '../../../../app/routes/_authenticated/_customers/components/customer-history/customer-history-types.js';
 import { OrderHistoryOrderDetail } from '../../../../app/routes/_authenticated/_orders/components/order-history/order-history-types.js';
+
 import { HistoryTimeline } from './history-timeline.js';
 
 interface HistoryTimelineWithGroupingProps {
@@ -126,9 +128,7 @@ export function HistoryTimelineWithGrouping({
                                             ) : (
                                                 <>
                                                     <ChevronDown data-icon="inline-start" />
-                                                    <Trans>
-                                                        Show all ({group.entries.length - 2})
-                                                    </Trans>
+                                                    <Trans>Show all ({group.entries.length - 2})</Trans>
                                                 </>
                                             )}
                                         </Button>

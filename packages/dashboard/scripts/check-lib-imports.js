@@ -309,7 +309,9 @@ function main() {
     console.log('\n📁 Checking src/lib files for React Context patterns...');
     console.log('✅ Context pattern requirements:');
     console.log('   - Files must NOT both define (createContext) and consume (useContext) a React Context');
-    console.log('   - Split context definition and hooks into separate files to prevent module identity issues');
+    console.log(
+        '   - Split context definition and hooks into separate files to prevent module identity issues',
+    );
     console.log('');
 
     if (!fs.existsSync(LIB_DIR)) {
@@ -331,7 +333,9 @@ function main() {
 
             console.log(`❌ ${relativePath}:`);
             for (const issue of contextIssues) {
-                console.log(`   createContext at line ${issue.createContextLine}, useContext at line ${issue.useContextLine}`);
+                console.log(
+                    `   createContext at line ${issue.createContextLine}, useContext at line ${issue.useContextLine}`,
+                );
                 console.log(`   Reason: ${issue.reason}`);
             }
             console.log('');
@@ -339,7 +343,9 @@ function main() {
     }
 
     if (hasContextIssues) {
-        console.log(`❌ Found ${totalContextIssues} context pattern issue(s) in ${libFiles.length} lib file(s)`);
+        console.log(
+            `❌ Found ${totalContextIssues} context pattern issue(s) in ${libFiles.length} lib file(s)`,
+        );
         console.log('💡 Move context definitions to dedicated files and hooks to src/lib/hooks/');
     } else {
         console.log(`✅ No context pattern issues found in ${libFiles.length} lib file(s)`);

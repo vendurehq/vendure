@@ -1,10 +1,10 @@
-import { describe, expect, it, vi } from 'vitest';
-
 import {
     NavigationShortcut,
     NavMenuItem,
     NavMenuSection,
 } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
+import { describe, expect, it, vi } from 'vitest';
+
 import { buildShortcutMap, isEditableTarget } from './navigation-shortcuts.js';
 
 const item = (id: string, shortcut?: NavigationShortcut): NavMenuItem => ({

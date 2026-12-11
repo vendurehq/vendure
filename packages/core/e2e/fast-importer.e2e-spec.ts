@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CreateProductInput,
     CurrencyCode,
@@ -20,7 +21,6 @@ import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { initialData } from '../mock-data/data-sources/initial-data';
 
 import { getProductWithVariantsDocument } from './graphql/shared-definitions';

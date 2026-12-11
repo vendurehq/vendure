@@ -3,6 +3,7 @@ import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Crosshair, X } from 'lucide-react';
 import { useState } from 'react';
+
 import { HotspotCanvas, HotspotPosition } from './hotspot-canvas.js';
 
 export interface AssetFocalPointEditorProps {

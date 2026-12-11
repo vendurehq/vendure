@@ -79,9 +79,9 @@ describe('localTrustStatePath() on Windows', () => {
         const fails = () => {
             throw new Error('ENOENT');
         };
-        expect(
-            localTrustStatePath('C:\\Users\\dev\\shop', { platform: 'win32', env, realpath: fails }),
-        ).toBe(`C:\\Users\\dev\\AppData\\Local\\Vendure\\devserver\\${SHOP_FILE}`);
+        expect(localTrustStatePath('C:\\Users\\dev\\shop', { platform: 'win32', env, realpath: fails })).toBe(
+            `C:\\Users\\dev\\AppData\\Local\\Vendure\\devserver\\${SHOP_FILE}`,
+        );
     });
 
     it('throws when LOCALAPPDATA is not set', () => {

@@ -6,14 +6,15 @@
  * The "generated" schema migration is produced the same way `generateMigration()` does it
  * (`createSchemaBuilder().log()`), so this works on every driver the e2e suite runs on.
  */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { DataSource, QueryRunner, TableColumn } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { assertGlobalStockSettingsMigrated } from '../src/migration-utils/v4_0_global_stock_settings';
 import { migrateOutOfStockThresholdToChannels } from '../src/migration-utils/v4_0_out_of_stock_threshold';
 

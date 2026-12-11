@@ -1,3 +1,4 @@
+import { JsonViewer } from '@/vdb/components/data-display/json-viewer.js';
 import {
     Dialog,
     DialogContent,
@@ -7,7 +8,6 @@ import {
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
 import { ScrollArea } from '@/vdb/components/ui/scroll-area.js';
-import { JsonViewer } from '@/vdb/components/data-display/json-viewer.js';
 
 type PayloadDialogProps = {
     payload: any;

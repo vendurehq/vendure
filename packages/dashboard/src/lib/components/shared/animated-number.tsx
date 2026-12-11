@@ -1,5 +1,5 @@
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { motion, useSpring, useTransform } from 'motion/react';
 import { useEffect } from 'react';
 

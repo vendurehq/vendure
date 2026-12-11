@@ -4,8 +4,8 @@ import { IsNull } from 'typeorm';
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Customer } from '../../../entity/customer/customer.entity';
 import { CustomerGroup } from '../../../entity/customer-group/customer-group.entity';
+import { Customer } from '../../../entity/customer/customer.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { createRequestContext } from '../../../testing/order-test-utils';
 

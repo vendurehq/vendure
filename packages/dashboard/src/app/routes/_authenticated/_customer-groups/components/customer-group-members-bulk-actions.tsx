@@ -7,6 +7,7 @@ import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { UserMinus } from 'lucide-react';
 import { toast } from 'sonner';
+
 import { removeCustomersFromGroupDocument } from '../customer-groups.graphql.js';
 
 /**
@@ -61,7 +62,9 @@ export function createRemoveFromGroupBulkAction(customerGroupId: string): BulkAc
                         other={`Remove ${count} customers from this group?`}
                     />
                 }
-                confirmationText={<Trans>The customers stay in the shop. Only the group membership is removed.</Trans>}
+                confirmationText={
+                    <Trans>The customers stay in the shop. Only the group membership is removed.</Trans>
+                }
                 confirmLabel={<Trans>Remove from group</Trans>}
                 icon={UserMinus}
                 variant="destructive"

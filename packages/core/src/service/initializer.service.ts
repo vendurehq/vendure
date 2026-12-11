@@ -1,5 +1,4 @@
 import { Injectable } from '@nestjs/common';
-import { PaymentMethodService } from './services/payment-method.service';
 
 import { ConfigService } from '../config/config.service';
 import { Logger } from '../config/logger/vendure-logger';
@@ -28,6 +27,7 @@ import {
 import { AdministratorService } from './services/administrator.service';
 import { ChannelService } from './services/channel.service';
 import { GlobalSettingsService } from './services/global-settings.service';
+import { PaymentMethodService } from './services/payment-method.service';
 import { RoleService } from './services/role.service';
 import { SellerService } from './services/seller.service';
 import { ShippingMethodService } from './services/shipping-method.service';

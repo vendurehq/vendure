@@ -1,5 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ErrorCode } from '@vendure/common/lib/generated-types';
 import {
     defaultOrderProcess,
@@ -18,13 +20,10 @@ import {
 import { createErrorResultGuard, createTestEnvironment, type ErrorResultGuard } from '@vendure/testing';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import type { FragmentOf as ShopFragmentOf } from './graphql/graphql-shop';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { type orderFragment, orderWithLinesFragment } from './graphql/fragments-admin';
 import { type FragmentOf, graphql, type ResultOf } from './graphql/graphql-admin';
+import type { FragmentOf as ShopFragmentOf } from './graphql/graphql-shop';
 import {
     adminTransitionToStateDocument,
     getOrderDocument,

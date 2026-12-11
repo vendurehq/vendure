@@ -63,7 +63,12 @@ export class SystemInfoCollector {
 
     private getTsNode(): boolean | undefined {
         try {
-            return !!(process as any)[Symbol.for('ts-node.register.instance')];
+            // ts-node, or the TypeScript hook of the Vendure CLI (`vendure dev`, `@vendure/cli/register`)
+            const proc = process as any;
+            return !!(
+                proc[Symbol.for('ts-node.register.instance')] ||
+                proc[Symbol.for('vendure.typescript.register')]
+            );
         } catch {
             return undefined;
         }

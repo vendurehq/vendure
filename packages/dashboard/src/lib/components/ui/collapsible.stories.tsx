@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+
 import { Button } from './button.js';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from './collapsible.js';
 
@@ -29,7 +30,9 @@ export const Playground: Story = {
                 <div className="rounded-md border px-4 py-3 font-mono text-sm">@base-ui/react</div>
                 <CollapsibleContent className="space-y-2">
                     <div className="rounded-md border px-4 py-3 font-mono text-sm">@vendure-io/ui</div>
-                    <div className="rounded-md border px-4 py-3 font-mono text-sm">@vendure-io/design-tokens</div>
+                    <div className="rounded-md border px-4 py-3 font-mono text-sm">
+                        @vendure-io/design-tokens
+                    </div>
                 </CollapsibleContent>
             </Collapsible>
         );

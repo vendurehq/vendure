@@ -1,8 +1,8 @@
 /* eslint-disable no-console */
-import fs from 'node:fs';
-import path, { extname } from 'path';
 
 import { generateTypescriptDocs, type DocsSectionConfig } from '@vendure-io/docs-generator';
+import fs from 'node:fs';
+import path, { extname } from 'path';
 
 const sections: DocsSectionConfig[] = [
     {
@@ -57,7 +57,6 @@ generateTypescriptDocs(sections, {
     repoRoot,
     outputRoot,
 });
-
 
 if (watchMode) {
     console.log(`Watching for changes to source files...`);

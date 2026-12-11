@@ -14,8 +14,10 @@ import { ChevronLeft, Save, Search, SearchX } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { createProductVariantsDocument } from '../products.graphql.js';
 import { generateVariantCombinations, OptionGroup } from '../utils/variant-combinations.js';
+
 import {
     buildCreateVariantInput,
     useVariantGenerationDefaults,

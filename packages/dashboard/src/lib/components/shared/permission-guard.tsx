@@ -26,7 +26,7 @@ export interface PermissionGuardProps {
  * @description
  * This component is used to protect a route from unauthorized access.
  * It will render the children if the user has the required permissions.
- * 
+ *
  * @example
  * ```tsx
  * <PermissionGuard requires={['UpdateTaxCategory']}>
@@ -35,7 +35,7 @@ export interface PermissionGuardProps {
  *     </Button>
  * </PermissionGuard>
  * ```
- * 
+ *
  * @docsCategory components
  * @docsPage PermissionGuard
  * @docsWeight 0

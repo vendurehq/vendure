@@ -40,7 +40,7 @@ function childFailedEnvelope(message: string): CommandEnvelope {
 /**
  * Runs `vendure <path> --json --input -` in a new child process, with the input on stdin, and
  * returns the envelope the child wrote to stdout. Each call starts clean: no config cache, no
- * ts-node registration and no environment variable carries over from an earlier call.
+ * TypeScript hook registration and no environment variable carries over from an earlier call.
  *
  * The child starts in its own process group. Cancelling sends a message over IPC, which fires
  * the child's `ctx.signal` on every platform. If the child is still running after a grace period,

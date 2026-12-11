@@ -1,5 +1,6 @@
 import { useLingui } from '@lingui/react/macro';
 import { MultiSelect as UiMultiSelect } from '@vendure-io/ui/components/molecules/multi-select';
+
 import {
     Combobox,
     ComboboxContent,

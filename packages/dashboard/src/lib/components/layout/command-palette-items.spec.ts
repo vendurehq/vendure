@@ -1,6 +1,3 @@
-import { Settings2, Star, Tags } from 'lucide-react';
-import { describe, expect, it, vi } from 'vitest';
-
 import {
     DashboardCommandPaletteItemBase,
     DashboardCommandPaletteItemDefinition,
@@ -10,6 +7,9 @@ import {
     NavMenuItem,
     NavMenuSection,
 } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
+import { Settings2, Star, Tags } from 'lucide-react';
+import { describe, expect, it, vi } from 'vitest';
+
 import { buildCommandPaletteGroups } from './command-palette-items.js';
 
 const item = (id: string, shortcut?: NavigationShortcut): NavMenuItem => ({

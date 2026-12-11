@@ -1,7 +1,7 @@
 import { IdentifierDisplay } from '@/vdb/components/data-display/identifier.js';
 import { Money } from '@/vdb/components/data-display/money.js';
-import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { DataTableCellComponent } from '@/vdb/components/data-table/types.js';
+import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { StatusBadge } from '@/vdb/components/ui/status-badge.js';
 import { useDynamicTranslations } from '@/vdb/hooks/use-dynamic-translations.js';
@@ -41,7 +41,10 @@ export const OrderCodeCell: DataTableCellComponent<{ id: string; code: string }>
     const { id, code } = row.original;
     return (
         <>
-            <DetailPageButton href={`/orders/${id}`} label={<span className="sr-only">{t`Order ${code}`}</span>} />
+            <DetailPageButton
+                href={`/orders/${id}`}
+                label={<span className="sr-only">{t`Order ${code}`}</span>}
+            />
             <IdentifierDisplay value={code} />
         </>
     );

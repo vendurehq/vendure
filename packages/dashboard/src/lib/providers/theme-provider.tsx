@@ -1,4 +1,5 @@
 import { createContext, useEffect } from 'react';
+
 import { useUserSettings } from '../hooks/use-user-settings.js';
 
 export type Theme = 'dark' | 'light' | 'system';

@@ -12,9 +12,7 @@ async function main() {
     const worker = await core.bootstrapWorker(config);
     const bootstrapMs = performance.now() - t0;
     const totalMs = performance.now();
-    console.log(
-        JSON.stringify({ target: 'worker', startupMs, requireCoreMs, bootstrapMs, totalMs }),
-    );
+    console.log(JSON.stringify({ target: 'worker', startupMs, requireCoreMs, bootstrapMs, totalMs }));
     await Promise.race([worker.app.close(), new Promise(resolve => setTimeout(resolve, 3000))]);
     process.exit(0);
 }

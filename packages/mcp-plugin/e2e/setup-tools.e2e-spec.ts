@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { REDACTED_SECRET_PLACEHOLDER } from '@vendure/common/lib/shared-constants';
 import {
@@ -13,7 +14,6 @@ import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { MCP_TOOL_TOGGLES_STORE_KEY } from '../src/constants';
 import { McpToolCallLog } from '../src/entities/mcp-tool-call-log.entity';
 import { McpPlugin } from '../src/plugin';
@@ -611,9 +611,7 @@ describe('MCP setup-entity admin tools', () => {
                 },
             });
             const stores = await call('list_stores', {});
-            const defaultStore = stores.items.find(
-                (s: { code: string }) => s.code === '__default_channel__',
-            );
+            const defaultStore = stores.items.find((s: { code: string }) => s.code === '__default_channel__');
             const switchTo = async (storeToken: string) => {
                 const message = callTool('set_active_store', { token: storeToken });
                 const preview = await postMcp(baseUrl(), 'admin', message, { token });
@@ -690,17 +688,16 @@ describe('MCP setup-entity admin tools', () => {
                 input: { code: 'mcp-catalog', description: 'Catalog editing', permissions: ['ReadCatalog'] },
             });
             expect(created.role).toMatchObject({ code: 'mcp-catalog' });
-            expect(
-                [...created.role.permissions].sort((a: string, b: string) => a.localeCompare(b)),
-            ).toEqual(['Authenticated', 'ReadCatalog']);
+            expect([...created.role.permissions].sort((a: string, b: string) => a.localeCompare(b))).toEqual([
+                'Authenticated',
+                'ReadCatalog',
+            ]);
 
             const updated = await call('update_role', {
                 id: created.role.id,
                 input: { permissions: ['ReadCatalog', 'UpdateCatalog'] },
             });
-            expect(
-                [...updated.role.permissions].sort((a: string, b: string) => a.localeCompare(b)),
-            ).toEqual([
+            expect([...updated.role.permissions].sort((a: string, b: string) => a.localeCompare(b))).toEqual([
                 'Authenticated',
                 'ReadCatalog',
                 'UpdateCatalog',
@@ -711,9 +708,9 @@ describe('MCP setup-entity admin tools', () => {
                 id: created.role.id,
                 input: { permissions: ['UpdateCatalog'] },
             });
-            expect(
-                [...narrowed.role.permissions].sort((a: string, b: string) => a.localeCompare(b)),
-            ).toEqual(['Authenticated', 'UpdateCatalog']);
+            expect([...narrowed.role.permissions].sort((a: string, b: string) => a.localeCompare(b))).toEqual(
+                ['Authenticated', 'UpdateCatalog'],
+            );
 
             const listed = await call('list_roles', { limit: 100 });
             expect(listed.items.map((role: { code: string }) => role.code)).toContain('mcp-catalog');

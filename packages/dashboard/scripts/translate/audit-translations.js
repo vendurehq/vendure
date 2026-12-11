@@ -73,16 +73,21 @@ const SCRIPT_EXPECTATIONS = REQUIRED_SCRIPTS;
 // translations (regional variants of the same language) and cross-locale
 // matches between siblings should NOT be flagged.
 const LOCALE_FAMILY = {
-    pt_BR: 'pt', pt_PT: 'pt',
-    zh_Hans: 'zh', zh_Hant: 'zh',
+    pt_BR: 'pt',
+    pt_PT: 'pt',
+    zh_Hans: 'zh',
+    zh_Hant: 'zh',
     // sv & nb are distinct languages but share enough vocab that
     // identical msgstrs are not by themselves suspicious. They were
     // explicitly excluded from each other's diagnostic in PR #4684.
-    sv: 'nordic', nb: 'nordic',
+    sv: 'nordic',
+    nb: 'nordic',
     // Cyrillic Slavic languages — distinct but share many cognates &
     // technical loanwords. We only flag cross-matches between them when
     // the msgstr is reasonably long.
-    ru: 'cyr-slavic', bg: 'cyr-slavic', uk: 'cyr-slavic',
+    ru: 'cyr-slavic',
+    bg: 'cyr-slavic',
+    uk: 'cyr-slavic',
 };
 
 function sameFamily(a, b) {
@@ -104,10 +109,10 @@ function sameFamily(a, b) {
 // can't accidentally weaken protection by removing the family link
 // without also reinstating the overlap-group treatment.
 const OVERLAP_GROUPS = [
-    new Set(['es', 'pt_BR', 'pt_PT', 'it', 'fr', 'ro']),       // Romance
-    new Set(['de', 'nl', 'nb', 'sv']),                          // Germanic
-    new Set(['cs', 'pl', 'hr']),                                // Slavic Latin
-    new Set(['ru', 'bg', 'uk']),                                // Slavic Cyrillic
+    new Set(['es', 'pt_BR', 'pt_PT', 'it', 'fr', 'ro']), // Romance
+    new Set(['de', 'nl', 'nb', 'sv']), // Germanic
+    new Set(['cs', 'pl', 'hr']), // Slavic Latin
+    new Set(['ru', 'bg', 'uk']), // Slavic Cyrillic
 ];
 
 function inSameOverlapGroup(a, b) {
@@ -246,7 +251,10 @@ function looksCompatibleWithLocale(s, locale) {
 function main() {
     const args = process.argv.slice(2);
     const onlyLocale = args.find(a => a.startsWith('--locale='))?.split('=')[1];
-    const minConfidence = parseInt(args.find(a => a.startsWith('--min-confidence='))?.split('=')[1] ?? '1', 10);
+    const minConfidence = parseInt(
+        args.find(a => a.startsWith('--min-confidence='))?.split('=')[1] ?? '1',
+        10,
+    );
 
     const localeFiles = fs
         .readdirSync(LOCALES_DIR)
@@ -402,11 +410,15 @@ function main() {
         for (const f of findings) {
             const sigSummary = f.signals
                 .map(s => {
-                    const detail =
-                        s.otherLocales ? `(${s.otherLocales.join('/')})` :
-                        s.langGroup ? `(${s.langGroup})` :
-                        s.scripts ? `(${s.scripts.join('/')})` :
-                        s.expected ? `(${s.expected})` : '';
+                    const detail = s.otherLocales
+                        ? `(${s.otherLocales.join('/')})`
+                        : s.langGroup
+                          ? `(${s.langGroup})`
+                          : s.scripts
+                            ? `(${s.scripts.join('/')})`
+                            : s.expected
+                              ? `(${s.expected})`
+                              : '';
                     return s.kind + detail;
                 })
                 .join(', ');

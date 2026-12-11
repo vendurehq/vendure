@@ -15,7 +15,9 @@ import { useDebounce } from '@uidotdev/usehooks';
 import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
 import { Plus } from 'lucide-react';
 import { type ReactNode, useId, useRef, useState } from 'react';
+
 import { Button } from '../ui/button.js';
+
 import { VendureImage } from './vendure-image.js';
 
 const productVariantListDocument = graphql(

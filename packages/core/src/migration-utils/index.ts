@@ -135,10 +135,7 @@ export {
     SellerChannelSignals,
     detectSellerChannels,
 } from './v4_0_seller_channels';
-export {
-    SettingsStoreScopesMigrationResult,
-    migrateSettingsStoreScopes,
-} from './v4_0_settings_store_scopes';
+export { SettingsStoreScopesMigrationResult, migrateSettingsStoreScopes } from './v4_0_settings_store_scopes';
 export { SkuConflict, findSkuConflicts, formatSkuConflicts } from './v4_0_sku_conflicts';
 export { SlugConflict, findSlugConflicts, formatSlugConflicts } from './v4_0_slug_conflicts';
 export {

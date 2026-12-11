@@ -3,4 +3,3 @@ export function isLoopbackHostname(hostname: string): boolean {
     const bare = hostname.replace(/^\[|\]$/g, '').toLowerCase();
     return bare === 'localhost' || bare === '127.0.0.1' || bare === '::1';
 }
-

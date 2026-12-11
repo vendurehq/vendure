@@ -1,9 +1,9 @@
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
 import { Injector, Logger, ProcessContext } from '@vendure/core';
 import { Worker } from 'bullmq';
 import Redis from 'ioredis';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { withE2eSlot } from '@tools/e2e/e2e-slot';
 import { BullMQJobQueueStrategy } from '../src/bullmq/bullmq-job-queue-strategy';
 import { BULLMQ_PLUGIN_OPTIONS } from '../src/bullmq/constants';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';

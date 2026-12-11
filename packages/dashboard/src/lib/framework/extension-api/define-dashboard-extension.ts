@@ -136,7 +136,6 @@ export function defineDashboardExtension(extension: DashboardExtension) {
         // Register detail form extensions
         registerDetailFormExtensions(extension.detailForms);
 
-
         // Register login extensions
         registerLoginExtensions(extension.login);
 

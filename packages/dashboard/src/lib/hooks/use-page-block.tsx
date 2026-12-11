@@ -13,7 +13,7 @@ import { useContext } from 'react';
  * ```tsx
  * const { blockId, title, description, column } = usePageBlock();
  * ```
- * 
+ *
  * @docsCategory page-layout
  * @docsPage usePageBlock
  * @since 3.3.0

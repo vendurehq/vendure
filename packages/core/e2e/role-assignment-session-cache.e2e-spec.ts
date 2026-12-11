@@ -1,3 +1,6 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { DEFAULT_APIKEY_HEADER_KEY } from '@vendure/common/lib/shared-constants';
 import {
@@ -21,10 +24,6 @@ import {
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { withE2eSlot } from '@tools/e2e/e2e-slot';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { graphql } from './graphql/graphql-admin';
 import {

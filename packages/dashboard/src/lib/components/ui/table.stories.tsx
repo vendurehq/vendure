@@ -1,12 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import {
-    Table,
-    TableBody,
-    TableCell,
-    TableHead,
-    TableHeader,
-    TableRow,
-} from './table.js';
+
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from './table.js';
 
 const meta = {
     title: 'UI/Table',

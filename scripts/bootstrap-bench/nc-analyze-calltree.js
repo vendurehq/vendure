@@ -92,7 +92,9 @@ function pathToRoot(id) {
 }
 
 console.log(`=== ${file} ===`);
-console.log(`window: [${from}ms, ${to}ms] -> sampled ${(sampledUs / 1000).toFixed(1)}ms across ${sampleCount} samples\n`);
+console.log(
+    `window: [${from}ms, ${to}ms] -> sampled ${(sampledUs / 1000).toFixed(1)}ms across ${sampleCount} samples\n`,
+);
 
 // --- Top call paths by inclusive time, restricted to leaf nodes (nodes that
 // are themselves sample leaves at least once) so we see concrete hot paths. ---
@@ -100,7 +102,9 @@ console.log(`--- top ${pathsN} leaf call paths by self time ---`);
 const leafSelf = [...selfTimeUs.entries()].sort((a, b) => b[1] - a[1]).slice(0, pathsN);
 for (const [id, us] of leafSelf) {
     const pct = ((us / sampledUs) * 100).toFixed(1);
-    console.log(`${(us / 1000).toFixed(2).padStart(8)}ms  ${pct.padStart(5)}%  ${pathToRoot(id).join(' > ')}`);
+    console.log(
+        `${(us / 1000).toFixed(2).padStart(8)}ms  ${pct.padStart(5)}%  ${pathToRoot(id).join(' > ')}`,
+    );
 }
 
 // --- Top functions by inclusive time, deduplicated by function label
@@ -135,13 +139,22 @@ for (const [label, us] of sortedIncl) {
 
 // --- Category rollup ---
 const categories = [
-    { name: 'typeorm: entity-metadata build', re: /typeorm\/.*(metadata|Metadata|EntityMetadataBuilder|EntityMetadataValidator|MetadataArgsStorage|decorators)/ },
+    {
+        name: 'typeorm: entity-metadata build',
+        re: /typeorm\/.*(metadata|Metadata|EntityMetadataBuilder|EntityMetadataValidator|MetadataArgsStorage|decorators)/,
+    },
     { name: 'typeorm: connection/driver/connect', re: /typeorm\/.*(Connection|Driver|driver|DataSource)/ },
     { name: 'typeorm: other', re: /[\\/]typeorm[\\/]/ },
     { name: 'better-sqlite3', re: /better-sqlite3/ },
     { name: '@nestjs/core: scanner', re: /@nestjs\/core\/.*scanner/i },
-    { name: '@nestjs/core: injector/instance-loader', re: /@nestjs\/core\/.*(injector|instance-loader|instance-wrapper)/i },
-    { name: '@nestjs/core: module-ref/compiler', re: /@nestjs\/core\/.*(module|nest-factory|nest-application)/i },
+    {
+        name: '@nestjs/core: injector/instance-loader',
+        re: /@nestjs\/core\/.*(injector|instance-loader|instance-wrapper)/i,
+    },
+    {
+        name: '@nestjs/core: module-ref/compiler',
+        re: /@nestjs\/core\/.*(module|nest-factory|nest-application)/i,
+    },
     { name: '@nestjs/core: other', re: /@nestjs\/core/ },
     { name: '@nestjs/common', re: /@nestjs\/common/ },
     { name: '@nestjs/typeorm', re: /@nestjs\/typeorm/ },

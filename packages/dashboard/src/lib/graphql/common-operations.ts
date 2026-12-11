@@ -1,7 +1,7 @@
 import { configArgDefinitionFragment } from '@/vdb/graphql/fragments.js';
+import { VariablesOf } from 'gql.tada';
 
 import { graphql } from './graphql.js';
-import { VariablesOf } from 'gql.tada';
 
 export const duplicateEntityDocument = graphql(`
     mutation DuplicateEntity($input: DuplicateEntityInput!) {

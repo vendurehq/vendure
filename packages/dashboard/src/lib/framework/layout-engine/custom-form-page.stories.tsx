@@ -7,7 +7,9 @@ import { Trans } from '@lingui/react/macro';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { RouterContextProvider } from '@tanstack/react-router';
 import { useForm } from 'react-hook-form';
+
 import { createDemoRoute } from '../../../../.storybook/providers.js';
+
 import { DetailFormGrid, Page, PageActionBar, PageBlock, PageLayout, PageTitle } from './page-layout.js';
 
 // Sample GraphQL query for a product detail

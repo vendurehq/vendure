@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RichTextEditor } from '../shared/rich-text-editor/rich-text-editor.js';
 import { Field, FieldDescription, FieldError, FieldLabel } from '../ui/field.js';
+
 import { RichTextInput } from './rich-text-input.js';
 
 vi.mock('@/vdb/graphql/api.js', () => ({ api: { mutate: () => vi.fn() } }));

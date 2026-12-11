@@ -15,8 +15,6 @@ describe('getDefaultTempCompilationDir', () => {
     it('defaults to process.cwd() when no cwd is provided', () => {
         const dir = getDefaultTempCompilationDir();
 
-        expect(dir).toBe(
-            path.join(process.cwd(), 'node_modules', '.cache', TEMP_COMPILATION_DIR_NAME),
-        );
+        expect(dir).toBe(path.join(process.cwd(), 'node_modules', '.cache', TEMP_COMPILATION_DIR_NAME));
     });
 });

@@ -42,7 +42,11 @@ describe('oauth-utils', () => {
         expect(url.searchParams.has('state')).toBe(false);
     });
     describe('isRegisteredRedirectUri', () => {
-        const registered = ['http://localhost/callback', 'http://127.0.0.1/callback', 'https://app.example.com/cb'];
+        const registered = [
+            'http://localhost/callback',
+            'http://127.0.0.1/callback',
+            'https://app.example.com/cb',
+        ];
 
         it('accepts an exact match', () => {
             expect(isRegisteredRedirectUri(registered, 'https://app.example.com/cb')).toBe(true);
@@ -65,8 +69,12 @@ describe('oauth-utils', () => {
         });
 
         it('never relaxes the port for non-loopback hosts', () => {
-            expect(isRegisteredRedirectUri(['https://app.example.com/cb'], 'https://app.example.com:8443/cb')).toBe(false);
-            expect(isRegisteredRedirectUri(['http://localhost/callback'], 'http://evil.example/callback')).toBe(false);
+            expect(
+                isRegisteredRedirectUri(['https://app.example.com/cb'], 'https://app.example.com:8443/cb'),
+            ).toBe(false);
+            expect(
+                isRegisteredRedirectUri(['http://localhost/callback'], 'http://evil.example/callback'),
+            ).toBe(false);
         });
 
         it('returns false for an unparsable redirect', () => {

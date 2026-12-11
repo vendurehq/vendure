@@ -15,6 +15,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AdditionalColumns } from '../shared/paginated-list-data-table.js';
+
 import { useGeneratedColumns } from './use-generated-columns.js';
 
 vi.mock('virtual:admin-api-schema', () => {

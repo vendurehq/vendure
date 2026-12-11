@@ -5,6 +5,7 @@ import { PlusIcon, Trash } from 'lucide-react';
 
 import { usePriceListTargetTypes } from '../hooks/use-price-list-targets.js';
 import { PriceListTargetValue } from '../utils/price-list-input.js';
+
 import { PriceListTargetIdInput } from './price-list-target-id-input.js';
 
 export interface PriceListTargetsInputProps {

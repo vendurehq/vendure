@@ -44,6 +44,7 @@ import type {
 } from '@vendure-io/ui/components/molecules/data-table/data-table-types';
 import { GripVertical } from 'lucide-react';
 import React, { Suspense, useEffect, useMemo, useRef } from 'react';
+
 import { AddFilterMenu } from './add-filter-menu.js';
 import { DataTableBulkActions, getRowItemId } from './data-table-bulk-actions.js';
 import { DataTableProvider } from './data-table-context.js';

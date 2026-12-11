@@ -7,6 +7,7 @@ import { ScopeEntityCombobox } from '../../_administrators/components/scope-enti
 import { useScopeEntityPages } from '../../_administrators/hooks/use-scope-entity-pages.js';
 import { scopeKey } from '../../_administrators/utils/role-assignment-scopes.js';
 import { RoleOwnerKind } from '../utils/role-owner.js';
+
 import { RoleOwnerLabel } from './role-owner-label.js';
 
 export interface RoleOwnerPickerProps {

@@ -1,4 +1,5 @@
 import { Query, Resolver } from '@nestjs/graphql';
+import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
@@ -33,7 +34,6 @@ import gql from 'graphql-tag';
 import { EntityManager, QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import {
     DEFAULT,
     FixtureDefinition,
@@ -426,7 +426,12 @@ function snapshotAccepted(
     }>,
 ): string[] {
     const normalize = (probe: string, value: unknown) => {
-        if (probe === 'orderDestinations' && value && typeof value === 'object' && 'aggregateOrder' in value) {
+        if (
+            probe === 'orderDestinations' &&
+            value &&
+            typeof value === 'object' &&
+            'aggregateOrder' in value
+        ) {
             const dest = value as { aggregateOrder: string | null };
             return { ...dest, aggregateOrder: dest.aggregateOrder ? '<order>' : null };
         }

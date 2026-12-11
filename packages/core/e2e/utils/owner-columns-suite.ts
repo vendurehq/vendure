@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     Channel,
@@ -21,7 +22,6 @@ import { createStore, createTestEnvironment } from '@vendure/testing';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import {
     TestListingThing,
     TestOwnedBase,

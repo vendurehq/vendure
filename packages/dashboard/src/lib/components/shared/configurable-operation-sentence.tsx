@@ -4,7 +4,9 @@ import { ConfigurableOperationDefFragment } from '@/vdb/graphql/fragments.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { ConfigurableOperationInput as ConfigurableOperationInputType } from '@vendure/common/lib/generated-types';
 import { useState } from 'react';
+
 import { Field, FieldLabel } from '../ui/field.js';
+
 import { ConfigurableOperationArgInput } from './configurable-operation-arg-input.js';
 import { ArgSummary, isEmptyArgValue } from './configurable-operation-arg-summary.js';
 import {
@@ -155,9 +157,7 @@ function ArgChip({
             <PopoverTrigger render={<button type="button" className={chipClasses} aria-label={label} />}>
                 {chipContent}
             </PopoverTrigger>
-            <PopoverContent
-                className={popoverSize === 'lg' ? 'w-[32rem] max-w-[90vw]' : 'w-80 max-w-[90vw]'}
-            >
+            <PopoverContent className={popoverSize === 'lg' ? 'w-[32rem] max-w-[90vw]' : 'w-80 max-w-[90vw]'}>
                 <Field className="gap-2">
                     <FieldLabel>
                         {label}

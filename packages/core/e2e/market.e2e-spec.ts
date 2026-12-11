@@ -1,4 +1,6 @@
 import { Query, Resolver } from '@nestjs/graphql';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     DeletionResult,
@@ -30,9 +32,6 @@ import {
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { createCountryDocument, getTaxCategoryListDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';

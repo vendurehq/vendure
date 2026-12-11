@@ -308,7 +308,10 @@ test('takes a range carrying a backslash out of the code span', () => {
     assert.match(body, /&#124; forged &#124; row &#124;/);
     assert.doesNotMatch(body, /\\\\\|/);
     assert.match(body, /&#91;maintainer&#93;&#40;https&#58;&#47;&#47;example&#46;com&#41;/);
-    assert.match(body, /&#33;&#91;tracker&#93;&#40;https&#58;&#47;&#47;example&#46;com&#47;pixel&#46;png&#41;/);
+    assert.match(
+        body,
+        /&#33;&#91;tracker&#93;&#40;https&#58;&#47;&#47;example&#46;com&#47;pixel&#46;png&#41;/,
+    );
     assert.match(body, /&#64;michaelbromley &#35;123/);
     assert.match(body, /<code>.*<\/code>/);
     assert.doesNotMatch(body, /\[maintainer\]\(|!\[tracker\]\(|@michaelbromley|#123/);

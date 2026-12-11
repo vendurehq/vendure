@@ -1,4 +1,5 @@
 import React from 'react';
+
 import { useComponentRegistry } from './component-registry.js';
 
 /**

@@ -11,6 +11,7 @@ import { useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { ConfigurableOperationInput as ConfigurableOperationInputType } from '@vendure/common/lib/generated-types';
 import { Plus } from 'lucide-react';
+
 import { ConfigurableOperationInput } from './configurable-operation-input.js';
 import { getInitialConfigArgValue } from './configurable-operation-utils.js';
 
@@ -137,8 +138,8 @@ export function ConfigurableOperationSelector({
             <DropdownMenu>
                 {!value?.code && (
                     <DropdownMenuTrigger render={<Button variant="outline" className="w-fit" />}>
-                            <Plus />
-                            {buttonText}
+                        <Plus />
+                        {buttonText}
                     </DropdownMenuTrigger>
                 )}
                 <DropdownMenuContent className="w-96">

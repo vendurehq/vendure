@@ -30,7 +30,7 @@
     "scripts": {
         "build": "tsc -p ./tsconfig.build.json",
         "watch": "tsc -p ./tsconfig.build.json -w",
-        "lint": "eslint --fix .",
+        "lint": "oxlint --fix .",
         "test": "vitest --config vitest.config.mts --run"
     },
     "bugs": {
@@ -54,7 +54,7 @@
         "mysql2": "^3.15.0",
         "pg": "^8.11.3",
         "rimraf": "^5.0.5",
-        "typescript": "5.8.2"
+        "typescript": "~7.1.1-rc"
     },
     "nx": {
         "tags": [

@@ -9,6 +9,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { z } from '@/vdb/lib/zod.js';
 import { useLingui } from '@lingui/react/macro';
 import { Control, Controller } from 'react-hook-form';
+
 import { createProductVariantsDocument } from '../products.graphql.js';
 import { GeneratedVariant } from '../utils/variant-combinations.js';
 

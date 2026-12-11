@@ -1,8 +1,7 @@
+import { testConfig } from '@tools/e2e/test-config';
 import { DefaultSearchPlugin } from '@vendure/core';
 import { QueryRunner } from 'typeorm';
 import { describe, expect } from 'vitest';
-
-import { testConfig } from '@tools/e2e/test-config';
 
 import { multivendor } from './fixtures/v3-channels/multivendor';
 import { reindexDocument } from './graphql/admin-definitions';

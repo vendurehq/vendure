@@ -2,15 +2,13 @@ import { Page, PageBlock, PageLayout, PageTitle } from '@/vdb/framework/layout-e
 import { isForbiddenError } from '@/vdb/utils/is-forbidden-error.js';
 import { Trans } from '@lingui/react/macro';
 import { Link, useRouter } from '@tanstack/react-router';
-import { Button } from '../ui/button.js';
-import {
-    AccessDeniedIllustration,
-    ErrorIllustration,
-    NotFoundIllustration,
-} from '../ui/illustrations.js';
-import { ErrorState } from '../ui/state-views.js';
-import { NotFoundError } from './not-found-error.js';
 import { type ReactNode } from 'react';
+
+import { Button } from '../ui/button.js';
+import { AccessDeniedIllustration, ErrorIllustration, NotFoundIllustration } from '../ui/illustrations.js';
+import { ErrorState } from '../ui/state-views.js';
+
+import { NotFoundError } from './not-found-error.js';
 
 export { NotFoundError };
 
@@ -98,9 +96,7 @@ export function ErrorPage({ error, kind, message }: Readonly<ErrorPageProps>) {
                     title={<Trans>Page not found</Trans>}
                     description={
                         errorMessage ?? (
-                            <Trans>
-                                The page you are looking for does not exist or may have been moved.
-                            </Trans>
+                            <Trans>The page you are looking for does not exist or may have been moved.</Trans>
                         )
                     }
                 >

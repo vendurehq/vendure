@@ -122,6 +122,16 @@ describe('SystemInfoCollector', () => {
             }
         });
 
+        it('reports tsNode true when the Vendure CLI TypeScript hook is registered', () => {
+            const key = Symbol.for('vendure.typescript.register');
+            (process as any)[key] = {};
+            try {
+                expect(collector.collect().runtime.tsNode).toBe(true);
+            } finally {
+                delete (process as any)[key];
+            }
+        });
+
         it('reports cpuCount from os.cpus()', () => {
             expect(collector.collect().runtime.cpuCount).toBe(8);
         });

@@ -8,4 +8,7 @@ export {
     type DateRangePreset,
     type DateRangeValue,
 } from '@vendure-io/ui/components/molecules/date-range-picker';
-export { DateTimePicker, type DateTimePickerProps } from '@vendure-io/ui/components/molecules/date-time-picker';
+export {
+    DateTimePicker,
+    type DateTimePickerProps,
+} from '@vendure-io/ui/components/molecules/date-time-picker';

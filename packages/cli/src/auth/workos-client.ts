@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 
 import { CliMadeError } from '../shared/cli-made-error.js';
+
 import {
     AUTH_LOGIN_COMMAND,
     DeviceLoginDeniedError,

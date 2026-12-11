@@ -13,14 +13,7 @@ import {
     TooltipProvider,
     TooltipTrigger,
 } from '@vendure/dashboard';
-import {
-    BellRingIcon,
-    CloudIcon,
-    MessageSquareIcon,
-    RocketIcon,
-    SearchIcon,
-    ZapIcon,
-} from 'lucide-react';
+import { BellRingIcon, CloudIcon, MessageSquareIcon, RocketIcon, SearchIcon, ZapIcon } from 'lucide-react';
 import { useState } from 'react';
 
 /**
@@ -34,7 +27,9 @@ function SearchTrigger() {
                     <Button
                         variant="ghost"
                         size="icon"
-                        onClick={() => alert('Search triggered! In a real plugin, this would open a command palette.')}
+                        onClick={() =>
+                            alert('Search triggered! In a real plugin, this would open a command palette.')
+                        }
                     >
                         <SearchIcon className="h-4 w-4" />
                     </Button>
@@ -84,8 +79,7 @@ function CustomNotifications() {
                     New deployment ready
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setCount(c => Math.max(0, c - 1))}>
-                    <MessageSquareIcon className="h-4 w-4 mr-2" />
-                    2 new reviews pending
+                    <MessageSquareIcon className="h-4 w-4 mr-2" />2 new reviews pending
                 </DropdownMenuItem>
                 <DropdownMenuItem onClick={() => setCount(c => Math.max(0, c - 1))}>
                     <ZapIcon className="h-4 w-4 mr-2" />
@@ -104,11 +98,7 @@ function QuickAction() {
         <TooltipProvider>
             <Tooltip>
                 <TooltipTrigger asChild>
-                    <Button
-                        variant="ghost"
-                        size="icon"
-                        onClick={() => alert('Quick action!')}
-                    >
+                    <Button variant="ghost" size="icon" onClick={() => alert('Quick action!')}>
                         <ZapIcon className="h-4 w-4" />
                     </Button>
                 </TooltipTrigger>

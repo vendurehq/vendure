@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     buildChannelsMigrationReport,
@@ -15,7 +16,6 @@ import {
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import {
     DEFAULT,
     FixtureDefinition,

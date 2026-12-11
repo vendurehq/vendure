@@ -15,7 +15,10 @@ import { MutationSubmitProductReviewArgs, MutationVoteOnReviewArgs } from '../ge
 
 @Resolver()
 export class ProductReviewShopResolver {
-    constructor(private connection: TransactionalConnection, private listQueryBuilder: ListQueryBuilder) {}
+    constructor(
+        private connection: TransactionalConnection,
+        private listQueryBuilder: ListQueryBuilder,
+    ) {}
 
     @Transaction()
     @Mutation()

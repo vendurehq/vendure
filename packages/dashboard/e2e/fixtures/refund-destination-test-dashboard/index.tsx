@@ -21,9 +21,7 @@ defineDashboardExtension({
                         value={value?.expiresInDays ?? ''}
                         onChange={e =>
                             onChange(
-                                e.target.value === ''
-                                    ? undefined
-                                    : { expiresInDays: Number(e.target.value) },
+                                e.target.value === '' ? undefined : { expiresInDays: Number(e.target.value) },
                             )
                         }
                     />

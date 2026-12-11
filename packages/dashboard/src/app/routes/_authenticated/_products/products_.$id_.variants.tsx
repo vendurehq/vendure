@@ -22,8 +22,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { Page, PageBlock, PageLayout, PageTitle } from '@/vdb/framework/layout-engine/page-layout.js';
 import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useRedirectToListOnNotFound } from '@/vdb/hooks/use-redirect-to-list-on-not-found.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -32,18 +32,19 @@ import { Check, Plus, Trash2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { AddProductVariantDialog } from './components/add-product-variant-dialog.js';
 import { ForceRemoveOptionGroupDialog } from './components/force-remove-option-group-dialog.js';
 import { GenerateMissingVariantsDialog } from './components/generate-missing-variants-dialog.js';
 import { useRemoveOptionGroup } from './hooks/use-remove-option-group.js';
-import { optionIdSetKey } from './utils/variant-combinations.js';
 import {
     createProductOptionDocument,
     deleteProductVariantDocument,
     productDetailWithVariantsDocument,
     updateProductVariantDocument,
 } from './products.graphql.js';
+import { optionIdSetKey } from './utils/variant-combinations.js';
 
 const pageId = 'manage-product-variants';
 const getQueryKey = (id: string) => ['DetailPage', 'product', id, 'manage-variants'];
@@ -139,7 +140,9 @@ function AddOptionValueDialog({
     return (
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger
-                render={<Button size="icon" variant="ghost" aria-label={t`Add option value to ${groupName}`} />}
+                render={
+                    <Button size="icon" variant="ghost" aria-label={t`Add option value to ${groupName}`} />
+                }
             >
                 <Plus className="h-3 w-3" />
             </DialogTrigger>
@@ -209,7 +212,11 @@ function ManageProductVariants() {
             return updated;
         });
 
-    const { data: productData, refetch, isFetching } = useQuery({
+    const {
+        data: productData,
+        refetch,
+        isFetching,
+    } = useQuery({
         queryFn: () => api.query(productDetailWithVariantsDocument, { id }),
         queryKey: getQueryKey(id),
     });
@@ -447,7 +454,8 @@ function ManageProductVariants() {
                                         {productData.product?.optionGroups.map(group => {
                                             const cellKey = getCellKey(variant.id, group.id);
                                             const cell = optionCellState[cellKey];
-                                            const value = cell?.value ?? getOption(variant, group.id)?.id ?? '';
+                                            const value =
+                                                cell?.value ?? getOption(variant, group.id)?.id ?? '';
                                             return (
                                                 <TableCell key={group.id}>
                                                     <div className="flex items-center gap-2">

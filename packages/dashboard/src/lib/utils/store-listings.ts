@@ -38,10 +38,7 @@ export const STORE_LISTINGS_PAGE_SIZE = 10;
  * An implicit listing (owned by the Store or via `globalCatalog: ALL`) can be paused or resumed,
  * not unlisted, because unlisting an implicit listing pauses it.
  */
-export function getStoreListingActions(
-    status: StoreListingStatus,
-    implicit: boolean,
-): StoreListingAction[] {
+export function getStoreListingActions(status: StoreListingStatus, implicit: boolean): StoreListingAction[] {
     switch (status) {
         case 'NOT_LISTED':
             return ['list'];

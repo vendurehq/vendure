@@ -3,9 +3,9 @@ import { Permission, QueryCustomersArgs } from '@vendure/common/lib/generated-ty
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
-import { Customer } from '../../../entity/customer/customer.entity';
 import { CustomerGroup } from '../../../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
+import { Customer } from '../../../entity/customer/customer.entity';
 import { CustomerGroupService } from '../../../service/services/customer-group.service';
 import { CustomerPoolService } from '../../../service/services/customer-pool.service';
 import { IdArgumentDecoder } from '../../common/id-argument-decoder';

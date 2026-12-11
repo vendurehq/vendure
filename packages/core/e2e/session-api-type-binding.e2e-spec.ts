@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     DEFAULT_APIKEY_HEADER_KEY,
@@ -17,9 +19,6 @@ import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import {
     TestSSOStrategyAdmin,
@@ -668,7 +667,8 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
         const SHOP_ONLY_ADMIN_EMAIL = 'shop-only-sso-admin@test.com';
         const ROLE_ONLY_EMAIL = 'role-only-sso@test.com';
         const ADMIN_ME_QUERY = '{ me { identifier } }';
-        const AUTHENTICATED_ONLY_QUERY = '{ activeScope { store { code } } globalSettings { availableLanguages } }';
+        const AUTHENTICATED_ONLY_QUERY =
+            '{ activeScope { store { code } } globalSettings { availableLanguages } }';
 
         function adminAuthenticateQuery(field: string, email: string) {
             return `mutation { authenticate(input: { ${field}: { email: "${email}" } }) { ... on CurrentUser { identifier } ... on ErrorResult { errorCode } } }`;

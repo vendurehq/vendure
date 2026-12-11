@@ -10,7 +10,10 @@ import { SimpleGraphQLClient } from '../simple-graphql-client';
 export class MockDataService {
     apiUrl: string;
 
-    constructor(private client: SimpleGraphQLClient, private logging = true) {
+    constructor(
+        private client: SimpleGraphQLClient,
+        private logging = true,
+    ) {
         // make the generated results deterministic
         faker.seed(1);
     }

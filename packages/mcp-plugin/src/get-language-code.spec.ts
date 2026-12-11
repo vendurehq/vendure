@@ -16,7 +16,9 @@ describe('getLanguageCodeFromQuery', () => {
     });
 
     it('ignores a value that is not a plain language code', () => {
-        expect(getLanguageCodeFromQuery(requestWithQuery({ languageCode: "de'; DROP TABLE" }))).toBeUndefined();
+        expect(
+            getLanguageCodeFromQuery(requestWithQuery({ languageCode: "de'; DROP TABLE" })),
+        ).toBeUndefined();
         expect(getLanguageCodeFromQuery(requestWithQuery({ languageCode: ['de', 'en'] }))).toBeUndefined();
     });
 });

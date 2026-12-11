@@ -17,7 +17,7 @@ export class DefaultStockDisplayStrategy implements StockDisplayStrategy {
         return saleableStockLevel < 1
             ? 'OUT_OF_STOCK'
             : saleableStockLevel <= this.lowStockLevel
-            ? 'LOW_STOCK'
-            : 'IN_STOCK';
+              ? 'LOW_STOCK'
+              : 'IN_STOCK';
     }
 }

@@ -1,6 +1,7 @@
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Table } from '@tanstack/react-table';
 import { Ellipsis } from 'lucide-react';
+
 import { RefreshIcon } from '../shared/refresh-icon.js';
 import { Button } from '../ui/button.js';
 import {
@@ -13,6 +14,7 @@ import {
     DropdownMenuTrigger,
 } from '../ui/dropdown-menu.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip.js';
+
 import { DataTableColumnControls } from './data-table-view-options.js';
 
 interface DataTableSettingsMenuProps<TData> {

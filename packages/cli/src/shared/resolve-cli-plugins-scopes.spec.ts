@@ -577,5 +577,4 @@ describe('the global scope with a project-local CLI', () => {
 
         expect(discovered).toEqual([]);
     });
-
 });

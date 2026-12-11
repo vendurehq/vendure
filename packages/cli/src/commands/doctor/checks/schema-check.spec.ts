@@ -1,6 +1,10 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { createProjectTree, packageFiles, removeProjectTrees } from '../../../shared/__tests__/project-tree.js';
+import {
+    createProjectTree,
+    packageFiles,
+    removeProjectTrees,
+} from '../../../shared/__tests__/project-tree.js';
 
 import { runSchemaCheck } from './schema-check.js';
 

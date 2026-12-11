@@ -3,6 +3,7 @@ import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Trash2 } from 'lucide-react';
 import { useId } from 'react';
+
 import { HotspotCanvas, HotspotEditorItem, HotspotPosition } from './hotspot-canvas.js';
 
 /**

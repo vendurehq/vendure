@@ -1,8 +1,3 @@
-import { Column } from '@tanstack/react-table';
-import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
-import { FilterIcon, XIcon } from 'lucide-react';
-import * as React from 'react';
-
 import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
@@ -17,6 +12,10 @@ import {
 import { PopoverTrigger } from '@/vdb/components/ui/popover.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { Column } from '@tanstack/react-table';
+import { ComboboxPrimitive } from '@vendure-io/ui/lib/base-ui';
+import { FilterIcon, XIcon } from 'lucide-react';
+import * as React from 'react';
 
 export interface DataTableFacetedFilterOption {
     label: string;

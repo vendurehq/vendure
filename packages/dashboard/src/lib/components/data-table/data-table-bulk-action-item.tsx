@@ -4,6 +4,7 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { Trans } from '@lingui/react/macro';
 import { LucideIcon } from 'lucide-react';
 import { useState } from 'react';
+
 import { DropdownMenuItem } from '../ui/dropdown-menu.js';
 
 /**

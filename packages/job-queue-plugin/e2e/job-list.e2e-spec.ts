@@ -1,4 +1,7 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { JobState } from '@vendure/common/lib/generated-types';
 import {
     DefaultLogger,
@@ -16,9 +19,6 @@ import path from 'path';
 import { firstValueFrom, Subject } from 'rxjs';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { withE2eSlot } from '@tools/e2e/e2e-slot';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';
 import { BullMQJobQueuePlugin } from '../src/bullmq/plugin';
 
@@ -232,22 +232,14 @@ describe('BullMQ job list query', () => {
 
     async function jobsAreInState(ids: string[], state: JobState): Promise<boolean> {
         const { jobsById } = await adminClient.query(GET_JOBS_BY_ID, { ids });
-        return (
-            jobsById.length === ids.length && jobsById.every((j: { state: string }) => j.state === state)
-        );
+        return jobsById.length === ids.length && jobsById.every((j: { state: string }) => j.state === state);
     }
 
     beforeAll(async () => {
         // Remove leftover keys from previous runs so counts are predictable
         let cursor = '0';
         do {
-            const [nextCursor, keys] = await cleanupRedis.scan(
-                cursor,
-                'MATCH',
-                `${PREFIX}:*`,
-                'COUNT',
-                1000,
-            );
+            const [nextCursor, keys] = await cleanupRedis.scan(cursor, 'MATCH', `${PREFIX}:*`, 'COUNT', 1000);
             cursor = nextCursor;
             if (keys.length) {
                 await cleanupRedis.del(...keys);

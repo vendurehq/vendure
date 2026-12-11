@@ -1,4 +1,5 @@
 import { Trans } from '@lingui/react/macro';
+
 import { BOOLEAN_OPERATORS } from './filters/data-table-boolean-filter.js';
 import { DATETIME_OPERATORS } from './filters/data-table-datetime-filter.js';
 import { ENUM_OPERATORS } from './filters/data-table-enum-filter.js';

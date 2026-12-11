@@ -109,9 +109,7 @@ function setUp(
             name: entity.name,
             tableName: entity.name.toLowerCase(),
             findColumnWithPropertyPath: (name: string) =>
-                entities.get(entity)?.includes(name)
-                    ? { propertyPath: name, databaseName: name }
-                    : undefined,
+                entities.get(entity)?.includes(name) ? { propertyPath: name, databaseName: name } : undefined,
         }),
     };
     const transactionSubscriber = { awaitRelease: vi.fn(async (queryRunner: unknown) => queryRunner) };

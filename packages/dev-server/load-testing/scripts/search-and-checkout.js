@@ -1,6 +1,7 @@
 // @ts-check
 import { sleep } from 'k6';
 import { check } from 'k6';
+
 import { ShopApiRequest } from '../utils/api-request.js';
 
 const searchQuery = new ShopApiRequest('shop/search.graphql');

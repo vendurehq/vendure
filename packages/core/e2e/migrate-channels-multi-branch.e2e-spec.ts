@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     buildChannelsMigrationReport,
@@ -14,7 +15,6 @@ import {
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { chooseStockLocationOwner } from '../src/migration-utils/v4_0_stock_location_owners';
 
 import { LoadedFixture, loadFixture, summarizeChannels } from './fixtures/v3-channels';

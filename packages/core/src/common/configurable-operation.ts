@@ -146,8 +146,8 @@ export type IntArgConfig = WithArgConfig<{
 export type ConfigArgDef<T extends ConfigArgType> = T extends 'string'
     ? ConfigArgCommonDef<'string'> & StringArgConfig
     : T extends 'int'
-    ? ConfigArgCommonDef<'int'> & IntArgConfig
-    : ConfigArgCommonDef<T> & WithArgConfig<never>;
+      ? ConfigArgCommonDef<'int'> & IntArgConfig
+      : ConfigArgCommonDef<T> & WithArgConfig<never>;
 
 /**
  * @description
@@ -230,27 +230,26 @@ export type ConfigArgValues<T extends ConfigArgs> = {
  * ConfigArgListDef<'datetime'> -> Date[]
  * ConfigArgDef<'boolean'> -> boolean
  */
-export type ConfigArgDefToType<D extends ConfigArgDef<ConfigArgType>> = D extends ConfigArgListDef<
-    'int' | 'float'
->
-    ? number[]
-    : D extends ConfigArgDef<'int' | 'float'>
-    ? number
-    : D extends ConfigArgListDef<'datetime'>
-    ? Date[]
-    : D extends ConfigArgDef<'datetime'>
-    ? Date
-    : D extends ConfigArgListDef<'boolean'>
-    ? boolean[]
-    : D extends ConfigArgDef<'boolean'>
-    ? boolean
-    : D extends ConfigArgListDef<'ID'>
-    ? ID[]
-    : D extends ConfigArgDef<'ID'>
-    ? ID
-    : D extends ConfigArgListDef<'string'>
-    ? string[]
-    : string;
+export type ConfigArgDefToType<D extends ConfigArgDef<ConfigArgType>> =
+    D extends ConfigArgListDef<'int' | 'float'>
+        ? number[]
+        : D extends ConfigArgDef<'int' | 'float'>
+          ? number
+          : D extends ConfigArgListDef<'datetime'>
+            ? Date[]
+            : D extends ConfigArgDef<'datetime'>
+              ? Date
+              : D extends ConfigArgListDef<'boolean'>
+                ? boolean[]
+                : D extends ConfigArgDef<'boolean'>
+                  ? boolean
+                  : D extends ConfigArgListDef<'ID'>
+                    ? ID[]
+                    : D extends ConfigArgDef<'ID'>
+                      ? ID
+                      : D extends ConfigArgListDef<'string'>
+                        ? string[]
+                        : string;
 
 /**
  * Converts a ConfigArgType to a TypeScript type
@@ -260,14 +259,14 @@ export type ConfigArgDefToType<D extends ConfigArgDef<ConfigArgType>> = D extend
 export type ConfigArgTypeToTsType<T extends ConfigArgType> = T extends 'string'
     ? string
     : T extends 'int'
-    ? number
-    : T extends 'float'
-    ? number
-    : T extends 'boolean'
-    ? boolean
-    : T extends 'datetime'
-    ? Date
-    : ID;
+      ? number
+      : T extends 'float'
+        ? number
+        : T extends 'boolean'
+          ? boolean
+          : T extends 'datetime'
+            ? Date
+            : ID;
 
 /**
  * Converts a TS type to a ConfigArgDef, e.g:
@@ -278,22 +277,22 @@ export type ConfigArgTypeToTsType<T extends ConfigArgType> = T extends 'string'
 export type TypeToConfigArgDef<T extends ConfigArgDefToType<any>> = T extends number
     ? ConfigArgDef<'int' | 'float'>
     : T extends number[]
-    ? ConfigArgListDef<'int' | 'float'>
-    : T extends Date[]
-    ? ConfigArgListDef<'datetime'>
-    : T extends Date
-    ? ConfigArgDef<'datetime'>
-    : T extends boolean[]
-    ? ConfigArgListDef<'boolean'>
-    : T extends boolean
-    ? ConfigArgDef<'boolean'>
-    : T extends string[]
-    ? ConfigArgListDef<'string'>
-    : T extends string
-    ? ConfigArgDef<'string'>
-    : T extends ID[]
-    ? ConfigArgListDef<'ID'>
-    : ConfigArgDef<'ID'>;
+      ? ConfigArgListDef<'int' | 'float'>
+      : T extends Date[]
+        ? ConfigArgListDef<'datetime'>
+        : T extends Date
+          ? ConfigArgDef<'datetime'>
+          : T extends boolean[]
+            ? ConfigArgListDef<'boolean'>
+            : T extends boolean
+              ? ConfigArgDef<'boolean'>
+              : T extends string[]
+                ? ConfigArgListDef<'string'>
+                : T extends string
+                  ? ConfigArgDef<'string'>
+                  : T extends ID[]
+                    ? ConfigArgListDef<'ID'>
+                    : ConfigArgDef<'ID'>;
 
 /**
  * @description
@@ -503,12 +502,8 @@ export class ConfigurableOperationDef<T extends ConfigArgs = ConfigArgs> {
                         ui: this.localizeUiOptions(arg.ui, ctx, name),
                         secret: arg.secret ?? false,
                         label: this.localizeString(arg.label, ctx, ['args', name, 'label']),
-                        description: this.localizeString(arg.description, ctx, [
-                            'args',
-                            name,
-                            'description',
-                        ]),
-                    } as Required<ConfigArgDefinition>),
+                        description: this.localizeString(arg.description, ctx, ['args', name, 'description']),
+                    }) as Required<ConfigArgDefinition>,
             ),
         };
     }

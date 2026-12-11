@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { SavedView } from '../types/saved-views.js';
+
 import { getSavedViewColumnConfig, hasSavedViewChanges } from './saved-views-utils.js';
 
 const view: SavedView = {

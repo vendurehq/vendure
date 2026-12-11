@@ -9,7 +9,6 @@ import { Store } from '../../../entity/store/store.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 // Registers the assignment entities of Product and Collection
 import '../../../entity/channel-assignment/channel-assignment.entities';
-
 import { getReadStoreId, getStoreScope } from './store-scope';
 
 class TestStoreRecord {}

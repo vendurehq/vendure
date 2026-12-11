@@ -1,6 +1,6 @@
+import { Permission, SettingsStoreScopes } from '@vendure/core';
 import { describe, expect, it } from 'vitest';
 
-import { Permission, SettingsStoreScopes } from '@vendure/core';
 import { channelColorsSettingsStoreField, validateChannelColors } from '../../plugin/channel-colors.js';
 
 describe('validateChannelColors', () => {

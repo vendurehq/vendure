@@ -362,7 +362,11 @@ export class SlugValidator {
             storeIds.push(entityOwner.ownerStoreId);
         }
         // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-        const channelIds = storeIds.length ? uniqueIds(storeIds) : ctx.store ? [ctx.store.id] : [ctx.channelId];
+        const channelIds = storeIds.length
+            ? uniqueIds(storeIds)
+            : ctx.store
+              ? [ctx.store.id]
+              : [ctx.channelId];
         const uniqueness = await this.getUniquenessScope(ctx, translationEntity, baseId, channelIds);
         if (uniqueness === 'global') {
             return 'global';

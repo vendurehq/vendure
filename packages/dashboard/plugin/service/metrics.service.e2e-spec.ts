@@ -1,11 +1,12 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, ID, LanguageCode, OrderType } from '@vendure/common/lib/generated-types';
 import { mergeConfig, Order, RequestContext, Seller, Store, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DashboardPlugin } from '../dashboard.plugin.js';
 import { DashboardMetricType } from '../types.js';
+
 import { MetricsService } from './metrics.service.js';
 
 describe('Dashboard order metrics', () => {
@@ -100,16 +101,12 @@ describe('Dashboard order metrics', () => {
             endDate: new Date(2026, 6, 16, 12).toISOString(),
             types: [DashboardMetricType.OrderCount, DashboardMetricType.OrderTotal],
         });
-        expect(
-            sellerResult.find(metric => metric.type === DashboardMetricType.OrderCount)?.entries,
-        ).toEqual([
+        expect(sellerResult.find(metric => metric.type === DashboardMetricType.OrderCount)?.entries).toEqual([
             expect.objectContaining({ value: 0 }),
             expect.objectContaining({ value: 1 }),
             expect.objectContaining({ value: 0 }),
         ]);
-        expect(
-            sellerResult.find(metric => metric.type === DashboardMetricType.OrderTotal)?.entries,
-        ).toEqual([
+        expect(sellerResult.find(metric => metric.type === DashboardMetricType.OrderTotal)?.entries).toEqual([
             expect.objectContaining({ value: 0 }),
             expect.objectContaining({ value: 3000 }),
             expect.objectContaining({ value: 0 }),

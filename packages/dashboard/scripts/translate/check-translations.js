@@ -112,7 +112,9 @@ function checkTranslations(localesDir = DEFAULT_LOCALES_DIR) {
         process.exit(0);
     }
 
-    console.error(`✗ Found ${totalMissing} missing translations in ${languagesWithMissing.length} languages:\n`);
+    console.error(
+        `✗ Found ${totalMissing} missing translations in ${languagesWithMissing.length} languages:\n`,
+    );
 
     for (const { lang, count, msgids } of languagesWithMissing) {
         console.error(`  ${lang}: ${count} missing`);

@@ -3,7 +3,6 @@
 // still-initialising `scheduled-task` module. Importing `default-config` first, as the
 // package entry point does, avoids `ScheduledTask is not a constructor`.
 import '../../config/default-config';
-
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ScheduledTask } from '../../scheduler/scheduled-task';

@@ -2,6 +2,7 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
+
 import { RefreshIcon } from '../shared/refresh-icon.js';
 
 function useDelayedLoading(isLoading: boolean, delayMs: number = 100) {
@@ -37,7 +38,8 @@ export function RefreshButton({
 
     return (
         <Tooltip>
-            <TooltipTrigger render={
+            <TooltipTrigger
+                render={
                     <Button
                         variant="outline"
                         size="icon-sm"
@@ -47,8 +49,9 @@ export function RefreshButton({
                         data-testid="dt-refresh-button"
                         aria-label={t`Refresh data`}
                     />
-                }>
-                    <RefreshIcon spinning={delayedLoading} />
+                }
+            >
+                <RefreshIcon spinning={delayedLoading} />
             </TooltipTrigger>
             <TooltipContent>
                 <Trans>Refresh data</Trans>

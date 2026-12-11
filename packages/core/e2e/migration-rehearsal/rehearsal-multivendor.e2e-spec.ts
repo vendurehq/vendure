@@ -1,6 +1,6 @@
+import { testConfig } from '@tools/e2e/test-config';
 import { describe } from 'vitest';
 
-import { testConfig } from '@tools/e2e/test-config';
 import { multivendor } from '../fixtures/v3-channels/multivendor';
 
 import { rehearsalSuite } from './rehearsal-suite';

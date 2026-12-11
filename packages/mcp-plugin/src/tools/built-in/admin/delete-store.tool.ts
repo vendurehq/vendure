@@ -26,12 +26,7 @@ type DeleteStoreToolInput = z.infer<typeof deleteStoreInput>;
     description:
         'Delete a store, with its markets, sales channels and the roles it owns. The default store and the active store cannot be deleted. ' +
         'MCP grants whose active store it is are revoked on their next call, and admin sessions in it are signed out.',
-    keywords: [
-        'delete a store',
-        'remove a storefront for good',
-        'permanently remove a shop',
-        'drop a store',
-    ],
+    keywords: ['delete a store', 'remove a storefront for good', 'permanently remove a shop', 'drop a store'],
     permissions: [Permission.DeleteStore],
     behavior: 'destructive',
     inputSchema: deleteStoreInput,

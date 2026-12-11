@@ -14,7 +14,9 @@ import { useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { SortingState } from '@tanstack/react-table';
 import { useEffect, useState } from 'react';
+
 import { DashboardBaseWidget } from '../base-widget.js';
+
 import { latestOrdersQuery } from './latest-orders-widget.graphql.js';
 
 export const WIDGET_ID = 'latest-orders-widget';

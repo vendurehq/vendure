@@ -24,7 +24,9 @@ import { Plus } from 'lucide-react';
 import { useCallback, useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { createProductOptionDocument, createProductVariantsDocument } from '../products.graphql.js';
+
 import { ProductOptionSelect } from './product-option-select.js';
 
 const getProductOptionGroupsDocument = graphql(`

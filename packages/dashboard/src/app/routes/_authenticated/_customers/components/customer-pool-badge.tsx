@@ -15,6 +15,8 @@ export function CustomerPoolHeader() {
     return <Trans>Customer pool</Trans>;
 }
 
-export function CustomerPoolCell({ row }: Readonly<{ row: { original: { pool?: CustomerPoolRef | null } } }>) {
+export function CustomerPoolCell({
+    row,
+}: Readonly<{ row: { original: { pool?: CustomerPoolRef | null } } }>) {
     return <CustomerPoolBadge pool={row.original.pool} />;
 }

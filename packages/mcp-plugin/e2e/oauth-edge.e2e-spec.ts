@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     Administrator,
     AuthenticatedSession,
@@ -12,7 +13,6 @@ import { createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mcpServerPermission } from '../src/constants';
 import { McpAuthorizationCode } from '../src/entities/mcp-authorization-code.entity';
 import { McpAuthorizationRequest } from '../src/entities/mcp-authorization-request.entity';
