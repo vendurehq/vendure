@@ -30,6 +30,10 @@ msgstr "選取項目"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -635,6 +639,7 @@ msgstr "無法載入庫存水準"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "城市"
 
@@ -660,6 +665,10 @@ msgstr "移除連結"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "此欄位為唯讀"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -1106,6 +1115,10 @@ msgstr "前往第一頁"
 msgid "Failed to create product"
 msgstr "建立商品失敗"
 
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1533,6 +1546,10 @@ msgstr "透過模擬新訂單來測試您的配送方式。"
 msgid "No items selected"
 msgstr "未選取項目"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
@@ -1541,6 +1558,13 @@ msgstr "，已選取 {0} 項"
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "找不到國家"
+
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+msgid "Toggle sidebar"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3662,6 +3686,10 @@ msgstr "儲存變更"
 msgid "Search products..."
 msgstr "搜尋商品..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "未知商品"
@@ -3843,6 +3871,10 @@ msgstr "簡單產品"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "工作佇列"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
@@ -4644,6 +4676,10 @@ msgstr "沒有符合目前篩選條件的項目。請嘗試清除篩選條件以
 msgid "Filter variants..."
 msgstr "篩選變體..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "新增另一種貨幣的價格"
@@ -4673,6 +4709,10 @@ msgstr "標題 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "更新庫存位置失敗"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -6278,6 +6318,10 @@ msgstr "權杖"
 msgid "Fulfilling..."
 msgstr "正在履行..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "搜尋集合..."
@@ -6980,6 +7024,10 @@ msgstr "新增篩選器以預覽集合內容。"
 msgid "Subtotal"
 msgstr "小計"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "小於"
@@ -7360,6 +7408,7 @@ msgstr "底線"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 msgid "Close"
 msgstr "關閉"
 

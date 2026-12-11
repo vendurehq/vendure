@@ -30,6 +30,10 @@ msgstr "Öğe seç"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -635,6 +639,7 @@ msgstr "Stok seviyeleri yüklenemedi"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "Şehir"
 
@@ -660,6 +665,10 @@ msgstr "Bağlantıyı kaldır"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "Bu alan salt okunurdur"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -1106,6 +1115,10 @@ msgstr "İlk sayfaya git"
 msgid "Failed to create product"
 msgstr "Ürün oluşturulamadı"
 
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1533,6 +1546,10 @@ msgstr "Yeni bir sipariş simüle ederek kargo yöntemlerinizi test edin."
 msgid "No items selected"
 msgstr "Öğe seçilmedi"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
@@ -1541,6 +1558,13 @@ msgstr ", {0} seçildi"
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "Ülke bulunamadı"
+
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+msgid "Toggle sidebar"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3662,6 +3686,10 @@ msgstr "Değişiklikleri Kaydet"
 msgid "Search products..."
 msgstr "Ürün ara..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "Bilinmeyen ürün"
@@ -3843,6 +3871,10 @@ msgstr "Basit ürün"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "İş Kuyruğu"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
@@ -4644,6 +4676,10 @@ msgstr "Mevcut filtrelerinizle eşleşen öğe yok. Daha fazlasını görmek iç
 msgid "Filter variants..."
 msgstr "Varyantları filtrele..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Başka bir para biriminde fiyat ekle"
@@ -4673,6 +4709,10 @@ msgstr "Başlık 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "Stok konumu güncellenemedi"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -6278,6 +6318,10 @@ msgstr "Token"
 msgid "Fulfilling..."
 msgstr "Teslim ediliyor..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "Koleksiyon ara..."
@@ -6980,6 +7024,10 @@ msgstr "Koleksiyon içeriğini önizlemek için filtre ekleyin."
 msgid "Subtotal"
 msgstr "Ara toplam"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "küçüktür"
@@ -7360,6 +7408,7 @@ msgstr "Altı çizili"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 msgid "Close"
 msgstr "Kapat"
 

@@ -133,7 +133,7 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                                     </div>
                                     {state.to.length > 0 && (
                                         <div className="flex gap-2 min-h-[36px]">
-                                            <ArrowRight className="h-4 w-4 flex-shrink-0 text-muted-foreground mt-1.5" />
+                                            <ArrowRight className="h-4 w-4 flex-shrink-0 text-muted-foreground mt-1.5 rtl:rotate-180" />
                                             <div className="flex flex-wrap gap-1 items-start">
                                                 {state.to.map(target => {
                                                     const targetTone = orderStateDictionary.toneFor(target);

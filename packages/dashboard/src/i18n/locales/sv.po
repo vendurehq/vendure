@@ -30,6 +30,10 @@ msgstr "Välj artiklar"
 #~ msgid "Uploading assets..."
 #~ msgstr ""
 
+#: src/app/routes/_authenticated/_administrators/administrators.tsx
+msgid "New Administrator"
+msgstr ""
+
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "View changes"
@@ -635,6 +639,7 @@ msgstr "Vi kunde inte läsa in lagernivåerna"
 
 #: src/app/routes/_authenticated/_shipping-methods/components/test-address-form.tsx
 #: src/lib/components/shared/customer-address-form.tsx
+#: src/lib/components/shared/customer-address-form.tsx
 msgid "City"
 msgstr "Stad"
 
@@ -660,6 +665,10 @@ msgstr "Ta bort länk"
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "This field is readonly"
 msgstr "Det här fältet är skrivskyddat"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "State/Province (optional)"
+msgstr ""
 
 #: src/lib/components/shared/rich-text-editor/responsive-toolbar.tsx
 msgid "Code block"
@@ -1106,6 +1115,10 @@ msgstr "Gå till första sidan"
 msgid "Failed to create product"
 msgstr "Misslyckades att skapa produkt"
 
+#: src/lib/components/layout/nav-main.tsx
+msgid "Administration"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/order-detail-shared.tsx
 #: src/app/routes/_authenticated/_orders/orders_.$id_.modify.tsx
 #: src/app/routes/_authenticated/_orders/orders_.draft.$id.tsx
@@ -1533,6 +1546,10 @@ msgstr "Testa dina fraktmetoder genom att simulera en ny beställning."
 msgid "No items selected"
 msgstr "Inga artiklar valda"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Phone (optional)"
+msgstr ""
+
 #. placeholder {0}: selected.length
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
@@ -1541,6 +1558,13 @@ msgstr ", {0} valda"
 #: src/lib/components/shared/country-selector.tsx
 msgid "No countries found"
 msgstr "Inga länder hittades"
+
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-layout.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+#: src/lib/components/layout/app-sidebar.tsx
+msgid "Toggle sidebar"
+msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -3662,6 +3686,10 @@ msgstr "Spara ändringar"
 msgid "Search products..."
 msgstr "Sök produkter..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add a note..."
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/fulfillment-details.tsx
 msgid "Unknown product"
 msgstr "Okänd produkt"
@@ -3843,6 +3871,10 @@ msgstr "Enkel produkt"
 #: src/lib/framework/defaults.ts
 msgid "Job Queue"
 msgstr "Jobbkö"
+
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Apt 4B (optional)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 msgid "Please confirm you have saved the API key before closing."
@@ -4644,6 +4676,10 @@ msgstr "Inga objekt matchar dina nuvarande filter. Prova att rensa dem för att 
 msgid "Filter variants..."
 msgstr "Filtrera varianter..."
 
+#: src/lib/components/shared/history-timeline/history-note-input.tsx
+msgid "Add note"
+msgstr ""
+
 #: src/app/routes/_authenticated/_product-variants/components/add-currency-dropdown.tsx
 msgid "Add a price in another currency"
 msgstr "Lägg till ett pris i en annan valuta"
@@ -4673,6 +4709,10 @@ msgstr "Rubrik 4"
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to update stock location"
 msgstr "Misslyckades att uppdatera lagerplats"
+
+#: src/lib/components/data-table/data-table.tsx
+msgid "{range} of {total}"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
 #: src/app/routes/_authenticated/_orders/components/order-history/order-history-utils.tsx
@@ -6278,6 +6318,10 @@ msgstr "Token"
 msgid "Fulfilling..."
 msgstr "Levererar..."
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Company (optional)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_collections/collections.tsx
 msgid "Search collections..."
 msgstr "Sök kollektioner..."
@@ -6980,6 +7024,10 @@ msgstr "Lägg till filter för att förhandsgranska samlingens innehåll."
 msgid "Subtotal"
 msgstr "Delsumma"
 
+#: src/lib/components/shared/customer-address-form.tsx
+msgid "Postal Code (optional)"
+msgstr ""
+
 #: src/lib/components/data-table/human-readable-operator.tsx
 msgid "is less than"
 msgstr "är mindre än"
@@ -7360,6 +7408,7 @@ msgstr "Understruken"
 
 #: src/app/routes/_authenticated/_api-keys/components/api-key-secret-dialog.tsx
 #: src/lib/components/shared/asset/asset-upload-modal.tsx
+#: src/lib/components/ui/dialog.tsx
 msgid "Close"
 msgstr "Stäng"
 

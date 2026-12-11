@@ -3,8 +3,21 @@
 @import 'tw-animate-css';
 @import '@vendure-io/design-tokens/css/shadcn';
 
-html[dir="rtl"] * {
-    direction: rtl;
+[dir="rtl"] [data-slot="dialog-content"] > [data-slot="dialog-close"] {
+    inset-inline-start: auto;
+    inset-inline-end: 1rem;
+}
+
+[dir="rtl"] [data-slot="dialog-content"]:has(> [data-slot="dialog-close"]) > [data-slot="dialog-header"] {
+    padding-inline-end: 1.5rem;
+}
+
+[dir="rtl"] [data-slot="dialog-content"].p-0:has(> [data-slot="dialog-close"]) > [data-slot="dialog-header"] {
+    padding-inline-end: 3rem;
+}
+
+[dir="rtl"] [data-slot="table-head"].text-left {
+    text-align: start;
 }
 
 @custom-variant dark (&:is(.dark *));

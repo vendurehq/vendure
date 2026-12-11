@@ -930,7 +930,7 @@ const AssetCard = memo(function AssetCard({
         <div
             className={`
                 group relative transition-all overflow-hidden rounded-lg
-                bg-card text-card-foreground ring-1 text-left
+                bg-card text-card-foreground ring-1 text-start
                 hover:ring-primary/40
                 ${isSelected ? 'ring-2 ring-primary' : 'ring-foreground/10'}
             `}
@@ -948,7 +948,7 @@ const AssetCard = memo(function AssetCard({
                     className="w-full h-full object-cover"
                 />
                 {selectable && (
-                    <div className="absolute top-1.5 left-1.5 z-20">
+                    <div className="absolute top-1.5 start-1.5 z-20">
                         <Checkbox
                             checked={isSelected}
                             aria-label={t`Toggle selection for ${asset.name}`}
@@ -968,9 +968,9 @@ const AssetCard = memo(function AssetCard({
                     {asset.name}
                 </p>
                 <div className="flex items-center justify-between mt-0.5">
-                    <span className="text-xs text-muted-foreground">
+                    <bdi dir="ltr" className="text-xs text-muted-foreground">
                         {asset.fileSize ? formatFileSize(asset.fileSize) : ''}
-                    </span>
+                    </bdi>
                     <Link
                         to={`/assets/${asset.id}`}
                         onClick={(e: React.MouseEvent) => e.stopPropagation()}
@@ -978,7 +978,7 @@ const AssetCard = memo(function AssetCard({
                         className="relative z-20 inline-flex items-center gap-1 rounded-sm px-1 py-0.5 text-xs font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                     >
                         <Trans>Open</Trans>
-                        <ChevronRight className="h-3 w-3" />
+                        <ChevronRight className="h-3 w-3 rtl:rotate-180" />
                     </Link>
                 </div>
             </div>
@@ -1074,7 +1074,7 @@ function AssetListDataTable({
                         header: t`Size`,
                         cell: ({ row }) => (
                             <span className="text-muted-foreground">
-                                {row.original.fileSize ? formatFileSize(row.original.fileSize) : '-'}
+                                <bdi dir="ltr">{row.original.fileSize ? formatFileSize(row.original.fileSize) : '-'}</bdi>
                             </span>
                         ),
                     },
@@ -1099,9 +1099,9 @@ function AssetListDataTable({
                         meta: { dependencies: ['width', 'height'] },
                         cell: ({ row }) => (
                             <span className="text-muted-foreground">
-                                {row.original.width && row.original.height
+                                <bdi dir="ltr">{row.original.width && row.original.height
                                     ? `${row.original.width} \u00d7 ${row.original.height}`
-                                    : '-'}
+                                    : '-'}</bdi>
                             </span>
                         ),
                     },
@@ -1122,7 +1122,7 @@ function AssetListDataTable({
                                 className="inline-flex items-center gap-1 rounded-sm px-2 py-1 text-sm font-medium text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                             >
                                 <Trans>Open</Trans>
-                                <ChevronRight className="h-4 w-4" />
+                                <ChevronRight className="h-4 w-4 rtl:rotate-180" />
                             </Link>
                         ),
                     },

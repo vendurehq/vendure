@@ -14,6 +14,7 @@ import {
 import { getToolbarItemRegistry } from '@/vdb/framework/toolbar/toolbar-extensions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Outlet } from '@tanstack/react-router';
 import React from 'react';
 import { Alerts } from '../shared/alerts.js';
@@ -137,6 +138,7 @@ function ToolbarItems() {
 }
 
 export function AppLayout() {
+    const { t } = useLingui();
     return (
         <SidebarProvider className="h-svh">
             <AppSidebar />
@@ -144,9 +146,9 @@ export function AppLayout() {
                 <AppShellHeader>
                     <div className="flex items-center justify-start gap-2 min-w-0 overflow-hidden">
                         <Tooltip>
-                            <TooltipTrigger render={<SidebarTrigger className="-ml-1 shrink-0" />} />
+                            <TooltipTrigger render={<SidebarTrigger aria-label={t`Toggle sidebar`} className="-ml-1 shrink-0" />} />
                             <TooltipContent>
-                                Toggle sidebar <kbd className="ms-2 font-mono">{formatShortcut('mod+B')}</kbd>
+                                <Trans>Toggle sidebar</Trans> <kbd className="ms-2 font-mono">{formatShortcut('mod+B')}</kbd>
                             </TooltipContent>
                         </Tooltip>
                         <Separator
