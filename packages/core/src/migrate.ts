@@ -5,15 +5,18 @@ import path from 'path';
 import pc from 'picocolors';
 import { DataSource, DataSourceOptions, EntityMetadata, MigrationExecutor, QueryRunner } from 'typeorm';
 import { MysqlDriver } from 'typeorm/driver/mysql/MysqlDriver';
+import { Query } from 'typeorm/driver/Query';
 import { SqlInMemory } from 'typeorm/driver/SqlInMemory';
 import { camelCase } from 'typeorm/util/StringUtils';
 
 import { preBootstrapConfig } from './bootstrap';
 import { resetConfig } from './config/config-helpers';
+import { Logger } from './config/logger/vendure-logger';
 import { VendureConfig } from './config/vendure-config';
-import { getDatabaseType } from './connection/database-type';
+import { getDatabaseType, VendureDatabaseType } from './connection/database-type';
 import { initializeDataSource } from './connection/initialize-data-source';
 import { getMissingOwnerCheckQueries } from './connection/owner-metadata';
+import { isMysqlDatabase, isPostgresDatabase } from './connection/timezone-utils';
 import { Product } from './entity/product/product.entity';
 import {
     mergeStores,
@@ -489,8 +492,17 @@ export async function writeMigrationFiles(
     // mysql escapes identifiers with backticks, so its migration query strings are wrapped in
     // double quotes; every other driver uses template-literal backticks.
     const isMysql = connection.driver instanceof MysqlDriver;
-    const upSqls = sqlInMemory.upQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
-    const downSqls = sqlInMemory.downQueries.map(q => formatMigrationQuery(q.query, q.parameters, isMysql));
+    const format = (q: Query) => {
+        const portable = makeMetadataQueryPortable(
+            q,
+            getDatabaseType(connection),
+            connection.metadataTableName,
+            connection.driver.database,
+        );
+        return formatMigrationQuery(portable.query, portable.parameters, isMysql);
+    };
+    const upSqls = sqlInMemory.upQueries.map(format);
+    const downSqls = sqlInMemory.downQueries.map(format);
     const translationTablesToDeduplicate = getTranslationTablesGainingUniqueConstraint(
         connection.entityMetadatas,
         sqlInMemory.upQueries.map(q => q.query),
@@ -850,6 +862,106 @@ async function disableForeignKeysForSqLite<T>(connection: DataSource, work: () =
         await connection.query('PRAGMA foreign_keys=ON');
     }
     return result;
+}
+
+/**
+ * @description
+ * TypeORM keeps the expression of each generated column, and the SQL of each view, in its metadata
+ * table. A row holds the name of the database, and TypeORM finds the row again by the name of the
+ * database it is connected to. The queries of a generated migration contain the name of the
+ * database the migration was generated against, such as the shadow database of `--from-empty`.
+ * When the migration runs on a database with another name, TypeORM finds no expression, and each
+ * later migration drops and adds the generated columns again. On MySQL and MariaDB, the table name
+ * of the metadata table also contains the database name, so the migration writes into the other
+ * database, or fails when it does not exist. See https://github.com/typeorm/typeorm/issues/9776.
+ *
+ * This function changes a metadata query of a generated migration to use the database that the
+ * migration runs on: `current_database()` on Postgres, and `DATABASE()` and the table name without
+ * the database on MySQL and MariaDB. It changes only the INSERT, DELETE and UPDATE queries that
+ * TypeORM writes, and only a value that is the name of `database`. It does not change other
+ * queries. SQLite keeps no database name. A query on the metadata table with an unknown shape does
+ * not change, and a warning names it.
+ *
+ * Exported for testing.
+ */
+export function makeMetadataQueryPortable(
+    query: Query,
+    dbType: VendureDatabaseType,
+    metadataTableName: string,
+    database: string | undefined,
+): Query {
+    const dialect = isPostgresDatabase(dbType) ? 'postgres' : isMysqlDatabase(dbType) ? 'mysql' : undefined;
+    if (!dialect || !database) {
+        return query;
+    }
+    const quote = dialect === 'postgres' ? '"' : '`';
+    const name = (part: string) => `${quote}${part}${quote}`;
+    if (!query.query.includes(name(metadataTableName))) {
+        return query;
+    }
+    const placeholder = dialect === 'postgres' ? '\\$\\d+' : '\\?';
+    const identifier = `${quote}\\w+${quote}`;
+    const assignment = `${identifier} = ${placeholder}`;
+    const conditions = `${assignment}(?: AND ${assignment})*`;
+    const table = `((?:${quote}[^${quote}]+${quote}\\.)?${escapeRegExp(name(metadataTableName))})`;
+    const value = `(?:${placeholder}|DEFAULT)`;
+    const shapes = [
+        `^(INSERT INTO )${table}(\\(${identifier}(?:, ${identifier})*\\) VALUES \\(${value}(?:, ${value})*\\))$`,
+        `^(DELETE FROM )${table}( WHERE ${conditions})$`,
+        `^(UPDATE )${table}( SET ${assignment}(?:, ${assignment})* WHERE ${conditions})$`,
+    ];
+    const match = shapes.map(shape => new RegExp(shape).exec(query.query)).find(m => m);
+    if (!match) {
+        Logger.warn(
+            `The generated migration contains a query on the TypeORM metadata table which Vendure does not ` +
+                `know, so it may contain the name of the database "${database}": ${query.query}`,
+            'Migration',
+        );
+        return query;
+    }
+    const [, verb, matchedTable, rest] = match;
+    // The table name without the database on MySQL. On Postgres the qualifier is the schema.
+    const tableName = dialect === 'mysql' ? name(metadataTableName) : matchedTable;
+    const databaseColumn = name(dialect === 'postgres' ? 'database' : 'schema');
+    const placeholders = new RegExp(placeholder, 'g');
+    // The position of the placeholder of the database name among the placeholders of the query
+    let ordinal: number | undefined;
+    if (verb === 'INSERT INTO ') {
+        const [, columns, values] = /^\((.*)\) VALUES \((.*)\)$/.exec(rest) ?? [];
+        const index = columns.split(', ').indexOf(databaseColumn);
+        const valueList = values.split(', ');
+        if (index !== -1 && valueList[index] !== 'DEFAULT') {
+            ordinal = valueList.slice(0, index).filter(v => v !== 'DEFAULT').length;
+        }
+    } else {
+        const where = rest.indexOf(' WHERE ');
+        const condition = new RegExp(`${escapeRegExp(databaseColumn)} = ${placeholder}`).exec(
+            rest.slice(where),
+        );
+        if (condition) {
+            ordinal = (rest.slice(0, where + condition.index).match(placeholders) ?? []).length;
+        }
+    }
+    const parameters = [...(query.parameters ?? [])];
+    const tokens = rest.match(placeholders) ?? [];
+    const token = ordinal === undefined ? undefined : tokens[ordinal];
+    const parameterIndex =
+        token === undefined ? undefined : dialect === 'postgres' ? Number(token.slice(1)) - 1 : ordinal;
+    if (parameterIndex === undefined || parameters[parameterIndex] !== database) {
+        return new Query(`${verb}${tableName}${rest}`, query.parameters);
+    }
+    parameters.splice(parameterIndex, 1);
+    let position = -1;
+    const portableRest = rest.replace(placeholders, current => {
+        position++;
+        if (position === ordinal) {
+            return dialect === 'postgres' ? 'current_database()' : 'DATABASE()';
+        }
+        // Postgres numbers its parameters, so the ones after the removed parameter move down by one
+        const number = Number(current.slice(1));
+        return dialect === 'postgres' && number > parameterIndex + 1 ? `$${number - 1}` : current;
+    });
+    return new Query(`${verb}${tableName}${portableRest}`, parameters);
 }
 
 /**

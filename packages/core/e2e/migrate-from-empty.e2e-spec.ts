@@ -1,4 +1,4 @@
-import { generateMigration } from '@vendure/core';
+import { generateMigration, runMigrations } from '@vendure/core';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
@@ -15,6 +15,8 @@ import { getDbConfig, TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
  * The distinguishing "populated database still yields a baseline" logic is dialect-independent and
  * covered by the unit test in `src/migrate.spec.ts`; this test focuses on the parts that only a
  * real server can validate: the dialect-specific `CREATE DATABASE` / `DROP DATABASE` SQL and cleanup.
+ * It also runs the baseline on a database with another name than the shadow database, and checks
+ * that a second migration is empty.
  */
 const dbType = process.env.DB ?? '';
 const isServerDb = ['postgres', 'mysql', 'mariadb'].includes(dbType);
@@ -22,6 +24,8 @@ const dedicatedDb = 'vendure_from_empty_e2e';
 
 describe.runIf(isServerDb)(`generateMigration --from-empty (${dbType})`, () => {
     const tmpDir = fs.mkdtempSync(path.join(os.tmpdir(), 'vendure-from-empty-e2e-'));
+    // In the package, so that the migration files which the test runs can import typeorm
+    const migrationsDir = path.join(__dirname, '__data__', `from-empty-migrations-${dbType}`);
     let maintenance: DataSource;
 
     const isPostgres = dbType === 'postgres';
@@ -64,6 +68,7 @@ describe.runIf(isServerDb)(`generateMigration --from-empty (${dbType})`, () => {
             await maintenance.destroy();
         }
         fs.removeSync(tmpDir);
+        fs.removeSync(migrationsDir);
     });
 
     it(
@@ -94,6 +99,41 @@ describe.runIf(isServerDb)(`generateMigration --from-empty (${dbType})`, () => {
                       "SELECT schema_name AS name FROM information_schema.schemata WHERE schema_name LIKE 'vendure_shadow%'",
                   );
             expect(rows).toHaveLength(0);
+        },
+        TEST_SETUP_TIMEOUT_MS,
+    );
+
+    // https://github.com/typeorm/typeorm/issues/9776
+    it(
+        'generates no second migration after the baseline ran on a database with another name',
+        async () => {
+            const config = {
+                dbConnectionOptions: { ...serverConnection(), database: dedicatedDb } as DataSourceOptions,
+            };
+            fs.removeSync(migrationsDir);
+            // The baseline is generated against the shadow database, and runs on the dedicated
+            // database. TypeORM keeps the expressions of the generated columns, such as the scope
+            // keys, under the name of the database.
+            const migrationFile = await generateMigration(config, {
+                name: 'e2eRunBaseline',
+                outputDir: migrationsDir,
+                fromEmpty: true,
+            });
+            const migrationModule = await import(migrationFile as string);
+            const ran = await runMigrations({
+                dbConnectionOptions: {
+                    ...config.dbConnectionOptions,
+                    migrations: Object.values(migrationModule),
+                },
+            });
+            expect(ran).toHaveLength(1);
+
+            const secondFile = await generateMigration(config, {
+                name: 'e2eSecond',
+                outputDir: migrationsDir,
+            });
+
+            expect(secondFile && fs.readFileSync(secondFile, 'utf-8')).toBeUndefined();
         },
         TEST_SETUP_TIMEOUT_MS,
     );
