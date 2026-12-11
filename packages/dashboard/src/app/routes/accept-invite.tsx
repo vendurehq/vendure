@@ -17,12 +17,11 @@ function AcceptInvitePage() {
     const { token } = Route.useSearch();
 
     const onSuccess = (identifier: string, password: string) => {
-        // The acceptAdministratorInvite mutation has already created a session, but we run
-        // the regular login flow so that the auth state, channel token & query
-        // cache are all set up in the same way as a normal sign-in.
-        auth.login(identifier, password, () => {
-            navigate({ to: '/' });
-        });
+        // Sign in from the sign-in page, as a normal sign-in does. It redirects to the Dashboard once
+        // signed in, and shows the error if signing in fails, for example when none of the
+        // administrator's roles give access to a channel. Signing in from this page would show it
+        // again while it reloads every query, and the invite token no longer works by then.
+        void navigate({ to: '/login', replace: true }).then(() => auth.login(identifier, password));
     };
 
     return (

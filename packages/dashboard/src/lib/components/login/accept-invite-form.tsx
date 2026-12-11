@@ -72,11 +72,14 @@ export function AcceptInviteForm({ className, token, onSuccess, ...props }: Acce
     const loginExtensions = useLoginExtensions();
     const { t } = useLingui();
     const [tokenError, setTokenError] = React.useState(false);
+    // Once the invite is accepted its token no longer works, so the invite is not looked up again
+    // and the page shows that it is signing in.
+    const [accepted, setAccepted] = React.useState(false);
 
     const { data: inviteData, isPending: isLoadingInvite } = useQuery({
         queryKey: ['administratorInvite', token],
         queryFn: () => api.query(administratorInviteDocument, { token: token ?? '' }),
-        enabled: !!token,
+        enabled: !!token && !accepted,
         retry: false,
         staleTime: Infinity,
     });
@@ -113,6 +116,7 @@ export function AcceptInviteForm({ className, token, onSuccess, ...props }: Acce
             const result = data.acceptAdministratorInvite;
             switch (result?.__typename) {
                 case 'CurrentUser':
+                    setAccepted(true);
                     onSuccess?.(result.identifier, variables.password);
                     break;
                 case 'AdministratorInviteTokenInvalidError':
@@ -133,8 +137,9 @@ export function AcceptInviteForm({ className, token, onSuccess, ...props }: Acce
         },
     });
 
-    const isLoading = !!token && isLoadingInvite;
-    const showTokenError = !token || tokenError || (!isLoading && !invitedAdministrator);
+    const isLoading = !!token && isLoadingInvite && !accepted;
+    const showSpinner = isLoading || accepted;
+    const showTokenError = !showSpinner && (!token || tokenError || !invitedAdministrator);
 
     return (
         <div className={cn('flex flex-col items-center gap-6', className)} {...props}>
@@ -145,12 +150,17 @@ export function AcceptInviteForm({ className, token, onSuccess, ...props }: Acce
             )}
             <Card className="w-full">
                 <CardContent>
-                    {isLoading && (
-                        <div className="flex justify-center py-6">
+                    {showSpinner && (
+                        <div className="flex flex-col items-center gap-3 py-6">
                             <Loader2 className="animate-spin text-muted-foreground" />
+                            {accepted && (
+                                <p className="text-sm text-muted-foreground">
+                                    <Trans>Your password is set. Signing you in…</Trans>
+                                </p>
+                            )}
                         </div>
                     )}
-                    {!isLoading && showTokenError && (
+                    {showTokenError && (
                         <div className="flex flex-col items-center text-center gap-6">
                             <div className="flex flex-col items-center text-center gap-1">
                                 <h1 className="text-2xl font-semibold tracking-tight">
@@ -168,7 +178,7 @@ export function AcceptInviteForm({ className, token, onSuccess, ...props }: Acce
                             </Button>
                         </div>
                     )}
-                    {!isLoading && !showTokenError && (
+                    {!showSpinner && !showTokenError && (
                         <Form {...form}>
                             <form
                                 className="flex flex-col items-center gap-6"

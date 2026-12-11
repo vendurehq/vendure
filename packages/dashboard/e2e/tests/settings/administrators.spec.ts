@@ -197,9 +197,19 @@ test.describe('Administrators', () => {
 
                 await page.getByLabel('Password', { exact: true }).fill('invitee-password-1');
                 await page.getByLabel('Confirm password').fill('invitee-password-1');
+                // Accepting uses the token up, so signing in afterwards must not show the invalid link page
+                await page.evaluate(() => {
+                    const observer = new MutationObserver(() => {
+                        if (document.body.innerText.includes('This invite link is invalid or has expired')) {
+                            document.body.dataset.invalidInviteShown = 'true';
+                        }
+                    });
+                    observer.observe(document.body, { subtree: true, childList: true });
+                });
                 await page.getByRole('button', { name: 'Set password and sign in' }).click();
                 await expect(page).not.toHaveURL(/accept-invite/, { timeout: 10_000 });
                 await expect(page).not.toHaveURL(/login/);
+                expect(await page.evaluate(() => document.body.dataset.invalidInviteShown)).toBeUndefined();
 
                 // The link works only once
                 await page.context().clearCookies();
