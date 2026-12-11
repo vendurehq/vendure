@@ -29,6 +29,10 @@ import { LanguageNotAvailableError } from '../../common/error/generated-graphql-
 import { Instrument } from '../../common/instrument-decorator';
 import { ChannelAware, ListQueryOptions, StoreListed } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import {
+    CustomerBuyerTargetStrategy,
+    CustomerGroupBuyerTargetStrategy,
+} from '../../config/catalog/default-buyer-target-strategies';
 import { ConfigService } from '../../config/config.service';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
@@ -48,8 +52,8 @@ import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
-import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
 import { StoreLink } from '../../entity/store-link/store-link.entity';
+import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
@@ -105,11 +109,10 @@ import { RoleService } from './role.service';
 
 const TOKEN_CACHE_SIZE = 10_000;
 const MISS_CACHE_SIZE = 1_000;
-/**
- * The PriceList target types of the core BuyerTargetStrategies whose ids are accounts of a
- * CustomerPool: CustomerGroupBuyerTargetStrategy and CustomerBuyerTargetStrategy.
- */
-const POOL_BUYER_TARGET_TYPES = ['customerGroup', 'customer'];
+/** The PriceList target types of the core BuyerTargetStrategies whose ids are accounts of a CustomerPool. */
+function poolBuyerTargetTypes(): string[] {
+    return [new CustomerGroupBuyerTargetStrategy().type, new CustomerBuyerTargetStrategy().type];
+}
 
 type CacheEntry<T> = { value: Promise<T>; expires: number; resolved?: boolean };
 
@@ -1667,6 +1670,7 @@ export class ChannelService {
         for (const metadata of manager.connection.entityMetadatas) {
             const isLink =
                 metadata.tableType !== 'entity-child' &&
+                metadata.tableType !== 'view' &&
                 metadata.target !== CustomerStore &&
                 metadata.inheritanceTree.includes(StoreLink);
             if (
@@ -1681,7 +1685,7 @@ export class ChannelService {
             .createQueryBuilder('target')
             .innerJoin('target.priceList', 'priceList')
             .where('priceList.ownerStoreId = :channelId', { channelId })
-            .andWhere('target.type IN (:...types)', { types: POOL_BUYER_TARGET_TYPES })
+            .andWhere('target.type IN (:...types)', { types: poolBuyerTargetTypes() })
             .getExists();
         if (hasPoolTargets) {
             linkTables.push(this.connection.getRepository(ctx, PriceListTarget).metadata.tableName);

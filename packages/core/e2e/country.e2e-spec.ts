@@ -170,15 +170,17 @@ describe('Country resolver', () => {
         });
 
         it('does not delete a Country which is the tax origin of a Seller', async () => {
-            const { countries: list } = await adminClient.query(getCountryListDocument, {});
-            const country = list.items.find(c => c.code === 'XT')!;
+            const country = await createCountry('XO');
+            await adminClient.query(createSellerDocument, {
+                input: { name: 'XO Seller', countryCode: 'XO' },
+            });
 
             const { deleteCountry } = await adminClient.query(deleteCountryDocument, { id: country.id });
 
             expect(deleteCountry).toEqual({
                 result: DeletionResult.NOT_DELETED,
                 message:
-                    'The selected Country cannot be deleted as it is the tax origin of the following Sellers: XS Seller',
+                    'The selected Country cannot be deleted as it is the tax origin of the following Sellers: XO Seller',
             });
         });
     });

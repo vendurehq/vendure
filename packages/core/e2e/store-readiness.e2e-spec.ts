@@ -7,6 +7,7 @@ import {
     OrderLine,
     Seller,
     ShippingLine,
+    StockLocation,
     TransactionalConnection,
 } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
@@ -1149,16 +1150,15 @@ describe('storeReadiness', () => {
         ]);
 
         // Without the assignment, the Market's only location is no longer one of the Store's.
-        await adminClient.query(
-            gql`
-                mutation ($input: RemoveStockLocationsFromChannelInput!) {
-                    removeStockLocationsFromChannel(input: $input) {
-                        id
-                    }
-                }
-            `,
-            { input: assignment },
-        );
+        // removeStockLocationsFromChannel() refuses this while the Market's list names the
+        // location, so the assignment is removed as a v3 server or a direct write would.
+        const decode = (id: string) => Number(id.replace('T_', ''));
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.createQueryBuilder()
+            .relation(StockLocation, 'channels')
+            .of(decode(createStockLocation.id))
+            .remove(decode(storeId));
         const stock = (await marketFindings()).find(f => f.code === 'store.market.no-stock-location');
         expect(stock).toMatchObject({ severity: 'ERROR', channelId: storeId });
         expect(stock?.message).toContain('Market "incomplete"');

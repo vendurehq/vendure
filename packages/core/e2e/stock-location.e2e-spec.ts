@@ -380,7 +380,7 @@ describe('Stock location', () => {
                         input: { stockLocationIds: [channelStockLocationId], channelId: secondChannelId },
                     }),
                 ).rejects.toThrow(
-                    'A StockLocation cannot be removed while the stock location list of Market listing-market names it',
+                    'A StockLocation cannot be removed while these stock location lists name it: Market listing-market',
                 );
             });
 
@@ -392,7 +392,7 @@ describe('Stock location', () => {
                 expect(deleteStockLocation).toEqual({
                     result: DeletionResult.NOT_DELETED,
                     message:
-                        'The StockLocation cannot be deleted while the stock location list of Market listing-market names it',
+                        'The StockLocation cannot be deleted while these stock location lists name it: Market listing-market',
                 });
             });
         });
