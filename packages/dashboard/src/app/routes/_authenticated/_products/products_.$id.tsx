@@ -1,5 +1,6 @@
 import { RichTextInput } from '@/vdb/components/data-input/rich-text-input.js';
 import { requireGeneratedSlug, SlugInput } from '@/vdb/components/data-input/slug-input.js';
+import { ContentLanguageSelector } from '@/vdb/components/layout/content-language-selector.js';
 import { AssignedFacetValues } from '@/vdb/components/shared/assigned-facet-values.js';
 import { BaseDataOwnerNotice } from '@/vdb/components/shared/base-data-owner-notice.js';
 import { ErrorPage } from '@/vdb/components/shared/error-page.js';
@@ -27,7 +28,7 @@ import { dropUnchangedTranslationRows } from '@/vdb/framework/page/strip-unchang
 import { useDetailPage } from '@/vdb/framework/page/use-detail-page.js';
 import { useEditableBaseData } from '@/vdb/hooks/use-editable-base-data.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { createFileRoute, Link, useNavigate, useSearch } from '@tanstack/react-router';
 import {
     ListRow,
     ListRowChevron,
@@ -36,7 +37,7 @@ import {
     ListRowLink,
     ListRowMeta,
 } from '@vendure-io/ui/components/molecules/list-row';
-import { Layers, Package, PlusIcon } from 'lucide-react';
+import { Layers, Package, PlusIcon, Table2 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Controller, type UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
@@ -44,6 +45,7 @@ import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-
 import { AddOptionGroupDialog } from './components/add-option-group-dialog.js';
 import { GenerateVariantsPanel } from './components/generate-variants-panel.js';
 import { ProductOptionGroupBadge } from './components/product-option-group-badge.js';
+import { ProductPricesDialog } from './components/product-prices-grid/product-prices-grid.js';
 import { ProductVariantsTable } from './components/product-variants-table.js';
 import { SharedOptionGroupWarning } from './components/shared-option-group-warning.js';
 import { useRemoveOptionGroup } from './hooks/use-remove-option-group.js';
@@ -148,6 +150,10 @@ function NoVariantsPrompt({
 }
 
 function ProductDetailPage() {
+    const [pricesOpen, setPricesOpen] = useState(false);
+    // `?translations=stacked` shows every language under each translated field, without a picker
+    const translationsStacked =
+        (useSearch({ strict: false }) as { translations?: string }).translations === 'stacked';
     const params = Route.useParams();
     const navigate = useNavigate();
     const creatingNewEntity = params.id === NEW_ENTITY_PATH;
@@ -232,10 +238,14 @@ function ProductDetailPage() {
 
     return (
         <Page pageId={pageId} form={form} submitHandler={submitHandler} entity={entity}>
+            {entity && (
+                <ProductPricesDialog productId={entity.id} open={pricesOpen} onOpenChange={setPricesOpen} />
+            )}
             <PageTitle>{creatingNewEntity ? <Trans>New product</Trans> : (entity?.name ?? '')}</PageTitle>
             <PageActionBar>
                 <ActionBarItem itemId="save-button" requiresPermission={['UpdateProduct', 'UpdateCatalog']}>
                     <div className="flex items-center gap-4">
+                        {!translationsStacked && <ContentLanguageSelector className="w-36" />}
                         <Controller
                             control={form.control}
                             name="enabled"
@@ -327,10 +337,20 @@ function ProductDetailPage() {
                             }}
                             title={<Trans>Product variants</Trans>}
                             actions={
-                                <Button render={<Link to="./variants" />} variant="outline">
-                                    <PlusIcon />
-                                    <Trans>Manage variants</Trans>
-                                </Button>
+                                <>
+                                    <Button
+                                        type="button"
+                                        variant="outline"
+                                        onClick={() => setPricesOpen(true)}
+                                    >
+                                        <Table2 />
+                                        <Trans>Edit prices</Trans>
+                                    </Button>
+                                    <Button render={<Link to="./variants" />} variant="outline">
+                                        <PlusIcon />
+                                        <Trans>Manage variants</Trans>
+                                    </Button>
+                                </>
                             }
                         />
                     </PageBlock>
