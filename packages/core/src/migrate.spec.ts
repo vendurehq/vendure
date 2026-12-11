@@ -4,7 +4,8 @@ import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { Column, DataSource, DefaultNamingStrategy, Entity, NamingStrategyInterface } from 'typeorm';
-import ts from 'typescript';
+import { ScriptTarget } from 'typescript/ast';
+import { API, formatDiagnostics, ModuleKind, ModuleResolutionKind } from 'typescript/sync';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { StoreRecord } from './common/types/common-types';
@@ -705,24 +706,28 @@ describe('the migration of a v3 database with Channels', () => {
                 `export { migrateChannelsFromV3, prepareChannelsMigration, removeLegacyChannelTables } from '${source('v4_0_channels')}';\n` +
                     `export { deduplicateTranslations } from '${source('translation-deduplication')}';\n`,
             );
-            const program = ts.createProgram([file], {
-                noEmit: true,
-                strict: true,
-                skipLibCheck: true,
-                experimentalDecorators: true,
-                emitDecoratorMetadata: true,
-                target: ts.ScriptTarget.ES2021,
-                module: ts.ModuleKind.CommonJS,
-                moduleResolution: ts.ModuleResolutionKind.Node10,
-                esModuleInterop: true,
-                baseUrl: dir,
-                paths: { '@vendure/core': [stub] },
-            });
-            const diagnostics = ts
-                .getPreEmitDiagnostics(program)
-                .filter(d => d.file?.fileName === file)
-                .map(d => ts.flattenDiagnosticMessageText(d.messageText, '\n'));
-            expect(diagnostics).toEqual([]);
+            const api = new API({ cwd: dir });
+            try {
+                const program = api.createProgram([file], {
+                    noEmit: true,
+                    strict: true,
+                    skipLibCheck: true,
+                    experimentalDecorators: true,
+                    emitDecoratorMetadata: true,
+                    target: ScriptTarget.ES2021,
+                    module: ModuleKind.NodeNext,
+                    moduleResolution: ModuleResolutionKind.NodeNext,
+                    esModuleInterop: true,
+                    paths: { '@vendure/core': [stub] },
+                });
+                const diagnostics = [
+                    ...program.getSyntacticDiagnostics(file),
+                    ...program.getSemanticDiagnostics(file),
+                ];
+                expect(formatDiagnostics(diagnostics, program)).toBe('');
+            } finally {
+                api.close();
+            }
         } finally {
             fs.removeSync(dir);
         }
