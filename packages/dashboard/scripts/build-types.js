@@ -20,12 +20,18 @@ const srcLib = path.join(packageRoot, 'src/lib');
 const outRoot = path.join(packageRoot, 'dist/types');
 const outLib = path.join(outRoot, 'lib');
 
-fs.rmSync(outRoot, { recursive: true, force: true });
-execFileSync(
-    process.execPath,
-    [createRequire(import.meta.url).resolve('typescript/bin/tsc'), '-p', 'tsconfig.types.json'],
-    { cwd: packageRoot, stdio: 'inherit' },
+// The "exports" field of typescript 7 does not include bin/tsc, so resolve it from package.json.
+const typescriptPackageJson = createRequire(import.meta.url).resolve('typescript/package.json');
+const tscPath = path.join(
+    path.dirname(typescriptPackageJson),
+    JSON.parse(fs.readFileSync(typescriptPackageJson, 'utf-8')).bin.tsc,
 );
+
+fs.rmSync(outRoot, { recursive: true, force: true });
+execFileSync(process.execPath, [tscPath, '-p', 'tsconfig.types.json'], {
+    cwd: packageRoot,
+    stdio: 'inherit',
+});
 
 // Ambient module declarations for the virtual modules: only the dashboard's own source uses them.
 const notCopied = new Set([path.join(srcLib, 'virtual.d.ts')]);
