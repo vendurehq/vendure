@@ -1,7 +1,7 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, OneToMany } from 'typeorm';
-import type { RequestContext } from '../../api/common/request-context';
 
+import type { RequestContext } from '../../api/common/request-context';
 import { ChannelAware, Owned } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';

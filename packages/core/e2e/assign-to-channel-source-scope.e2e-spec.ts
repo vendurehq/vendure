@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     defaultShippingCalculator,
@@ -8,8 +10,6 @@ import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { manualFulfillmentHandler } from '../src/config/fulfillment/manual-fulfillment-handler';
 
 import {
@@ -983,9 +983,12 @@ describe('assign-to-channel source Channel scoping', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asUserWithCredentials(GLOBAL_COLLECTION_EDITOR_EMAIL, 'test');
 
-            const { assignCollectionsToChannel } = await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: attackerChannelId, collectionIds: ['T_2'] },
-            });
+            const { assignCollectionsToChannel } = await adminClient.query(
+                assignCollectionsToChannelDocument,
+                {
+                    input: { channelId: attackerChannelId, collectionIds: ['T_2'] },
+                },
+            );
             expect(assignCollectionsToChannel.map(c => c.id)).toEqual(['T_2']);
 
             // Restore the state the later tests expect

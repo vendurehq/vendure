@@ -27,6 +27,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { EllipsisIcon, ImageIcon, PaperclipIcon, PlusIcon } from 'lucide-react';
 import { type ReactNode, useCallback, useEffect, useState } from 'react';
+
 import { AssetPickerDialog } from './asset/asset-picker-dialog.js';
 import { AssetPreviewDialog } from './asset/asset-preview-dialog.js';
 import { VendureImage } from './vendure-image.js';

@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import { FacetService, FacetValueService, RequestContextService } from '@vendure/core';
@@ -9,9 +11,6 @@ import {
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { facetWithValuesFragment } from './graphql/fragments-admin';
 import { FragmentOf, ResultOf } from './graphql/graphql-admin';
@@ -111,7 +110,12 @@ describe('Facet resolver', () => {
         });
 
         expect(createFacetValues.length).toBe(2);
-        expect(pick(createFacetValues.find(fv => fv.code === 'pc')!, ['code', 'facet', 'name'])).toEqual({
+        expect(
+            pick(
+                createFacetValues.find(fv => fv.code === 'pc')!,
+                ['code', 'facet', 'name'],
+            ),
+        ).toEqual({
             code: 'pc',
             facet: {
                 id: 'T_2',
@@ -119,7 +123,12 @@ describe('Facet resolver', () => {
             },
             name: 'PC Speakers',
         });
-        expect(pick(createFacetValues.find(fv => fv.code === 'hi-fi')!, ['code', 'facet', 'name'])).toEqual({
+        expect(
+            pick(
+                createFacetValues.find(fv => fv.code === 'hi-fi')!,
+                ['code', 'facet', 'name'],
+            ),
+        ).toEqual({
             code: 'hi-fi',
             facet: {
                 id: 'T_2',

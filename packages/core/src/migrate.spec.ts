@@ -14,8 +14,8 @@ import { AutoIncrementIdStrategy } from './config/entity/auto-increment-id-strat
 import { VendureEntity } from './entity/base/base.entity';
 import { coreEntitiesMap } from './entity/entities';
 import { setEntityIdStrategy } from './entity/set-entity-id-strategy';
-import { Store } from './entity/store/store.entity';
 import { StoreRecordColumns } from './entity/store-record/store-record-columns.decorator';
+import { Store } from './entity/store/store.entity';
 import {
     flattenReplication,
     generateMigration,

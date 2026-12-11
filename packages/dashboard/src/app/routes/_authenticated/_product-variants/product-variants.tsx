@@ -16,6 +16,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { useDebounce } from '@uidotdev/usehooks';
 import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
+
 import {
     AssignFacetValuesToProductVariantsBulkAction,
     DeleteProductVariantsBulkAction,
@@ -24,8 +25,8 @@ import {
     ResumeProductVariantsInStoreBulkAction,
     UnlistProductVariantsFromStoreBulkAction,
 } from './components/product-variant-bulk-actions.js';
-import { productVariantListDocument } from './product-variants.graphql.js';
 import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-filter.js';
+import { productVariantListDocument } from './product-variants.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants')({
     component: ProductListPage,

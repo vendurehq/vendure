@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
@@ -9,9 +11,6 @@ import {
 import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { createCountryDocument, deleteCountryDocument } from './graphql/admin-definitions';
 import { graphql as adminGraphql } from './graphql/graphql-admin';

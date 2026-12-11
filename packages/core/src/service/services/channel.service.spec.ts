@@ -11,7 +11,6 @@ import { ChannelEvent } from '../../event-bus/events/channel-event';
 import { ListingEvent } from '../../event-bus/events/listing-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
-
 import { catalogLinksExist } from '../helpers/channel-enabled-checker/catalog-gates';
 
 import { ChannelService } from './channel.service';

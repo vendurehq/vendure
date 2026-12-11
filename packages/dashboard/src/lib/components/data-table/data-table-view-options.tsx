@@ -1,10 +1,3 @@
-import { closestCenter, DndContext } from '@dnd-kit/core';
-import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
-import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
-import { CSS } from '@dnd-kit/utilities';
-import { Table } from '@tanstack/react-table';
-import { GripVertical, Settings2 } from 'lucide-react';
-
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     DropdownMenu,
@@ -14,6 +7,12 @@ import {
     DropdownMenuSeparator,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
+import { closestCenter, DndContext } from '@dnd-kit/core';
+import { restrictToVerticalAxis } from '@dnd-kit/modifiers';
+import { SortableContext, useSortable, verticalListSortingStrategy } from '@dnd-kit/sortable';
+import { CSS } from '@dnd-kit/utilities';
+import { Table } from '@tanstack/react-table';
+import { GripVertical, Settings2 } from 'lucide-react';
 // Note: we intentionally don't use ScrollArea here because its viewport
 // doesn't properly resolve height:100% from a flex-computed parent height,
 // preventing scrolling. A plain overflow-y-auto div works correctly in a flex layout.

@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
@@ -11,8 +12,6 @@ import {
 } from '@vendure/core';
 import { DataSource, QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { LoadedFixture, loadFixture, summarizeChannels, v3ChannelFixtures } from './fixtures/v3-channels';
 

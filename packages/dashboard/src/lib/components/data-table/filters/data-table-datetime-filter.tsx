@@ -2,6 +2,7 @@ import { DateTimeInput } from '@/vdb/components/data-input/datetime-input.js';
 import { FieldError } from '@/vdb/components/ui/field.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { useEffect, useState } from 'react';
+
 import { HumanReadableOperator } from '../human-readable-operator.js';
 
 export interface DataTableDateTimeFilterProps {
@@ -92,7 +93,6 @@ export function DataTableDateTimeFilter({
     const [endDate, setEndDate] = useState<Date | undefined>(parsed.endDate);
     const [error, setError] = useState<string>('');
 
-
     useEffect(() => {
         const result = buildDateTimeFilter(operator, value, startDate, endDate);
         onChange(result.filter);
@@ -121,9 +121,13 @@ export function DataTableDateTimeFilter({
         <div className="flex flex-col gap-2">
             <div className="flex flex-col gap-2">
                 <Select
-                    items={Object.fromEntries(DATETIME_OPERATORS.map(op => [op, <HumanReadableOperator key={op} operator={op} />]))}
+                    items={Object.fromEntries(
+                        DATETIME_OPERATORS.map(op => [op, <HumanReadableOperator key={op} operator={op} />]),
+                    )}
                     value={operator}
-                    onValueChange={value => { if (value != null) setOperator(value); }}
+                    onValueChange={value => {
+                        if (value != null) setOperator(value);
+                    }}
                 >
                     <SelectTrigger>
                         <SelectValue placeholder="Select operator" />

@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /**
  * Per-channel `enabled` for Products and ProductVariants (#3777).
  *
@@ -23,9 +25,6 @@ import {
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { graphql } from './graphql/graphql-admin';
 import { FragmentOf as ShopFragmentOf, graphql as shopGraphql } from './graphql/graphql-shop';

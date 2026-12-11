@@ -1,4 +1,5 @@
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { EmptyState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { api } from '@/vdb/graphql/api.js';
@@ -7,7 +8,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { useDebounce } from '@uidotdev/usehooks';
 import { ChevronLeft, ChevronRight, Package } from 'lucide-react';
 import { useState } from 'react';
-import { Button } from '@/vdb/components/ui/button.js';
+
 import { productsByOptionGroupDocument } from '../option-groups.graphql.js';
 
 const PAGE_SIZE = 10;
@@ -62,11 +63,7 @@ export function OptionGroupProductsBlock({
                 ) : (
                     items.map(item => (
                         <div key={item.id} className="px-1 py-0.5">
-                            <DetailPageButton
-                                id={item.id}
-                                label={item.name}
-                                href={`/products/${item.id}`}
-                            />
+                            <DetailPageButton id={item.id} label={item.name} href={`/products/${item.id}`} />
                         </div>
                     ))
                 )}

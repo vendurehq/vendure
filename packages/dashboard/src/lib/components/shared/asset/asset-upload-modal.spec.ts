@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+
 import {
     allUploadsFinished,
     interpretUploadResult,
@@ -21,7 +22,9 @@ describe('overallProgress', () => {
     });
 
     it('rounds to the nearest whole percent', () => {
-        expect(overallProgress([upload('uploading', 0), upload('uploading', 0), upload('uploading', 100)])).toBe(33);
+        expect(
+            overallProgress([upload('uploading', 0), upload('uploading', 0), upload('uploading', 100)]),
+        ).toBe(33);
     });
 });
 

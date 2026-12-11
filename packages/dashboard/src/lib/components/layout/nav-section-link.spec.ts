@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import type { NavMenuItem, NavMenuSection } from '../../framework/nav-menu/nav-menu-extensions.js';
+
 import { getNavSectionLink } from './nav-section-link.js';
 
 function item(id: string, title: string): NavMenuItem {

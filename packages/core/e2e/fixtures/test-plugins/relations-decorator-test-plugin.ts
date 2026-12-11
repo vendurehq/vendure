@@ -33,7 +33,10 @@ export class RelationDecoratorTestService {
 
 @Resolver()
 export class TestResolver {
-    constructor(private orderService: OrderService, private testService: RelationDecoratorTestService) {}
+    constructor(
+        private orderService: OrderService,
+        private testService: RelationDecoratorTestService,
+    ) {}
 
     @Query()
     orders(

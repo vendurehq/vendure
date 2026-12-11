@@ -1,9 +1,9 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityMetadata, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
-import type { RequestContext } from '../../../api/common/request-context';
-import type { TransactionalConnection } from '../../../connection/transactional-connection';
 
+import type { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import type { TransactionalConnection } from '../../../connection/transactional-connection';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { getPoolScopedEntities } from '../../../entity/pool/pool-scoped-registry';
 import { Store } from '../../../entity/store/store.entity';

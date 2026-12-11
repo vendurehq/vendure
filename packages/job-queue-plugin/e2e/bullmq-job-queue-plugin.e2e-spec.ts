@@ -1,5 +1,8 @@
 import { Injectable, OnModuleInit } from '@nestjs/common';
 import { Args, Query, Resolver } from '@nestjs/graphql';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { JobState } from '@vendure/common/lib/generated-types';
 import {
     ConfigService,
@@ -18,9 +21,6 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { withE2eSlot } from '@tools/e2e/e2e-slot';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { awaitRunningJobs } from '../../core/e2e/utils/await-running-jobs';
 import { BullMQJobQueuePlugin } from '../src/bullmq/plugin';
 

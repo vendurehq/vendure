@@ -1,7 +1,6 @@
 // Run with `node --require @vendure/cli/register main.ts` from this directory.
 // `@lib/*` is mapped in ../tsconfig.base.json, so it must be resolved relative to that file.
 import 'reflect-metadata';
-
 import { Dependency } from '@lib/dependency';
 
 function Injectable(): ClassDecorator {

@@ -16,7 +16,10 @@ import { CUSTOM_TYPE } from './types';
 
 @Resolver()
 class AddHistoryEntryResolver {
-    constructor(private connection: TransactionalConnection, private historyService: HistoryService) {}
+    constructor(
+        private connection: TransactionalConnection,
+        private historyService: HistoryService,
+    ) {}
 
     @Mutation()
     async addCustomOrderHistoryEntry(

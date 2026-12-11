@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /**
  * OSS-1299: tests the v4.0 out-of-stock threshold migration helper on a database rolled back to
  * the pre-v4 schema, with pre-v4 data: GlobalSettings.outOfStockThreshold = -3 (backorders
@@ -12,8 +14,6 @@ import path from 'path';
 import { DataSource, QueryRunner, TableColumn } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { assertGlobalStockSettingsMigrated } from '../src/migration-utils/v4_0_global_stock_settings';
 import { migrateOutOfStockThresholdToChannels } from '../src/migration-utils/v4_0_out_of_stock_threshold';
 

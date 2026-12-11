@@ -1,9 +1,9 @@
 import { Skeleton } from '@/vdb/components/ui/skeleton.js';
+import { FieldInfo } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { CellContext, ColumnDef, flexRender, VisibilityState } from '@tanstack/react-table';
 import type { DataTableColumnMeta } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import React from 'react';
 
-import { FieldInfo } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { IDENTIFIER_FIELD_NAMES } from './use-generated-columns.js';
 
 /** The columns whose cells keep their own size: the checkbox, the row menu and the drag handle. */

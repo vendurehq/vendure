@@ -25,7 +25,10 @@ import { Ctx } from '../../decorators/request-context.decorator';
  */
 @Resolver('ConfigurableOperation')
 export class ConfigurableOperationEntityResolver {
-    constructor(private configService: ConfigService, private configArgService: ConfigArgService) {}
+    constructor(
+        private configService: ConfigService,
+        private configArgService: ConfigArgService,
+    ) {}
 
     @ResolveField()
     async args(
@@ -78,7 +81,10 @@ export class ConfigurableOperationEntityResolver {
      * operation, e.g. `PaymentMethod.handler` or `Collection.filters`. List-valued fields insert a
      * numeric index segment (which carries no typename), so those are skipped.
      */
-    private deriveOwner(info: GraphQLResolveInfo): { entityType: string | undefined; field: string | undefined } {
+    private deriveOwner(info: GraphQLResolveInfo): {
+        entityType: string | undefined;
+        field: string | undefined;
+    } {
         let segment: GraphQLResolveInfo['path'] | undefined = info.path.prev;
         while (segment && typeof segment.key === 'number') {
             segment = segment.prev;

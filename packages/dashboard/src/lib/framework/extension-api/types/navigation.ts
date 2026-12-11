@@ -1,9 +1,9 @@
 import { AnyRoute, RouteOptions } from '@tanstack/react-router';
 import { LucideIcon } from 'lucide-react';
 import type React from 'react';
-import type { DashboardUserContext } from '../../user-context/dashboard-user-context.js';
 
 import { DashboardExtensionNavigationShortcut, NavMenuItem } from '../../nav-menu/nav-menu-extensions.js';
+import type { DashboardUserContext } from '../../user-context/dashboard-user-context.js';
 
 export type DashboardNavMenuItemDefinition = Omit<Partial<NavMenuItem>, 'shortcut'> & {
     sectionId: string;

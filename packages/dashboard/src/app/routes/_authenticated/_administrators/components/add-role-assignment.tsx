@@ -5,6 +5,7 @@ import { Plus } from 'lucide-react';
 
 import { useAddRoleAssignment } from '../hooks/use-add-role-assignment.js';
 import { RoleAssignmentValue } from '../utils/role-assignment-scopes.js';
+
 import { ScopePicker } from './scope-picker.js';
 
 export interface AddRoleAssignmentProps {

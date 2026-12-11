@@ -26,6 +26,7 @@ import { FocusIcon } from 'lucide-react';
 import { useRef, useState, type FormEvent } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { assetDetailDocument, assetUpdateDocument } from './assets.graphql.js';
 import { AssetTagsEditor } from './components/asset-tags-editor.js';
 

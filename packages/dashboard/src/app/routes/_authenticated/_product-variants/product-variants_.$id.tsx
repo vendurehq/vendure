@@ -52,6 +52,7 @@ import { toast } from 'sonner';
 
 import { variantPriceListEntriesQueryKey } from '../_price-lists/hooks/use-variant-price-lists.js';
 import { AssetsBlockAnchor, MainFormAssetsField } from '../components/main-form-assets.js';
+
 import { AddCurrencyDropdown } from './components/add-currency-dropdown.js';
 import { AddStockLocationDropdown } from './components/add-stock-location-dropdown.js';
 import { VariantOptionSelect } from './components/variant-option-select.js';

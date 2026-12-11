@@ -1,7 +1,6 @@
+import { TablePagination } from '@/vdb/components/ui/data-table-components.js';
 import { useLingui } from '@lingui/react/macro';
 import { Table } from '@tanstack/react-table';
-
-import { TablePagination } from '@/vdb/components/ui/data-table-components.js';
 
 interface DataTablePaginationProps<TData> {
     table: Table<TData>;

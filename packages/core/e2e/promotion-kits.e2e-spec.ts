@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { ID } from '@vendure/common/lib/shared-types';
 import {
@@ -17,9 +19,6 @@ import {
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { ResultOf, graphql as shopGraphql } from './graphql/graphql-shop';
 import {

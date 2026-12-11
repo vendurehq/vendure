@@ -54,7 +54,9 @@ function findProjectOfImport(source) {
  * when it can. A source project with no matching constraint cannot import any project.
  */
 function getConstraintError(sourceProject, targetProject, depConstraints) {
-    const constraints = depConstraints.filter(constraint => sourceProject.tags.includes(constraint.sourceTag));
+    const constraints = depConstraints.filter(constraint =>
+        sourceProject.tags.includes(constraint.sourceTag),
+    );
     if (!constraints.length) {
         return `"${sourceProject.name}" has no tag with a dependency constraint, so it cannot import other projects.`;
     }

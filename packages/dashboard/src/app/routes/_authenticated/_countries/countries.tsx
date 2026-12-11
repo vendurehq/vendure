@@ -5,6 +5,7 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
+
 import { DeleteCountriesBulkAction } from './components/country-bulk-actions.js';
 import { countriesListQuery } from './countries.graphql.js';
 

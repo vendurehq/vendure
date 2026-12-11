@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { ID, Type } from '@vendure/common/lib/shared-types';
-import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { EntityNotFoundError, InternalServerError, UserInputError } from '../../../common/error/errors';
 import { idsAreEqual } from '../../../common/utils';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
+import type { StoreLink } from '../../../entity/store-link/store-link.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { StoreLinkEvent } from '../../../event-bus/events/store-link-event';

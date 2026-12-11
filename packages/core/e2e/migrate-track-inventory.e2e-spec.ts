@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /**
  * #2908: tests the v4.0 trackInventory migration helpers on a database rolled back to
  * the pre-v4 schema, with pre-v4 data: GlobalSettings.trackInventory = false, Channels whose
@@ -12,8 +14,6 @@ import path from 'path';
 import { DataSource, QueryRunner, TableColumn } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { assertGlobalStockSettingsMigrated } from '../src/migration-utils/v4_0_global_stock_settings';
 import { migrateTrackInventoryToChannels } from '../src/migration-utils/v4_0_track_inventory';
 

@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { ErrorCode } from '@vendure/common/lib/generated-shop-types';
 import { CurrencyCode, GlobalFlag, LanguageCode } from '@vendure/common/lib/generated-types';
@@ -19,9 +21,6 @@ import {
 import { fail } from 'assert';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import {
     testErrorPaymentMethod,

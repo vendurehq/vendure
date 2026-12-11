@@ -19,6 +19,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { formatShortcut } from '@/vdb/keyboard-shortcut.js';
 import { Outlet } from '@tanstack/react-router';
 import React from 'react';
+
 import { DevModeToolbarItemWrapper } from './toolbar-item-wrapper.js';
 
 interface BuiltInToolbarItem {

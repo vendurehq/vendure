@@ -10,6 +10,7 @@ import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+
 import { Skeleton } from '../ui/skeleton.js';
 
 const zonesDocument = graphql(`
@@ -44,7 +45,11 @@ export function ZoneSelector({ value, onChange }: Readonly<ZoneSelectorProps>) {
     }
 
     return (
-        <Select items={data ? Object.fromEntries(data.zones.items.map(z => [z.id, z.name])) : {}} value={value ?? ''} onValueChange={value => value && onChange(value)}>
+        <Select
+            items={data ? Object.fromEntries(data.zones.items.map(z => [z.id, z.name])) : {}}
+            value={value ?? ''}
+            onValueChange={value => value && onChange(value)}
+        >
             <SelectTrigger>
                 <SelectValue placeholder={<Trans>Select a zone</Trans>}>
                     {(val: string) => data?.zones.items.find(z => z.id === val)?.name}

@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
 import {
     ConfigService,
@@ -22,8 +24,6 @@ import {
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { reindexDocument } from './graphql/admin-definitions';
 import { graphql as graphqlAdmin, ResultOf } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';

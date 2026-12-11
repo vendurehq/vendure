@@ -124,11 +124,7 @@ function JsonValueDialog({
         <Dialog open={open} onOpenChange={setOpen}>
             <DialogTrigger
                 render={
-                    <Button
-                        variant="outline"
-                        size="sm"
-                        className="max-w-[300px] justify-start font-mono"
-                    />
+                    <Button variant="outline" size="sm" className="max-w-[300px] justify-start font-mono" />
                 }
             >
                 <Braces className="size-3.5 shrink-0" />
@@ -207,7 +203,13 @@ function InlineEditValue({ value, onSave }: { value: any; onSave: (value: any) =
 
     if (!editing) {
         return (
-            <Button type="button" variant="ghost" size="sm" onClick={startEditing} className="w-full justify-start">
+            <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={startEditing}
+                className="w-full justify-start"
+            >
                 <span className="truncate">{formatDisplayValue(value)}</span>
             </Button>
         );
@@ -299,10 +301,7 @@ export function createSettingsStoreColumns(
             header: labels.value,
             enableColumnFilter: false,
             cell: ({ row }) => (
-                <ValueCell
-                    field={row.original}
-                    onSave={newValue => onSetValue(row.original, newValue)}
-                />
+                <ValueCell field={row.original} onSave={newValue => onSetValue(row.original, newValue)} />
             ),
         }),
         columnHelper.accessor('scopeType', {

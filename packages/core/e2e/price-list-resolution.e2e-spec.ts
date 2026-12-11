@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
@@ -20,8 +22,6 @@ import path from 'path';
 import { DataSource, In } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     RESOLUTION_CASES,
     RESOLUTION_NOW,
@@ -117,25 +117,23 @@ describe('Price-list resolution', () => {
             relations: { product: true },
         });
         return {
-            lists: lists.map(
-                (l): ReferenceList => ({
-                    id: String(l.id),
-                    code: l.code,
-                    ownerStoreId: l.ownerStoreId == null ? null : String(l.ownerStoreId),
-                    ownerSellerId: l.ownerSellerId == null ? null : String(l.ownerSellerId),
-                    currencyCode: l.currencyCode,
-                    priority: l.priority,
-                    validFrom: l.validFrom ? new Date(l.validFrom) : null,
-                    validUntil: l.validUntil ? new Date(l.validUntil) : null,
-                    enabled: l.enabled,
-                    isBase: l.isBase,
-                    percentageAdjustment: l.percentageAdjustment,
-                    pricesIncludeTax: l.pricesIncludeTax,
-                    createdAt: new Date(l.createdAt),
-                    marketIds: l.markets.map(m => String(m.id)),
-                    targets: l.targets.map(t => ({ type: t.type, targetId: t.targetId })),
-                }),
-            ),
+            lists: lists.map((l): ReferenceList => ({
+                id: String(l.id),
+                code: l.code,
+                ownerStoreId: l.ownerStoreId == null ? null : String(l.ownerStoreId),
+                ownerSellerId: l.ownerSellerId == null ? null : String(l.ownerSellerId),
+                currencyCode: l.currencyCode,
+                priority: l.priority,
+                validFrom: l.validFrom ? new Date(l.validFrom) : null,
+                validUntil: l.validUntil ? new Date(l.validUntil) : null,
+                enabled: l.enabled,
+                isBase: l.isBase,
+                percentageAdjustment: l.percentageAdjustment,
+                pricesIncludeTax: l.pricesIncludeTax,
+                createdAt: new Date(l.createdAt),
+                marketIds: l.markets.map(m => String(m.id)),
+                targets: l.targets.map(t => ({ type: t.type, targetId: t.targetId })),
+            })),
             entries: entries.map(e => ({
                 priceListId: String(e.priceListId),
                 productVariantId: String(e.productVariantId),

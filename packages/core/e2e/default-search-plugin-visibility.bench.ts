@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { testConfig } from '@tools/e2e/test-config';
 import {
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
@@ -18,9 +20,6 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { testConfig } from '@tools/e2e/test-config';
 
 import {
     TestSearchVisibilityMember,

@@ -118,11 +118,7 @@ describe('console-formatter', () => {
 
         formatConsoleReport(report);
 
-        expect(vi.mocked(log.error)).toHaveBeenCalledWith(
-            expect.stringContaining('2 failures'),
-        );
-        expect(vi.mocked(log.error)).toHaveBeenCalledWith(
-            expect.stringContaining('1 warning'),
-        );
+        expect(vi.mocked(log.error)).toHaveBeenCalledWith(expect.stringContaining('2 failures'));
+        expect(vi.mocked(log.error)).toHaveBeenCalledWith(expect.stringContaining('1 warning'));
     });
 });

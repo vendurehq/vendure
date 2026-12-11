@@ -10,6 +10,7 @@ import { Input } from '../../ui/input.js';
 import { Label } from '../../ui/label.js';
 import { Separator } from '../../ui/separator.js';
 import { Switch } from '../../ui/switch.js';
+
 import { ToolbarButton } from './toolbar-button.js';
 
 export interface LinkBubbleMenuProps {

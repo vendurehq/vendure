@@ -1,13 +1,13 @@
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
-import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
-import { AffixedInput } from './affixed-input.js';
-import { formatMoneyInputValue, getMoneyInputStep } from './money-input-utils.js';
-
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { isFieldDisabled } from '@/vdb/framework/form-engine/utils.js';
 import { useDisplayLocale } from '@/vdb/hooks/use-display-locale.js';
+import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
+import { ReactNode, useEffect, useMemo, useRef, useState } from 'react';
+
+import { AffixedInput } from './affixed-input.js';
+import { formatMoneyInputValue, getMoneyInputStep } from './money-input-utils.js';
 
 export interface MoneyInputProps extends DashboardFormComponentProps {
     currency?: string;

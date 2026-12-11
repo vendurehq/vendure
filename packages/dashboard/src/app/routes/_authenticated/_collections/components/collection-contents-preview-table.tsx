@@ -1,6 +1,7 @@
 import { PaginatedListDataTable } from '@/vdb/components/shared/paginated-list-data-table.js';
 import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
 import { Button } from '@/vdb/components/ui/button.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -10,8 +11,8 @@ import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { PreviewCollectionVariantsInput } from '@vendure/common/lib/generated-types';
 import { Eye } from 'lucide-react';
 import { ReactNode, useState } from 'react';
+
 import { getCollectionFiltersQueryOptions } from '../collections.graphql.js';
-import { Spinner } from '@/vdb/components/ui/spinner.js';
 
 export const previewCollectionContentsDocument = graphql(`
     query PreviewCollectionContents(

@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
     mergeConfig,
@@ -15,8 +17,6 @@ import path from 'path';
 import { DataSource, EntityMetadata, MigrationInterface, QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, expect } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { testSuccessfulPaymentMethod } from '../fixtures/test-payment-methods';
 import { cancelOrderDocument } from '../graphql/shared-definitions';
 import { addItemToOrderDocument } from '../graphql/shop-definitions';

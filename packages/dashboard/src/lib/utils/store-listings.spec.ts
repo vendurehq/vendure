@@ -1,5 +1,6 @@
 import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { describe, expect, it } from 'vitest';
+
 import {
     filterRowsForActiveScope,
     formatStoreLabel,

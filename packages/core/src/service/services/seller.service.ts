@@ -36,7 +36,6 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { canAccessStore } from '../helpers/utils/store-of-input';
 
 import { MarketService } from './market.service';
-
 import { RoleAssignmentService } from './role-assignment.service';
 import { RoleService } from './role.service';
 

@@ -44,8 +44,7 @@ export function OrderHistory({
         onUpdateNote?.(noteId, note, isPrivate);
     };
 
-    const { getTimelineIcon, getTitle, getTone, getActorName, isPrimaryEvent } =
-        orderHistoryUtils(order);
+    const { getTimelineIcon, getTitle, getTone, getActorName, isPrimaryEvent } = orderHistoryUtils(order);
 
     const renderEntryContent = (entry: HistoryEntryItem) => {
         const props: HistoryEntryProps = {
@@ -82,16 +81,19 @@ export function OrderHistory({
         }
         return (
             <HistoryEntry {...props}>
-                {entry.data && typeof entry.data === 'object' && !Array.isArray(entry.data) && Object.keys(entry.data).length > 0 && (
-                    <div className="text-xs text-muted-foreground space-y-0.5">
-                        {Object.entries(entry.data).map(([key, value]) => (
-                            <p key={key}>
-                                <span className="font-medium">{key}:</span>{' '}
-                                {typeof value === 'object' ? JSON.stringify(value) : String(value)}
-                            </p>
-                        ))}
-                    </div>
-                )}
+                {entry.data &&
+                    typeof entry.data === 'object' &&
+                    !Array.isArray(entry.data) &&
+                    Object.keys(entry.data).length > 0 && (
+                        <div className="text-xs text-muted-foreground space-y-0.5">
+                            {Object.entries(entry.data).map(([key, value]) => (
+                                <p key={key}>
+                                    <span className="font-medium">{key}:</span>{' '}
+                                    {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                                </p>
+                            ))}
+                        </div>
+                    )}
             </HistoryEntry>
         );
     };

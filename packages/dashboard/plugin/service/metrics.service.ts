@@ -162,8 +162,7 @@ export class MetricsService {
     }
 
     describeScope(ctx: RequestContext): string {
-        const storeLabel =
-            ctx.store?.code ?? (ctx.store?.id != null ? String(ctx.store.id) : undefined);
+        const storeLabel = ctx.store?.code ?? (ctx.store?.id != null ? String(ctx.store.id) : undefined);
         if (ctx.seller?.id != null) {
             return storeLabel
                 ? `seller ${String(ctx.seller.id)} in store ${storeLabel}`

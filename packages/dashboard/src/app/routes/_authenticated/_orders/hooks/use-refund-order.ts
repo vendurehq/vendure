@@ -483,7 +483,9 @@ export function useRefundOrder(order: Order, onSuccess?: () => void): UseRefundO
                     onSuccess?.();
                     return;
                 }
-                const declined = (refundResult.refundOrder.metadata as { message?: unknown } | null | undefined)?.message;
+                const declined = (
+                    refundResult.refundOrder.metadata as { message?: unknown } | null | undefined
+                )?.message;
                 toast.error(t`Failed to process refund`, {
                     description:
                         typeof declined === 'string' && declined

@@ -1,14 +1,16 @@
 import { z, zodResolver } from '@/vdb/lib/zod.js';
 import { Trans } from '@lingui/react/macro';
 import { Controller, useForm } from 'react-hook-form';
+
 import { Button } from '../ui/button.js';
 import { Checkbox } from '../ui/checkbox.js';
 import { FieldDescription, FieldLabel } from '../ui/field.js';
 import { Form } from '../ui/form.js';
 import { Input } from '../ui/input.js';
+
 import { AddressCountrySelect } from './address-country-select.js';
-import { FormFieldWrapper } from './form-field-wrapper.js';
 import { CustomFieldsForm } from './custom-fields-form.js';
+import { FormFieldWrapper } from './form-field-wrapper.js';
 
 const addressFormSchema = z.object({
     id: z.string(),
@@ -89,7 +91,9 @@ export function CustomerAddressForm<T>({
                         control={form.control}
                         name="fullName"
                         label={<Trans>Full Name</Trans>}
-                        render={({ field }) => <Input placeholder="John Doe" {...field} value={field.value || ''} />}
+                        render={({ field }) => (
+                            <Input placeholder="John Doe" {...field} value={field.value || ''} />
+                        )}
                     />
 
                     {/* Company */}
@@ -127,7 +131,9 @@ export function CustomerAddressForm<T>({
                         control={form.control}
                         name="city"
                         label={<Trans>City</Trans>}
-                        render={({ field }) => <Input placeholder="City" {...field} value={field.value || ''} />}
+                        render={({ field }) => (
+                            <Input placeholder="City" {...field} value={field.value || ''} />
+                        )}
                     />
 
                     {/* Province/State */}
@@ -150,7 +156,11 @@ export function CustomerAddressForm<T>({
                         name="postalCode"
                         label={<Trans>Postal Code</Trans>}
                         render={({ field }) => (
-                            <Input placeholder="Postal Code (optional)" {...field} value={field.value || ''} />
+                            <Input
+                                placeholder="Postal Code (optional)"
+                                {...field}
+                                value={field.value || ''}
+                            />
                         )}
                     />
 
@@ -226,9 +236,7 @@ export function CustomerAddressForm<T>({
                             <Trans>Cancel</Trans>
                         </Button>
                     )}
-                    <Button type="submit">
-                        {submitLabel ?? <Trans>Save Address</Trans>}
-                    </Button>
+                    <Button type="submit">{submitLabel ?? <Trans>Save Address</Trans>}</Button>
                 </div>
             </form>
         </Form>

@@ -25,6 +25,7 @@ import { CommandPaletteContext } from '@/vdb/providers/command-palette-context.j
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useNavigate } from '@tanstack/react-router';
 import * as React from 'react';
+
 import { buildCommandPaletteGroups, CommandPaletteItem } from './command-palette-items.js';
 import { useResolvedNavMenu } from './use-resolved-nav-menu.js';
 

@@ -26,6 +26,8 @@
  * gate: p50 within 1.5x and p95 within 2x of the spike's resolver on Postgres and SQLite, and p95
  * under 10 ms on MySQL and MariaDB.
  */
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import {
     ID,
@@ -44,9 +46,6 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import {
     addPriceTestMarket,

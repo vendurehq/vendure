@@ -1,21 +1,22 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
+
 import type { RequestContext } from '../../../api/common/request-context';
 import type { RequestContextCacheService } from '../../../cache/request-context-cache.service';
+import { UserInputError } from '../../../common/error/errors';
 import type { Injector } from '../../../common/injector';
+import { roundMoney } from '../../../common/round-money';
 import type { PriceCalculationResult } from '../../../common/types/common-types';
 import type { Order } from '../../../entity/order/order.entity';
 import type { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import type { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import type { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
+import { StrategyLayer } from '../../strategy-layer/strategy-layer';
 import type {
     ProductVariantBuyerPriceArgs,
     ProductVariantBuyerPriceStrategy,
 } from '../product-variant-buyer-price-strategy';
-import type { ExchangeRateProvider } from './exchange-rate-provider';
 
-import { UserInputError } from '../../../common/error/errors';
-import { roundMoney } from '../../../common/round-money';
-import { StrategyLayer } from '../../strategy-layer/strategy-layer';
+import type { ExchangeRateProvider } from './exchange-rate-provider';
 
 /**
  * @description

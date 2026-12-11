@@ -1,25 +1,26 @@
 import { DataTable, FacetedFilter } from '@/vdb/components/data-table/data-table.js';
+import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { getObjectPathToPaginatedList } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { useListQueryFields } from '@/vdb/framework/document-introspection/hooks.js';
-import { api } from '@/vdb/graphql/api.js';
-import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useDebounce } from '@uidotdev/usehooks';
-
-import { addCustomFields } from '@/vdb/framework/document-introspection/add-custom-fields.js';
 import { includeOnlySelectedListFields } from '@/vdb/framework/document-introspection/include-only-selected-list-fields.js';
 import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
+import { api } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { useExtendedListQuery } from '@/vdb/hooks/use-extended-list-query.js';
 import { useViewOptionDefaults } from '@/vdb/hooks/use-view-option-defaults.js';
 import { TypedDocumentNode } from '@graphql-typed-document-node/core';
+import { keepPreviousData, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ColumnFiltersState, ColumnSort, SortingState, Table } from '@tanstack/react-table';
 import { ColumnDef, Row, TableOptions, VisibilityState } from '@tanstack/table-core';
+import { useDebounce } from '@uidotdev/usehooks';
 import type { DataTableColumnMeta } from '@vendure-io/ui/components/molecules/data-table/data-table';
 import React from 'react';
+
 import { CutCellTooltip } from '../data-table/cut-cell-tooltip.js';
 import { getColumnVisibility, getStandardizedDefaultColumnOrder } from '../data-table/data-table-utils.js';
 import { listSkeletonCells, sizeListColumns } from '../data-table/list-column-sizing.js';
 import { useGeneratedColumns } from '../data-table/use-generated-columns.js';
+
 import { PaginatedListContext } from './paginated-list-context.js';
 
 // Type that identifies a paginated list structure (has items array and totalItems)

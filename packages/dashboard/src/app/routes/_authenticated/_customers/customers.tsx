@@ -9,9 +9,10 @@ import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
+
 import { DeleteCustomersBulkAction } from './components/customer-bulk-actions.js';
-import { CustomerStatusBadge } from './components/customer-status-badge.js';
 import { CustomerPoolCell, CustomerPoolHeader } from './components/customer-pool-badge.js';
+import { CustomerStatusBadge } from './components/customer-status-badge.js';
 import { customerListDocument } from './customers.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_customers/customers')({

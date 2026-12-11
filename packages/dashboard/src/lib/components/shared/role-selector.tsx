@@ -1,5 +1,6 @@
 import { useRoles } from '@/vdb/hooks/use-roles.js';
 import { useLingui } from '@lingui/react/macro';
+
 import { MultiSelect } from './multi-select.js';
 
 export interface RoleSelectorProps<T extends boolean> {

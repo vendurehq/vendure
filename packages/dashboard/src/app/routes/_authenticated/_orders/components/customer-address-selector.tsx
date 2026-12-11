@@ -33,8 +33,15 @@ type CustomerAddressesQuery = ResultOf<typeof getCustomerAddressesDocument>;
  */
 type InitialAddressValues = Partial<
     Record<
-        | 'fullName' | 'company' | 'streetLine1' | 'streetLine2' | 'city'
-        | 'province' | 'postalCode' | 'countryCode' | 'phoneNumber',
+        | 'fullName'
+        | 'company'
+        | 'streetLine1'
+        | 'streetLine2'
+        | 'city'
+        | 'province'
+        | 'postalCode'
+        | 'countryCode'
+        | 'phoneNumber',
         string | null
     >
 > & { customFields?: Record<string, any> | null };
@@ -171,7 +178,10 @@ export function CustomerAddressSelector({
                                         retryLabel={t`Try again`}
                                     />
                                 ) : isLoadingAddresses ? (
-                                    <LoadingState variant="spinner" label={<Trans>Loading addresses...</Trans>} />
+                                    <LoadingState
+                                        variant="spinner"
+                                        label={<Trans>Loading addresses...</Trans>}
+                                    />
                                 ) : addresses.length === 0 ? null : (
                                     <ChoiceCardGroup
                                         aria-label={t`Saved addresses`}
@@ -196,14 +206,18 @@ export function CustomerAddressSelector({
                                                     <ChoiceCardDescription className="flex flex-col gap-1 text-foreground">
                                                         {address.company && <span>{address.company}</span>}
                                                         <span>{address.streetLine1}</span>
-                                                        {address.streetLine2 && <span>{address.streetLine2}</span>}
+                                                        {address.streetLine2 && (
+                                                            <span>{address.streetLine2}</span>
+                                                        )}
                                                         <span>
                                                             {address.city}
                                                             {address.province && `, ${address.province}`}
                                                         </span>
                                                         <span>{address.postalCode}</span>
                                                         <span>{address.country.name}</span>
-                                                        {address.phoneNumber && <span>{address.phoneNumber}</span>}
+                                                        {address.phoneNumber && (
+                                                            <span>{address.phoneNumber}</span>
+                                                        )}
                                                     </ChoiceCardDescription>
                                                 </ChoiceCardContent>
                                             </ChoiceCard>

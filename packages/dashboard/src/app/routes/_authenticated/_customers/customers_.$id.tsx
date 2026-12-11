@@ -41,13 +41,14 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { LogIn, Plus } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+
 import { CustomerAddressCard } from './components/customer-address-card.js';
 import { CustomerAddressForm } from './components/customer-address-form.js';
 import { CustomerHistoryContainer } from './components/customer-history/customer-history-container.js';
 import { customerHistoryQueryKey } from './components/customer-history/use-customer-history.js';
 import { CustomerOrderTable } from './components/customer-order-table.js';
-import { CustomerStatusBadge } from './components/customer-status-badge.js';
 import { CustomerPoolBadge } from './components/customer-pool-badge.js';
+import { CustomerStatusBadge } from './components/customer-status-badge.js';
 import {
     addCustomerToGroupDocument,
     createCustomerAddressDocument,

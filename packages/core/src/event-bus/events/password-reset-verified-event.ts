@@ -11,7 +11,10 @@ import { VendureEvent } from '../vendure-event';
  * @since 1.4
  */
 export class PasswordResetVerifiedEvent extends VendureEvent {
-    constructor(public ctx: RequestContext, public user: User) {
+    constructor(
+        public ctx: RequestContext,
+        public user: User,
+    ) {
         super();
     }
 }

@@ -7,6 +7,7 @@ import { Plural, Trans } from '@lingui/react/macro';
 import { useMutation } from '@tanstack/react-query';
 import { Ban } from 'lucide-react';
 import { toast } from 'sonner';
+
 import { cancelJobDocument } from '../job-queue.graphql.js';
 
 export const CancelJobsBulkAction: BulkActionComponent<any> = ({ selection, missingRowIds, table }) => {

@@ -1,9 +1,8 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { Channel, Customer, Order, Store } from '@vendure/core';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { DEFAULT, LoadedFixture, loadFixture } from './fixtures/v3-channels';
 import { CustomerPoolsMigrationRunner, signInMatrix } from './fixtures/v3-channels/customer-pools-migration';

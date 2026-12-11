@@ -11,8 +11,10 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { ChartColumn } from 'lucide-react';
 import { useMemo } from 'react';
+
 import { DashboardBaseWidget } from '../base-widget.js';
 import { ChartSkeleton } from '../widget-skeletons.js';
+
 import { MetricsChart } from './chart.js';
 import { orderChartDataQuery } from './metrics-widget.graphql.js';
 

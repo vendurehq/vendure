@@ -1,10 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { Permission } from '@vendure/common/lib/generated-types';
+import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull, ObjectLiteral, ObjectType } from 'typeorm';
-
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { getAllPermissionsMetadata } from '../../../common/constants';

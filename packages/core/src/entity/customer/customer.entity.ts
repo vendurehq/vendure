@@ -1,8 +1,7 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinColumn, JoinTable, ManyToMany, OneToMany, OneToOne } from 'typeorm';
-import type { RequestContext } from '../../api/common/request-context';
-import type { CustomerPool } from '../customer-pool/customer-pool.entity';
 
+import type { RequestContext } from '../../api/common/request-context';
 import { PoolScoped, SoftDeletable } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { Address } from '../address/address.entity';
@@ -13,6 +12,7 @@ import {
 } from '../channel-assignment/channel-custom-fields';
 import { CustomCustomerFields } from '../custom-entity-fields';
 import { CustomerGroup } from '../customer-group/customer-group.entity';
+import type { CustomerPool } from '../customer-pool/customer-pool.entity';
 import { Order } from '../order/order.entity';
 import { PoolScopedColumn } from '../pool/pool-scoped-column.decorator';
 import { User } from '../user/user.entity';

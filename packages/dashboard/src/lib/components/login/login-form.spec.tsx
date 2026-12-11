@@ -9,6 +9,7 @@ import {
 } from '../../framework/extension-api/define-dashboard-extension.js';
 import type { DashboardExtension } from '../../framework/extension-api/extension-api-types.js';
 import { globalRegistry } from '../../framework/registry/global-registry.js';
+
 import { LoginForm } from './login-form.js';
 
 vi.mock('@tanstack/react-router', () => ({

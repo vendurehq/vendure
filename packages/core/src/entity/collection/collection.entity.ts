@@ -12,8 +12,8 @@ import {
     TreeChildren,
     TreeParent,
 } from 'typeorm';
-import type { RequestContext } from '../../api/common/request-context';
 
+import type { RequestContext } from '../../api/common/request-context';
 import { ChannelAware, Orderable, Owned } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';

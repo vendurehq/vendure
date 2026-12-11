@@ -30,7 +30,6 @@ import type { ProductPriceApplicator } from '../../service/helpers/product-price
 import type { BuyerTargetService } from '../../service/services/buyer-target.service';
 
 import type { BuyerTargetKey } from './buyer-target-strategy';
-
 import {
     Buyer,
     ProductVariantBuyerPriceArgs,

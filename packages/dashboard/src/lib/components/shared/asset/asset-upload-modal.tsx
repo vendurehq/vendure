@@ -1,5 +1,4 @@
 import { Button } from '@/vdb/components/ui/button.js';
-import { Spinner } from '@/vdb/components/ui/spinner.js';
 import {
     Dialog,
     DialogContent,
@@ -9,11 +8,13 @@ import {
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
 import { Progress } from '@/vdb/components/ui/progress.js';
+import { Spinner } from '@/vdb/components/ui/spinner.js';
 import { api, UploadErrorCode, UploadWithProgressResult } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { Plural, Trans } from '@lingui/react/macro';
 import { CheckCircle2, Clock, XCircle } from 'lucide-react';
 import { useCallback, useEffect, useRef, useState } from 'react';
+
 import { createAssetsDocument } from './asset-documents.js';
 
 // ─── Types ────────────────────────────────────────────────────────────────────
@@ -60,7 +61,11 @@ export function overallProgress(uploads: FileUpload[]): number {
     return Math.round(total / uploads.length);
 }
 
-export function withUpdatedUpload(uploads: FileUpload[], index: number, patch: Partial<FileUpload>): FileUpload[] {
+export function withUpdatedUpload(
+    uploads: FileUpload[],
+    index: number,
+    patch: Partial<FileUpload>,
+): FileUpload[] {
     return uploads.map((upload, i) => (i === index ? { ...upload, ...patch } : upload));
 }
 
@@ -189,7 +194,12 @@ export function AssetUploadModal({ files, open, onClose, onComplete }: AssetUplo
     const finished = allUploadsFinished(fileUploads);
 
     return (
-        <Dialog open={open} onOpenChange={isOpen => { if (!isOpen && finished) onClose(); }}>
+        <Dialog
+            open={open}
+            onOpenChange={isOpen => {
+                if (!isOpen && finished) onClose();
+            }}
+        >
             <DialogContent>
                 <DialogHeader>
                     <DialogTitle>
@@ -207,7 +217,9 @@ export function AssetUploadModal({ files, open, onClose, onComplete }: AssetUplo
                 <div className="space-y-1">
                     <div className="flex justify-between text-sm text-muted-foreground">
                         <span>
-                            <Trans>{doneCount} of {fileUploads.length} done</Trans>
+                            <Trans>
+                                {doneCount} of {fileUploads.length} done
+                            </Trans>
                         </span>
                         <span>{overallProgress(fileUploads)}%</span>
                     </div>
@@ -249,10 +261,14 @@ export function AssetUploadModal({ files, open, onClose, onComplete }: AssetUplo
 
 function UploadStatusIcon({ status }: { status: UploadStatus }) {
     switch (status) {
-        case 'queued':    return <Clock        className="h-4 w-4 text-muted-foreground shrink-0" />;
-        case 'uploading': return <Spinner className="text-primary shrink-0" />;
-        case 'done':      return <CheckCircle2 className="h-4 w-4 text-success shrink-0" />;
-        case 'error':     return <XCircle      className="h-4 w-4 text-destructive shrink-0" />;
+        case 'queued':
+            return <Clock className="h-4 w-4 text-muted-foreground shrink-0" />;
+        case 'uploading':
+            return <Spinner className="text-primary shrink-0" />;
+        case 'done':
+            return <CheckCircle2 className="h-4 w-4 text-success shrink-0" />;
+        case 'error':
+            return <XCircle className="h-4 w-4 text-destructive shrink-0" />;
     }
 }
 

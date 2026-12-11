@@ -10,6 +10,7 @@ import {
     PaginatedListRefresherRegisterFn,
     RowAction,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
+import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { getScopeTargetKey } from '@/vdb/utils/scope.js';
@@ -19,7 +20,6 @@ import { ColumnFiltersState, SortingState, Table } from '@tanstack/react-table';
 import { TableOptions } from '@tanstack/table-core';
 import { useEffect, useMemo } from 'react';
 
-import { BulkActionsInput } from '@/vdb/framework/extension-api/types/index.js';
 import {
     FullWidthPageBlock,
     InlineDropdownItem,

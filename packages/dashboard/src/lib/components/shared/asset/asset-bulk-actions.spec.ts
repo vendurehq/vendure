@@ -1,12 +1,13 @@
 import { Table } from '@tanstack/react-table';
 import { createElement, isValidElement, type FunctionComponent } from 'react';
 import { describe, expect, it, vi } from 'vitest';
-import type { Asset } from './asset-gallery.js';
+
 import {
     adaptAssetBulkActions,
     type AssetBulkActionComponent,
     type AssetBulkActionsInput,
 } from './asset-bulk-actions.js';
+import type { Asset } from './asset-gallery.js';
 
 describe('adaptAssetBulkActions', () => {
     it('keeps the legacy refetch callback while supplying the data-table context', () => {

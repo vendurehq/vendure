@@ -500,7 +500,9 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
             code: 'order_total_condition',
             description: [{ languageCode: LanguageCode.en, value: '' }],
             check(ctx, order, args) {
-                const threshold = ctx.requireMarket().pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
+                const threshold = ctx.requireMarket().pricesIncludeTax
+                    ? order.subTotalWithTax
+                    : order.subTotal;
                 return args.minimum <= threshold;
             },
         });
@@ -519,7 +521,9 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
             description: [{ languageCode: LanguageCode.en, value: '' }],
             args: {},
             execute(ctx, order) {
-                return (ctx.requireMarket().pricesIncludeTax ? -order.subTotalWithTax : -order.subTotal) + 420;
+                return (
+                    (ctx.requireMarket().pricesIncludeTax ? -order.subTotalWithTax : -order.subTotal) + 420
+                );
             },
         });
 
@@ -550,7 +554,9 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
             description: [{ languageCode: LanguageCode.en, value: '' }],
             args: { discount: { type: 'int' } },
             execute(ctx, order, args) {
-                const orderTotal = ctx.requireMarket().pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
+                const orderTotal = ctx.requireMarket().pricesIncludeTax
+                    ? order.subTotalWithTax
+                    : order.subTotal;
                 return -orderTotal * (args.discount / 100);
             },
         });
@@ -560,7 +566,9 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
             description: [{ languageCode: LanguageCode.en, value: 'Free shipping' }],
             args: {},
             execute(ctx, shippingLine, order, args) {
-                return ctx.requireMarket().pricesIncludeTax ? -shippingLine.priceWithTax : -shippingLine.price;
+                return ctx.requireMarket().pricesIncludeTax
+                    ? -shippingLine.priceWithTax
+                    : -shippingLine.price;
             },
         });
 
@@ -2691,7 +2699,9 @@ describe("Order pricing with taxRounding 'rate-group'", () => {
             description: [{ languageCode: LanguageCode.en, value: '' }],
             args: { discount: { type: 'int' } },
             execute(_ctx, _order, args) {
-                const orderTotal = _ctx.requireMarket().pricesIncludeTax ? _order.subTotalWithTax : _order.subTotal;
+                const orderTotal = _ctx.requireMarket().pricesIncludeTax
+                    ? _order.subTotalWithTax
+                    : _order.subTotal;
                 return -orderTotal * (args.discount / 100);
             },
         });

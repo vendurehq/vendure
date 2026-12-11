@@ -1,4 +1,5 @@
 import { INestApplicationContext } from '@nestjs/common';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     Buyer,
     BuyerVisibilityResult,
@@ -22,7 +23,6 @@ import gql from 'graphql-tag';
 import { Column, Entity, Index } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { McpPlugin } from '../src/plugin';
 
 import { callTool, postMcp } from './utils/mcp-http-client';

@@ -1,5 +1,7 @@
 // this file relies on defintions that are only available at runtime, therefore we still use gql here.
 
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     assertFound,
     Asset,
@@ -33,9 +35,6 @@ import path from 'path';
 import { firstValueFrom } from 'rxjs';
 import { Repository } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { TestPlugin1636_1664 } from './fixtures/test-plugins/issue-1636-1664/issue-1636-1664-plugin';
@@ -1074,16 +1073,14 @@ describe('Custom field relations', () => {
 
         describe('OrderLine entity', () => {
             it('shop addItemToOrder', async () => {
-                const { addItemToOrder } = await shopClient.query(
-                    gql`mutation {
+                const { addItemToOrder } = await shopClient.query(gql`mutation {
                         addItemToOrder(productVariantId: "T_1", quantity: 1, customFields: { singleId: "T_1", multiIds: ["T_1", "T_2"] }) {
                             ... on Order {
                                 id
                                 ${customFieldsSelection}
                             }
                         }
-                    }`,
-                );
+                    }`);
 
                 assertCustomFieldIds(addItemToOrder.customFields, 'T_1', ['T_1', 'T_2']);
             });

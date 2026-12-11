@@ -1,8 +1,8 @@
-import { Select, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
-
 import { Input } from '@/vdb/components/ui/input.js';
+import { Select, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { SelectContent } from '@/vdb/components/ui/select.js';
 import { useEffect, useState } from 'react';
+
 import { HumanReadableOperator } from '../human-readable-operator.js';
 
 export interface DataTableIdFilterProps {
@@ -36,9 +36,13 @@ export function DataTableIdFilter({ value: incomingValue, onChange }: Readonly<D
     return (
         <div className="flex flex-col md:flex-row gap-2">
             <Select
-                items={Object.fromEntries(ID_OPERATORS.map(op => [op, <HumanReadableOperator key={op} operator={op} />]))}
+                items={Object.fromEntries(
+                    ID_OPERATORS.map(op => [op, <HumanReadableOperator key={op} operator={op} />]),
+                )}
                 value={operator}
-                onValueChange={value => { if (value != null) setOperator(value); }}
+                onValueChange={value => {
+                    if (value != null) setOperator(value);
+                }}
             >
                 <SelectTrigger>
                     <SelectValue placeholder="Select operator" />

@@ -1,5 +1,4 @@
 import { ID } from '@vendure/common/lib/shared-types';
-import type { GlobalSettingsService, StockLevelService } from '../../service/index';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
@@ -11,6 +10,7 @@ import { ProductVariant } from '../../entity/product-variant/product-variant.ent
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { OrderLineStockLedger } from '../../service/helpers/utils/order-line-stock-ledger';
+import type { GlobalSettingsService, StockLevelService } from '../../service/index';
 import { Logger } from '../logger/vendure-logger';
 
 import { resolveOutOfStockThreshold } from './out-of-stock-threshold';

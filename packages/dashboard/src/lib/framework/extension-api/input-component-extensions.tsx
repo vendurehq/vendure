@@ -13,6 +13,7 @@ import { PasswordFormInput } from '@/vdb/components/data-input/password-form-inp
 import { TextInput } from '@/vdb/components/data-input/text-input.js';
 import { TextareaInput } from '@/vdb/components/data-input/textarea-input.js';
 import { DashboardFormComponent } from '@/vdb/framework/form-engine/form-engine-types.js';
+
 import { globalRegistry } from '../registry/global-registry.js';
 
 globalRegistry.register('inputComponents', new Map<string, DashboardFormComponent>());

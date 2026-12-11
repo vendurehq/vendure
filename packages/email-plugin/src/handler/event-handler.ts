@@ -520,9 +520,7 @@ export class EmailEventHandler<T extends string = string, Event extends EventWit
         }
         const exactScopeDefaultLang =
             scopeCode != null
-                ? this.configurations.find(
-                      c => targetCodeOf(c) === scopeCode && c.languageCode === 'default',
-                  )
+                ? this.configurations.find(c => targetCodeOf(c) === scopeCode && c.languageCode === 'default')
                 : undefined;
         if (exactScopeDefaultLang) {
             return exactScopeDefaultLang;

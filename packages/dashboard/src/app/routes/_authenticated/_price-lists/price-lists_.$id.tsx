@@ -23,6 +23,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 
 import { RoleOwnerPicker } from '../_roles/components/role-owner-picker.js';
+
 import { DuplicatePriceListInCurrency } from './components/duplicate-price-list-in-currency.js';
 import { PriceListEntriesTable } from './components/price-list-entries-table.js';
 import { PriceListTargetsInput } from './components/price-list-targets-input.js';

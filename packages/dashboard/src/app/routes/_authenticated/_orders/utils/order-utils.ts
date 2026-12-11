@@ -86,9 +86,7 @@ export function canAddFulfillment(order: Order): boolean {
     );
 }
 
-export function getSeller<T extends { id: string }>(order: {
-    seller?: T | null;
-}): T | null | undefined {
+export function getSeller<T extends { id: string }>(order: { seller?: T | null }): T | null | undefined {
     return order.seller ?? undefined;
 }
 

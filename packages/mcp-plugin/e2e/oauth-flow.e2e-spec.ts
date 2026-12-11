@@ -1,4 +1,5 @@
 import { ModuleRef } from '@nestjs/core';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     AdministratorService,
     AuthenticatedSession,
@@ -18,7 +19,6 @@ import {
 import { createTestEnvironment } from '@vendure/testing';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     MCP_GRANT_ACTIVITY_UPDATE_INTERVAL_MS,
     MCP_UNUSED_OAUTH_CLIENT_RETENTION_MS,

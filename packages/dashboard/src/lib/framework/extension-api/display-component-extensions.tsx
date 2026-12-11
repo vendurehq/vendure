@@ -7,8 +7,10 @@ import { DateTime } from '@/vdb/components/data-display/date-time.js';
 import { Json } from '@/vdb/components/data-display/json.js';
 import { Money } from '@/vdb/components/data-display/money.js';
 import { VendureImage } from '@/vdb/components/shared/vendure-image.js';
+
 import { DataDisplayComponent } from '../component-registry/component-registry.js';
 import { globalRegistry } from '../registry/global-registry.js';
+
 import { DataTableDisplayComponent } from './types/data-table.js';
 
 globalRegistry.register('displayComponents', new Map<string, DataDisplayComponent>());
@@ -51,7 +53,7 @@ export function addDisplayComponent({
     component: DataDisplayComponent | DataTableDisplayComponent;
 }) {
     const displayComponents = globalRegistry.get('displayComponents');
-    
+
     // Generate the key using the helper function
     const key = generateDisplayComponentKey(pageId, blockId, field);
 

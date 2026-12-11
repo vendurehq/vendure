@@ -170,7 +170,11 @@ describe('OrderService DataLoader batching', () => {
 
     it('checkOrderLines fans out getPurchasableStatus in a single tick so DataLoaders batch', async () => {
         const statusBatchFn = vi.fn(async (ids: readonly ID[]) =>
-            ids.map(id => (id === 2 ? { isPurchasable: false, reason: 'OUT_OF_STOCK' as const } : { isPurchasable: true })),
+            ids.map(id =>
+                id === 2
+                    ? { isPurchasable: false, reason: 'OUT_OF_STOCK' as const }
+                    : { isPurchasable: true },
+            ),
         );
         const statusLoader = new DataLoader<ID, { isPurchasable: boolean; reason?: 'OUT_OF_STOCK' }>(
             statusBatchFn,

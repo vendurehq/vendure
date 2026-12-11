@@ -1,9 +1,8 @@
 import type { StorybookConfig } from '@storybook/react-vite';
-
-import { dirname, resolve } from 'path';
-
 import { vendureDashboardPlugin } from '@vendure/dashboard/vite';
+import { dirname, resolve } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+
 import { extractJSDocPlugin } from './extract-jsdoc-plugin.js';
 import { transformJSDocPlugin } from './transform-jsdoc-plugin.js';
 

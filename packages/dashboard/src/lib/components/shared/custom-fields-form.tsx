@@ -8,8 +8,8 @@ import { getInputComponent } from '@/vdb/framework/extension-api/input-component
 import { CustomFormComponent } from '@/vdb/framework/form-engine/custom-form-component.js';
 import { ConfigurableFieldDef } from '@/vdb/framework/form-engine/form-engine-types.js';
 import { toRelationIdValue } from '@/vdb/framework/form-engine/relation-id-value.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useCustomFieldConfig } from '@/vdb/hooks/use-custom-field-config.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { customFieldConfigFragment } from '@/vdb/providers/server-config.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
@@ -18,7 +18,9 @@ import { ResultOf } from 'gql.tada';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Control, Controller, ControllerFieldState, useFormContext } from 'react-hook-form';
+
 import { FormControlAdapter } from '../../framework/form-engine/form-control-adapter.js';
+
 import { applyControlProps } from './apply-control-props.js';
 import { TranslatableFormField } from './translatable-form-field.js';
 
@@ -472,8 +474,8 @@ function CustomFieldFormItem({
             {showStoreScopedHint && (
                 <FieldDescription data-testid="channel-scoped-hint">
                     <Trans>
-                        Applies to <ChannelCodeLabel code={store?.code} /> only. Each channel has its
-                        own value.
+                        Applies to <ChannelCodeLabel code={store?.code} /> only. Each channel has its own
+                        value.
                     </Trans>
                 </FieldDescription>
             )}

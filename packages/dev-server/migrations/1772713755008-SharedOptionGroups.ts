@@ -89,25 +89,19 @@ export class SharedOptionGroups1772713755008 implements MigrationInterface {
 
         // 4. Now safe to drop the old FK column
         await queryRunner.query(
-            "ALTER TABLE `product_option_group` DROP FOREIGN KEY `FK_a6e91739227bf4d442f23c52c75`",
+            'ALTER TABLE `product_option_group` DROP FOREIGN KEY `FK_a6e91739227bf4d442f23c52c75`',
             undefined,
         );
         await queryRunner.query(
             'DROP INDEX `IDX_a6e91739227bf4d442f23c52c7` ON `product_option_group`',
             undefined,
         );
-        await queryRunner.query(
-            "ALTER TABLE `product_option_group` DROP COLUMN `productId`",
-            undefined,
-        );
+        await queryRunner.query('ALTER TABLE `product_option_group` DROP COLUMN `productId`', undefined);
     }
 
     public async down(queryRunner: QueryRunner): Promise<any> {
         // Re-add the productId column
-        await queryRunner.query(
-            'ALTER TABLE `product_option_group` ADD `productId` int NULL',
-            undefined,
-        );
+        await queryRunner.query('ALTER TABLE `product_option_group` ADD `productId` int NULL', undefined);
 
         // Restore FK data from join table (take the first product for each group)
         await queryRunner.query(
@@ -164,10 +158,7 @@ export class SharedOptionGroups1772713755008 implements MigrationInterface {
             'DROP INDEX `IDX_9148fe2c2fd83f5b59d391088c` ON `product_option_groups_product_option_group`',
             undefined,
         );
-        await queryRunner.query(
-            'DROP TABLE `product_option_groups_product_option_group`',
-            undefined,
-        );
+        await queryRunner.query('DROP TABLE `product_option_groups_product_option_group`', undefined);
         await queryRunner.query(
             'DROP INDEX `IDX_d689965b8c58ebf316fce60fab` ON `product_option_group_channels_channel`',
             undefined,
@@ -176,10 +167,7 @@ export class SharedOptionGroups1772713755008 implements MigrationInterface {
             'DROP INDEX `IDX_4fbe6303db2827370c0ec2d027` ON `product_option_group_channels_channel`',
             undefined,
         );
-        await queryRunner.query(
-            'DROP TABLE `product_option_group_channels_channel`',
-            undefined,
-        );
+        await queryRunner.query('DROP TABLE `product_option_group_channels_channel`', undefined);
         await queryRunner.query(
             'DROP INDEX `IDX_717e7792b8f31c319b6c7b8135` ON `product_option_channels_channel`',
             undefined,

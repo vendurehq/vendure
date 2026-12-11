@@ -1,6 +1,5 @@
 // `default-config` must load before `config-helpers`, as the package entry point does.
 import '../config/default-config';
-
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { resetConfig, setConfig } from '../config/config-helpers';

@@ -152,7 +152,9 @@ describe('getServerPackageJson()', () => {
 
     it("overrides @nestjs/graphql's TypeScript peer at the root of npm projects only", () => {
         const overrides = {
-            '@nestjs/graphql': { typescript: `${NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE} || ${TYPESCRIPT_VERSION}` },
+            '@nestjs/graphql': {
+                typescript: `${NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE} || ${TYPESCRIPT_VERSION}`,
+            },
         };
         expect(getNpmOverrides('npm')).toEqual({ overrides });
         expect((getServerPackageJson(serverInput) as any).overrides).toEqual(overrides);

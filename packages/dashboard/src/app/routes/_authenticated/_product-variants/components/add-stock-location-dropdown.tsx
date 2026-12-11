@@ -1,6 +1,3 @@
-import { useLingui } from '@lingui/react/macro';
-import { PlusIcon } from 'lucide-react';
-
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     DropdownMenu,
@@ -8,7 +5,9 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
+import { useLingui } from '@lingui/react/macro';
 import { ResultOf } from 'gql.tada';
+import { PlusIcon } from 'lucide-react';
 
 import { stockLocationsQueryDocument } from '../product-variants.graphql.js';
 

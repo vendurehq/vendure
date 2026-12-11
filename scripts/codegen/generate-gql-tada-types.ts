@@ -1,17 +1,14 @@
-import { buildClientSchema, printSchema } from 'graphql';
 import { writeFileSync, readFileSync, mkdirSync } from 'fs';
-import { join } from 'path';
+import { buildClientSchema, printSchema } from 'graphql';
 import { tmpdir } from 'os';
+import { join } from 'path';
 
 import { writeGqlTadaIntrospectionFile } from '../../packages/dashboard/vite/utils/gql-tada-output.js';
 
 const ADMIN_SCHEMA_JSON = join(__dirname, '../../schema-admin.json');
 const SHOP_SCHEMA_JSON = join(__dirname, '../../schema-shop.json');
 
-const PACKAGES_WITH_E2E = [
-    'packages/core/e2e',
-    'packages/asset-server-plugin/e2e',
-];
+const PACKAGES_WITH_E2E = ['packages/core/e2e', 'packages/asset-server-plugin/e2e'];
 
 async function generateGqlTadaTypes() {
     console.log('Generating gql.tada types for e2e tests...\n');
@@ -32,11 +29,7 @@ async function generateTypesForPackage(packagePath: string) {
     await generateTypesForApi('shop', SHOP_SCHEMA_JSON, graphqlDir);
 }
 
-async function generateTypesForApi(
-    apiType: 'admin' | 'shop',
-    schemaJsonPath: string,
-    outputDir: string,
-) {
+async function generateTypesForApi(apiType: 'admin' | 'shop', schemaJsonPath: string, outputDir: string) {
     const schemaJson = JSON.parse(readFileSync(schemaJsonPath, 'utf-8'));
     const schema = buildClientSchema(schemaJson.data);
     const sdl = printSchema(schema);

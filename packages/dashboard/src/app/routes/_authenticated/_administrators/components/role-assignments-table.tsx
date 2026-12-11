@@ -18,6 +18,7 @@ import {
     RoleAssignmentValue,
     scopeKey,
 } from '../utils/role-assignment-scopes.js';
+
 import { AddRoleAssignment } from './add-role-assignment.js';
 
 export interface RoleAssignmentRow extends RoleAssignmentValue {

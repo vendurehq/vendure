@@ -1,8 +1,7 @@
+import { testConfig } from '@tools/e2e/test-config';
 import { ChannelsMigrationReport } from '@vendure/core';
 import { Table } from 'typeorm';
 import { describe, expect } from 'vitest';
-
-import { testConfig } from '@tools/e2e/test-config';
 
 import { v3ChannelFixtures } from './fixtures/v3-channels';
 import { channelsMigrationSuite } from './utils/channels-migration-suite';

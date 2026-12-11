@@ -18,6 +18,7 @@ import {
     priceListFieldRules,
     toTargetInputs,
 } from '../utils/price-list-input.js';
+
 import { usePriceListMarkets } from './use-price-list-markets.js';
 import { usePriceListOwner } from './use-price-list-owner.js';
 
@@ -98,7 +99,8 @@ export function usePriceListDetail(id: string) {
         ? form.watch('currencyCode' as any)
         : detail.entity?.currencyCode;
     const currencies = useMemo(
-        () => Array.from(new Set(currencyMarkets.map(m => m.currencyCode))).sort((a, b) => a.localeCompare(b)),
+        () =>
+            Array.from(new Set(currencyMarkets.map(m => m.currencyCode))).sort((a, b) => a.localeCompare(b)),
         [currencyMarkets],
     );
     const ownerKind = owner?.kind;

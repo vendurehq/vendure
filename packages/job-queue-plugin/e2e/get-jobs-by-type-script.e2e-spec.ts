@@ -1,7 +1,7 @@
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
 import Redis from 'ioredis';
 import { afterAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { withE2eSlot } from '@tools/e2e/e2e-slot';
 import { ALL_JOB_TYPES } from '../src/bullmq/constants';
 import { getJobsByType } from '../src/bullmq/scripts/get-jobs-by-type';
 

@@ -6,6 +6,7 @@ import { clearAllTables, populateCustomers, SimpleGraphQLClient } from '@vendure
 import { stringify } from 'csv-stringify';
 import fs from 'fs';
 
+import { awaitRunningJobs } from '../../core/e2e/utils/await-running-jobs';
 import { initialData } from '../../core/mock-data/data-sources/initial-data';
 
 import {
@@ -15,8 +16,6 @@ import {
     getProductCount,
     getProductCsvFilePath,
 } from './load-test-config';
-
-import { awaitRunningJobs } from '../../core/e2e/utils/await-running-jobs';
 
 /* eslint-disable no-console */
 

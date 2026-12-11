@@ -1,4 +1,6 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { JobState, Permission } from '@vendure/common/lib/generated-types';
 import {
     AdministratorPasswordResetEvent,
@@ -19,9 +21,6 @@ import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import {
     createAdministratorDocument,
@@ -249,10 +248,7 @@ describe('Serialized RequestContext in job data', () => {
         await waitForJobToComplete();
 
         const { port, adminApiPath } = server.app.get(ConfigService).apiOptions;
-        restrictedClient = new SimpleGraphQLClient(
-            activeConfig,
-            `http://localhost:${port}/${adminApiPath}`,
-        );
+        restrictedClient = new SimpleGraphQLClient(activeConfig, `http://localhost:${port}/${adminApiPath}`);
         await restrictedClient.asUserWithCredentials(restrictedAdminIdentifier, restrictedAdminPassword);
     }, TEST_SETUP_TIMEOUT_MS);
 

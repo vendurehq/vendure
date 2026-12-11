@@ -1,6 +1,5 @@
 import { ColumnOptions } from 'typeorm';
 
-
 import { MoneyStrategy } from './money-strategy';
 
 /**

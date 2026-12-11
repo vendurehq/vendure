@@ -22,6 +22,7 @@ import {
     isStructCustomFieldConfig,
 } from '@/vdb/framework/form-engine/utils.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+
 import { CustomFieldListInput } from './custom-field-list-input.js';
 import { DateTimeInput } from './datetime-input.js';
 import { SelectWithOptions } from './select-with-options.js';
@@ -170,7 +171,9 @@ export function StructFormInput({ fieldDef, disabled, ...field }: Readonly<Dashb
         switch (structField.type) {
             case 'boolean':
                 return (
-                    <span className={`inline-flex items-center ${value ? 'text-success' : 'text-destructive'}`}>
+                    <span
+                        className={`inline-flex items-center ${value ? 'text-success' : 'text-destructive'}`}
+                    >
                         {value ? <CheckIcon className="h-4 w-4" /> : <X className="h-4 w-4" />}
                     </span>
                 );
@@ -212,7 +215,9 @@ const renderStructFieldInput = (
             if (CustomComponent) {
                 // Cast to any since struct fields share the relevant properties with ConfigurableFieldDef
                 // (name, type, ui, etc.) but aren't the same union type
-                return <CustomComponent {...singleField} fieldDef={structField as any} disabled={isReadonly} />;
+                return (
+                    <CustomComponent {...singleField} fieldDef={structField as any} disabled={isReadonly} />
+                );
             }
         }
 
@@ -292,9 +297,14 @@ const renderStructFieldInput = (
         const CustomComponent = getInputComponent(customComponentId);
         if (CustomComponent) {
             // If the custom component handles lists itself, use it directly
-            if (CustomComponent.metadata?.isListInput === true || CustomComponent.metadata?.isListInput === 'dynamic') {
+            if (
+                CustomComponent.metadata?.isListInput === true ||
+                CustomComponent.metadata?.isListInput === 'dynamic'
+            ) {
                 // Cast to any since struct fields share the relevant properties with ConfigurableFieldDef
-                return <CustomComponent {...inputField} fieldDef={structField as any} disabled={isReadonly} />;
+                return (
+                    <CustomComponent {...inputField} fieldDef={structField as any} disabled={isReadonly} />
+                );
             }
         }
     }

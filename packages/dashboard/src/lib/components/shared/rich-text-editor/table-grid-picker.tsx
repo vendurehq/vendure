@@ -5,6 +5,7 @@ import { useState } from 'react';
 
 import { Popover, PopoverContent, PopoverTrigger } from '../../ui/popover.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../../ui/tooltip.js';
+
 import { ToolbarAction } from './toolbar-button.js';
 
 const MAX_ROWS = 6;
@@ -67,7 +68,9 @@ export function TableGridPicker({ editor, disabled }: Readonly<TableGridPickerPr
                                     key={index}
                                     type="button"
                                     className={`h-4 w-4 rounded-sm border transition-colors ${
-                                        isHighlighted ? 'border-primary bg-primary/20' : 'border-border bg-muted/40'
+                                        isHighlighted
+                                            ? 'border-primary bg-primary/20'
+                                            : 'border-border bg-muted/40'
                                     }`}
                                     onMouseEnter={() => setHovered({ rows: row, cols: col })}
                                     onFocus={() => setHovered({ rows: row, cols: col })}

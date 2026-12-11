@@ -9,6 +9,7 @@ import {
     type DashboardUserContext,
 } from '../../framework/user-context/dashboard-user-context.js';
 import { CommandPaletteContext } from '../../providers/command-palette-context.js';
+
 import { NavMain } from './nav-main.js';
 
 const useDashboardUserContextMock = vi.hoisted(() => vi.fn());

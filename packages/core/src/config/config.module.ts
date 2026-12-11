@@ -265,8 +265,7 @@ export class ConfigModule implements OnApplicationBootstrap, OnApplicationShutdo
             customerStoreLinkStrategy,
             customerImpersonation,
         } = this.configService.authOptions;
-        const { taxZoneStrategy, taxLineCalculationStrategy } =
-            this.configService.taxOptions;
+        const { taxZoneStrategy, taxLineCalculationStrategy } = this.configService.taxOptions;
         const { jobQueueStrategy, jobBufferStorageStrategy } = this.configService.jobQueueOptions;
         const { schedulerStrategy } = this.configService.schedulerOptions;
         const {

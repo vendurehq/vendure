@@ -231,11 +231,8 @@ function leaseE2eSlotInChild(env) {
         });
     `;
     return new Promise((resolve, reject) => {
-        execFile(
-            process.execPath,
-            ['-e', script],
-            { env: { ...process.env, ...env } },
-            (e, stdout, stderr) => (e ? reject(new Error(stderr || e.message)) : resolve(JSON.parse(stdout))),
+        execFile(process.execPath, ['-e', script], { env: { ...process.env, ...env } }, (e, stdout, stderr) =>
+            e ? reject(new Error(stderr || e.message)) : resolve(JSON.parse(stdout)),
         );
     });
 }

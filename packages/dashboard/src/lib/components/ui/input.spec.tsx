@@ -1,10 +1,9 @@
+import { Input as V2Input } from '@vendure-io/ui/components/atoms/input';
 import * as React from 'react';
 import { act } from 'react';
 import { createRoot, Root } from 'react-dom/client';
 import { Controller, useForm } from 'react-hook-form';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-
-import { Input as V2Input } from '@vendure-io/ui/components/atoms/input';
 
 import { Input as DashboardInput } from './input.js';
 
@@ -77,11 +76,7 @@ function DirtyHarness({ Input, defaultValue }: { Input: InputComponent; defaultV
     return (
         <>
             <span data-testid="dirty">{String(isDirty)}</span>
-            <Controller
-                name="name"
-                control={control}
-                render={({ field }) => <Input {...(field as any)} />}
-            />
+            <Controller name="name" control={control} render={({ field }) => <Input {...(field as any)} />} />
         </>
     );
 }

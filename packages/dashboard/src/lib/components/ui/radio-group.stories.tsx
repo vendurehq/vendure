@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { Label } from './label.js';
 import { RadioGroup, RadioGroupItem } from './radio-group.js';
 

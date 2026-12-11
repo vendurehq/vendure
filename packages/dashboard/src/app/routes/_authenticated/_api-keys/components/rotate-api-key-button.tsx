@@ -13,6 +13,7 @@ import { useMutation } from '@tanstack/react-query';
 import { RefreshCwIcon } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
+
 import { rotateApiKeyDocument } from '../api-keys.graphql.js';
 
 interface RotateApiKeyButtonProps {
@@ -48,11 +49,13 @@ export function RotateApiKeyButton({ apiKeyId, onSuccess }: RotateApiKeyButtonPr
             <Dialog open={confirmOpen} onOpenChange={setConfirmOpen}>
                 <DialogContent>
                     <DialogHeader>
-                        <DialogTitle><Trans>Rotate API Key</Trans></DialogTitle>
+                        <DialogTitle>
+                            <Trans>Rotate API Key</Trans>
+                        </DialogTitle>
                         <DialogDescription>
                             <Trans>
-                                Rotating this key will immediately invalidate the current key.
-                                Any integrations using it will stop working until updated with the new key.
+                                Rotating this key will immediately invalidate the current key. Any
+                                integrations using it will stop working until updated with the new key.
                             </Trans>
                         </DialogDescription>
                     </DialogHeader>

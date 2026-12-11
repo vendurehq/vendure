@@ -4,9 +4,9 @@ import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
 import { Channel } from '../entity/channel/channel.entity';
-import { Customer } from '../entity/customer/customer.entity';
 import { CustomerGroup } from '../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
+import { Customer } from '../entity/customer/customer.entity';
 import { getPoolScopedEntities } from '../entity/pool/pool-scoped-registry';
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
 

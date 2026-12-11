@@ -146,10 +146,10 @@ export const Relations: <T extends VendureEntity>(data: FieldsDecoratorConfig<T>
             return cachedResult;
         }
         const fields = graphqlFields(info);
-        const targetFields = isPaginatedListQuery(info) ? fields.items ?? {} : fields;
+        const targetFields = isPaginatedListQuery(info) ? (fields.items ?? {}) : fields;
         const entity = typeof data === 'function' ? data : data.entity;
-        const maxDepth = typeof data === 'function' ? DEFAULT_DEPTH : data.depth ?? DEFAULT_DEPTH;
-        const omit = typeof data === 'function' ? [] : data.omit ?? [];
+        const maxDepth = typeof data === 'function' ? DEFAULT_DEPTH : (data.depth ?? DEFAULT_DEPTH);
+        const omit = typeof data === 'function' ? [] : (data.omit ?? []);
         const relationFields = getRelationPaths(targetFields, entity, maxDepth);
         let result = unique(relationFields);
         for (const omitPath of omit) {
@@ -196,12 +196,7 @@ function getRelationPaths(
                 const relatedEntity = resolveRelationTarget(relationMetadata.type);
                 if (relatedEntity && depth < maxDepth) {
                     depth++;
-                    const subPaths = getRelationPaths(
-                        value,
-                        relatedEntity,
-                        maxDepth,
-                        depth,
-                    );
+                    const subPaths = getRelationPaths(value, relatedEntity, maxDepth, depth);
                     depth--;
                     for (const subPath of subPaths) {
                         relationPaths.push([property, subPath].join('.'));

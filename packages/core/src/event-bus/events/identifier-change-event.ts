@@ -11,7 +11,11 @@ import { VendureEvent } from '../vendure-event';
  * @docsPage Event Types
  */
 export class IdentifierChangeEvent extends VendureEvent {
-    constructor(public ctx: RequestContext, public user: User, public oldIdentifier: string) {
+    constructor(
+        public ctx: RequestContext,
+        public user: User,
+        public oldIdentifier: string,
+    ) {
         super();
     }
 }

@@ -32,7 +32,7 @@ function createHeavyPlugins(core, count = 20) {
         Entity()(EntityClass);
 
         // --- resolvers ---
-        const makeResolver = (queryName) => {
+        const makeResolver = queryName => {
             const ResolverClass = class {
                 constructor(connection) {
                     this.connection = connection;
@@ -102,8 +102,16 @@ function createHeavyPlugins(core, count = 20) {
                 resolvers: [shopResolver],
             },
             configuration: config => {
-                config.customFields.Product.push({ name: `benchProductField${i}`, type: 'string', nullable: true });
-                config.customFields.Customer.push({ name: `benchCustomerField${i}`, type: 'string', nullable: true });
+                config.customFields.Product.push({
+                    name: `benchProductField${i}`,
+                    type: 'string',
+                    nullable: true,
+                });
+                config.customFields.Customer.push({
+                    name: `benchCustomerField${i}`,
+                    type: 'string',
+                    nullable: true,
+                });
                 return config;
             },
             compatibility: '>0.0.0',

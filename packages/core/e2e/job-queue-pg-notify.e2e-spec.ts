@@ -1,5 +1,7 @@
 import { OnModuleInit } from '@nestjs/common';
 import { ModuleRef } from '@nestjs/core';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     DefaultJobQueuePlugin,
     Injector,
@@ -18,9 +20,6 @@ import path from 'path';
 import { Client } from 'pg';
 import { PostgresDataSourceOptions } from 'typeorm/driver/postgres/PostgresDataSourceOptions';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { pollUntil } from './utils/poll-until';
 

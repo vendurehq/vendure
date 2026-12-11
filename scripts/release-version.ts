@@ -35,11 +35,7 @@ const releaseSteps = [
 /**
  * The `git add` steps of the old `version` lifecycle script. They run only when the script commits.
  */
-const stageSteps = [
-    'git add CHANGELOG*',
-    'git add */version.ts',
-    'git add bun.lock',
-];
+const stageSteps = ['git add CHANGELOG*', 'git add */version.ts', 'git add bun.lock'];
 
 const repoRoot = path.join(__dirname, '..');
 

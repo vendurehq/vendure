@@ -1,3 +1,4 @@
+import { testConfig } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from '@vendure/core';
 import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
@@ -9,8 +10,6 @@ import path from 'path';
 import { EntityMetadata, QueryRunner, Table, TableColumn, TableIndex } from 'typeorm';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 import { describe, expect, it } from 'vitest';
-
-import { testConfig } from '@tools/e2e/test-config';
 
 import { setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';
 

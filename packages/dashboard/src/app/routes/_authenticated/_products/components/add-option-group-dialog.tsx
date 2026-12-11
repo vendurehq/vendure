@@ -1,5 +1,4 @@
 import { Badge } from '@/vdb/components/ui/badge.js';
-import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Command,
@@ -18,6 +17,7 @@ import {
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
+import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
@@ -28,8 +28,10 @@ import { Check, Link, Plus, Save } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
+
 import { optionGroupListDocument } from '../../_option-groups/option-groups.graphql.js';
 import { addOptionGroupToProductDocument, createProductOptionGroupDocument } from '../products.graphql.js';
+
 import { OptionGroup, optionGroupSchema, SingleOptionGroupEditor } from './option-groups-editor.js';
 
 export function AddOptionGroupDialog({
@@ -137,7 +139,9 @@ export function AddOptionGroupDialog({
             {trigger ? (
                 <DialogTrigger render={trigger} />
             ) : (
-                <DialogTrigger render={<Button variant="outline" size="sm" type="button" className="w-full gap-2" />}>
+                <DialogTrigger
+                    render={<Button variant="outline" size="sm" type="button" className="w-full gap-2" />}
+                >
                     <Plus className="h-4 w-4" />
                     <Trans>Add option group</Trans>
                 </DialogTrigger>
@@ -172,10 +176,7 @@ export function AddOptionGroupDialog({
                     <TabsContent value="new">
                         <div className="space-y-4">
                             <Form {...form}>
-                                <SingleOptionGroupEditor
-                                    control={form.control}
-                                    fieldArrayPath={''}
-                                />
+                                <SingleOptionGroupEditor control={form.control} fieldArrayPath={''} />
                             </Form>
                         </div>
                         <DialogFooter className="mt-4">
@@ -218,9 +219,7 @@ function OptionGroupSearch({
                 options: {
                     take: 20,
                     sort: { name: 'ASC' },
-                    filter: debouncedSearchTerm
-                        ? { name: { contains: debouncedSearchTerm } }
-                        : undefined,
+                    filter: debouncedSearchTerm ? { name: { contains: debouncedSearchTerm } } : undefined,
                 },
             }),
     });

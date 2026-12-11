@@ -16,7 +16,11 @@ function groupKey(filename) {
         const parts = rest.split('/');
         return parts[0].startsWith('@') ? parts[0] + '/' + parts[1] : parts[0];
     }
-    return filename.replace(/^.*just-fly\//, '').split('/').slice(0, 3).join('/');
+    return filename
+        .replace(/^.*just-fly\//, '')
+        .split('/')
+        .slice(0, 3)
+        .join('/');
 }
 
 const origCompile = Module.prototype._compile;
@@ -44,8 +48,12 @@ Module.prototype._compile = function (content, filename) {
 process.on('exit', () => {
     const sorted = [...byGroup.entries()].sort((a, b) => b[1].ms - a[1].ms).slice(0, 40);
     const total = [...byGroup.values()].reduce((a, b) => a + b.ms, 0);
-    process.stderr.write(`\n=== require cost by package (${totalModules} modules, ${total.toFixed(0)}ms total) ===\n`);
+    process.stderr.write(
+        `\n=== require cost by package (${totalModules} modules, ${total.toFixed(0)}ms total) ===\n`,
+    );
     for (const [key, { ms, count }] of sorted) {
-        process.stderr.write(`${ms.toFixed(1).padStart(9)}ms  ${String(count).padStart(5)} modules  ${key}\n`);
+        process.stderr.write(
+            `${ms.toFixed(1).padStart(9)}ms  ${String(count).padStart(5)} modules  ${key}\n`,
+        );
     }
 });
