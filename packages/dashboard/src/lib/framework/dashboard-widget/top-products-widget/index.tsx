@@ -1,5 +1,5 @@
+import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { EmptyState, ErrorState } from '@/vdb/components/ui/state-views.js';
-import { Tabs, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
 import { INSIGHTS_WIDGET_QUERY_KEY } from '@/vdb/hooks/use-insights-refresh.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
@@ -103,19 +103,15 @@ export function TopProductsWidget() {
             title={t`Top Products`}
             description={t`Best sellers from the most recent ${ORDER_SAMPLE_SIZE} orders in ${currencyCode} for the selected period`}
             actions={
-                <Tabs
+                <SegmentedControl
                     value={metric}
                     onValueChange={value => setConfig({ metric: value as TopProductsMetric })}
+                    aria-label={t`Ranked by`}
                 >
-                    <TabsList>
-                        <TabsTrigger value="quantity">
-                            <Trans>Quantity</Trans>
-                        </TabsTrigger>
-                        <TabsTrigger value="revenue">
-                            <Trans>Revenue</Trans>
-                        </TabsTrigger>
-                    </TabsList>
-                </Tabs>
+                    {/* Plain strings, not <Trans>: a lone element child makes a segment an icon-only square. */}
+                    <SegmentedControlItem value="quantity">{t`Quantity`}</SegmentedControlItem>
+                    <SegmentedControlItem value="revenue">{t`Revenue`}</SegmentedControlItem>
+                </SegmentedControl>
             }
         >
             {isPending ? (

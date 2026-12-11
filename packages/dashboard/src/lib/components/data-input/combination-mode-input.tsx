@@ -1,6 +1,6 @@
-import { ToggleGroup, ToggleGroupItem } from '@/vdb/components/ui/toggle-group.js';
+import { SegmentedControl, SegmentedControlItem } from '@/vdb/components/ui/segmented-control.js';
 import { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { useLingui } from '@lingui/react/macro';
 
 export type CombinationModeInputProps = DashboardFormComponentProps & {
     position?: number;
@@ -24,26 +24,17 @@ export const CombinationModeInput = ({
     }
 
     return (
-        <ToggleGroup
-            variant="outline"
+        <SegmentedControl
             size="sm"
-            value={[booleanValue ? 'and' : 'or']}
-            onValueChange={values => {
-                // Keep one item pressed: a click on the pressed item clears the group.
-                if (values.length > 0) {
-                    onChange(values[0] === 'and');
-                }
-            }}
+            value={booleanValue ? 'and' : 'or'}
+            onValueChange={next => onChange(next === 'and')}
             disabled={disabled}
             aria-label={t`Combine with the condition before`}
             {...props}
         >
-            <ToggleGroupItem value="and">
-                <Trans>AND</Trans>
-            </ToggleGroupItem>
-            <ToggleGroupItem value="or">
-                <Trans>OR</Trans>
-            </ToggleGroupItem>
-        </ToggleGroup>
+            {/* Plain strings, not <Trans>: a lone element child makes a segment an icon-only square. */}
+            <SegmentedControlItem value="and">{t`AND`}</SegmentedControlItem>
+            <SegmentedControlItem value="or">{t`OR`}</SegmentedControlItem>
+        </SegmentedControl>
     );
 };
