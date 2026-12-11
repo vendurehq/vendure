@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useServerConfig } from '@/vdb/hooks/use-server-config.js';
 import { formatStoreLabel } from '@/vdb/utils/store-listings.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { Plural, Trans, useLingui } from '@lingui/react/macro';
 import { Link, useSearch } from '@tanstack/react-router';
 import { TextLink } from '@vendure-io/ui/components/atoms/text-link';
 import { Fragment } from 'react';
@@ -241,7 +241,10 @@ function useTierText() {
         const amount = tier.amount != null ? formatCurrency(tier.amount, currency) : null;
         const pct = tier.percentage != null ? Math.abs(tier.percentage) : 0;
         const value = amount ?? (tier.kind === 'fixed' ? '—' : t`${pct}% off, no base price`);
-        return tier.minQuantity > 1 ? t`from ${tier.minQuantity}: ${value}` : value;
+        if (tier.minQuantity <= 1) {
+            return value;
+        }
+        return t`from ${tier.minQuantity}: ${value}`;
     };
 }
 
@@ -321,11 +324,7 @@ function OtherPriceRows({
                             ) : null}
                         </span>
                         <span className="text-xs text-muted-foreground">
-                            {tier.minQuantity > 1 ? (
-                                <Trans>From {tier.minQuantity} items</Trans>
-                            ) : (
-                                <Trans>From 1 item</Trans>
-                            )}
+                            <Plural value={tier.minQuantity} one="From # item" other="From # items" />
                         </span>
                     </div>
                 );
@@ -335,16 +334,21 @@ function OtherPriceRows({
                         tier.entry?.price != null ? { type: 'FIXED_PRICE', price: tier.entry.price } : null;
                     const value = valueOf(key, saved);
                     control = (
-                        <PriceInput
-                            aria-label={t`${other.list.name} price from ${tier.minQuantity}`}
-                            currency={currency}
-                            value={value?.type === 'FIXED_PRICE' ? value.price : null}
-                            placeholder="—"
-                            disabled={readOnly}
-                            onChange={next =>
-                                onDraftChange(key, next == null ? null : { type: 'FIXED_PRICE', price: next })
-                            }
-                        />
+                        <div className="grid justify-items-end">
+                            <PriceInput
+                                aria-label={t`${other.list.name} price from ${tier.minQuantity}`}
+                                currency={currency}
+                                value={value?.type === 'FIXED_PRICE' ? value.price : null}
+                                placeholder="—"
+                                disabled={readOnly}
+                                onChange={next =>
+                                    onDraftChange(
+                                        key,
+                                        next == null ? null : { type: 'FIXED_PRICE', price: next },
+                                    )
+                                }
+                            />
+                        </div>
                     );
                 } else if (tier.kind === 'percentage') {
                     const saved: DraftValue =
