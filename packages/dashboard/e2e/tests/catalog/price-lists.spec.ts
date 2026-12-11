@@ -3,7 +3,7 @@ import { type BrowserContextOptions, expect, type Page, test } from '@playwright
 import { LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS } from '../../../src/lib/storage-keys.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { LoginPage } from '../../page-objects/login-page.js';
-import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, setDashboardScope } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 /**
@@ -300,5 +300,84 @@ test.describe('price lists', () => {
         await page.locator('input[value="1234.56"]').fill('1300');
         await page.getByRole('button', { name: 'Update' }).click();
         await expect(eurRow).toContainText('1,300.00');
+    });
+});
+
+/**
+ * A Seller's administrator names the Markets of a price list of its Seller: those of the Stores in
+ * which the Seller has an approved Listing.
+ */
+test.describe('price lists of a Seller', () => {
+    const suffix = Date.now();
+    const storeCode = `e2e-seller-markets-${suffix}`;
+    let fixtures: ScopeFixtures;
+    let sellerId: string;
+    let adminEmail: string;
+    let storeMarkets: Array<{ code: string; currencyCode: string }>;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        const storeId = await fixtures.createStore(storeCode);
+        await fixtures.createMarket(storeCode, `${storeCode}-eur`, 'EUR');
+        const { markets } = await fixtures.gql(
+            `query { markets { items { code currencyCode } } }`,
+            undefined,
+            storeCode,
+        );
+        storeMarkets = markets.items;
+        sellerId = await fixtures.createSeller(`E2E Market Seller ${suffix}`);
+        // A Store where the Seller has only a pending Listing adds no Market
+        const otherStoreCode = `${storeCode}-pending`;
+        const otherStoreId = await fixtures.createStore(otherStoreCode);
+        const { variantId } = await fixtures.createProduct(`E2E seller markets ${suffix}`);
+        const createListing = `mutation ($input: CreateListingInput!) { createListing(input: $input) { id } }`;
+        const { createListing: approved } = await fixtures.gql(createListing, {
+            input: { productVariantId: variantId, storeId, sellerId },
+        });
+        await fixtures.gql(createListing, {
+            input: { productVariantId: variantId, storeId: otherStoreId, sellerId },
+        });
+        await fixtures.gql(`mutation ($id: ID!) { setListingStatus(id: $id, status: APPROVED) { id } }`, {
+            id: approved.id,
+        });
+        adminEmail = await fixtures.createAdministratorWithRole(
+            `e2e-seller-prices-${suffix}`,
+            ['ReadPriceList', 'CreatePriceList', 'UpdatePriceList', 'ReadCatalog'],
+            { kind: 'SELLER', sellerId },
+        );
+    });
+
+    test.afterAll(async () => {
+        await fixtures.cleanUp();
+    });
+
+    test('offers the Markets of the Stores where the Seller has an approved Listing', async ({ browser }) => {
+        const { page, close } = await fixtures.signIn(browser, adminEmail);
+        try {
+            await setDashboardScope(page, { kind: 'SELLER', sellerId });
+            await page.goto('/price-lists/new');
+            await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+            // The currencies are those of the Seller's Markets, and the picker offers those of the
+            // list's currency
+            const currency = page.getByLabel('Currency', { exact: true });
+            const currencies = await currency
+                .locator('option')
+                .evaluateAll(options =>
+                    options.map(option => (option as HTMLOptionElement).value).filter(Boolean),
+                );
+            expect(currencies.sort()).toEqual([...new Set(storeMarkets.map(m => m.currencyCode))].sort());
+            await currency.selectOption('EUR');
+            // The form settles after the change of currency, which would close the picker
+            await page.waitForLoadState('networkidle');
+            await page.getByPlaceholder('Every Market').click();
+            await expect(page.getByRole('option')).toHaveText(
+                storeMarkets.filter(m => m.currencyCode === 'EUR').map(m => m.code),
+            );
+            // The picker opens with an animation
+            await page.evaluate(() => Promise.all(document.getAnimations().map(a => a.finished)));
+            await saveScreenshot(page, 'seller-price-list-markets', { fullPage: false });
+        } finally {
+            await close();
+        }
     });
 });

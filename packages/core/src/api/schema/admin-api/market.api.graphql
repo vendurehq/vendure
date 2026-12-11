@@ -5,8 +5,9 @@ type Query {
 
     With a sellerId, lists instead the Markets of the Stores the Seller sells in (those where it
     has an APPROVED Listing), which a price list of the Seller can name. A storeId then narrows
-    them to that Store, so a Store the Seller doesn't sell in gives an empty list. A context which
-    is not global only sees the Markets of its own Store. Since 4.0.0
+    them to that Store, so a Store the Seller doesn't sell in gives an empty list. A Store context
+    only sees the Markets of its own Store. A Seller context, which needs ReadPriceList, may only
+    pass its own sellerId, and sees the Markets of every Store the Seller sells in. Since 4.0.0
     """
     markets(storeId: ID, sellerId: ID, options: MarketListOptions): MarketList!
     "Since 4.0.0"

@@ -12,6 +12,8 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
+import { ForbiddenError } from '../../../common/error/errors';
+import { idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { MarketService } from '../../../service/services/market.service';
 import { RequestContext } from '../../common/request-context';
@@ -24,13 +26,22 @@ import { Transaction } from '../../decorators/transaction.decorator';
 export class MarketResolver {
     constructor(private marketService: MarketService) {}
 
+    // A Seller context reads the Markets of its own Seller with ReadPriceList, which ReadMarket
+    // and ReadSettings never grant there. Other contexts need one of those two.
     @Query()
-    @Allow(Permission.ReadSettings, Permission.ReadMarket)
+    @Allow(Permission.ReadSettings, Permission.ReadMarket, Permission.ReadPriceList)
     async markets(
         @Ctx() ctx: RequestContext,
         @Args() args: QueryMarketsArgs,
         @Relations(Market) relations: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
+        if (ctx.isSellerContext) {
+            if (args.sellerId == null || !idsAreEqual(args.sellerId, ctx.sellerId)) {
+                throw new ForbiddenError();
+            }
+        } else if (!ctx.userHasPermissions([Permission.ReadSettings, Permission.ReadMarket])) {
+            throw new ForbiddenError();
+        }
         if (args.sellerId != null) {
             return this.marketService.findAllOfSeller(
                 ctx,
