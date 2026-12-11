@@ -45,7 +45,8 @@ export function useChannelColors() {
     const colors = normalizeChannelColors(query.data?.getSettingsStoreValue);
     const getCachedColors = () =>
         normalizeChannelColors(
-            queryClient.getQueryData<{ getSettingsStoreValue?: unknown }>(queryKey)?.getSettingsStoreValue,
+            queryClient.getQueryData<{ getSettingsStoreValue?: unknown }>(queryKey)
+                ?.getSettingsStoreValue,
         );
 
     const mutation = useMutation({

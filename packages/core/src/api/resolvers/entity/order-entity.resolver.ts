@@ -185,12 +185,18 @@ export class OrderAdminEntityResolver {
     async sellerOrders(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const sellerOrders = await this.orderService.getSellerOrders(ctx, order);
         // Only the seller Orders the active user may read: a Seller context reads its own Seller's
-        // only, and any other context those in a Channel where the user holds ReadOrder
-        return sellerOrders.filter(sellerOrder =>
-            ctx.isSellerContext
-                ? sellerOrder.sellerId != null && idsAreEqual(sellerOrder.sellerId, ctx.sellerId)
-                : this.canReadOrdersInAnyChannel(ctx, sellerOrder),
-        );
+        // only, with ReadOrder for that Seller, and any other context those in a Channel where the
+        // user holds ReadOrder
+        if (ctx.isSellerContext) {
+            if (!ctx.userHasPermissions([Permission.ReadOrder], { sellerId: ctx.sellerId })) {
+                return [];
+            }
+            return sellerOrders.filter(
+                sellerOrder =>
+                    sellerOrder.sellerId != null && idsAreEqual(sellerOrder.sellerId, ctx.sellerId),
+            );
+        }
+        return sellerOrders.filter(sellerOrder => this.canReadOrdersInAnyChannel(ctx, sellerOrder));
     }
 
     @ResolveField()
