@@ -607,7 +607,7 @@ describe('build command', () => {
             );
 
             it('enforces the TypeScript 7 checks when the project compiles with TypeScript 7', () => {
-                const dir = createLegacyProject('7.1.0-beta');
+                const dir = createLegacyProject('7.1.1-rc');
                 try {
                     expect(() => validateTsConfig(dir)).toThrow(/not compatible with TypeScript 7/);
                 } finally {

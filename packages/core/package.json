@@ -115,7 +115,7 @@
         "pg": "^8.13.1",
         "rimraf": "^5.0.5",
         "sql.js": "1.14.2",
-        "typescript": "7.1.0-beta"
+        "typescript": "~7.1.1-rc"
     },
     "peerDependencies": {
         "ioredis": "^5.3.2"

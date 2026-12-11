@@ -107,17 +107,17 @@ describe('typescript-check', () => {
         expect(result.status).toBe('warn');
         expect(result.details).toContain('tsconfig.json is compatible with TypeScript 7');
         expect(result.details?.join('\n')).toContain('"typescript" package is not installed');
-        expect(result.details?.join('\n')).toContain('typescript@7.1.0-beta || ~7.1.0');
+        expect(result.details?.join('\n')).toContain('typescript@~7.1.1-rc');
     });
 
     it('passes with a supported TypeScript version installed', () => {
         writeTsConfig('tsconfig.json', COMPATIBLE_OPTIONS);
-        installTypeScript('7.1.0-beta');
+        installTypeScript('7.1.1-rc');
 
         const result = runTypeScriptCheck(projectDir);
 
         expect(result.status).toBe('pass');
-        expect(result.details).toContain('TypeScript 7.1.0-beta');
+        expect(result.details).toContain('TypeScript 7.1.1-rc');
     });
 
     it.each(['5.4.5', '5.8.2', '6.0.3'])(
@@ -154,7 +154,7 @@ describe('typescript-check', () => {
 
     it('fails for a v3 tsconfig when the project compiles with TypeScript 7', () => {
         writeTsConfig('tsconfig.json', { module: 'commonjs', moduleResolution: 'node', outDir: './dist' });
-        installTypeScript('7.1.0-beta');
+        installTypeScript('7.1.1-rc');
 
         expect(runTypeScriptCheck(projectDir).status).toBe('fail');
     });
@@ -203,7 +203,7 @@ describe('typescript-check', () => {
         ['enabled by the default target', {}],
     ])('warns when useDefineForClassFields is %s', (_, options) => {
         writeTsConfig('tsconfig.json', { ...COMPATIBLE_OPTIONS, target: undefined, ...options });
-        installTypeScript('7.1.0-beta');
+        installTypeScript('7.1.1-rc');
 
         const result = runTypeScriptCheck(projectDir);
 
@@ -218,7 +218,7 @@ describe('typescript-check', () => {
             target: 'es2022',
             useDefineForClassFields: false,
         });
-        installTypeScript('7.1.0-beta');
+        installTypeScript('7.1.1-rc');
 
         expect(runTypeScriptCheck(projectDir).status).toBe('pass');
     });

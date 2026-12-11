@@ -88,11 +88,11 @@ export const INCLUDE_STACK_IN_ERRORS_ENV_VAR = 'VENDURE_INCLUDE_STACK_IN_ERRORS'
  * TypeScript 7.1 API at runtime, and new projects install TypeScript with this range, so
  * that a project only installs a single copy of TypeScript.
  *
- * It accepts the 7.1 beta, 7.1.0 and later 7.1.x patch releases, but not the daily
- * `7.1.0-dev.*` builds, release candidates or 7.2 prereleases, since TypeScript minor
- * versions often introduce breaking changes.
+ * It accepts the 7.1 release candidate (7.1.1-rc) and the 7.1.x releases from 7.1.1, but not
+ * the daily `7.1.0-dev.*` builds or 7.2 prereleases, because TypeScript minor versions often
+ * introduce breaking changes. When 7.1 stable is released, only the lockfile must change.
  *
  * The `typescript` dependency ranges in the @vendure/cli and @vendure/dashboard package.json
  * files must be identical. This is checked by a unit test in @vendure/cli.
  */
-export const TYPESCRIPT_VERSION_RANGE = '7.1.0-beta || ~7.1.0';
+export const TYPESCRIPT_VERSION_RANGE = '~7.1.1-rc';
