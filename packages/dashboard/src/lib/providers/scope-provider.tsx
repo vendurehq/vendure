@@ -24,7 +24,6 @@ import {
     toDashboardScope,
     writeStoredScope,
 } from '@/vdb/utils/scope.js';
-import { isShellWithoutStoreSwitcher } from '@/vdb/utils/shell-without-store-switcher.js';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import * as React from 'react';
 
@@ -184,14 +183,12 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
             savedScope && refusedMarketKeys.has(getScopeKey(savedScope))
                 ? { ...savedScope, marketCode: undefined }
                 : savedScope;
-        // Without the Store switcher, a global admin always works in the global scope
-        const withoutSwitcher = isShellWithoutStoreSwitcher() && coverage.global;
-        const chosen: DashboardScope | undefined = withoutSwitcher
+        // There is no Store switcher: a global admin always works in the global scope, and the
+        // pages show the data of every Store at once
+        const chosen: DashboardScope | undefined = coverage.global
             ? { kind: 'GLOBAL' }
             : chooseDefaultScope({ lastScope, coverage, firstStoreId, firstSellerId });
-        // Without a Store, for example when the Stores could not be loaded, a global admin is not
-        // put in the global scope unless they chose it
-        if (!chosen || (chosen.kind === 'GLOBAL' && lastScope?.kind !== 'GLOBAL' && !withoutSwitcher)) {
+        if (!chosen) {
             return;
         }
         if (getScopeKey(chosen) !== getScopeKey(readStoredScope())) {
