@@ -14,14 +14,23 @@ import { Injector } from '../../common/index';
 import { Order, ShippingMethod } from '../../entity';
 
 /**
+ * The result of the last check, with the hash of the `shouldRunCheck` value it was made for.
+ */
+interface LastCheck {
+    inputHash: string;
+    eligible: boolean;
+}
+
+/**
  * @description
  * Configuration passed into the constructor of a {@link ShippingEligibilityChecker} to
  * configure its behavior.
  *
  * @docsCategory shipping
  */
-export interface ShippingEligibilityCheckerConfig<T extends ConfigArgs>
-    extends ConfigurableOperationDefOptions<T> {
+export interface ShippingEligibilityCheckerConfig<
+    T extends ConfigArgs,
+> extends ConfigurableOperationDefOptions<T> {
     check: CheckShippingEligibilityCheckerFn<T>;
     shouldRunCheck?: ShouldRunCheckFn<T>;
 }
@@ -77,41 +86,45 @@ export class ShippingEligibilityChecker<
         args: ConfigArg[],
         method: ShippingMethod,
     ): Promise<boolean> {
-        const shouldRunCheck = await this.shouldRunCheck(ctx, order, args, method);
-        return shouldRunCheck ? this.checkFn(ctx, order, this.argsArrayToHash(args), method) : true;
+        const cacheKey = this.getLastCheckCacheKey(ctx, order, method);
+        if (!this.shouldRunCheckFn || !cacheKey) {
+            return this.checkFn(ctx, order, this.argsArrayToHash(args), method);
+        }
+        const input = await this.shouldRunCheckFn(ctx, order, this.argsArrayToHash(args), method);
+        const inputHash = createHash('sha1').update(JSON.stringify(input)).digest('base64');
+        const lastCheck = await this.cacheService.get<LastCheck>(cacheKey);
+        if (lastCheck?.inputHash === inputHash && typeof lastCheck.eligible === 'boolean') {
+            return lastCheck.eligible;
+        }
+        const eligible = await this.checkFn(ctx, order, this.argsArrayToHash(args), method);
+        await this.cacheService.set(cacheKey, { inputHash, eligible } satisfies LastCheck, {
+            ttl: 1000 * 60 * 60 * 5,
+        });
+        return eligible;
     }
 
     /**
-     * Determines whether the check function needs to be run, based on the presence and
-     * result of any defined `shouldRunCheckFn`.
+     * The key under which the last check of this Order and ShippingMethod is cached. The Order
+     * and ShippingMethod can be checked in several Stores, Markets and sessions, and one checker
+     * can serve several ShippingMethods, so the key holds each of them. An Order or
+     * ShippingMethod which has not been saved, or a request without a session, is not cached.
      */
-    private async shouldRunCheck(
-        ctx: RequestContext,
-        order: Order,
-        args: ConfigArg[],
-        method: ShippingMethod,
-    ): Promise<boolean> {
-        if (typeof this.shouldRunCheckFn === 'function') {
-            const cacheKey =
-                ctx.session?.id && `ShippingEligibilityChecker:shouldRunCheck:${this.code}:${ctx.session.id}`;
-            if (cacheKey) {
-                const checkResult = await this.shouldRunCheckFn(
-                    ctx,
-                    order,
-                    this.argsArrayToHash(args),
-                    method,
-                );
-                const checkResultHash = createHash('sha1')
-                    .update(JSON.stringify(checkResult))
-                    .digest('base64');
-                const lastResultHash = await this.cacheService.get(cacheKey);
-                await this.cacheService.set(cacheKey, checkResultHash, { ttl: 1000 * 60 * 60 * 5 });
-                if (checkResultHash === lastResultHash) {
-                    return false;
-                }
-            }
+    private getLastCheckCacheKey(ctx: RequestContext, order: Order, method: ShippingMethod) {
+        const sessionId = ctx.session?.id;
+        if (sessionId == null || sessionId === '' || order?.id == null || method?.id == null) {
+            return;
         }
-        return true;
+        const storeId = ctx.store?.id ?? order.storeId ?? '';
+        const marketId = ctx.market?.id ?? order.marketId ?? '';
+        return [
+            'ShippingEligibilityChecker:shouldRunCheck',
+            this.code,
+            sessionId,
+            method.id,
+            order.id,
+            storeId,
+            marketId,
+        ].join(':');
     }
 
     /**
@@ -146,7 +159,9 @@ export type CheckShippingEligibilityCheckerFn<T extends ConfigArgs> = (
  * @description
  * An optional method which is used to decide whether to run the `check()` function.
  * Returns a JSON-compatible object which is cached and compared between calls.
- * If the value is the same, then the `check()` function is not called.
+ * If the value is the same, then the `check()` function is not called, and the result of the
+ * last check is used. The value is compared for each session, Order, ShippingMethod, Store
+ * and Market.
  *
  * Use of this function is an optimization technique which can be useful when
  * the `check()` function is expensive and should be kept to an absolute minimum.

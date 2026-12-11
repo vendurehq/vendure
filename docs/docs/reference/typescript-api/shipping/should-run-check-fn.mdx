@@ -2,11 +2,13 @@
 title: "ShouldRunCheckFn"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-eligibility-checker.ts" sourceLine="173" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/shipping-method/shipping-eligibility-checker.ts" sourceLine="188" packageName="@vendure/core" />
 
 An optional method which is used to decide whether to run the `check()` function.
 Returns a JSON-compatible object which is cached and compared between calls.
-If the value is the same, then the `check()` function is not called.
+If the value is the same, then the `check()` function is not called, and the result of the
+last check is used. The value is compared for each session, Order, ShippingMethod, Store
+and Market.
 
 Use of this function is an optimization technique which can be useful when
 the `check()` function is expensive and should be kept to an absolute minimum.

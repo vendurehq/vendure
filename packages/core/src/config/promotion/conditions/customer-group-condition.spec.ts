@@ -1,8 +1,9 @@
 import { ConfigArg } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
-import { of } from 'rxjs';
-import { beforeAll, describe, expect, it, vi } from 'vitest';
+import { IsNull } from 'typeorm';
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { CustomerGroup } from '../../../entity/customer-group/customer-group.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -13,43 +14,21 @@ import { customerGroup } from './customer-group-condition';
 /**
  * Unit tests for the `customer_group` promotion condition.
  *
- * The condition returns `true` when the order's customer belongs to the
- * specified customer group.  All external dependencies (CustomerService,
- * CacheService, EventBus) are replaced with lightweight mocks injected
- * via the condition's `init()` hook.
- *
- * Test cases are derived by equivalence partitioning over:
- *  - presence of a customer on the order (null vs set)
- *  - membership outcome (not a member / member of target group /
- *    member of other groups only / member of multiple groups)
+ * The condition queries the CustomerGroup repository directly via TransactionalConnection
+ * (without admin-visibility scoping or a cross-request cache) and returns `true` when the
+ * order's customer belongs to the specified customer group.
  */
 
-const mockGetCustomerGroups = vi.fn();
+const mockFind = vi.fn();
+const mockGetRepository = vi.fn(() => ({ find: mockFind }));
 
-const mockCustomerService = {
-    getCustomerGroups: mockGetCustomerGroups,
-} as any;
-
-// Pass-through cache: always invokes the fallback so group lookups hit
-// the mock CustomerService directly, keeping tests deterministic.
-const mockCacheService = {
-    createCache: () => ({
-        get: async (_id: unknown, fallback: () => Promise<unknown>) => fallback(),
-        delete: async () => {},
-        invalidateTags: async () => {},
-    }),
-} as any;
-
-const mockEventBus = {
-    ofType: () => of(),
+const mockConnection = {
+    getRepository: mockGetRepository,
 } as any;
 
 const mockInjector = {
     get: (token: unknown) => {
-        const name = (token as { name?: string })?.name;
-        if (name === 'CustomerService') return mockCustomerService;
-        if (name === 'CacheService') return mockCacheService;
-        if (name === 'EventBus') return mockEventBus;
+        if (token === TransactionalConnection) return mockConnection;
     },
 };
 
@@ -76,12 +55,18 @@ describe('customerGroup', () => {
         await customerGroup.init(mockInjector as any);
     });
 
+    beforeEach(() => {
+        mockFind.mockReset();
+        mockGetRepository.mockClear();
+    });
+
     describe('order without a customer', () => {
-        it('returns false when the order has no customer', async () => {
+        it('returns false without querying the repository when the order has no customer', async () => {
             const order = new Order({ lines: [] });
             const args = buildArgs('g1');
 
             expect(await check(order, args)).toBe(false);
+            expect(mockGetRepository).not.toHaveBeenCalled();
         });
     });
 
@@ -89,7 +74,7 @@ describe('customerGroup', () => {
         it('returns false when the customer belongs to no groups', async () => {
             const order = orderWithCustomer('c1');
             const args = buildArgs('g1');
-            mockGetCustomerGroups.mockResolvedValue(groups());
+            mockFind.mockResolvedValue(groups());
 
             expect(await check(order, args)).toBe(false);
         });
@@ -97,7 +82,7 @@ describe('customerGroup', () => {
         it('returns false when the customer belongs to other groups but not the target', async () => {
             const order = orderWithCustomer('c1');
             const args = buildArgs('g-target');
-            mockGetCustomerGroups.mockResolvedValue(groups('g-other-1', 'g-other-2'));
+            mockFind.mockResolvedValue(groups('g-other-1', 'g-other-2'));
 
             expect(await check(order, args)).toBe(false);
         });
@@ -105,7 +90,7 @@ describe('customerGroup', () => {
         it('returns true when the customer belongs to exactly the target group', async () => {
             const order = orderWithCustomer('c1');
             const args = buildArgs('g1');
-            mockGetCustomerGroups.mockResolvedValue(groups('g1'));
+            mockFind.mockResolvedValue(groups('g1'));
 
             expect(await check(order, args)).toBe(true);
         });
@@ -113,19 +98,55 @@ describe('customerGroup', () => {
         it('returns true when the customer belongs to multiple groups including the target', async () => {
             const order = orderWithCustomer('c1');
             const args = buildArgs('g-target');
-            mockGetCustomerGroups.mockResolvedValue(groups('g-other', 'g-target', 'g-another'));
+            mockFind.mockResolvedValue(groups('g-other', 'g-target', 'g-another'));
 
             expect(await check(order, args)).toBe(true);
         });
 
-        it('passes the customer id to getCustomerGroups', async () => {
+        it('queries CustomerGroup repository directly for non-deleted customer', async () => {
             const order = orderWithCustomer('c42');
             const args = buildArgs('g1');
-            mockGetCustomerGroups.mockResolvedValue(groups('g1'));
+            mockFind.mockResolvedValue(groups('g1'));
 
             await check(order, args);
 
-            expect(mockGetCustomerGroups).toHaveBeenCalledWith(ctx, 'c42');
+            expect(mockGetRepository).toHaveBeenCalledWith(ctx, CustomerGroup);
+            expect(mockFind).toHaveBeenCalledWith({
+                where: {
+                    customers: {
+                        id: 'c42',
+                        deletedAt: IsNull(),
+                    },
+                },
+                select: { id: true },
+            });
+        });
+
+        it('falls back to order.customerId when order.customer relation is not hydrated', async () => {
+            const order = new Order({ lines: [], customerId: 'c99' });
+            const args = buildArgs('g1');
+            mockFind.mockResolvedValue(groups('g1'));
+
+            expect(await check(order, args)).toBe(true);
+            expect(mockFind).toHaveBeenCalledWith({
+                where: {
+                    customers: {
+                        id: 'c99',
+                        deletedAt: IsNull(),
+                    },
+                },
+                select: { id: true },
+            });
+        });
+
+        it('re-queries the repository on subsequent checks instead of caching stale empty results', async () => {
+            const order = orderWithCustomer('c1');
+            const args = buildArgs('g1');
+            mockFind.mockResolvedValueOnce(groups()).mockResolvedValueOnce(groups('g1'));
+
+            expect(await check(order, args)).toBe(false);
+            expect(await check(order, args)).toBe(true);
+            expect(mockFind).toHaveBeenCalledTimes(2);
         });
     });
 });

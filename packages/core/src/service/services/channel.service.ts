@@ -41,8 +41,8 @@ import { Order } from '../../entity/order/order.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Country } from '../../entity/region/country.entity';
-import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
 import { Role } from '../../entity/role/role.entity';
+import { RoleAssignment } from '../../entity/role-assignment/role-assignment.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
@@ -59,6 +59,7 @@ import { OrderEvent } from '../../event-bus/events/order-event';
 import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
 import { SellerEvent } from '../../event-bus/events/seller-event';
 import { StoreAssignmentEvent } from '../../event-bus/events/store-assignment-event';
+import { StoreEvent } from '../../event-bus/events/store-event';
 import { StoreGlobalCatalogEvent } from '../../event-bus/events/store-global-catalog-event';
 import {
     StoreStockSetting,
@@ -166,6 +167,7 @@ export class ChannelService {
         // here drops anything another request cached from the old data in the meantime.
         // TODO(v4-channels P0-1): ChannelEvent is replaced by StoreEvent, MarketEvent, SalesChannelEvent and CustomerPoolEvent; clear the cache on each.
         this.eventBus.ofType(ChannelEvent).subscribe(() => this.clearCache());
+        this.eventBus.ofType(StoreEvent).subscribe(() => this.clearCache());
         this.eventBus.ofType(MarketEvent).subscribe(() => this.clearCache());
         this.eventBus.ofType(SalesChannelEvent).subscribe(() => this.clearCache());
         // The cached Store mirrors include the Store's CustomerPool.
