@@ -74,6 +74,8 @@ export class Importer {
     // from being created.
     private facetMap = new Map<string, Facet>();
     private facetValueMap = new Map<string, FacetValue>();
+    // The `facet:value` names of a Seller import which name no global FacetValue
+    private missingSellerFacetValues = new Set<string>();
     // The imports in progress, which run one at a time
     private importQueue: Promise<unknown> = Promise.resolve();
 
@@ -208,6 +210,7 @@ export class Importer {
         // (e.g. when importing into a different channel)
         this.facetMap.clear();
         this.facetValueMap.clear();
+        this.missingSellerFacetValues.clear();
         this.taxCategoryMatches = {};
         let errors: string[] = [];
         let imported = 0;
@@ -289,12 +292,7 @@ export class Importer {
             }
             const productCustomFields = (fields: { [name: string]: string }) =>
                 this.processRowCustomFields(fields, this.configService.customFields.Product, isUpdate);
-            const productFacetValueIds = await this.getFacetValueIds(
-                ctx,
-                product.facets,
-                ctx.languageCode,
-                errors,
-            );
+            const productFacetValueIds = await this.getFacetValueIds(ctx, product.facets, ctx.languageCode);
             const productInput = {
                 featuredAssetId: productAssets.length ? productAssets[0].id : undefined,
                 facetValueIds: isUpdate && !product.facets.length ? undefined : productFacetValueIds,
@@ -404,7 +402,7 @@ export class Importer {
                 const variantFacets = variant.facets;
                 let facetValueIds: ID[] = [];
                 if (0 < variantFacets.length) {
-                    facetValueIds = await this.getFacetValueIds(ctx, variantFacets, languageCode, errors);
+                    facetValueIds = await this.getFacetValueIds(ctx, variantFacets, languageCode);
                 }
                 const variantCustomFieldValues = (fields: { [name: string]: string }) =>
                     this.processRowCustomFields(
@@ -478,19 +476,18 @@ export class Importer {
                 currentProduct: productMainTranslation.name,
             });
         }
-        return errors;
+        return errors.concat(this.getMissingSellerFacetErrors());
     }
 
     /**
      * The ids of the FacetValues of a row, which are found by name, or created with their Facet.
      * A Seller import uses the global Facets and FacetValues and creates none, since a Seller owns
-     * no Facets: a value which is not found is left out, with an error in `errors`.
+     * no Facets: a value which is not found is left out, and the import reports it as an error.
      */
     protected async getFacetValueIds(
         ctx: RequestContext,
         facets: ParsedFacet[],
         languageCode: LanguageCode,
-        errors: string[] = [],
     ): Promise<ID[]> {
         const facetValueIds: ID[] = [];
         for (const item of facets) {
@@ -512,7 +509,7 @@ export class Importer {
                     facetEntity = existing;
                     await this.assignToImportChannel(ctx, Facet, facetEntity.id);
                 } else if (ctx.isSellerContext) {
-                    this.addMissingSellerFacetError(errors, facetName, valueName);
+                    this.missingSellerFacetValues.add(`${facetName}:${valueName}`);
                     continue;
                 } else {
                     facetEntity = await this.facetService.create(ctx, {
@@ -540,7 +537,7 @@ export class Importer {
                     facetValueEntity = existing;
                     await this.assignToImportChannel(ctx, FacetValue, facetValueEntity.id);
                 } else if (ctx.isSellerContext) {
-                    this.addMissingSellerFacetError(errors, facetName, valueName);
+                    this.missingSellerFacetValues.add(`${facetName}:${valueName}`);
                     continue;
                 } else {
                     facetValueEntity = await this.facetValueService.create(ctx, facetEntity, {
@@ -831,11 +828,11 @@ export class Importer {
     /**
      * One error for each Facet value which a Seller import does not find, however many rows use it.
      */
-    private addMissingSellerFacetError(errors: string[], facetName: string, valueName: string) {
-        const error = `The Facet value "${facetName}:${valueName}" does not exist. A Seller import only assigns existing global Facet values, so it was not assigned`;
-        if (!errors.includes(error)) {
-            errors.push(error);
-        }
+    private getMissingSellerFacetErrors(): string[] {
+        return [...this.missingSellerFacetValues].map(
+            name =>
+                `The Facet value "${name}" does not exist. A Seller import only assigns existing global Facet values, so it was not assigned`,
+        );
     }
 
     /**

@@ -1,4 +1,4 @@
-import { Permission } from '@vendure/common/lib/generated-types';
+import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     DefaultListingApprovalStrategy,
     EventBus,
@@ -17,7 +17,11 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { graphql } from './graphql/graphql-admin';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import {
+    createAdministratorDocument,
+    createProductDocument,
+    createRoleDocument,
+} from './graphql/shared-definitions';
 import {
     createListingDocument,
     createSellerDocument,
@@ -28,6 +32,15 @@ import {
 import { sellerScope } from './utils/role-scope';
 
 const NOT_AUTHORIZED = 'You are not currently authorized to perform this action';
+
+// A Seller's variant has no catalog price outside a Store, so only its id is read
+const createVariantDocument = graphql(`
+    mutation ListingApprovalCreateVariant($input: [CreateProductVariantInput!]!) {
+        createProductVariants(input: $input) {
+            id
+        }
+    }
+`);
 
 const sellerListingsDocument = graphql(`
     query ListingApprovalSellerListings {
@@ -149,6 +162,50 @@ describe('ListingApprovalStrategy', () => {
             },
         });
         expect(createListing.status).toBe(ListingStatus.APPROVED);
+    });
+
+    // A Listing which the strategy approves is checked as an approval by hand is
+    it("refuses a trusted Seller's Listing whose Product slug is taken in the Store", async () => {
+        adminClient.setChannelToken(null);
+        adminClient.setSellerHeader(trustedSellerId);
+        const { createProduct } = await adminClient.query(createProductDocument, {
+            input: {
+                translations: [
+                    { languageCode: LanguageCode.en, name: 'Teapot', slug: 'teapot', description: '' },
+                ],
+            },
+        });
+        const { createProductVariants } = await adminClient.query(createVariantDocument, {
+            input: [
+                {
+                    productId: createProduct.id,
+                    sku: 'TRUSTED-KETTLE',
+                    translations: [{ languageCode: LanguageCode.en, name: 'Trusted kettle' }],
+                },
+            ],
+        });
+        const [variant] = createProductVariants;
+        const variantId = variant?.id ?? '';
+        // MegaMart then takes the slug for a Product of its own
+        adminClient.setSellerHeader(undefined);
+        adminClient.setChannelToken(m.megaMart.token);
+        const { createProduct: storeProduct } = await adminClient.query(createProductDocument, {
+            input: {
+                translations: [
+                    { languageCode: LanguageCode.en, name: 'Teapot', slug: 'teapot', description: '' },
+                ],
+            },
+        });
+        expect(storeProduct.slug).toBe('teapot');
+        adminClient.setChannelToken(null);
+        adminClient.setSellerHeader(trustedSellerId);
+        await expect(
+            adminClient.query(createListingDocument, {
+                input: { productVariantId: variantId, storeId: m.megaMart.id, sellerId: trustedSellerId },
+            }),
+        ).rejects.toThrow('The target channel already uses these slugs: teapot');
+        const { listings } = await adminClient.query(sellerListingsDocument, {});
+        expect(listings.items.map(l => l.storeId).sort()).toEqual([m.megaMart.id, m.outlet.id].sort());
     });
 
     it("leaves another Seller's Listing PENDING, and its admin can't approve it without ApproveListing", async () => {

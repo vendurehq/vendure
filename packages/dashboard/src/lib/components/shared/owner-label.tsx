@@ -20,8 +20,8 @@ const emptyScopes: readonly RoleScope[] = [];
  * @description
  * Names the owner of an entity, or the scope of a role assignment: the global label, the
  * Store's code or the Seller's name. Resolves from {@link useScope}'s already-loaded Stores and
- * Sellers, and the Seller of the active scope, first to avoid per-row lookups, falling back to {@link useScopeLabels} only for ids not
- * yet loaded.
+ * Sellers, and the Seller of the active scope, first to avoid per-row lookups, falling back to
+ * {@link useScopeLabels} only for ids not yet loaded.
  *
  * @docsCategory components
  * @docsPage OwnerLabel

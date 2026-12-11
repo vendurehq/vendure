@@ -56,14 +56,14 @@ export interface ListingApprovalInput {
  * @example
  * ```ts
  * import {
- *     Injector,
  *     ListingApprovalInput,
  *     ListingApprovalStrategy,
  *     ListingStatus,
  *     RequestContext,
  * } from '\@vendure/core';
  *
- * // Approves the Listings of the Sellers whose `trusted` custom field is set
+ * // Approves the Listings of the Sellers whose `trusted` custom field is set. The field is a
+ * // `boolean` custom field of the Seller, declared in `CustomSellerFields`.
  * export class TrustedSellerListingApprovalStrategy implements ListingApprovalStrategy {
  *     getInitialStatus(ctx: RequestContext, input: ListingApprovalInput) {
  *         return input.seller.customFields.trusted ? ListingStatus.APPROVED : ListingStatus.PENDING;

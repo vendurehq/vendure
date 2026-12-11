@@ -56,8 +56,9 @@ const SELLER_ROW_PARENTS: Readonly<Record<string, string>> = {
 };
 
 /**
- * The Owned entity types whose global rows a Seller reads, by entity name: the platform's one
- * taxonomy, which a Seller uses on its own Products but does not own: a Seller owns no Facets.
+ * The Owned entity types whose global rows a Seller reads, by entity name, as `SELLER_ROW_PARENTS`
+ * lists its types. They are the platform's taxonomy, which a Seller uses on its own Products. A
+ * Seller owns no Facets.
  */
 const SELLER_READS_GLOBAL_ROWS: ReadonlySet<string> = new Set(['Facet', 'FacetValue']);
 
@@ -141,9 +142,9 @@ export function readsSellerRowsOnly(ctx: RequestContext | undefined): boolean {
 /**
  * @description
  * Limits the query to the rows of the context's Seller, as {@link SellerReadShape} defines them:
- * the rows it owns (and the global Facets and FacetValues), the children of those, and its records,
- * which a context with a Store reads in that Store only. An entity type with no rows of a Seller matches nothing. Returns false in that
- * case, so a caller may skip the query.
+ * the rows it owns (and the global Facets and FacetValues), the children of those, and its
+ * records, which a context with a Store reads in that Store only. An entity type with no rows of a
+ * Seller matches nothing. Returns false in that case, so a caller may skip the query.
  *
  * @internal
  */
