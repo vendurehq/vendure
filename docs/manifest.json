@@ -1964,7 +1964,7 @@
                   "title": "AuthenticatedSession",
                   "slug": "authenticated-session",
                   "file": "docs/reference/typescript-api/entities/authenticated-session.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-11T14:08:18+01:00"
                 },
                 {
                   "title": "AuthenticationMethod",
@@ -2042,7 +2042,7 @@
                   "title": "CustomerImpersonationCode",
                   "slug": "customer-impersonation-code",
                   "file": "docs/reference/typescript-api/entities/customer-impersonation-code.mdx",
-                  "lastModified": "2026-12-07T10:24:16Z"
+                  "lastModified": "2026-12-11T14:08:18+01:00"
                 },
                 {
                   "title": "CustomerPool",
@@ -2958,7 +2958,7 @@
                   "title": "DeletedStoreMirrorOrphan",
                   "slug": "deleted-store-mirror-orphan",
                   "file": "docs/reference/typescript-api/migration/deleted-store-mirror-orphan.mdx",
-                  "lastModified": "2026-12-08T07:54:22Z"
+                  "lastModified": "2026-12-11T14:08:18+01:00"
                 },
                 {
                   "title": "DetectSellerChannels",
@@ -3438,7 +3438,7 @@
                   "title": "StoreMirrorDrift",
                   "slug": "store-mirror-drift",
                   "file": "docs/reference/typescript-api/migration/store-mirror-drift.mdx",
-                  "lastModified": "2026-12-08T07:54:22Z"
+                  "lastModified": "2026-12-11T14:08:18+01:00"
                 },
                 {
                   "title": "TimestampColumnToMigrate",
@@ -4496,7 +4496,7 @@
                   "title": "ChannelService",
                   "slug": "channel-service",
                   "file": "docs/reference/typescript-api/services/channel-service.mdx",
-                  "lastModified": "2026-12-11T13:40:20+01:00"
+                  "lastModified": "2026-12-11T14:08:18+01:00"
                 },
                 {
                   "title": "CollectionService",
@@ -4508,7 +4508,7 @@
                   "title": "CountryService",
                   "slug": "country-service",
                   "file": "docs/reference/typescript-api/services/country-service.mdx",
-                  "lastModified": "2026-12-06T10:11:30Z"
+                  "lastModified": "2026-12-11T14:08:18+01:00"
                 },
                 {
                   "title": "CustomerGroupService",
@@ -4526,7 +4526,7 @@
                   "title": "CustomerPoolService",
                   "slug": "customer-pool-service",
                   "file": "docs/reference/typescript-api/services/customer-pool-service.mdx",
-                  "lastModified": "2026-12-06T10:33:14Z"
+                  "lastModified": "2026-12-11T14:08:18+01:00"
                 },
                 {
                   "title": "CustomerService",
