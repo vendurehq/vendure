@@ -16,7 +16,7 @@
     "build:core-common": "nx run-many -t build -p @vendure/common,@vendure/core",
     "lint": "oxlint --fix",
     "lint:boundaries": "oxlint -c .oxlintrc.boundaries.json packages",
-    "format": "prettier --write --html-whitespace-sensitivity ignore",
+    "format": "oxfmt",
     "docs:generate-typescript-docs": "tsx scripts/docs/generate-typescript-docs.ts",
     "docs:compile-manifest": "bun run docs/scripts/compile-manifest.ts",
     "docs:build-cli": "nx run @vendure/cli:build",
@@ -61,10 +61,9 @@
     "husky": "^4.3.0",
     "lint-staged": "^10.5.4",
     "nx": "24.1.1",
+    "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",
     "oxlint-tsgolint": "^7.0.2009",
-    "prettier": "^3.2.5",
-    "prettier-plugin-organize-imports": "^4.1.0",
     "rollup": "^4.18.0",
     "tinybench": "^2.6.0",
     "tsx": "^4.23.15",
@@ -91,8 +90,7 @@
   "workspaces": [
     "packages/*",
     "tools/e2e",
-    "packages/cli/e2e/fixtures/ts5-project",
-    "scripts/tooling/typescript6"
+    "packages/cli/e2e/fixtures/ts5-project"
   ],
   "commitlint": {
     "extends": [

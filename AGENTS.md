@@ -14,6 +14,7 @@ Headless e-commerce framework. Nx monorepo with fixed versioning.
 - The dev-server imports packages via TypeScript paths, so rebuilds are picked up on restart
 - Switch DB with env var: `DB=postgres` or `DB=sqlite` before `bun run populate`
 - Lint with oxlint: `bun run lint`, or `bunx nx run <package>:lint`. The rules are in `.oxlintrc.json`, and `eslint-disable` comments still work. There is no ESLint config.
+- Format with oxfmt: `bun run format`, or `bunx oxfmt <files>`. The options are in `.oxfmtrc.json`. `prettier-ignore` comments still work.
 
 ## Plugin packages
 

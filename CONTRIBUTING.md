@@ -146,6 +146,8 @@ Each package has a scope tag in `nx.tags`. A local oxlint rule uses the tags to 
 
 The repository is linted with [oxlint](https://oxc.rs/docs/guide/usage/linter). `bun run lint` lints all packages, and `bunx nx run <package>:lint` lints one package. The type-aware rules run through `oxlint-tsgolint`. The rules are in [`.oxlintrc.json`](./.oxlintrc.json).
 
+The code is formatted with [oxfmt](https://oxc.rs/docs/guide/usage/formatter). Run `bun run format`. The options are in [`.oxfmtrc.json`](./.oxfmtrc.json). A commit runs oxlint and oxfmt on the staged files.
+
 ### 3. Start the docker containers
 
 All the necessary infrastructure is defined in the root [docker-compose.yml](./docker-compose.yml) file. At a minimum,

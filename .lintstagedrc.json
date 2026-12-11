@@ -1,5 +1,5 @@
 {
-    "packages/!(dev-server)/**/*.ts": ["oxlint --fix", "npm run format", "git add"],
+    "packages/!(dev-server)/**/*.ts": ["oxlint --fix", "oxfmt", "git add"],
     "packages/dashboard/src/lib/**/*.{ts,tsx}": [
         "node packages/dashboard/scripts/check-lib-imports.js",
         "git add"
