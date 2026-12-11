@@ -237,7 +237,17 @@ describe('getScopeRefusal()', () => {
         });
         const store = { kind: 'STORE' as const, storeId: '2' };
         expect(getScopeRefusal(fieldError(['activeScope']), store)).toBe('scope');
+        expect(getScopeRefusal(fieldError([]), store)).toBe('scope');
         expect(getScopeRefusal(fieldError(['activeScope', 'store', 'pool']), store)).toBeUndefined();
+        // A refusal after an error in a field is still a refusal
+        const both = {
+            extensions: { code: 'FORBIDDEN' },
+            fieldErrors: [
+                { path: ['activeScope', 'store', 'pool'], extensions: { code: 'FORBIDDEN' } },
+                { path: ['activeScope'], extensions: { code: 'ENTITY_NOT_FOUND' } },
+            ],
+        };
+        expect(getScopeRefusal(both, store)).toBe('scope');
     });
 });
 
@@ -259,11 +269,20 @@ describe('chooseLoginScope() with a Dashboard before 4.0.0', () => {
 });
 
 describe('getStoreListHeaders()', () => {
-    it('reads the Stores of a Store admin in their first Store, and of other admins in no scope', () => {
+    it('reads the Stores of a Store admin in their first Store', () => {
         expect(getStoreListHeaders(storeAdmin, 'vendure-store')).toEqual({ 'vendure-store': '2' });
+    });
+
+    it('reads the Stores of a global admin in no scope, also when they cover a Store', () => {
         expect(
             getStoreListHeaders({ global: true, storeIds: ['2'], sellerIds: [] }, 'vendure-store'),
         ).toBeUndefined();
+    });
+
+    it('reads the Stores of an admin of no Store in no scope', () => {
         expect(getStoreListHeaders(sellerAdmin, 'vendure-store')).toBeUndefined();
+        expect(
+            getStoreListHeaders({ global: false, storeIds: [], sellerIds: [] }, 'vendure-store'),
+        ).toBeUndefined();
     });
 });

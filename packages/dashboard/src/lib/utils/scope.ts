@@ -257,6 +257,11 @@ export function chooseLoginScope(
     });
 }
 
+type GraphQLErrorLike = { extensions?: { code?: unknown; vendureCode?: unknown } };
+
+/** The length of the path of an error in a root field of a query, such as `['activeScope']`. */
+const ROOT_FIELD_PATH_LENGTH = 1;
+
 /**
  * Tells whether the server refused the scope of a request: `'scope'` when the administrator does
  * not cover its Store or Seller, or it does not exist, and `'market'` when the Store has no Market
@@ -268,14 +273,14 @@ export function getScopeRefusal(
     error: unknown,
     scope: DashboardScope | undefined,
 ): 'scope' | 'market' | undefined {
-    const { extensions, fieldErrors } =
-        (error as {
-            extensions?: { code?: unknown; vendureCode?: unknown };
-            fieldErrors?: Array<{ path?: readonly unknown[] }>;
-        } | null) ?? {};
-    if ((fieldErrors?.[0]?.path?.length ?? 0) > 1) {
-        return undefined;
-    }
+    const requestError = error as
+        | (GraphQLErrorLike & { fieldErrors?: Array<GraphQLErrorLike & { path?: readonly unknown[] }> })
+        | null;
+    // A refused scope fails the query's root field, or the whole request with no path
+    const scopeError = requestError?.fieldErrors
+        ? requestError.fieldErrors.find(e => (e.path?.length ?? 0) <= ROOT_FIELD_PATH_LENGTH)
+        : requestError;
+    const extensions = scopeError?.extensions;
     if (extensions?.code === 'FORBIDDEN' || extensions?.code === 'ENTITY_NOT_FOUND') {
         return 'scope';
     }

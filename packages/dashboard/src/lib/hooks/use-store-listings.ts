@@ -16,11 +16,12 @@ import { PagedListState, SCOPE_LIST_PAGE_SIZE, usePagedList } from '@/vdb/hooks/
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
 import {
     hasAllowedPermissionInScope,
     hasAllowedPermissionInStore,
 } from '@/vdb/utils/permissions-in-store.js';
-import { getScopeCoverage, getScopeKey, getStoreListHeaders } from '@/vdb/utils/scope.js';
+import { getScopeKey } from '@/vdb/utils/scope.js';
 import {
     filterRowsForActiveScope,
     SellerListingStatus,
@@ -34,7 +35,6 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import { useDebounce } from '@uidotdev/usehooks';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
-import { uiConfig } from 'virtual:vendure-ui-config';
 
 export type { SellerListingStatus, StoreListingAction, StoreListingStatus };
 
@@ -608,10 +608,7 @@ export function useStorePickerOptions(
     const { scope } = useScope();
     const scopesByName = usePermissionScopesByName();
     const isGlobalScope = scope?.kind === 'GLOBAL';
-    const storeHeaders = useMemo(
-        () => getStoreListHeaders(getScopeCoverage(scopes), uiConfig.api.storeHeaderKey),
-        [scopes],
-    );
+    const storeHeaders = useStoreListHeaders();
 
     const fetchPage = useCallback(
         async (skip: number, term: string) => {
@@ -624,7 +621,7 @@ export function useStorePickerOptions(
             const result = await api.query(
                 scopeStoreOptionsDocument,
                 { options: { skip, take: SCOPE_LIST_PAGE_SIZE, sort: { id: 'ASC' }, filter } },
-                storeHeaders ?? WITHOUT_SCOPE_HEADERS,
+                storeHeaders,
             );
             return result.stores;
         },

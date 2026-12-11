@@ -8,15 +8,13 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
-import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
+import { api } from '@/vdb/graphql/api.js';
 import { scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
-import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
-import { getScopeCoverage, getStoreListHeaders } from '@/vdb/utils/scope.js';
+import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
-import { uiConfig } from 'virtual:vendure-ui-config';
 
 export const CHANNEL_COLORS_STORE_LIMIT = 1000;
 
@@ -63,9 +61,7 @@ interface ChannelColorsDialogProps {
 export function ChannelColorsDialog({ channels, open, onOpenChange }: ChannelColorsDialogProps) {
     const { getColor, canEdit, isAvailable } = useChannelColors();
     const { stores } = useScope();
-    const { scopes } = useAuth();
-    const storeHeaders =
-        getStoreListHeaders(getScopeCoverage(scopes), uiConfig.api.storeHeaderKey) ?? WITHOUT_SCOPE_HEADERS;
+    const storeHeaders = useStoreListHeaders();
     const { data: allStoreOptions } = useQuery({
         queryKey: ['channelColorsDialogStores', storeHeaders],
         queryFn: () => loadAllStoreOptions((skip, take) => fetchStoreOptionsPage(storeHeaders, skip, take)),
