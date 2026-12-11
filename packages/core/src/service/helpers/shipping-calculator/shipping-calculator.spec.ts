@@ -12,8 +12,8 @@ import { ShippingCalculator, shippingSelectionsKept } from './shipping-calculato
 
 describe('ShippingCalculator.getQuotes()', () => {
     const sellerService = {
-        getTaxOriginCountryCode: (_ctx: RequestContext, sellerId: ID) =>
-            Promise.resolve(String(sellerId) === '5' ? 'AT' : undefined),
+        getTaxOrigin: (_ctx: RequestContext, sellerId: ID) =>
+            Promise.resolve({ sellerId, countryCode: String(sellerId) === '5' ? 'AT' : undefined }),
     } as unknown as SellerService;
     const calculator = new ShippingCalculator({} as ShippingMethodService, sellerService);
     const ctx = {} as RequestContext;

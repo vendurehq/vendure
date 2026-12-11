@@ -400,7 +400,8 @@ let originTaxRateService: TaxRateService;
 /**
  * Taxes the shipping of a Seller's method from the Seller's tax origin, as the ShippingCalculator
  * docs show. A Store's method gets no origin, and is taxed at the configured rate. The price is net,
- * so the rate shows in `priceWithTax`.
+ * so the rate shows in `priceWithTax`. Like the suite's TaxZoneStrategy, it keeps the Market's
+ * default tax Zone and takes the country from the origin.
  */
 const originRateShippingCalculator = new ShippingCalculator({
     code: 'origin-rate-calculator',

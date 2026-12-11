@@ -331,8 +331,8 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     }
 
     private async determineSellerTaxTarget(ctx: RequestContext, order: Order, sellerId: ID) {
-        const countryCode = await this.sellerService.getTaxOriginCountryCode(ctx, sellerId);
-        return this.orderTaxTargetResolver.determineTaxTarget(ctx, order, { sellerId, countryCode });
+        const origin = await this.sellerService.getTaxOrigin(ctx, sellerId);
+        return this.orderTaxTargetResolver.determineTaxTarget(ctx, order, origin);
     }
 
     /**

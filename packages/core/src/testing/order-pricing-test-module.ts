@@ -1,5 +1,6 @@
 import { ModuleRef } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../api/common/request-context';
 import { RequestContextCacheService } from '../cache/request-context-cache.service';
@@ -62,7 +63,11 @@ export async function createOrderPricingTestModule() {
             // No golden order has a Seller's line, so no Seller has a tax origin
             {
                 provide: SellerService,
-                useValue: { getTaxOriginCountryCode: () => Promise.resolve(undefined) },
+                useValue: {
+                    getTaxOriginCountryCode: () => Promise.resolve(undefined),
+                    getTaxOrigin: (ctx: unknown, sellerId: ID) =>
+                        Promise.resolve({ sellerId, countryCode: undefined }),
+                },
             },
             { provide: ListQueryBuilder, useValue: {} },
             { provide: ConfigService, useClass: MockConfigService },

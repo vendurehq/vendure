@@ -93,8 +93,8 @@ describe('DefaultOrderPricingStrategy', () => {
                 {
                     provide: SellerService,
                     useValue: {
-                        getTaxOriginCountryCode: (ctx: RequestContext, sellerId: ID) =>
-                            Promise.resolve(sellerOrigins.get(String(sellerId))),
+                        getTaxOrigin: (ctx: RequestContext, sellerId: ID) =>
+                            Promise.resolve({ sellerId, countryCode: sellerOrigins.get(String(sellerId)) }),
                     },
                 },
                 { provide: ListQueryBuilder, useValue: {} },

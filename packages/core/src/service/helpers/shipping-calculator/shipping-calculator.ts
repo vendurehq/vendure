@@ -175,7 +175,7 @@ export class ShippingCalculator {
         if (sellerId == null) {
             return undefined;
         }
-        return { sellerId, countryCode: await this.sellerService.getTaxOriginCountryCode(ctx, sellerId) };
+        return this.sellerService.getTaxOrigin(ctx, sellerId);
     }
 
     /**
