@@ -8,6 +8,7 @@ import { RequestContextCacheService } from '../../cache/request-context-cache.se
 import { EntityNotFoundError, ForbiddenError, UserInputError } from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -54,6 +55,7 @@ export class ListingService {
         private customFieldRelationService: CustomFieldRelationService,
         private requestContextCache: RequestContextCacheService,
         private slugValidator: SlugValidator,
+        private configService: ConfigService,
     ) {}
 
     /**
@@ -90,9 +92,10 @@ export class ListingService {
 
     /**
      * @description
-     * Creates the Listing of a Seller for a ProductVariant in a Store, as `PENDING`. The Store
-     * defaults to the context's Store. A Store context creates Listings in its own Store only, and
-     * a Listing of a Seller is unique per variant and Store.
+     * Creates the Listing of a Seller for a ProductVariant in a Store, with the status which the
+     * {@link ListingApprovalStrategy} gives it: `PENDING` by default. The Store defaults to the
+     * context's Store. A Store context creates Listings in its own Store only, and a Listing of a
+     * Seller is unique per variant and Store.
      *
      * The variant's Product must be global, owned by the Store, or owned by the Seller: a Seller
      * never sells another Seller's Product.
@@ -140,18 +143,26 @@ export class ListingService {
         if (existing) {
             throw new UserInputError('error.listing-already-exists', { productVariantId: variant.id });
         }
-        // TODO(v4-channels P6-1): provisional (Q8), a Seller's Listing always starts PENDING, with no approval strategy.
+        const { listingApprovalStrategy } = this.configService.catalogOptions;
+        const status = await listingApprovalStrategy.getInitialStatus(ctx, {
+            productVariant: variant,
+            storeId,
+            seller,
+        });
+        if (status === ListingStatus.APPROVED) {
+            await this.assertCanBeApproved(ctx, variant, storeId);
+        }
         const saved = await repository.save(
             new Listing({
                 productVariantId: variant.id,
                 storeId,
                 sellerId: seller.id,
-                status: ListingStatus.PENDING,
+                status,
                 customFields: input.customFields ?? {},
             }),
         );
         await this.customFieldRelationService.updateRelations(ctx, Listing, input, saved);
-        await this.publish(ctx, saved, variant, seller, { before: null, after: ListingStatus.PENDING });
+        await this.publish(ctx, saved, variant, seller, { before: null, after: status });
         return assertFound(this.findOne(ctx, saved.id));
     }
 
@@ -189,14 +200,7 @@ export class ListingService {
         ]);
         if (before !== status) {
             if (status === ListingStatus.APPROVED) {
-                // An approved Listing puts the variant's Product in the Store, so its slug must
-                // not clash with one there
-                await this.slugValidator.assertNoConflictsInChannel(
-                    ctx,
-                    ProductTranslation,
-                    [variant.productId],
-                    listing.storeId,
-                );
+                await this.assertCanBeApproved(ctx, variant, listing.storeId);
             }
             listing.status = status;
             await this.connection.getRepository(ctx, Listing).save(listing, { reload: false });
@@ -232,6 +236,19 @@ export class ListingService {
                 this.connection.getRepository(ctx, Listing).exists({
                     where: { productVariantId, storeId, sellerId, status: ListingStatus.APPROVED },
                 }),
+        );
+    }
+
+    /**
+     * An approved Listing puts the variant's Product in the Store, so its slug must not clash with
+     * one there.
+     */
+    private assertCanBeApproved(ctx: RequestContext, variant: ProductVariant, storeId: ID): Promise<void> {
+        return this.slugValidator.assertNoConflictsInChannel(
+            ctx,
+            ProductTranslation,
+            [variant.productId],
+            storeId,
         );
     }
 

@@ -7,6 +7,7 @@ import { omit } from '@vendure/common/lib/omit';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
     DefaultAssetImportStrategy,
+    Facet,
     FacetValue,
     Importer,
     Listing,
@@ -830,7 +831,8 @@ describe('Import resolver', () => {
         });
 
         // A Seller import writes no Store rows, also in a context with a Store, and reports the
-        // Store-scoped values and the Facets it does not write: a Seller cannot use a Facet
+        // Store-scoped values it does not write. It assigns the global Facet values, and creates
+        // none, since a Seller owns no Facets
         it('a Seller import writes Seller-owned rows and no Store rows', async () => {
             const seller = await repository(Seller).save(new Seller({ name: 'CSV import seller' }));
             await repository(PriceList).save(
@@ -856,7 +858,8 @@ describe('Import resolver', () => {
             expect(result.errors).toEqual([
                 'The Store-scoped custom field "ProductVariant.storeNote" is not imported in a global ' +
                     'or a Seller context. Import it in the context of the Store it is for.',
-                'Facets are not imported in a Seller context, so the rows were imported without them.',
+                'The Facet value "origin:Mars" does not exist. A Seller import only assigns existing ' +
+                    'global Facet values, so it was not assigned',
             ]);
             expect(result.imported).toBe(1);
 
@@ -866,9 +869,19 @@ describe('Import resolver', () => {
             expect(await repository(Listing).countBy({ productVariantId: lamp.id })).toBe(0);
             const product = await repository(Product).findOneOrFail({
                 where: { id: lamp.productId },
-                relations: { facetValues: true },
+                relations: { facetValues: { facet: true } },
             });
-            expect(product.facetValues).toEqual([]);
+            const variant = await repository(ProductVariant).findOneOrFail({
+                where: { id: lamp.id },
+                relations: { facetValues: { facet: true } },
+            });
+            for (const facetValues of [product.facetValues, variant.facetValues]) {
+                expect(
+                    facetValues.map(fv => [fv.facet.code, fv.code, fv.ownerStoreId, fv.ownerSellerId]),
+                ).toEqual([['brand', 'steam', null, null]]);
+            }
+            // Nothing was created for the missing value
+            expect(await repository(Facet).countBy({ code: 'origin' })).toBe(0);
         });
 
         it('reimporting shared option groups reuses them', async () => {

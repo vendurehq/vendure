@@ -216,7 +216,6 @@ export class StockLocationService {
                               () => this.getStockLocationList(ctx, SalesChannel, salesChannelId),
                           ),
                 ]);
-                // TODO(v4-channels P6-1): provisional (Q7), a list narrows a Seller's locations only if it names some of them.
                 const narrowing = (list: StockLocation[]) =>
                     sellerId == null
                         ? list

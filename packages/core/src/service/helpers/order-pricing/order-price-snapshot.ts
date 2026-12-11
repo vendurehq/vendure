@@ -641,6 +641,7 @@ export function storeOrderPriceSnapshot(
     order.currencyCode = workingCopy.currencyCode;
     order.taxZoneId = workingCopy.taxZoneId;
     order.taxCountryCode = workingCopy.taxCountryCode;
+    order.sellerTaxTargets = workingCopy.sellerTaxTargets;
     (order.lines ?? []).forEach((line, i) => {
         const source = findPart(workingCopy.lines, line.id, i);
         if (!source) {

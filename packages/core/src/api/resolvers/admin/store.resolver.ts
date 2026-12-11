@@ -10,27 +10,14 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { PaginatedList } from '@vendure/common/lib/shared-types';
 
-import { Market } from '../../../entity/market/market.entity';
-import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { StoreService } from '../../../service/services/store.service';
+import { ActiveScope } from '../../common/active-scope';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
-
-/**
- * The scope of an Admin API request, as the ActiveScope type returns it.
- */
-interface ActiveScope {
-    isGlobal: boolean;
-    store?: Store;
-    market?: Market;
-    salesChannel?: SalesChannel;
-    seller?: Seller;
-}
 
 @Resolver('Store')
 export class StoreResolver {

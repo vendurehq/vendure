@@ -1,6 +1,7 @@
 import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
+import { unique } from '@vendure/common/lib/unique';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
@@ -114,13 +115,14 @@ export interface DefaultOrderPricingStrategyOptions {
  * replaces the strategies of steps 1, 2 and 5 for this instance.
  *
  * The lines of a {@link Seller} are taxed at the tax target that the {@link TaxZoneStrategy}
- * gives for the Seller's {@link TaxOrigin}. That target is not stored on the Order, so on a
- * placed Order, when one line of a Seller changes, every line of that Seller is taxed again at
- * the current rates, rather than only the changed one. For the same reason, when a Seller's tax
- * origin changes, the lines of a cart are taxed at the new rates, but with tax-inclusive prices
- * their prices are not converted between gross and net, as they are when the Order's own tax
- * target changes. A Seller's shipping lines are taxed at the rate of their ShippingMethod's
- * calculator, not from the Seller's origin.
+ * gives for the Seller's {@link TaxOrigin}. The target of each Seller is stored on the Order as
+ * `sellerTaxTargets`, as the Order's own target is stored as `taxZoneId` and `taxCountryCode`.
+ * In a Market whose prices include tax, when a Seller's target changes while the Order is a
+ * cart, for example because the Seller's origin changed, the Seller's lines are priced again, so
+ * that their prices are converted between gross and net. The other lines are not. A placed Order
+ * keeps the tax its lines were paid with: only a changed line takes the Seller's current target.
+ * A Seller's shipping lines are taxed at the rate that their ShippingMethod's calculator returns:
+ * the calculator gets the Seller's TaxOrigin, so it can rate from it.
  *
  * @docsCategory orders
  * @since 4.0.0
@@ -197,17 +199,26 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         // The charges as stored, before step 1 replaces them with the strategy's new answer, so an
         // unchanged line of a placed order keeps the tax its charges were paid with.
         const storedCharges = new Map(order.lines.map(line => [line, line.charges ?? []]));
+        // Before step 1, which prices a Seller's lines again when the Seller's target changed
+        const sellerTargets = await this.resolveSellerTaxTargets(ctx, order);
         // Step 1: line prices
         if (input.priceLines !== false) {
-            await this.priceLines(ctx, order, input.changedLineIds);
+            await this.priceLines(ctx, order, input.changedLineIds, sellerTargets);
         }
         const taxTarget = await this.resolveTaxTarget(ctx, order);
         // Read before step 2 sets the rates of every part without their amounts.
         const paidParts = this.keepsPaidTax(input, taxTarget) ? paidPartTaxes(order) : new Map();
         // Step 2: tax for promotions, from the rates
         const keepsPaidRates = this.paidRateKeeper(input, taxTarget);
-        const paidTaxLines = await this.applyRates(ctx, input, taxTarget, keepsPaidRates, storedCharges);
-        const keptLines = this.keptLinesBeforePromotions(input, taxTarget, keepsPaidRates);
+        const paidTaxLines = await this.applyRates(
+            ctx,
+            input,
+            taxTarget,
+            sellerTargets,
+            keepsPaidRates,
+            storedCharges,
+        );
+        const keptLines = this.keptLinesBeforePromotions(input, taxTarget);
         // Step 3: promotions
         await this.applyPromotionsStep(deps, ctx, input, freezePromotions);
         // Step 4: shipping, then the shipping promotions
@@ -234,13 +245,11 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * The lines that keep their stored values (`input.keptLines`), with their adjustments before
-     * the promotions step. None when the tax is recalculated or the tax target changed, and no
-     * line of a Seller whose lines are rated again.
+     * the promotions step. None when the tax is recalculated or the tax target changed.
      */
     private keptLinesBeforePromotions(
         input: OrderPricingInput,
         taxTarget: TaxTarget,
-        keepsPaidRates: (line: OrderLine) => boolean,
     ): Map<OrderLine, { result: OrderLinePriceResult; adjustments: string }> {
         const kept = new Map<OrderLine, { result: OrderLinePriceResult; adjustments: string }>();
         if (input.options.recalculateTax === true || taxTarget.changed) {
@@ -248,7 +257,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         }
         for (const result of input.keptLines ?? []) {
             const line = input.order.lines.find(l => idsAreEqual(l.id, result.orderLineId));
-            if (line && (line.sellerId == null || keepsPaidRates(line))) {
+            if (line) {
                 kept.set(line, { result, adjustments: adjustmentsKey(line) });
             }
         }
@@ -265,24 +274,16 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * Whether a line of a placed order keeps the rates it was paid with: a line that didn't change
-     * and has rates, when the order keeps its paid tax. A Seller's lines are taxed from the
-     * Seller's tax origin, whose tax target is not stored on the Order, so a change of the origin
-     * since the order was placed can't be seen. When one line of a Seller is rated again, every
-     * line of that Seller is, so that they all have the rates of the current origin.
+     * and has rates, when the order keeps its paid tax. This holds for a Seller's lines too: a
+     * change of the Seller's tax origin after the order was placed is a change of the Seller's
+     * settings, not of the order, so it doesn't change the tax that was paid. A changed line takes
+     * the Seller's current target.
      */
     private paidRateKeeper(input: OrderPricingInput, taxTarget: TaxTarget): (line: OrderLine) => boolean {
         if (!this.keepsPaidTax(input, taxTarget)) {
             return () => false;
         }
-        const keepsOwnRates = (line: OrderLine) =>
-            !!line.taxLines?.length && !input.changedLineIds.some(id => idsAreEqual(id, line.id));
-        const reratedSellers = new Set(
-            input.order.lines
-                .filter(line => line.sellerId != null && !keepsOwnRates(line))
-                .map(line => String(line.sellerId)),
-        );
-        return line =>
-            keepsOwnRates(line) && (line.sellerId == null || !reratedSellers.has(String(line.sellerId)));
+        return line => !!line.taxLines?.length && !input.changedLineIds.some(id => idsAreEqual(id, line.id));
     }
 
     /** The tax target, resolved by OrderTaxTargetResolver, and stored on the Order when it changed. */
@@ -297,6 +298,44 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
     }
 
     /**
+     * The tax target of each Seller with lines on the Order: the one that the TaxZoneStrategy
+     * gives for the Seller's tax origin, and, for a cart, whether it changed since the Order was
+     * last priced. A placed Order keeps the tax its lines were paid with (see paidRateKeeper()),
+     * so there a change counts for nothing. The targets are stored on the Order, replacing those
+     * of Sellers with no lines left.
+     */
+    private async resolveSellerTaxTargets(ctx: RequestContext, order: Order): Promise<SellerTaxTargets> {
+        const sellerIds = unique(order.lines.map(line => line.sellerId).filter((id): id is ID => id != null));
+        const entries = await Promise.all(
+            sellerIds.map(async sellerId => {
+                const target = await this.determineSellerTaxTarget(ctx, order, sellerId);
+                const changed =
+                    !order.orderPlacedAt &&
+                    this.orderTaxTargetResolver.sellerTaxTargetChanged(
+                        order,
+                        sellerId,
+                        target.zone,
+                        target.countryCode,
+                    );
+                return [String(sellerId), { ...target, sellerId, changed }] as const;
+            }),
+        );
+        order.sellerTaxTargets = entries.length
+            ? entries.map(([, target]) => ({
+                  sellerId: target.sellerId,
+                  taxZoneId: target.zone.id,
+                  taxCountryCode: target.countryCode ?? '',
+              }))
+            : null;
+        return new Map(entries);
+    }
+
+    private async determineSellerTaxTarget(ctx: RequestContext, order: Order, sellerId: ID) {
+        const origin = await this.sellerService.getTaxOrigin(ctx, sellerId);
+        return this.orderTaxTargetResolver.determineTaxTarget(ctx, order, origin);
+    }
+
+    /**
      * Step 2. Sets the rates of every part, for promotions and shipping to see, with the tax that
      * they give on the current values.
      * Returns the tax that the unchanged lines of a placed order were paid with, read from their
@@ -306,11 +345,12 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         ctx: RequestContext,
         input: OrderPricingInput,
         taxTarget: TaxTarget,
+        sellerTargets: SellerTaxTargets,
         keepsPaidRates: (line: OrderLine) => boolean,
         storedCharges: Map<OrderLine, PricedCharge[]>,
     ): Promise<Map<OrderLine, PaidTax>> {
         const { order } = input;
-        const getTaxRate = this.taxRateGetter(ctx, order, taxTarget);
+        const getTaxRate = this.taxRateGetter(ctx, order, taxTarget, sellerTargets);
         const taxLineCalculationStrategy = this.taxLineCalculationStrategy();
         // A placed order keeps the rates it was paid with: only the lines that changed, and lines
         // without a rate, are rated again, unless `recalculateTax` is set or the tax target
@@ -349,12 +389,13 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
 
     /**
      * Returns the TaxRate of a line: from the Order's tax target, or for a Seller's line from the
-     * target that the TaxZoneStrategy gives for the Seller's tax origin.
+     * Seller's tax target.
      */
     private taxRateGetter(
         ctx: RequestContext,
         order: Order,
         taxTarget: TaxTarget,
+        sellerTargets: SellerTaxTargets,
     ): (line: OrderLine) => Promise<TaxRate> {
         const shopGetter = this.orderTaxTargetResolver.createTaxRateGetter(
             ctx,
@@ -363,10 +404,10 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         );
         const sellerGetters = new Map<string, Promise<(taxCategoryId: ID) => Promise<TaxRate>>>();
         const sellerGetter = async (sellerId: ID) => {
-            const countryCode = await this.sellerService.getTaxOriginCountryCode(ctx, sellerId);
-            const { zone, countryCode: taxCountryCode } =
-                await this.orderTaxTargetResolver.determineTaxTarget(ctx, order, { sellerId, countryCode });
-            return this.orderTaxTargetResolver.createTaxRateGetter(ctx, zone, taxCountryCode);
+            const { zone, countryCode } =
+                sellerTargets.get(String(sellerId)) ??
+                (await this.determineSellerTaxTarget(ctx, order, sellerId));
+            return this.orderTaxTargetResolver.createTaxRateGetter(ctx, zone, countryCode);
         };
         return async line => {
             if (line.sellerId == null) {
@@ -511,8 +552,17 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
      * Order on every run, because a change anywhere, such as to the shipping address or the
      * customer, can change an external system's price of any line. On a placed Order it gets every
      * line whenever a line changes. Otherwise only the changed lines are priced.
+     *
+     * In a Market whose prices include tax, a change of the tax target turns a tax-inclusive
+     * price into a net price, or back, so the shop's lines are priced again when the Order's
+     * target changed, and a cart's lines of a Seller when the Seller's target changed.
      */
-    private async priceLines(ctx: RequestContext, order: Order, changedLineIds: ID[]) {
+    private async priceLines(
+        ctx: RequestContext,
+        order: Order,
+        changedLineIds: ID[],
+        sellerTargets: SellerTaxTargets,
+    ) {
         const { setOrderLinePrices } = await import('../../service/helpers/utils/set-order-line-price.js');
         const { getOrderLinePriceEntries, withOtherLinesOfGroups } =
             await import('../../service/helpers/utils/order-line-price-entries.js');
@@ -524,15 +574,21 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         if (currencyChanged) {
             order.currencyCode = ctx.requireCurrencyCode();
         }
-        // TODO(v4-channels P6-5): a Seller's tax target is not stored, so a change of its origin doesn't price its tax-inclusive cart lines again.
-        const taxTargetChanged =
-            ctx.requireMarket().pricesIncludeTax &&
+        const { pricesIncludeTax } = ctx.requireMarket();
+        const shopTargetChanged =
+            pricesIncludeTax &&
             (await this.orderTaxTargetResolver.taxTargetChangedSinceLastCalculation(ctx, order));
-        let lines = order.lines.filter(line => changedLineIds.some(id => idsAreEqual(id, line.id)));
+        const taxTargetChanged = (line: OrderLine) =>
+            line.sellerId == null
+                ? shopTargetChanged
+                : pricesIncludeTax && sellerTargetChanged(sellerTargets, line);
+        let lines = order.lines.filter(
+            line => changedLineIds.some(id => idsAreEqual(id, line.id)) || taxTargetChanged(line),
+        );
         const quotesEveryLine =
             (lines.length > 0 || !order.orderPlacedAt) &&
             !!orderItemPriceCalculationStrategy?.calculateLinePrices;
-        if (currencyChanged || taxTargetChanged || quotesEveryLine) {
+        if (currencyChanged || quotesEveryLine) {
             lines = order.lines;
         }
         if (!lines.length) {
@@ -552,10 +608,13 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
         await setOrderLinePrices(ctx, orderItemPriceCalculationStrategy, order, entries, {
             changedPriceHandling: changedPriceHandlingStrategy,
             currencyChanged,
-            beforePriceComparison:
-                taxTargetChanged && !currencyChanged
-                    ? (line, price) => this.orderTaxTargetResolver.convertInitialListPrice(ctx, line, price)
-                    : undefined,
+            beforePriceComparison: currencyChanged
+                ? undefined
+                : async (line, price) => {
+                      if (taxTargetChanged(line)) {
+                          await this.orderTaxTargetResolver.convertInitialListPrice(ctx, line, price);
+                      }
+                  },
         });
     }
 
@@ -600,7 +659,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
                 });
                 continue;
             }
-            const quotes = await shippingMethod.applyQuotes(ctx, order);
+            const quotes = await deps.shippingCalculator.getQuotes(ctx, order, shippingMethod);
             const result = findShippingOption(quotes, shippingLine.shippingOptionCode);
             if (result) {
                 setShippingLineOption(shippingLine, shippingMethod, result);
@@ -952,6 +1011,14 @@ function paidAmounts(taxLines: StoredTaxLine[]): SnapshotTaxLine[] {
 
 /** The tax target of the Order, and whether it changed since the Order was last priced. */
 type TaxTarget = Awaited<ReturnType<OrderTaxTargetResolver['determineTaxTarget']>> & { changed: boolean };
+
+/** The tax target of each Seller with lines on the Order, by Seller id. */
+type SellerTaxTargets = Map<string, TaxTarget & { sellerId: ID }>;
+
+/** Whether the line is a Seller's whose tax target changed since the cart was last priced. */
+function sellerTargetChanged(sellerTargets: SellerTaxTargets, line: OrderLine): boolean {
+    return line.sellerId != null && sellerTargets.get(String(line.sellerId))?.changed === true;
+}
 
 /** The tax that a line of a placed order was paid with, and the priced state it was paid for. */
 interface PaidTax {

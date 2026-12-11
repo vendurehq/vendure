@@ -33,6 +33,7 @@ import { EventBus } from '../../../event-bus/event-bus';
 import {
     createOrder,
     createRequestContext,
+    mockShippingCalculator,
     MockTaxRateService,
     taxCategoryReduced,
     taxCategoryStandard,
@@ -385,7 +386,7 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
                     { provide: TransactionalConnection, useValue: {} },
                     RequestContextCacheService,
                     { provide: TaxRateService, useClass: MockTaxRateService },
-                    { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
+                    { provide: ShippingCalculator, useValue: mockShippingCalculator() },
                     {
                         provide: ShippingMethodService,
                         useValue: {
@@ -2754,7 +2755,7 @@ async function createTestModule() {
             { provide: TransactionalConnection, useValue: {} },
             RequestContextCacheService,
             { provide: TaxRateService, useClass: MockTaxRateService },
-            { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
+            { provide: ShippingCalculator, useValue: mockShippingCalculator() },
             {
                 provide: ShippingMethodService,
                 useValue: {

@@ -138,7 +138,15 @@ export const DEFAULT_PERMISSIONS: PermissionDefinition[] = [
     new CrudPermissionDefinition('CustomerGroup', { scopes: GLOBAL_STORE }),
     // CustomerPools are global-only: the permissions grant nothing in a Store or Seller role.
     new CrudPermissionDefinition('CustomerPool', { scopes: GLOBAL_ONLY }),
-    new CrudPermissionDefinition('Facet', { scopes: GLOBAL_STORE }),
+    // A Seller reads the global Facets to use them on its own Products, and owns none
+    new CrudPermissionDefinition('Facet', {
+        scopes: {
+            create: GLOBAL_STORE,
+            read: GLOBAL_STORE_SELLER,
+            update: GLOBAL_STORE,
+            delete: GLOBAL_STORE,
+        },
+    }),
     new CrudPermissionDefinition('Market', { scopes: GLOBAL_STORE }),
     new CrudPermissionDefinition('Order', { scopes: GLOBAL_STORE_SELLER }),
     new CrudPermissionDefinition('PaymentMethod', { scopes: GLOBAL_STORE }),

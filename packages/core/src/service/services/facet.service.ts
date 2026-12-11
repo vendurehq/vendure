@@ -159,10 +159,11 @@ export class FacetService {
         const languageCodes = getFallbackLanguageCodes(ctx, this.configService.defaultLanguageCode, lang);
 
         // A code is unique per owner. A Store finds its own Facet first, then the global one. A
-        // global context finds the global one.
-        const owners: EntityOwner[] = ctx.isGlobal
-            ? [{ kind: 'global' }]
-            : [{ kind: 'store', storeId: ctx.storeId }, { kind: 'global' }];
+        // global context and a Seller context, which owns no Facets, find the global one.
+        const owners: EntityOwner[] =
+            ctx.isGlobal || ctx.isSellerContext
+                ? [{ kind: 'global' }]
+                : [{ kind: 'store', storeId: ctx.storeId }, { kind: 'global' }];
         const candidates = await repository.find({
             where: owners.map(owner =>
                 owner.kind === 'store'

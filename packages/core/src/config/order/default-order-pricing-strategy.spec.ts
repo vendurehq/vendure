@@ -29,6 +29,7 @@ import { ZoneService } from '../../service/services/zone.service';
 import {
     createOrder,
     createRequestContext,
+    mockShippingCalculator,
     MockTaxRateService,
     taxCategoryReduced,
     taxCategoryStandard,
@@ -75,7 +76,7 @@ describe('DefaultOrderPricingStrategy', () => {
                 { provide: TransactionalConnection, useValue: {} },
                 RequestContextCacheService,
                 { provide: TaxRateService, useClass: MockTaxRateService },
-                { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
+                { provide: ShippingCalculator, useValue: mockShippingCalculator() },
                 {
                     provide: ShippingMethodService,
                     useValue: {
@@ -92,8 +93,8 @@ describe('DefaultOrderPricingStrategy', () => {
                 {
                     provide: SellerService,
                     useValue: {
-                        getTaxOriginCountryCode: (ctx: RequestContext, sellerId: ID) =>
-                            Promise.resolve(sellerOrigins.get(String(sellerId))),
+                        getTaxOrigin: (ctx: RequestContext, sellerId: ID) =>
+                            Promise.resolve({ sellerId, countryCode: sellerOrigins.get(String(sellerId)) }),
                     },
                 },
                 { provide: ListQueryBuilder, useValue: {} },
@@ -313,29 +314,47 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(lineRates(snapshot)).toEqual([[20], [20]]);
         });
 
-        it('on a placed Order, taxes every line of a Seller again when one of them changes', async () => {
+        it('stores the tax target of each Seller with lines on the Order', async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             sellerOrigins.set('5', 'XC');
-            sellerOrigins.set('6', 'XC');
-            const order = sellerOrder(ctx, [5, 5, 6, null]);
+            const order = sellerOrder(ctx, [5, null, 6]);
+            await runner.priceAndStore(ctx, order, run([]));
+            expect(order.sellerTaxTargets).toEqual([
+                { sellerId: 5, taxZoneId: order.taxZoneId, taxCountryCode: 'XC' },
+                { sellerId: 6, taxZoneId: order.taxZoneId, taxCountryCode: '' },
+            ]);
+            // A Seller with no lines left is forgotten
+            order.lines = order.lines.filter(line => line.sellerId !== 6);
+            await runner.priceAndStore(ctx, order, run([]));
+            expect(order.sellerTaxTargets).toEqual([
+                { sellerId: 5, taxZoneId: order.taxZoneId, taxCountryCode: 'XC' },
+            ]);
+        });
+
+        it("on a placed Order, keeps the paid rates of a Seller's lines after the Seller's origin changed", async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            sellerOrigins.set('5', 'XC');
+            const order = sellerOrder(ctx, [5, 5, null]);
             await runner.priceAndStore(ctx, order, { ...run([]), priceLines: false });
             order.orderPlacedAt = new Date();
             order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
-            expect(order.lines.map(line => line.taxLines.map(t => t.taxRate))).toEqual([
-                [19],
-                [19],
-                [19],
-                [20],
-            ]);
-            // Both Sellers lose their origin; only a line of Seller 5 changes
-            sellerOrigins.clear();
-            const { snapshot } = await runner.priceOrder(ctx, order, {
+            expect(order.lines.map(line => line.taxLines.map(t => t.taxRate))).toEqual([[19], [19], [20]]);
+            // The Seller loses its origin after the Order was placed
+            sellerOrigins.delete('5');
+            // A modification of the shop's line leaves the Seller's paid rates alone
+            const shopChange = await runner.priceOrder(ctx, order, {
                 ...run([]),
-                changedLineIds: [2],
+                changedLineIds: [3],
                 priceLines: false,
             });
-            // Seller 5's lines share the current rate; Seller 6's unchanged line keeps its paid rate
-            expect(lineRates(snapshot)).toEqual([[20], [20], [19], [20]]);
+            expect(lineRates(shopChange.snapshot)).toEqual([[19], [19], [20]]);
+            // A changed line of the Seller takes the Seller's current target; its other line keeps its rate
+            const sellerChange = await runner.priceOrder(ctx, order, {
+                ...run([]),
+                changedLineIds: [1],
+                priceLines: false,
+            });
+            expect(lineRates(sellerChange.snapshot)).toEqual([[20], [19], [20]]);
         });
     });
 

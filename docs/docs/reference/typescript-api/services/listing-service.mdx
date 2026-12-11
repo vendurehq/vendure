@@ -2,7 +2,7 @@
 title: "ListingService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/listing.service.ts" sourceLine="48" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/listing.service.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Listing](/reference/typescript-api/entities/listing#listing) entities: the offers of Sellers on ProductVariants,
 per Store.
@@ -19,7 +19,7 @@ Part of the v4 Channel redesign: Store, Market and SalesChannel.
 
 ```ts title="Signature"
 class ListingService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, requestContextCache: RequestContextCacheService, slugValidator: SlugValidator)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, eventBus: EventBus, customFieldRelationService: CustomFieldRelationService, requestContextCache: RequestContextCacheService, slugValidator: SlugValidator, configService: ConfigService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Listing>, relations?: RelationPaths<Listing>) => Promise<PaginatedList<Listing>>;
     findOne(ctx: RequestContext, id: ID) => Promise<Listing | undefined>;
     create(ctx: RequestContext, input: CreateListingInput) => Promise<Listing>;
@@ -47,9 +47,10 @@ Returns the Listing, if the context reads it.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateListingInput) => Promise<<a href='/reference/typescript-api/entities/listing#listing'>Listing</a>>`}   />
 
-Creates the Listing of a Seller for a ProductVariant in a Store, as `PENDING`. The Store
-defaults to the context's Store. A Store context creates Listings in its own Store only, and
-a Listing of a Seller is unique per variant and Store.
+Creates the Listing of a Seller for a ProductVariant in a Store, with the status which the
+[ListingApprovalStrategy](/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalstrategy) gives it: `PENDING` by default. The Store defaults to the
+context's Store. A Store context creates Listings in its own Store only, and a Listing of a
+Seller is unique per variant and Store.
 
 The variant's Product must be global, owned by the Store, or owned by the Seller: a Seller
 never sells another Seller's Product.

@@ -138,6 +138,21 @@ const marketsDocument = graphql(
     [marketFragment],
 );
 
+// The fields of a Market which a Seller context reads, as the Dashboard's price list page does
+const sellerMarketsDocument = graphql(`
+    query SellerMarkets($storeId: ID, $sellerId: ID) {
+        markets(storeId: $storeId, sellerId: $sellerId) {
+            items {
+                id
+                storeId
+                code
+                currencyCode
+            }
+            totalItems
+        }
+    }
+`);
+
 const marketDocument = graphql(
     `
         query Market($id: ID!) {
@@ -768,6 +783,11 @@ describe('Markets', () => {
     // The Markets a price list of a Seller can name
     describe('of a Seller', () => {
         const sellerAdmin = { emailAddress: 'market-seller-admin@test.com', password: 'test-password' };
+        const priceListAdmin = { emailAddress: 'market-seller-prices@test.com', password: 'test-password' };
+        const storePriceListAdmin = {
+            emailAddress: 'market-store-prices@test.com',
+            password: 'test-password',
+        };
         let sellerId: string;
         let idleSellerId: string;
         let sellerStore: { storeId: string; token: string; defaultMarketId: string };
@@ -806,10 +826,36 @@ describe('Markets', () => {
                     roleAssignments: [{ roleId: createRole.id, scope: sellerScope(sellerId) }],
                 },
             });
+            const { createRole: priceListRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'seller-price-list-reader',
+                    description: 'Reads price lists',
+                    permissions: [Permission.ReadPriceList],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: priceListAdmin.emailAddress,
+                    firstName: 'Seller',
+                    lastName: 'Prices',
+                    password: priceListAdmin.password,
+                    roleAssignments: [{ roleId: priceListRole.id, scope: sellerScope(sellerId) }],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: storePriceListAdmin.emailAddress,
+                    firstName: 'Store',
+                    lastName: 'Prices',
+                    password: storePriceListAdmin.password,
+                    roleAssignments: [{ roleId: priceListRole.id, scope: storeScope(euStore.storeId) }],
+                },
+            });
         });
 
         afterEach(async () => {
             adminClient.setSellerHeader(undefined);
+            adminClient.setStoreHeader(undefined);
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
         });
@@ -869,6 +915,88 @@ describe('Markets', () => {
             expect(markets.items.map(m => m.id).sort()).toEqual([atMarketId, euStore.defaultMarketId].sort());
             await expectRejects(
                 () => adminClient.query(marketsDocument, { sellerId, storeId: sellerStore.storeId }),
+                'You are not currently authorized to perform this action',
+            );
+        });
+
+        // The Markets which the Seller's price lists can name
+        it("lists the Seller's own Markets for its admin with ReadPriceList, in every Store it sells in", async () => {
+            await adminClient.asUserWithCredentials(priceListAdmin.emailAddress, priceListAdmin.password);
+            adminClient.setChannelToken(null);
+            adminClient.setSellerHeader(sellerId);
+            const { markets } = await adminClient.query(sellerMarketsDocument, { sellerId });
+            expect(markets.items.map(m => m.id).sort()).toEqual(
+                [atMarketId, euStore.defaultMarketId, sellerStore.defaultMarketId].sort(),
+            );
+            // A Store header does not narrow them, a storeId does
+            adminClient.setStoreHeader(euStore.storeId);
+            const { markets: withStoreHeader } = await adminClient.query(sellerMarketsDocument, { sellerId });
+            expect(withStoreHeader.totalItems).toBe(3);
+            adminClient.setStoreHeader(undefined);
+            const { markets: inSellerStore } = await adminClient.query(sellerMarketsDocument, {
+                sellerId,
+                storeId: sellerStore.storeId,
+            });
+            expect(inSellerStore.items.map(m => m.id)).toEqual([sellerStore.defaultMarketId]);
+        });
+
+        it("refuses a Seller's admin the Markets of another Seller, or of a Store", async () => {
+            await adminClient.asUserWithCredentials(priceListAdmin.emailAddress, priceListAdmin.password);
+            adminClient.setSellerHeader(sellerId);
+            await expectRejects(
+                () => adminClient.query(sellerMarketsDocument, { sellerId: idleSellerId }),
+                'You are not currently authorized to perform this action',
+            );
+            await expectRejects(
+                () => adminClient.query(sellerMarketsDocument, {}),
+                'You are not currently authorized to perform this action',
+            );
+            await expectRejects(
+                () => adminClient.query(sellerMarketsDocument, { storeId: euStore.storeId }),
+                'You are not currently authorized to perform this action',
+            );
+        });
+
+        // A Seller context reads a Market's identity, not its Store's configuration
+        it("hides the Store's Zones, stock locations and exclusions of a Market from a Seller's admin", async () => {
+            await adminClient.asUserWithCredentials(priceListAdmin.emailAddress, priceListAdmin.password);
+            adminClient.setChannelToken(null);
+            adminClient.setSellerHeader(sellerId);
+            for (const field of [
+                'defaultTaxZone { id }',
+                'defaultShippingZone { id }',
+                'stockLocations { id }',
+                'excludedProductIds',
+                'excludedVariantIds',
+            ]) {
+                await expectRejects(
+                    () =>
+                        adminClient.query(
+                            gql(`
+                                query SellerMarketStoreConfig($sellerId: ID) {
+                                    markets(sellerId: $sellerId) { items { id ${field} } }
+                                }
+                            `),
+                            { sellerId },
+                        ),
+                    'You are not currently authorized to perform this action',
+                );
+            }
+        });
+
+        // ReadPriceList reads Markets only in a Seller context
+        it('refuses a Store admin with ReadPriceList alone', async () => {
+            await adminClient.asUserWithCredentials(
+                storePriceListAdmin.emailAddress,
+                storePriceListAdmin.password,
+            );
+            adminClient.setChannelToken(euStore.token);
+            await expectRejects(
+                () => adminClient.query(marketsDocument, { sellerId }),
+                'You are not currently authorized to perform this action',
+            );
+            await expectRejects(
+                () => adminClient.query(marketsDocument, {}),
                 'You are not currently authorized to perform this action',
             );
         });

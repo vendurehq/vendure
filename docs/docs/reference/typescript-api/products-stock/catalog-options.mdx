@@ -2,7 +2,7 @@
 title: "CatalogOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1081" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1082" packageName="@vendure/core" />
 
 Options related to products and collections.
 
@@ -14,6 +14,7 @@ interface CatalogOptions {
     productVariantPriceCalculationStrategy?: ProductVariantPriceCalculationStrategy;
     productVariantBuyerPriceStrategy?: ProductVariantBuyerPriceStrategy;
     offerSelectionStrategy?: OfferSelectionStrategy;
+    listingApprovalStrategy?: ListingApprovalStrategy;
     stockDisplayStrategy?: StockDisplayStrategy;
     variantComponentStrategy?: VariantComponentStrategy;
     stockLocationStrategy?: StockLocationStrategy;
@@ -64,6 +65,13 @@ Selects the default offer (the "buy box") for a ProductVariant from the shop's o
 any Seller offers with an `APPROVED` Listing in the Store. The API exposes the selected offer
 as `ProductVariant.defaultOffer`, while `ProductVariant.price` remains the shop's own offer
 price.
+### listingApprovalStrategy
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/listing-approval-strategy#listingapprovalstrategy'>ListingApprovalStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/listing-approval-strategy#defaultlistingapprovalstrategy'>DefaultListingApprovalStrategy</a>`}  since="4.0.0"  />
+
+Decides the status of a Seller's Listing when it is created: `PENDING`, for an administrator
+of the Store to approve, or `APPROVED`, so that a marketplace can put the offers of trusted
+Sellers on sale at once.
 ### stockDisplayStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/products-stock/stock-display-strategy#stockdisplaystrategy'>StockDisplayStrategy</a>`} default={`<a href='/reference/typescript-api/products-stock/default-stock-display-strategy#defaultstockdisplaystrategy'>DefaultStockDisplayStrategy</a>`}   />
