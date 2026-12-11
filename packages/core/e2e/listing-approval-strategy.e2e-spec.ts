@@ -164,7 +164,7 @@ describe('ListingApprovalStrategy', () => {
         expect(createListing.status).toBe(ListingStatus.APPROVED);
     });
 
-    // A Listing which the strategy approves is checked as an approval by hand is
+    // A Listing which the strategy creates APPROVED still fails the slug check of an approval by hand
     it("refuses a trusted Seller's Listing whose Product slug is taken in the Store", async () => {
         adminClient.setChannelToken(null);
         adminClient.setSellerHeader(trustedSellerId);
@@ -184,8 +184,8 @@ describe('ListingApprovalStrategy', () => {
                 },
             ],
         });
-        const [variant] = createProductVariants;
-        const variantId = variant?.id ?? '';
+        expect(createProductVariants).toHaveLength(1);
+        const variantId = createProductVariants[0]?.id;
         // MegaMart then takes the slug for a Product of its own
         adminClient.setSellerHeader(undefined);
         adminClient.setChannelToken(m.megaMart.token);
