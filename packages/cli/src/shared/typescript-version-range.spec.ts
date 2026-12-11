@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { TYPESCRIPT_VERSION } from '../../../create/src/constants';
+import { TYPESCRIPT_VERSION } from '../../../create/src/constants.js';
 
 function getTypeScriptDependency(packageName: string): string | undefined {
     const packageJsonPath = path.join(__dirname, '../../..', packageName, 'package.json');

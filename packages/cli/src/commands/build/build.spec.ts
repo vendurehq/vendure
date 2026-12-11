@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { getBuildTypeScriptVersion } from '../../shared/project-typescript';
+import { getBuildTypeScriptVersion } from '../../shared/project-typescript.js';
 
 import {
     buildCommand,

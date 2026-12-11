@@ -8,7 +8,7 @@ import {
     getTsConfigProgramErrors,
     parseTsConfigFile,
     shouldUseColor,
-} from './typescript-api';
+} from './typescript-api.js';
 
 describe('typescript-api', () => {
     let tempDir: string;

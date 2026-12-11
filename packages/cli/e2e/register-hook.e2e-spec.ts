@@ -8,9 +8,10 @@ import { spawnSync } from 'node:child_process';
 import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-const fixtureAppDir = path.join(__dirname, 'fixtures', 'register-project', 'app');
+const fixtureAppDir = path.join(import.meta.dirname, 'fixtures', 'register-project', 'app');
 
 /**
  * Runs a script with the hook, referenced by its public package specifier. Node.js resolves
@@ -27,7 +28,7 @@ describe('@vendure/cli/register', () => {
     let tempDir: string | undefined;
 
     beforeAll(() => {
-        if (!existsSync(path.join(__dirname, '..', 'dist', 'register.js'))) {
+        if (!existsSync(path.join(import.meta.dirname, '..', 'dist', 'register.js'))) {
             throw new Error('The CLI must be built before running these tests (npm run build)');
         }
     });
@@ -75,7 +76,7 @@ describe('@vendure/cli/register', () => {
 
         const result = spawnSync(
             process.execPath,
-            ['--require', require.resolve('@vendure/cli/register'), 'script.ts'],
+            ['--require', fileURLToPath(import.meta.resolve('@vendure/cli/register')), 'script.ts'],
             { cwd: tempDir, encoding: 'utf-8' },
         );
 
@@ -99,7 +100,7 @@ describe('@vendure/cli/register', () => {
         delete env.NODE_DISABLE_COLORS;
         return spawnSync(
             process.execPath,
-            ['--require', require.resolve('@vendure/cli/register'), 'broken.ts'],
+            ['--require', fileURLToPath(import.meta.resolve('@vendure/cli/register')), 'broken.ts'],
             { cwd: tempDir, encoding: 'utf-8', env: { ...env, ...colorEnv } },
         );
     }

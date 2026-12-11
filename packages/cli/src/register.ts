@@ -8,6 +8,6 @@
  * See {@link registerTypeScript} for details. Set the `VENDURE_TSCONFIG` env var to use
  * a tsconfig file other than the nearest `tsconfig.json`.
  */
-import { registerTypeScript } from './shared/register-typescript';
+import { registerTypeScript } from './shared/register-typescript.js';
 
 registerTypeScript();

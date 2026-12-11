@@ -8,6 +8,8 @@
     "src/**/templates/**/*",
     "src/**/*.template.tsx",
     "src/commands/**/fixtures/**/*",
-    "e2e/fixtures/monorepo-project/**/*"
+    "e2e/fixtures/monorepo-project/**/*",
+    "e2e/fixtures/register-project/**/*",
+    "e2e/fixtures/ts5-project/**/*"
   ]
 }

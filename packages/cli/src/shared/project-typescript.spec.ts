@@ -7,7 +7,7 @@ import {
     compilesWithTypeScript7,
     getBuildTypeScriptVersion,
     getInstalledTypeScriptVersion,
-} from './project-typescript';
+} from './project-typescript.js';
 
 describe('project-typescript', () => {
     describe('compilesWithTypeScript7()', () => {

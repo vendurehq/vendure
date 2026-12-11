@@ -10,8 +10,8 @@ import {
     findNearestTsConfig,
     getTranspileCompilerOptions,
     getTsConfigPathMappings,
-} from './register-typescript';
-import { getTypeScriptApi } from './typescript-api';
+} from './register-typescript.js';
+import { getTypeScriptApi } from './typescript-api.js';
 
 describe('register-typescript', () => {
     let tempDir: string;
@@ -32,6 +32,7 @@ describe('register-typescript', () => {
 
     describe('getTranspileCompilerOptions()', () => {
         it('removes options which do not apply to transpiling a single file', () => {
+            // The TypeScript 7 API types outDir and rootDir as branded path strings.
             const result = getTranspileCompilerOptions({
                 outDir: '/project/dist',
                 rootDir: '/project/src',
@@ -44,7 +45,7 @@ describe('register-typescript', () => {
                 verbatimModuleSyntax: true,
                 target: 9,
                 strict: true,
-            });
+            } as unknown as CompilerOptions);
 
             expect(result).not.toHaveProperty('outDir');
             expect(result).not.toHaveProperty('rootDir');

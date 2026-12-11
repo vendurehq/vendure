@@ -6,13 +6,13 @@
  */
 import * as fs from 'fs-extra';
 import * as path from 'path';
-import { register } from 'ts-node';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { runCommandInHarness } from '../src/command-host/__tests__/command-harness.js';
 import { doctorDefinition } from '../src/commands/doctor/doctor.command.js';
 import { generateMigrationDefinition } from '../src/commands/migrate/generate-migration/generate-migration.command.js';
 import { runMigrationDefinition } from '../src/commands/migrate/run-migration/run-migration.command.js';
+import { registerTypeScript } from '../src/shared/register-typescript.js';
 
 const SERVER_DIR = path.join(import.meta.dirname, 'fixtures', 'monorepo-project', 'apps', 'server');
 const MIGRATIONS_DIR = path.join(SERVER_DIR, 'migrations');
@@ -27,9 +27,9 @@ describe('A config resolver declared by the project', { timeout: 60_000 }, () =>
     let originalCwd: string;
 
     beforeAll(() => {
-        // Another project, loaded earlier in this process, registered ts-node with its own
-        // tsconfig. The path mappings of this project must still be registered.
-        register({ transpileOnly: true });
+        // Another project, loaded earlier in this process, registered the TypeScript hook with its
+        // own tsconfig. The path mappings of this project must still be registered.
+        registerTypeScript();
         originalCwd = process.cwd();
         // The commands find the project from the working directory, as they do when run there.
         process.chdir(SERVER_DIR);

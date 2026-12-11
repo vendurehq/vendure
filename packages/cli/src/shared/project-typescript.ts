@@ -3,7 +3,7 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import semver from 'semver';
 
-import { resolvePackageJsonPath } from './cli-process-utils';
+import { resolvePackageJsonPath } from './cli-process-utils.js';
 
 /**
  * The upgrade guide section on TypeScript 7.

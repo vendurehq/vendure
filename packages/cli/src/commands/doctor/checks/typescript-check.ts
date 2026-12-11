@@ -10,15 +10,15 @@ import {
     getBuildTypeScriptVersion,
     getInstalledTypeScriptVersion,
     TYPESCRIPT_7_UPGRADE_GUIDE_URL,
-} from '../../../shared/project-typescript';
+} from '../../../shared/project-typescript.js';
 import {
     formatTsDiagnostics,
     getTsConfigProgramErrors,
     parseTsConfigFile,
     TSCONFIG_MIGRATION_HINT,
-} from '../../../shared/typescript-api';
-import { resolveVendureProjectDirectory } from '../../dev/dev';
-import { CheckResult } from '../types';
+} from '../../../shared/typescript-api.js';
+import { resolveVendureProjectDirectory } from '../../dev/dev.js';
+import { CheckResult } from '../types.js';
 
 /**
  * The tsconfig files used by `vendure build` (see the build command's tsconfig discovery).

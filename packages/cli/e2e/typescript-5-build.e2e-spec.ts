@@ -14,8 +14,8 @@ import { existsSync, readFileSync, rmSync } from 'node:fs';
 import path from 'node:path';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 
-const cliPath = path.join(__dirname, '..', 'dist', 'cli.js');
-const projectDir = path.join(__dirname, 'fixtures', 'ts5-project');
+const cliPath = path.join(import.meta.dirname, '..', 'dist', 'cli.js');
+const projectDir = path.join(import.meta.dirname, 'fixtures', 'ts5-project');
 const distDir = path.join(projectDir, 'dist');
 
 describe('vendure build with TypeScript 5.x', () => {

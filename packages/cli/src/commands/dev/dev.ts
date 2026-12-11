@@ -3,6 +3,7 @@ import { ChildProcess, spawn } from 'node:child_process';
 import { EventEmitter } from 'node:events';
 import { Dirent, existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import pc from 'picocolors';
 import type {
     CallExpression,
@@ -245,19 +246,23 @@ function discoverGeneratedPaths(projectDir: string, options: DevOptions): string
     } catch {
         return [];
     }
-    const sourceFile = ts.createSourceFile(configPath, source, ts.ScriptTarget.Latest, true);
+    const lease = getTypeScriptApi().createSourceFile(configPath, source);
     const paths: string[] = [];
-    const visit = (node: ts.Node) => {
+    const visit = (node: Node) => {
         if (
-            ts.isPropertyAssignment(node) &&
+            isPropertyAssignment(node) &&
             getPropertyName(node.name) === 'gqlOutputPath' &&
             isStringLiteralLike(node.initializer)
         ) {
             paths.push(node.initializer.text);
         }
-        ts.forEachChild(node, visit);
+        node.forEachChild(visit);
     };
-    visit(sourceFile);
+    try {
+        visit(lease.sourceFile);
+    } finally {
+        lease.dispose();
+    }
     return paths;
 }
 
@@ -317,7 +322,7 @@ export function getDevProcessDefinitions(
  */
 export function getRegisterHookPath(): string {
     // Resolved from the package root so that this also works when running from source.
-    return path.resolve(__dirname, '../../..', 'dist', 'register.js');
+    return path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..', 'dist', 'register.js');
 }
 
 export function normalizeDevTarget(targetArg?: string): DevTarget {

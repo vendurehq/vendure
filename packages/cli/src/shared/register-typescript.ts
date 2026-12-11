@@ -10,7 +10,7 @@ import {
     getTypeScriptApi,
     isErrorDiagnostic,
     parseTsConfigFile,
-} from './typescript-api';
+} from './typescript-api.js';
 
 export interface RegisterTypeScriptOptions {
     /**
