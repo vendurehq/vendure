@@ -19,10 +19,19 @@ type PermissionDefinition {
     assignable: Boolean!
 }
 
+"An AuthenticationStrategy configured for the Admin API."
+type AdminAuthenticationStrategy {
+    name: String!
+    "Whether the strategy implements `inviteAdministrator`, so that Administrators can be created without a password."
+    canInviteAdministrators: Boolean!
+}
+
 # Programatically extended by the addGraphQLCustomFields function
 type ServerConfig {
     orderProcess: [OrderProcessState!]!
     permittedAssetTypes: [String!]!
     permissions: [PermissionDefinition!]!
     moneyStrategyPrecision: Int!
+    "The AuthenticationStrategies configured for the Admin API, in the order of the `adminAuthenticationStrategy` auth option."
+    adminAuthenticationStrategies: [AdminAuthenticationStrategy!]!
 }

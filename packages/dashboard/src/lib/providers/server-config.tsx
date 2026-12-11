@@ -232,6 +232,10 @@ export const getServerConfigDocument = graphql(
                         to
                     }
                     permittedAssetTypes
+                    adminAuthenticationStrategies {
+                        name
+                        canInviteAdministrators
+                    }
                     permissions {
                         name
                         description
@@ -260,6 +264,13 @@ export interface ServerConfig {
     permittedAssetTypes: QueryResult['permittedAssetTypes'];
     permissions: QueryResult['permissions'];
     entityCustomFields: QueryResult['entityCustomFields'];
+    /**
+     * @description
+     * The AuthenticationStrategies configured for the Admin API.
+     *
+     * @since 3.9.0
+     */
+    adminAuthenticationStrategies: QueryResult['adminAuthenticationStrategies'];
 }
 
 // create a provider for the global settings
@@ -292,6 +303,8 @@ export const ServerConfigProvider = ({ children }: { children: React.ReactNode }
                       permittedAssetTypes: data.globalSettings.serverConfig.permittedAssetTypes ?? [],
                       permissions: data.globalSettings.serverConfig.permissions ?? [],
                       entityCustomFields: data.globalSettings.serverConfig.entityCustomFields ?? [],
+                      adminAuthenticationStrategies:
+                          data.globalSettings.serverConfig.adminAuthenticationStrategies ?? [],
                   }
                 : null,
         [data],

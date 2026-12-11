@@ -5,6 +5,8 @@ import {
     MutationCreateAdministratorArgs,
     MutationDeleteAdministratorArgs,
     MutationDeleteAdministratorsArgs,
+    MutationResendAdministratorInviteArgs,
+    MutationRevokeAdministratorInviteArgs,
     MutationUpdateActiveAdministratorArgs,
     MutationUpdateAdministratorArgs,
     Permission,
@@ -125,6 +127,26 @@ export class AdministratorResolver {
         @Args() args: MutationAssignRoleToAdministratorArgs,
     ): Promise<Administrator> {
         return this.administratorService.assignRole(ctx, args.administratorId, args.roleId);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.CreateAdministrator)
+    resendAdministratorInvite(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationResendAdministratorInviteArgs,
+    ): Promise<Administrator> {
+        return this.administratorService.resendInvite(ctx, args.administratorId);
+    }
+
+    @Transaction()
+    @Mutation()
+    @Allow(Permission.DeleteAdministrator)
+    revokeAdministratorInvite(
+        @Ctx() ctx: RequestContext,
+        @Args() args: MutationRevokeAdministratorInviteArgs,
+    ): Promise<DeletionResponse> {
+        return this.administratorService.revokeInvite(ctx, args.administratorId);
     }
 
     @Transaction()

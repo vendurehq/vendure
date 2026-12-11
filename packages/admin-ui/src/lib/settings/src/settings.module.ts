@@ -22,6 +22,9 @@ import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 
 import { AddCountryToZoneDialogComponent } from './components/add-country-to-zone-dialog/add-country-to-zone-dialog.component';
 import { AdminDetailComponent } from './components/admin-detail/admin-detail.component';
+import { AdministratorInviteActionsComponent } from './components/administrator-invite/administrator-invite-actions.component';
+import { AdministratorInviteCardComponent } from './components/administrator-invite/administrator-invite-card.component';
+import { AdministratorInviteStatusComponent } from './components/administrator-invite/administrator-invite-status.component';
 import { deleteAdministratorsBulkAction } from './components/administrator-list/administrator-list-bulk-actions';
 import { AdministratorListComponent } from './components/administrator-list/administrator-list.component';
 import { ChannelDetailComponent } from './components/channel-detail/channel-detail.component';
@@ -97,6 +100,9 @@ import { createRoutes } from './settings.routes';
         RoleListComponent,
         RoleDetailComponent,
         AdminDetailComponent,
+        AdministratorInviteStatusComponent,
+        AdministratorInviteActionsComponent,
+        AdministratorInviteCardComponent,
         PermissionGridComponent,
         CountryListComponent,
         CountryDetailComponent,

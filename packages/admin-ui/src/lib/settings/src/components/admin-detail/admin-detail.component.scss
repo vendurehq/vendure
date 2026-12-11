@@ -2,3 +2,24 @@ ul.nav {
     overflow-x: auto;
     overflow-y: hidden;
 }
+
+.sign-in-method-label {
+    display: block;
+    margin-bottom: calc(var(--space-unit) * 1);
+    font-weight: 600;
+}
+
+.sign-in-method-title {
+    font-weight: 600;
+}
+
+.sign-in-method-description {
+    font-size: var(--font-size-xs);
+    color: var(--color-text-200);
+}
+
+// Roles sit in the main column next to the sidebar, which can be narrower than the permission
+// table, so the table scrolls sideways rather than spilling out of its card.
+vdr-permission-grid {
+    overflow-x: auto;
+}

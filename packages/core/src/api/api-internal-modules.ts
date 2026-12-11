@@ -44,7 +44,10 @@ import { TagResolver } from './resolvers/admin/tag.resolver';
 import { TaxCategoryResolver } from './resolvers/admin/tax-category.resolver';
 import { TaxRateResolver } from './resolvers/admin/tax-rate.resolver';
 import { ZoneResolver } from './resolvers/admin/zone.resolver';
-import { AdministratorEntityResolver } from './resolvers/entity/administrator-entity.resolver';
+import {
+    AdministratorEntityResolver,
+    AdministratorInviteEntityResolver,
+} from './resolvers/entity/administrator-entity.resolver';
 import { AssetEntityResolver } from './resolvers/entity/asset-entity.resolver';
 import { ChannelEntityResolver } from './resolvers/entity/channel-entity.resolver';
 import { CollectionEntityResolver } from './resolvers/entity/collection-entity.resolver';
@@ -176,6 +179,7 @@ export const entityResolvers = [
 
 export const adminEntityResolvers = [
     AdministratorEntityResolver,
+    AdministratorInviteEntityResolver,
     CustomerAdminEntityResolver,
     OrderAdminEntityResolver,
     FulfillmentAdminEntityResolver,

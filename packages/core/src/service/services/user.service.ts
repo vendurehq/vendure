@@ -280,6 +280,23 @@ export class UserService {
 
     /**
      * @description
+     * Creates the User of an Administrator who is invited rather than given a password. The User is
+     * unverified and has no authentication method: the {@link AuthenticationStrategy} which sends
+     * the invite adds one in its `inviteAdministrator()` method.
+     *
+     * @since 3.9.0
+     */
+    createInvitedAdminUser(ctx: RequestContext, identifier: string): Promise<User> {
+        const user = new User({
+            identifier: normalizeEmailAddress(identifier),
+            verified: false,
+            authenticationMethods: [],
+        });
+        return this.connection.getRepository(ctx, User).save(user);
+    }
+
+    /**
+     * @description
      * Creates a new User which will be responsible for the permissions of an API-Key.
      *
      * IMPORTANT: The caller is responsible for avoiding privilege escalations!
@@ -362,6 +379,29 @@ export class UserService {
         } else {
             return new VerificationTokenInvalidError();
         }
+    }
+
+    /**
+     * @description
+     * Returns the User whose {@link NativeAuthenticationMethod} has the given `verificationToken`.
+     * A soft-deleted User is not returned. Like {@link UserService.getUserByPasswordResetToken},
+     * this does not check whether the token has expired, and it does not use the token up.
+     *
+     * @since 3.9.0
+     */
+    async getUserByVerificationToken(
+        ctx: RequestContext,
+        verificationToken: string,
+    ): Promise<User | undefined> {
+        const user = await this.connection
+            .getRepository(ctx, User)
+            .createQueryBuilder('user')
+            .leftJoinAndSelect('user.authenticationMethods', 'aums')
+            .leftJoin('user.authenticationMethods', 'authenticationMethod')
+            .where('authenticationMethod.verificationToken = :verificationToken', { verificationToken })
+            .andWhere('user.deletedAt IS NULL')
+            .getOne();
+        return user ?? undefined;
     }
 
     /**

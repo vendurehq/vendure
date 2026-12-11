@@ -98,6 +98,9 @@ export default async function globalSetup() {
     const { CustomHistoryEntryPlugin } = await importWithSwc<{
         CustomHistoryEntryPlugin: new () => unknown;
     }>(path.join(__dirname, 'fixtures', 'custom-history-entry-plugin.ts'));
+    const { AdminInviteMailboxPlugin } = await importWithSwc<{
+        AdminInviteMailboxPlugin: new () => unknown;
+    }>(path.join(__dirname, 'fixtures', 'admin-invite-mailbox-plugin.ts'));
 
     const config = mergeConfig(defaultTestConfig, {
         apiOptions: {
@@ -116,7 +119,7 @@ export default async function globalSetup() {
         importExportOptions: {
             importAssetsDir: path.join(__dirname, '../../core/e2e/fixtures/assets'),
         },
-        plugins: [CustomHistoryEntryPlugin],
+        plugins: [CustomHistoryEntryPlugin, AdminInviteMailboxPlugin],
         customFields: e2eCustomFields,
         // mergeConfig replaces arrays, so keep the defaults explicitly.
         catalogOptions: {

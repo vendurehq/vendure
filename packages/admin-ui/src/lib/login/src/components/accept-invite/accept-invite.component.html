@@ -1,0 +1,68 @@
+<div class="accept-invite-wrapper" [dir]="direction$ | async">
+    <div class="accept-invite-card">
+        <ng-container [ngSwitch]="state">
+            <div *ngSwitchCase="'loading'" class="accept-invite-loading">
+                <clr-spinner clrMedium></clr-spinner>
+            </div>
+
+            <ng-container *ngSwitchCase="'invalid'">
+                <p class="accept-invite-title">{{ 'admin.invite-link-invalid-title' | translate }}</p>
+                <p class="accept-invite-text">{{ 'admin.invite-link-invalid-body' | translate }}</p>
+                <a class="btn btn-secondary" [routerLink]="['/login']">
+                    {{ 'admin.back-to-sign-in' | translate }}
+                </a>
+            </ng-container>
+
+            <form *ngSwitchCase="'ready'" class="accept-invite-form" (ngSubmit)="accept()">
+                <p class="accept-invite-title">{{ 'admin.accept-invite-title' | translate }}</p>
+                <p class="accept-invite-text">
+                    {{ 'admin.accept-invite-welcome' | translate: { firstName: invite?.firstName } }}
+                </p>
+                <div class="form-group">
+                    <label for="accept-invite-email">{{ 'settings.email-address' | translate }}</label>
+                    <input
+                        id="accept-invite-email"
+                        type="text"
+                        name="emailAddress"
+                        [value]="invite?.emailAddress"
+                        readonly
+                    />
+                </div>
+                <div class="form-group">
+                    <label for="accept-invite-password">{{ 'common.password' | translate }}</label>
+                    <input
+                        id="accept-invite-password"
+                        type="password"
+                        name="password"
+                        autocomplete="new-password"
+                        [(ngModel)]="password"
+                    />
+                </div>
+                <div class="form-group">
+                    <label for="accept-invite-confirm-password">{{
+                        'admin.confirm-password' | translate
+                    }}</label>
+                    <input
+                        id="accept-invite-confirm-password"
+                        type="password"
+                        name="confirmPassword"
+                        autocomplete="new-password"
+                        [(ngModel)]="confirmPassword"
+                    />
+                    <div class="error-message" *ngIf="passwordsMismatch">
+                        {{ 'admin.passwords-do-not-match' | translate }}
+                    </div>
+                </div>
+                <clr-alert *ngIf="errorMessage" [clrAlertType]="'danger'" [clrAlertClosable]="false">
+                    <clr-alert-item>
+                        <span class="alert-text">{{ errorMessage }}</span>
+                    </clr-alert-item>
+                </clr-alert>
+                <button type="submit" class="button primary accept-invite-button" [disabled]="!canSubmit">
+                    {{ 'admin.accept-invite-submit' | translate }}
+                </button>
+            </form>
+        </ng-container>
+    </div>
+    <img class="accept-invite-logo" src="assets/logo-login.webp" alt="Vendure" *ngIf="!hideVendureBranding" />
+</div>

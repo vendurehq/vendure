@@ -1,5 +1,11 @@
 import * as Codegen from '../../common/generated-types';
-import { ATTEMPT_LOGIN, GET_CURRENT_USER, LOG_OUT } from '../definitions/auth-definitions';
+import {
+    ACCEPT_ADMINISTRATOR_INVITE,
+    ATTEMPT_LOGIN,
+    GET_ADMINISTRATOR_INVITE,
+    GET_CURRENT_USER,
+    LOG_OUT,
+} from '../definitions/auth-definitions';
 
 import { BaseDataService } from './base-data.service';
 
@@ -19,6 +25,26 @@ export class AuthDataService {
             password,
             rememberMe,
         });
+    }
+
+    /**
+     * @since 3.9.0
+     */
+    getAdministratorInvite(token: string) {
+        return this.baseDataService.query<
+            Codegen.GetAdministratorInviteQuery,
+            Codegen.GetAdministratorInviteQueryVariables
+        >(GET_ADMINISTRATOR_INVITE, { token }, 'network-only');
+    }
+
+    /**
+     * @since 3.9.0
+     */
+    acceptAdministratorInvite(token: string, password: string) {
+        return this.baseDataService.mutate<
+            Codegen.AcceptAdministratorInviteMutation,
+            Codegen.AcceptAdministratorInviteMutationVariables
+        >(ACCEPT_ADMINISTRATOR_INVITE, { token, password });
     }
 
     logOut() {

@@ -753,6 +753,10 @@ export const GET_SERVER_CONFIG = gql`
                     description
                     assignable
                 }
+                adminAuthenticationStrategies {
+                    name
+                    canInviteAdministrators
+                }
                 entityCustomFields {
                     entityName
                     customFields {
