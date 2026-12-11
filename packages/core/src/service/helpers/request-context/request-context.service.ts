@@ -165,12 +165,12 @@ export class RequestContextService {
         ctx?: RequestContext;
         /**
          * @description
-         * The session of the context, in place of the one which is created for `user`. Since 4.0.0.
+         * The session of the context, in place of the one which is created for the user. Since 4.0.0.
          */
         session?: CachedSession;
         /**
          * @description
-         * Whether the context is authorized, as {@link RequestContext.isAuthorized}. Since 4.0.0.
+         * Whether the context is authorized, as RequestContext.isAuthorized. Since 4.0.0.
          *
          * @default true
          */
@@ -178,7 +178,7 @@ export class RequestContextService {
         /**
          * @description
          * Whether the context is authorized only as the owner of the entities it reads, as
-         * {@link RequestContext.authorizedAsOwnerOnly}. Since 4.0.0.
+         * RequestContext.authorizedAsOwnerOnly. Since 4.0.0.
          *
          * @default false
          */
