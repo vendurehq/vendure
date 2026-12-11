@@ -41,7 +41,7 @@ describe('ShippingEligibilityChecker', () => {
         const checker = new ShippingEligibilityChecker({
             code: 'shared-checker',
             description: [],
-            args: {},
+            args: { minimum: { type: 'int' } },
             check: checkFn,
             shouldRunCheck: shouldRunCheckFn,
         });
@@ -107,6 +107,18 @@ describe('ShippingEligibilityChecker', () => {
         expect(await checker.check(ctx, order, [], method)).toBe(true);
         order.shippingAddress = { countryCode: 'DE' };
         expect(await checker.check(ctx, order, [], method)).toBe(false);
+        expect(checkSpy).toHaveBeenCalledTimes(2);
+    });
+
+    it('re-runs checkFn when the checker args change', async () => {
+        const checkSpy = vi.fn((_ctx, _order, args: Record<string, any>) => args.minimum <= 50);
+        const checker = await createChecker(checkSpy);
+        const ctx = createCtx({ sessionId: 'sess-1', storeId: 1, marketId: 10 });
+        const order = new Order({ id: 100, shippingAddress: { countryCode: 'GB' } });
+        const method = shippingMethod({ id: 5 });
+
+        expect(await checker.check(ctx, order, [{ name: 'minimum', value: '100' }], method)).toBe(false);
+        expect(await checker.check(ctx, order, [{ name: 'minimum', value: '50' }], method)).toBe(true);
         expect(checkSpy).toHaveBeenCalledTimes(2);
     });
 
