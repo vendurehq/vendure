@@ -1,4 +1,6 @@
-import { ModuleResolutionKind, Project, ScriptTarget, ts } from 'ts-morph';
+import fs from 'fs-extra';
+import path from 'node:path';
+import { ModuleResolutionKind, Project, ScriptTarget, SyntaxKind, ts } from 'ts-morph';
 import { describe, expect, it, vi } from 'vitest';
 
 import { openProject } from '../../../shared/open-project.js';
@@ -22,21 +24,7 @@ export declare const Page: Component;
 export declare const PageBlock: Component;
 export declare const PageLayout: Component;
 export declare const PageTitle: Component;
-// The options of the real DashboardExtension that the template uses
-export interface DashboardExtension {
-    routes?: unknown[];
-    pageBlocks?: unknown[];
-    navSections?: unknown[];
-    actionBarItems?: unknown[];
-    alerts?: unknown[];
-    insights?: { widgets?: unknown[] };
-    customFormComponents?: object;
-    dataTables?: unknown[];
-    detailForms?: unknown[];
-    login?: object;
-    historyEntries?: unknown[];
-}
-export declare function defineDashboardExtension(extension: DashboardExtension): void;
+export declare function defineDashboardExtension(extension: object): void;
 `,
     '/node_modules/react/index.d.ts': `
 export declare function useState<S>(initial: S): [S, (update: (previous: S) => S) => void];
@@ -49,6 +37,12 @@ export namespace JSX {
 `,
 };
 
+const TEMPLATE = path.join(import.meta.dirname, 'templates/index.template.tsx');
+// The source of the real type, in the dashboard package of this repository
+const EXTENSION_API_TYPES = path.join(
+    import.meta.dirname,
+    '../../../../../dashboard/src/lib/framework/extension-api/extension-api-types.ts',
+);
 const PLUGIN_FILE = '/src/plugins/reviews/reviews.plugin.ts';
 const ENTRYPOINT = '/src/plugins/reviews/dashboard/index.tsx';
 
@@ -66,8 +60,8 @@ describe('vendure add dashboard', () => {
                 lib: ['lib.es2022.d.ts'],
             },
         });
-        for (const [path, content] of Object.entries(DECLARATIONS)) {
-            project.createSourceFile(path, content);
+        for (const [filePath, content] of Object.entries(DECLARATIONS)) {
+            project.createSourceFile(filePath, content);
         }
         project.createSourceFile(
             PLUGIN_FILE,
@@ -95,5 +89,33 @@ describe('vendure add dashboard', () => {
                     `${d.getLineNumber() ?? ''}: ${ts.flattenDiagnosticMessageText(d.compilerObject.messageText, '\n')}`,
             );
         expect(diagnostics).toEqual([]);
+    });
+
+    // The template lists the extension points of the Dashboard. Read them from the real type, so
+    // that the test fails when the Dashboard removes or deprecates an option the template uses.
+    it('uses only current options of DashboardExtension in the template', () => {
+        const project = new Project({ useInMemoryFileSystem: true });
+        const extensionTypes = project.createSourceFile(
+            '/extension-api-types.ts',
+            fs.readFileSync(EXTENSION_API_TYPES, 'utf-8'),
+        );
+        const options = extensionTypes
+            .getInterfaceOrThrow('DashboardExtension')
+            .getProperties()
+            .filter(p => !p.getJsDocs().some(doc => doc.getTags().some(t => t.getTagName() === 'deprecated')))
+            .map(p => p.getName());
+        const template = project.createSourceFile('/index.tsx', fs.readFileSync(TEMPLATE, 'utf-8'));
+        const extension = template
+            .getDescendantsOfKind(SyntaxKind.CallExpression)
+            .find(call => call.getExpression().getText() === 'defineDashboardExtension')
+            ?.getArguments()[0]
+            .asKindOrThrow(SyntaxKind.ObjectLiteralExpression);
+
+        const keys = extension
+            ?.getProperties()
+            .map(p => p.asKindOrThrow(SyntaxKind.PropertyAssignment).getName());
+
+        expect(keys?.length).toBeGreaterThan(0);
+        expect(keys?.filter(key => !options.includes(key))).toEqual([]);
     });
 });
