@@ -1,11 +1,11 @@
-import React, { useEffect, useMemo } from 'react';
 import { OverriddenFormComponent } from '@/vdb/framework/form-engine/overridden-form-component.js';
 import { LocationWrapper } from '@/vdb/framework/layout-engine/location-wrapper.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
+import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { getLocaleFallbackPlaceholder } from '@/vdb/utils/get-locale-fallback-placeholder.js';
 import { Trans } from '@lingui/react/macro';
+import React, { useEffect, useMemo } from 'react';
 import { Controller, ControllerProps, FieldPath, FieldValues, useFormContext } from 'react-hook-form';
 import { Field, FieldDescription, FieldError, FieldLabel } from '../ui/field.js';
 import { applyControlProps } from './apply-control-props.js';
@@ -108,6 +108,71 @@ const TranslatableFieldController = <TFieldValues extends TranslatableEntity | T
     return <Controller key={`${props.name}-${contentLanguage}`} {...props} />;
 };
 
+/**
+ * `?translations=stacked` shows every language of a translated field at once, one under the other,
+ * instead of the language that the content language picker selects.
+ */
+function isTranslationsStacked(): boolean {
+    try {
+        return new URLSearchParams(window.location.search).get('translations') === 'stacked';
+    } catch {
+        return false;
+    }
+}
+
+/** Every translation of one field, each with its language name in front of it. */
+function StackedTranslations({
+    name,
+    label,
+    control,
+    render,
+    renderFormControl,
+    translations,
+}: Readonly<{
+    name: string;
+    label?: React.ReactNode;
+    control: ControllerProps<any>['control'];
+    render: ControllerProps<any>['render'];
+    renderFormControl: boolean;
+    translations: Array<{ languageCode: string }>;
+}>) {
+    const { formatLanguageName } = useLocalFormat();
+    const labelId = `field-${name}-label`;
+    return (
+        <Field data-testid={`stacked-translations-${name}`}>
+            {label && <FieldLabel id={labelId}>{label}</FieldLabel>}
+            <div className="grid gap-2">
+                {translations.map((translation, index) => {
+                    const languageId = `field-${name}-${translation.languageCode}`;
+                    return (
+                        <div
+                            key={translation.languageCode}
+                            className="grid grid-cols-[7rem_minmax(0,1fr)] items-start gap-3"
+                        >
+                            <span id={languageId} className="pt-2 text-sm text-muted-foreground">
+                                {formatLanguageName(translation.languageCode)}
+                            </span>
+                            <Controller
+                                control={control}
+                                name={`translations.${index}.${name}`}
+                                render={renderArgs => (
+                                    <>
+                                        {renderFormControl
+                                            ? applyControlProps(render(renderArgs), {
+                                                  'aria-labelledby': `${labelId} ${languageId}`,
+                                              })
+                                            : render(renderArgs)}
+                                    </>
+                                )}
+                            />
+                        </div>
+                    );
+                })}
+            </div>
+        </Field>
+    );
+}
+
 export type TranslatableFormFieldWrapperProps<
     TFieldValues extends TranslatableEntity | TranslatableEntity[],
 > = TranslatableFormFieldProps<TFieldValues> &
@@ -168,6 +233,21 @@ export const TranslatableFormFieldWrapper = <
         () => getLocaleFallbackPlaceholder(translations, defaultLanguageCode, contentLanguage, String(name)),
         [translations, defaultLanguageCode, contentLanguage, name],
     );
+
+    if (isTranslationsStacked() && translations?.length) {
+        return (
+            <LocationWrapper identifier={name as string}>
+                <StackedTranslations
+                    name={String(name)}
+                    label={label}
+                    control={rest.control as ControllerProps<any>['control']}
+                    render={render as ControllerProps<any>['render']}
+                    renderFormControl={renderFormControl}
+                    translations={translations}
+                />
+            </LocationWrapper>
+        );
+    }
 
     return (
         <LocationWrapper identifier={name as string}>
