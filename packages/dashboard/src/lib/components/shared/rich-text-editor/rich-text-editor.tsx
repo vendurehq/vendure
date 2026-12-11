@@ -18,6 +18,8 @@ import { SelectionBubbleMenu } from './selection-bubble-menu.js';
 import { TableDeleteMenu } from './table-delete-menu.js';
 import { TableEditIcons } from './table-edit-icons.js';
 
+// HTMLAttributes end up in the saved HTML, so put no Dashboard classes there.
+// Style the content with the `.rich-text-editor` rules below.
 const extensions = [
     TextStyle.configure(),
     StarterKit.configure({
@@ -31,31 +33,14 @@ const extensions = [
         },
         link: {
             openOnClick: false,
-            HTMLAttributes: {
-                class: 'text-brand underline underline-offset-2 cursor-pointer hover:text-brand/80',
-            },
             validate: href => /^https?:\/\//.test(href),
         },
     }),
     ResizableImage.configure({
         inline: true,
         allowBase64: true,
-        HTMLAttributes: {
-            class: 'rich-text-image',
-        },
     }),
-    TableKit.configure({
-        tableCell: {
-            HTMLAttributes: {
-                class: 'rich-text-table-cell',
-            },
-        },
-        tableHeader: {
-            HTMLAttributes: {
-                class: 'rich-text-table-header',
-            },
-        },
-    }),
+    TableKit,
     FloatingMenu.configure({
         shouldShow: null, // Let individual floating menus control when they show
     }),
