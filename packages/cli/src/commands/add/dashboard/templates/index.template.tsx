@@ -41,7 +41,7 @@ defineDashboardExtension({
     navSections: [],
     actionBarItems: [],
     alerts: [],
-    widgets: [],
+    insights: { widgets: [] },
     customFormComponents: {},
     dataTables: [],
     detailForms: [],
