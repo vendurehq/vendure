@@ -4,7 +4,7 @@ generated: true
 ---
 ## ProductStoreListingRow
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="53" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="54" packageName="@vendure/dashboard" since="4.0.0" />
 
 A single Store row returned by `productStoreListings`.
 
@@ -15,7 +15,7 @@ type ProductStoreListingRow = ResultOf<
 ```
 ## ProductVariantStoreListingRow
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="65" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="66" packageName="@vendure/dashboard" since="4.0.0" />
 
 A single Store row returned by `productVariantStoreListings`.
 
@@ -26,7 +26,7 @@ type ProductVariantStoreListingRow = ResultOf<
 ```
 ## StorePickerOption
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="77" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="78" packageName="@vendure/dashboard" since="4.0.0" />
 
 Lightweight Store option (`id` and `code`) used by [StorePickerDialog](/reference/dashboard/components/store-picker-dialog#storepickerdialog).
 
@@ -35,7 +35,7 @@ type StorePickerOption = ResultOf<typeof scopeStoreOptionsDocument>['stores']['i
 ```
 ## StoreListingsState
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="87" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="88" packageName="@vendure/dashboard" since="4.0.0" />
 
 Common return shape shared by [useProductStoreListings](/reference/dashboard/hooks/use-store-listings#useproductstorelistings) and [useProductVariantStoreListings](/reference/dashboard/hooks/use-store-listings#useproductvariantstorelistings).
 
@@ -171,7 +171,7 @@ interface StoreListingsState<TRow> {
 </div>
 ## useProductStoreListings
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="181" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="182" packageName="@vendure/dashboard" since="4.0.0" />
 
 Loads paged per-Store listing status for a Product via `productStoreListings`, and provides
 mutations to list, pause, resume, unlist, and approve pending Seller Listings in each Store.
@@ -192,7 +192,7 @@ Parameters
 
 ## useProductVariantStoreListings
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="429" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="430" packageName="@vendure/dashboard" since="4.0.0" />
 
 Loads paged per-Store listing status (and Seller Listings) for a ProductVariant via
 `productVariantStoreListings`, and provides mutations to list, pause, resume, unlist, and
@@ -213,7 +213,7 @@ Parameters
 
 ## useStorePickerOptions
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="600" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="601" packageName="@vendure/dashboard" since="4.0.0" />
 
 Paged lightweight Store options (`id` and `code`) for [StorePickerDialog](/reference/dashboard/components/store-picker-dialog#storepickerdialog), together with
 a helper indicating whether the active administrator can run `requiredPermissions` on a Store.
@@ -241,7 +241,7 @@ Parameters
 
 ## UseListInStoreBulkActionOptions
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="660" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="665" packageName="@vendure/dashboard" since="4.0.0" />
 
 Options for [useListInStoreBulkAction](/reference/dashboard/hooks/use-store-listings#uselistinstorebulkaction).
 
@@ -287,7 +287,7 @@ interface UseListInStoreBulkActionOptions {
 </div>
 ## useListInStoreBulkAction
 
-<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="676" packageName="@vendure/dashboard" since="4.0.0" />
+<GenerationInfo sourceFile="packages/dashboard/src/lib/hooks/use-store-listings.ts" sourceLine="681" packageName="@vendure/dashboard" since="4.0.0" />
 
 Encapsulates dialog state, scope visibility, and mutation execution for [ListInStoreBulkAction](/reference/dashboard/components/list-in-store-bulk-action#listinstorebulkaction).
 
