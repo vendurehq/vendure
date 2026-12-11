@@ -4,7 +4,7 @@ generated: true
 ---
 ## migratePoolScopedEntity
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_pool_scoped_entity.ts" sourceLine="90" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_pool_scoped_entity.ts" sourceLine="101" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration for a plugin entity which was `ChannelAware` in v3 and is [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped)in v4. Each row goes to the pool of the Stores of its Channels, and, with a `linkEntity`, is
 linked to those Stores.
@@ -14,11 +14,13 @@ linked to those Stores.
   is not linked.
 - A row whose Channels are on **one** pool goes to that pool and is linked to each of those
   Stores.
+- The Channel of a pure Seller (see `detectSellerChannels()`) counts as the Store which its
+  SalesChannel moved to, as `migrateStoreRecordEntity()` counts it.
 - A row whose Channels are on **several** pools is not split. It is listed in the result's
-  `conflicts`, and nothing is linked for it.
+  `conflicts`, and nothing is linked for it. So is a row whose Channels have no Store.
 
 Call it after `migrateChannelsToStores()` and `migrateCustomersToPools()`, which moves Stores to
-their pools. It can be run again. It leaves the v3 join table in place.
+their pools, and after the Channels of Sellers are converted, as `migrateChannelsFromV3()` does. It can be run again. It leaves the v3 join table in place.
 
 *Example*
 
@@ -50,7 +52,7 @@ Parameters
 
 ## PoolScopedEntityMigrationOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_pool_scoped_entity.ts" sourceLine="22" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_pool_scoped_entity.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
 
 Options for [migratePoolScopedEntity](/reference/typescript-api/migration/migrate-pool-scoped-entity#migratepoolscopedentity).
 
@@ -81,7 +83,7 @@ to the Channel's Store.
 </div>
 ## PoolScopedEntityMigrationResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_pool_scoped_entity.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_pool_scoped_entity.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
 
 The result of [migratePoolScopedEntity](/reference/typescript-api/migration/migrate-pool-scoped-entity#migratepoolscopedentity).
 
