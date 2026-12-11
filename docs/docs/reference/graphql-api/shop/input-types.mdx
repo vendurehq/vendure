@@ -890,6 +890,8 @@ input NumberOperators {
   """A unique code for the Order"""
   code: SortOrder
   state: SortOrder
+  """An order is active as long as the payment process has not been completed"""
+  active: SortOrder
   totalQuantity: SortOrder
   """
   The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
@@ -1033,6 +1035,7 @@ input PriceRangeInput {
   name: SortOrder
   slug: SortOrder
   description: SortOrder
+  enabled: SortOrder
 }`}
 </GraphQLDoc>
 

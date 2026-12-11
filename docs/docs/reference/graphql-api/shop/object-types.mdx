@@ -1863,6 +1863,53 @@ type InvalidImpersonationCodeError {
 }`}
 </GraphQLDoc>
 
+<a name="market"></a>
+
+## Market
+
+<GraphQLDoc
+  type="type"
+  typeName="Market"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    String: '/reference/graphql-api/shop/object-types#string',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
+    LanguageCode: '/reference/graphql-api/shop/enums#languagecode',
+    Zone: '/reference/graphql-api/shop/object-types#zone',
+    Country: '/reference/graphql-api/shop/object-types#country',
+    JSON: '/reference/graphql-api/shop/object-types#json',
+  }}
+>
+{`"""
+A region which a Store sells into, with exactly one currency. See the Market entity.
+
+@since 4.0.0
+"""
+type Market {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the Market within its Store, for example in the Market header of a request"""
+  code: String!
+  """True for the Store's default Market, the Market of requests which name none"""
+  isDefault: Boolean!
+  currencyCode: CurrencyCode!
+  defaultLanguageCode: LanguageCode!
+  availableLanguageCodes: [LanguageCode!]!
+  pricesIncludeTax: Boolean!
+  """The code of the country whose tax rate the Market's tax-inclusive prices include"""
+  taxCountryCode: String
+  defaultTaxZone: Zone
+  defaultShippingZone: Zone
+  """The countries the Market sells into. Empty means every country"""
+  countries: [Country!]!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
 <a name="missingpassworderror"></a>
 
 ## MissingPasswordError
@@ -3631,6 +3678,46 @@ type PurchasableStatus {
 }`}
 </GraphQLDoc>
 
+<a name="saleschannel"></a>
+
+## SalesChannel
+
+<GraphQLDoc
+  type="type"
+  typeName="SalesChannel"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    String: '/reference/graphql-api/shop/object-types#string',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+    Market: '/reference/graphql-api/shop/object-types#market',
+    JSON: '/reference/graphql-api/shop/object-types#json',
+  }}
+>
+{`"""
+Where a sale happens, such as a web storefront, an app or a till. See the SalesChannel entity.
+
+@since 4.0.0
+"""
+type SalesChannel {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the SalesChannel within its Store"""
+  code: String!
+  """The token which Shop API requests send to name the SalesChannel"""
+  token: String!
+  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
+  isDefault: Boolean!
+  """The Market of requests which name none. One of the allowed Markets"""
+  defaultMarket: Market
+  """The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"""
+  allowedMarkets: [Market!]!
+  customFields: JSON
+}`}
+</GraphQLDoc>
+
 <a name="searchreindexresponse"></a>
 
 ## SearchReindexResponse
@@ -4120,6 +4207,49 @@ type SinglePrice {
   }}
 >
 {`union StartImpersonationSessionResult = CurrentUser | InvalidImpersonationCodeError`}
+</GraphQLDoc>
+
+<a name="store"></a>
+
+## Store
+
+<GraphQLDoc
+  type="type"
+  typeName="Store"
+  typeLinks={{
+    ID: '/reference/graphql-api/shop/object-types#id',
+    DateTime: '/reference/graphql-api/shop/object-types#datetime',
+    String: '/reference/graphql-api/shop/object-types#string',
+    LanguageCode: '/reference/graphql-api/shop/enums#languagecode',
+    Boolean: '/reference/graphql-api/shop/object-types#boolean',
+    Int: '/reference/graphql-api/shop/object-types#int',
+    Market: '/reference/graphql-api/shop/object-types#market',
+    JSON: '/reference/graphql-api/shop/object-types#json',
+  }}
+>
+{`"""
+A brand's or tenant's order book, team and merchandising. It sells into one or more Markets,
+through one or more SalesChannels, and its customers come from one CustomerPool. See the Store
+entity.
+
+@since 4.0.0
+"""
+type Store {
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  """A unique code which identifies the Store, for example in the Store header of a request"""
+  code: String!
+  """The language of the Store's admin contexts, which have no Market"""
+  defaultLanguageCode: LanguageCode!
+  """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
+  trackInventory: Boolean!
+  """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
+  outOfStockThreshold: Int!
+  """The Market of requests which name none"""
+  defaultMarket: Market!
+  customFields: JSON
+}`}
 </GraphQLDoc>
 
 <a name="string"></a>

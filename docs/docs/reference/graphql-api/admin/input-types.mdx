@@ -783,8 +783,11 @@ input BooleanOperators {
   updatedAt: SortOrder
   code: SortOrder
   token: SortOrder
+  """Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose \`trackInventory\` is \`INHERIT\`. Since 4.0.0"""
+  trackInventory: SortOrder
   """The stock level below which a ProductVariant with \`useGlobalOutOfStockThreshold\` may not be sold in this Channel. Since 4.0.0"""
   outOfStockThreshold: SortOrder
+  pricesIncludeTax: SortOrder
   """The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"""
   taxCountryCode: SortOrder
 }`}
@@ -868,6 +871,8 @@ input BooleanOperators {
   }}
 >
 {`input CollectionSortParameter {
+  isPrivate: SortOrder
+  inheritFilters: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
@@ -1009,6 +1014,7 @@ input BooleanOperators {
   code: SortOrder
   type: SortOrder
   name: SortOrder
+  enabled: SortOrder
   parentId: SortOrder
 }`}
 </GraphQLDoc>
@@ -2578,6 +2584,7 @@ input DateOperators {
   }}
 >
 {`input FacetSortParameter {
+  isPrivate: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
@@ -2815,6 +2822,7 @@ input FacetValueFilterInput {
   }}
 >
 {`input HistoryEntrySortParameter {
+  isPublic: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
@@ -2939,6 +2947,7 @@ input IDOperators {
   settledAt: SortOrder
   queueName: SortOrder
   progress: SortOrder
+  isSettled: SortOrder
   duration: SortOrder
   retries: SortOrder
   attempts: SortOrder
@@ -3143,6 +3152,9 @@ input IDOperators {
   storeId: SortOrder
   """Identifies the Market within its Store, for example in the Market header of a request"""
   code: SortOrder
+  """True for the Store's default Market, the Market of requests which name none"""
+  isDefault: SortOrder
+  pricesIncludeTax: SortOrder
   """The code of the country whose tax rate the Market's tax-inclusive prices include"""
   taxCountryCode: SortOrder
 }`}
@@ -3492,6 +3504,8 @@ input NumberOperators {
   """A unique code for the Order"""
   code: SortOrder
   state: SortOrder
+  """An order is active as long as the payment process has not been completed"""
+  active: SortOrder
   totalQuantity: SortOrder
   """
   The subTotal is the total of all OrderLines in the Order. This figure also includes any Order-level
@@ -3620,6 +3634,7 @@ input OwnerInput {
   name: SortOrder
   code: SortOrder
   description: SortOrder
+  enabled: SortOrder
 }`}
 </GraphQLDoc>
 
@@ -3834,9 +3849,14 @@ input OwnerInput {
   updatedAt: SortOrder
   name: SortOrder
   code: SortOrder
+  """Whether the amounts include tax. Null means the Market's setting applies."""
+  pricesIncludeTax: SortOrder
   priority: SortOrder
   validFrom: SortOrder
   validUntil: SortOrder
+  enabled: SortOrder
+  """True for the base list of its owner and currency"""
+  isBase: SortOrder
   """A percentage applied to the base price of every variant without an entry. A positive number is a discount."""
   percentageAdjustment: SortOrder
 }`}
@@ -4164,12 +4184,18 @@ input PriceRangeInput {
   }}
 >
 {`input ProductSortParameter {
+  """
+  Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
+  also enabled globally (\`enabled\`).
+  """
+  enabledInChannel: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
   name: SortOrder
   slug: SortOrder
   description: SortOrder
+  enabled: SortOrder
 }`}
 </GraphQLDoc>
 
@@ -4316,6 +4342,18 @@ input PriceRangeInput {
   }}
 >
 {`input ProductVariantSortParameter {
+  enabled: SortOrder
+  """
+  Whether the ProductVariant is enabled in the active Channel. It is available in the Channel only if it is
+  also enabled globally (\`enabled\`).
+  """
+  enabledInChannel: SortOrder
+  """
+  Whether stock limits apply to this ProductVariant in the active Channel: false when any
+  StockLevel the StockLocationStrategy counts does not track inventory, so the variant can be
+  sold and fulfilled without limit.
+  """
+  tracksInventory: SortOrder
   """
   The total stock on hand, as reported by the configured StockLocationStrategy. By default this
   is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
@@ -4330,6 +4368,8 @@ input PriceRangeInput {
   """
   stockReserved: SortOrder
   outOfStockThreshold: SortOrder
+  """When true, the \`outOfStockThreshold\` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"""
+  useGlobalOutOfStockThreshold: SortOrder
   id: SortOrder
   productId: SortOrder
   createdAt: SortOrder
@@ -4461,6 +4501,7 @@ input PriceRangeInput {
   usageLimit: SortOrder
   name: SortOrder
   description: SortOrder
+  enabled: SortOrder
 }`}
 </GraphQLDoc>
 
@@ -4563,6 +4604,7 @@ input PriceRangeInput {
   code: SortOrder
   type: SortOrder
   name: SortOrder
+  enabled: SortOrder
   parentId: SortOrder
 }`}
 </GraphQLDoc>
@@ -5067,14 +5109,16 @@ input RoleAssignmentInput {
   type="input"
   typeName="SalesChannelFilterParameter"
   typeLinks={{
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
-    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     SalesChannelFilterParameter: '/reference/graphql-api/admin/input-types#saleschannelfilterparameter',
   }}
 >
 {`input SalesChannelFilterParameter {
+  """Which of the Store's products the SalesChannel offers"""
+  assortment: StringOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -5085,8 +5129,6 @@ input RoleAssignmentInput {
   token: StringOperators
   """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
   isDefault: BooleanOperators
-  """Which of the Store's products the SalesChannel offers"""
-  assortment: StringOperators
   _and: [SalesChannelFilterParameter!]
   _or: [SalesChannelFilterParameter!]
 }`}
@@ -5140,6 +5182,8 @@ input RoleAssignmentInput {
   code: SortOrder
   """The token which Shop API requests send to name the SalesChannel"""
   token: SortOrder
+  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
+  isDefault: SortOrder
 }`}
 </GraphQLDoc>
 
@@ -5523,6 +5567,11 @@ input SellerTaxOriginInput {
   }}
 >
 {`input ShippingMethodSortParameter {
+  """
+  Whether a Store-owned method also ships the lines of Sellers. Otherwise it ships only the
+  shop's own lines, and a Seller's method only that Seller's lines. Since 4.0.0
+  """
+  availableToSellers: SortOrder
   id: SortOrder
   createdAt: SortOrder
   updatedAt: SortOrder
@@ -5719,15 +5768,17 @@ input SellerTaxOriginInput {
   type="input"
   typeName="StoreFilterParameter"
   typeLinks={{
+    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
-    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
     BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     NumberOperators: '/reference/graphql-api/admin/input-types#numberoperators',
     StoreFilterParameter: '/reference/graphql-api/admin/input-types#storefilterparameter',
   }}
 >
 {`input StoreFilterParameter {
+  """Which globally owned products and collections the Store sells"""
+  globalCatalog: StringOperators
   id: IDOperators
   createdAt: DateOperators
   updatedAt: DateOperators
@@ -5735,8 +5786,6 @@ input SellerTaxOriginInput {
   code: StringOperators
   """The language of the Store's admin contexts, which have no Market"""
   defaultLanguageCode: StringOperators
-  """Which globally owned products and collections the Store sells"""
-  globalCatalog: StringOperators
   """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
   trackInventory: BooleanOperators
   """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
@@ -5811,6 +5860,8 @@ input SellerTaxOriginInput {
   updatedAt: SortOrder
   """A unique code which identifies the Store, for example in the Store header of a request"""
   code: SortOrder
+  """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
+  trackInventory: SortOrder
   """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
   outOfStockThreshold: SortOrder
 }`}
@@ -6023,6 +6074,7 @@ input StringOperators {
   createdAt: SortOrder
   updatedAt: SortOrder
   name: SortOrder
+  isDefault: SortOrder
 }`}
 </GraphQLDoc>
 
@@ -6101,6 +6153,7 @@ input StringOperators {
   createdAt: SortOrder
   updatedAt: SortOrder
   name: SortOrder
+  enabled: SortOrder
   value: SortOrder
 }`}
 </GraphQLDoc>

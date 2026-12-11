@@ -2975,6 +2975,7 @@ type ManualPaymentStateError {
   type="type"
   typeName="Market"
   typeLinks={{
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
     ID: '/reference/graphql-api/admin/object-types#id',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
@@ -2983,7 +2984,6 @@ type ManualPaymentStateError {
     LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
     Zone: '/reference/graphql-api/admin/object-types#zone',
     Country: '/reference/graphql-api/admin/object-types#country',
-    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -2993,6 +2993,12 @@ A region which a Store sells into, with exactly one currency. See the Market ent
 @since 4.0.0
 """
 type Market {
+  """The stock locations the Market is narrowed to. Empty means all of the Store's"""
+  stockLocations: [StockLocation!]!
+  """The Products which are not sold in the Market, with all their variants"""
+  excludedProductIds: [ID!]!
+  """The ProductVariants which are not sold in the Market"""
+  excludedVariantIds: [ID!]!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
@@ -3011,12 +3017,6 @@ type Market {
   defaultShippingZone: Zone
   """The countries the Market sells into. Empty means every country"""
   countries: [Country!]!
-  """The stock locations the Market is narrowed to. Empty means all of the Store's"""
-  stockLocations: [StockLocation!]!
-  """The Products which are not sold in the Market, with all their variants"""
-  excludedProductIds: [ID!]!
-  """The ProductVariants which are not sold in the Market"""
-  excludedVariantIds: [ID!]!
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -5915,13 +5915,13 @@ type RoleAssignment {
   type="type"
   typeName="SalesChannel"
   typeLinks={{
+    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
     ID: '/reference/graphql-api/admin/object-types#id',
+    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
     DateTime: '/reference/graphql-api/admin/object-types#datetime',
     String: '/reference/graphql-api/admin/object-types#string',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     Market: '/reference/graphql-api/admin/object-types#market',
-    SalesChannelAssortment: '/reference/graphql-api/admin/enums#saleschannelassortment',
-    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -5931,20 +5931,6 @@ Where a sale happens, such as a web storefront, an app or a till. See the SalesC
 @since 4.0.0
 """
 type SalesChannel {
-  id: ID!
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  storeId: ID!
-  """Identifies the SalesChannel within its Store"""
-  code: String!
-  """The token which Shop API requests send to name the SalesChannel"""
-  token: String!
-  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
-  isDefault: Boolean!
-  """The Market of requests which name none. One of the allowed Markets"""
-  defaultMarket: Market
-  """The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"""
-  allowedMarkets: [Market!]!
   """Which of the Store's products the SalesChannel offers"""
   assortment: SalesChannelAssortment!
   """
@@ -5959,6 +5945,20 @@ type SalesChannel {
   all of the Store's
   """
   stockLocations: [StockLocation!]!
+  id: ID!
+  createdAt: DateTime!
+  updatedAt: DateTime!
+  storeId: ID!
+  """Identifies the SalesChannel within its Store"""
+  code: String!
+  """The token which Shop API requests send to name the SalesChannel"""
+  token: String!
+  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
+  isDefault: Boolean!
+  """The Market of requests which name none. One of the allowed Markets"""
+  defaultMarket: Market
+  """The Markets which requests through the SalesChannel may be in. Empty means every Market of the Store"""
+  allowedMarkets: [Market!]!
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -6859,20 +6859,20 @@ type StockReservation {
   type="type"
   typeName="Store"
   typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    DateTime: '/reference/graphql-api/admin/object-types#datetime',
-    String: '/reference/graphql-api/admin/object-types#string',
     CustomerPool: '/reference/graphql-api/admin/object-types#customerpool',
-    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
     StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
-    Int: '/reference/graphql-api/admin/object-types#int',
-    Market: '/reference/graphql-api/admin/object-types#market',
     SalesChannel: '/reference/graphql-api/admin/object-types#saleschannel',
     MarketList: '/reference/graphql-api/admin/object-types#marketlist',
     MarketListOptions: '/reference/graphql-api/admin/input-types#marketlistoptions',
     SalesChannelList: '/reference/graphql-api/admin/object-types#saleschannellist',
     SalesChannelListOptions: '/reference/graphql-api/admin/input-types#saleschannellistoptions',
+    ID: '/reference/graphql-api/admin/object-types#id',
+    DateTime: '/reference/graphql-api/admin/object-types#datetime',
+    String: '/reference/graphql-api/admin/object-types#string',
+    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
+    Boolean: '/reference/graphql-api/admin/object-types#boolean',
+    Int: '/reference/graphql-api/admin/object-types#int',
+    Market: '/reference/graphql-api/admin/object-types#market',
     JSON: '/reference/graphql-api/admin/object-types#json',
   }}
 >
@@ -6884,28 +6884,28 @@ entity.
 @since 4.0.0
 """
 type Store {
+  """The CustomerPool which the Store's customers come from"""
+  pool: CustomerPool!
+  """Which globally owned products and collections the Store sells"""
+  globalCatalog: StoreGlobalCatalog!
+  """The SalesChannel of admin requests in the Store"""
+  defaultSalesChannel: SalesChannel!
+  markets(options: MarketListOptions): MarketList!
+  """Needs the ReadSettings or ReadSalesChannel permission"""
+  salesChannels(options: SalesChannelListOptions): SalesChannelList!
   id: ID!
   createdAt: DateTime!
   updatedAt: DateTime!
   """A unique code which identifies the Store, for example in the Store header of a request"""
   code: String!
-  """The CustomerPool which the Store's customers come from"""
-  pool: CustomerPool!
   """The language of the Store's admin contexts, which have no Market"""
   defaultLanguageCode: LanguageCode!
-  """Which globally owned products and collections the Store sells"""
-  globalCatalog: StoreGlobalCatalog!
   """Whether inventory is tracked for the variants whose trackInventory is INHERIT"""
   trackInventory: Boolean!
   """The stock level below which a variant with useGlobalOutOfStockThreshold may not be sold"""
   outOfStockThreshold: Int!
   """The Market of requests which name none"""
   defaultMarket: Market!
-  """The SalesChannel of admin requests in the Store"""
-  defaultSalesChannel: SalesChannel!
-  markets(options: MarketListOptions): MarketList!
-  """Needs the ReadSettings or ReadSalesChannel permission"""
-  salesChannels(options: SalesChannelListOptions): SalesChannelList!
   customFields: JSON
 }`}
 </GraphQLDoc>
