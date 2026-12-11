@@ -5938,7 +5938,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T16:10:46+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6493,7 +6493,7 @@
                   "title": "UseScope",
                   "slug": "use-scope",
                   "file": "docs/reference/dashboard/hooks/use-scope.mdx",
-                  "lastModified": "2026-12-11T13:53:56+01:00"
+                  "lastModified": "2026-12-11T16:10:46+01:00"
                 },
                 {
                   "title": "UseScopeLabels",
@@ -6649,7 +6649,7 @@
                   "title": "ScopeProvider",
                   "slug": "scope-provider",
                   "file": "docs/reference/dashboard/providers/scope-provider.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T16:10:46+01:00"
                 }
               ],
               "lastModified": "2026-12-08T13:57:27+01:00"
