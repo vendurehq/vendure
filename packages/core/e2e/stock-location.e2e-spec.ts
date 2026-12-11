@@ -24,6 +24,7 @@ import {
     testSetStockLevelInLocationDocument,
     testUpdateStockLocationDocument,
 } from './graphql/admin-definitions';
+import { graphql } from './graphql/graphql-admin';
 import { FragmentOf as ShopFragmentOf } from './graphql/graphql-shop';
 import {
     assignProductToChannelDocument,
@@ -35,6 +36,22 @@ import {
     localUpdatedOrderFragment,
     testOrderFragment,
 } from './graphql/shop-definitions';
+
+const createMarketDocument = graphql(`
+    mutation CreateMarketWithStockLocations($input: CreateMarketInput!) {
+        createMarket(input: $input) {
+            id
+        }
+    }
+`);
+
+const deleteMarketDocument = graphql(`
+    mutation DeleteMarketWithStockLocations($id: ID!) {
+        deleteMarket(id: $id) {
+            result
+        }
+    }
+`);
 
 describe('Stock location', () => {
     const defaultStockLocationId = 'T_1';
@@ -329,6 +346,54 @@ describe('Stock location', () => {
                 stockOnHand: 25,
                 stockAllocated: 0,
                 stockLocationId: channelStockLocationId,
+            });
+        });
+
+        // The location must stay while a Market or SalesChannel list names it: without it, the
+        // list could become empty, which allows all of the Store's locations
+        describe('named in the stock location list of a Market', () => {
+            let marketId: string;
+
+            beforeAll(async () => {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                const { createMarket } = await adminClient.query(createMarketDocument, {
+                    input: {
+                        storeId: secondChannelId,
+                        code: 'listing-market',
+                        currencyCode: CurrencyCode.GBP,
+                        defaultLanguageCode: LanguageCode.en,
+                        pricesIncludeTax: true,
+                        stockLocationIds: [channelStockLocationId],
+                    },
+                });
+                marketId = createMarket.id;
+            });
+
+            afterAll(async () => {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.query(deleteMarketDocument, { id: marketId });
+            });
+
+            it('cannot remove the stock location from the channel', async () => {
+                await expect(
+                    adminClient.query(testRemoveStockLocationsFromChannelDocument, {
+                        input: { stockLocationIds: [channelStockLocationId], channelId: secondChannelId },
+                    }),
+                ).rejects.toThrow(
+                    'A StockLocation cannot be removed while the stock location list of Market listing-market names it',
+                );
+            });
+
+            it('cannot delete the stock location', async () => {
+                const { deleteStockLocation } = await adminClient.query(testDeleteStockLocationDocument, {
+                    input: { id: channelStockLocationId },
+                });
+
+                expect(deleteStockLocation).toEqual({
+                    result: DeletionResult.NOT_DELETED,
+                    message:
+                        'The StockLocation cannot be deleted while the stock location list of Market listing-market names it',
+                });
             });
         });
 

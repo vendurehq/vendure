@@ -38,6 +38,7 @@ import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
 import { CustomerStore } from '../../entity/customer-store/customer-store.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
+import { PriceListTarget } from '../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../entity/price-list/price-list.entity';
 import { Promotion } from '../../entity/promotion/promotion.entity';
 import { Country } from '../../entity/region/country.entity';
@@ -48,10 +49,12 @@ import { Seller } from '../../entity/seller/seller.entity';
 import { Session } from '../../entity/session/session.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
 import { Store, StoreGlobalCatalog } from '../../entity/store/store.entity';
+import { StoreLink } from '../../entity/store-link/store-link.entity';
 import { Zone } from '../../entity/zone/zone.entity';
 import { EventBus } from '../../event-bus';
 import { ChangeChannelEvent } from '../../event-bus/events/change-channel-event';
 import { ChannelEvent } from '../../event-bus/events/channel-event';
+import { CountryEvent } from '../../event-bus/events/country-event';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
 import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettings, MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
@@ -102,6 +105,11 @@ import { RoleService } from './role.service';
 
 const TOKEN_CACHE_SIZE = 10_000;
 const MISS_CACHE_SIZE = 1_000;
+/**
+ * The PriceList target types of the core BuyerTargetStrategies whose ids are accounts of a
+ * CustomerPool: CustomerGroupBuyerTargetStrategy and CustomerBuyerTargetStrategy.
+ */
+const POOL_BUYER_TARGET_TYPES = ['customerGroup', 'customer'];
 
 type CacheEntry<T> = { value: Promise<T>; expires: number; resolved?: boolean };
 
@@ -170,6 +178,8 @@ export class ChannelService {
         this.eventBus.ofType(StoreEvent).subscribe(() => this.clearCache());
         this.eventBus.ofType(MarketEvent).subscribe(() => this.clearCache());
         this.eventBus.ofType(SalesChannelEvent).subscribe(() => this.clearCache());
+        // The cached Markets include their countries, and Markets and Sellers hold country codes
+        this.eventBus.ofType(CountryEvent).subscribe(() => this.clearCache());
         // The cached Store mirrors include the Store's CustomerPool.
         this.eventBus.ofType(CustomerPoolEvent).subscribe(() => this.clearCache());
         // The Sellers of Admin API requests, which no other event changes
@@ -719,7 +729,11 @@ export class ChannelService {
             ctx,
             this.storeChannelCache,
             String(storeId),
-            repository => this.findChannel(repository, { id: storeId }),
+            // A pure Seller's Channel has no Store
+            async repository => {
+                const channel = await this.findChannel(repository, { id: storeId });
+                return channel && (await withoutPureSellerChannels(repository.manager, [channel]))[0];
+            },
             { maxSize: TOKEN_CACHE_SIZE, missCache: this.storeChannelMissCache },
         );
     }
@@ -1072,6 +1086,19 @@ export class ChannelService {
     }
 
     /**
+     * The Channel with the given id, unless the v3 data migration made it a pure Seller, which has
+     * no Store to write.
+     */
+    private async findOneWithStore(ctx: RequestContext, id: ID): Promise<Channel | undefined> {
+        const channel = await this.findOne(ctx, id);
+        if (!channel) {
+            return undefined;
+        }
+        const manager = this.connection.getRepository(ctx, Channel).manager;
+        return (await withoutPureSellerChannels(manager, [channel]))[0];
+    }
+
+    /**
      * @description
      * Returns the Channel with the given id if it is visible to the active user under the same
      * scope rules as {@link findAllVisible}. Returns `undefined` otherwise so Channels outside the
@@ -1084,16 +1111,9 @@ export class ChannelService {
         id: ID,
         permissions?: Permission[],
     ): Promise<Channel | undefined> {
-        const channel = await this.findOne(ctx, id);
-        if (!channel) {
-            return undefined;
-        }
         // Match findAllVisible(): pure-seller Channels have no Store and are hidden from Channel queries
-        const [visibleChannel] = await withoutPureSellerChannels(
-            this.connection.getRepository(ctx, Channel).manager,
-            [channel],
-        );
-        if (!visibleChannel) {
+        const channel = await this.findOneWithStore(ctx, id);
+        if (!channel) {
             return undefined;
         }
         const visible = await this.roleService.getActiveUserVisibleScopes(ctx, permissions);
@@ -1211,7 +1231,7 @@ export class ChannelService {
     ): Promise<ErrorResultUnion<UpdateChannelResult, Channel>> {
         this.assertHasPermissionOnChannel(ctx, input.id, requiredPermissions);
         this.assertStockSettingsNotNull(input);
-        const channel = await this.findOne(ctx, input.id);
+        const channel = await this.findOneWithStore(ctx, input.id);
         if (!channel) {
             throw new EntityNotFoundError('Channel', input.id);
         }
@@ -1621,7 +1641,9 @@ export class ChannelService {
 
     /**
      * The Customers and Orders of a Store belong to the accounts of its CustomerPool, so a Store
-     * which has either, soft-deleted Customers included, cannot be moved to another pool.
+     * which has either, soft-deleted Customers included, cannot be moved to another pool. Nor can
+     * a Store which links other accounts of the pool (see {@link StoreLink}), or whose PriceLists
+     * target the pool's Customers or CustomerGroups.
      */
     private async assertCustomerPoolCanChange(ctx: RequestContext, channelId: ID, newPoolId: ID) {
         const store = await this.connection.getRepository(ctx, Store).findOne({ where: { id: channelId } });
@@ -1632,13 +1654,42 @@ export class ChannelService {
         const customerCount = await this.connection
             .getRepository(ctx, CustomerStore)
             .count({ where: { storeId: channelId } });
-        const orderCount = await this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .innerJoin('order.channels', 'channel', 'channel.id = :channelId', { channelId })
+        // An Order belongs to the Store by its storeId or Market, or, until those are set, its Channels
+        const orderCount = await this.ordersOfStore(ctx, channelId)
+            .leftJoin('order.channels', 'channel')
+            .orWhere('channel.id = :storeId')
             .getCount();
         if (customerCount || orderCount) {
             throw new UserInputError('error.customer-pool-change-with-data', { customerCount, orderCount });
+        }
+        const manager = this.connection.getRepository(ctx, Store).manager;
+        const linkTables: string[] = [];
+        for (const metadata of manager.connection.entityMetadatas) {
+            const isLink =
+                metadata.tableType !== 'entity-child' &&
+                metadata.target !== CustomerStore &&
+                metadata.inheritanceTree.includes(StoreLink);
+            if (
+                isLink &&
+                (await manager.getRepository(metadata.target).exists({ where: { storeId: channelId } }))
+            ) {
+                linkTables.push(metadata.tableName);
+            }
+        }
+        const hasPoolTargets = await this.connection
+            .getRepository(ctx, PriceListTarget)
+            .createQueryBuilder('target')
+            .innerJoin('target.priceList', 'priceList')
+            .where('priceList.ownerStoreId = :channelId', { channelId })
+            .andWhere('target.type IN (:...types)', { types: POOL_BUYER_TARGET_TYPES })
+            .getExists();
+        if (hasPoolTargets) {
+            linkTables.push(this.connection.getRepository(ctx, PriceListTarget).metadata.tableName);
+        }
+        if (linkTables.length) {
+            throw new UserInputError('error.customer-pool-change-with-pool-references', {
+                tables: linkTables.join(', '),
+            });
         }
     }
 

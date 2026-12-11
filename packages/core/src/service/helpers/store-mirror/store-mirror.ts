@@ -10,7 +10,9 @@ import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../../connecti
 import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
+import { Order } from '../../../entity/order/order.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
 import { mirroredColumns, MirrorEntityName, mirrorValues } from '../../../entity/store/store-mirror-columns';
 import { Store } from '../../../entity/store/store.entity';
@@ -391,10 +393,14 @@ async function deleteCollidingOrphans(
         // A Store's PriceLists are deleted with it.
         const ownedTables = await findTablesOwnedBy(manager, { kind: 'store', storeId: row.id }, [PriceList]);
         const recordTables = await findTablesWithStoreRecords(manager, row.id);
-        if (ownedTables.length || recordTables.length) {
+        const referencingTables = await findTablesReferencingStore(manager, row.id);
+        if (ownedTables.length || recordTables.length || referencingTables.length) {
             const reasons = [
                 ...(ownedTables.length ? [`it still owns rows in ${ownedTables.join(', ')}`] : []),
                 ...(recordTables.length ? [`it still has records in ${recordTables.join(', ')}`] : []),
+                ...(referencingTables.length
+                    ? [`rows in ${referencingTables.join(', ')} still reference it`]
+                    : []),
             ];
             warn(
                 `Kept the Store ${String(row.id)}, which has no Channel and holds the code "${row.value}" ` +
@@ -417,6 +423,28 @@ async function deleteCollidingOrphans(
         }
     }
     return deleted;
+}
+
+/**
+ * The tables whose rows reference the Store, or one of its Markets, and are not deleted with it:
+ * Orders (RESTRICT) and RoleAssignments (no ON DELETE action). Deleting the Store would fail on
+ * them.
+ */
+async function findTablesReferencingStore(manager: EntityManager, storeId: ID): Promise<string[]> {
+    const tables: string[] = [];
+    const hasOrders = await manager
+        .getRepository(Order)
+        .createQueryBuilder('order')
+        .leftJoin('order.market', 'market')
+        .where('order.storeId = :storeId OR market.storeId = :storeId', { storeId })
+        .getExists();
+    if (hasOrders) {
+        tables.push(manager.getRepository(Order).metadata.tableName);
+    }
+    if (await manager.getRepository(RoleAssignment).exists({ where: { storeId } })) {
+        tables.push(manager.getRepository(RoleAssignment).metadata.tableName);
+    }
+    return tables;
 }
 
 /**

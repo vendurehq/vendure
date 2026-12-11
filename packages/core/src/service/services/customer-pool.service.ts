@@ -14,9 +14,7 @@ import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { CustomerGroup } from '../../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../../entity/customer-pool/customer-pool.entity';
-import { Customer } from '../../entity/customer/customer.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CustomerPoolEvent } from '../../event-bus/events/customer-pool-event';
@@ -24,6 +22,7 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../helpers/store-mirror/store-mirror';
 import { assertGlobalContext } from '../helpers/utils/assert-global-context';
 import { isUniqueConstraintViolationError } from '../helpers/utils/db-errors';
+import { isPoolScoped } from '../helpers/utils/pool-scope';
 
 const POOL_COUNT_CACHE_KEY = 'CustomerPoolService.count';
 const POOL_COUNT_CACHE_TTL_MS = 60_000;
@@ -157,11 +156,22 @@ export class CustomerPoolService {
                 }),
             };
         }
-        const accounts =
-            (await this.connection.getRepository(ctx, Customer).count({ where: { poolId: pool.id } })) +
-            (await this.connection.getRepository(ctx, CustomerGroup).count({ where: { poolId: pool.id } }));
+        // Every PoolScoped table, a plugin's own included. Soft-deleted Customers count too: their
+        // rows still reference the pool.
+        let accounts = 0;
+        const manager = this.connection.getRepository(ctx, CustomerPool).manager;
+        for (const metadata of manager.connection.entityMetadatas) {
+            if (
+                metadata.tableType !== 'entity-child' &&
+                metadata.tableType !== 'view' &&
+                isPoolScoped(metadata)
+            ) {
+                accounts += await manager
+                    .getRepository(metadata.target)
+                    .count({ where: { poolId: pool.id } });
+            }
+        }
         if (accounts) {
-            // Soft-deleted Customers count too: their rows still reference the pool.
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('error.cannot-delete-customer-pool-with-accounts', {

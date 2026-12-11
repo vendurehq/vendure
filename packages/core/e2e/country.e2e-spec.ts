@@ -1,4 +1,4 @@
-import { DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -11,10 +11,37 @@ import {
     deleteCountryDocument,
     getCountryDocument,
 } from './graphql/admin-definitions';
-import { ResultOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import { getCountryListDocument, updateCountryDocument } from './graphql/shared-definitions';
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+const createMarketDocument = graphql(`
+    mutation CreateMarketOfCountry($input: CreateMarketInput!) {
+        createMarket(input: $input) {
+            id
+            code
+        }
+    }
+`);
+
+const createSellerDocument = graphql(`
+    mutation CreateSellerOfCountry($input: CreateSellerInput!) {
+        createSeller(input: $input) {
+            id
+            countryCode
+        }
+    }
+`);
+
+const sellerDocument = graphql(`
+    query SellerOfCountry($id: ID!) {
+        seller(id: $id) {
+            id
+            countryCode
+        }
+    }
+`);
 
 describe('Country resolver', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
@@ -98,6 +125,61 @@ describe('Country resolver', () => {
 
             const result2 = await adminClient.query(getCountryListDocument, {});
             expect(result2.countries.items.find(c => c.id === GB.id)).not.toBeUndefined();
+        });
+
+        async function createCountry(code: string) {
+            const { createCountry: country } = await adminClient.query(createCountryDocument, {
+                input: { code, enabled: true, translations: [{ languageCode: LanguageCode.en, name: code }] },
+            });
+            return country;
+        }
+
+        // Deleting it would empty the Market's country list, which then allows every country
+        it('does not delete a Country which a Market lists', async () => {
+            const country = await createCountry('XM');
+            await adminClient.query(createMarketDocument, {
+                input: {
+                    storeId: 'T_1',
+                    code: 'xm-market',
+                    currencyCode: CurrencyCode.USD,
+                    defaultLanguageCode: LanguageCode.en,
+                    pricesIncludeTax: false,
+                    countryIds: [country.id],
+                },
+            });
+
+            const { deleteCountry } = await adminClient.query(deleteCountryDocument, { id: country.id });
+
+            expect(deleteCountry).toEqual({
+                result: DeletionResult.NOT_DELETED,
+                message:
+                    'The selected Country cannot be deleted as it is used by the following Markets: xm-market',
+            });
+        });
+
+        it('updates the countryCode of Sellers with the code of the Country', async () => {
+            const country = await createCountry('XS');
+            const { createSeller } = await adminClient.query(createSellerDocument, {
+                input: { name: 'XS Seller', countryCode: 'XS' },
+            });
+
+            await adminClient.query(updateCountryDocument, { input: { id: country.id, code: 'XT' } });
+
+            const { seller } = await adminClient.query(sellerDocument, { id: createSeller.id });
+            expect(seller?.countryCode).toBe('XT');
+        });
+
+        it('does not delete a Country which is the tax origin of a Seller', async () => {
+            const { countries: list } = await adminClient.query(getCountryListDocument, {});
+            const country = list.items.find(c => c.code === 'XT')!;
+
+            const { deleteCountry } = await adminClient.query(deleteCountryDocument, { id: country.id });
+
+            expect(deleteCountry).toEqual({
+                result: DeletionResult.NOT_DELETED,
+                message:
+                    'The selected Country cannot be deleted as it is the tax origin of the following Sellers: XS Seller',
+            });
         });
     });
 });
