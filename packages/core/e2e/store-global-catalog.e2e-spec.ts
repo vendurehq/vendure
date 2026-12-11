@@ -155,6 +155,54 @@ const shopCollectionsDocument = shopGraphql(`
     }
 `);
 
+const shopProductCollectionsDocument = shopGraphql(`
+    query GlobalCatalogShopProductCollections($id: ID!) {
+        product(id: $id) {
+            id
+            collections {
+                id
+            }
+        }
+    }
+`);
+
+const shopCollectionTreeDocument = shopGraphql(`
+    query GlobalCatalogShopCollectionTree($id: ID!) {
+        collection(id: $id) {
+            id
+            parent {
+                id
+            }
+            children {
+                id
+            }
+        }
+    }
+`);
+
+const shopCollectionCountDocument = shopGraphql(`
+    query GlobalCatalogShopCollectionCount($id: ID!) {
+        collection(id: $id) {
+            id
+            productVariantCount
+            productVariants {
+                totalItems
+            }
+        }
+    }
+`);
+
+const adminCollectionTreeDocument = graphql(`
+    query GlobalCatalogAdminCollectionTree($id: ID!) {
+        collection(id: $id) {
+            id
+            children {
+                id
+            }
+        }
+    }
+`);
+
 const deleteCollectionDocument = graphql(`
     mutation GlobalCatalogDeleteCollection($id: ID!) {
         deleteCollection(id: $id) {
@@ -630,6 +678,130 @@ describe('Store globalCatalog', () => {
             asChannel('selected-store');
             const { collection } = await shopClient.query(shopCollectionDocument, { id: collectionId });
             expect(collection).toBeNull();
+        });
+    });
+
+    // v4 channels review #16: the Collection traversal fields and the variant counts read only what
+    // the Store lists, not every Collection of the tree
+    describe('Collection traversal and counts in a Store', () => {
+        let childId: string;
+        let selectedOwnedId: string;
+        let variantIds: string[];
+
+        beforeAll(async () => {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { product } = await adminClient.query(adminProductDocument, { id: 'T_11' });
+            variantIds = product?.variants.map(v => v.id) ?? [];
+            const variantFilter = [
+                {
+                    code: 'variant-id-filter',
+                    arguments: [
+                        { name: 'variantIds', value: JSON.stringify(variantIds) },
+                        { name: 'combineWithAnd', value: 'false' },
+                    ],
+                },
+            ];
+            const { createCollection: child } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    parentId: collectionId,
+                    filters: variantFilter,
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Shared child',
+                            slug: 'shared-child',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            childId = child.id;
+            // A Collection of the SELECTED Store, holding the same variants
+            await adminClient.query(assignProductToChannelDocument, {
+                input: { channelId: selectedChannelId, productIds: ['T_11'] },
+            });
+            asChannel('selected-store');
+            const { createCollection: owned } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: variantFilter,
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Selected own',
+                            slug: 'selected-own',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            selectedOwnedId = owned.id;
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await awaitRunningJobs(adminClient, 30_000);
+        });
+
+        it('Product.collections leaves out a Collection of another Store', async () => {
+            asChannel('all-store');
+            const { product } = await shopClient.query(shopProductCollectionsDocument, { id: 'T_11' });
+            const ids = product?.collections.map(c => c.id);
+            expect(ids).toContain(childId);
+            expect(ids).not.toContain(selectedOwnedId);
+
+            asChannel('selected-store');
+            const { product: selectedProduct } = await shopClient.query(shopProductCollectionsDocument, {
+                id: 'T_11',
+            });
+            expect(selectedProduct?.collections.map(c => c.id)).toEqual([selectedOwnedId]);
+        });
+
+        it('productVariantCount counts only the variants which the Shop API shows', async () => {
+            await adminClient.query(removeProductVariantFromChannelDocument, {
+                input: { channelId: allChannelId, productVariantIds: [variantIds[0]] },
+            });
+            asChannel('all-store');
+            const { collection } = await shopClient.query(shopCollectionCountDocument, { id: childId });
+            expect(collection?.productVariants.totalItems).toBe(variantIds.length - 1);
+            expect(collection?.productVariantCount).toBe(collection?.productVariants.totalItems);
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.query(assignProductVariantToChannelDocument, {
+                input: { channelId: allChannelId, productVariantIds: [variantIds[0]] },
+            });
+        });
+
+        it('Collection.children and parent leave out a Collection which the Store does not list', async () => {
+            asChannel('all-store');
+            const { collection: listed } = await shopClient.query(shopCollectionTreeDocument, {
+                id: collectionId,
+            });
+            expect(listed?.children.map(c => c.id)).toContain(childId);
+
+            await adminClient.query(removeCollectionsFromChannelDocument, {
+                input: { channelId: allChannelId, collectionIds: [collectionId] },
+            });
+            const { collection: child } = await shopClient.query(shopCollectionTreeDocument, { id: childId });
+            expect(child?.id).toBe(childId);
+            expect(child?.parent).toBeNull();
+
+            await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { channelId: allChannelId, collectionIds: [collectionId] },
+            });
+            await adminClient.query(removeCollectionsFromChannelDocument, {
+                input: { channelId: allChannelId, collectionIds: [childId] },
+            });
+            const { collection: parent } = await shopClient.query(shopCollectionTreeDocument, {
+                id: collectionId,
+            });
+            expect(parent?.children.map(c => c.id)).not.toContain(childId);
+            const { product } = await shopClient.query(shopProductCollectionsDocument, { id: 'T_11' });
+            expect(product?.collections.map(c => c.id)).not.toContain(childId);
+            // The Admin API of the Store still lists it, as a member of the Store
+            const { collection: adminParent } = await adminClient.query(adminCollectionTreeDocument, {
+                id: collectionId,
+            });
+            expect(adminParent?.children.map(c => c.id)).toContain(childId);
+
+            await adminClient.query(assignCollectionsToChannelDocument, {
+                input: { channelId: allChannelId, collectionIds: [childId] },
+            });
         });
     });
 

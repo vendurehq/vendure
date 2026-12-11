@@ -32,6 +32,7 @@ import { Product } from '../../entity/product/product.entity';
 import { EventBus } from '../../event-bus';
 import { ProductOptionGroupEvent } from '../../event-bus/events/product-option-group-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
+import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import { OwnerAccessChecker, SELLER_OWNABLE } from '../helpers/owner-access-checker/owner-access-checker';
@@ -43,6 +44,7 @@ import {
 } from '../helpers/utils/option-group-readability';
 import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
+import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ChannelService } from './channel.service';
 import { ProductOptionService } from './product-option.service';
 import { RoleService } from './role.service';
@@ -68,6 +70,8 @@ export class ProductOptionGroupService {
         private roleService: RoleService,
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
+        private channelEnabledChecker: ChannelEnabledChecker,
+        private buyerVisibilityService: BuyerVisibilityService,
     ) {}
 
     findAll(
@@ -140,8 +144,11 @@ export class ProductOptionGroupService {
         return group ? this.translator.translate(group, ctx, ['options']) : undefined;
     }
 
-    getOptionGroupsByProductId(ctx: RequestContext, id: ID): Promise<Array<Translated<ProductOptionGroup>>> {
-        return this.connection
+    async getOptionGroupsByProductId(
+        ctx: RequestContext,
+        id: ID,
+    ): Promise<Array<Translated<ProductOptionGroup>>> {
+        let groups = await this.connection
             .getRepository(ctx, ProductOptionGroup)
             .createQueryBuilder('optionGroup')
             .leftJoinAndSelect('optionGroup.translations', 'translations')
@@ -150,8 +157,47 @@ export class ProductOptionGroupService {
             .innerJoin('optionGroup.products', 'product', 'product.id = :productId', { productId: id })
             .where('optionGroup.deletedAt IS NULL')
             .orderBy('optionGroup.id', 'ASC')
-            .getMany()
-            .then(groups => groups.map(group => this.translator.translate(group, ctx, ['options'])));
+            .getMany();
+        if (ctx.apiType === 'shop') {
+            groups = await this.withOptionsOfShownVariants(ctx, id, groups);
+        }
+        return groups.map(group => this.translator.translate(group, ctx, ['options']));
+    }
+
+    /**
+     * In the Shop API, only the options of the Product's variants which the Shop API shows and the
+     * active buyer may see, as `Product.variants` returns them. A group which then has no options
+     * is left out.
+     */
+    private async withOptionsOfShownVariants(
+        ctx: RequestContext,
+        productId: ID,
+        groups: ProductOptionGroup[],
+    ): Promise<ProductOptionGroup[]> {
+        if (!groups.some(group => group.options?.length)) {
+            return groups;
+        }
+        const qb = this.connection
+            .getRepository(ctx, ProductVariant)
+            .createQueryBuilder('variant')
+            .select('option.id', 'id')
+            .distinct(true)
+            .innerJoin('variant.options', 'option')
+            .where('variant.productId = :productId', { productId })
+            .andWhere('variant.deletedAt IS NULL');
+        await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'variant');
+        await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, 'variant');
+        const rows = await qb.getRawMany<{ id: ID }>();
+        const shownOptionIds = new Set(rows.map(row => String(row.id)));
+        return groups
+            .map(group => {
+                if (!group.options?.length) {
+                    return group;
+                }
+                const options = group.options.filter(option => shownOptionIds.has(String(option.id)));
+                return options.length ? Object.assign(group, { options }) : undefined;
+            })
+            .filter((group): group is ProductOptionGroup => group != null);
     }
 
     /**

@@ -1,9 +1,15 @@
-import { Type } from '@vendure/common/lib/shared-types';
-import { DataSource } from 'typeorm';
+import { ID, Type } from '@vendure/common/lib/shared-types';
+import { DataSource, SelectQueryBuilder } from 'typeorm';
 
+import { RequestContext } from '../../../api/common/request-context';
+import { applyOwnerFilter } from '../../../connection/owner-filter';
+import { EntityOwner } from '../../../connection/types';
+import { Customer } from '../../../entity/customer/customer.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { getStoreCatalogAssignment } from '../channel-assignment/store-catalog-membership';
+import { restrictToVisibleCustomers } from '../customer-store-link/customer-visibility';
+import { getReadableOwners } from '../utils/owner-scope';
 import { isPoolScoped } from '../utils/pool-scope';
 import { getStoreScope, StoreScope } from '../utils/store-scope';
 
@@ -37,6 +43,17 @@ export interface RelationTargetScope {
      * context reads can be linked, and only those are returned (see `getReadPoolId()`).
      */
     poolScoped: boolean;
+    /**
+     * The target is {@link Owned} and neither `channelAware` nor `storeScope`d, such as a PriceList.
+     * Only the global entities and those of the Store of the context can be linked, and only those
+     * are returned, except in a global admin context (see `getReadableOwners()`).
+     */
+    owned: boolean;
+    /**
+     * The target is a Customer. In the Admin API, only the Customers which the administrator may
+     * see can be linked, and only those are returned (see `restrictToVisibleCustomers()`).
+     */
+    customerVisibility: boolean;
 }
 
 const cache = new WeakMap<DataSource, Map<Type<any>, RelationTargetScope>>();
@@ -51,15 +68,19 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
     if (!scope) {
         const metadata = dataSource.getMetadata(entity);
         const storeScope = getStoreScope(metadata);
+        const hasColumn = (name: string) => metadata.columns.some(c => c.propertyPath === name);
+        // A ProductVariant has no `channels` relation: its Listings say which Stores list it
+        const channelAware =
+            metadata.relations.some(r => r.propertyPath === 'channels') ||
+            !!getStoreCatalogAssignment(entity);
         scope = {
-            // A ProductVariant has no `channels` relation: its Listings say which Stores list it
-            channelAware:
-                metadata.relations.some(r => r.propertyPath === 'channels') ||
-                !!getStoreCatalogAssignment(entity),
-            softDeletable: metadata.columns.some(c => c.propertyPath === 'deletedAt'),
+            channelAware,
+            softDeletable: hasColumn('deletedAt'),
             channelEnabled: entity === Product || entity === ProductVariant,
             storeScope: storeScope === 'storeAssignment' ? undefined : storeScope,
             poolScoped: isPoolScoped(metadata),
+            owned: !channelAware && !storeScope && hasColumn('ownerStoreId') && hasColumn('ownerSellerId'),
+            customerVisibility: entity === Customer,
         };
         byEntity.set(entity, scope);
     }
@@ -76,6 +97,33 @@ export function isScopedRelationTarget(scope: RelationTargetScope): boolean {
         scope.softDeletable ||
         scope.channelEnabled ||
         !!scope.storeScope ||
-        scope.poolScoped
+        scope.poolScoped ||
+        scope.owned ||
+        scope.customerVisibility
     );
+}
+
+/**
+ * Limits a query of the target entity, at `alias`, to the `owned` entities and Customers the
+ * context may read (see {@link RelationTargetScope}). With a `storeId`, the owned entities are
+ * the global ones and those of that Store. Not for a Seller context, which reads only its Seller's
+ * own rows (see `restrictToSellerRows()`).
+ */
+export function restrictToReadableOwnersAndCustomers(
+    ctx: RequestContext,
+    qb: SelectQueryBuilder<any>,
+    alias: string,
+    scope: RelationTargetScope,
+    storeId?: ID,
+): void {
+    if (scope.owned) {
+        const owners: EntityOwner[] | undefined =
+            storeId != null ? [{ kind: 'global' }, { kind: 'store', storeId }] : getReadableOwners(ctx);
+        if (owners) {
+            applyOwnerFilter(qb, owners, alias);
+        }
+    }
+    if (scope.customerVisibility) {
+        restrictToVisibleCustomers(ctx, qb, alias);
+    }
 }

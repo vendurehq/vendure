@@ -39,6 +39,7 @@ import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
+import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionSubscriber, TransactionSubscriberError } from '../../connection/transaction-subscriber';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
@@ -55,6 +56,7 @@ import { Job } from '../../job-queue/job';
 import { JobQueue } from '../../job-queue/job-queue';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
+import { ChannelEnabledChecker } from '../helpers/channel-enabled-checker/channel-enabled-checker';
 import { ConfigArgService } from '../helpers/config-arg/config-arg.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
@@ -182,6 +184,7 @@ export class CollectionService implements OnModuleInit {
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
         private buyerVisibilityService: BuyerVisibilityService,
+        private channelEnabledChecker: ChannelEnabledChecker,
     ) {}
 
     /**
@@ -439,13 +442,16 @@ export class CollectionService implements OnModuleInit {
                         .getQuery()}`,
             )
             .getOne();
-
-        return (parent && this.translator.translate(parent, ctx)) ?? undefined;
+        if (!parent || !(await this.filterReadable(ctx, [parent])).length) {
+            return undefined;
+        }
+        return this.translator.translate(parent, ctx);
     }
 
     /**
      * @description
-     * Returns all child Collections of the Collection with the given id.
+     * Returns the child Collections of the Collection with the given id which the context may read:
+     * see {@link CollectionService.getDescendants}.
      */
     async getChildren(ctx: RequestContext, collectionId: ID): Promise<Collection[]> {
         return this.getDescendants(ctx, collectionId, 1);
@@ -466,9 +472,23 @@ export class CollectionService implements OnModuleInit {
             .createQueryBuilder('productvariant')
             .select('collection.id', 'collectionId')
             .addSelect('COUNT(DISTINCT productvariant.id)', 'count');
-        this.channelAssignmentService.restrictToChannel(qb, ProductVariant, 'productvariant', ctx.storeId);
-        // In the Shop API, only the variants which the active buyer may see, as in Collection.productVariants
-        await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, 'productvariant');
+        if (ctx.apiType === 'shop') {
+            // Only the variants which the Shop API shows and the active buyer may see, as in
+            // Collection.productVariants. This also restricts the query to the active Store.
+            await this.channelEnabledChecker.applyToQuery(ctx, qb, ProductVariant, 'productvariant');
+            await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, 'productvariant');
+        } else if (readsSellerRowsOnly(ctx)) {
+            if (!restrictToSellerRows(qb, ctx, 'productvariant')) {
+                return this.toCountMap(collectionIds, []);
+            }
+        } else {
+            this.channelAssignmentService.restrictToChannel(
+                qb,
+                ProductVariant,
+                'productvariant',
+                ctx.storeId,
+            );
+        }
         const results = await qb
             .innerJoin('productvariant.collections', 'collection', 'collection.id IN (:...collectionIds)', {
                 collectionIds,
@@ -478,7 +498,13 @@ export class CollectionService implements OnModuleInit {
             .andWhere('productvariant.deletedAt IS NULL')
             .groupBy('collection.id')
             .getRawMany<{ collectionId: string; count: string }>();
+        return this.toCountMap(collectionIds, results);
+    }
 
+    private toCountMap(
+        collectionIds: ID[],
+        results: Array<{ collectionId: string; count: string }>,
+    ): Map<ID, number> {
         const countMap = new Map<ID, number>();
         // Normalize IDs to strings to ensure consistent Map key types,
         // since raw query results return collectionId as string
@@ -556,7 +582,9 @@ export class CollectionService implements OnModuleInit {
 
     /**
      * @description
-     * Returns all Collections which are associated with the given Product ID.
+     * Returns the Collections which contain a variant of the given Product, of those the context may
+     * read (see {@link CollectionService.getDescendants}). In the Shop API, only the variants which
+     * the active buyer may see count.
      */
     async getCollectionsByProductId(
         ctx: RequestContext,
@@ -575,7 +603,9 @@ export class CollectionService implements OnModuleInit {
         if (publicOnly) {
             qb.andWhere('collection.isPrivate = :isPrivate', { isPrivate: false });
         }
-        const result = await qb.getMany();
+        // Not a Collection which holds only variants the active buyer may not see
+        await this.buyerVisibilityService.applyActiveBuyerVariantCondition(ctx, qb, 'variant');
+        const result = await this.filterReadable(ctx, await qb.getMany());
 
         return result.map(collection => this.translator.translate(collection, ctx));
     }
@@ -584,12 +614,32 @@ export class CollectionService implements OnModuleInit {
      * @description
      * Returns the descendants of a Collection as a flat array. The depth of the traversal can be limited
      * with the maxDepth argument. So to get only the immediate children, set maxDepth = 1.
+     *
+     * Since 4.0.0, only the Collections which the context may read are returned, as
+     * {@link CollectionService.findByIds} finds them: those in the Store of the context, the
+     * Seller's own in a Seller context, and in the Shop API only those which the Store lists.
      */
     async getDescendants(
         ctx: RequestContext,
         rootId: ID,
         maxDepth: number = Number.MAX_SAFE_INTEGER,
     ): Promise<Array<Translated<Collection>>> {
+        const descendants = await this.filterReadable(
+            ctx,
+            await this.getAllDescendants(ctx, rootId, maxDepth),
+        );
+        return descendants.map(c => this.translator.translate(c, ctx));
+    }
+
+    /**
+     * The whole subtree, whichever Store it is in: deleting a Collection deletes it, and a move
+     * must not put a Collection under any of it.
+     */
+    private async getAllDescendants(
+        ctx: RequestContext,
+        rootId: ID,
+        maxDepth: number = Number.MAX_SAFE_INTEGER,
+    ): Promise<Collection[]> {
         const getChildren = async (id: ID, _descendants: Collection[] = [], depth = 1) => {
             const children = await this.connection
                 .getRepository(ctx, Collection)
@@ -603,8 +653,36 @@ export class CollectionService implements OnModuleInit {
             return _descendants;
         };
 
-        const descendants = await getChildren(rootId);
-        return descendants.map(c => this.translator.translate(c, ctx));
+        return getChildren(rootId);
+    }
+
+    /**
+     * @description
+     * Returns those of the given Collections which the context may read, as
+     * {@link CollectionService.findByIds} finds them. The root Collection is kept: it is the parent
+     * of the top-level Collections of every Store.
+     *
+     * @since 4.0.0
+     */
+    async filterReadable<T extends Collection>(ctx: RequestContext, collections: T[]): Promise<T[]> {
+        const ids = unique(collections.filter(c => !c.isRoot).map(c => c.id));
+        if (!ids.length) {
+            return collections;
+        }
+        let readable = await this.connection.findByIdsInChannel(ctx, Collection, ids, getStoreIdOfRead(ctx), {
+            loadEagerRelations: false,
+        });
+        if (ctx.apiType === 'shop' && readable.length) {
+            const listed = await this.channelAssignmentService.getIdsListedInStore(
+                ctx,
+                Collection,
+                readable.map(c => c.id),
+                ctx.storeId,
+            );
+            readable = readable.filter(c => listed.has(String(c.id)));
+        }
+        const readableIds = new Set(readable.map(c => String(c.id)));
+        return collections.filter(c => c.isRoot || readableIds.has(String(c.id)));
     }
 
     /**
@@ -940,7 +1018,7 @@ export class CollectionService implements OnModuleInit {
             Permission.DeleteCollection,
         ]);
         const deletedCollection = new Collection(collection);
-        const descendants = await this.getDescendants(ctx, collection.id);
+        const descendants = await this.getAllDescendants(ctx, collection.id);
         for (const coll of [...descendants.reverse(), collection]) {
             const affectedVariantIds = await this.getCollectionProductVariantIds(coll, ctx);
             const deletedColl = new Collection(coll);
@@ -1376,7 +1454,7 @@ export class CollectionService implements OnModuleInit {
      * others keep their positions, and two siblings may then share a position.
      */
     private async moveInParent(ctx: RequestContext, target: Collection, parentId: ID, index: number) {
-        const descendants = await this.getDescendants(ctx, target.id);
+        const descendants = await this.getAllDescendants(ctx, target.id);
         if (idsAreEqual(parentId, target.id) || descendants.some(cat => idsAreEqual(parentId, cat.id))) {
             throw new IllegalOperationError('error.cannot-move-collection-into-self');
         }

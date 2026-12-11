@@ -1,5 +1,6 @@
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { DefaultLogger, LogLevel, mergeConfig, Permission } from '@vendure/core';
-import { createTestEnvironment, type SimpleGraphQLClient } from '@vendure/testing';
+import { createStore, createTestEnvironment, type SimpleGraphQLClient } from '@vendure/testing';
 import { graphql } from 'gql.tada';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -12,6 +13,7 @@ import {
     SettingsStoreRwPermissionsPlugin,
 } from './fixtures/test-plugins/settings-store-rw-permissions-plugin';
 import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import { storeScope } from './utils/role-scope';
 
 const getSettingsStoreValueDocument = graphql(`
     query GetSettingsStoreValue($key: String!) {
@@ -375,6 +377,72 @@ describe('Settings Store Read/Write Permissions', () => {
                 key: 'rwtest.readOnlyAccess',
             });
             expect(getSettingsStoreValue).toBeNull();
+        });
+    });
+    // A global value is shared by every Store, so a Store's administrator may read it but not change it
+    describe('Global fields and Store role assignments', () => {
+        const storeAdmin = { emailAddress: 'store-catalog-admin@test.com', password: 'test' };
+        let storeToken: string;
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            const { storeId, token } = await createStore(adminClient, {
+                code: 'rw-store',
+                token: 'rw-store-token',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            storeToken = token;
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'store-catalog',
+                    description: 'store-catalog',
+                    permissions: [Permission.ReadCatalog, Permission.UpdateCatalog],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    firstName: 'Store',
+                    lastName: 'Catalog',
+                    ...storeAdmin,
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeId) }],
+                },
+            });
+            await adminClient.query(setSettingsStoreValueDocument, {
+                input: { key: 'rwtest.separateReadWrite', value: 'global-value' },
+            });
+        });
+
+        afterAll(() => {
+            adminClient.setChannelToken(null);
+        });
+
+        it('a Store administrator with the write permission there cannot write a global field', async () => {
+            await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
+            adminClient.setChannelToken(storeToken);
+
+            const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
+                input: { key: 'rwtest.separateReadWrite', value: 'overwritten-by-store' },
+            });
+            expect(setSettingsStoreValue.result).toBe(false);
+            expect(setSettingsStoreValue.error).toContain('permissions');
+
+            const { getSettingsStoreValue } = await adminClient.query(getSettingsStoreValueDocument, {
+                key: 'rwtest.separateReadWrite',
+            });
+            expect(getSettingsStoreValue).toBe('global-value');
+        });
+
+        it('a global administrator with the write permission can write it', async () => {
+            await adminClient.asUserWithCredentials(admins.readWriteCatalogAdmin.emailAddress, 'test');
+            adminClient.setChannelToken(null);
+            const { setSettingsStoreValue } = await adminClient.query(setSettingsStoreValueDocument, {
+                input: { key: 'rwtest.separateReadWrite', value: 'written-globally' },
+            });
+            expect(setSettingsStoreValue.result).toBe(true);
         });
     });
 });

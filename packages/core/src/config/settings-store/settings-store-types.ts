@@ -1,4 +1,5 @@
 import { LocalizedString, Permission } from '@vendure/common/lib/generated-types';
+import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
 import { UserInputError } from '../../common/error/errors';
@@ -144,6 +145,25 @@ export type SettingsStoreFields = {
 };
 
 /**
+ * The Store id under which a value which all administrators of a Store share is kept. A Seller
+ * context may name a Store, but does not act for it. A context without a Store, such as a Seller
+ * context which names none, would otherwise fall back to the default Channel and share its values.
+ */
+function getSharedStoreScopeId(ctx: RequestContext, scopeName: 'store' | 'channel'): ID {
+    if (ctx.isSellerContext) {
+        throw new UserInputError(
+            `SettingsStoreScopes.${scopeName} is not available in a Seller context, which does not act for a Store`,
+        );
+    }
+    if (ctx.store?.id == null) {
+        throw new UserInputError(
+            `SettingsStoreScopes.${scopeName} requires a Store-scoped RequestContext (not available in a global context)`,
+        );
+    }
+    return ctx.store.id;
+}
+
+/**
  * @description
  * Pre-built scope functions for common scoping patterns.
  *
@@ -188,18 +208,12 @@ export const SettingsStoreScopes = {
     /**
      * @description
      * Store-specific scoping - separate values per Store.
-     * Throws in a global context where no Store is active.
+     * Throws in a context without a Store, such as a global context where no Store is active, and
+     * in a Seller context, which may not read or write the values its Store shares.
      *
      * @since 4.0.0
      */
-    store: ({ ctx }: { ctx: RequestContext }): string => {
-        if (ctx.store?.id == null) {
-            throw new UserInputError(
-                'SettingsStoreScopes.store requires a Store-scoped RequestContext (not available in a global context)',
-            );
-        }
-        return `store:${ctx.store.id}`;
-    },
+    store: ({ ctx }: { ctx: RequestContext }): string => `store:${getSharedStoreScopeId(ctx, 'store')}`,
 
     /**
      * @description
@@ -225,9 +239,14 @@ export const SettingsStoreScopes = {
     /**
      * @description
      * Channel-specific scoping - separate values per channel.
+     *
+     * Since 4.0.0, the value is kept per Store, under the id of the Channel the Store mirrors. Like
+     * `store`, it throws in a context without a Store and in a Seller context.
      */
     // TODO(v4-channels P11-2): remove legacy channel scope after cutover.
-    channel: ({ ctx }: { ctx: RequestContext }): string => `channel:${ctx.channelId || 'unknown'}`,
+    channel: ({ ctx }: { ctx: RequestContext }): string =>
+        // A Store has the id of the Channel it mirrors, so values stored before 4.0 keep their key
+        `channel:${getSharedStoreScopeId(ctx, 'channel')}`,
 
     /**
      * @description

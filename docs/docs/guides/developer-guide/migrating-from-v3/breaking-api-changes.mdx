@@ -477,7 +477,6 @@ A Store's `globalCatalog` setting decides which global Products and Collections 
 
 - **"Listed" in `ProductStoreEvent` and `CollectionStoreEvent`** means "in the Store and not off sale".
 - **Code which joins `product_store` or `collection_store` itself**, such as raw SQL or a query builder in a plugin, misses the Products and Collections that an `ALL` Store has without a row. Use `ChannelAssignmentService.storeCatalogCondition()` or `getIdsListedInStore()` instead. `TransactionalConnection.findOneInChannel()`, `findInChannel()` and `findByIdsInChannel()`, and lists built by the `ListQueryBuilder` with a `channelId`, already apply it.
-- **The `enabledInChannelFilter()` filter** reads the row, so it leaves out a Product that is listed without one. The Shop API `products` query no longer uses it.
 
 ## Slugs and SKUs
 
