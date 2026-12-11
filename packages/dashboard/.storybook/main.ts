@@ -1,7 +1,4 @@
-// Storybook's react-docgen-typescript does not support TypeScript 7 yet, so give it the TypeScript 6
-// API. This must be the first import, as ES modules are evaluated in import order.
 import type { StorybookConfig } from '@storybook/react-vite';
-import '../../../scripts/tooling/use-typescript6-for-tools.cjs';
 
 import { dirname, resolve } from 'path';
 
@@ -24,19 +21,8 @@ const config: StorybookConfig = {
         builder: '@storybook/builder-vite',
     },
     typescript: {
-        reactDocgen: 'react-docgen-typescript',
-        reactDocgenTypescriptOptions: {
-            shouldExtractLiteralValuesFromEnum: true,
-            shouldRemoveUndefinedFromOptional: true,
-            propFilter: prop => {
-                // Filter out props from node_modules
-                if (prop.parent) {
-                    return !prop.parent.fileName.includes('node_modules');
-                }
-                return true;
-            },
-            savePropValueAsString: true,
-        },
+        // react-docgen-typescript needs the TypeScript 5/6 compiler API, which TypeScript 7 does not have.
+        reactDocgen: 'react-docgen',
     },
     async viteFinal(config) {
         // Stories render the dashboard's source components, so serve the source rather than the bundle.
