@@ -56,7 +56,8 @@ global, and a Store context reads only the Markets of its own Store. When no Sto
 the list is empty.
 
 A Seller context reads the Markets of its own Seller only, in every Store the Seller sells
-in, also when it names a Store. Any other Seller fails with a `ForbiddenError`.
+in: the Store it names in the Store header does not narrow them, only the `storeId` does. Any
+other Seller fails with a `ForbiddenError`.
 ### findAllOfStore
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, options?: ListQueryOptions<<a href='/reference/typescript-api/entities/market#market'>Market</a>>, relations?: RelationPaths<<a href='/reference/typescript-api/entities/market#market'>Market</a>>) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/market#market'>Market</a>>>`}  since="4.0.0"  />

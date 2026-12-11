@@ -310,6 +310,7 @@ test.describe('price lists', () => {
 test.describe('price lists of a Seller', () => {
     const suffix = Date.now();
     const storeCode = `e2e-seller-markets-${suffix}`;
+    const sellerName = `E2E Market Seller ${suffix}`;
     let fixtures: ScopeFixtures;
     let sellerId: string;
     let adminEmail: string;
@@ -325,7 +326,7 @@ test.describe('price lists of a Seller', () => {
             storeCode,
         );
         storeMarkets = markets.items;
-        sellerId = await fixtures.createSeller(`E2E Market Seller ${suffix}`);
+        sellerId = await fixtures.createSeller(sellerName);
         // A Store where the Seller has only a pending Listing adds no Market
         const otherStoreCode = `${storeCode}-pending`;
         const otherStoreId = await fixtures.createStore(otherStoreCode);
@@ -357,6 +358,8 @@ test.describe('price lists of a Seller', () => {
             await setDashboardScope(page, { kind: 'SELLER', sellerId });
             await page.goto('/price-lists/new');
             await expect(page.getByRole('heading', { name: 'New price list' })).toBeVisible();
+            // The owner is named, although the administrator can't list Sellers
+            await expect(page.getByTestId('price-list-owner')).toHaveText(sellerName);
             // The currencies are those of the Seller's Markets, and the picker offers those of the
             // list's currency
             const currency = page.getByLabel('Currency', { exact: true });

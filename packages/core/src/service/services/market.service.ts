@@ -147,7 +147,8 @@ export class MarketService {
      * the list is empty.
      *
      * A Seller context reads the Markets of its own Seller only, in every Store the Seller sells
-     * in, also when it names a Store. Any other Seller fails with a `ForbiddenError`.
+     * in: the Store it names in the Store header does not narrow them, only the `storeId` does. Any
+     * other Seller fails with a `ForbiddenError`.
      *
      * @since 4.0.0
      */
