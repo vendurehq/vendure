@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-10T17:17:28+01:00"
+              "lastModified": "2026-12-11T13:40:20+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -4018,7 +4018,7 @@
                   "title": "BuyerVisibilityStrategy",
                   "slug": "buyer-visibility-strategy",
                   "file": "docs/reference/typescript-api/products-stock/buyer-visibility-strategy.mdx",
-                  "lastModified": "2026-12-10T11:01:20+01:00"
+                  "lastModified": "2026-12-11T13:40:20+01:00"
                 },
                 {
                   "title": "CatalogOptions",
@@ -4484,7 +4484,7 @@
                   "title": "BuyerVisibilityService",
                   "slug": "buyer-visibility-service",
                   "file": "docs/reference/typescript-api/services/buyer-visibility-service.mdx",
-                  "lastModified": "2026-12-08T07:32:10Z"
+                  "lastModified": "2026-12-11T13:40:20+01:00"
                 },
                 {
                   "title": "ChannelAssignmentService",
@@ -4496,7 +4496,7 @@
                   "title": "ChannelService",
                   "slug": "channel-service",
                   "file": "docs/reference/typescript-api/services/channel-service.mdx",
-                  "lastModified": "2026-12-10T17:17:28+01:00"
+                  "lastModified": "2026-12-11T13:40:20+01:00"
                 },
                 {
                   "title": "CollectionService",
@@ -4908,7 +4908,7 @@
                   "title": "CheckShippingEligibilityCheckerFn",
                   "slug": "check-shipping-eligibility-checker-fn",
                   "file": "docs/reference/typescript-api/shipping/check-shipping-eligibility-checker-fn.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-11T13:40:20+01:00"
                 },
                 {
                   "title": "DefaultShippingLineAssignmentStrategy",
@@ -4926,13 +4926,13 @@
                   "title": "ShippingEligibilityChecker",
                   "slug": "shipping-eligibility-checker",
                   "file": "docs/reference/typescript-api/shipping/shipping-eligibility-checker.mdx",
-                  "lastModified": "2026-04-20T16:08:16+02:00"
+                  "lastModified": "2026-12-11T13:40:20+01:00"
                 },
                 {
                   "title": "ShippingEligibilityCheckerConfig",
                   "slug": "shipping-eligibility-checker-config",
                   "file": "docs/reference/typescript-api/shipping/shipping-eligibility-checker-config.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-11T13:40:20+01:00"
                 },
                 {
                   "title": "ShippingLineAssignmentStrategy",
@@ -4950,7 +4950,7 @@
                   "title": "ShouldRunCheckFn",
                   "slug": "should-run-check-fn",
                   "file": "docs/reference/typescript-api/shipping/should-run-check-fn.mdx",
-                  "lastModified": "2026-01-28T14:49:21+01:00"
+                  "lastModified": "2026-12-11T13:40:20+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
