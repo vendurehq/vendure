@@ -280,8 +280,9 @@ function releaseSlotFile(slotDir, slot) {
 /**
  * Code from before leases claims a slot for a checkout and keeps it until the checkout folder is
  * deleted. Its slot file holds the path of the checkout. That claim is still live when the folder
- * exists and its code still claims slots that way. This file was in `e2e-common` before it moved
- * to `tools/e2e`, so both folders are read.
+ * exists and its code still claims slots that way. The checkout can have newer code since its
+ * claim. Checkouts on current code keep this file at `tools/e2e/e2e-slot.js`. Checkouts on older
+ * code keep it at `e2e-common/e2e-slot.js`. Read both.
  *
  * @param {string} owner
  * @return {boolean}
