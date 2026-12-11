@@ -113,6 +113,37 @@ describe('chooseDefaultScope()', () => {
         ).toEqual({ kind: 'STORE', storeId: '1' });
     });
 
+    // The server gives a global context the only Store; a request naming it is not global
+    it('chooses the global scope for a global admin with a single Store, which sends no header', () => {
+        const input = { coverage: globalAdmin, firstStoreId: '1', firstSellerId: undefined, soleStoreId: '1' };
+        expect(chooseDefaultScope({ ...input, lastScope: { kind: 'STORE', storeId: '1' } })).toEqual({
+            kind: 'GLOBAL',
+        });
+        expect(chooseDefaultScope({ ...input, lastScope: undefined })).toEqual({ kind: 'GLOBAL' });
+    });
+
+    it('keeps a Market chosen in the only Store, and the Store scope of an admin without a global role', () => {
+        const withMarket = { kind: 'STORE' as const, storeId: '1', marketCode: 'ch' };
+        expect(
+            chooseDefaultScope({
+                lastScope: withMarket,
+                coverage: globalAdmin,
+                firstStoreId: '1',
+                firstSellerId: undefined,
+                soleStoreId: '1',
+            }),
+        ).toBe(withMarket);
+        expect(
+            chooseDefaultScope({
+                lastScope: { kind: 'STORE', storeId: '2' },
+                coverage: storeAdmin,
+                firstStoreId: '2',
+                firstSellerId: undefined,
+                soleStoreId: '2',
+            }),
+        ).toEqual({ kind: 'STORE', storeId: '2' });
+    });
+
     it('chooses nothing without coverage', () => {
         expect(
             chooseDefaultScope({

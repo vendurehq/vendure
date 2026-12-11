@@ -286,8 +286,8 @@ msgid "Select {0}"
 msgstr "Select {0}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel"
-msgstr "Inherit from channel"
+#~ msgid "Inherit from channel"
+#~ msgstr "Inherit from channel"
 
 #. placeholder {0}: selectedItems.length
 #: src/lib/components/data-input/relation-selector.tsx
@@ -1764,6 +1764,11 @@ msgstr "Add widget"
 msgid "Custom"
 msgstr "Custom"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit Store"
+msgstr "Edit Store"
+
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #~ msgid "Add or remove facet values for {0} {entityType}"
 #~ msgstr "Add or remove facet values for {0} {entityType}"
@@ -1869,6 +1874,10 @@ msgstr "Sort by {display}"
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "No products found"
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Configure available languages for your Stores"
+msgstr "Configure available languages for your Stores"
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
@@ -2011,8 +2020,8 @@ msgid "Scope"
 msgstr "Scope"
 
 #: src/lib/components/shared/custom-fields-form.tsx
-msgid "Applies to <0/> only. Each channel has its own value."
-msgstr "Applies to <0/> only. Each channel has its own value."
+#~ msgid "Applies to <0/> only. Each channel has its own value."
+#~ msgstr "Applies to <0/> only. Each channel has its own value."
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Offer a product variant in a Store. New listings start as pending until the Store approves them."
@@ -2061,6 +2070,10 @@ msgstr "a global admin"
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #~ msgid "facets"
 #~ msgstr "facets"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Applies to <0/> only. Each Store has its own value."
+msgstr "Applies to <0/> only. Each Store has its own value."
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select Variants"
@@ -2317,6 +2330,10 @@ msgstr "Test your shipping methods by simulating a new order."
 msgid "No items selected"
 msgstr "No items selected"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store (Do not track)"
+msgstr "Inherit from Store (Do not track)"
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #~ msgid "1 channel"
 #~ msgstr "1 channel"
@@ -2363,8 +2380,8 @@ msgid "Stock"
 msgstr "Stock"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel (Track)"
-msgstr "Inherit from channel (Track)"
+#~ msgid "Inherit from channel (Track)"
+#~ msgstr "Inherit from channel (Track)"
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "No sales for this period"
@@ -2414,6 +2431,10 @@ msgstr "Address deleted"
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Cancel {cancellableCount} jobs}}"
 msgstr "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Cancel {cancellableCount} jobs}}"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store (Track)"
+msgstr "Inherit from Store (Track)"
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #~ msgid "{buttonText}"
 #~ msgstr "{buttonText}"
@@ -2423,8 +2444,8 @@ msgid "Item added to order"
 msgstr "Item added to order"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel (Do not track)"
-msgstr "Inherit from channel (Do not track)"
+#~ msgid "Inherit from channel (Do not track)"
+#~ msgstr "Inherit from channel (Do not track)"
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
@@ -3712,8 +3733,8 @@ msgstr "Category"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
-msgid "fieldName.channels"
-msgstr "Channels"
+#~ msgid "fieldName.channels"
+#~ msgstr "Channels"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4123,8 +4144,8 @@ msgid "Tax summary"
 msgstr "Tax summary"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
-msgid "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
-msgstr "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
+#~ msgid "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
+#~ msgstr "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Create your first facet"
@@ -4707,8 +4728,8 @@ msgid "after"
 msgstr "after"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "Channel"
-msgstr "Channel"
+#~ msgid "Channel"
+#~ msgstr "Channel"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -4762,6 +4783,10 @@ msgstr "Product Options"
 #: src/lib/components/shared/country-selector.tsx
 msgid "Select country"
 msgstr "Select country"
+
+#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+msgid "Sets the languages that are available for all Stores. Individual Stores can then support a subset of these languages."
+msgstr "Sets the languages that are available for all Stores. Individual Stores can then support a subset of these languages."
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -4998,6 +5023,10 @@ msgstr "No customer"
 msgid "Failed to remove countries from zone"
 msgstr "Failed to remove countries from zone"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+msgstr "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #~ msgid "promotions"
 #~ msgstr "promotions"
@@ -5073,8 +5102,8 @@ msgstr "Override"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Edit channel"
-msgstr "Edit channel"
+#~ msgid "Edit channel"
+#~ msgstr "Edit channel"
 
 #~ msgid "Notifications"
 #~ msgstr "Notifications"
@@ -5245,6 +5274,10 @@ msgstr "Refund processed successfully"
 msgid "Select value"
 msgstr "Select value"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store"
+msgstr "Inherit from Store"
+
 #. placeholder {0}: action.label
 #. placeholder {0}: entry.type.replace(/_/g, ' ').toLowerCase()
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
@@ -5320,6 +5353,10 @@ msgstr "Save Layout"
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Password reset verified"
 msgstr "Password reset verified"
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "These languages will be available for all Stores to use"
+msgstr "These languages will be available for all Stores to use"
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #~ msgid "option groups"
@@ -5885,6 +5922,10 @@ msgstr "Select a country"
 #: src/lib/components/layout/market-picker.tsx
 msgid "Market"
 msgstr "Market"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Store default"
+msgstr "Store default"
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
 msgid "Page {page} of {totalPages} ({totalItems} total)"
@@ -6531,6 +6572,7 @@ msgstr "No results found."
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
@@ -7221,6 +7263,10 @@ msgstr "Updated the price list"
 msgid "Default"
 msgstr "Default"
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store"
+msgstr "User & Store"
+
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Manage my views"
 msgstr "Manage my views"
@@ -7245,6 +7291,10 @@ msgstr "Inline code"
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
 msgid "Failed to update the price list"
 msgstr "Failed to update the price list"
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Store default ({storeOutOfStockThreshold})"
+msgstr "Store default ({storeOutOfStockThreshold})"
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
 #: src/app/routes/_authenticated/_assets/components/asset-tags-editor.tsx
@@ -7491,8 +7541,8 @@ msgstr "Failed to create sales channel"
 #~ msgstr "Failed to update product option group"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
-msgstr "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
+#~ msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
+#~ msgstr "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -8187,8 +8237,8 @@ msgid "Choose a new password for your account"
 msgstr "Choose a new password for your account"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Channel default ({channelOutOfStockThreshold})"
-msgstr "Channel default ({channelOutOfStockThreshold})"
+#~ msgid "Channel default ({channelOutOfStockThreshold})"
+#~ msgstr "Channel default ({channelOutOfStockThreshold})"
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to create stock location"
@@ -8608,8 +8658,8 @@ msgid "{entityIdsLength, plural, one {Successfully updated facet values for # va
 msgstr "{entityIdsLength, plural, one {Successfully updated facet values for # variant} other {Successfully updated facet values for # variants}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Channel default"
-msgstr "Channel default"
+#~ msgid "Channel default"
+#~ msgstr "Channel default"
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
@@ -8908,6 +8958,10 @@ msgstr "Select a locale"
 msgid "Search collections..."
 msgstr "Search collections..."
 
+#: src/lib/components/shared/channel-colors-dialog.tsx
+msgid "Use a shared color marker to make Stores easier to recognize."
+msgstr "Use a shared color marker to make Stores easier to recognize."
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
 msgstr "Add option group to product"
@@ -8954,8 +9008,8 @@ msgstr "Failed to create tax rate"
 #~ msgstr "I have saved this API key"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your store and channels"
-msgstr "Configure available languages for your store and channels"
+#~ msgid "Configure available languages for your store and channels"
+#~ msgstr "Configure available languages for your store and channels"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxKits} refundable)"
@@ -8989,8 +9043,8 @@ msgid "Type and press Enter or comma to add..."
 msgstr "Type and press Enter or comma to add..."
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "User & Channel"
-msgstr "User & Channel"
+#~ msgid "User & Channel"
+#~ msgstr "User & Channel"
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
@@ -9435,8 +9489,8 @@ msgid "Create your first customer"
 msgstr "Create your first customer"
 
 #: src/lib/components/shared/channel-colors-dialog.tsx
-msgid "Use a shared color marker to make channels easier to recognize."
-msgstr "Use a shared color marker to make channels easier to recognize."
+#~ msgid "Use a shared color marker to make channels easier to recognize."
+#~ msgstr "Use a shared color marker to make channels easier to recognize."
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -10781,8 +10835,8 @@ msgid "Successfully updated API key"
 msgstr "Successfully updated API key"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all channels to use"
-msgstr "These languages will be available for all channels to use"
+#~ msgid "These languages will be available for all channels to use"
+#~ msgstr "These languages will be available for all channels to use"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."

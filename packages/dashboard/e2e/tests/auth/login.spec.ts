@@ -42,8 +42,8 @@ test.describe('Login', () => {
 test.describe('Administrator without access to any channel', () => {
     const password = 'test-password';
 
-    // Without a channelId the administrator holds no role assignment, so it has access to no channel
-    async function createAdministrator(client: VendureAdminClient, channelId?: string) {
+    // Without a storeId the administrator holds no role assignment, so it has access to no Store
+    async function createAdministrator(client: VendureAdminClient, storeId?: string) {
         const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
         const emailAddress = `no-channel-${suffix}@test.com`;
         const { createRole } = await client.gql(
@@ -51,7 +51,7 @@ test.describe('Administrator without access to any channel', () => {
             {
                 input: {
                     code: `no-channel-${suffix}`,
-                    description: 'Role for an administrator without channels',
+                    description: 'Role for an administrator without Stores',
                     permissions: ['ReadCatalog'],
                 },
             },
@@ -63,11 +63,11 @@ test.describe('Administrator without access to any channel', () => {
             {
                 input: {
                     firstName: 'No',
-                    lastName: 'Channel',
+                    lastName: 'Store',
                     emailAddress,
                     password,
-                    roleAssignments: channelId
-                        ? [{ roleId: createRole.id, scope: { kind: 'STORE', storeId: channelId } }]
+                    roleAssignments: storeId
+                        ? [{ roleId: createRole.id, scope: { kind: 'STORE', storeId: storeId } }]
                         : [],
                 },
             },
@@ -143,7 +143,7 @@ test.describe('Administrator without access to any channel', () => {
         }
     });
 
-    test('shows the login form after a reload when access to all channels was removed', async ({
+    test('shows the login form after a reload when access to all Stores was removed', async ({
         page,
         browser,
     }) => {
@@ -267,7 +267,7 @@ test.describe('Switching user', () => {
             code: string,
             lastName: string,
             administratorEmailAddress: string,
-            roleChannelId: string,
+            roleStoreId: string,
         ) => {
             const { createRole } = await client.gql(
                 `mutation ($input: CreateRoleInput!) { createRole(input: $input) { id } }`,
@@ -289,7 +289,7 @@ test.describe('Switching user', () => {
                         emailAddress: administratorEmailAddress,
                         password,
                         roleAssignments: [
-                            { roleId: createRole.id, scope: { kind: 'STORE', storeId: roleChannelId } },
+                            { roleId: createRole.id, scope: { kind: 'STORE', storeId: roleStoreId } },
                         ],
                     },
                 },

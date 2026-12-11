@@ -247,7 +247,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                         <Trans>Manage Languages</Trans>
                     </DialogTitle>
                     <DialogDescription>
-                        <Trans>Configure available languages for your store and channels</Trans>
+                        <Trans>Configure available languages for your Stores</Trans>
                     </DialogDescription>
                 </DialogHeader>
 
@@ -297,7 +297,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                     />
                                 </div>
                                 <p className="text-xs text-muted-foreground">
-                                    <Trans>These languages will be available for all channels to use</Trans>
+                                    <Trans>These languages will be available for all Stores to use</Trans>
                                 </p>
                             </div>
                         )}

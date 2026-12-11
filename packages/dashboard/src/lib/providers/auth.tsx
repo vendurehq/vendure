@@ -146,8 +146,8 @@ const CurrentUserQuery = graphql(`
 /**
  * An Administrator needs a role assignment with a permission, globally, in a Store or for a Seller,
  * to use the Dashboard. Without one, every scoped query is forbidden, including the server config
- * which the Dashboard waits for before it renders. See #5617. A Seller's admins have no Channel,
- * so the Channels of `me` don't tell.
+ * which the Dashboard waits for before it renders. See #5617. A Seller's admins have no Store,
+ * so the Stores of `me` don't tell.
  */
 function hasDashboardAccess(currentUser: ResultOf<typeof CurrentUserQuery> | undefined): boolean {
     const coverage = getScopeCoverage(currentUser?.me?.scopes);

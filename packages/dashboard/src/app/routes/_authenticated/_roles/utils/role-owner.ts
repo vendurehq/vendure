@@ -9,7 +9,7 @@ export type RoleOwnerKind = RoleScope['kind'];
 
 /**
  * The owner a new Role gets from the active scope, as the server picks it: a global Role in a
- * global context (while Channel exists, also in the default Store), else the Seller or Store of
+ * global context, else the Seller or Store of
  * the scope.
  */
 export function ownerFromActiveScope(

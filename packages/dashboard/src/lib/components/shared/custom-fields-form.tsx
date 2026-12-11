@@ -472,9 +472,9 @@ function CustomFieldFormItem({
                 <FieldDescription>{getTranslation(fieldDef.description)}</FieldDescription>
             )}
             {showStoreScopedHint && (
-                <FieldDescription data-testid="channel-scoped-hint">
+                <FieldDescription data-testid="store-scoped-hint">
                     <Trans>
-                        Applies to <ChannelCodeLabel code={store?.code} /> only. Each channel has its own
+                        Applies to <ChannelCodeLabel code={store?.code} /> only. Each Store has its own
                         value.
                     </Trans>
                 </FieldDescription>

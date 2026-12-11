@@ -20,7 +20,7 @@ test.describe('Global Settings', () => {
             timeout: 10_000,
         });
         await expect(page.getByText('Available languages')).toBeVisible();
-        // #2908 — the inventory tracking default moved to the Channel (see channels.spec.ts)
+        // #2908 — the inventory tracking default moved to the Store (see stores.spec.ts)
         await expect(page.getByText('Track inventory by default')).toHaveCount(0);
         // OSS-1299 — so did the out-of-stock threshold
         await expect(page.getByText(/out of stock threshold/i)).toHaveCount(0);

@@ -82,7 +82,7 @@ export function ChannelColorsDialog({ channels, open, onOpenChange }: ChannelCol
                         <Trans>Customize channel colors</Trans>
                     </DialogTitle>
                     <DialogDescription>
-                        <Trans>Use a shared color marker to make channels easier to recognize.</Trans>
+                        <Trans>Use a shared color marker to make Stores easier to recognize.</Trans>
                     </DialogDescription>
                 </DialogHeader>
                 <div className="divide-y">

@@ -66,6 +66,8 @@ describe('ScopeProvider', () => {
      */
     let failingStores: Record<string, unknown>;
     let activeScopeCalls: number;
+    /** The ids of the Stores the installation has. */
+    let storeIds: string[];
 
     beforeEach(() => {
         container = document.createElement('div');
@@ -74,6 +76,7 @@ describe('ScopeProvider', () => {
         settings = {};
         failingStores = {};
         activeScopeCalls = 0;
+        storeIds = ['1', '2', '3'];
         setActiveScope.mockReset();
         useAuthMock.mockReturnValue({
             scopes: storeAdmin,
@@ -84,7 +87,7 @@ describe('ScopeProvider', () => {
         apiQueryMock.mockImplementation(async (document: any) => {
             const name = operationName(document);
             if (name === 'ScopeStores') {
-                return { stores: { items: [store('1'), store('2'), store('3')], totalItems: 3 } };
+                return { stores: { items: storeIds.map(store), totalItems: storeIds.length } };
             }
             if (name === 'ScopeSellers') {
                 return { sellers: { items: [], totalItems: 0 } };
@@ -189,6 +192,33 @@ describe('ScopeProvider', () => {
         settings = { activeScope: { kind: 'STORE', storeId: '2' } };
         await render();
         await settleOn('2');
+    });
+
+    // The server gives a global context the only Store; a request which names it is not global
+    it('works in the global scope of a global admin with a single Store, saved Store included', async () => {
+        asGlobalAdmin();
+        storeIds = ['1'];
+        localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '1' }));
+        settings = { activeScope: { kind: 'STORE', storeId: '1' } };
+        await render();
+        await settleOnGlobal();
+        expect(storedScope()).toEqual({ kind: 'GLOBAL' });
+        expect(setActiveScope).toHaveBeenCalledWith({ kind: 'GLOBAL' });
+    });
+
+    it('keeps the saved Store of a global admin once there are several Stores', async () => {
+        asGlobalAdmin();
+        storeIds = ['1', '2'];
+        settings = { activeScope: { kind: 'STORE', storeId: '1' } };
+        await render();
+        await settleOn('1');
+    });
+
+    it('keeps the Store scope of an admin without a global role, whatever the number of Stores', async () => {
+        storeIds = ['1'];
+        await render();
+        await settleOn('1');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
     });
 
     it('falls back to the global scope when the saved Store of a global admin was deleted', async () => {

@@ -286,8 +286,8 @@ msgid "Select {0}"
 msgstr "{0} 선택"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel"
-msgstr ""
+#~ msgid "Inherit from channel"
+#~ msgstr ""
 
 #. placeholder {0}: selectedItems.length
 #: src/lib/components/data-input/relation-selector.tsx
@@ -1758,6 +1758,11 @@ msgstr ""
 msgid "Custom"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #~ msgid "Add or remove facet values for {0} {entityType}"
 #~ msgstr "{0}개 {entityType}의 속성 값 추가 또는 제거"
@@ -1863,6 +1868,10 @@ msgstr "{display} 기준 정렬"
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "상품을 찾을 수 없습니다"
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Configure available languages for your Stores"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
@@ -2005,8 +2014,8 @@ msgid "Scope"
 msgstr "범위"
 
 #: src/lib/components/shared/custom-fields-form.tsx
-msgid "Applies to <0/> only. Each channel has its own value."
-msgstr ""
+#~ msgid "Applies to <0/> only. Each channel has its own value."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Offer a product variant in a Store. New listings start as pending until the Store approves them."
@@ -2055,6 +2064,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #~ msgid "facets"
 #~ msgstr "속성"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Applies to <0/> only. Each Store has its own value."
+msgstr ""
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select Variants"
@@ -2311,6 +2324,10 @@ msgstr "새 주문을 시뮬레이션하여 배송 방법을 테스트하세요.
 msgid "No items selected"
 msgstr "선택한 항목 없음"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store (Do not track)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #~ msgid "1 channel"
 #~ msgstr ""
@@ -2357,8 +2374,8 @@ msgid "Stock"
 msgstr "재고"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel (Track)"
-msgstr ""
+#~ msgid "Inherit from channel (Track)"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "No sales for this period"
@@ -2408,6 +2425,10 @@ msgstr "주소가 삭제되었습니다"
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Cancel {cancellableCount} jobs}}"
 msgstr "{cancellableCount, plural, other {{cancellableCount}개 작업 취소}}"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store (Track)"
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #~ msgid "{buttonText}"
 #~ msgstr "{buttonText}"
@@ -2417,8 +2438,8 @@ msgid "Item added to order"
 msgstr "주문에 항목이 추가되었습니다"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel (Do not track)"
-msgstr ""
+#~ msgid "Inherit from channel (Do not track)"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
@@ -3699,8 +3720,8 @@ msgstr "카테고리"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
-msgid "fieldName.channels"
-msgstr "채널"
+#~ msgid "fieldName.channels"
+#~ msgstr "채널"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4110,8 +4131,8 @@ msgid "Tax summary"
 msgstr "세금 요약"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
-msgid "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
-msgstr "모든 채널에서 사용 가능한 언어를 설정합니다. 개별 채널은 이러한 언어의 하위 집합을 지원할 수 있습니다."
+#~ msgid "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
+#~ msgstr "모든 채널에서 사용 가능한 언어를 설정합니다. 개별 채널은 이러한 언어의 하위 집합을 지원할 수 있습니다."
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Create your first facet"
@@ -4691,8 +4712,8 @@ msgid "after"
 msgstr "이후"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "Channel"
-msgstr "채널"
+#~ msgid "Channel"
+#~ msgstr "채널"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -4746,6 +4767,10 @@ msgstr "상품 옵션"
 #: src/lib/components/shared/country-selector.tsx
 msgid "Select country"
 msgstr "국가 선택"
+
+#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+msgid "Sets the languages that are available for all Stores. Individual Stores can then support a subset of these languages."
+msgstr ""
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -4982,6 +5007,10 @@ msgstr "고객 없음"
 msgid "Failed to remove countries from zone"
 msgstr "지역에서 국가 제거 실패"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #~ msgid "promotions"
 #~ msgstr "프로모션"
@@ -5057,8 +5086,8 @@ msgstr "재정의"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Edit channel"
-msgstr "채널 편집"
+#~ msgid "Edit channel"
+#~ msgstr "채널 편집"
 
 #~ msgid "Notifications"
 #~ msgstr ""
@@ -5229,6 +5258,10 @@ msgstr "환불이 처리되었습니다"
 msgid "Select value"
 msgstr "값 선택"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store"
+msgstr ""
+
 #. placeholder {0}: action.label
 #. placeholder {0}: entry.type.replace(/_/g, ' ').toLowerCase()
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
@@ -5304,6 +5337,10 @@ msgstr "레이아웃 저장"
 #: src/app/routes/_authenticated/_customers/components/customer-history/default-customer-history-components.tsx
 msgid "Password reset verified"
 msgstr "비밀번호 재설정이 확인되었습니다"
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "These languages will be available for all Stores to use"
+msgstr ""
 
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #~ msgid "option groups"
@@ -5865,6 +5902,10 @@ msgstr "국가 선택"
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
 msgid "Market"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Store default"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -6509,6 +6550,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
@@ -7193,6 +7235,10 @@ msgstr ""
 msgid "Default"
 msgstr ""
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Manage my views"
 msgstr ""
@@ -7216,6 +7262,10 @@ msgstr ""
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
 msgid "Failed to update the price list"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Store default ({storeOutOfStockThreshold})"
 msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
@@ -7460,8 +7510,8 @@ msgid "Failed to create sales channel"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
-msgstr "이 고객은 기본 채널의 고객층에 속하게 됩니다. 다른 스토어프런트의 고객을 만들려면 먼저 해당 채널로 전환하세요."
+#~ msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
+#~ msgstr "이 고객은 기본 채널의 고객층에 속하게 됩니다. 다른 스토어프런트의 고객을 만들려면 먼저 해당 채널로 전환하세요."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -8153,8 +8203,8 @@ msgid "Choose a new password for your account"
 msgstr ""
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Channel default ({channelOutOfStockThreshold})"
-msgstr ""
+#~ msgid "Channel default ({channelOutOfStockThreshold})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to create stock location"
@@ -8574,8 +8624,8 @@ msgid "{entityIdsLength, plural, one {Successfully updated facet values for # va
 msgstr "{entityIdsLength, plural, other {변형 #개의 속성 값을 업데이트했습니다}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Channel default"
-msgstr ""
+#~ msgid "Channel default"
+#~ msgstr ""
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
@@ -8859,6 +8909,10 @@ msgstr "로캘 선택"
 msgid "Search collections..."
 msgstr ""
 
+#: src/lib/components/shared/channel-colors-dialog.tsx
+msgid "Use a shared color marker to make Stores easier to recognize."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
 msgstr "상품에 옵션 그룹 추가"
@@ -8905,8 +8959,8 @@ msgstr "세율 생성 실패"
 #~ msgstr "이 API 키를 저장했습니다"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your store and channels"
-msgstr "스토어 및 채널에 사용 가능한 언어 구성"
+#~ msgid "Configure available languages for your store and channels"
+#~ msgstr "스토어 및 채널에 사용 가능한 언어 구성"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxKits} refundable)"
@@ -8940,8 +8994,8 @@ msgid "Type and press Enter or comma to add..."
 msgstr "입력한 후 Enter 또는 쉼표를 눌러 추가..."
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "User & Channel"
-msgstr ""
+#~ msgid "User & Channel"
+#~ msgstr ""
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
@@ -9386,8 +9440,8 @@ msgid "Create your first customer"
 msgstr ""
 
 #: src/lib/components/shared/channel-colors-dialog.tsx
-msgid "Use a shared color marker to make channels easier to recognize."
-msgstr ""
+#~ msgid "Use a shared color marker to make channels easier to recognize."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -10720,8 +10774,8 @@ msgid "Successfully updated API key"
 msgstr "API 키가 업데이트되었습니다"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all channels to use"
-msgstr "이 언어는 모든 채널에서 사용할 수 있습니다"
+#~ msgid "These languages will be available for all channels to use"
+#~ msgstr "이 언어는 모든 채널에서 사용할 수 있습니다"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."

@@ -9,7 +9,7 @@ import { saveScreenshot } from '../../utils/screenshot.js';
 /**
  * The price list editor. Each run creates its own Store with a USD and an EUR Market, and the
  * Dashboard works in that Store's scope, so the lists don't touch the other suites. The suite signs
- * in with its own session: a request in the Store makes it the session's active Channel, and
+ * in with its own session: a request in the Store makes it the session's active Store, and
  * deleting the Store at the end deletes that session, which must not be the one the other suites
  * share.
  */

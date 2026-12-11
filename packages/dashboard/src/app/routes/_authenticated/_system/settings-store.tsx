@@ -61,10 +61,10 @@ function ScopeLabel({ scopeType }: Readonly<{ scopeType: string }>) {
             return <Trans>Global</Trans>;
         case 'USER':
             return <Trans>User</Trans>;
-        case 'CHANNEL':
-            return <Trans>Channel</Trans>;
-        case 'USER_AND_CHANNEL':
-            return <Trans>User & Channel</Trans>;
+        case 'STORE':
+            return <Trans>Store</Trans>;
+        case 'USER_AND_STORE':
+            return <Trans>User & Store</Trans>;
         case 'CUSTOM':
             return <Trans>Custom</Trans>;
         default:
@@ -387,8 +387,8 @@ function SettingsStorePage() {
                                 options: [
                                     { label: 'Global', value: 'GLOBAL' },
                                     { label: 'User', value: 'USER' },
-                                    { label: 'Channel', value: 'CHANNEL' },
-                                    { label: 'User & Channel', value: 'USER_AND_CHANNEL' },
+                                    { label: 'Store', value: 'STORE' },
+                                    { label: 'User & Store', value: 'USER_AND_STORE' },
                                     { label: 'Custom', value: 'CUSTOM' },
                                 ],
                             },

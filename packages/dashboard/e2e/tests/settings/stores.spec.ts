@@ -7,7 +7,7 @@ import { withOwnSession } from '../../utils/own-session.js';
 import { ScopeFixtures } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
-// Stores replace the Channel pages (phase 10, P10-2). A new Store gets its default Market and
+// Stores replace the old Channel pages (phase 10, P10-2). A new Store gets its default Market and
 // SalesChannel, so the create form also has the Market's currency and zones.
 
 const listPage = (page: Page) =>

@@ -7,8 +7,7 @@ import { VendureAdminClient } from './vendure-admin-client.js';
 
 /**
  * Creates and deletes the Stores, Sellers, Roles and Administrators that the role assignment
- * tests grant Roles at, through the Admin API. A Store is created as a Channel, which mirrors
- * it into a Store with the Channel's id.
+ * tests grant Roles at, through the Admin API. 
  */
 /** The password of the administrators that {@link ScopeFixtures.createAdministrator} creates. */
 export const E2E_ADMIN_PASSWORD = 'test-password';
@@ -19,8 +18,8 @@ export class ScopeFixtures {
     readonly roleIds: string[] = [];
     readonly administratorIds: string[] = [];
     readonly customerPoolIds: string[] = [];
-    /** Products to delete, with the Channel token they were created in. */
-    readonly products: Array<{ id: string; channelToken?: string }> = [];
+    /** Products to delete, with the SalesChannel token they were created in. */
+    readonly products: Array<{ id: string; salesChannelToken?: string }> = [];
 
     private constructor(
         private readonly client: VendureAdminClient,
@@ -79,7 +78,7 @@ export class ScopeFixtures {
         return createStore.id;
     }
 
-    /** Creates a Market in the Store whose Channel token is `storeCode`. */
+    /** Creates a Market in the Store whose SalesChannel token is `storeCode`. */
     async createMarket(storeCode: string, code: string, currencyCode: string): Promise<string> {
         const { zones } = await this.gql(
             `query { zones(options: { filter: { name: { eq: "Europe" } } }) { items { id } } }`,
@@ -159,20 +158,20 @@ export class ScopeFixtures {
     }
 
     /**
-     * Creates a Product with one variant. Created with a Store's Channel token (its code), the
+     * Creates a Product with one variant. Created with a Store's SalesChannel token (its code), the
      * Store owns it; without one it is global.
      */
     async createProduct(
         name: string,
-        options: { channelToken?: string; stockOnHand?: number; trackInventory?: boolean } = {},
+        options: { salesChannelToken?: string; stockOnHand?: number; trackInventory?: boolean } = {},
     ): Promise<{ productId: string; variantId: string }> {
         const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
         const { createProduct } = await this.gql(
             `mutation ($input: CreateProductInput!) { createProduct(input: $input) { id } }`,
             { input: { translations: [{ languageCode: 'en', name, slug, description: '' }] } },
-            options.channelToken,
+            options.salesChannelToken,
         );
-        this.products.push({ id: createProduct.id, channelToken: options.channelToken });
+        this.products.push({ id: createProduct.id, salesChannelToken: options.salesChannelToken });
         const { createProductVariants } = await this.gql(
             `mutation ($input: [CreateProductVariantInput!]!) { createProductVariants(input: $input) { id } }`,
             {
@@ -187,7 +186,7 @@ export class ScopeFixtures {
                     },
                 ],
             },
-            options.channelToken,
+            options.salesChannelToken,
         );
         return { productId: createProduct.id, variantId: createProductVariants[0].id };
     }
@@ -229,7 +228,7 @@ export class ScopeFixtures {
             await this.gql(
                 `mutation ($id: ID!) { deleteProduct(id: $id) { result } }`,
                 { id: product.id },
-                product.channelToken,
+                product.salesChannelToken,
             );
         }
         const deletions: Array<[string, string[]]> = [

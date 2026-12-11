@@ -381,7 +381,7 @@ export interface ListPageProps<
      * Bulk actions are actions that can be applied to one or more table rows, and include things like
      *
      * - Deleting the rows
-     * - Assigning the rows to another channel
+     * - Listing the rows in another Store
      * - Bulk editing some aspect of the rows
      *
      * See the {@link BulkAction} docs for an example of how to build the component.
@@ -394,11 +394,11 @@ export interface ListPageProps<
      *   title="Products"
      *   bulkActions={[
      *     {
-     *       component: AssignProductsToChannelBulkAction,
+     *       component: ListProductsInStoreBulkAction,
      *       order: 100,
      *     },
      *     {
-     *       component: RemoveProductsFromChannelBulkAction,
+     *       component: UnlistProductsFromStoreBulkAction,
      *       order: 200,
      *     },
      *     {
