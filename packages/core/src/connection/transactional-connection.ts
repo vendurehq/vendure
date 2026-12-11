@@ -42,7 +42,10 @@ import {
     assertChannelCustomFieldsWritable,
     persistChannelCustomFields,
 } from '../entity/channel-assignment/channel-custom-fields';
-import { restrictToChannel } from '../service/helpers/channel-assignment/store-catalog-membership';
+import {
+    getStoreCatalogAssignment,
+    restrictToChannel,
+} from '../service/helpers/channel-assignment/store-catalog-membership';
 import { getReadPoolId, isPoolScoped, restrictToPool } from '../service/helpers/utils/pool-scope';
 import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
@@ -614,9 +617,9 @@ export class TransactionalConnection {
      * @description
      * Like the TypeOrm `Repository.findOne()` method, but limits the result to an entity in the
      * given Store: a {@link StoreAware} entity assigned to it, or a {@link StoreRecord} which
-     * belongs to it. Product and Collection, whose `channels` relation is keyed by Store, are found
-     * as `findOneInChannel()` finds them, since each Store has the id of the Channel it mirrors.
-     * Throws an error for an entity which is not scoped to Stores.
+     * belongs to it. A Product, Collection or ProductVariant is found if it is in the Store's
+     * catalog, with or without an assignment row (a ProductVariant through its Listings). Throws
+     * an error for an entity which is not scoped to Stores.
      *
      * To scope a read to the active Store, pass `ctx.storeId`, which throws in a global context
      * without a Store.
@@ -750,6 +753,10 @@ export class TransactionalConnection {
     }
 
     private getStoreScopeOrThrow(entity: Type<any>) {
+        // A ProductVariant is in a Store's catalog through its Listings
+        if (getStoreCatalogAssignment(entity)) {
+            return 'storeAssignment';
+        }
         const scope = getStoreScope(this.rawConnection.getMetadata(entity));
         if (!scope) {
             throw new InternalServerError(

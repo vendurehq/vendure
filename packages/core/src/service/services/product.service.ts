@@ -498,8 +498,8 @@ export class ProductService {
             ([] as ID[]).concat(...productsWithVariants.map(p => p.assets.map(a => a.assetId))),
         );
         // Covered by the permission checked above, as the variants' Assets are
-        // The Channel rows of Assets, option groups and options no longer decide where they can be
-        // read, but hold their Store-scoped custom field values in the Store.
+        // The Channel rows of Assets, option groups and options hold their Store-scoped custom
+        // field values in the Store. Their owners decide where they can be read.
         // TODO(v4-channels P11-2): these rows go with the Channel tables.
         await this.assetService.assignToChannelUnchecked(ctx, { channelId: store.id, assetIds });
         // deletedAt is a normal column, so the relations above include soft-deleted

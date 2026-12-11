@@ -139,7 +139,8 @@ export async function findOneReadableOwned<T extends Owned & VendureEntity>(
 /**
  * @description
  * The {@link Owned} entities with the ids which the context can read, as
- * {@link findOneReadableOwned} finds one.
+ * {@link findOneReadableOwned} finds one. They are in the order of the ids, unless the options
+ * give an order.
  *
  * @internal
  */
@@ -157,7 +158,12 @@ export async function findReadableOwnedByIds<T extends Owned & VendureEntity>(
         ...toTypeOrmFindOptions(options),
         where: { ...(options.where ?? {}), id: In(ids) },
     } as any);
-    return entities.filter(entity => isReadableOwned(ctx, entity));
+    const readable = entities.filter(entity => isReadableOwned(ctx, entity));
+    if (options.order) {
+        return readable;
+    }
+    const position = new Map(ids.map((id, index) => [String(id), index]));
+    return readable.sort((a, b) => (position.get(String(a.id)) ?? 0) - (position.get(String(b.id)) ?? 0));
 }
 
 /**
@@ -178,11 +184,13 @@ export async function findInCatalogOfRead<T extends VendureEntity>(
     if (!ids.length) {
         return [];
     }
-    const where = { ...(options.where ?? {}), id: In(ids) } as any;
+    const findOptions = {
+        ...options,
+        where: { ...(options.where ?? {}), id: In(ids) },
+    } as VendureFindManyOptions<T>;
     const storeId = getCatalogStoreIdOfRead(ctx);
     if (storeId == null && !ctx.isSellerContext) {
-        return connection.getRepository(ctx, entityType).find({ ...toTypeOrmFindOptions(options), where });
+        return connection.getRepository(ctx, entityType).find(toTypeOrmFindOptions(findOptions));
     }
-    // For a catalog entity, the Channel read is the Store's catalog: see restrictToChannel()
-    return connection.findByIdsInChannel(ctx, entityType, ids, storeId, { ...options, where });
+    return connection.findInStore(ctx, entityType, storeId, findOptions);
 }

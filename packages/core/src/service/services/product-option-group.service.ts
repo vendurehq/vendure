@@ -43,6 +43,7 @@ import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
+import { getCatalogStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -227,13 +228,18 @@ export class ProductOptionGroupService {
         if (readsSellerRowsOnly(ctx)) {
             return restrictToSellerRows(qb, ctx) ? qb.getCount() : Promise.resolve(0);
         }
+        // A global context without a Store counts the Products of every Store
+        const storeId = getCatalogStoreIdOfRead(ctx);
+        if (storeId == null) {
+            return qb.getCount();
+        }
         return qb
             .andWhere(
                 this.channelAssignmentService.storeCatalogConditionOrThrow(
                     qb,
                     Product,
                     'product',
-                    ctx.storeId,
+                    storeId,
                     'member',
                     ctx,
                 ),

@@ -73,10 +73,10 @@ export interface ProductVariantStoreListing {
 /**
  * @description
  * Reads and sets where Products, ProductVariants, Collections and StockLocations are listed, by
- * Store id. It lists the Stores the active administrator reads the catalog of, and works over the
- * same writes as the Channel assignment mutations, such as
- * `ProductService.assignProductsToChannel()`, so the permission checks, events and side effects
- * are the same.
+ * Store id. It lists the Stores the active administrator reads the catalog of. It checks the
+ * permissions in each Store, then writes through the Store methods of the services, such as
+ * `ProductService.addProductsToStore()`, which publish the same events. Any Store can be unlisted
+ * from, the default one too.
  *
  * The reads take one query per kind of row for a page of Stores, whatever the number of Stores.
  *

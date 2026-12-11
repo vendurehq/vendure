@@ -36,6 +36,7 @@ import {
     ParsedProductWithVariants,
 } from '../import-parser/import-parser';
 
+import { createOrFindConcurrent } from './create-or-find';
 import { FastImporterService, ProductVariantSkuMatch } from './fast-importer.service';
 import { ProgressBar } from './progress-bar';
 import { writesStoreRows } from './writes-store-rows';
@@ -521,16 +522,22 @@ export class Importer {
                     state.missingSellerFacetValues.add(`${facetName}:${valueName}`);
                     continue;
                 } else {
-                    facetEntity = await this.facetService.create(ctx, {
-                        isPrivate: false,
-                        code: normalizeString(facetName, '-'),
-                        translations: item.translations.map(translation => {
-                            return {
-                                languageCode: translation.languageCode,
-                                name: translation.facet,
-                            };
-                        }),
-                    });
+                    const code = normalizeString(facetName, '-');
+                    // Imports can run at the same time, and another one can create the Facet first
+                    facetEntity = await createOrFindConcurrent<Facet>(
+                        () =>
+                            this.facetService.create(ctx, {
+                                isPrivate: false,
+                                code,
+                                translations: item.translations.map(translation => {
+                                    return {
+                                        languageCode: translation.languageCode,
+                                        name: translation.facet,
+                                    };
+                                }),
+                            }),
+                        () => this.facetService.findByCode(ctx, code, languageCode),
+                    );
                 }
                 state.facetMap.set(facetName, facetEntity);
             }

@@ -11,6 +11,7 @@ import {
     UpdateProductVariantInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
+import { notNullOrUndefined } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
 import DataLoader from 'dataloader';
 import { In, IsNull, SelectQueryBuilder } from 'typeorm';
@@ -456,12 +457,16 @@ export class ProductVariantService {
             // The variants of the Seller's own Products
             restrictToSellerRows(qb, ctx);
         } else {
-            this.channelAssignmentService.restrictToChannel(
-                qb,
-                ProductVariant,
-                'productvariant',
-                ctx.storeId,
-            );
+            // A global context without a Store reads the variants of every Store
+            const storeId = getCatalogStoreIdOfRead(ctx);
+            if (storeId != null) {
+                this.channelAssignmentService.restrictToChannel(
+                    qb,
+                    ProductVariant,
+                    'productvariant',
+                    storeId,
+                );
+            }
         }
         return qb;
     }
@@ -802,8 +807,8 @@ export class ProductVariantService {
                 await this.assetService.updateFeaturedAsset(ctx, variant, input);
             },
             typeOrmSubscriberData: {
-                // The Store of the variant's Listing: none in a Seller context without a Store
-                storeId: getStoreIdOfRead(ctx),
+                // The Store of the variant's Listing: none in a context without a Store
+                storeId: ctx.store?.id,
                 // TODO(v4-channels P11-2): kept for subscribers which read the Channel; it has the id of the Store while Channel exists.
                 channelId: ctx.channelId,
                 taxCategoryId: input.taxCategoryId,
@@ -814,7 +819,10 @@ export class ProductVariantService {
         // A Seller context adds a variant to the Seller's Product, which it holds in no Store (see
         // ProductService.create()), so the variant gets no Listing in the context's Store
         const heldInNoStore = ctx.isSellerContext;
-        const contextStoreIds = heldInNoStore ? [] : unique([ctx.storeId, defaultChannel.id]);
+        // A global context without a Store lists the variant in the default Store only, as it does the Product
+        const contextStoreIds = heldInNoStore
+            ? []
+            : unique([ctx.store?.id, defaultChannel.id].filter(notNullOrUndefined));
         // The shop's Listings in the active Store and the default one, before the Store values of the
         // input (Store-scoped custom fields, `enabledInChannel`) are written to them
         // TODO(v4-channels P11-2): the default Channel's Store gets a Listing as it gets the Product; the single-Store rule replaces the default Channel.
@@ -874,8 +882,8 @@ export class ProductVariantService {
         // Seed a StockLevel for the current channel's stock locations (idempotent), so that for a
         // variant created directly within a non-default channel the channel-filtered `stockLevels`
         // field resolves to a real entry rather than an empty array until stock is first adjusted.
-        if (!heldInNoStore) {
-            await this.ensureStockLevelsForStore(ctx, [createdVariant.id], ctx.storeId);
+        if (!heldInNoStore && ctx.store) {
+            await this.ensureStockLevelsForStore(ctx, [createdVariant.id], ctx.store.id);
         }
 
         // The variant is listed wherever its Product is. A Store which lists the Product without a row
@@ -986,8 +994,8 @@ export class ProductVariantService {
                 await this.assetService.updateEntityAssets(ctx, v, input);
             },
             typeOrmSubscriberData: {
-                // The Store of the Listing whose values are written
-                storeId: getStoreIdOfRead(ctx),
+                // The Store of the Listing whose values are written: none in a context without a Store
+                storeId: ctx.store?.id,
                 // TODO(v4-channels P11-2): kept for subscribers which read the Channel; it has the id of the Store while Channel exists.
                 channelId: ctx.channelId,
                 taxCategoryId: input.taxCategoryId,
@@ -996,7 +1004,7 @@ export class ProductVariantService {
         await this.customFieldRelationService.updateRelations(ctx, ProductVariant, input, updatedVariant);
         if (input.enabledInChannel != null) {
             // There is no Listing to put on or off sale without a Store
-            if (ctx.isSellerContext && !ctx.store) {
+            if (!ctx.store) {
                 throw new UserInputError(
                     'enabledInChannel needs a Store: name one in the Store header of the request',
                 );
@@ -1774,8 +1782,8 @@ export class ProductVariantService {
     /**
      * Gives the variant's library Assets a Channel row in the Store, as `AssetService.assignToChannel()`
      * does, without checking the user's permission in that Store. The caller has already checked it.
-     * The row no longer decides where an Asset can be read: its owner does. It holds the Asset's
-     * Store-scoped custom field values in the Store.
+     * The row holds the Asset's Store-scoped custom field values in the Store. The Asset's owner
+     * decides where it can be read.
      */
     // TODO(v4-channels P11-2): the Asset's Channel rows go with the Channel tables.
     private async assignAssetsToStoreUnchecked(ctx: RequestContext, assetIds: ID[], storeId: ID) {
@@ -1940,10 +1948,7 @@ export class ProductVariantService {
      * default Market first, then the first Market (by id) of each other currency.
      */
     private async marketPerCurrency(ctx: RequestContext, store: Store): Promise<Market[]> {
-        const markets = await this.connection.getRepository(ctx, Market).find({
-            where: { storeId: store.id },
-            order: { id: 'ASC' },
-        });
+        const markets = await this.channelService.getStoreMarkets(ctx, store.id);
         const defaultMarket = markets.find(m => idsAreEqual(m.id, store.defaultMarketId));
         const result = defaultMarket ? [defaultMarket] : [];
         for (const market of markets) {

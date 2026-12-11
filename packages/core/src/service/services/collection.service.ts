@@ -473,12 +473,16 @@ export class CollectionService implements OnModuleInit {
                 return this.toCountMap(collectionIds, []);
             }
         } else {
-            this.channelAssignmentService.restrictToChannel(
-                qb,
-                ProductVariant,
-                'productvariant',
-                ctx.storeId,
-            );
+            // A global context without a Store counts the variants of every Store
+            const storeId = getCatalogStoreIdOfRead(ctx);
+            if (storeId != null) {
+                this.channelAssignmentService.restrictToChannel(
+                    qb,
+                    ProductVariant,
+                    'productvariant',
+                    storeId,
+                );
+            }
         }
         const results = await qb
             .innerJoin('productvariant.collections', 'collection', 'collection.id IN (:...collectionIds)', {
@@ -937,8 +941,6 @@ export class CollectionService implements OnModuleInit {
                 await this.assetService.updateFeaturedAsset(ctx, coll, input);
             },
         });
-        // A Collection created in a global context under a Store's Collection belongs to that Store,
-        // which lists it without a row
         await this.assetService.updateEntityAssets(ctx, collection, input);
         const collectionWithRelations = await this.customFieldRelationService.updateRelations(
             ctx,

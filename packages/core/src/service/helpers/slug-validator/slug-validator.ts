@@ -255,21 +255,6 @@ export class SlugValidator {
 
     /**
      * @description
-     * Like {@link SlugValidator.assertNoConflictsInStore}, for the Store of the Channel.
-     *
-     * @deprecated Use `assertNoConflictsInStore()`. Channel is being replaced by Store.
-     */
-    assertNoConflictsInChannel<E extends TranslationEntity>(
-        ctx: RequestContext,
-        translationEntity: Type<E>,
-        entityIds: ID[],
-        channelId: ID,
-    ): Promise<void> {
-        return this.assertNoConflictsInStore(ctx, translationEntity, entityIds, channelId);
-    }
-
-    /**
-     * @description
      * Finds the id of the entity with this slug in the context's Store. In a global context without
      * a Store, every entity is searched. More than one entity can match: the slug may exist in
      * several languages, and a global context sees the entities of every Store. The order is: a

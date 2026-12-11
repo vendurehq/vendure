@@ -775,18 +775,33 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 });
                 return facetValues.items.map(v => v.code).sort();
             };
+            // The Channel rows hold the Store-scoped custom field values; the mutations write them
+            const channelIdsOfFacet = async () => {
+                const facet = await server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.getRepository(Facet)
+                    .findOneOrFail({
+                        where: { id: Number(globalFacetId.replace('T_', '')) },
+                        relations: { channels: true },
+                    });
+                return facet.channels.map(channel => `T_${channel.id}`);
+            };
             expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
 
             adminClient.setChannelToken(STORE_A_TOKEN);
-            await adminClient.query(removeFacetsFromChannelDocument, {
+            const { removeFacetsFromChannel } = await adminClient.query(removeFacetsFromChannelDocument, {
                 input: { facetIds: [globalFacetId], channelId: storeBId, force: true },
             });
+            expect(removeFacetsFromChannel).toEqual([expect.objectContaining({ id: globalFacetId })]);
+            expect(await channelIdsOfFacet()).not.toContain(storeBId);
             expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
 
             adminClient.setChannelToken(STORE_A_TOKEN);
-            await adminClient.query(assignFacetsToChannelDocument, {
+            const { assignFacetsToChannel } = await adminClient.query(assignFacetsToChannelDocument, {
                 input: { facetIds: [globalFacetId], channelId: storeBId },
             });
+            expect(assignFacetsToChannel).toEqual([expect.objectContaining({ id: globalFacetId })]);
+            expect(await channelIdsOfFacet()).toContain(storeBId);
             expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
         });
     });

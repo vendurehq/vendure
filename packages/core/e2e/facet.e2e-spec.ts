@@ -2,7 +2,13 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
-import { FacetService, FacetValueService, RequestContextService } from '@vendure/core';
+import {
+    Facet,
+    FacetService,
+    FacetValueService,
+    RequestContextService,
+    TransactionalConnection,
+} from '@vendure/core';
 import {
     CreatedStore,
     createStore,
@@ -667,6 +673,19 @@ describe('Facet resolver', () => {
             expect(createFacetValues.map(v => v.code)).toEqual(['channel-brand']);
         });
 
+        // The Channel rows of the Facet, which hold its Store-scoped custom field values. Reads
+        // ignore them, as the owner decides where a Facet is read.
+        async function channelIdsOfFacet(id: string) {
+            const facet = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Facet)
+                .findOneOrFail({
+                    where: { id: Number(id.replace('T_', '')) },
+                    relations: { channels: true },
+                });
+            return facet.channels.map(channel => `T_${channel.id}`);
+        }
+
         it('removing from channel with error', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: before } = await adminClient.query(getFacetListSimpleDocument);
@@ -694,6 +713,7 @@ describe('Facet resolver', () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
             expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
+            expect(await channelIdsOfFacet(createdFacet.id)).toContain(secondStore.storeId);
         });
 
         // The Store owns the Facet, so it still reads it without the Channel row
@@ -716,6 +736,7 @@ describe('Facet resolver', () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
             expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
+            expect(await channelIdsOfFacet(createdFacet.id)).not.toContain(secondStore.storeId);
         });
 
         it('assigning to channel', async () => {
@@ -736,6 +757,7 @@ describe('Facet resolver', () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
             expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
+            expect(await channelIdsOfFacet(createdFacet.id)).toContain(secondStore.storeId);
         });
     });
 

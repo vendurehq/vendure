@@ -107,18 +107,6 @@ export class FastImporterService {
     ) {}
 
     /**
-     * @description
-     * Does nothing. Every import method takes the {@link RequestContext} of the import as its last
-     * parameter.
-     *
-     * @deprecated Since 4.0.0 the import methods take the `RequestContext` per call, so this has no
-     * effect. Remove the call and pass the context to each method.
-     */
-    initialize(_channelOrCtx?: unknown): Promise<void> {
-        return Promise.resolve();
-    }
-
-    /**
      * The Channels whose Store rows a new entity gets: none in a shared import or a Seller import.
      * In a Store import, the import Store and the default Channel, as
      * `ChannelService.assignToCurrentChannel()` assigns them.

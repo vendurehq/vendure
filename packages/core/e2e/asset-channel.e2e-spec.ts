@@ -168,13 +168,11 @@ describe('ChannelAware Assets', () => {
 
     it('Asset of the default Store is not deleted in channel2', async () => {
         await asChannel2Admin();
-        await adminClient
-            .query(deleteAssetDocument, {
-                input: {
-                    assetId: createdAssetId,
-                },
-            })
-            .catch(() => undefined);
+        // The Store cannot read the Asset, so the delete leaves it out and deletes nothing
+        const { deleteAsset } = await adminClient.query(deleteAssetDocument, {
+            input: { assetId: createdAssetId },
+        });
+        expect(deleteAsset).toEqual({ result: DeletionResult.DELETED, message: null });
         await adminClient.asSuperAdmin();
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { asset } = await adminClient.query(getAssetDocument, { id: createdAssetId });

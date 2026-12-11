@@ -24,7 +24,6 @@ class SlugValidator {
     constructor(connection: TransactionalConnection, configService: ConfigService, channelService: ChannelService, channelAssignmentService: ChannelAssignmentService)
     validateSlugs(ctx: RequestContext, input: T, translationEntity: Type<E>, owner?: OwnerColumnValues, options: ValidateSlugsOptions = {}) => Promise<T>;
     assertNoConflictsInStore(ctx: RequestContext, translationEntity: Type<E>, entityIds: ID[], storeId: ID) => Promise<void>;
-    assertNoConflictsInChannel(ctx: RequestContext, translationEntity: Type<E>, entityIds: ID[], channelId: ID) => Promise<void>;
     resolveSlug(ctx: RequestContext, translationEntity: Type<E>, slug: string) => Promise<ID | undefined>;
     getScope(ctx: RequestContext, translationEntity: Type<any>, baseId?: ID, owner?: OwnerColumnValues) => Promise<SlugScope>;
 }
@@ -47,11 +46,6 @@ with the same slug and language in that Store. Called before the assignment is w
 The slug lives on the translation row, which is shared by every Store the entity is in,
 so the conflict cannot be resolved by renaming in the target Store only. Rejecting the
 assignment is the only behaviour that cannot silently change a URL in another Store.
-### assertNoConflictsInChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, translationEntity: Type<E>, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<void>`}   />
-
-Like `SlugValidator.assertNoConflictsInStore`, for the Store of the Channel.
 ### resolveSlug
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, translationEntity: Type<E>, slug: string) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a> | undefined>`}   />

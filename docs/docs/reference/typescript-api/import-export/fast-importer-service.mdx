@@ -41,7 +41,6 @@ a new ProductVariant, with none of the old one's Store rows.
 
 ```ts title="Signature"
 class FastImporterService {
-    initialize(_channelOrCtx?: unknown) => Promise<void>;
     createProduct(input: CreateProductInput, ctx: RequestContext) => Promise<ID>;
     updateProduct(input: UpdateProductInput, ctx: RequestContext) => Promise<ID>;
     createProductOptionGroup(input: CreateProductOptionGroupInput, ctx: RequestContext) => Promise<ID>;
@@ -57,12 +56,6 @@ class FastImporterService {
 
 <div className="members-wrapper">
 
-### initialize
-
-<MemberInfo kind="method" type={`(_channelOrCtx?: unknown) => Promise<void>`}   />
-
-Does nothing. Every import method takes the [RequestContext](/reference/typescript-api/request/request-context#requestcontext) of the import as its last
-parameter.
 ### createProduct
 
 <MemberInfo kind="method" type={`(input: CreateProductInput, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>>`}   />

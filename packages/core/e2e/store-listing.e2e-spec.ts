@@ -877,6 +877,75 @@ describe('Store listing API', () => {
             expect(await repository(CollectionStore).countBy({ collectionId, storeId })).toBe(0);
         });
 
+        // The default Store is an ordinary Store: the Store listing API unlists from it too. It
+        // lists the whole global catalog (ALL), so unlisting pauses, as in any ALL Store.
+        it('unlists Products, variants and Collections in the default Store', async () => {
+            const defaultStoreId = 'T_1';
+            const storeId = numericId(defaultStoreId);
+            const { product } = await adminClient.query(productStoreIdsDocument, { id: 'T_3' });
+            const variantId = product?.variants[0]?.id as string;
+
+            const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
+                input: {
+                    productIds: ['T_2'],
+                    storeIds: [defaultStoreId],
+                    status: StoreListingStatus.NOT_LISTED,
+                },
+            });
+            expect(setProductsStoreListing.map(row => [row.productId, row.status, row.implicit])).toEqual([
+                ['T_2', StoreListingStatus.PAUSED, true],
+            ]);
+            expect(await repository(ProductStore).findBy({ productId: 2, storeId })).toEqual([
+                expect.objectContaining({ enabled: false }),
+            ]);
+
+            const { setProductVariantsStoreListing } = await adminClient.query(
+                setVariantsStoreListingDocument,
+                {
+                    input: {
+                        productVariantIds: [variantId],
+                        storeIds: [defaultStoreId],
+                        status: StoreListingStatus.NOT_LISTED,
+                    },
+                },
+            );
+            expect(setProductVariantsStoreListing.map(row => [row.productVariantId, row.status])).toEqual([
+                [variantId, StoreListingStatus.PAUSED],
+            ]);
+
+            const { createCollection } = await adminClient.query(createCollectionDocument, {
+                input: {
+                    filters: [],
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'Default',
+                            slug: 'default-unlisted',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            const collectionId = numericId(createCollection.id);
+            await adminClient.query(setCollectionsStoreListingDocument, {
+                input: { collectionIds: [createCollection.id], storeIds: [defaultStoreId], listed: false },
+            });
+            expect(await repository(CollectionStore).findBy({ collectionId, storeId })).toEqual([
+                expect.objectContaining({ enabled: false }),
+            ]);
+
+            await adminClient.query(setProductsStoreListingDocument, {
+                input: { productIds: ['T_2'], storeIds: [defaultStoreId], status: StoreListingStatus.LISTED },
+            });
+            await adminClient.query(setVariantsStoreListingDocument, {
+                input: {
+                    productVariantIds: [variantId],
+                    storeIds: [defaultStoreId],
+                    status: StoreListingStatus.LISTED,
+                },
+            });
+        });
+
         it('assigns StockLocations to Stores and removes them', async () => {
             const storesOfLocation = async () =>
                 (

@@ -127,9 +127,10 @@ export class ProductPriceApplicator {
         order?: Order,
         origin?: TaxOrigin,
     ): Promise<ProductVariant> {
-        if (ctx.isSellerContext && !ctx.market) {
-            // A Seller context without a Store has no Market, so no tax zone and no catalog price.
-            // Its own Products are in no Store: their prices are those of the Seller's base lists.
+        if (!ctx.market) {
+            // A context without a Store (a Seller context, or a global one) has no Market, so no tax
+            // zone and no catalog price. A Seller's own Products are in no Store: their prices are
+            // those of the Seller's base lists.
             variant.listPrice = null;
             variant.listPriceIncludesTax = false;
             variant.listPriceList = null;
