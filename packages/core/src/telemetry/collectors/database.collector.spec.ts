@@ -2,9 +2,14 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ConfigService } from '../../config/config.service';
 import { TransactionalConnection } from '../../connection/transactional-connection';
+import { Asset } from '../../entity/asset/asset.entity';
 import { Channel } from '../../entity/channel/channel.entity';
 import { coreEntitiesMap } from '../../entity/entities';
+import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
+import { Payment } from '../../entity/payment/payment.entity';
+import { PaymentMethod } from '../../entity/payment-method/payment-method.entity';
+import { Refund } from '../../entity/refund/refund.entity';
 
 import { DatabaseCollector } from './database.collector';
 
@@ -368,14 +373,16 @@ describe('DatabaseCollector', () => {
             expect(getRawMany).not.toHaveBeenCalled();
         });
 
-        it('skips order metrics for Order tables in the 100k+ bucket', async () => {
+        it('collects indexed placedLast30d but skips full-table scans for Order tables in the 100k-1M+ buckets', async () => {
             totalOrders = 100_001;
+            counts = { placed: 90_000, active: 20, draft: 5, placedLast30d: 4500 };
 
             const result = await collector.collect({ includeOrderMetrics: true });
 
-            expect(result.metrics.entities.Order).toBe('100k+');
-            expect(result.metrics.orders).toBeUndefined();
-            expect(orderRepo.count).toHaveBeenCalledTimes(1);
+            expect(result.metrics.entities.Order).toBe('100k-1M');
+            expect(result.metrics.orders).toEqual({ placedLast30d: '1k-10k' });
+            // 1 total count + 1 indexed placedLast30d count (no unindexed active/draft/placed/byType scans)
+            expect(orderRepo.count).toHaveBeenCalledTimes(2);
             expect(getRawMany).not.toHaveBeenCalled();
         });
 
@@ -419,11 +426,15 @@ describe('DatabaseCollector', () => {
                 });
         });
 
-        it('counts distinct languages and currencies across channels', async () => {
+        it('counts distinct languages and currencies across channels and returns allowlisted activeCurrencies', async () => {
             const result = await collector.collect();
 
             // languages: en, de, fr → 3 ; currencies: USD, EUR, GBP → 3
-            expect(result.metrics.i18n).toEqual({ languages: 3, currencies: 3 });
+            expect(result.metrics.i18n).toEqual({
+                languages: 3,
+                currencies: 3,
+                activeCurrencies: ['EUR', 'GBP', 'USD'],
+            });
         });
 
         it('tolerates channels with null available* columns', async () => {
@@ -447,7 +458,210 @@ describe('DatabaseCollector', () => {
 
             const result = await collector.collect();
 
-            expect(result.metrics.i18n).toEqual({ languages: 1, currencies: 1 });
+            expect(result.metrics.i18n).toEqual({
+                languages: 1,
+                currencies: 1,
+                activeCurrencies: ['USD'],
+            });
+        });
+
+        it('collects v4 Market currencies, languages, and pricesIncludeTaxMix', async () => {
+            const marketRepo = {
+                find: vi.fn().mockResolvedValue([
+                    {
+                        currencyCode: 'EUR',
+                        defaultLanguageCode: 'de',
+                        availableLanguageCodes: ['de', 'en'],
+                        pricesIncludeTax: true,
+                    },
+                    {
+                        currencyCode: 'USD',
+                        defaultLanguageCode: 'en',
+                        availableLanguageCodes: ['en'],
+                        pricesIncludeTax: false,
+                    },
+                ]),
+            };
+            (mockConnection.rawConnection as any).getRepository = vi
+                .fn()
+                .mockImplementation((entity: any) => {
+                    if (entity === Market) {
+                        return marketRepo;
+                    }
+                    return mockRepository;
+                });
+
+            const result = await collector.collect();
+
+            expect(result.metrics.i18n).toEqual({
+                languages: 2,
+                currencies: 2,
+                activeCurrencies: ['EUR', 'USD'],
+                pricesIncludeTaxMix: 'mixed',
+            });
+        });
+    });
+
+    describe('scale counts, storage sizing, and payment capabilities (schema v3)', () => {
+        it('collects capped exact scale counts from core entity counts', async () => {
+            mockRepository.count.mockResolvedValue(4);
+
+            const result = await collector.collect();
+
+            expect(result.metrics.scale).toEqual({
+                stores: 4,
+                markets: 4,
+                salesChannels: 4,
+                channels: 4,
+                stockLocations: 4,
+                sellers: 4,
+                paymentMethods: 4,
+                shippingMethods: 4,
+            });
+        });
+
+        it('collects Postgres major version, DB size bucket, and asset storage size bucket', async () => {
+            const assetQb: any = {
+                select: vi.fn().mockReturnThis(),
+                getRawOne: vi.fn().mockResolvedValue({ totalBytes: String(2 * 1024 * 1024 * 1024) }),
+            };
+            (mockConnection.rawConnection as any).query = vi
+                .fn()
+                .mockResolvedValue([{ version_num: '160004', db_size: String(500 * 1024 * 1024) }]);
+            (mockConnection.rawConnection as any).getRepository = vi
+                .fn()
+                .mockImplementation((entity: any) => {
+                    if (entity === Asset) {
+                        return { count: vi.fn().mockResolvedValue(250), createQueryBuilder: () => assetQb };
+                    }
+                    return mockRepository;
+                });
+
+            const result = await collector.collect({ includeStorageMetrics: true });
+
+            expect(result.storage).toEqual({
+                dbMajorVersion: 16,
+                databaseSizeBucket: '100MB-1GB',
+                assetStorageSizeBucket: '1-10GB',
+            });
+        });
+
+        it('collects privacy-safe 30d payment capability metrics without monetary totals', async () => {
+            const pmRepo = {
+                count: vi.fn().mockResolvedValue(3),
+                find: vi.fn().mockResolvedValue([
+                    { id: 1, code: 'card', enabled: true, handler: { code: 'stripe-payment-handler' } },
+                    { id: 2, code: 'ideal', enabled: true, handler: { code: 'mollie-payment-handler' } },
+                    { id: 3, code: 'legacy', enabled: false, handler: { code: 'acme-custom-pay' } },
+                ]),
+                createQueryBuilder: vi.fn().mockReturnValue({
+                    innerJoin: vi.fn().mockReturnThis(),
+                    select: vi.fn().mockReturnThis(),
+                    limit: vi.fn().mockReturnThis(),
+                    getRawOne: vi.fn().mockResolvedValue({ id: 1 }),
+                }),
+            };
+
+            let paymentQbCall = 0;
+            const paymentRepo = {
+                count: vi.fn().mockResolvedValue(300),
+                createQueryBuilder: vi.fn().mockImplementation(() => {
+                    paymentQbCall++;
+                    if (paymentQbCall === 1) {
+                        return {
+                            innerJoin: vi.fn().mockReturnThis(),
+                            select: vi.fn().mockReturnThis(),
+                            addSelect: vi.fn().mockReturnThis(),
+                            where: vi.fn().mockReturnThis(),
+                            groupBy: vi.fn().mockReturnThis(),
+                            addGroupBy: vi.fn().mockReturnThis(),
+                            getRawMany: vi.fn().mockResolvedValue([
+                                { method: 'card', state: 'Settled', count: '180' },
+                                { method: 'ideal', state: 'Authorized', count: '20' },
+                            ]),
+                        };
+                    }
+                    return {
+                        innerJoin: vi.fn().mockReturnThis(),
+                        select: vi.fn().mockReturnThis(),
+                        where: vi.fn().mockReturnThis(),
+                        groupBy: vi.fn().mockReturnThis(),
+                        having: vi.fn().mockReturnThis(),
+                        limit: vi.fn().mockReturnThis(),
+                        getRawOne: vi.fn().mockResolvedValue({ orderId: 42 }),
+                    };
+                }),
+            };
+
+            let orderQbCall = 0;
+            const orderRepo = {
+                count: vi.fn().mockResolvedValue(200),
+                createQueryBuilder: vi.fn().mockImplementation(() => {
+                    orderQbCall++;
+                    if (orderQbCall === 1) {
+                        return {
+                            select: vi.fn().mockReturnThis(),
+                            addSelect: vi.fn().mockReturnThis(),
+                            where: vi.fn().mockReturnThis(),
+                            groupBy: vi.fn().mockReturnThis(),
+                            getRawMany: vi.fn().mockResolvedValue([
+                                { currencyCode: 'EUR', count: '150' },
+                                { currencyCode: 'USD', count: '50' },
+                            ]),
+                        };
+                    }
+                    return {
+                        select: vi.fn().mockReturnThis(),
+                        where: vi.fn().mockReturnThis(),
+                        andWhere: vi.fn().mockReturnThis(),
+                        getRawOne: vi.fn().mockResolvedValue({ count: '7' }),
+                    };
+                }),
+            };
+
+            const refundRepo = {
+                count: vi.fn().mockResolvedValue(12),
+                createQueryBuilder: vi.fn().mockReturnValue({
+                    innerJoin: vi.fn().mockReturnThis(),
+                    select: vi.fn().mockReturnThis(),
+                    addSelect: vi.fn().mockReturnThis(),
+                    where: vi.fn().mockReturnThis(),
+                    getRawOne: vi.fn().mockResolvedValue({
+                        totalCount: '4',
+                        partialCount: '1',
+                        altDestCount: '2',
+                    }),
+                }),
+            };
+
+            (mockConnection.rawConnection as any).getRepository = vi
+                .fn()
+                .mockImplementation((entity: any) => {
+                    if (entity === PaymentMethod) return pmRepo;
+                    if (entity === Payment) return paymentRepo;
+                    if (entity === Order) return orderRepo;
+                    if (entity === Refund) return refundRepo;
+                    return mockRepository;
+                });
+
+            const result = await collector.collect({ includePaymentMetrics: true });
+
+            expect(result.payments).toEqual({
+                enabledMethodCount: 2,
+                usesMarketScopedMethods: true,
+                settledPaymentsLast30d: '101-1k',
+                activePspsLast30d: ['mollie', 'stripe'],
+                primaryPspLast30d: 'stripe',
+                dummyOnlyLast30d: false,
+                captureMode: 'mixed',
+                hasMultiPaymentOrders: true,
+                primaryCurrencyLast30d: 'EUR',
+                multiCurrencyOrdersLast30d: true,
+                distinctTaxCountriesLast30d: 7,
+                usesRefundsLast30d: true,
+                usesPartialRefundsLast30d: true,
+                usesAltRefundDestinations: true,
+            });
         });
     });
 });

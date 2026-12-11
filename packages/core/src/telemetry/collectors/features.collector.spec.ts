@@ -377,4 +377,37 @@ describe('FeaturesCollector', () => {
             expect(result.multiCurrency).toBeUndefined();
         });
     });
+
+    describe('v4 feature adoption flags', () => {
+        it('detects multiStore, multiMarket, multiSalesChannel, priceListsInUse, sellerListingsInUse, b2bSignals', async () => {
+            mockRepositories.Store = { count: vi.fn().mockResolvedValue(2) };
+            mockRepositories.Market = { count: vi.fn().mockResolvedValue(3) };
+            mockRepositories.SalesChannel = { count: vi.fn().mockResolvedValue(2) };
+            mockRepositories.PriceList = { count: vi.fn().mockResolvedValue(1) };
+            mockRepositories.Listing = { count: vi.fn().mockResolvedValue(5) };
+            mockRepositories.CustomerGroup = { count: vi.fn().mockResolvedValue(0) };
+
+            const result = await collector.collect({
+                ...baseConfig,
+                stockReservationStrategy: 'CartHoldStockReservationStrategy',
+            });
+
+            expect(result.multiStore).toBe(true);
+            expect(result.multiMarket).toBe(true);
+            expect(result.multiSalesChannel).toBe(true);
+            expect(result.priceListsInUse).toBe(true);
+            expect(result.sellerListingsInUse).toBe(true);
+            expect(result.multiVendor).toBe(true);
+            expect(result.b2bSignals).toBe(true);
+            expect(result.stockReservationsEnabled).toBe(true);
+        });
+
+        it('reports stockReservationsEnabled false when NoStockReservationStrategy is configured', async () => {
+            const result = await collector.collect({
+                ...baseConfig,
+                stockReservationStrategy: 'NoStockReservationStrategy',
+            });
+            expect(result.stockReservationsEnabled).toBe(false);
+        });
+    });
 });

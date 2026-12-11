@@ -7,10 +7,12 @@ import { StrategyLayer } from '../../config/strategy-layer/strategy-layer';
 import { InMemoryJobQueueStrategy } from '../../job-queue/in-memory-job-queue-strategy';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ProcessContext } from '../../process-context/process-context';
+import { detectHostingVendor } from '../helpers/hosting-vendor.helper';
 
 import { CLOUD_PROVIDERS, DeploymentCollector, SERVERLESS_ENV_VARS } from './deployment.collector';
 
 vi.mock('fs');
+vi.mock('../helpers/hosting-vendor.helper', () => ({ detectHostingVendor: vi.fn() }));
 describe('DeploymentCollector', () => {
     let collector: DeploymentCollector;
     let mockProcessContext: Record<string, any>;
@@ -21,6 +23,8 @@ describe('DeploymentCollector', () => {
     // Collect all env vars that need to be cleaned (from source of truth)
     const allEnvVarsToClean = [
         'KUBERNETES_SERVICE_HOST',
+        'VC_REGION',
+        'VC_DURABLE_EXECUTION_ADMITTED',
         ...CLOUD_PROVIDERS.flatMap(p => p.envVars),
         ...SERVERLESS_ENV_VARS,
     ];
@@ -207,6 +211,51 @@ describe('DeploymentCollector', () => {
             const result = collector.collect();
 
             expect(result.cloudProvider).toBe('aws');
+        });
+
+        it('detects vendure-cloud before aws when both VC_ENVIRONMENT_ID and AWS_REGION are set', () => {
+            vi.mocked(mockFs.existsSync).mockReturnValue(false);
+            process.env.VC_ENVIRONMENT_ID = 'env_123';
+            process.env.VC_REGION = 'eu-west-1';
+            process.env.AWS_REGION = 'eu-west-1';
+            process.env.VC_DURABLE_EXECUTION_ADMITTED = 'true';
+
+            const result = collector.collect();
+
+            expect(result.cloudProvider).toBe('vendure-cloud');
+            expect(result.macroRegion).toBe('eu');
+            expect(result.vendureCloudDurableExecution).toBe(true);
+        });
+
+        it('derives macroRegion from cloud region env vars', () => {
+            vi.mocked(mockFs.existsSync).mockReturnValue(false);
+            process.env.AWS_REGION = 'ap-southeast-1';
+
+            const result = collector.collect();
+
+            expect(result.cloudProvider).toBe('aws');
+            expect(result.macroRegion).toBe('apac');
+            expect(result.vendureCloudDurableExecution).toBeUndefined();
+        });
+    });
+
+    describe('hosting vendor and kubernetes', () => {
+        it('adds the hosting vendor from DMI data', () => {
+            vi.mocked(detectHostingVendor).mockReturnValue('hetzner');
+
+            expect(collector.collect().hostingVendor).toBe('hetzner');
+        });
+
+        it('leaves the hosting vendor out when DMI data is unavailable', () => {
+            vi.mocked(detectHostingVendor).mockReturnValue(undefined);
+
+            expect(collector.collect()).not.toHaveProperty('hostingVendor');
+        });
+
+        it('reports kubernetes from KUBERNETES_SERVICE_HOST', () => {
+            expect(collector.collect().kubernetes).toBe(false);
+            process.env.KUBERNETES_SERVICE_HOST = '10.0.0.1';
+            expect(collector.collect().kubernetes).toBe(true);
         });
     });
 

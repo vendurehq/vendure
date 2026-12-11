@@ -333,13 +333,33 @@ describe('ConfigCollector', () => {
 
         describe('integration codes', () => {
             describe('happy path', () => {
-                it('returns paymentHandlerCodes', () => {
+                it('returns allowlisted paymentHandlerCodes and customPaymentHandlerCount', () => {
                     const result = collector.collect();
 
-                    expect(result.paymentHandlerCodes).toEqual([
-                        'dummy-payment-handler',
-                        'stripe-payment-handler',
-                    ]);
+                    expect(result.paymentHandlerCodes).toEqual(['dummy', 'stripe']);
+                    expect(result.customPaymentHandlerCount).toBe(0);
+                });
+
+                it('collapses proprietary payment handler codes into customPaymentHandlerCount', () => {
+                    mockConfigService.paymentOptions = {
+                        paymentMethodHandlers: [
+                            { code: 'vendure-payments' },
+                            { code: 'acme-secret-erp-pay' },
+                            { code: 'stripe-payment-handler' },
+                        ],
+                        paymentMethodEligibilityCheckers: [{ code: 'min-order' }],
+                        refundDestinations: [{ code: 'store-credit' }],
+                        process: [],
+                        refundProcess: [{ name: 'custom-refund-process' }],
+                    } as any;
+
+                    const result = collector.collect();
+
+                    expect(result.paymentHandlerCodes).toEqual(['stripe', 'vendure-payments']);
+                    expect(result.customPaymentHandlerCount).toBe(1);
+                    expect(result.paymentEligibilityCheckerCount).toBe(1);
+                    expect(result.refundDestinationCount).toBe(1);
+                    expect(result.hasCustomRefundProcess).toBe(true);
                 });
 
                 it('returns shippingCalculatorCodes', () => {
@@ -554,10 +574,7 @@ describe('ConfigCollector', () => {
                 expect(result.moneyStrategy).toBe('unknown');
                 expect(result.customFieldsCount).toBe(3);
                 expect(result.authenticationMethods).toEqual(['google', 'native']);
-                expect(result.paymentHandlerCodes).toEqual([
-                    'dummy-payment-handler',
-                    'stripe-payment-handler',
-                ]);
+                expect(result.paymentHandlerCodes).toEqual(['dummy', 'stripe']);
                 expect(result.shippingCalculatorCodes).toEqual(['default-shipping-calculator']);
                 expect(result.fulfillmentHandlerCodes).toEqual(['manual-fulfillment']);
                 expect(result.promotionConditionCount).toBe(2);
@@ -568,7 +585,7 @@ describe('ConfigCollector', () => {
                 expect(result.hasCustomFulfillmentProcess).toBe(false);
             });
 
-            it('paymentHandlerCodes includes undefined for handlers missing .code', () => {
+            it('counts handlers missing or unrecognized .code as customPaymentHandlerCount without leaking values', () => {
                 mockConfigService.paymentOptions = {
                     paymentMethodHandlers: [{ code: 'valid' }, {}, { code: undefined }],
                     process: [],
@@ -576,7 +593,8 @@ describe('ConfigCollector', () => {
 
                 const result = collector.collect();
 
-                expect(result.paymentHandlerCodes).toEqual(['valid', undefined, undefined]);
+                expect(result.paymentHandlerCodes).toEqual([]);
+                expect(result.customPaymentHandlerCount).toBe(3);
             });
 
             it('shippingCalculatorCodes returns [] when .code getter throws', () => {

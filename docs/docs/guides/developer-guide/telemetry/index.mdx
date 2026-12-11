@@ -36,7 +36,10 @@ A randomly generated UUID that identifies your Vendure installation. This ID is:
 - JavaScript runtime (`node`, `bun`, or `deno`)
 - Package manager used to launch the process (`npm`, `pnpm`, `yarn`, `bun`, or `unknown`)
 - Whether the process is running under `ts-node`
+- Module format of the host project (`esm` or `cjs`, from the `type` field in `package.json`)
 - Number of logical CPUs and total system memory (rounded to whole gigabytes)
+- Container memory limit (rounded to 0.1 GB, Linux containers only)
+- Resident memory of the server process, as a range (`<256MB`, `256-512MB`, `512MB-1GB`, `1-2GB`, `2-4GB`, `4GB+`)
 
 ### Database Type
 
@@ -64,7 +67,8 @@ Record counts for core Vendure entities, reported as **ranges** rather than exac
 | `101-1k`   | 101 to 1,000 records      |
 | `1k-10k`   | 1,001 to 10,000 records   |
 | `10k-100k` | 10,001 to 100,000 records |
-| `100k+`    | More than 100,000 records |
+| `100k-1M`  | 100,001 to 1,000,000 records |
+| `1M+`      | More than 1,000,000 records |
 
 For custom entities, only the count of custom entity types is collected (not their names), plus an aggregate record count range.
 
@@ -74,14 +78,57 @@ Range-bucketed counts (never exact numbers) describing the order mix: orders tha
 
 #### Internationalization Breadth
 
-The number of distinct language codes and distinct currency codes configured across all channels. These are simple counts — the actual language/currency codes are not sent.
+The number of distinct language codes and distinct currency codes configured across all markets and channels, the list of configured ISO currency codes (only codes from the ISO 4217 list are sent), and whether prices are configured tax-inclusive, tax-exclusive or both.
+
+#### Small Configuration Tables
+
+For a few small configuration tables (stores, markets, sales channels, channels, stock locations, sellers, payment methods and shipping methods), the exact count is sent, capped at 50. A range would not show the difference between a single-store and a multi-store setup.
+
+### Payments
+
+Telemetry describes which payment providers and payment features an installation uses. It never contains revenue, GMV, order values, transaction amounts, decline rates or refund rates.
+
+- The payment providers registered in `paymentOptions.paymentMethodHandlers`, matched against a fixed list of known providers (for example `stripe`, `mollie`, `adyen`). A handler that does not match is reported as `custom`, and only the number of custom handlers is sent, never their codes
+- The number of enabled payment methods (capped at 50), and whether any payment method is limited to specific markets
+- The number of payment eligibility checkers and refund destination strategies, and whether a custom refund process is configured
+
+Heartbeat events also include these signals for orders placed in the last 30 days:
+
+- The known providers that took payments, and the one that took the most
+- Whether only the dummy payment handler was used
+- A range of the number of settled payments
+- Whether payments are captured immediately, authorized and captured later, or both
+- Whether any order has more than one payment, and whether any full refund, partial refund or non-default refund destination was used
+- The ISO currency code with the most placed orders, and whether orders used more than one currency
+- The number of distinct tax countries (capped at 50), never the country codes
+
+### Hosting Readiness
+
+Signals that show how an installation is set up to run:
+
+- Database major version (for example `16` for PostgreSQL 16)
+- Database size and total asset file size, as ranges (`<100MB`, `100MB-1GB`, `1-10GB`, `10-50GB`, `50-250GB`, `250GB+`). Heartbeat events only
+- The search engine (`database`, `elasticsearch`, `typesense`, `meilisearch`, `custom` or `none`), the email transport type, and the dashboard in use
+- The number of custom scheduled tasks and the shortest interval between their runs, as a range
+- Whether TypeORM `synchronize` is enabled, a range of the number of migrations, the number of custom HTTP middlewares, and whether a custom logger or entity metadata modifiers are configured
+- Whether a durable execution library is detected
+
+### API and Job Activity
+
+Heartbeat events include the number of Shop API requests, Admin API requests and enqueued jobs since the previous heartbeat, as ranges. The counters are kept in memory and reset with each heartbeat. Request content, paths and timings are not recorded.
 
 ### Deployment Information
 
-- Whether the server is running in a container (Docker, Kubernetes)
-- Cloud provider detection (AWS, GCP, Azure, Vercel, Railway, Render, Fly, Heroku, DigitalOcean, Northflank)
+- Whether the server is running in a container (Docker, Kubernetes), and whether it runs in a Kubernetes pod
+- Cloud provider detection (Vendure Cloud, AWS, GCP, Azure, Vercel, Railway, Render, Fly, Heroku, DigitalOcean, Northflank)
+- Hosting vendor of the machine, on Linux only. It is read from the local DMI files in `/sys/class/dmi/id` and matched against a fixed list (AWS, GCP, Azure, Hetzner, DigitalOcean, OVH, Scaleway, Linode, Vultr, UpCloud, Exoscale, Oracle, Alibaba, Tencent). Any other machine is reported as `other`. The raw DMI values are never sent, and no network request is made
+- Macro-region (`eu`, `na`, `apac`, `latam` or `mea`), derived from the cloud region environment variable or, if none is set, from the continent of the time zone. The exact region, country and city are never sent
 - Whether running in a serverless environment
 - Worker mode (integrated or separate)
+
+#### Hosting Network
+
+The telemetry endpoint looks up which network the IP address of each request belongs to (for example Hetzner, OVH or AWS) and stores only that network name. The IP address itself is not stored. This identifies the hosting provider for servers that the local checks above cannot recognise, such as bare metal or colocation.
 
 ### Configuration
 
@@ -106,9 +153,10 @@ For single-strategy configuration fields, telemetry records the **config path** 
 
 The following data is explicitly **not** collected:
 
-- Hostnames, IP addresses, or domain names
-- Customer data, order data, or any business data
-- Custom plugin names (only a count)
+- Hostnames, IP addresses, or domain names (the endpoint uses the IP address of a request only to look up its [hosting network](#hosting-network), and does not store it)
+- Customer data, or the contents of any order
+- Revenue, GMV, order values, transaction amounts, decline rates or refund rates
+- Custom plugin names or custom payment handler codes (only counts)
 - API keys, secrets, or credentials (including superadmin credential values)
 - File paths or source code
 - CORS origin lists, API paths, or database connection details

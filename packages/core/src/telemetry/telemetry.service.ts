@@ -1,8 +1,10 @@
-import { Injectable, OnApplicationBootstrap, OnApplicationShutdown } from '@nestjs/common';
+import { Injectable, OnApplicationBootstrap, OnApplicationShutdown, Optional } from '@nestjs/common';
 
 import { ProcessContext } from '../process-context/process-context';
 import { VENDURE_VERSION } from '../version';
 
+import { ActivityCollector } from './collectors/activity.collector';
+import { CloudReadinessCollector } from './collectors/cloud-readiness.collector';
 import { ConfigCollector } from './collectors/config.collector';
 import { DatabaseCollector } from './collectors/database.collector';
 import { DeploymentCollector } from './collectors/deployment.collector';
@@ -11,11 +13,17 @@ import { InstallationIdCollector } from './collectors/installation-id.collector'
 import { PluginCollector } from './collectors/plugin.collector';
 import { SystemInfoCollector } from './collectors/system-info.collector';
 import { isTelemetryDisabled } from './helpers/is-telemetry-disabled.helper';
-import { SendReason, TelemetryPayload } from './telemetry.types';
+import {
+    KnownPsp,
+    SendReason,
+    TelemetryCloudReadiness,
+    TelemetryPayload,
+    TelemetryPaymentMetrics,
+} from './telemetry.types';
 
 const TELEMETRY_ENDPOINT = 'https://telemetry.vendure.io/api/v1/collect';
 const TELEMETRY_TIMEOUT_MS = 5000;
-const TELEMETRY_SCHEMA_VERSION = 2;
+const TELEMETRY_SCHEMA_VERSION = 3;
 const STARTUP_DELAY_MS = 5000;
 const HEARTBEAT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 // Up to one hour of random jitter is added to each heartbeat delay so that a
@@ -35,17 +43,22 @@ const HEARTBEAT_MAX_JITTER_MS = 60 * 60 * 1000;
  *
  * **What is collected:**
  * Version and runtime information (Vendure/Node versions, platform, JS runtime,
- * package manager, CPU/memory shape), database type, plugin package names (custom
- * plugin names are never collected), range-bucketed entity counts including order
- * lifecycle and internationalization breadth, deployment/cloud detection, and a
- * configuration summary reduced to booleans, enums and strategy/customization
- * indicators. See the Telemetry guide for the full, authoritative list.
+ * package manager, module format, CPU/memory shape and process RSS bucket),
+ * database type/major version and bucketed storage sizes, plugin package names
+ * (custom plugin names are never collected), range-bucketed entity counts
+ * including indexed 30-day order lifecycle counts, internationalization and
+ * allowlisted currency breadth, deployment/cloud detection (including Vendure
+ * Cloud and coarse macro-region), cloud readiness signals, privacy-safe payment
+ * capability and allowlisted PSP signals (never GMV, AOV, or decline/refund
+ * rates), lightweight 24-hour API/job activity buckets, and a configuration
+ * summary reduced to booleans, enums and strategy/customization indicators.
+ * See the Telemetry guide for the full, authoritative list.
  *
  * **Privacy guarantees:**
  * - Installation ID is a random UUID, not derived from any system information
- * - Custom plugin names are NOT collected (only count)
- * - Entity counts use ranges, not exact numbers
- * - No PII (no hostnames, IPs, user data), secrets, credentials or file paths are collected
+ * - Custom plugin names and custom payment handler names are NOT collected (only counts)
+ * - Entity and activity counts use ranges, not exact numbers (except capped small config tables)
+ * - No PII (no hostnames, IPs, user data), no revenue/GMV/AOV, secrets, credentials or file paths
  * - Custom strategy class names are never sent (only the config paths that were customized)
  * - All failures are silently ignored
  *
@@ -73,6 +86,8 @@ export class TelemetryService implements OnApplicationBootstrap, OnApplicationSh
         private readonly configCollector: ConfigCollector,
         private readonly deploymentCollector: DeploymentCollector,
         private readonly featuresCollector: FeaturesCollector,
+        @Optional() private readonly cloudReadinessCollector?: CloudReadinessCollector,
+        @Optional() private readonly activityCollector?: ActivityCollector,
     ) {}
 
     onApplicationBootstrap() {
@@ -152,15 +167,23 @@ export class TelemetryService implements OnApplicationBootstrap, OnApplicationSh
      * Collects all telemetry data from the various collectors.
      */
     private async collectPayload(sendReason: SendReason): Promise<TelemetryPayload> {
+        const isHeartbeat = sendReason === 'heartbeat';
+
         // Both collectors may access the database. Keep them sequential so the
         // telemetry sweep does not increase peak database concurrency.
         const installationId = await this.installationIdCollector.collect();
         const databaseInfo = await this.databaseCollector.collect({
-            includeOrderMetrics: sendReason === 'heartbeat',
+            includeOrderMetrics: isHeartbeat,
+            includePaymentMetrics: isHeartbeat,
+            includeStorageMetrics: isHeartbeat,
         });
 
         const systemInfo = this.systemInfoCollector.collect();
         const plugins = this.pluginCollector.collect();
+        const cloudHostPackages =
+            typeof this.pluginCollector.getDeclaredCloudHostPackages === 'function'
+                ? this.pluginCollector.getDeclaredCloudHostPackages()
+                : [];
         const collectedConfig = this.configCollector.collect();
         const deployment = this.deploymentCollector.collect();
 
@@ -178,6 +201,22 @@ export class TelemetryService implements OnApplicationBootstrap, OnApplicationSh
         // already-collected i18n currency count to avoid duplicating iteration
         // or querying logic
         const features = await this.featuresCollector.collect(config, databaseInfo.metrics?.i18n?.currencies);
+
+        // Merge config/plugin cloud readiness with DB-derived storage/version metrics
+        const configCloudReadiness = this.cloudReadinessCollector?.collect(plugins, cloudHostPackages);
+        const cloudReadiness: TelemetryCloudReadiness | undefined =
+            configCloudReadiness || databaseInfo.storage
+                ? {
+                      ...configCloudReadiness,
+                      ...databaseInfo.storage,
+                  }
+                : undefined;
+
+        // Merge config-derived payment signals with heartbeat DB payment metrics
+        const payments = this.buildPaymentMetrics(config, databaseInfo.payments);
+
+        // Lightweight 24-hour in-memory counters are heartbeat-only
+        const activity24h = isHeartbeat ? this.activityCollector?.collectAndReset() : undefined;
 
         return {
             // Required fields
@@ -199,7 +238,33 @@ export class TelemetryService implements OnApplicationBootstrap, OnApplicationSh
             deployment,
             config,
             features,
+            ...(cloudReadiness && { cloudReadiness }),
+            ...(payments && { payments }),
+            ...(activity24h && { activity24h }),
         };
+    }
+
+    private buildPaymentMetrics(
+        config: ReturnType<ConfigCollector['collect']>,
+        dbPayments: TelemetryPaymentMetrics | undefined,
+    ): TelemetryPaymentMetrics | undefined {
+        const result: TelemetryPaymentMetrics = { ...dbPayments };
+        if (Array.isArray(config.paymentHandlerCodes)) {
+            result.registeredPsps = config.paymentHandlerCodes as KnownPsp[];
+        }
+        if (config.customPaymentHandlerCount !== undefined) {
+            result.customHandlerCount = config.customPaymentHandlerCount;
+        }
+        if (config.paymentEligibilityCheckerCount !== undefined) {
+            result.eligibilityCheckerCount = config.paymentEligibilityCheckerCount;
+        }
+        if (config.refundDestinationCount !== undefined) {
+            result.refundDestinationCount = config.refundDestinationCount;
+        }
+        if (config.hasCustomRefundProcess !== undefined) {
+            result.hasCustomRefundProcess = config.hasCustomRefundProcess;
+        }
+        return Object.keys(result).length > 0 ? result : undefined;
     }
 
     /**

@@ -260,9 +260,12 @@ describe('PluginCollector', () => {
     });
 
     describe('isVendurePluginPackage()', () => {
-        it('matches official @vendure plugin packages and @vendure/core', () => {
+        it('matches official @vendure plugin packages, @vendure/core, @vendure/cloud, and @vendure-platform/*', () => {
             expect(isVendurePluginPackage('@vendure/email-plugin')).toBe(true);
             expect(isVendurePluginPackage('@vendure/core')).toBe(true);
+            expect(isVendurePluginPackage('@vendure/cloud')).toBe(true);
+            expect(isVendurePluginPackage('@vendure/dashboard')).toBe(true);
+            expect(isVendurePluginPackage('@vendure-platform/b2b-edition')).toBe(true);
             // Future official plugins are matched by the -plugin suffix
             expect(isVendurePluginPackage('@vendure/some-future-plugin')).toBe(true);
         });
@@ -386,6 +389,23 @@ describe('PluginCollector', () => {
             fs.writeFileSync(path.join(tmpDir, 'package.json'), '{ not valid json');
 
             expect(collector.getDeclaredVendurePackages([tmpDir])).toEqual([]);
+        });
+
+        it('detects Cloud host devDependencies via getDeclaredCloudHostPackages without leaking arbitrary devDeps', () => {
+            const dir = writePackageJson({
+                devDependencies: {
+                    '@vendure/cloud': '0.9.0',
+                    '@vendure/dashboard': '4.0.0',
+                    '@dbos-inc/dbos-sdk': '4.27.6',
+                    '@acme/private-dev-tool': '1.0.0',
+                },
+            });
+
+            expect(collector.getDeclaredCloudHostPackages([dir])).toEqual([
+                '@dbos-inc/dbos-sdk',
+                '@vendure/cloud',
+                '@vendure/dashboard',
+            ]);
         });
     });
 });

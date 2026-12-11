@@ -6,13 +6,18 @@ import { getBaseStrategy } from '../../config/strategy-layer/compose-strategy';
 import { InMemoryJobQueueStrategy } from '../../job-queue/in-memory-job-queue-strategy';
 import { JobQueueService } from '../../job-queue/job-queue.service';
 import { ProcessContext } from '../../process-context/process-context';
+import { detectHostingVendor } from '../helpers/hosting-vendor.helper';
+import { detectMacroRegion } from '../helpers/region.helper';
 import { TelemetryDeployment } from '../telemetry.types';
 
 /**
  * Cloud provider detection based on environment variables.
+ * Ordered by specificity: Vendure Cloud runs on AWS ECS Fargate and sets both
+ * `VC_ENVIRONMENT_ID` and `AWS_REGION`, so `vendure-cloud` must precede `aws`.
  * Exported for testing purposes.
  */
 export const CLOUD_PROVIDERS: Array<{ name: string; envVars: string[] }> = [
+    { name: 'vendure-cloud', envVars: ['VC_ENVIRONMENT_ID'] },
     { name: 'aws', envVars: ['AWS_REGION', 'AWS_LAMBDA_FUNCTION_NAME', 'AWS_EXECUTION_ENV'] },
     { name: 'gcp', envVars: ['GOOGLE_CLOUD_PROJECT', 'GCLOUD_PROJECT', 'GCP_PROJECT'] },
     { name: 'azure', envVars: ['AZURE_FUNCTIONS_ENVIRONMENT', 'WEBSITE_SITE_NAME'] },
@@ -49,12 +54,26 @@ export class DeploymentCollector {
     ) {}
 
     collect(): TelemetryDeployment {
-        return {
+        const cloudProvider = this.detectCloudProvider();
+        const macroRegion = detectMacroRegion();
+        const deployment: TelemetryDeployment = {
             containerized: this.isContainerized(),
-            cloudProvider: this.detectCloudProvider(),
+            cloudProvider,
             workerMode: this.getWorkerMode(),
             serverless: this.isServerless(),
+            kubernetes: Boolean(process.env.KUBERNETES_SERVICE_HOST),
         };
+        if (macroRegion) {
+            deployment.macroRegion = macroRegion;
+        }
+        const hostingVendor = detectHostingVendor();
+        if (hostingVendor) {
+            deployment.hostingVendor = hostingVendor;
+        }
+        if (cloudProvider === 'vendure-cloud') {
+            deployment.vendureCloudDurableExecution = process.env.VC_DURABLE_EXECUTION_ADMITTED === 'true';
+        }
+        return deployment;
     }
 
     private isContainerized(): boolean {

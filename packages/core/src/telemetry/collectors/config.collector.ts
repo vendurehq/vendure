@@ -2,15 +2,22 @@ import { Injectable } from '@nestjs/common';
 
 import { ConfigService } from '../../config/config.service';
 import { defaultConfig } from '../../config/default-config';
+import { defaultFulfillmentProcess } from '../../config/fulfillment/default-fulfillment-process';
+import { defaultOrderProcess } from '../../config/order/default-order-process';
+import { defaultPaymentProcess } from '../../config/payment/default-payment-process';
+import { defaultRefundProcess } from '../../config/refund/default-refund-process';
+import { classifyPaymentHandlerCodes } from '../helpers/psp-normalizer.helper';
 import { getStrategyName } from '../helpers/strategy-name.helper';
 import { TelemetryConfig } from '../telemetry.types';
 
 /**
  * VendureConfig fields whose live strategy classes are compared against
  * `defaultConfig` to detect customization. Most are scalar strategies;
- * activeOrderStrategy also supports an ordered array.
+ * activeOrderStrategy also supports an ordered array, and entries containing
+ * a dot resolve nested option objects (e.g. `customerImpersonation.impersonationStrategy`).
  */
 const CUSTOMIZABLE_STRATEGY_PATHS: Record<string, string[]> = {
+    apiOptions: ['marketResolutionStrategy'],
     authOptions: [
         'sessionCacheStrategy',
         'passwordHashingStrategy',
@@ -20,18 +27,22 @@ const CUSTOMIZABLE_STRATEGY_PATHS: Record<string, string[]> = {
         'shopApiKeyStrategy',
         'entityAccessControlStrategy',
         'customerStoreLinkStrategy',
+        'customerImpersonation.impersonationStrategy',
     ],
     assetOptions: ['assetNamingStrategy', 'assetStorageStrategy', 'assetPreviewStrategy'],
     catalogOptions: [
         'productVariantPriceCalculationStrategy',
         'productVariantBuyerPriceStrategy',
+        'offerSelectionStrategy',
         'stockDisplayStrategy',
         'variantComponentStrategy',
         'stockLocationStrategy',
     ],
     orderOptions: [
         'orderItemPriceCalculationStrategy',
+        'orderPricingStrategy',
         'stockAllocationStrategy',
+        'stockReservationStrategy',
         'mergeStrategy',
         'checkoutMergeStrategy',
         'orderCodeStrategy',
@@ -42,18 +53,21 @@ const CUSTOMIZABLE_STRATEGY_PATHS: Record<string, string[]> = {
         'activeOrderStrategy',
         'orderSellerStrategy',
         'guestCheckoutStrategy',
+        'orderRecalculationStrategy',
+        'promotionFreezeStrategy',
     ],
+    shippingOptions: ['shippingLineAssignmentStrategy'],
     taxOptions: ['taxZoneStrategy', 'taxLineCalculationStrategy'],
     entityOptions: ['entityIdStrategy', 'moneyStrategy', 'slugStrategy'],
     importExportOptions: ['assetImportStrategy'],
     jobQueueOptions: ['jobQueueStrategy', 'jobBufferStorageStrategy'],
     schedulerOptions: ['schedulerStrategy'],
-    systemOptions: ['cacheStrategy', 'instrumentationStrategy'],
+    systemOptions: ['cacheStrategy', 'instrumentationStrategy', 'encryptionStrategy', 'secretAccessStrategy'],
 };
 
 /**
  * Collects configuration information for telemetry.
- * Only collects strategy class names and non-sensitive configuration values.
+ * Only collects strategy class names, allowlisted codes, and non-sensitive configuration values.
  */
 @Injectable()
 export class ConfigCollector {
@@ -62,6 +76,7 @@ export class ConfigCollector {
     collect(): TelemetryConfig {
         const customFieldsPerEntity = this.getCustomFieldsPerEntity();
         const customFieldsCount = Object.values(customFieldsPerEntity).reduce((sum, c) => sum + c, 0);
+        const { knownPsps, customCount } = this.getPaymentHandlerSummary();
         return {
             assetStorageType: this.getAssetStorageType(),
             jobQueueType: this.getJobQueueType(),
@@ -73,16 +88,21 @@ export class ConfigCollector {
             cacheStrategy: this.getCacheStrategy(),
             taxLineCalculationStrategy: this.getTaxLineCalculationStrategy(),
             orderSellerStrategy: this.getOrderSellerStrategy(),
-            paymentHandlerCodes: this.getPaymentHandlerCodes(),
+            stockReservationStrategy: this.getStockReservationStrategy(),
+            paymentHandlerCodes: knownPsps,
+            customPaymentHandlerCount: customCount,
             shippingCalculatorCodes: this.getShippingCalculatorCodes(),
             fulfillmentHandlerCodes: this.getFulfillmentHandlerCodes(),
             promotionConditionCount: this.getPromotionConditionCount(),
             promotionActionCount: this.getPromotionActionCount(),
             scheduledTaskCount: this.getScheduledTaskCount(),
+            paymentEligibilityCheckerCount: this.getPaymentEligibilityCheckerCount(),
+            refundDestinationCount: this.getRefundDestinationCount(),
             customFieldsPerEntity,
             hasCustomOrderProcess: this.hasCustomOrderProcess(),
             hasCustomPaymentProcess: this.hasCustomPaymentProcess(),
             hasCustomFulfillmentProcess: this.hasCustomFulfillmentProcess(),
+            hasCustomRefundProcess: this.hasCustomRefundProcess(),
             apiIntrospectionEnabled: this.getApiIntrospectionEnabled(),
             trustProxyEnabled: this.getTrustProxyEnabled(),
             corsWildcardOrigin: this.getCorsWildcardOrigin(),
@@ -201,8 +221,8 @@ export class ConfigCollector {
                 const defaultOptions = (defaultConfig as any)[optionsKey];
                 for (const field of fields) {
                     try {
-                        const liveStrategy = liveOptions?.[field];
-                        const defaultStrategy = defaultOptions?.[field];
+                        const liveStrategy = this.resolveNestedValue(liveOptions, field);
+                        const defaultStrategy = this.resolveNestedValue(defaultOptions, field);
                         if (liveStrategy == null || defaultStrategy == null) {
                             continue;
                         }
@@ -226,6 +246,21 @@ export class ConfigCollector {
         } catch {
             return undefined;
         }
+    }
+
+    private resolveNestedValue(obj: any, dottedField: string): any {
+        if (obj == null) {
+            return undefined;
+        }
+        const segments = dottedField.split('.');
+        let current = obj;
+        for (const segment of segments) {
+            if (current == null) {
+                return undefined;
+            }
+            current = current[segment];
+        }
+        return current;
     }
 
     private getStrategyNames(strategy: object | object[]): string[] | undefined {
@@ -322,11 +357,43 @@ export class ConfigCollector {
         }
     }
 
-    private getPaymentHandlerCodes(): string[] {
+    private getStockReservationStrategy(): string | undefined {
         try {
-            return this.configService.paymentOptions.paymentMethodHandlers.map(h => h.code);
+            const strategy = this.configService.orderOptions.stockReservationStrategy;
+            return strategy ? getStrategyName(strategy) : undefined;
         } catch {
-            return [];
+            return undefined;
+        }
+    }
+
+    private getPaymentHandlerSummary(): { knownPsps: string[]; customCount: number } {
+        try {
+            const handlers = this.configService.paymentOptions.paymentMethodHandlers;
+            if (!Array.isArray(handlers)) {
+                return { knownPsps: [], customCount: 0 };
+            }
+            const codes = handlers.map(h => h?.code);
+            return classifyPaymentHandlerCodes(codes);
+        } catch {
+            return { knownPsps: [], customCount: 0 };
+        }
+    }
+
+    private getPaymentEligibilityCheckerCount(): number {
+        try {
+            const checkers = this.configService.paymentOptions.paymentMethodEligibilityCheckers;
+            return Array.isArray(checkers) ? checkers.length : 0;
+        } catch {
+            return 0;
+        }
+    }
+
+    private getRefundDestinationCount(): number {
+        try {
+            const destinations = this.configService.paymentOptions.refundDestinations;
+            return Array.isArray(destinations) ? destinations.length : 0;
+        } catch {
+            return 0;
         }
     }
 
@@ -348,7 +415,8 @@ export class ConfigCollector {
 
     private getPromotionConditionCount(): number {
         try {
-            return this.configService.promotionOptions.promotionConditions?.length ?? 0;
+            const conditions = this.configService.promotionOptions.promotionConditions;
+            return Array.isArray(conditions) ? conditions.length : 0;
         } catch {
             return 0;
         }
@@ -356,7 +424,8 @@ export class ConfigCollector {
 
     private getPromotionActionCount(): number {
         try {
-            return this.configService.promotionOptions.promotionActions?.length ?? 0;
+            const actions = this.configService.promotionOptions.promotionActions;
+            return Array.isArray(actions) ? actions.length : 0;
         } catch {
             return 0;
         }
@@ -364,7 +433,8 @@ export class ConfigCollector {
 
     private getScheduledTaskCount(): number {
         try {
-            return this.configService.schedulerOptions.tasks?.length ?? 0;
+            const tasks = this.configService.schedulerOptions.tasks;
+            return Array.isArray(tasks) ? tasks.length : 0;
         } catch {
             return 0;
         }
@@ -390,7 +460,11 @@ export class ConfigCollector {
 
     private hasCustomOrderProcess(): boolean {
         try {
-            return (this.configService.orderOptions.process?.length ?? 0) > 0;
+            const processes = this.configService.orderOptions.process;
+            if (!Array.isArray(processes) || processes.length === 0) {
+                return false;
+            }
+            return processes.some(p => p !== defaultOrderProcess);
         } catch {
             return false;
         }
@@ -398,7 +472,11 @@ export class ConfigCollector {
 
     private hasCustomPaymentProcess(): boolean {
         try {
-            return (this.configService.paymentOptions.process?.length ?? 0) > 0;
+            const processes = this.configService.paymentOptions.process;
+            if (!Array.isArray(processes) || processes.length === 0) {
+                return false;
+            }
+            return processes.some(p => p !== defaultPaymentProcess);
         } catch {
             return false;
         }
@@ -406,7 +484,23 @@ export class ConfigCollector {
 
     private hasCustomFulfillmentProcess(): boolean {
         try {
-            return (this.configService.shippingOptions.process?.length ?? 0) > 0;
+            const processes = this.configService.shippingOptions.process;
+            if (!Array.isArray(processes) || processes.length === 0) {
+                return false;
+            }
+            return processes.some(p => p !== defaultFulfillmentProcess);
+        } catch {
+            return false;
+        }
+    }
+
+    private hasCustomRefundProcess(): boolean {
+        try {
+            const processes = this.configService.paymentOptions.refundProcess;
+            if (!Array.isArray(processes) || processes.length === 0) {
+                return false;
+            }
+            return processes.some(p => p !== defaultRefundProcess);
         } catch {
             return false;
         }
