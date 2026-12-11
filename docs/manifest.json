@@ -147,7 +147,7 @@
           "title": "Taxes",
           "slug": "taxes",
           "file": "docs/guides/core-concepts/taxes/index.mdx",
-          "lastModified": "2026-12-06T22:38:06+01:00"
+          "lastModified": "2026-12-11T18:29:38+01:00"
         },
         {
           "title": "User Management",
@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-11T17:54:55+01:00"
+              "lastModified": "2026-12-11T18:29:38+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -2126,7 +2126,7 @@
                   "title": "Order",
                   "slug": "order",
                   "file": "docs/reference/typescript-api/entities/order.mdx",
-                  "lastModified": "2026-12-10T12:53:26Z"
+                  "lastModified": "2026-12-11T18:29:38+01:00"
                 },
                 {
                   "title": "OrderableAsset",
@@ -2169,6 +2169,12 @@
                   "slug": "order-modification",
                   "file": "docs/reference/typescript-api/entities/order-modification.mdx",
                   "lastModified": "2026-04-20T16:08:16+02:00"
+                },
+                {
+                  "title": "OrderSellerTaxTarget",
+                  "slug": "order-seller-tax-target",
+                  "file": "docs/reference/typescript-api/entities/order-seller-tax-target.mdx",
+                  "lastModified": "2026-12-11T18:29:38+01:00"
                 },
                 {
                   "title": "OwnerColumns",
@@ -2354,7 +2360,7 @@
                   "title": "ShippingMethod",
                   "slug": "shipping-method",
                   "file": "docs/reference/typescript-api/entities/shipping-method.mdx",
-                  "lastModified": "2026-12-06T13:06:50Z"
+                  "lastModified": "2026-12-11T18:29:38+01:00"
                 },
                 {
                   "title": "ShippingMethodChannel",
@@ -3634,13 +3640,13 @@
                   "title": "DefaultOrderPricingStrategy",
                   "slug": "default-order-pricing-strategy",
                   "file": "docs/reference/typescript-api/orders/default-order-pricing-strategy.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-11T18:29:38+01:00"
                 },
                 {
                   "title": "DefaultOrderPricingStrategyOptions",
                   "slug": "default-order-pricing-strategy-options",
                   "file": "docs/reference/typescript-api/orders/default-order-pricing-strategy-options.mdx",
-                  "lastModified": "2026-12-08T09:09:35Z"
+                  "lastModified": "2026-12-11T18:29:38+01:00"
                 },
                 {
                   "title": "DefaultStockAllocationStrategy",
@@ -4730,7 +4736,7 @@
                   "title": "SellerService",
                   "slug": "seller-service",
                   "file": "docs/reference/typescript-api/services/seller-service.mdx",
-                  "lastModified": "2026-12-10T15:53:34Z"
+                  "lastModified": "2026-12-11T18:29:38+01:00"
                 },
                 {
                   "title": "SessionService",
@@ -4926,7 +4932,7 @@
                   "title": "ShippingCalculator",
                   "slug": "shipping-calculator",
                   "file": "docs/reference/typescript-api/shipping/shipping-calculator.mdx",
-                  "lastModified": "2026-12-06T10:52:16Z"
+                  "lastModified": "2026-12-11T18:29:38+01:00"
                 },
                 {
                   "title": "ShippingEligibilityChecker",
