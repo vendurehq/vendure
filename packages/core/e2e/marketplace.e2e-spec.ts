@@ -12,6 +12,7 @@ import {
     Buyer,
     ConfigService,
     DefaultOfferSelectionStrategy,
+    defaultShippingCalculator,
     defaultShippingEligibilityChecker,
     defaultTaxCountryCode,
     DefaultTaxZoneStrategy,
@@ -33,10 +34,12 @@ import {
     ProductVariantOffer,
     RequestContext,
     RequestContextService,
+    ShippingCalculator,
     StockLevel,
     StockLevelService,
     StockLocationService,
     TaxOrigin,
+    TaxRateService,
     TransactionalConnection,
     User,
     Zone,
@@ -48,7 +51,7 @@ import { MULTIVENDOR_PLUGIN_OPTIONS } from 'dev-server/example-plugins/multivend
 import gql from 'graphql-tag';
 import path from 'path';
 import { In, IsNull } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
@@ -64,6 +67,7 @@ import {
     createProductVariantsDocument,
     createRoleDocument,
     createTaxRateDocument,
+    deleteShippingMethodDocument,
     getCountryListDocument,
     updateProductDocument,
     updateProductVariantsDocument,
@@ -391,6 +395,38 @@ class SellerOriginTaxZoneStrategy extends DefaultTaxZoneStrategy {
 
 const taxZoneStrategy = new SellerOriginTaxZoneStrategy();
 
+let originTaxRateService: TaxRateService;
+
+/**
+ * Taxes the shipping of a Seller's method from the Seller's tax origin, as the ShippingCalculator
+ * docs show. A Store's method gets no origin, and is taxed at the configured rate. The price is net,
+ * so the rate shows in `priceWithTax`.
+ */
+const originRateShippingCalculator = new ShippingCalculator({
+    code: 'origin-rate-calculator',
+    description: [{ languageCode: LanguageCode.en, value: 'Taxed from the Seller origin' }],
+    args: {
+        rate: { type: 'int' },
+        taxRate: { type: 'int' },
+        taxCategoryId: { type: 'ID' },
+    },
+    init: injector => {
+        originTaxRateService = injector.get(TaxRateService);
+    },
+    calculate: async (ctx, order, args, method, origin) => {
+        const market = ctx.requireMarket();
+        const originRate =
+            origin?.countryCode && market.defaultTaxZoneId != null
+                ? await originTaxRateService.findApplicableTaxRate(
+                      ctx,
+                      { countryCode: origin.countryCode, zone: market.defaultTaxZoneId },
+                      args.taxCategoryId,
+                  )
+                : undefined;
+        return { price: args.rate, priceIncludesTax: false, taxRate: originRate?.value ?? args.taxRate };
+    },
+});
+
 const sellerTaxOriginDocument = graphql(`
     query MarketplaceSellerTaxOrigin($id: ID!) {
         seller(id: $id) {
@@ -652,6 +688,7 @@ describe('Marketplace', () => {
                     defaultShippingEligibilityChecker,
                     multivendorShippingEligibilityChecker,
                 ],
+                shippingCalculators: [defaultShippingCalculator, originRateShippingCalculator],
             },
             customFields: {
                 Listing: [{ name: 'sellerSku', type: 'string' }],
@@ -2124,6 +2161,141 @@ describe('Marketplace', () => {
             await adminClient.asSuperAdmin();
             const after = (await listingsOf(m.acme.id)).find(l => l.id === megaMartListing.id);
             expect(after?.status).toBe(megaMartListing.status);
+        });
+
+        /** A new cart in MegaMart with a kettle of each Seller, `undefined` for the shop's. */
+        async function kettleCart(sellerIds: Array<string | undefined>) {
+            asChannel(m.megaMart.token);
+            await shopClient.asAnonymousUser();
+            for (const sellerId of sellerIds) {
+                await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: m.kettle.variantId,
+                    quantity: 1,
+                    sellerId,
+                });
+            }
+        }
+
+        async function setAcmeCountry(countryCode: string | null) {
+            asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+            await adminClient.asSuperAdmin();
+            await adminClient.query(updateSellerTaxOriginDocument, {
+                input: {
+                    id: m.acme.id,
+                    countryCode,
+                    taxOrigins: [
+                        { marketId: m.outlet.id, countryCode: null },
+                        { marketId: m.megaMart.id, countryCode: null },
+                    ],
+                },
+            });
+        }
+
+        it("a change of a Seller's origin prices its tax-inclusive cart lines again, and no other lines", async () => {
+            // Acme has no origin: its line keeps the gross price at the Store's 20% rate
+            await setAcmeCountry(null);
+            await kettleCart([undefined, m.acme.id]);
+            const before = await activeOrderTax();
+            expect(before).toEqual([
+                { sellerId: null, unitPrice: 2500, taxRate: 20 },
+                { sellerId: m.acme.id, unitPrice: acmeNetPrice, taxRate: 20 },
+            ]);
+
+            // Acme moves to Austria while the cart is open
+            await setAcmeCountry('AT');
+            const { orderItemPriceCalculationStrategy } = server.app.get(ConfigService).orderOptions;
+            const calculateUnitPrice = vi.spyOn(orderItemPriceCalculationStrategy, 'calculateUnitPrice');
+            try {
+                // A new line of Bolt's prices the Order again
+                asChannel(m.megaMart.token);
+                await shopClient.query(addItemToOrderDocument, {
+                    productVariantId: m.kettle.variantId,
+                    quantity: 1,
+                    sellerId: m.bolt.id,
+                });
+                const pricedSellers = new Set(
+                    calculateUnitPrice.mock.calls.map(call => String(call[5]?.sellerId ?? null)),
+                );
+                // Acme's line and Bolt's new one are priced; the shop's line is not
+                expect([...pricedSellers].sort((a, b) => a.localeCompare(b))).toEqual(
+                    [String(numericId(m.acme.id)), String(numericId(m.bolt.id))].sort((a, b) =>
+                        a.localeCompare(b),
+                    ),
+                );
+            } finally {
+                calculateUnitPrice.mockRestore();
+            }
+            // Acme's gross price is now a net price, taxed at Austria's 13%; the shop's line is as it was
+            const after = await activeOrderTax();
+            expect(after.slice(0, 2)).toEqual([
+                before[0],
+                { sellerId: m.acme.id, unitPrice: acmeNetPrice, taxRate: 13 },
+            ]);
+        });
+
+        it("a Seller's ShippingMethod is taxed from the Seller's origin by a calculator that rates from it", async () => {
+            await setAcmeCountry('AT');
+            const { productVariant } = await adminClient.query(variantTaxCategoryDocument, {
+                id: m.kettle.variantId,
+            });
+            // ConfigArg values are not decoded by the e2e id strategy, so the raw id is passed
+            const taxCategoryId = String(numericId(requireItem(productVariant).taxCategory.id));
+            const originRateMethod = (code: string) => ({
+                ...flatRateShippingMethod(code, 0),
+                calculator: {
+                    code: originRateShippingCalculator.code,
+                    arguments: [
+                        { name: 'rate', value: '1000' },
+                        { name: 'taxRate', value: '20' },
+                        { name: 'taxCategoryId', value: taxCategoryId },
+                    ],
+                },
+            });
+            const { createShippingMethod: acmeMethod } = await adminClient.query(
+                createShippingMethodDocument,
+                {
+                    input: {
+                        ...originRateMethod('acme-origin-rate'),
+                        owner: { kind: OwnerKind.SELLER, sellerId: m.acme.id },
+                    },
+                },
+            );
+            asChannel(m.megaMart.token);
+            const { createShippingMethod: storeMethod } = await adminClient.query(
+                createShippingMethodDocument,
+                { input: originRateMethod('megamart-origin-rate') },
+            );
+            try {
+                await kettleCart([undefined, m.acme.id]);
+                const { eligibleShippingMethods } = await shopClient.query(
+                    shopEligibleShippingMethodsDocument,
+                );
+                const priceOf = (code: string) =>
+                    requireItem(eligibleShippingMethods.find(sm => sm.code === code)).priceWithTax;
+                // Acme's method at Austria's 13%; the Store's method at its configured 20%
+                expect(priceOf('acme-origin-rate')).toBe(1130);
+                expect(priceOf('megamart-origin-rate')).toBe(1200);
+
+                const { setOrderShippingMethod } = await shopClient.query(shopSetShippingMethodDocument, {
+                    ids: [storeMethod.id, acmeMethod.id],
+                });
+                if (setOrderShippingMethod.__typename !== 'Order') {
+                    throw new Error(JSON.stringify(setOrderShippingMethod));
+                }
+                expect(
+                    setOrderShippingMethod.shippingLines
+                        .map(sl => ({ code: sl.shippingMethod.code, priceWithTax: sl.priceWithTax }))
+                        .sort((a, b) => a.code.localeCompare(b.code)),
+                ).toEqual([
+                    { code: 'acme-origin-rate', priceWithTax: 1130 },
+                    { code: 'megamart-origin-rate', priceWithTax: 1200 },
+                ]);
+            } finally {
+                asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
+                await adminClient.query(deleteShippingMethodDocument, { id: acmeMethod.id });
+                asChannel(m.megaMart.token);
+                await adminClient.query(deleteShippingMethodDocument, { id: storeMethod.id });
+            }
         });
     });
 

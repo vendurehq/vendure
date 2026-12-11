@@ -553,6 +553,10 @@ describe('OrderPricingRunner', () => {
             ['customer', o => (o.customerId = 4)],
             ['tax zone', o => (o.taxZoneId = 3)],
             ['tax country', o => (o.taxCountryCode = 'AT')],
+            [
+                'seller tax targets',
+                o => (o.sellerTaxTargets = [{ sellerId: 5, taxZoneId: 3, taxCountryCode: 'AT' }]),
+            ],
             ['order currency', o => (o.currencyCode = 'EUR' as any)],
             ['order custom fields', o => (o.customFields = { note: 'b' })],
             ['reason', () => undefined, () => ({ reason: 'checkout' })],

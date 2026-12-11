@@ -41,7 +41,13 @@ export async function createOrderPricingTestModule() {
             { provide: TransactionalConnection, useValue: {} },
             RequestContextCacheService,
             { provide: TaxRateService, useClass: MockTaxRateService },
-            { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
+            {
+                provide: ShippingCalculator,
+                useValue: {
+                    getEligibleShippingMethods: () => [],
+                    getQuotes: (c: any, o: any, method: any) => method.applyQuotes(c, o),
+                },
+            },
             {
                 provide: ShippingMethodService,
                 useValue: {

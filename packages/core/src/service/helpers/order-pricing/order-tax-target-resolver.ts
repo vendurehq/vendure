@@ -83,6 +83,23 @@ export class OrderTaxTargetResolver {
 
     /**
      * @description
+     * Whether the tax Zone or the tax country of a Seller's lines differs from the target stored
+     * for that Seller in `Order.sellerTaxTargets`. A Seller with no stored target has not changed:
+     * its lines are new, or the Order was calculated before the targets were stored, and it keeps
+     * its taxes as an Order with no `taxCountryCode` does.
+     *
+     * @internal
+     */
+    sellerTaxTargetChanged(order: Order, sellerId: ID, zone: Zone, countryCode: string | undefined): boolean {
+        const stored = order.sellerTaxTargets?.find(target => idsAreEqual(target.sellerId, sellerId));
+        if (!stored) {
+            return false;
+        }
+        return !idsAreEqual(stored.taxZoneId, zone.id) || stored.taxCountryCode !== (countryCode ?? '');
+    }
+
+    /**
+     * @description
      * Whether the tax Zone or the tax country of an Order which has been calculated before has
      * changed since then, so that every OrderLine must be priced again. An Order which has not been
      * calculated yet, such as a new seller Order, keeps the prices of its lines.

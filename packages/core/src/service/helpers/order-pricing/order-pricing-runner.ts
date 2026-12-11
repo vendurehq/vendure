@@ -613,6 +613,11 @@ export function orderPricingFingerprint(
         customerId: id(order.customerId),
         taxZoneId: id(order.taxZoneId),
         taxCountryCode: order.taxCountryCode ?? null,
+        sellerTaxTargets: (order.sellerTaxTargets ?? []).map(t => [
+            id(t.sellerId),
+            id(t.taxZoneId),
+            t.taxCountryCode,
+        ]),
         orderCurrencyCode: order.currencyCode ?? null,
         orderCustomFields: order.customFields,
         // The Order is priced in a context of its own Market

@@ -12,9 +12,11 @@ import { RequestContext } from '../../../api/common/request-context';
 import { grossPriceOf, listPriceTaxLine, netPriceOf } from '../../../common/tax-utils';
 import { idsAreEqual } from '../../../common/utils';
 import { ShippingCalculationResult } from '../../../config/shipping-method/shipping-calculator';
+import { TaxOrigin } from '../../../config/tax/tax-zone-strategy';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { ShippingMethod } from '../../../entity/shipping-method/shipping-method.entity';
+import { SellerService } from '../../services/seller.service';
 import { ShippingMethodService } from '../../services/shipping-method.service';
 
 export type EligibleShippingMethod = {
@@ -107,8 +109,8 @@ export function setShippingLineOption(
         shippingLine.listPriceIncludesTax = result.priceIncludesTax;
     }
     // Shipping promotions run before the Order's tax amounts are next set, so the line gets the
-    // tax of its list price now.
-    // TODO(v4-channels P6-5): the rate is the calculator's, so a Seller's shipping line is not taxed from the Seller's tax origin, as its order lines are.
+    // tax of its list price now. The rate is the calculator's: for a Seller's ShippingMethod the
+    // calculator got the Seller's TaxOrigin to rate from.
     shippingLine.taxLines = [
         listPriceTaxLine('shipping tax', result.taxRate, result.price, shippingLine.listPriceIncludesTax),
     ];
@@ -147,7 +149,34 @@ export function toShippingOptionQuote(result: ShippingCalculationResult): Shippi
 
 @Injectable()
 export class ShippingCalculator {
-    constructor(private shippingMethodService: ShippingMethodService) {}
+    constructor(
+        private shippingMethodService: ShippingMethodService,
+        private sellerService: SellerService,
+    ) {}
+
+    /**
+     * @description
+     * Runs the ShippingMethod's calculator, as {@link ShippingMethod.applyQuotes} does, with the
+     * {@link TaxOrigin} of the Seller that owns the method, if any. The calculator can then tax a
+     * Seller's shipping from the Seller's origin, as the Seller's order lines are taxed.
+     *
+     * @since 4.0.0
+     */
+    async getQuotes(
+        ctx: RequestContext,
+        order: Order,
+        method: ShippingMethod,
+    ): Promise<ShippingCalculationResult[]> {
+        return method.applyQuotes(ctx, order, await this.taxOriginOf(ctx, method));
+    }
+
+    private async taxOriginOf(ctx: RequestContext, method: ShippingMethod): Promise<TaxOrigin | undefined> {
+        const sellerId = method.ownerSellerId;
+        if (sellerId == null) {
+            return undefined;
+        }
+        return { sellerId, countryCode: await this.sellerService.getTaxOriginCountryCode(ctx, sellerId) };
+    }
 
     /**
      * Returns an array of each eligible ShippingMethod for the given Order and sorts them by
@@ -197,7 +226,7 @@ export class ShippingCalculator {
     ): Promise<EligibleShippingMethod | undefined> {
         const eligible = await method.test(ctx, order);
         if (eligible) {
-            const quotes = await method.applyQuotes(ctx, order);
+            const quotes = await this.getQuotes(ctx, order, method);
             if (quotes.length) {
                 return { method, result: quotes[0], quotes };
             }

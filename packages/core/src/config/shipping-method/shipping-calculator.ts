@@ -8,6 +8,7 @@ import {
     ConfigurableOperationDefOptions,
 } from '../../common/configurable-operation';
 import { Order, ShippingMethod } from '../../entity';
+import { TaxOrigin } from '../tax/tax-zone-strategy';
 
 export interface ShippingCalculatorConfig<T extends ConfigArgs> extends ConfigurableOperationDefOptions<T> {
     calculate: CalculateShippingFn<T>;
@@ -79,6 +80,50 @@ export interface ShippingCalculatorConfig<T extends ConfigArgs> extends Configur
  * });
  * ```
  *
+ * ## Shipping of a Seller
+ *
+ * A {@link ShippingMethod} owned by a {@link Seller} ships that Seller's lines. Its calculator gets
+ * the Seller's {@link TaxOrigin} as the fifth argument: the origin from which the
+ * {@link TaxZoneStrategy} taxes the Seller's order lines. For a ShippingMethod of a Store it is
+ * `undefined`. The built-in calculator ignores it and returns its configured `taxRate`. A
+ * calculator that taxes a Seller's shipping as the Seller's lines are taxed looks up the rate of
+ * the origin's country:
+ *
+ * @example
+ * ```ts
+ * let taxRateService: TaxRateService;
+ *
+ * const originRateCalculator = new ShippingCalculator({
+ *   code: 'origin-rate-calculator',
+ *   description: [{ languageCode: LanguageCode.en, value: 'Flat rate, taxed from the Seller origin' }],
+ *   args: {
+ *     rate: { type: 'int', ui: { component: 'currency-form-input' } },
+ *     taxRate: { type: 'int', ui: { component: 'number-form-input', suffix: '%' } },
+ *     taxCategoryId: { type: 'ID' },
+ *   },
+ *   init: injector => {
+ *     taxRateService = injector.get(TaxRateService);
+ *   },
+ *   calculate: async (ctx, order, args, method, origin) => {
+ *     const market = ctx.requireMarket();
+ *     // The rate of the Seller's country, else the configured rate
+ *     const originRate =
+ *       origin?.countryCode && market.defaultTaxZoneId != null
+ *         ? await taxRateService.findApplicableTaxRate(
+ *             ctx,
+ *             { countryCode: origin.countryCode, zone: market.defaultTaxZoneId },
+ *             args.taxCategoryId,
+ *           )
+ *         : undefined;
+ *     return {
+ *       price: args.rate,
+ *       priceIncludesTax: market.pricesIncludeTax,
+ *       taxRate: originRate?.value ?? args.taxRate,
+ *     };
+ *   },
+ * });
+ * ```
+ *
  * @docsCategory shipping
  * @docsPage ShippingCalculator
  */
@@ -101,8 +146,9 @@ export class ShippingCalculator<T extends ConfigArgs = ConfigArgs> extends Confi
         order: Order,
         args: ConfigArg[],
         method: ShippingMethod,
+        origin?: TaxOrigin,
     ): CalculateShippingFnResult {
-        return this.calculateFn(ctx, order, this.argsArrayToHash(args), method);
+        return this.calculateFn(ctx, order, this.argsArrayToHash(args), method, origin);
     }
 }
 
@@ -174,6 +220,9 @@ export type CalculateShippingFnResult = ShippingCalculationResults | Promise<Shi
  * offers several options. Returning `undefined` or an empty array means the ShippingMethod is not
  * available for the Order.
  *
+ * `origin` is the {@link TaxOrigin} of the {@link Seller} that owns the ShippingMethod, and
+ * `undefined` for a ShippingMethod of a Store. See "Shipping of a Seller" above.
+ *
  * @docsCategory shipping
  * @docsPage ShippingCalculator
  */
@@ -182,4 +231,5 @@ export type CalculateShippingFn<T extends ConfigArgs> = (
     order: Order,
     args: ConfigArgValues<T>,
     method: ShippingMethod,
+    origin?: TaxOrigin,
 ) => CalculateShippingFnResult;

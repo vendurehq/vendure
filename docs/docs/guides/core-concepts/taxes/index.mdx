@@ -261,7 +261,9 @@ export class SellerOriginTaxZoneStrategy extends AddressBasedTaxZoneStrategy {
 }
 ```
 
-The tax country of a Seller's lines is not stored on the Order: `Order.taxCountryCode` is the country of the shop's lines. Whether a Seller's prices include tax comes from the Seller's own price list, as for any [PriceList](/reference/typescript-api/entities/price-list/).
+`Order.taxZoneId` and `Order.taxCountryCode` are the tax target of the shop's lines. The target of each Seller's lines is stored in `Order.sellerTaxTargets`. When a Seller's target changes, for example because its origin changed while a cart is open, the Seller's tax-inclusive lines are priced again, so that their prices are converted between gross and net, and the other lines keep their prices. Whether a Seller's prices include tax comes from the Seller's own price list, as for any [PriceList](/reference/typescript-api/entities/price-list/).
+
+A Seller's shipping is taxed at the rate that the [ShippingCalculator](/reference/typescript-api/shipping/shipping-calculator/) of its ShippingMethod returns. The calculator of a Seller's ShippingMethod gets the Seller's `TaxOrigin`, so it can look up the rate of the Seller's country. The built-in calculator keeps its configured rate.
 
 ### Tax amounts from an external system
 

@@ -75,7 +75,13 @@ describe('DefaultOrderPricingStrategy', () => {
                 { provide: TransactionalConnection, useValue: {} },
                 RequestContextCacheService,
                 { provide: TaxRateService, useClass: MockTaxRateService },
-                { provide: ShippingCalculator, useValue: { getEligibleShippingMethods: () => [] } },
+                {
+                    provide: ShippingCalculator,
+                    useValue: {
+                        getEligibleShippingMethods: () => [],
+                        getQuotes: (c: any, o: any, method: any) => method.applyQuotes(c, o),
+                    },
+                },
                 {
                     provide: ShippingMethodService,
                     useValue: {
@@ -313,7 +319,24 @@ describe('DefaultOrderPricingStrategy', () => {
             expect(lineRates(snapshot)).toEqual([[20], [20]]);
         });
 
-        it('on a placed Order, taxes every line of a Seller again when one of them changes', async () => {
+        it('stores the tax target of each Seller with lines on the Order', async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            sellerOrigins.set('5', 'XC');
+            const order = sellerOrder(ctx, [5, null, 6]);
+            await runner.priceAndStore(ctx, order, run([]));
+            expect(order.sellerTaxTargets).toEqual([
+                { sellerId: 5, taxZoneId: order.taxZoneId, taxCountryCode: 'XC' },
+                { sellerId: 6, taxZoneId: order.taxZoneId, taxCountryCode: '' },
+            ]);
+            // A Seller with no lines left is forgotten
+            order.lines = order.lines.filter(line => line.sellerId !== 6);
+            await runner.priceAndStore(ctx, order, run([]));
+            expect(order.sellerTaxTargets).toEqual([
+                { sellerId: 5, taxZoneId: order.taxZoneId, taxCountryCode: 'XC' },
+            ]);
+        });
+
+        it("on a placed Order, taxes a Seller's lines again when its tax target changed, and no others", async () => {
             const ctx = createRequestContext({ pricesIncludeTax: false });
             sellerOrigins.set('5', 'XC');
             sellerOrigins.set('6', 'XC');
@@ -327,15 +350,28 @@ describe('DefaultOrderPricingStrategy', () => {
                 [19],
                 [20],
             ]);
-            // Both Sellers lose their origin; only a line of Seller 5 changes
-            sellerOrigins.clear();
+            // Seller 5 loses its origin, so its target changes; no line changes
+            sellerOrigins.delete('5');
+            const { snapshot } = await runner.priceOrder(ctx, order, { ...run([]), priceLines: false });
+            // Seller 5's lines take the rate of its new target; Seller 6 keeps its paid rate
+            expect(lineRates(snapshot)).toEqual([[20], [20], [19], [20]]);
+        });
+
+        it("on a placed Order, keeps the paid rates of a Seller's lines whose target did not change", async () => {
+            const ctx = createRequestContext({ pricesIncludeTax: false });
+            sellerOrigins.set('5', 'XC');
+            const order = sellerOrder(ctx, [5, 5]);
+            await runner.priceAndStore(ctx, order, { ...run([]), priceLines: false });
+            order.orderPlacedAt = new Date();
+            order.lines.forEach(line => (line.orderPlacedQuantity = line.quantity));
+            // A rate paid before: the unchanged line keeps it while its Seller's target is the same
+            order.lines[1].taxLines = [{ ...order.lines[1].taxLines[0], taxRate: 18 }];
             const { snapshot } = await runner.priceOrder(ctx, order, {
                 ...run([]),
-                changedLineIds: [2],
+                changedLineIds: [order.lines[0].id],
                 priceLines: false,
             });
-            // Seller 5's lines share the current rate; Seller 6's unchanged line keeps its paid rate
-            expect(lineRates(snapshot)).toEqual([[20], [20], [19], [20]]);
+            expect(lineRates(snapshot)).toEqual([[19], [18]]);
         });
     });
 

@@ -2,7 +2,7 @@
 title: "DefaultOrderPricingStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/order/default-order-pricing-strategy.ts" sourceLine="128" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/order/default-order-pricing-strategy.ts" sourceLine="130" packageName="@vendure/core" since="4.0.0" />
 
 The default [OrderPricingStrategy](/reference/typescript-api/orders/order-pricing-strategy#orderpricingstrategy). It runs six steps over the working copy, each calling
 a strategy configured under the same key:
@@ -21,13 +21,14 @@ Vendure recomputes the totals on the working copy after each step. The `stepStra
 replaces the strategies of steps 1, 2 and 5 for this instance.
 
 The lines of a [Seller](/reference/typescript-api/entities/seller#seller) are taxed at the tax target that the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy)
-gives for the Seller's [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin). That target is not stored on the Order, so on a
-placed Order, when one line of a Seller changes, every line of that Seller is taxed again at
-the current rates, rather than only the changed one. For the same reason, when a Seller's tax
-origin changes, the lines of a cart are taxed at the new rates, but with tax-inclusive prices
-their prices are not converted between gross and net, as they are when the Order's own tax
-target changes. A Seller's shipping lines are taxed at the rate of their ShippingMethod's
-calculator, not from the Seller's origin.
+gives for the Seller's [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin). The target of each Seller is stored on the Order as
+`sellerTaxTargets`, as the Order's own target is stored as `taxZoneId` and `taxCountryCode`.
+When a Seller's target changes, for example because its origin changed, the Seller's lines
+with tax-inclusive prices are priced again, so that their prices are converted between gross
+and net, and on a placed Order the Seller's lines are taxed again at the current rates. The
+other lines are not. A Seller's shipping lines are taxed at the rate that their
+ShippingMethod's calculator returns: the calculator gets the Seller's TaxOrigin, so it can
+rate from it.
 
 ```ts title="Signature"
 class DefaultOrderPricingStrategy implements OrderPricingStrategy {

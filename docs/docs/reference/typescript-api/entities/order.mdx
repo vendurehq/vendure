@@ -2,7 +2,7 @@
 title: "Order"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="56" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="78" packageName="@vendure/core" />
 
 An Order is created whenever a [Customer](/reference/typescript-api/entities/customer#customer) adds an item to the cart. It contains all the
 information required to fulfill an order: which [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in what quantities;
@@ -94,6 +94,8 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     taxZoneId?: ID;
     @Column({ type: 'varchar', nullable: true })
     taxCountryCode?: string | null;
+    @Column('simple-json', { nullable: true })
+    sellerTaxTargets?: OrderSellerTaxTarget[] | null;
     @ManyToMany(type => Channel)
     // The junction table is owned by the channel assignment entity, which manages its schema.
     @JoinTable({ synchronize: false })
@@ -360,6 +362,15 @@ the result of `TaxZoneStrategy.determineTaxCountryCode()`, which by default is t
 the shipping address, or an empty string if there was none. When it changes, every OrderLine
 is taxed again, as when the tax Zone changes. It is `null`
 until the first calculation, so an Order placed before it existed keeps its taxes.
+### sellerTaxTargets
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-seller-tax-target#ordersellertaxtarget'>OrderSellerTaxTarget</a>[] | null`}  since="4.0.0"  />
+
+The tax target of each [Seller](/reference/typescript-api/entities/seller#seller) with lines on the Order, the last time the Order was
+calculated: the Zone and the country that the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) gave for the Seller's
+[TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin). They are to a Seller's lines what `taxZoneId` and `taxCountryCode` are to
+the shop's lines: when a Seller's target changes, every line of that Seller is priced and
+taxed again. `null` until the first calculation with a Seller's line.
 ### channels
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />

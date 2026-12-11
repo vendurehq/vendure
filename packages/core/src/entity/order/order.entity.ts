@@ -44,6 +44,28 @@ import { Zone } from '../zone/zone.entity';
 
 /**
  * @description
+ * The tax target of a {@link Seller}'s lines the last time an Order was calculated, stored in
+ * `Order.sellerTaxTargets`.
+ *
+ * @docsCategory entities
+ * @since 4.0.0
+ */
+export interface OrderSellerTaxTarget {
+    sellerId: ID;
+    /**
+     * @description
+     * The tax Zone of the Seller's lines.
+     */
+    taxZoneId: ID;
+    /**
+     * @description
+     * The tax country of the Seller's lines, or an empty string if there was none.
+     */
+    taxCountryCode: string;
+}
+
+/**
+ * @description
  * An Order is created whenever a {@link Customer} adds an item to the cart. It contains all the
  * information required to fulfill an order: which {@link ProductVariant}s in what quantities;
  * the shipping address and price; any applicable promotions; payments etc.
@@ -308,6 +330,19 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      */
     @Column({ type: 'varchar', nullable: true })
     taxCountryCode?: string | null;
+
+    /**
+     * @description
+     * The tax target of each {@link Seller} with lines on the Order, the last time the Order was
+     * calculated: the Zone and the country that the {@link TaxZoneStrategy} gave for the Seller's
+     * {@link TaxOrigin}. They are to a Seller's lines what `taxZoneId` and `taxCountryCode` are to
+     * the shop's lines: when a Seller's target changes, every line of that Seller is priced and
+     * taxed again. `null` until the first calculation with a Seller's line.
+     *
+     * @since 4.0.0
+     */
+    @Column('simple-json', { nullable: true })
+    sellerTaxTargets?: OrderSellerTaxTarget[] | null;
 
     @ManyToMany(type => Channel)
     // The junction table is owned by the channel assignment entity, which manages its schema.
