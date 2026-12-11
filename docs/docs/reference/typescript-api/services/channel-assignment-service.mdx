@@ -26,10 +26,10 @@ class ChannelAssignmentService implements OnApplicationBootstrap, OnApplicationS
     getAssignment(ctx: RequestContext, entityType: AnyEntity, entityOrId: ID | { id: ID }, channelId: ID = ctx.channelId) => Promise<T | undefined>;
     getAssignments(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], channelId: ID = ctx.channelId) => Promise<Map<string, T>>;
     getIdsListedInStore(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID, condition: StoreCatalogCondition = 'listed') => Promise<Set<string>>;
-    storeCatalogCondition(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition) => string | undefined;
+    storeCatalogCondition(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition, ctx?: RequestContext) => string | undefined;
     trackStoreListing(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeId: ID) => Promise<() => Promise<(entityId: ID) => StoreListingChange>>;
     restrictToChannel(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, channelId: ID) => void;
-    storeCatalogConditionOrThrow(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition) => string;
+    storeCatalogConditionOrThrow(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: ID, condition: StoreCatalogCondition, ctx?: RequestContext) => string;
     getStoreIdsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds?: ID[], options?: StoreMembershipOptions) => Promise<Map<string, string[]>>;
     getChannelsOfMembers(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], relations?: FindOptionsRelations<Channel>, options?: StoreMembershipOptions) => Promise<Map<string, Channel[]>>;
     getStoreIdsWithImplicitMembership(ctx: RequestContext, entityType: AnyEntity, entityIds: ID[], storeIds: ID[]) => Promise<Map<string, string[]>>;
@@ -99,7 +99,7 @@ it has a row in the Store. ProductStoreEvent, CollectionStoreEvent and [ListingE
 instead, such as `offered`, which a Seller's Listing meets too.
 ### storeCatalogCondition
 
-<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>) => string | undefined`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => string | undefined`}  since="4.0.0"  />
 
 Adds the parameters of an SQL condition to the query, and returns the condition: that the
 Product, ProductVariant or Collection at `alias` is a member of the Store (`'member'`), or is
@@ -112,6 +112,10 @@ listed in it (`'listed'`). Returns undefined for any other entity.
 - A member is listed unless its row in the Store takes it off sale: `enabled: false` for a
   Product or Collection, a Listing that is not `APPROVED` for a ProductVariant. The Shop API
   also requires the entity's own `enabled` flag, where it has one.
+
+When `ctx` is in the Store, the condition takes the Store's `globalCatalog` from `ctx.store`
+rather than reading the Store's row, which gives a simpler plan for a `SELECTED` Store. Leave
+it out when the Store's `globalCatalog` may have changed since the context was created.
 ### trackStoreListing
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: AnyEntity, entityIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<() => Promise<(entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => <a href='/reference/typescript-api/events/event-types#storelistingchange'>StoreListingChange</a>>>`}  since="4.0.0"  />
@@ -139,7 +143,7 @@ ProductVariant or Collection, the members of the Store with the Channel's id (se
 those assigned to the Channel.
 ### storeCatalogConditionOrThrow
 
-<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>) => string`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => string`}  since="4.0.0"  />
 
 Like `ChannelAssignmentService.storeCatalogCondition`, but throws for an entity other
 than a Product, ProductVariant or Collection.
