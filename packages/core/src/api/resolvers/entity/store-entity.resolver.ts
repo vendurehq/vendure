@@ -1,3 +1,4 @@
+import type { ActiveScope } from '../admin/store.resolver';
 import { Args, Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Permission, StoreMarketsArgs, StoreSalesChannelsArgs } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -13,7 +14,6 @@ import { SalesChannelService } from '../../../service/services/sales-channel.ser
 import { StoreService } from '../../../service/services/store.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
-import type { ActiveScope } from '../admin/store.resolver';
 
 /**
  * A SalesChannel carries its token, so reading one through a Store or the scope of a request
