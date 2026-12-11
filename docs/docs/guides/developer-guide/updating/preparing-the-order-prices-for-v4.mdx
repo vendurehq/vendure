@@ -1,0 +1,135 @@
+---
+title: "Preparing the Order Prices for v4"
+metaTitle: "Preparing the Order Prices for Vendure v4 on 3.9"
+metaDescription: "Fill the v4 order price columns on a running Vendure 3.9 database with the V4UpgradePlugin, so that the v4 upgrade only converts the orders that changed since."
+---
+
+import { Callout } from '@vendure-io/docs-provider/components';
+
+Vendure v4 stores the price of every part of an Order, and every total, in new columns. The v4 migration fills them for every existing Order, and v4 refuses to start until it has finished, so the shop is down for that time. Most of it is spent writing. In one measurement, a production database of 784,369 Orders on PostgreSQL took about 80 seconds with 4 parallel workers and 220 seconds with one.
+
+If that downtime is too long for your shop, fill the columns on Vendure 3.9 while the shop keeps running. The v4 migration then only converts the Orders that changed since, which takes seconds. This guide shows how.
+
+<Callout type="info">
+This is optional. Without it, the v4 migration converts every Order itself. The v4 migration guide explains how to preview how long that takes.
+</Callout>
+
+## How it works
+
+1. [`V4UpgradePlugin`](/reference/core-plugins/v4-upgrade-plugin/) adds the v4 price columns under staging names that start with `v4`, such as `order.v4Total`, and the tables `v4_staged_surcharge` and `v4_upgrade_state`. Vendure 3.x reads none of them, and the plugin changes no v3 column.
+2. [`preBackfillOrderPricingSnapshot`](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#prebackfillorderpricingsnapshot) fills the staging columns with the values the v4 migration would write. It uses v3's arithmetic on the stored values and calls no strategy, so every value is what v3 showed for that Order. When it finishes, it records a high-water mark in `v4_upgrade_state`.
+3. On the upgrade, the v4 migration renames the staging columns into place and copies the staged surcharges. Its backfill then converts the Orders that changed at or after the high-water mark, and the Orders the plugin left for it.
+
+## Requirements
+
+- Vendure 3.9. The plugin installs on 3.7 and later, but `preBackfillOrderPricingSnapshot()` refuses to run before 3.9.
+- On MySQL and MariaDB with more than one worker: MySQL 8, or MariaDB 10.2 or later. SQLite always uses one worker.
+- On MySQL and MariaDB, a session time zone that the database can convert to. With a named time zone, such as `Europe/Berlin`, the time zone tables must be loaded, or the run stops. Otherwise set the connection's `timezone` to an offset such as `'+00:00'`.
+- On SQLite, version 3.33 or later.
+- A backup of the database, as before any migration.
+
+## 1. Install the plugin
+
+```bash
+npm install @vendure/v4-upgrade-plugin
+```
+
+```ts
+import { V4UpgradePlugin } from '@vendure/v4-upgrade-plugin';
+
+export const config: VendureConfig = {
+    // ...
+    plugins: [V4UpgradePlugin],
+};
+```
+
+Then generate and run a migration as usual. It adds the staging columns and tables.
+
+<Callout type="warning">
+On PostgreSQL, `CREATE UNIQUE INDEX` blocks writes to `order_line` while the index builds. On a large shop, edit the generated migration to use `CREATE UNIQUE INDEX CONCURRENTLY`, and run that statement outside a transaction, so that orders can still be placed meanwhile.
+</Callout>
+
+**Done when:** the migration has run, and the shop works as before.
+
+## 2. Fill the prices
+
+Run `preBackfillOrderPricingSnapshot()` from a script, on the live database, while the shop runs:
+
+```ts
+import { bootstrapWorker, TransactionalConnection } from '@vendure/core';
+import { preBackfillOrderPricingSnapshot } from '@vendure/v4-upgrade-plugin';
+
+import { config } from './vendure-config';
+
+const { app } = await bootstrapWorker(config);
+const queryRunner = app.get(TransactionalConnection).rawConnection.createQueryRunner();
+try {
+    const result = await preBackfillOrderPricingSnapshot(queryRunner, {
+        // See below for when each of these is needed
+        // v38RescaleRan: true,
+        // v38AmbiguousOrderLineQuantityBases: { '123': 2 },
+        // v38UpgradedAt: new Date('2025-06-01T00:00:00Z'),
+        // isImportedOrder: order => order.customFields.isLegacyOrder === true,
+        log: message => console.log(message),
+    });
+    console.log(`${result.orders} orders filled, ${result.ordersLeftForV4} left for the v4 migration`);
+} finally {
+    await queryRunner.release();
+    await app.close();
+}
+```
+
+Four options change the values that are written. Give each run the same ones, and give them to the v4 migration's backfill too: an Order that hasn't changed since the last run keeps the values this run wrote, even if the v4 migration gets other options.
+
+- **`v38RescaleRan`**: whether the Vendure 3.8 migration `rescaleOrderLinePromotionAdjustments()` ran on this database. Needed when the database has lines that were partly cancelled before 3.8: the data can't show whether the migration ran, so the run stops until you pass `true` or `false`. On a shop that never ran 3.8, pass `false`.
+- **`v38AmbiguousOrderLineQuantityBases`**: needed if you passed `ambiguousOrderLineQuantityBases` to `rescaleOrderLinePromotionAdjustments()`. Pass the same values, by OrderLine ID.
+- **`v38UpgradedAt`**: when the shop moved to Vendure 3.8. From then on, a cancellation rescaled the item promotions of its line. Without it, the run takes the earliest `pricingUpdatedAt`, which can be later than the real upgrade, because a repricing overwrites it. Pass it when you know the date. The result reports the date used.
+- **`isImportedOrder`**: which Orders were imported from another platform, for example from a custom field. Needed if you imported Orders. Without it, an Order with a stored `shipping` and no shipping line counts as imported.
+
+See [`OrderPricingPreBackfillOptions`](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#orderpricingprebackfilloptions) for every option.
+
+The run works in chunks of 500 Orders (`chunkSize`), one transaction each, on 4 parallel connections (`workers`). A chunk that deadlocks with the shop is retried once. Only one run works on a database at a time: a second one fails at the start. If a run stops, start it again: it continues from the previous high-water mark. A run that was killed leaves its lease in `v4_upgrade_state`, so the next run fails until the lease is stale, after 10 minutes by default (`staleRunAfterMs`).
+
+**Done when:** the run logs its result, and `ordersLeftForV4` is what you expect (see below).
+
+### Orders left for the v4 migration
+
+Some Orders need a row that 3.9 reads, so the plugin leaves them for the v4 migration and counts them in `ordersLeftForV4`, by reason in `ordersLeftForV4ByReason`:
+
+- `importedShippingLine`: an imported Order without a shipping line, which v4 gives one with no ShippingMethod;
+- `newCancellationLines`: units cancelled before v3.9, which need a new `CancellationLine` row;
+- `changedCancellationPrices`: a `CancellationLine` whose stored price would change.
+
+The v4 migration converts them, so they add to its downtime in proportion to their number.
+
+### What the result reports
+
+The result has the same counts as the v4 backfill: the Orders that got a "v3 migration rounding", "v3 migration difference" or "Imported order difference" surcharge (`differenceSurcharges` and `differenceOrders`), the Orders whose stored values break a rule of the v4 snapshot (`violationOrders`), and the cancellations whose value it had to derive. Before you upgrade, check:
+
+- the Orders with a "v3 migration difference" surcharge;
+- `unvaluedCancellations`: cancelled units with no stored value. They are worth 0, so a refund of those units needs its amount set by hand;
+- `estimatedCancellations`, `clampedCancellations` and `ambiguousCancellationTimes`: cancellations whose value was estimated, capped at 0, or ordered by their times. See [`OrderPricingBackfillResult`](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#orderpricingbackfillresult).
+
+## 3. Run it again before the upgrade
+
+Each run first fills again the Orders that changed since the previous run, then the Orders not filled yet, and records a new high-water mark. Run it as often as you like, for example nightly. Run it once more just before the upgrade, so that the v4 migration has the least to do.
+
+The high-water mark is the time the run started by the database's clock, rounded down to the second, minus `highWaterMarkMarginMs` (10 minutes by default), so that an Order written by a transaction that was still open is filled again. Make the margin longer than the longest transaction that writes an Order.
+
+<Callout type="warning">
+The plugin finds the changed Orders by `Order.updatedAt`. Vendure's own writes to the lines, shipping lines, surcharges and cancellations of an Order also move its `updatedAt`. A plugin that writes those rows without saving the Order must move it too, or the v4 migration keeps the Order's earlier values.
+</Callout>
+
+## 4. Upgrade to v4
+
+Follow the v4 upgrade guide. For the order prices:
+
+1. Remove `V4UpgradePlugin` from your config: a v4 server refuses to start with it.
+2. Generate the v4 migration with `npx vendure migrate generate`. It detects the plugin's columns and writes a migration that gives them their v4 names and keeps the prices they hold, before the backfill. If the database has only some of the plugin's columns, the command stops and lists the missing ones.
+3. Run the migrations. The backfill converts the Orders that changed since the last run and those left for it, and the migration that sets the constraints drops the plugin's tables.
+
+**Done when:** the migrations have run, and Vendure v4 starts.
+
+## If you don't upgrade yet
+
+You can leave the plugin installed: v3 doesn't read its columns. The next run redoes the Orders that changed since the last one, so the staging values catch up whenever you run it.

@@ -2,7 +2,7 @@
 title: "V4 UpgradePlugin"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/v4-upgrade.plugin.ts" sourceLine="72" packageName="@vendure/v4-upgrade-plugin" />
+<GenerationInfo sourceFile="packages/v4-upgrade-plugin/src/v4-upgrade.plugin.ts" sourceLine="74" packageName="@vendure/v4-upgrade-plugin" />
 
 Prepares a Vendure 3.7+ database for the upgrade to v4, so that a large shop can do the slow part
 while v3 keeps running, and the upgrade itself takes seconds.
@@ -36,6 +36,8 @@ statement outside a transaction), so orders can still be placed meanwhile.
 On Vendure 3.9, [preBackfillOrderPricingSnapshot](/reference/core-plugins/v4-upgrade-plugin/pre-backfill-order-pricing-snapshot#prebackfillorderpricingsnapshot) fills the staging columns from the
 stored v3 values while the shop runs, so that the v4 migration only fills the orders that changed
 since. Run it from a script, as often as you like, ideally once more just before the upgrade.
+See [Preparing the order prices for v4](/developer-guide/updating/preparing-the-order-prices-for-v4)
+for the steps.
 
 The plugin works on Vendure 3.7 and later 3.x versions. A v4 server refuses to start with it:
 remove it when you upgrade.
