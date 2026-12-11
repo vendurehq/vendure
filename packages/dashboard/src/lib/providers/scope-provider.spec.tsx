@@ -177,7 +177,7 @@ describe('ScopeProvider', () => {
         expect(setActiveScope).toHaveBeenCalledWith({ kind: 'STORE', storeId: '1' });
     });
 
-    // A scope with a Store is never global on the server since #6332, also for the default Store
+    // A scope with a Store is never global on the server, also for the default Store
     it('chooses the global scope for a global admin with no saved scope', async () => {
         asGlobalAdmin();
         await render();

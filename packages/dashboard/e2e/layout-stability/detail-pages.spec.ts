@@ -1,4 +1,4 @@
-import { ScopeFixtures, startInStore } from '../utils/scope-fixtures.js';
+import { startInDefaultStore } from '../utils/scope-fixtures.js';
 
 import { type AllowRule, BREADCRUMB_FONT_SWAP } from './harness/analyze.js';
 import { TABLE, waitForList } from './harness/anchors.js';
@@ -14,21 +14,9 @@ import { forEachOrder, type LayoutContext, settle } from './harness/scenario.js'
  * See ../README.md#layout-stability.
  */
 
-// A global admin opens in All Stores; the pages are measured in the default Store, whose first
-// rows they open
-let defaultStoreId = '';
-
-test.beforeAll(async ({ browser }) => {
-    const fixtures = await ScopeFixtures.open(browser);
-    try {
-        defaultStoreId = await fixtures.defaultStoreId();
-    } finally {
-        await fixtures.cleanUp();
-    }
-});
-
-test.beforeEach(async ({ page }) => {
-    await startInStore(page, defaultStoreId);
+// The pages are measured in the default Store, whose first rows they open
+test.beforeEach(async ({ page, browser }) => {
+    await startInDefaultStore(page, browser);
 });
 
 const MAIN = 'main[data-slot="app-shell-main"]';

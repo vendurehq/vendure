@@ -3,7 +3,6 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { expectPopupClosed } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures, startInStore } from '../../utils/scope-fixtures.js';
 
 // API keys have a role assignment builder and a one-time secret dialog on create,
 // so they don't fit the standard CRUD factory.
@@ -34,21 +33,15 @@ test.describe('API keys', () => {
     });
 
     // API keys are granted roles per scope via roleAssignments
-    test('should create an API key with a role on the active channel', async ({ page, browser }) => {
-        // A global admin opens in All Stores, so start in the default Store
-        const fixtures = await ScopeFixtures.open(browser);
-        try {
-            await startInStore(page, await fixtures.defaultStoreId());
-        } finally {
-            await fixtures.cleanUp();
-        }
+    test('should create an API key with a role on the active scope', async ({ page }) => {
         const dp = detailPage(page);
         await dp.gotoNew();
         await dp.expectNewPageLoaded();
 
         await dp.fillInput('Name', API_KEY_NAME);
 
-        // The add row is open on a new API key, and a shared role starts on the active Store.
+        // The add row is open on a new API key, and a shared role starts on the active scope:
+        // All Stores, the default scope of a global admin.
         // The SuperAdmin role cannot be granted to an API key, so it is not offered.
         const roleCombobox = page.getByRole('combobox', { name: 'Select a role' });
         await roleCombobox.click();
@@ -59,7 +52,7 @@ test.describe('API keys', () => {
         await expectPopupClosed(roleCombobox);
         await page.getByRole('button', { name: 'Assign role', exact: true }).click();
         await expect(page.getByTestId('role-assignment-row').filter({ hasText: 'RoleEditor' })).toContainText(
-            'Default channel',
+            'All Stores',
         );
 
         await dp.clickCreate();

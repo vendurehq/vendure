@@ -3,7 +3,7 @@ import { type Page, expect, test } from '@playwright/test';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { expectPopupClosed, expectPopupOpen } from '../../utils/base-ui-popups.js';
-import { ScopeFixtures, startInStore } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInDefaultStore } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Administrators have a password field and a role assignment builder
@@ -144,11 +144,9 @@ test.describe('Administrator role assignments at scale', () => {
     );
     let fixtures: ScopeFixtures;
     let administratorId = '';
-    let defaultStoreId = '';
 
     test.beforeAll(async ({ browser }) => {
         fixtures = await ScopeFixtures.open(browser);
-        defaultStoreId = await fixtures.defaultStoreId();
         const storeIds: string[] = [];
         for (const code of storeCodes) {
             storeIds.push(await fixtures.createStore(code));
@@ -169,10 +167,9 @@ test.describe('Administrator role assignments at scale', () => {
         await fixtures?.cleanUp();
     });
 
-    // A global admin opens in All Stores; these tests start in the default Store, where a role's
-    // scope picker starts on that Store
-    test.beforeEach(async ({ page }) => {
-        await startInStore(page, defaultStoreId);
+    // In the default Store, a shared Role's scope picker starts on that Store
+    test.beforeEach(async ({ page, browser }) => {
+        await startInDefaultStore(page, browser);
     });
 
     const roleRow = (page: Page) =>
@@ -253,11 +250,9 @@ test.describe('Administrator role assignment scopes', () => {
     const sellerName = `E2E Seller ${suffix}`;
     let fixtures: ScopeFixtures;
     let administratorId = '';
-    let defaultStoreId = '';
 
     test.beforeAll(async ({ browser }) => {
         fixtures = await ScopeFixtures.open(browser);
-        defaultStoreId = await fixtures.defaultStoreId();
         await fixtures.createStore(storeCode);
         await fixtures.createSeller(sellerName);
         await fixtures.createRole({
@@ -272,10 +267,9 @@ test.describe('Administrator role assignment scopes', () => {
         await fixtures?.cleanUp();
     });
 
-    // A global admin opens in All Stores; these tests start in the default Store, where a role's
-    // scope picker starts on that Store
-    test.beforeEach(async ({ page }) => {
-        await startInStore(page, defaultStoreId);
+    // In the default Store, a shared Role's scope picker starts on that Store
+    test.beforeEach(async ({ page, browser }) => {
+        await startInDefaultStore(page, browser);
     });
 
     const roleRow = (page: Page) =>

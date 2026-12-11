@@ -35,9 +35,11 @@ export function useAddRoleAssignment({
 
     const setRoleId = (id: string) => {
         const defaults = id ? defaultScopesFor(id, toRoleScope(activeScope)) : [];
+        const nextKind = id ? defaultScopeKind(scopeKindsFor(id), defaults) : 'STORE';
         setRoleIdState(id);
-        setScopes(defaults);
-        setKindState(id ? defaultScopeKind(scopeKindsFor(id), defaults) : 'STORE');
+        // The global kind has one scope, so starting on it picks it, as switching to it does
+        setScopes(nextKind === 'GLOBAL' ? [GLOBAL_SCOPE] : defaults);
+        setKindState(nextKind);
     };
 
     /** Switches the kind of scope, which clears the picked Stores or Sellers. */

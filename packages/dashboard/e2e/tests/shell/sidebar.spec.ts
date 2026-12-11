@@ -257,8 +257,8 @@ test.describe('Scope switcher', () => {
         });
     });
 
-    // Since #6332 a scope with a Store is never global on the server, also for the default Store,
-    // so a global admin with no saved scope opens in All Stores, not in the first Store
+    // A scope with a Store is never global on the server, so a global admin with no saved scope
+    // opens in All Stores
     test('opens in All Stores for a global admin with no saved scope', async ({ browser }) => {
         await withOwnSession(
             browser,

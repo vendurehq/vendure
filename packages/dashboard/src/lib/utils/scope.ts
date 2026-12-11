@@ -114,8 +114,8 @@ export function isScopeCovered(scope: DashboardScope, coverage: ScopeCoverage): 
 /**
  * Chooses the scope to work in: the last one used, if the administrator still covers it;
  * otherwise the global scope for an administrator with a global assignment; otherwise the first
- * Store; otherwise the first Seller. A global administrator does not get the first Store: a scope
- * with a Store is never global on the server, also for the default Store.
+ * Store; otherwise the first Seller. A scope with a Store is never global on the server, so a
+ * global administrator defaults to the global scope.
  */
 export function chooseDefaultScope(input: {
     lastScope: DashboardScope | undefined;
