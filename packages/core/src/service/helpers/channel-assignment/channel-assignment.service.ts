@@ -41,7 +41,7 @@ import {
     unregisterChannelCustomFieldsStore,
 } from '../../../entity/channel-assignment/channel-custom-fields';
 import { Channel } from '../../../entity/channel/channel.entity';
-import { Store } from '../../../entity/store/store.entity';
+import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
 import {
     getStoreIdsOf,
@@ -300,6 +300,10 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      *   Product or Collection, a Listing that is not `APPROVED` for a ProductVariant. The Shop API
      *   also requires the entity's own `enabled` flag, where it has one.
      *
+     * When `ctx` is in the Store, the condition takes the Store's `globalCatalog` from `ctx.store`
+     * rather than reading the Store's row, which gives a simpler plan for a `SELECTED` Store. Leave
+     * it out when the Store's `globalCatalog` may have changed since the context was created.
+     *
      * @since 4.0.0
      */
     storeCatalogCondition(
@@ -308,8 +312,16 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         alias: string,
         storeId: ID,
         condition: StoreCatalogCondition,
+        ctx?: RequestContext,
     ): string | undefined {
-        return storeCatalogCondition(qb, entityType, alias, storeId, condition);
+        return storeCatalogCondition(
+            qb,
+            entityType,
+            alias,
+            storeId,
+            condition,
+            knownGlobalCatalog(ctx, storeId),
+        );
     }
 
     /**
@@ -428,8 +440,16 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         alias: string,
         storeId: ID,
         condition: StoreCatalogCondition,
+        ctx?: RequestContext,
     ): string {
-        return storeCatalogConditionOrThrow(qb, entityType, alias, storeId, condition);
+        return storeCatalogConditionOrThrow(
+            qb,
+            entityType,
+            alias,
+            storeId,
+            condition,
+            knownGlobalCatalog(ctx, storeId),
+        );
     }
 
     /**
@@ -1665,4 +1685,12 @@ export function validateChannelAssignmentMetadata(
             );
         }
     }
+}
+
+/**
+ * The `globalCatalog` of the Store, when the context is in it.
+ */
+function knownGlobalCatalog(ctx: RequestContext | undefined, storeId: ID): StoreGlobalCatalog | undefined {
+    const store = ctx?.store;
+    return store && idsAreEqual(store.id, storeId) ? store.globalCatalog : undefined;
 }

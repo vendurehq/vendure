@@ -516,6 +516,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             this.joinChannel(qb, entity, extendedOptions.channelId, channelAssignmentJoin, sortParams, {
                 loadChannelAssignment: extendedOptions.loadChannelAssignment ?? false,
                 storeCatalogCondition: extendedOptions.storeCatalogCondition ?? 'member',
+                ctx: extendedOptions.ctx,
             });
         } else if (usesAssignmentRow(channelAssignmentJoin) && assignmentChannelId != null) {
             this.leftJoinChannelAssignment(
@@ -974,7 +975,11 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
         channelId: ID,
         channelAssignmentJoin: ChannelAssignmentJoin | undefined,
         sortParams: Record<string, unknown>,
-        options: { loadChannelAssignment: boolean; storeCatalogCondition: StoreCatalogCondition },
+        options: {
+            loadChannelAssignment: boolean;
+            storeCatalogCondition: StoreCatalogCondition;
+            ctx?: RequestContext;
+        },
     ) {
         if (!channelAssignmentJoin) {
             qb.innerJoin(`${qb.alias}.channels`, 'lqb__channel', 'lqb__channel.id = :channelId', {
@@ -997,6 +1002,7 @@ export class ListQueryBuilder implements OnApplicationBootstrap {
             qb.alias,
             channelId,
             options.storeCatalogCondition,
+            options.ctx,
         );
         if (storeCondition) {
             qb.andWhere(storeCondition);

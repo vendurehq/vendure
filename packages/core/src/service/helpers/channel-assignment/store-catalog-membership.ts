@@ -140,6 +140,7 @@ export function storeCatalogCondition(
     alias: string,
     storeId: ID,
     condition: StoreCatalogCondition,
+    globalCatalog?: StoreGlobalCatalog,
 ): string | undefined {
     const assignment = getStoreCatalogAssignment(entityType);
     if (!assignment) {
@@ -148,7 +149,7 @@ export function storeCatalogCondition(
     const n = nextSuffix(qb);
     const storeParam = `storeCatalog${n}Store`;
     qb.setParameter(storeParam, storeId);
-    return buildCondition(qb, assignment, alias, `:${storeParam}`, condition, n);
+    return buildCondition(qb, assignment, alias, `:${storeParam}`, condition, n, globalCatalog);
 }
 
 /**
@@ -162,8 +163,9 @@ export function storeCatalogConditionOrThrow(
     alias: string,
     storeId: ID,
     condition: StoreCatalogCondition,
+    globalCatalog?: StoreGlobalCatalog,
 ): string {
-    const result = storeCatalogCondition(qb, entityType, alias, storeId, condition);
+    const result = storeCatalogCondition(qb, entityType, alias, storeId, condition, globalCatalog);
     if (!result) {
         throw new InternalServerError(`${entityType.name} has no Store assignment entity`);
     }
@@ -411,7 +413,9 @@ async function getOwners(
 
 /**
  * Builds the condition for the Store given as an SQL expression: a parameter, or a column of the
- * query such as `store.id`.
+ * query such as `store.id`. When the Store's `globalCatalog` is given, the condition uses it
+ * rather than reading the Store's row, so that a `SELECTED` Store's condition has no branch for the
+ * global entities.
  */
 function buildCondition(
     qb: SelectQueryBuilder<any>,
@@ -420,6 +424,7 @@ function buildCondition(
     storeRef: string,
     condition: ConditionKind,
     n: number,
+    globalCatalog?: StoreGlobalCatalog,
 ): string {
     const allParam = `storeCatalog${n}All`;
     const enabledParam = `storeCatalog${n}Enabled`;
@@ -440,16 +445,24 @@ function buildCondition(
         return `EXISTS ${sub.getQuery()}`;
     };
     const storeAlias = `${alias}__store${n}`;
-    const storeIsAll = `EXISTS ${qb
-        .subQuery()
-        .select('1')
-        .from(Store, storeAlias)
-        .where(`${storeAlias}.id = ${storeRef}`)
-        .andWhere(`${storeAlias}.globalCatalog = :${allParam}`)
-        .getQuery()}`;
-    const ownedBy = (ownerAlias: string) =>
-        `${ownerAlias}.ownerStoreId = ${storeRef} OR ` +
-        `(${ownerAlias}.ownerStoreId IS NULL AND ${ownerAlias}.ownerSellerId IS NULL AND ${storeIsAll})`;
+    const storeIsAll = () =>
+        `EXISTS ${qb
+            .subQuery()
+            .select('1')
+            .from(Store, storeAlias)
+            .where(`${storeAlias}.id = ${storeRef}`)
+            .andWhere(`${storeAlias}.globalCatalog = :${allParam}`)
+            .getQuery()}`;
+    const ownedBy = (ownerAlias: string) => {
+        const own = `${ownerAlias}.ownerStoreId = ${storeRef}`;
+        if (globalCatalog === StoreGlobalCatalog.SELECTED) {
+            return own;
+        }
+        const global = `${ownerAlias}.ownerStoreId IS NULL AND ${ownerAlias}.ownerSellerId IS NULL`;
+        return globalCatalog === StoreGlobalCatalog.ALL
+            ? `${own} OR (${global})`
+            : `${own} OR (${global} AND ${storeIsAll()})`;
+    };
     let implicitMember = ownedBy(alias);
     if (assignment.ownerVia) {
         // A ProductVariant follows the owner of its Product

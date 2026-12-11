@@ -64,6 +64,8 @@ export enum ListingStatus {
 })
 @Index(['productVariantId', 'storeId', 'sellerScopeKey'], { unique: true })
 @Index(['storeId', 'productVariantId'])
+// The Stores in which a Seller sells: those of its APPROVED Listings
+@Index(['sellerId', 'status', 'storeId'])
 export class Listing extends VendureEntity {
     constructor(input?: DeepPartial<Listing>) {
         super(input);

@@ -118,6 +118,10 @@ function createService(
                     : undefined,
             ),
         ),
+        // Seller 7 has an approved Listing in Store 2, and Seller 8 none
+        sellerSellsInStore: vi.fn((_ctx: unknown, sellerId: unknown, storeId: unknown) =>
+            Promise.resolve(String(sellerId) === '7' && String(storeId) === '2'),
+        ),
     };
     const configService = {
         defaultLanguageCode: LanguageCode.fr,
@@ -131,19 +135,8 @@ function createService(
         },
     };
     const orderRepository = { findOne: vi.fn(() => Promise.resolve(order ?? null)) };
-    // Seller 7 has an approved Listing in Store 2, and Seller 8 none
-    const listingRepository = {
-        exists: vi.fn(({ where }: { where: { sellerId: unknown; storeId: unknown; status: string } }) =>
-            Promise.resolve(
-                String(where.sellerId) === '7' &&
-                    String(where.storeId) === '2' &&
-                    where.status === 'APPROVED',
-            ),
-        ),
-    };
     const connection = {
         getRepository: vi.fn(() => orderRepository),
-        rawConnection: { getRepository: vi.fn(() => listingRepository) },
     };
     const service = new RequestContextService(
         channelService as any,
@@ -1445,7 +1438,7 @@ describe('RequestContextService', () => {
         });
 
         it('gives a Seller context a Store in which the Seller has an approved Listing', async () => {
-            const { service, connection } = createService(fullMirror(), 2);
+            const { service, channelService } = createService(fullMirror(), 2);
             const ctx = await service.fromRequest(request({ vs: '2' }), adminInfo, [], sellerAdmin('7'));
             expect(ctx.sellerId).toBe('7');
             expect(ctx.storeId).toBe('2');
@@ -1457,9 +1450,9 @@ describe('RequestContextService', () => {
             );
             expect(byToken.storeId).toBe('2');
             // Without a Store the Listings are not read
-            connection.rawConnection.getRepository.mockClear();
+            channelService.sellerSellsInStore.mockClear();
             await service.fromRequest(request(), adminInfo, [], sellerAdmin('7'));
-            expect(connection.rawConnection.getRepository).not.toHaveBeenCalled();
+            expect(channelService.sellerSellsInStore).not.toHaveBeenCalled();
         });
 
         it('refuses an id which is not one', async () => {

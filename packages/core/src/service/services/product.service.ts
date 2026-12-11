@@ -231,6 +231,7 @@ export class ProductService {
                     'product',
                     ctx.storeId,
                     'member',
+                    ctx,
                 ),
             );
         }

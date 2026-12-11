@@ -332,6 +332,7 @@ export class CollectionService implements OnModuleInit {
                 qb.alias,
                 ctx.storeId,
                 'listed',
+                ctx,
             );
             qb.andWhere(listed);
         }

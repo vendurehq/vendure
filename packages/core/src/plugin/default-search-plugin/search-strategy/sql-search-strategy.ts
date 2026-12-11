@@ -360,34 +360,49 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             `COUNT(${grouped ? `DISTINCT ${h('productId')}` : '*'}) AS cnt FROM hit INNER JOIN ${table(entity)} c ` +
             `ON c.${e('productId')} = ${h('productId')} AND c.${e('productVariantId')} = ${h('productVariantId')} ` +
             `GROUP BY c.${e(column)}) x)`;
-        const stats = [
-            `${include.totalItems ? '(SELECT COUNT(*) FROM results)' : '0'} AS ${e('totalItems')}`,
-            `${include.facetValues ? countPairs(SearchItemFacet, 'facetValueId') : 'NULL'} AS ${e('facetValueCounts')}`,
-            `${include.collections ? countPairs(SearchItemCollection, 'collectionId') : 'NULL'} AS ${e('collectionCounts')}`,
-        ];
+        // The total and the price range, in one scan of the results
+        const summary = [`COUNT(*) AS ${e('totalItems')}`];
         // The price range of the results, from the variants with a price
-        if (include.prices && hasPrices) {
+        const withRange = include.prices && hasPrices;
+        if (withRange) {
             const [min, max] = grouped ? ['minPrice', 'maxPrice'] : ['price', 'price'];
             const [minWithTax, maxWithTax] = grouped
                 ? ['minPriceWithTax', 'maxPriceWithTax']
                 : ['priceWithTax', 'priceWithTax'];
-            stats.push(
-                `(SELECT MIN(${e(min)}) FROM results) AS ${e('rangeMin')}`,
-                `(SELECT MAX(${e(max)}) FROM results) AS ${e('rangeMax')}`,
-                `(SELECT MIN(${e(minWithTax)}) FROM results) AS ${e('rangeWithTaxMin')}`,
-                `(SELECT MAX(${e(maxWithTax)}) FROM results) AS ${e('rangeWithTaxMax')}`,
+            summary.push(
+                `MIN(${e(min)}) AS ${e('rangeMin')}`,
+                `MAX(${e(max)}) AS ${e('rangeMax')}`,
+                `MIN(${e(minWithTax)}) AS ${e('rangeWithTaxMin')}`,
+                `MAX(${e(maxWithTax)}) AS ${e('rangeWithTaxMax')}`,
             );
         }
+        const stats = [
+            `${include.totalItems ? `sm.${e('totalItems')}` : '0'} AS ${e('totalItems')}`,
+            `${include.facetValues ? countPairs(SearchItemFacet, 'facetValueId') : 'NULL'} AS ${e('facetValueCounts')}`,
+            `${include.collections ? countPairs(SearchItemCollection, 'collectionId') : 'NULL'} AS ${e('collectionCounts')}`,
+            ...(withRange
+                ? ['rangeMin', 'rangeMax', 'rangeWithTaxMin', 'rangeWithTaxMax'].map(
+                      c => `sm.${e(c)} AS ${e(c)}`,
+                  )
+                : []),
+        ];
         const ctes = [`hit AS (${hit})`, `results AS (${results})`];
+        const needsSummary = include.totalItems || withRange;
+        if (needsSummary) {
+            ctes.push(`summary AS (SELECT ${summary.join(', ')} FROM results)`);
+        }
+        const statsRow = `SELECT ${stats.join(', ')}${needsSummary ? ' FROM summary sm' : ''}`;
         let sql: string;
         if (include.items) {
             ctes.push(
                 `page AS (SELECT * FROM results r ORDER BY ${orderBy('r')} LIMIT ${param(take)} OFFSET ${param(skip)})`,
+                // The rows of the page, numbered in their order, so that the stats join only to the first
+                `paged AS (SELECT p.*, ROW_NUMBER() OVER (ORDER BY ${orderBy('p')}) AS rn FROM page p)`,
             );
             // The ids of the rows of the variant, or of all variants of the product when grouped
             const ofPage = (alias: string) =>
-                `${alias}.${e('productId')} = page.${e('productId')}` +
-                (grouped ? '' : ` AND ${alias}.${e('productVariantId')} = page.${e('productVariantId')}`);
+                `${alias}.${e('productId')} = paged.${e('productId')}` +
+                (grouped ? '' : ` AND ${alias}.${e('productVariantId')} = paged.${e('productVariantId')}`);
             const storeIdsWhere = readsEveryOwner(ctx)
                 ? ofPage('s')
                 : ctx.isSellerContext || !ctx.store
@@ -399,11 +414,14 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
                 `(SELECT ${this.dialect.idArray(`c.${e('collectionId')}`)} FROM ${table(SearchItemCollection)} c WHERE ${ofPage('c')}) AS ${e('collectionIds')}`,
                 `(SELECT ${this.dialect.idArray(`s.${e('storeId')}`)} FROM ${table(SearchPrice)} s WHERE ${storeIdsWhere}) AS ${e('storeIds')}`,
             ];
+            // One row per item of the page, or one empty row when the page is empty. The stats are
+            // on the first row only, so the JSON of the counts is not repeated on every row.
             sql =
-                `WITH ${ctes.join(', ')} SELECT stats.*, page.*, ${lists.join(', ')} ` +
-                `FROM (SELECT ${stats.join(', ')}) stats LEFT JOIN page ON 1 = 1 ORDER BY ${orderBy('page')}`;
+                `WITH ${ctes.join(', ')} SELECT stats.*, paged.*, ${lists.join(', ')} ` +
+                `FROM (SELECT 1 AS one) o LEFT JOIN paged ON 1 = 1 ` +
+                `LEFT JOIN (${statsRow}) stats ON paged.rn = 1 OR paged.rn IS NULL ORDER BY paged.rn`;
         } else {
-            sql = `WITH ${ctes.join(', ')} SELECT ${stats.join(', ')}`;
+            sql = `WITH ${ctes.join(', ')} ${statsRow}`;
         }
 
         const [query, parameters] = this.connection.rawConnection.driver.escapeQueryWithParameters(

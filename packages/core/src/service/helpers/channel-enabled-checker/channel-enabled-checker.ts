@@ -12,6 +12,7 @@ import { ProductStore } from '../../../entity/channel-assignment/channel-assignm
 import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { ChannelService } from '../../services/channel.service';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { carriesCatalogPriceInStore } from '../price-list-resolver/carried-catalog-prices';
 
@@ -130,6 +131,7 @@ export class ChannelEnabledChecker {
         private channelAssignmentService: ChannelAssignmentService,
         private connection: TransactionalConnection,
         private requestContextCache: RequestContextCacheService,
+        private channelService: ChannelService,
     ) {}
 
     /**
@@ -270,6 +272,7 @@ export class ChannelEnabledChecker {
                 alias,
                 ctx.storeId,
                 kind,
+                ctx,
             );
         const offered =
             entityType === ProductVariant
@@ -398,10 +401,14 @@ export class ChannelEnabledChecker {
     }
 
     // Once for each request: whether the Market has exclusions, and whether the SalesChannel's
-    // assortment can hide anything.
+    // assortment can hide anything. ChannelService caches both across requests.
     private getCatalogGates(ctx: RequestContext): Promise<CatalogGates> {
         return this.requestContextCache.get(ctx, CacheKey.CatalogGates, () =>
-            findCatalogGates(this.connection.getRepository(ctx, ProductVariant).manager, ctx),
+            findCatalogGates(
+                this.connection.getRepository(ctx, ProductVariant).manager,
+                ctx,
+                (owner, ownerId) => this.channelService.hasCatalogLinks(ctx, owner, ownerId),
+            ),
         );
     }
 
