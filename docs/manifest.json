@@ -1824,7 +1824,7 @@
                   "title": "PostgresSearchStrategy",
                   "slug": "postgres-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/postgres-search-strategy.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-11T14:31:46+01:00"
                 },
                 {
                   "title": "SearchItem",
@@ -1854,7 +1854,7 @@
                   "title": "SearchSqlDialect",
                   "slug": "search-sql-dialect",
                   "file": "docs/reference/typescript-api/default-search-plugin/search-sql-dialect.mdx",
-                  "lastModified": "2026-12-10T16:21:26Z"
+                  "lastModified": "2026-12-11T14:31:46+01:00"
                 },
                 {
                   "title": "SearchStrategy",
@@ -1902,13 +1902,13 @@
                   "title": "SqliteSearchStrategy",
                   "slug": "sqlite-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/sqlite-search-strategy.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-11T14:31:46+01:00"
                 },
                 {
                   "title": "SqlSearchStrategy",
                   "slug": "sql-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/sql-search-strategy.mdx",
-                  "lastModified": "2026-12-10T16:21:26Z"
+                  "lastModified": "2026-12-11T14:31:46+01:00"
                 }
               ],
               "lastModified": "2026-12-08T09:09:35Z"
@@ -4220,7 +4220,7 @@
                   "title": "RequestContextService",
                   "slug": "request-context-service",
                   "file": "docs/reference/typescript-api/request/request-context-service.mdx",
-                  "lastModified": "2026-12-10T15:53:34Z"
+                  "lastModified": "2026-12-11T14:31:46+01:00"
                 },
                 {
                   "title": "SerializedMarket",
@@ -4326,7 +4326,7 @@
                   "title": "ChannelEnabledChecker",
                   "slug": "channel-enabled-checker",
                   "file": "docs/reference/typescript-api/service-helpers/channel-enabled-checker.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-11T14:31:46+01:00"
                 },
                 {
                   "title": "EntityDuplicatorService",
@@ -4490,13 +4490,13 @@
                   "title": "ChannelAssignmentService",
                   "slug": "channel-assignment-service",
                   "file": "docs/reference/typescript-api/services/channel-assignment-service.mdx",
-                  "lastModified": "2026-12-08T07:27:13+01:00"
+                  "lastModified": "2026-12-11T14:31:46+01:00"
                 },
                 {
                   "title": "ChannelService",
                   "slug": "channel-service",
                   "file": "docs/reference/typescript-api/services/channel-service.mdx",
-                  "lastModified": "2026-12-11T14:08:18+01:00"
+                  "lastModified": "2026-12-11T14:31:46+01:00"
                 },
                 {
                   "title": "CollectionService",
