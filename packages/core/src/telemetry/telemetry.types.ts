@@ -20,7 +20,7 @@ export interface TelemetryRuntime {
     runtimeType?: 'node' | 'bun' | 'deno';
     /** Package manager that launched the process, parsed from npm_config_user_agent */
     packageManager?: 'npm' | 'pnpm' | 'yarn' | 'bun' | 'unknown';
-    /** Whether the process is running under ts-node */
+    /** Whether the process runs TypeScript source files directly, with ts-node or the Vendure CLI's TypeScript hook */
     tsNode?: boolean;
     /** Number of logical CPUs */
     cpuCount?: number;
