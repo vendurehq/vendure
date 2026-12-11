@@ -13,7 +13,7 @@ import { SalesChannelService } from '../../../service/services/sales-channel.ser
 import { StoreService } from '../../../service/services/store.service';
 import { RequestContext } from '../../common/request-context';
 import { Ctx } from '../../decorators/request-context.decorator';
-import { ActiveScope } from '../admin/store.resolver';
+import type { ActiveScope } from '../admin/store.resolver';
 
 /**
  * A SalesChannel carries its token, so reading one through a Store or the scope of a request
