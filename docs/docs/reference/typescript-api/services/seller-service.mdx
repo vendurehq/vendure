@@ -2,7 +2,7 @@
 title: "SellerService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="49" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/seller.service.ts" sourceLine="50" packageName="@vendure/core" />
 
 Contains methods relating to [Seller](/reference/typescript-api/entities/seller#seller) entities.
 
@@ -18,6 +18,7 @@ class SellerService {
     delete(ctx: RequestContext, id: ID) => Promise<DeletionResponse>;
     getTaxOrigins(ctx: RequestContext, sellerId: ID) => Promise<SellerTaxOrigin[]>;
     getTaxOriginCountryCode(ctx: RequestContext, sellerId: ID) => Promise<string | undefined>;
+    getTaxOrigin(ctx: RequestContext, sellerId: ID) => Promise<TaxOrigin>;
 }
 ```
 
@@ -80,6 +81,13 @@ Store gets those of its own Markets only, and a global context those of every Ma
 The country the Seller's goods are taxed from in the Market of the context: the Seller's
 [SellerTaxOrigin](/reference/typescript-api/entities/seller-tax-origin#sellertaxorigin) for that Market, otherwise its own `countryCode`. `undefined`
 when the Seller has neither. It is cached and batched for the request.
+### getTaxOrigin
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, sellerId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/tax/tax-zone-strategy#taxorigin'>TaxOrigin</a>>`}  since="4.0.0"  />
+
+The [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin) of the Seller in the Market of the context, which the
+[TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) and the ShippingCalculator of a Seller's ShippingMethod get: the
+Seller's id and its country from `getTaxOriginCountryCode()`.
 
 
 </div>

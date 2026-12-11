@@ -17,6 +17,7 @@ import {
     ShippingCalculator,
 } from '../../config/shipping-method/shipping-calculator';
 import { ShippingEligibilityChecker } from '../../config/shipping-method/shipping-eligibility-checker';
+import { TaxOrigin } from '../../config/tax/tax-zone-strategy';
 import { VendureEntity } from '../base/base.entity';
 import {
     ChannelCustomFieldsOptions,
@@ -128,8 +129,12 @@ export class ShippingMethod
      * Runs the ShippingCalculator and returns the cheapest of the ShippingOptions it returns, or
      * `undefined` if it returns none. Use {@link ShippingMethod.applyQuotes} to get every option.
      */
-    async apply(ctx: RequestContext, order: Order): Promise<ShippingCalculationResult | undefined> {
-        const quotes = await this.applyQuotes(ctx, order);
+    async apply(
+        ctx: RequestContext,
+        order: Order,
+        origin?: TaxOrigin,
+    ): Promise<ShippingCalculationResult | undefined> {
+        const quotes = await this.applyQuotes(ctx, order, origin);
         return quotes[0];
     }
 
@@ -141,14 +146,27 @@ export class ShippingMethod
      * identified when the Order is recalculated, so an error is logged and no options are returned:
      * the ShippingMethod is then unavailable for the Order, while other ShippingMethods still are.
      *
+     * The `origin` is passed to the calculator: for a ShippingMethod of a {@link Seller}, the
+     * Seller's {@link TaxOrigin}. `ShippingCalculator.getQuotes()` resolves it.
+     *
      * @since 4.0.0
      */
-    async applyQuotes(ctx: RequestContext, order: Order): Promise<ShippingCalculationResult[]> {
+    async applyQuotes(
+        ctx: RequestContext,
+        order: Order,
+        origin?: TaxOrigin,
+    ): Promise<ShippingCalculationResult[]> {
         const calculator = this.allCalculators[this.calculator.code];
         if (!calculator) {
             return [];
         }
-        const response = await calculator.calculate(ctx, this.viewOfOrder(order), this.calculator.args, this);
+        const response = await calculator.calculate(
+            ctx,
+            this.viewOfOrder(order),
+            this.calculator.args,
+            this,
+            origin,
+        );
         if (!response) {
             return [];
         }

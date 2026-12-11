@@ -1,0 +1,37 @@
+---
+title: "OrderSellerTaxTarget"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
+
+The tax target of a [Seller](/reference/typescript-api/entities/seller#seller)'s lines the last time an Order was calculated, stored in
+`Order.sellerTaxTargets`.
+
+```ts title="Signature"
+interface OrderSellerTaxTarget {
+    sellerId: ID;
+    taxZoneId: ID;
+    taxCountryCode: string;
+}
+```
+
+<div className="members-wrapper">
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### taxZoneId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+The tax Zone of the Seller's lines.
+### taxCountryCode
+
+<MemberInfo kind="property" type={`string`}   />
+
+The tax country of the Seller's lines, or an empty string if there was none.
+
+
+</div>

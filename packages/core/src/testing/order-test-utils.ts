@@ -7,6 +7,7 @@ import { rateTaxAmounts } from '../common/order-pricing/group-rounded-tax';
 import { SnapshotTaxLine, TaxRateLine } from '../common/order-pricing/order-price-snapshot-types';
 import { StoredTaxLine } from '../common/tax-utils';
 import type { OrderTaxRounding } from '../config/tax/order-tax-rounding';
+import type { TaxOrigin } from '../config/tax/tax-zone-strategy';
 import { Surcharge } from '../entity';
 import { Channel } from '../entity/channel/channel.entity';
 import { Market } from '../entity/market/market.entity';
@@ -14,6 +15,7 @@ import { OrderLine } from '../entity/order-line/order-line.entity';
 import { Order } from '../entity/order/order.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { Country } from '../entity/region/country.entity';
+import type { ShippingMethod } from '../entity/shipping-method/shipping-method.entity';
 import { storeMirrorFromChannel } from '../entity/store/store-mirror-columns';
 import { TaxCategory } from '../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../entity/tax-rate/tax-rate.entity';
@@ -21,6 +23,27 @@ import { Zone } from '../entity/zone/zone.entity';
 import { groupTaxSummary, TaxSummaryParts } from '../service/helpers/order-pricing/order-price-snapshot';
 import { defineLivePrices } from '../service/helpers/order-pricing/order-pricing-working-copy';
 import type { TaxRateTarget } from '../service/services/tax-rate.service';
+
+/**
+ * A stand-in for the ShippingCalculator helper in unit tests of order pricing: no other
+ * ShippingMethod is eligible, and `getQuotes()` passes the TaxOrigin of a method's Seller owner,
+ * as `originOf` gives it, to the method's `applyQuotes()`.
+ */
+export function mockShippingCalculator(originOf: (sellerId: ID) => string | undefined = () => undefined) {
+    return {
+        getEligibleShippingMethods: () => [],
+        getQuotes: (
+            ctx: RequestContext,
+            order: Order,
+            method: Pick<ShippingMethod, 'applyQuotes'> & { ownerSellerId?: ID | null },
+        ) => {
+            const sellerId = method.ownerSellerId;
+            const origin: TaxOrigin | undefined =
+                sellerId == null ? undefined : { sellerId, countryCode: originOf(sellerId) };
+            return method.applyQuotes(ctx, order, origin);
+        },
+    };
+}
 
 export type SimpleLine = { productVariantId: ID; quantity: number; lineId: ID; customFields?: any };
 

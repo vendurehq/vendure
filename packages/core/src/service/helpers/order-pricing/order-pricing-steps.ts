@@ -543,7 +543,7 @@ async function priceShippingLine(
     const currentMethodStillEligible = await currentShippingMethod.test(ctx, order);
     let currentMethodQuotes: ShippingCalculationResult[] = [];
     if (currentMethodStillEligible) {
-        currentMethodQuotes = await currentShippingMethod.applyQuotes(ctx, order);
+        currentMethodQuotes = await deps.shippingCalculator.getQuotes(ctx, order, currentShippingMethod);
         // With no stored code this is the cheapest option, whose code is then stored
         const chosenOption = findShippingOption(currentMethodQuotes, shippingLine.shippingOptionCode);
         if (chosenOption) {

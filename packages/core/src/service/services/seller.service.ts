@@ -19,6 +19,7 @@ import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated, Translation } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
+import type { TaxOrigin } from '../../config/tax/tax-zone-strategy';
 import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
@@ -342,6 +343,18 @@ export class SellerService {
      */
     async getTaxOriginCountryCode(ctx: RequestContext, sellerId: ID): Promise<string | undefined> {
         return this.getTaxOriginCountryCodeLoader(ctx, ctx.market?.id).load(sellerId);
+    }
+
+    /**
+     * @description
+     * The {@link TaxOrigin} of the Seller in the Market of the context, which the
+     * {@link TaxZoneStrategy} and the ShippingCalculator of a Seller's ShippingMethod get: the
+     * Seller's id and its country from `getTaxOriginCountryCode()`.
+     *
+     * @since 4.0.0
+     */
+    async getTaxOrigin(ctx: RequestContext, sellerId: ID): Promise<TaxOrigin> {
+        return { sellerId, countryCode: await this.getTaxOriginCountryCode(ctx, sellerId) };
     }
 
     private getTaxOriginsLoader(ctx: RequestContext): DataLoader<ID, SellerTaxOrigin[], string> {
