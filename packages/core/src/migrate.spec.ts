@@ -11,13 +11,12 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { StoreRecord } from './common/types/common-types';
 import { ensureConfigLoaded } from './config/config-helpers';
 import { AutoIncrementIdStrategy } from './config/entity/auto-increment-id-strategy';
-import { Logger } from './config/logger/vendure-logger';
 import { VendureDatabaseType } from './connection/database-type';
 import { VendureEntity } from './entity/base/base.entity';
 import { coreEntitiesMap } from './entity/entities';
 import { setEntityIdStrategy } from './entity/set-entity-id-strategy';
-import { StoreRecordColumns } from './entity/store-record/store-record-columns.decorator';
 import { Store } from './entity/store/store.entity';
+import { StoreRecordColumns } from './entity/store-record/store-record-columns.decorator';
 import {
     flattenReplication,
     generateMigration,
@@ -568,6 +567,32 @@ describe('makeMetadataQueryPortable()', () => {
             const parameters = ['GENERATED_COLUMN', 'sellerScopeKey', 'other', 'public', 'listing'];
             expect(portable('postgres', query, parameters)).toEqual({ query, parameters });
         });
+
+        it('keeps the schema of a schema-qualified metadata table', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'DELETE FROM "public"."typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = $3 AND "schema" = $4 AND "table" = $5',
+                    ['GENERATED_COLUMN', 'sellerScopeKey', 'shop', 'public', 'listing'],
+                ),
+            ).toEqual({
+                query: 'DELETE FROM "public"."typeorm_metadata" WHERE "type" = $1 AND "name" = $2 AND "database" = current_database() AND "schema" = $3 AND "table" = $4',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', 'public', 'listing'],
+            });
+        });
+
+        it('finds the database value of an INSERT in which it is not the first column', () => {
+            expect(
+                portable(
+                    'postgres',
+                    'INSERT INTO "typeorm_metadata"("type", "database", "name", "value") VALUES ($1, $2, $3, $4)',
+                    ['GENERATED_COLUMN', 'shop', 'sellerScopeKey', expression],
+                ),
+            ).toEqual({
+                query: 'INSERT INTO "typeorm_metadata"("type", "database", "name", "value") VALUES ($1, current_database(), $2, $3)',
+                parameters: ['GENERATED_COLUMN', 'sellerScopeKey', expression],
+            });
+        });
     });
 
     describe.each(['mysql', 'mariadb'] as const)('%s', dbType => {
@@ -609,6 +634,21 @@ describe('makeMetadataQueryPortable()', () => {
                 parameters: [expression, 'GENERATED_COLUMN', 'sellerScopeKey', 'listing'],
             });
         });
+
+        it('keeps a query whose schema value names another database', () => {
+            const query =
+                'DELETE FROM `shop`.`typeorm_metadata` WHERE `type` = ? AND `name` = ? AND `schema` = ? AND `table` = ?';
+            const parameters = ['GENERATED_COLUMN', 'sellerScopeKey', 'other', 'listing'];
+            expect(portable(dbType, query, parameters)).toEqual({ query, parameters });
+        });
+
+        it('keeps a query on the metadata table with an unknown shape, and warns', () => {
+            const warn = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+            const query = 'DELETE FROM `shop`.`typeorm_metadata` WHERE `schema` = ? OR `schema` IS NULL';
+            expect(portable(dbType, query, ['shop'])).toEqual({ query, parameters: ['shop'] });
+            expect(warn).toHaveBeenCalledWith(expect.stringContaining(query));
+            warn.mockRestore();
+        });
     });
 
     it('keeps the queries of SQLite, which keep no database name', () => {
@@ -624,10 +664,10 @@ describe('makeMetadataQueryPortable()', () => {
     });
 
     it('keeps a query on the metadata table with an unknown shape, and warns', () => {
-        const warn = vi.spyOn(Logger, 'warn').mockImplementation(() => undefined);
+        const warn = vi.spyOn(console, 'log').mockImplementation(() => undefined);
         const query = 'DELETE FROM "typeorm_metadata" WHERE "database" = $1 OR "database" IS NULL';
         expect(portable('postgres', query, ['shop'])).toEqual({ query, parameters: ['shop'] });
-        expect(warn).toHaveBeenCalledWith(expect.stringContaining(query), 'Migration');
+        expect(warn).toHaveBeenCalledWith(expect.stringContaining(query));
         warn.mockRestore();
     });
 });

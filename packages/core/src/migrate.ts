@@ -11,7 +11,6 @@ import { camelCase } from 'typeorm/util/StringUtils';
 
 import { preBootstrapConfig } from './bootstrap';
 import { resetConfig } from './config/config-helpers';
-import { Logger } from './config/logger/vendure-logger';
 import { VendureConfig } from './config/vendure-config';
 import { getDatabaseType, VendureDatabaseType } from './connection/database-type';
 import { initializeDataSource } from './connection/initialize-data-source';
@@ -878,9 +877,9 @@ async function disableForeignKeysForSqLite<T>(connection: DataSource, work: () =
  * This function changes a metadata query of a generated migration to use the database that the
  * migration runs on: `current_database()` on Postgres, and `DATABASE()` and the table name without
  * the database on MySQL and MariaDB. It changes only the INSERT, DELETE and UPDATE queries that
- * TypeORM writes, and only a value that is the name of `database`. It does not change other
- * queries. SQLite keeps no database name. A query on the metadata table with an unknown shape does
- * not change, and a warning names it.
+ * TypeORM writes, and only when the value is the name of `database`. Otherwise the query does not
+ * change. SQLite keeps no database name. A query on the metadata table with an unknown shape does
+ * not change either, and a warning names it.
  *
  * Exported for testing.
  */
@@ -912,56 +911,59 @@ export function makeMetadataQueryPortable(
     ];
     const match = shapes.map(shape => new RegExp(shape).exec(query.query)).find(m => m);
     if (!match) {
-        Logger.warn(
-            `The generated migration contains a query on the TypeORM metadata table which Vendure does not ` +
-                `know, so it may contain the name of the database "${database}": ${query.query}`,
-            'Migration',
+        log(
+            pc.yellow(
+                'The generated migration contains a query on the TypeORM metadata table which Vendure ' +
+                    `does not know, so it may contain the name of the database "${database}": ${query.query}`,
+            ),
         );
         return query;
     }
     const [, verb, matchedTable, rest] = match;
-    // The table name without the database on MySQL. On Postgres the qualifier is the schema.
-    const tableName = dialect === 'mysql' ? name(metadataTableName) : matchedTable;
     const databaseColumn = name(dialect === 'postgres' ? 'database' : 'schema');
-    const placeholders = new RegExp(placeholder, 'g');
-    // The position of the placeholder of the database name among the placeholders of the query
-    let ordinal: number | undefined;
+    // The placeholder of the database name: in an INSERT, the value at the position of its column;
+    // in a DELETE or UPDATE, the one of its condition
+    let target: RegExpExecArray | null = null;
     if (verb === 'INSERT INTO ') {
-        const [, columns, values] = /^\((.*)\) VALUES \((.*)\)$/.exec(rest) ?? [];
-        const index = columns.split(', ').indexOf(databaseColumn);
-        const valueList = values.split(', ');
-        if (index !== -1 && valueList[index] !== 'DEFAULT') {
-            ordinal = valueList.slice(0, index).filter(v => v !== 'DEFAULT').length;
+        const index = rest.slice(1, rest.indexOf(')')).split(', ').indexOf(databaseColumn);
+        if (index !== -1) {
+            target = new RegExp(`VALUES \\((?:${value}, ){${index}}(${placeholder})`).exec(rest);
         }
     } else {
-        const where = rest.indexOf(' WHERE ');
-        const condition = new RegExp(`${escapeRegExp(databaseColumn)} = ${placeholder}`).exec(
-            rest.slice(where),
+        target = new RegExp(` WHERE (?:.* AND )?${escapeRegExp(databaseColumn)} = (${placeholder})`).exec(
+            rest,
         );
-        if (condition) {
-            ordinal = (rest.slice(0, where + condition.index).match(placeholders) ?? []).length;
-        }
     }
-    const parameters = [...(query.parameters ?? [])];
-    const tokens = rest.match(placeholders) ?? [];
-    const token = ordinal === undefined ? undefined : tokens[ordinal];
+    if (!target) {
+        return query;
+    }
+    const token = target[1];
+    const offset = target.index + target[0].length - token.length;
+    const parameters = query.parameters ?? [];
+    // Postgres numbers its parameters, MySQL takes them in order
     const parameterIndex =
-        token === undefined ? undefined : dialect === 'postgres' ? Number(token.slice(1)) - 1 : ordinal;
-    if (parameterIndex === undefined || parameters[parameterIndex] !== database) {
-        return new Query(`${verb}${tableName}${rest}`, query.parameters);
+        dialect === 'postgres'
+            ? Number(token.slice(1)) - 1
+            : (rest.slice(0, offset).match(new RegExp(placeholder, 'g')) ?? []).length;
+    if (parameters[parameterIndex] !== database) {
+        return query;
     }
-    parameters.splice(parameterIndex, 1);
-    let position = -1;
-    const portableRest = rest.replace(placeholders, current => {
-        position++;
-        if (position === ordinal) {
-            return dialect === 'postgres' ? 'current_database()' : 'DATABASE()';
-        }
-        // Postgres numbers its parameters, so the ones after the removed parameter move down by one
-        const number = Number(current.slice(1));
-        return dialect === 'postgres' && number > parameterIndex + 1 ? `$${number - 1}` : current;
-    });
-    return new Query(`${verb}${tableName}${portableRest}`, parameters);
+    let portableRest =
+        rest.slice(0, offset) +
+        (dialect === 'postgres' ? 'current_database()' : 'DATABASE()') +
+        rest.slice(offset + token.length);
+    if (dialect === 'postgres') {
+        // The parameters after the removed one move down by one
+        portableRest = portableRest.replace(/\$(\d+)/g, (current, number) =>
+            Number(number) > parameterIndex + 1 ? `$${Number(number) - 1}` : current,
+        );
+    }
+    // On MySQL the qualifier of the table name is the database, on Postgres it is the schema
+    const tableName = dialect === 'mysql' ? name(metadataTableName) : matchedTable;
+    return new Query(
+        `${verb}${tableName}${portableRest}`,
+        parameters.filter((_, index) => index !== parameterIndex),
+    );
 }
 
 /**
