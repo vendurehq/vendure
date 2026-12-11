@@ -317,3 +317,64 @@ test.describe('Scope switcher', () => {
         );
     });
 });
+
+// Since #6332 the default SalesChannel of a Store needs ReadSettings or ReadSalesChannel, so the
+// scope queries must not read it for an admin who has neither. An admin without a global role
+// assignment also reads the list of their Stores in a Store they cover.
+test.describe('Scope switcher for a Store admin without SalesChannel permissions', () => {
+    const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
+    const firstCode = `e2e-no-sc-first-${suffix}`;
+    const secondCode = `e2e-no-sc-second-${suffix}`;
+    const adminName = `no-sc-store-admin-${suffix}`;
+    let fixtures: ScopeFixtures;
+
+    test.beforeAll(async ({ browser }) => {
+        fixtures = await ScopeFixtures.open(browser);
+        const firstId = await fixtures.createStore(firstCode);
+        const secondId = await fixtures.createStore(secondCode);
+        const roleId = await fixtures.createRole({
+            code: `no-sc-store-${suffix}`,
+            description: 'Store role without ReadSettings or ReadSalesChannel',
+            permissions: ['ReadCatalog'],
+        });
+        await fixtures.createAdministrator(adminName, [
+            { roleId, scope: { kind: 'STORE', storeId: firstId } },
+            { roleId, scope: { kind: 'STORE', storeId: secondId } },
+        ]);
+    });
+
+    test.afterAll(async () => {
+        await fixtures?.cleanUp();
+    });
+
+    test('names the active Store and keeps it', async ({ browser }) => {
+        await withOwnSession(
+            browser,
+            async page => {
+                const activeScopeErrors: unknown[] = [];
+                page.on('response', async response => {
+                    if (response.request().postData()?.includes('query ActiveScope')) {
+                        const body = await response.json().catch(() => undefined);
+                        activeScopeErrors.push(...(body?.errors ?? []));
+                    }
+                });
+                await page.goto('/products');
+                const switcher = page.getByTestId('scope-switcher');
+                await expect(switcher).toContainText(firstCode);
+                await switcher.getByRole('button').first().click();
+                await expect(page.getByRole('menuitem', { name: secondCode })).toBeVisible();
+                await saveScreenshot(page, 'no-sc-store-admin-switcher');
+                await page.keyboard.press('Escape');
+
+                // A refused Store would make the provider move on to the next one
+                await page.reload();
+                await expect
+                    .poll(() => page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE))
+                    .toContain('"kind":"STORE"');
+                await expect(switcher).toContainText(firstCode);
+                expect(activeScopeErrors).toEqual([]);
+            },
+            { username: `${adminName}@test.com`, password: E2E_ADMIN_PASSWORD },
+        );
+    });
+});

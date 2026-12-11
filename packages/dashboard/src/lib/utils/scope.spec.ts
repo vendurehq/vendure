@@ -8,6 +8,7 @@ import {
     getScopeHeaders,
     getScopeKey,
     getScopeRefusal,
+    getStoreListHeaders,
     isScopeCovered,
     pickLastScope,
     readStoredScope,
@@ -228,6 +229,16 @@ describe('getScopeRefusal()', () => {
         expect(getScopeRefusal(error('USER_INPUT_ERROR', 'core.other'), withMarket)).toBeUndefined();
         expect(getScopeRefusal(new TypeError('Failed to fetch'), withMarket)).toBeUndefined();
     });
+
+    it('does not take an error in a field of the active scope for a refused Store', () => {
+        const fieldError = (path: string[]) => ({
+            extensions: { code: 'FORBIDDEN' },
+            fieldErrors: [{ path, extensions: { code: 'FORBIDDEN' } }],
+        });
+        const store = { kind: 'STORE' as const, storeId: '2' };
+        expect(getScopeRefusal(fieldError(['activeScope']), store)).toBe('scope');
+        expect(getScopeRefusal(fieldError(['activeScope', 'store', 'pool']), store)).toBeUndefined();
+    });
 });
 
 describe('chooseLoginScope() with a Dashboard before 4.0.0', () => {
@@ -244,5 +255,15 @@ describe('chooseLoginScope() with a Dashboard before 4.0.0', () => {
                 getSavedScopes({ activeChannelId: '3' }),
             ),
         ).toEqual({ kind: 'STORE', storeId: '3' });
+    });
+});
+
+describe('getStoreListHeaders()', () => {
+    it('reads the Stores of a Store admin in their first Store, and of other admins in no scope', () => {
+        expect(getStoreListHeaders(storeAdmin, 'vendure-store')).toEqual({ 'vendure-store': '2' });
+        expect(
+            getStoreListHeaders({ global: true, storeIds: ['2'], sellerIds: [] }, 'vendure-store'),
+        ).toBeUndefined();
+        expect(getStoreListHeaders(sellerAdmin, 'vendure-store')).toBeUndefined();
     });
 });

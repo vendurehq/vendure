@@ -1,10 +1,11 @@
 import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { scopeSellersDocument, scopeStoresDocument } from '@/vdb/graphql/scope.graphql.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { PagedListState, SCOPE_LIST_PAGE_SIZE, usePagedList } from '@/vdb/hooks/use-paged-list.js';
 import type { ScopeSeller, ScopeStore } from '@/vdb/providers/scope-provider.js';
-import type { ScopeCoverage } from '@/vdb/utils/scope.js';
-import { useCallback } from 'react';
+import { getScopeCoverage, getStoreListHeaders, type ScopeCoverage } from '@/vdb/utils/scope.js';
+import { useCallback, useMemo } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
 
 /**
@@ -13,8 +14,9 @@ import { uiConfig } from 'virtual:vendure-ui-config';
  * has no code to show, so it also matches when `defaultStoreLabel` (its label, such as
  * "Default channel") contains the search term.
  *
- * The list doesn't depend on the scope, so it is read without the scope headers: a refused scope
- * would fail it.
+ * The list doesn't depend on the scope, so it is read without the scope headers, as a refused scope
+ * would fail it. An administrator without a global role assignment reads it in the first Store
+ * they cover.
  *
  * @docsCategory hooks
  * @docsPage useScope
@@ -25,6 +27,11 @@ export function useScopeStoreList(
     searchTerm = '',
     defaultStoreLabel?: string,
 ): PagedListState<ScopeStore> {
+    const { scopes } = useAuth();
+    const storeHeaders = useMemo(
+        () => getStoreListHeaders(getScopeCoverage(scopes), uiConfig.api.storeHeaderKey),
+        [scopes],
+    );
     const fetchPage = useCallback(
         async (skip: number, term: string) => {
             const matchesDefault = !!term && !!defaultStoreLabel?.toLowerCase().includes(term.toLowerCase());
@@ -36,13 +43,13 @@ export function useScopeStoreList(
             const result = await api.query(
                 scopeStoresDocument,
                 { options: { skip, take: SCOPE_LIST_PAGE_SIZE, sort: { id: 'ASC' }, filter } },
-                WITHOUT_SCOPE_HEADERS,
+                storeHeaders ?? WITHOUT_SCOPE_HEADERS,
             );
             return result.stores;
         },
-        [defaultStoreLabel],
+        [defaultStoreLabel, storeHeaders],
     );
-    return usePagedList<ScopeStore>(['scopeStores', enabled], fetchPage, enabled, searchTerm);
+    return usePagedList<ScopeStore>(['scopeStores', enabled, storeHeaders], fetchPage, enabled, searchTerm);
 }
 
 /**

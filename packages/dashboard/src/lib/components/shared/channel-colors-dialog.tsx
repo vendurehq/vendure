@@ -10,10 +10,13 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
+import { useAuth } from '@/vdb/hooks/use-auth.js';
 import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { getScopeCoverage, getStoreListHeaders } from '@/vdb/utils/scope.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+import { uiConfig } from 'virtual:vendure-ui-config';
 
 export const CHANNEL_COLORS_STORE_LIMIT = 1000;
 
@@ -41,13 +44,13 @@ export async function loadAllStoreOptions(
     return items.slice(0, CHANNEL_COLORS_STORE_LIMIT);
 }
 
-function fetchStoreOptionsPage(skip: number, take: number | undefined): Promise<StoreOptionPage> {
+function fetchStoreOptionsPage(
+    headers: Record<string, string>,
+    skip: number,
+    take: number | undefined,
+): Promise<StoreOptionPage> {
     return api
-        .query(
-            scopeStoreOptionsDocument,
-            { options: { skip, take, sort: { id: 'ASC' } } },
-            WITHOUT_SCOPE_HEADERS,
-        )
+        .query(scopeStoreOptionsDocument, { options: { skip, take, sort: { id: 'ASC' } } }, headers)
         .then(result => result.stores);
 }
 
@@ -60,9 +63,12 @@ interface ChannelColorsDialogProps {
 export function ChannelColorsDialog({ channels, open, onOpenChange }: ChannelColorsDialogProps) {
     const { getColor, canEdit, isAvailable } = useChannelColors();
     const { stores } = useScope();
+    const { scopes } = useAuth();
+    const storeHeaders =
+        getStoreListHeaders(getScopeCoverage(scopes), uiConfig.api.storeHeaderKey) ?? WITHOUT_SCOPE_HEADERS;
     const { data: allStoreOptions } = useQuery({
-        queryKey: ['channelColorsDialogStores'],
-        queryFn: () => loadAllStoreOptions(fetchStoreOptionsPage),
+        queryKey: ['channelColorsDialogStores', storeHeaders],
+        queryFn: () => loadAllStoreOptions((skip, take) => fetchStoreOptionsPage(storeHeaders, skip, take)),
         enabled: open && !channels && isAvailable && canEdit,
     });
 

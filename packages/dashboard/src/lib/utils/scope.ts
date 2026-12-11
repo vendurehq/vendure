@@ -261,14 +261,21 @@ export function chooseLoginScope(
  * Tells whether the server refused the scope of a request: `'scope'` when the administrator does
  * not cover its Store or Seller, or it does not exist, and `'market'` when the Store has no Market
  * with the scope's code (the error `core.market-code-not-found`). Any other error, such as a
- * network error or another server error, is not a refusal.
+ * network error or another server error, is not a refusal. Neither is an error in a field of the
+ * result, such as a field the administrator lacks the permission to read.
  */
 export function getScopeRefusal(
     error: unknown,
     scope: DashboardScope | undefined,
 ): 'scope' | 'market' | undefined {
-    const extensions = (error as { extensions?: { code?: unknown; vendureCode?: unknown } } | null)
-        ?.extensions;
+    const { extensions, fieldErrors } =
+        (error as {
+            extensions?: { code?: unknown; vendureCode?: unknown };
+            fieldErrors?: Array<{ path?: readonly unknown[] }>;
+        } | null) ?? {};
+    if ((fieldErrors?.[0]?.path?.length ?? 0) > 1) {
+        return undefined;
+    }
     if (extensions?.code === 'FORBIDDEN' || extensions?.code === 'ENTITY_NOT_FOUND') {
         return 'scope';
     }
@@ -296,4 +303,19 @@ export function getSavedScopes(settings: {
         readStoredScope(),
         legacyChannelId ? { kind: 'STORE', storeId: legacyChannelId } : undefined,
     ];
+}
+
+/**
+ * The Store header of a query of the Stores the administrator covers, which lists them whatever
+ * the active scope. The server checks a request which names no Store in the default Store, which
+ * an administrator without a global role assignment may not cover, so they send it in the first
+ * Store they cover. Undefined for a global admin and for an admin of no Store, who send it
+ * without a scope.
+ */
+export function getStoreListHeaders(
+    coverage: ScopeCoverage,
+    storeHeaderKey: string,
+): Record<string, string> | undefined {
+    const firstStoreId = coverage.storeIds[0];
+    return coverage.global || !firstStoreId ? undefined : { [storeHeaderKey]: firstStoreId };
 }
