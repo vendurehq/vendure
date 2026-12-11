@@ -38,6 +38,7 @@ import {
 
 import { FastImporterService, ProductVariantSkuMatch } from './fast-importer.service';
 import { ProgressBar } from './progress-bar';
+import { writesStoreRows } from './writes-store-rows';
 
 export interface ImportProgress extends ImportInfo {
     currentProduct: string;
@@ -749,14 +750,15 @@ export class Importer {
 
     /**
      * An existing Facet or FacetValue which a Store import uses is assigned to the import Channel,
-     * so that the Store sees it. A shared import assigns nothing: it writes no Store rows.
+     * so that the Store sees it. A shared import and a Seller import assign nothing: they write no
+     * Store rows.
      */
     private async assignToImportChannel<T extends Facet | FacetValue>(
         ctx: RequestContext,
         entityType: Type<T>,
         id: ID,
     ) {
-        if (ctx.isGlobal) {
+        if (!writesStoreRows(ctx)) {
             return;
         }
         // TODO(v4-channels P11-2): the Facet and FacetValue Channel tables filter next to the owner until Channel goes; then this assigns nothing.
@@ -809,11 +811,11 @@ export class Importer {
     }
 
     /**
-     * A shared import does not write the values of Store-scoped custom fields, which belong to a
-     * Store. One error for each such field which has a value in the rows.
+     * A shared import and a Seller import do not write the values of Store-scoped custom fields,
+     * which belong to a Store. One error for each such field which has a value in the rows.
      */
     private getSkippedStoreValueErrors(ctx: RequestContext, rows: ParsedProductWithVariants[]): string[] {
-        if (!ctx.isGlobal) {
+        if (writesStoreRows(ctx)) {
             return [];
         }
         const errors: string[] = [];
@@ -822,7 +824,7 @@ export class Importer {
                 if (values.some(v => v[field.name] != null && v[field.name] !== '')) {
                     errors.push(
                         `The Store-scoped custom field "${entityName}.${field.name}" is not imported in a global ` +
-                            'context. Import it in the context of the Store it is for.',
+                            'or a Seller context. Import it in the context of the Store it is for.',
                     );
                 }
             }

@@ -303,8 +303,11 @@ describe('Pool-scoped plugin entities with Store links', () => {
     // A pure Seller's Channel has no Store after migrateChannelsFromV3(): its rows go to the Store
     // which its SalesChannel moved to, as v4_seller_channel records it. Here the second Store's
     // Channel is the Seller's, and its SalesChannel moved to the other Store, in the other pool.
+    // The first Store's Channel is another Seller's, whose SalesChannel moved to the default Store:
+    // unlike a membership of the default Channel, that one was chosen, so its row is linked.
     it("gives the row of a pure Seller's Channel the pool of the Store where the Seller sells", async () => {
         const ofSeller = await createAccount('of-seller', defaultPoolId);
+        const ofMarketplaceSeller = await createAccount('of-marketplace-seller', defaultPoolId);
         const seller = await connection()
             .getRepository(Seller)
             .save(new Seller({ name: 'Pure seller' }));
@@ -322,20 +325,24 @@ describe('Pool-scoped plugin entities with Store links', () => {
                 }),
             );
             await queryRunner.query(
-                `INSERT INTO v4_seller_channel VALUES (${secondStoreId}, ${Number(seller.id)}, 'seller')`,
+                `INSERT INTO v4_seller_channel VALUES (${secondStoreId}, ${Number(seller.id)}, 'seller'), ` +
+                    `(${firstStoreId}, ${Number(seller.id)}, 'seller')`,
             );
             await salesChannels.update(secondStoreId, { storeId: otherStoreId });
+            await salesChannels.update(firstStoreId, { storeId: 1 });
             await createJoinTable(queryRunner, [
                 [ofSeller.id, 1],
                 [ofSeller.id, secondStoreId],
+                [ofMarketplaceSeller.id, firstStoreId],
             ]);
             const result = await migratePoolScopedEntity(queryRunner, BuyerAccount, {
                 channelJoinTable: JOIN_TABLE,
                 linkEntity: BuyerAccountStore,
             });
-            expect(result).toEqual({ assigned: 1, linked: 1, conflicts: [] });
+            expect(result).toEqual({ assigned: 2, linked: 2, conflicts: [] });
         } finally {
             await salesChannels.update(secondStoreId, { storeId: secondStoreId });
+            await salesChannels.update(firstStoreId, { storeId: firstStoreId });
             await queryRunner.dropTable('v4_seller_channel', true);
             await queryRunner.dropTable(JOIN_TABLE, true);
             await queryRunner.release();
@@ -343,6 +350,8 @@ describe('Pool-scoped plugin entities with Store links', () => {
         const accounts = connection().getRepository(BuyerAccount);
         expect((await accounts.findOneByOrFail({ id: ofSeller.id })).poolId).toBe(otherPoolId);
         expect(await linkedStoreIds(ofSeller)).toEqual([otherStoreId]);
+        expect((await accounts.findOneByOrFail({ id: ofMarketplaceSeller.id })).poolId).toBe(defaultPoolId);
+        expect(await linkedStoreIds(ofMarketplaceSeller)).toEqual([1]);
     });
 
     it('reports a row whose Channels have no Store', async () => {

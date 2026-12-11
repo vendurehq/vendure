@@ -76,7 +76,9 @@ export interface PoolScopedEntityMigrationResult {
  * - A row whose Channels are on **one** pool goes to that pool and is linked to each of those
  *   Stores.
  * - The Channel of a pure Seller (see `detectSellerChannels()`) counts as the Store which its
- *   SalesChannel moved to, as `migrateStoreRecordEntity()` counts it.
+ *   SalesChannel moved to, as `migrateStoreRecordEntity()` counts it. This is also so when that is
+ *   the default Channel's Store: v3 did not give the Seller's Channel to every entity, so the row is
+ *   linked to that Store.
  * - A row whose Channels are on **several** pools is not split. It is listed in the result's
  *   `conflicts`, and nothing is linked for it. So is a row whose Channels have no Store.
  *

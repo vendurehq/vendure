@@ -33,16 +33,14 @@ import { ProductTranslation } from '../../../entity/product/product-translation.
 import { Product } from '../../../entity/product/product.entity';
 import { ChannelAssignmentService } from '../../../service/helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../../../service/helpers/custom-field-relation/custom-field-relation.service';
-import {
-    assertSellerOwnerAllowed,
-    SELLER_OWNABLE,
-} from '../../../service/helpers/owner-access-checker/owner-access-checker';
 import { BasePriceService, PriceOwner } from '../../../service/helpers/price-list/base-price.service';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
 import { TranslatableSaver } from '../../../service/helpers/translatable-saver/translatable-saver';
-import { getDefaultCreateOwner, OwnerColumnValues } from '../../../service/helpers/utils/owner-scope';
+import { getDefaultCreateOwner } from '../../../service/helpers/utils/owner-scope';
 import { ChannelService } from '../../../service/services/channel.service';
 import { StockMovementService } from '../../../service/services/stock-movement.service';
+
+import { writesStoreRows } from './writes-store-rows';
 
 /**
  * @description
@@ -152,30 +150,12 @@ export class FastImporterService {
     }
 
     /**
-     * True if the import writes the rows and values of the context's Store: a Store import, and not a
-     * shared import or one in a Seller context.
-     */
-    private writesStoreRows(ctx: RequestContext): boolean {
-        return !ctx.isGlobal && !ctx.isSellerContext;
-    }
-
-    /**
-     * The owner of the import's new Products and ProductOptionGroups, which the import's lookups
-     * match too. A Seller context may create only the types a Seller may own, which these are.
-     */
-    private getImportOwner(ctx: RequestContext): OwnerColumnValues {
-        const owner = getDefaultCreateOwner(ctx);
-        assertSellerOwnerAllowed(owner, SELLER_OWNABLE);
-        return owner;
-    }
-
-    /**
      * The Channels whose Stores get assignment rows for a new entity: none in a shared import or a
      * Seller import. In a Store import, the import Store and the default Channel, as
      * `ChannelService.assignToCurrentChannel()` assigns them.
      */
     private async getStoreRowChannelIds(ctx: RequestContext): Promise<ID[]> {
-        if (!this.writesStoreRows(ctx)) {
+        if (!writesStoreRows(ctx)) {
             return [];
         }
         const defaultChannelId = await this.getDefaultChannelId(ctx);
@@ -203,7 +183,7 @@ export class FastImporterService {
             entityType: Product,
             translationType: ProductTranslation,
             beforeSave: p => {
-                Object.assign(p, this.getImportOwner(importCtx));
+                Object.assign(p, getDefaultCreateOwner(importCtx));
                 p.channels = storeRowChannelIds.map(id => ({ id }) as Channel);
                 this.setProductRelations(p, input);
             },
@@ -264,7 +244,7 @@ export class FastImporterService {
             entityType: ProductOptionGroup,
             translationType: ProductOptionGroupTranslation,
             beforeSave: g => {
-                Object.assign(g, this.getImportOwner(importCtx));
+                Object.assign(g, getDefaultCreateOwner(importCtx));
                 g.channels = optionChannelIds.map(id => ({ id }) as Channel);
             },
         });
@@ -299,7 +279,7 @@ export class FastImporterService {
     private async getOptionChannelIds(ctx: RequestContext): Promise<ID[]> {
         // TODO(v4-channels P11-2): the option group and option Channel tables stay as a filter next to the owner until Channel goes; then a shared import writes none.
         const defaultChannelId = await this.getDefaultChannelId(ctx);
-        return unique([defaultChannelId, ...(ctx.store && this.writesStoreRows(ctx) ? [ctx.store.id] : [])]);
+        return unique([defaultChannelId, ...(ctx.store && writesStoreRows(ctx) ? [ctx.store.id] : [])]);
     }
 
     /**
@@ -347,7 +327,7 @@ export class FastImporterService {
         ctx?: RequestContext,
     ): Promise<ProductOptionGroup | undefined> {
         const importCtx = this.resolveCtx(ctx);
-        const { ownerStoreId, ownerSellerId } = this.getImportOwner(importCtx);
+        const { ownerStoreId, ownerSellerId } = getDefaultCreateOwner(importCtx);
         const group = await this.connection.getRepository(importCtx, ProductOptionGroup).findOne({
             where: {
                 code,
@@ -376,7 +356,7 @@ export class FastImporterService {
         if (!wanted.length) {
             return [];
         }
-        const { ownerStoreId, ownerSellerId } = this.getImportOwner(importCtx);
+        const { ownerStoreId, ownerSellerId } = getDefaultCreateOwner(importCtx);
         const variants = await this.connection.getRepository(importCtx, ProductVariant).find({
             select: { id: true, sku: true, productId: true },
             where: {
@@ -655,7 +635,7 @@ export class FastImporterService {
         entityType: typeof Product | typeof ProductVariant,
         customFields: Record<string, any> | undefined,
     ): Record<string, any> | undefined {
-        if (!customFields || this.writesStoreRows(ctx)) {
+        if (!customFields || writesStoreRows(ctx)) {
             return customFields;
         }
         const result = { ...customFields };
@@ -673,7 +653,7 @@ export class FastImporterService {
         customFields: Record<string, any> | undefined,
         entity: Product | ProductVariant,
     ) {
-        if (!this.writesStoreRows(ctx)) {
+        if (!writesStoreRows(ctx)) {
             return;
         }
         await this.customFieldRelationService.updateStoreScopedFields(

@@ -6,14 +6,18 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import {
     DefaultAssetImportStrategy,
     FacetValue,
+    Importer,
     Listing,
     ListingStatus,
+    PriceList,
     PriceListEntry,
     Product,
     ProductAsset,
     ProductOptionGroup,
     ProductStore,
     ProductVariant,
+    RequestContextService,
+    Seller,
     TransactionalConnection,
     User,
 } from '@vendure/core';
@@ -24,6 +28,7 @@ import http from 'node:http';
 import { AddressInfo } from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
+import { lastValueFrom } from 'rxjs';
 import { In, IsNull, ObjectLiteral } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -797,7 +802,7 @@ describe('Import resolver', () => {
             const result = await importCsv('product-import-store-values.csv');
             expect(result.errors).toEqual([
                 'The Store-scoped custom field "ProductVariant.storeNote" is not imported in a global ' +
-                    'context. Import it in the context of the Store it is for.',
+                    'or a Seller context. Import it in the context of the Store it is for.',
             ]);
             expect(result.imported).toBe(1);
             const [mug] = await variantsBySku('MUG-1');
@@ -823,6 +828,42 @@ describe('Import resolver', () => {
             await importCsv('product-import-store-values.csv', STORE_A_TOKEN);
             const again = (await variantsBySku('MUG-1')).filter(v => v.product.ownerStoreId != null);
             expect(again.map(v => v.id)).toEqual([mug.id]);
+        });
+
+        // A Seller import writes no Store rows, also in a context with a Store, and reports the
+        // Store-scoped values it does not write
+        it('a Seller import writes Seller-owned rows and no Store rows', async () => {
+            const seller = await repository(Seller).save(new Seller({ name: 'CSV import seller' }));
+            await repository(PriceList).save(
+                new PriceList({
+                    name: 'CSV import seller USD',
+                    code: 'csv-import-seller-usd',
+                    currencyCode: CurrencyCode.USD,
+                    isBase: true,
+                    ownerSellerId: seller.id,
+                }),
+            );
+            const ctx = await server.app.get(RequestContextService).create({
+                apiType: 'admin',
+                channelOrToken: STORE_A_TOKEN,
+                seller,
+            });
+            expect(ctx.isSellerContext).toBe(true);
+            const csv = fs.readFileSync(
+                path.join(__dirname, 'fixtures', 'product-import-seller.csv'),
+                'utf-8',
+            );
+            const result = await lastValueFrom(server.app.get(Importer).parseAndImport(csv, ctx));
+            expect(result.errors).toEqual([
+                'The Store-scoped custom field "ProductVariant.storeNote" is not imported in a global ' +
+                    'or a Seller context. Import it in the context of the Store it is for.',
+            ]);
+            expect(result.imported).toBe(1);
+
+            const [lamp] = await variantsBySku('SELLER-LAMP-1');
+            expect([lamp.product.ownerStoreId, lamp.product.ownerSellerId]).toEqual([null, seller.id]);
+            expect(await repository(ProductStore).countBy({ productId: lamp.productId })).toBe(0);
+            expect(await repository(Listing).countBy({ productVariantId: lamp.id })).toBe(0);
         });
 
         it('reimporting shared option groups reuses them', async () => {
