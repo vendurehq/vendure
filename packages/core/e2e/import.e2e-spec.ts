@@ -831,7 +831,7 @@ describe('Import resolver', () => {
         });
 
         // A Seller import writes no Store rows, also in a context with a Store, and reports the
-        // Store-scoped values it does not write
+        // Store-scoped values and the Facets it does not write: a Seller cannot use a Facet
         it('a Seller import writes Seller-owned rows and no Store rows', async () => {
             const seller = await repository(Seller).save(new Seller({ name: 'CSV import seller' }));
             await repository(PriceList).save(
@@ -857,6 +857,7 @@ describe('Import resolver', () => {
             expect(result.errors).toEqual([
                 'The Store-scoped custom field "ProductVariant.storeNote" is not imported in a global ' +
                     'or a Seller context. Import it in the context of the Store it is for.',
+                'Facets are not imported in a Seller context, so the rows were imported without them.',
             ]);
             expect(result.imported).toBe(1);
 
@@ -864,6 +865,11 @@ describe('Import resolver', () => {
             expect([lamp.product.ownerStoreId, lamp.product.ownerSellerId]).toEqual([null, seller.id]);
             expect(await repository(ProductStore).countBy({ productId: lamp.productId })).toBe(0);
             expect(await repository(Listing).countBy({ productVariantId: lamp.id })).toBe(0);
+            const product = await repository(Product).findOneOrFail({
+                where: { id: lamp.productId },
+                relations: { facetValues: true },
+            });
+            expect(product.facetValues).toEqual([]);
         });
 
         it('reimporting shared option groups reuses them', async () => {

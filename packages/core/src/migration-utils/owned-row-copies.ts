@@ -48,10 +48,11 @@ export interface OwnedRowCopy {
  * stays unassigned, so that it is not offered. Every other Store whose Channel had it gets a copy.
  *
  * A row gets its owner after its copies, so a row is never left with an owner and without its
- * copies. The steps of one row are not atomic: if a run stops after some copies of a row, the next
- * run copies the row again from the start, so run it in a transaction, as TypeORM runs a
- * migration by default. A Channel without a Store row gets no copy, and keeps its assignment to
- * the row.
+ * copies. A copy takes its Channel's assignment from the row, so if a run stops after some copies
+ * of a row, the next run makes the copies for the Channels the row still has. The steps of one
+ * copy are not atomic: a stop between them leaves an extra copy, so run it in a transaction, as
+ * TypeORM runs a migration by default. A Channel without a Store row gets no copy, and keeps its
+ * assignment to the row.
  */
 export async function migrateOwnedRows(
     queryRunner: QueryRunner,

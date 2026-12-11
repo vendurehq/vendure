@@ -187,7 +187,10 @@ export async function prepareStoreCatalogMigrationRecord(queryRunner: QueryRunne
                 columns: [{ name: 'id', type: 'integer', isPrimary: true }],
             }),
         );
-        if (isMysqlDatabase(queryRunner.connection.options.type) && queryRunner.isTransactionActive) {
+        // A raw START TRANSACTION is for the native drivers only: the Aurora Data API driver
+        // starts its transactions through the API
+        const type = queryRunner.connection.options.type;
+        if ((type === 'mysql' || type === 'mariadb') && queryRunner.isTransactionActive) {
             await queryRunner.query('START TRANSACTION');
         }
     }
@@ -696,18 +699,17 @@ export async function holdsNoValue(
  */
 function equalsDefault(queryRunner: QueryRunner, value: string, column: TableColumn): string | undefined {
     const literal = column.default == null ? undefined : String(column.default).trim();
+    const type = queryRunner.connection.options.type;
+    // TypeORM quotes a MySQL default without escaping it, and MySQL reads a backslash as an
+    // escape, so a quote or a backslash inside the string cannot be compared there
+    const stringLiteral = isMysqlDatabase(type) ? /^'[^'\\]*'$/ : /^'(?:[^']|'')*'$/;
     if (
         literal === undefined ||
-        !(
-            /^-?\d+(\.\d+)?$/.test(literal) ||
-            /^(true|false)$/i.test(literal) ||
-            /^'(?:[^']|'')*'$/.test(literal)
-        )
+        !(/^-?\d+(\.\d+)?$/.test(literal) || /^(true|false)$/i.test(literal) || stringLiteral.test(literal))
     ) {
         return undefined;
     }
     if (column.type === 'json') {
-        const type = queryRunner.connection.options.type;
         const text = isPostgresDatabase(type) ? 'TEXT' : isMysqlDatabase(type) ? 'CHAR' : undefined;
         if (text) {
             return `CAST(${value} AS ${text}) = CAST(${literal} AS ${text})`;

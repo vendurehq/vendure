@@ -226,7 +226,10 @@ export class Importer {
         }
         const priceFactor = 10 ** getMoneyPrecision(this.configService.entityOptions.moneyStrategy);
         await this.fastImporter.initialize(ctx);
-        errors = errors.concat(this.getSkippedStoreValueErrors(ctx, rows));
+        errors = errors.concat(
+            this.getSkippedStoreValueErrors(ctx, rows),
+            this.getSkippedFacetErrors(ctx, rows),
+        );
         // The ProductVariants this import creates: a later row with the same SKU does not update them
         const createdVariantIds = new Set<string>();
         // The existing ProductVariants this import updates: a later row with the same SKU is an error
@@ -289,10 +292,11 @@ export class Importer {
             }
             const productCustomFields = (fields: { [name: string]: string }) =>
                 this.processRowCustomFields(fields, this.configService.customFields.Product, isUpdate);
-            const productFacetValueIds = await this.getFacetValueIds(ctx, product.facets, ctx.languageCode);
+            const productFacets = this.getImportedFacets(ctx, product.facets);
+            const productFacetValueIds = await this.getFacetValueIds(ctx, productFacets, ctx.languageCode);
             const productInput = {
                 featuredAssetId: productAssets.length ? productAssets[0].id : undefined,
-                facetValueIds: isUpdate && !product.facets.length ? undefined : productFacetValueIds,
+                facetValueIds: isUpdate && !productFacets.length ? undefined : productFacetValueIds,
                 translations: product.translations.map(translation => {
                     return {
                         languageCode: translation.languageCode,
@@ -396,9 +400,10 @@ export class Importer {
                 if (createVariantAssets.errors.length) {
                     errors = errors.concat(createVariantAssets.errors);
                 }
+                const variantFacets = this.getImportedFacets(ctx, variant.facets);
                 let facetValueIds: ID[] = [];
-                if (0 < variant.facets.length) {
-                    facetValueIds = await this.getFacetValueIds(ctx, variant.facets, languageCode);
+                if (0 < variantFacets.length) {
+                    facetValueIds = await this.getFacetValueIds(ctx, variantFacets, languageCode);
                 }
                 const variantCustomFieldValues = (fields: { [name: string]: string }) =>
                     this.processRowCustomFields(
@@ -411,7 +416,7 @@ export class Importer {
                     (v, index) => optionsMap[`${index}_${v}`],
                 );
                 const variantInput = {
-                    facetValueIds: existingVariant && !variant.facets.length ? undefined : facetValueIds,
+                    facetValueIds: existingVariant && !variantFacets.length ? undefined : facetValueIds,
                     featuredAssetId: variantAssets.length ? variantAssets[0].id : undefined,
                     assetIds: variantAssets.map(a => a.id),
                     sku: variant.sku,
@@ -808,6 +813,26 @@ export class Importer {
             optionIds.set(value, optionId);
         }
         return optionIds;
+    }
+
+    /**
+     * The Facet values of a row which the import assigns. A Seller import assigns none: a Seller
+     * can neither own a Facet nor read one it does not own, so it cannot find or create them.
+     */
+    private getImportedFacets(ctx: RequestContext, facets: ParsedFacet[]): ParsedFacet[] {
+        return ctx.isSellerContext ? [] : facets;
+    }
+
+    /**
+     * One error if a Seller import has rows with Facet values, which it does not assign.
+     */
+    private getSkippedFacetErrors(ctx: RequestContext, rows: ParsedProductWithVariants[]): string[] {
+        const hasFacets = rows.some(
+            ({ product, variants }) => product.facets.length || variants.some(v => v.facets.length),
+        );
+        return ctx.isSellerContext && hasFacets
+            ? ['Facets are not imported in a Seller context, so the rows were imported without them.']
+            : [];
     }
 
     /**

@@ -44,7 +44,16 @@ describe('holdsNoValue()', () => {
 
     // On MySQL, TypeORM quotes the raw default without escaping it
     it('does not compare a default which is not a plain literal', async () => {
-        for (const value of ["'it's'", "'_utf8mb4\\'[]\\''", 'now()', 'CURRENT_TIMESTAMP', 'NULL']) {
+        for (const value of [
+            "'it's'",
+            "'_utf8mb4\\'[]\\''",
+            'now()',
+            'CURRENT_TIMESTAMP',
+            'NULL',
+            // A backslash escapes the closing quote in MySQL, and '' is not an escaped quote there
+            "'a\\'",
+            "'it''s'",
+        ]) {
             expect(await holds('mysql', { type: 'varchar', default: value })).toBe(
                 `(r."customFieldsNote" IS NULL)`,
             );
