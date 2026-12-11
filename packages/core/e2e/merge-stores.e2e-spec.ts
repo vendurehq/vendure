@@ -508,6 +508,12 @@ describe('mergeStores', () => {
             // The migration report suggests priceLists for customer segments, which has no merge yet
             const priceLists = { ...merge, mode: 'priceLists' } as unknown as StoreMergeOptions;
             expect(await blockers(priceLists)).toEqual(['unsupported-mode']);
+            // Only priceLists gets the price list advice
+            const typo = { ...merge, mode: 'markts' } as unknown as StoreMergeOptions;
+            const [typoBlocker] = (await previewStoreMerge(queryRunner, typo)).blocking;
+            expect(typoBlocker.message).toBe(
+                "Stores can't be merged into markts, only into markets or salesChannels.",
+            );
             if (refused) {
                 expect(
                     [...new Set(await blockers({ ...merge, mode: refused.mode }))].sort((a, b) =>

@@ -255,11 +255,15 @@ export class StoreMergeRun {
         const { target, sources, mode } = this.options;
         // The report of the v3 migration may suggest priceLists, which has no merge yet
         if (!STORE_MERGE_MODES.includes(mode)) {
+            const priceListsHint =
+                String(mode) === 'priceLists'
+                    ? ' To turn Stores for customer segments into price lists, create a customer group and a ' +
+                      'price list for each segment in the target Store, and move their customers yourself.'
+                    : '';
             this.block(
                 'unsupported-mode',
-                `Stores can't be merged into ${String(mode)}, only into markets or salesChannels. ` +
-                    'To turn Stores for customer segments into price lists, create a customer group and a ' +
-                    'price list for each segment in the target Store, and move their customers yourself.',
+                `Stores can't be merged into ${String(mode)}, only into ${STORE_MERGE_MODES.join(' or ')}.` +
+                    priceListsHint,
             );
             return;
         }

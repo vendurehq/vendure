@@ -83,7 +83,9 @@ export interface PoolScopedEntityMigrationResult {
  *   `conflicts`, and nothing is linked for it. So is a row whose Channels have no Store.
  *
  * Call it after `migrateChannelsToStores()` and `migrateCustomersToPools()`, which moves Stores to
- * their pools, and after the Channels of Sellers are converted, as `migrateChannelsFromV3()` does. It can be run again. It leaves the v3 join table in place.
+ * their pools, and after the Channels of Sellers are converted, as `migrateChannelsFromV3()` does.
+ *
+ * It can be run again. It leaves the v3 join table in place.
  *
  * @example
  * ```ts

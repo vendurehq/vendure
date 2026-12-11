@@ -447,5 +447,20 @@ describe('CustomerPool Admin API', () => {
             }),
         );
         expect(changed?.customer?.id).toBe((other as { id: string }).id);
+
+        // An order without a Store is checked against the default Channel's Store, whose pool
+        // the Customer is not in
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.createQueryBuilder()
+            .update('order')
+            .set({ storeId: null })
+            .where('id = :id', { id: decodeId(createDraftOrder.id) })
+            .execute();
+        await expect(
+            adminClient.query(setOrderCustomerDocument, {
+                input: { orderId: createDraftOrder.id, customerId: (createCustomer as { id: string }).id },
+            }),
+        ).rejects.toThrow('is not in the customer pool of the Store');
     });
 });

@@ -843,14 +843,14 @@ export class OrderService implements OnApplicationBootstrap {
             throw new EntityNotFoundError('Customer', customerId);
         }
 
-        // The Customer must be in the pool of the order's Store
-        const orderStore =
-            order.storeId == null
-                ? null
-                : await this.connection.getRepository(ctx, Store).findOne({
-                      where: { id: order.storeId },
-                      select: { id: true, poolId: true },
-                  });
+        // The Customer must be in the pool of the order's Store. An order without a Store, such
+        // as a Seller's order from before 4.0, is checked against the default Channel's Store.
+        // TODO(v4-channels P11-2): the default Channel's Store has the Channel's id while Channel exists.
+        const orderStoreId = order.storeId ?? (await this.channelService.getDefaultChannel(ctx)).id;
+        const orderStore = await this.connection.getRepository(ctx, Store).findOne({
+            where: { id: orderStoreId },
+            select: { id: true, poolId: true },
+        });
         if (orderStore && !idsAreEqual(orderStore.poolId, targetCustomer.poolId)) {
             throw new UserInputError('error.target-customer-not-in-order-pool', {
                 storeId: orderStore.id,
