@@ -3024,7 +3024,7 @@
                   "title": "GenerateMigration",
                   "slug": "generate-migration",
                   "file": "docs/reference/typescript-api/migration/generate-migration.mdx",
-                  "lastModified": "2026-12-10T15:14:07Z"
+                  "lastModified": "2026-12-11T18:52:45Z"
                 },
                 {
                   "title": "LegacyCatalogAssignmentRemovalResult",
@@ -3048,7 +3048,7 @@
                   "title": "MergeStores",
                   "slug": "merge-stores",
                   "file": "docs/reference/typescript-api/migration/merge-stores.mdx",
-                  "lastModified": "2026-12-10T15:14:07Z"
+                  "lastModified": "2026-12-11T18:52:45Z"
                 },
                 {
                   "title": "MigrateAssetTranslationData",
@@ -3174,13 +3174,13 @@
                   "title": "MigrationDiagnostic",
                   "slug": "migration-diagnostic",
                   "file": "docs/reference/typescript-api/migration/migration-diagnostic.mdx",
-                  "lastModified": "2026-12-10T15:14:07Z"
+                  "lastModified": "2026-12-11T18:52:45Z"
                 },
                 {
                   "title": "MigrationOptions",
                   "slug": "migration-options",
                   "file": "docs/reference/typescript-api/migration/migration-options.mdx",
-                  "lastModified": "2026-12-10T15:14:07Z"
+                  "lastModified": "2026-12-11T18:52:45Z"
                 },
                 {
                   "title": "NarrowApiKeyRoleAssignments",
@@ -3282,7 +3282,7 @@
                   "title": "PreviewChannelsMigration",
                   "slug": "preview-channels-migration",
                   "file": "docs/reference/typescript-api/migration/preview-channels-migration.mdx",
-                  "lastModified": "2026-12-10T15:14:07Z"
+                  "lastModified": "2026-12-11T18:52:45Z"
                 },
                 {
                   "title": "PreviewOrderPricingBackfill",
@@ -3366,7 +3366,7 @@
                   "title": "RevertLastMigration",
                   "slug": "revert-last-migration",
                   "file": "docs/reference/typescript-api/migration/revert-last-migration.mdx",
-                  "lastModified": "2026-12-10T15:14:07Z"
+                  "lastModified": "2026-12-11T18:52:45Z"
                 },
                 {
                   "title": "RevertOrderPricingSnapshotColumns",
@@ -3390,13 +3390,13 @@
                   "title": "RunMigrations",
                   "slug": "run-migrations",
                   "file": "docs/reference/typescript-api/migration/run-migrations.mdx",
-                  "lastModified": "2026-12-10T15:14:07Z"
+                  "lastModified": "2026-12-11T18:52:45Z"
                 },
                 {
                   "title": "RunMigrationsOptions",
                   "slug": "run-migrations-options",
                   "file": "docs/reference/typescript-api/migration/run-migrations-options.mdx",
-                  "lastModified": "2026-12-10T15:14:07Z"
+                  "lastModified": "2026-12-11T18:52:45Z"
                 },
                 {
                   "title": "SettingsStoreScopesMigrationResult",
