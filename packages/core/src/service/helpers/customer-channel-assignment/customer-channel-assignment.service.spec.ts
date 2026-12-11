@@ -162,6 +162,24 @@ describe('CustomerChannelAssignmentService', () => {
         });
     });
 
+    it('assigns the Customer of an explicitly passed user when the context has no user', async () => {
+        mockCustomer({ isMember: false, exists: true });
+
+        await service.tryAssignToActiveChannel(createCtx(NON_DEFAULT_CODE, false), USER_ID);
+
+        expect(findOneByUserId).toHaveBeenCalledWith(expect.anything(), USER_ID, true);
+        expect(assignToChannels).toHaveBeenCalledWith(expect.anything(), Customer, customer.id, [CHANNEL_ID]);
+    });
+
+    it('prefers an explicitly passed user over the user of the context', async () => {
+        mockCustomer({ isMember: false, exists: true });
+
+        await service.tryAssignToActiveChannel(createCtx(NON_DEFAULT_CODE), 'T_99');
+
+        expect(findOneByUserId).toHaveBeenCalledWith(expect.anything(), 'T_99', true);
+        expect(findOneByUserId).not.toHaveBeenCalledWith(expect.anything(), USER_ID, expect.anything());
+    });
+
     it('does nothing when there is no authenticated user', async () => {
         await service.tryAssignToActiveChannel(createCtx(NON_DEFAULT_CODE, false));
 

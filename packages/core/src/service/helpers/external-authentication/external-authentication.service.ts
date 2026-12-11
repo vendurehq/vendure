@@ -157,7 +157,7 @@ export class ExternalAuthenticationService {
 
         let customer: Customer;
         // The existing Customer may be in another Channel. It is not assigned to the current Channel
-        // here: CustomerChannelAssignmentService does that on the next request, if the
+        // here: CustomerChannelAssignmentService does that when the session is created, if the
         // CustomerChannelAssignmentStrategy allows it.
         const existingCustomer = await this.customerService.findOneByUserId(ctx, savedUser.id, false);
         if (existingCustomer) {
