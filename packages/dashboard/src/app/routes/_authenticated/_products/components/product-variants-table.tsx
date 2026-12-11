@@ -1,16 +1,11 @@
-import { Money } from '@/vdb/components/data-display/money.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
 import {
     PaginatedListDataTable,
     PaginatedListRefresherRegisterFn,
 } from '@/vdb/components/shared/paginated-list-data-table.js';
-import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
-import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { usePage } from '@/vdb/hooks/use-page.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+import { useLingui } from '@lingui/react/macro';
 import { ColumnFiltersState, SortingState } from '@tanstack/react-table';
 import { ReactNode, useState } from 'react';
 import {
@@ -21,6 +16,7 @@ import {
     ResumeProductVariantsInStoreBulkAction,
     UnlistProductVariantsFromStoreBulkAction,
 } from '../../_product-variants/components/product-variant-bulk-actions.js';
+import { VariantPriceSummaryCell } from '../../_product-variants/components/variant-prices/variant-price-summary-cell.js';
 import { productVariantListDocument } from '../products.graphql.js';
 
 interface ProductVariantsTableProps {
@@ -30,12 +26,10 @@ interface ProductVariantsTableProps {
     actions?: ReactNode;
 }
 
-// Hoisted to module scope so re-renders (e.g. "Load more" in the dropdown) do not unmount the cell
-const PickAStoreForPriceCell = () => <PickAStorePrompt />;
-const PickAStoreForStockCell = () => <PickAStorePrompt message={<Trans>Pick a Store to see stock</Trans>} />;
 const disabledColumn = { meta: { disabled: true } };
-// Wide enough for the whole prompt; at the default text column width it is cut on both sides
-const promptColumnMeta = { width: '10rem' };
+const BasePricesCell = ({ row }: { row: { original: { id: string } } }) => (
+    <VariantPriceSummaryCell productVariantId={row.original.id} />
+);
 
 export function ProductVariantsTable({
     productId,
@@ -45,11 +39,7 @@ export function ProductVariantsTable({
 }: ProductVariantsTableProps) {
     const { pageId } = usePage();
     const { setTableSettings } = useUserSettings();
-    const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
-    const { scope, store } = useScope();
-    // Prices and stock exist per Store (global or Seller without a Store has none)
-    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
     const [page, setPage] = useState(1);
     const [pageSize, setPageSize] = useState(10);
     const [sorting, setSorting] = useState<SortingState>([]);
@@ -69,9 +59,7 @@ export function ProductVariantsTable({
                 featuredAsset: true,
                 name: true,
                 enabled: true,
-                ...(hasNoStore
-                    ? { pricePrompt: true, stockPrompt: true }
-                    : { price: true, priceWithTax: true, stockLevels: true }),
+                basePrices: true,
             }}
             bulkActions={[
                 [
@@ -112,57 +100,20 @@ export function ProductVariantsTable({
                         />
                     ),
                 },
-                currencyCode: hasNoStore
-                    ? disabledColumn
-                    : {
-                          cell: ({ row: { original } }) => formatCurrencyName(original.currencyCode, 'full'),
-                      },
-                price: hasNoStore
-                    ? disabledColumn
-                    : {
-                          meta: {
-                              dependencies: ['currencyCode'],
-                          },
-                          cell: ({ row: { original } }) => (
-                              <Money value={original.price} currency={original.currencyCode} />
-                          ),
-                      },
-                priceWithTax: hasNoStore
-                    ? disabledColumn
-                    : {
-                          meta: {
-                              dependencies: ['currencyCode'],
-                          },
-                          cell: ({ row: { original } }) => (
-                              <Money value={original.priceWithTax} currency={original.currencyCode} />
-                          ),
-                      },
-                stockLevels: hasNoStore
-                    ? disabledColumn
-                    : {
-                          cell: ({ row: { original } }) => (
-                              <StockLevelLabel stockLevels={original.stockLevels} />
-                          ),
-                      },
+                // Prices and stock differ per Store and Market: the base prices of every Market
+                // show here, the rest on the variant page.
+                currencyCode: disabledColumn,
+                price: disabledColumn,
+                priceWithTax: disabledColumn,
+                stockLevels: disabledColumn,
             }}
-            additionalColumns={
-                hasNoStore
-                    ? {
-                          pricePrompt: {
-                              header: t`Price`,
-                              enableSorting: false,
-                              cell: PickAStoreForPriceCell,
-                              meta: promptColumnMeta,
-                          },
-                          stockPrompt: {
-                              header: t`Stock levels`,
-                              enableSorting: false,
-                              cell: PickAStoreForStockCell,
-                              meta: promptColumnMeta,
-                          },
-                      }
-                    : undefined
-            }
+            additionalColumns={{
+                basePrices: {
+                    header: t`Base prices`,
+                    enableSorting: false,
+                    cell: BasePricesCell,
+                },
+            }}
             page={page}
             itemsPerPage={pageSize}
             sorting={sorting}

@@ -1,21 +1,11 @@
-import { Money } from '@/vdb/components/data-display/money.js';
 import { FacetValueFacetedFilter } from '@/vdb/components/data-table/data-table-facet-value-faceted-filter.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
-import { PickAStorePrompt } from '@/vdb/components/shared/pick-a-store-prompt.js';
-import { PurchasableStatus } from '@/vdb/components/shared/purchasable-status.js';
-import { StockLevelLabel } from '@/vdb/components/shared/stock-level-label.js';
-import { Alert, AlertDescription, AlertTitle } from '@/vdb/components/ui/alert.js';
-import { Button } from '@/vdb/components/ui/button.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
-import { useLocalFormat } from '@/vdb/hooks/use-local-format.js';
 import { useOwnerColumn } from '@/vdb/hooks/use-owner-column.js';
-import { useScope } from '@/vdb/hooks/use-scope.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
-import { isShellWithoutStoreSwitcher } from '@/vdb/utils/shell-without-store-switcher.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute } from '@tanstack/react-router';
 import { useDebounce } from '@uidotdev/usehooks';
-import { AlertCircle } from 'lucide-react';
 import { useState } from 'react';
 import {
     AssignFacetValuesToProductVariantsBulkAction,
@@ -25,10 +15,8 @@ import {
     ResumeProductVariantsInStoreBulkAction,
     UnlistProductVariantsFromStoreBulkAction,
 } from './components/product-variant-bulk-actions.js';
-import { usePurchasableVariantFilter } from './hooks/use-purchasable-variant-filter.js';
-import { productVariantListDocument } from './product-variants.graphql.js';
-
 import { VariantPriceSummaryCell } from './components/variant-prices/variant-price-summary-cell.js';
+import { productVariantListDocument } from './product-variants.graphql.js';
 
 export const Route = createFileRoute('/_authenticated/_product-variants/product-variants')({
     component: ProductListPage,
@@ -41,95 +29,31 @@ const variantOwnerColumn = {
     dependencies: ['product'],
 };
 
-// Hoisted to module scope so re-renders (e.g. "Load more" in the dropdown) do not unmount the cell
-const PickAStoreForPriceCell = () => <PickAStorePrompt />;
-const PickAStoreForStockCell = () => <PickAStorePrompt message={<Trans>Pick a Store to see stock</Trans>} />;
-const PickAStoreForPurchasableCell = () => (
-    <PickAStorePrompt message={<Trans>Pick a Store to see purchasable status</Trans>} />
-);
 const disabledColumn = { meta: { disabled: true } };
 const BasePricesCell = ({ row }: { row: { original: { id: string } } }) => (
     <VariantPriceSummaryCell productVariantId={row.original.id} />
 );
 
 function ProductListPage() {
-    const { formatCurrencyName } = useLocalFormat();
     const { t } = useLingui();
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedSearchTerm = useDebounce(searchTerm, 500);
     const owner = useOwnerColumn(variantOwnerColumn);
-    const purchasableFilter = usePurchasableVariantFilter('product-variant-list', debouncedSearchTerm);
-    const { scope, store } = useScope();
-    // Prices, stock and purchasable status exist per Store (global or Seller without a Store has none)
-    const hasNoStore = scope?.kind === 'GLOBAL' || !store;
-    const withoutStoreSwitcher = isShellWithoutStoreSwitcher();
-
-    const filterBanner = purchasableFilter.error ? (
-        <Alert variant="destructive" data-testid="purchasable-filter-error">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>
-                <Trans>Could not filter by purchasable status</Trans>
-            </AlertTitle>
-            <AlertDescription className="flex flex-wrap items-center justify-between gap-2">
-                <span>
-                    {purchasableFilter.isNoSearchPlugin ? (
-                        <Trans>
-                            Filtering by purchasable status requires a search plugin to be configured on the
-                            server.
-                        </Trans>
-                    ) : (
-                        <Trans>
-                            The search index could not be queried. Retry or clear the purchasable filter.
-                        </Trans>
-                    )}
-                </span>
-                <div className="flex items-center gap-2">
-                    {!purchasableFilter.isNoSearchPlugin && (
-                        <Button variant="outline" size="sm" onClick={purchasableFilter.retrySearch}>
-                            <Trans>Retry</Trans>
-                        </Button>
-                    )}
-                    <Button variant="outline" size="sm" onClick={purchasableFilter.clearFilter}>
-                        <Trans>Clear filter</Trans>
-                    </Button>
-                </div>
-            </AlertDescription>
-        </Alert>
-    ) : purchasableFilter.isTruncated ? (
-        <Alert data-testid="purchasable-filter-truncated">
-            <AlertCircle className="h-4 w-4" />
-            <AlertTitle>
-                <Trans>Showing the first {purchasableFilter.cap} matching variants</Trans>
-            </AlertTitle>
-            <AlertDescription>
-                <Trans>
-                    {purchasableFilter.totalMatching} variants match this purchasable filter. Use the search
-                    box to narrow the results.
-                </Trans>
-            </AlertDescription>
-        </Alert>
-    ) : undefined;
 
     return (
         <ListPage
             pageId="product-variant-list"
             title={<Trans>Product Variants</Trans>}
             listQuery={productVariantListDocument}
-            queryEnabled={purchasableFilter.queryEnabled}
-            isLoading={purchasableFilter.isLoading}
             debouncedSearchTerm={debouncedSearchTerm}
             onSearchInputChange={setSearchTerm}
-            onRefresh={purchasableFilter.invalidate}
-            banner={filterBanner}
             defaultVisibility={{
                 featuredAsset: true,
                 name: true,
                 product: true,
                 sku: true,
                 enabled: true,
-                ...(hasNoStore
-                    ? { pricePrompt: true, stockPrompt: true, purchasablePrompt: true }
-                    : { priceWithTax: true, stockLevels: true, purchasable: true }),
+                basePrices: true,
                 ...owner.defaultVisibility,
             }}
             bulkActions={[
@@ -160,73 +84,21 @@ function ProductListPage() {
                         />
                     ),
                 },
-                currencyCode: hasNoStore
-                    ? disabledColumn
-                    : {
-                          cell: ({ row: { original } }) => formatCurrencyName(original.currencyCode, 'full'),
-                      },
-                price: hasNoStore
-                    ? disabledColumn
-                    : {
-                          meta: { dependencies: ['currencyCode'] },
-                          cell: ({ row: { original } }) => (
-                              <Money value={original.price} currency={original.currencyCode} />
-                          ),
-                      },
-                priceWithTax: hasNoStore
-                    ? disabledColumn
-                    : {
-                          meta: { dependencies: ['currencyCode'] },
-                          cell: ({ row: { original } }) => (
-                              <Money value={original.priceWithTax} currency={original.currencyCode} />
-                          ),
-                      },
-                stockLevels: hasNoStore
-                    ? disabledColumn
-                    : {
-                          cell: ({ row: { original } }) => (
-                              <StockLevelLabel stockLevels={original.stockLevels} />
-                          ),
-                      },
-                purchasable: hasNoStore
-                    ? disabledColumn
-                    : {
-                          header: t`Purchasable`,
-                          cell: ({ row: { original } }) => (
-                              <PurchasableStatus status={original.purchasable} compact />
-                          ),
-                      },
+                // The price, stock and purchasable status of a variant differ per Store and Market:
+                // the list shows the base prices of every Market, the variant page the rest.
+                currencyCode: disabledColumn,
+                price: disabledColumn,
+                priceWithTax: disabledColumn,
+                stockLevels: disabledColumn,
+                purchasable: disabledColumn,
             }}
             additionalColumns={{
                 ...owner.additionalColumns,
-                ...purchasableFilter.additionalColumns,
-                ...(hasNoStore && withoutStoreSwitcher
-                    ? {
-                          pricePrompt: {
-                              header: t`Base prices`,
-                              enableSorting: false,
-                              cell: BasePricesCell,
-                          },
-                      }
-                    : hasNoStore
-                      ? {
-                            pricePrompt: {
-                                header: t`Price with tax`,
-                                enableSorting: false,
-                                cell: PickAStoreForPriceCell,
-                            },
-                            stockPrompt: {
-                                header: t`Stock levels`,
-                                enableSorting: false,
-                                cell: PickAStoreForStockCell,
-                            },
-                            purchasablePrompt: {
-                                header: t`Purchasable`,
-                                enableSorting: false,
-                                cell: PickAStoreForPurchasableCell,
-                            },
-                        }
-                      : {}),
+                basePrices: {
+                    header: t`Base prices`,
+                    enableSorting: false,
+                    cell: BasePricesCell,
+                },
                 facetValueId: {
                     header: '',
                     cell: () => null,
@@ -235,13 +107,9 @@ function ProductListPage() {
                     enableColumnFilter: false,
                 },
             }}
-            transformVariables={variables =>
-                purchasableFilter.transformVariables(owner.transformVariables(variables))
-            }
-            transformQueryKey={purchasableFilter.transformQueryKey}
+            transformVariables={owner.transformVariables}
             facetedFilters={{
                 ...owner.facetedFilters,
-                ...purchasableFilter.facetedFilters,
                 facetValueId: {
                     title: t`Facet values`,
                     component: FacetValueFacetedFilter,
