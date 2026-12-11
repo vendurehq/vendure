@@ -369,8 +369,10 @@ until the first calculation, so an Order placed before it existed keeps its taxe
 The tax target of each [Seller](/reference/typescript-api/entities/seller#seller) with lines on the Order, the last time the Order was
 calculated: the Zone and the country that the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy) gave for the Seller's
 [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin). They are to a Seller's lines what `taxZoneId` and `taxCountryCode` are to
-the shop's lines: when a Seller's target changes, every line of that Seller is priced and
-taxed again. `null` until the first calculation with a Seller's line.
+the shop's lines. In a Market whose prices include tax, when a Seller's target changes while
+the Order is a cart, the Seller's lines are priced again, so that their prices are converted
+between gross and net. A placed Order keeps the tax its lines were paid with. `null` until
+the first calculation with a Seller's line.
 ### channels
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />

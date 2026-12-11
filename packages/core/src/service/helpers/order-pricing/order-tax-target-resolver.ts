@@ -85,8 +85,7 @@ export class OrderTaxTargetResolver {
      * @description
      * Whether the tax Zone or the tax country of a Seller's lines differs from the target stored
      * for that Seller in `Order.sellerTaxTargets`. A Seller with no stored target has not changed:
-     * its lines are new, or the Order was calculated before the targets were stored, and it keeps
-     * its taxes as an Order with no `taxCountryCode` does.
+     * its lines are new, or the Order was calculated before the targets were stored.
      *
      * @internal
      */

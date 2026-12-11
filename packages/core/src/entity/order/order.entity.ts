@@ -336,8 +336,10 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      * The tax target of each {@link Seller} with lines on the Order, the last time the Order was
      * calculated: the Zone and the country that the {@link TaxZoneStrategy} gave for the Seller's
      * {@link TaxOrigin}. They are to a Seller's lines what `taxZoneId` and `taxCountryCode` are to
-     * the shop's lines: when a Seller's target changes, every line of that Seller is priced and
-     * taxed again. `null` until the first calculation with a Seller's line.
+     * the shop's lines. In a Market whose prices include tax, when a Seller's target changes while
+     * the Order is a cart, the Seller's lines are priced again, so that their prices are converted
+     * between gross and net. A placed Order keeps the tax its lines were paid with. `null` until
+     * the first calculation with a Seller's line.
      *
      * @since 4.0.0
      */

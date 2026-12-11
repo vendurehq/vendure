@@ -23,12 +23,12 @@ replaces the strategies of steps 1, 2 and 5 for this instance.
 The lines of a [Seller](/reference/typescript-api/entities/seller#seller) are taxed at the tax target that the [TaxZoneStrategy](/reference/typescript-api/tax/tax-zone-strategy#taxzonestrategy)
 gives for the Seller's [TaxOrigin](/reference/typescript-api/tax/tax-zone-strategy#taxorigin). The target of each Seller is stored on the Order as
 `sellerTaxTargets`, as the Order's own target is stored as `taxZoneId` and `taxCountryCode`.
-When a Seller's target changes, for example because its origin changed, the Seller's lines
-with tax-inclusive prices are priced again, so that their prices are converted between gross
-and net, and on a placed Order the Seller's lines are taxed again at the current rates. The
-other lines are not. A Seller's shipping lines are taxed at the rate that their
-ShippingMethod's calculator returns: the calculator gets the Seller's TaxOrigin, so it can
-rate from it.
+In a Market whose prices include tax, when a Seller's target changes while the Order is a
+cart, for example because the Seller's origin changed, the Seller's lines are priced again, so
+that their prices are converted between gross and net. The other lines are not. A placed Order
+keeps the tax its lines were paid with: only a changed line takes the Seller's current target.
+A Seller's shipping lines are taxed at the rate that their ShippingMethod's calculator returns:
+the calculator gets the Seller's TaxOrigin, so it can rate from it.
 
 ```ts title="Signature"
 class DefaultOrderPricingStrategy implements OrderPricingStrategy {

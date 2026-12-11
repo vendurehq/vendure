@@ -23,7 +23,7 @@ import { ShippingMethodService } from '../service/services/shipping-method.servi
 import { TaxRateService } from '../service/services/tax-rate.service';
 import { ZoneService } from '../service/services/zone.service';
 
-import { MockTaxRateService } from './order-test-utils';
+import { mockShippingCalculator, MockTaxRateService } from './order-test-utils';
 
 /**
  * An `OrderPricingRunner` with the `DefaultOrderPricingStrategy` and mocked services, for the
@@ -41,13 +41,7 @@ export async function createOrderPricingTestModule() {
             { provide: TransactionalConnection, useValue: {} },
             RequestContextCacheService,
             { provide: TaxRateService, useClass: MockTaxRateService },
-            {
-                provide: ShippingCalculator,
-                useValue: {
-                    getEligibleShippingMethods: () => [],
-                    getQuotes: (c: any, o: any, method: any) => method.applyQuotes(c, o),
-                },
-            },
+            { provide: ShippingCalculator, useValue: mockShippingCalculator() },
             {
                 provide: ShippingMethodService,
                 useValue: {
