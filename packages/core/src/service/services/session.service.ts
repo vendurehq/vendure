@@ -1,4 +1,4 @@
-import { Injectable, OnModuleInit } from '@nestjs/common';
+import { BeforeApplicationShutdown, Injectable, OnModuleInit } from '@nestjs/common';
 import { ID } from '@vendure/common/lib/shared-types';
 import crypto from 'crypto';
 import ms, { type StringValue } from 'ms';
@@ -64,21 +64,27 @@ import { OrderService } from './order.service';
  */
 @Injectable()
 @Instrument()
-export class SessionService implements EntitySubscriberInterface, OnModuleInit {
-    private sessionCacheStrategy: SessionCacheStrategy;
+export class SessionService implements EntitySubscriberInterface, OnModuleInit, BeforeApplicationShutdown {
+    private readonly sessionCacheStrategy: SessionCacheStrategy;
     private cleanSessionsJobQueue: JobQueue<{ batchSize: number }>;
     private readonly sessionDurationInMs: number;
     private readonly sessionCacheTimeoutMs = 50;
     private readonly pendingSessionCacheInvalidations = new WeakMap<QueryRunner, Set<string>>();
+    /**
+     * The cache evictions that an event started and that nothing awaits. Shutdown waits for them,
+     * so that none of them queries the database after it was closed. That matters for a
+     * short-lived app, such as one a CLI command bootstraps, which closes right after its work.
+     */
+    private readonly unawaitedEvictions = new Set<Promise<unknown>>();
 
     constructor(
-        private connection: TransactionalConnection,
-        private configService: ConfigService,
-        private orderService: OrderService,
-        private jobQueueService: JobQueueService,
-        private requestContextService: RequestContextService,
-        private rolePermissionResolver: RolePermissionResolver,
-        private eventBus: EventBus,
+        private readonly connection: TransactionalConnection,
+        private readonly configService: ConfigService,
+        private readonly orderService: OrderService,
+        private readonly jobQueueService: JobQueueService,
+        private readonly requestContextService: RequestContextService,
+        private readonly rolePermissionResolver: RolePermissionResolver,
+        private readonly eventBus: EventBus,
     ) {
         this.sessionCacheStrategy = this.configService.authOptions.sessionCacheStrategy;
 
@@ -88,7 +94,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         // for the full sessionCacheTTL. The EventBus delivers RoleAssignmentEvent after the
         // transaction has committed, so this second eviction removes such an entry.
         this.eventBus.ofType(RoleAssignmentEvent).subscribe(event => {
-            void this.clearSessionCacheForUser(event.user.id);
+            this.trackEviction(this.clearSessionCacheForUser(event.user.id));
         });
         // The same applies to a Role whose permissions changed, which the entity subscriber
         // below answers by clearing the whole cache before commit. RoleEvent is also delivered
@@ -97,13 +103,13 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             .ofType(RoleEvent)
             .pipe(filter(event => event.type === 'updated' || event.type === 'deleted'))
             .subscribe(() => {
-                void this.withTimeout(this.sessionCacheStrategy.clear());
+                this.trackEviction(this.withTimeout(this.sessionCacheStrategy.clear()));
             });
         // A Customer holds Authenticated in the Stores it is linked to, so a link adds or removes a
         // permission. The entity subscriber below does not observe links, so the Customer's cached
         // sessions are evicted here.
         this.eventBus.ofType(CustomerStoreEvent).subscribe(event => {
-            void this.clearSessionCacheForCustomer(event.customerId);
+            this.trackEviction(this.clearSessionCacheForCustomer(event.customerId));
         });
 
         const { sessionDuration } = this.configService.authOptions;
@@ -113,6 +119,25 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         // This allows us to register this class as a TypeORM Subscriber while also allowing
         // the injection on dependencies. See https://docs.nestjs.com/techniques/database#subscribers
         this.connection.rawConnection.subscribers.push(this);
+    }
+
+    /**
+     * Waits for the evictions that events started. The database connection is closed later, in
+     * `onApplicationShutdown`.
+     */
+    async beforeApplicationShutdown() {
+        // The EventBus delivers the event of a committed transaction after a `delay(0)` timer in
+        // TransactionSubscriber.awaitTransactionEvent, so its eviction may not have started yet.
+        // That timer was set before the one below, so the event is delivered and its eviction
+        // tracked before `unawaitedEvictions` is read.
+        await new Promise(resolve => setTimeout(resolve, 0));
+        await Promise.allSettled(this.unawaitedEvictions);
+    }
+
+    private trackEviction(eviction: Promise<unknown>): void {
+        this.unawaitedEvictions.add(eviction);
+        // A failed eviction is not handled here, so it is still reported as before.
+        void eviction.finally(() => this.unawaitedEvictions.delete(eviction));
     }
 
     async onModuleInit() {

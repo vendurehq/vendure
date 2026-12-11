@@ -70,6 +70,7 @@ describe('loadMergedManifest', () => {
             'seed',
             'store check',
             'store merge',
+            'superadmin restore',
         ]);
         expect(merged[0].source).toBe('@vendure/cli');
     });

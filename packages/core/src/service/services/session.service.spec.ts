@@ -8,6 +8,7 @@ import { Logger } from '../../config/logger/vendure-logger';
 import { CachedSession } from '../../config/session-cache/session-cache-strategy';
 import { Order } from '../../entity/order/order.entity';
 import { AnonymousSession } from '../../entity/session/anonymous-session.entity';
+import { CustomerStoreEvent } from '../../event-bus/events/customer-store-event';
 
 import { SessionService } from './session.service';
 
@@ -255,5 +256,39 @@ describe('SessionService active order caching', () => {
 
         await expect(service.afterTransactionCommit(event)).resolves.toBeUndefined();
         expect(error).toHaveBeenCalledWith(expect.stringContaining('Delete failed'));
+    });
+});
+
+// OSS-1879 — an app that closes right after its work, such as the one `vendure superadmin restore`
+// bootstraps, must not close the database while an eviction started by an event still queries it.
+describe('SessionService shutdown', () => {
+    it('waits for an eviction started by an event delivered after shutdown began', async () => {
+        const customerStoreEvents = new Subject<CustomerStoreEvent>();
+        const customerQuery = deferred();
+        const findOne = vi.fn(() => customerQuery.promise.then(() => null));
+        const service = new SessionService(
+            { rawConnection: { subscribers: [], getRepository: () => ({ findOne }) } } as any,
+            { authOptions: { sessionCacheStrategy: {}, sessionDuration: '1h' } } as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {
+                ofType: (type: unknown) =>
+                    type === CustomerStoreEvent ? customerStoreEvents : new Subject(),
+            } as any,
+        );
+        // The EventBus delivers the event of a committed transaction one macrotask after the commit.
+        setTimeout(() => customerStoreEvents.next({ customerId: 1 } as CustomerStoreEvent), 0);
+
+        let shutDown = false;
+        const shutdown = service.beforeApplicationShutdown().then(() => (shutDown = true));
+        await new Promise(resolve => setTimeout(resolve, 10));
+
+        expect(findOne).toHaveBeenCalled();
+        expect(shutDown).toBe(false);
+        customerQuery.resolve();
+        await shutdown;
+        expect(shutDown).toBe(true);
     });
 });
