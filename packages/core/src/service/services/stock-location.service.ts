@@ -388,6 +388,13 @@ export class StockLocationService {
                 message: ctx.translate('message.cannot-delete-last-stock-location'),
             };
         }
+        const lists = await this.findStockLocationListsWith(ctx, [stockLocation.id]);
+        if (lists.length) {
+            return {
+                result: DeletionResult.NOT_DELETED,
+                message: ctx.translate('message.stock-location-used-in-lists', { lists: lists.join(', ') }),
+            };
+        }
         if (input.transferToLocationId) {
             // This is inefficient, and it would be nice to be able to do this as a single
             // SQL `update` statement with a nested `select` subquery, but TypeORM doesn't
@@ -515,6 +522,14 @@ export class StockLocationService {
         ) {
             throw new UserInputError('error.stock-location-cannot-be-removed-from-owner');
         }
+        const lists = await this.findStockLocationListsWith(
+            ctx,
+            stockLocations.map(location => location.id),
+            removedStoreId,
+        );
+        if (lists.length) {
+            throw new UserInputError('error.stock-location-used-in-lists', { lists: lists.join(', ') });
+        }
         for (const stockLocation of stockLocations) {
             await this.assertCanEdit(ctx, stockLocation, Permission.DeleteStockLocation);
             await this.channelService.removeFromChannels(ctx, StockLocation, stockLocation.id, [
@@ -528,6 +543,41 @@ export class StockLocationService {
             getStoreIdOfRead(ctx),
             {},
         );
+    }
+
+    /**
+     * The Markets and SalesChannels, of the given Store or of every Store, whose stock location
+     * list names one of the locations, as `Market <code>` and `SalesChannel <code>`. Without the
+     * location, a list could become empty, which narrows nothing, so the location stays while a
+     * list names it.
+     */
+    private async findStockLocationListsWith(
+        ctx: RequestContext,
+        stockLocationIds: ID[],
+        storeId?: ID,
+    ): Promise<string[]> {
+        if (!stockLocationIds.length) {
+            return [];
+        }
+        const lists: string[] = [];
+        for (const [owner, label] of [
+            [Market, 'Market'],
+            [SalesChannel, 'SalesChannel'],
+        ] as const) {
+            const qb = this.connection
+                .getRepository(ctx, owner)
+                .createQueryBuilder('owner')
+                .innerJoin('owner.stockLocations', 'location', 'location.id IN (:...stockLocationIds)', {
+                    stockLocationIds,
+                })
+                .orderBy('owner.id');
+            if (storeId != null) {
+                qb.andWhere('owner.storeId = :storeId', { storeId });
+            }
+            const rows: Array<Market | SalesChannel> = await qb.getMany();
+            lists.push(...rows.map(row => `${label} ${row.code}`));
+        }
+        return lists;
     }
 
     /**

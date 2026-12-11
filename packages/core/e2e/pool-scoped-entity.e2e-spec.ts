@@ -27,12 +27,25 @@ import {
     BuyerAccountStore,
     PoolScopedEntityTestPlugin,
 } from './fixtures/test-plugins/pool-scoped-entity-test-plugin';
-import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
+import {
+    createAdministratorDocument,
+    createRoleDocument,
+    updateChannelDocument,
+} from './graphql/shared-definitions';
 import { storeScope } from './utils/role-scope';
 
 const buyerAccountNames = gql`
     query BuyerAccountNames {
         buyerAccountNames
+    }
+`;
+
+const deleteCustomerPool = gql`
+    mutation DeletePoolOfBuyerAccounts($id: ID!) {
+        deleteCustomerPool(id: $id) {
+            result
+            message
+        }
     }
 `;
 
@@ -232,6 +245,39 @@ describe('Pool-scoped plugin entities with Store links', () => {
         expect(await linkedStoreIds(shared)).toEqual([secondStoreId]);
         expect(await namesSeenBy(admins.store, 'first')).toEqual([]);
         await vi.waitFor(() => expect(events.map(e => e.type)).toEqual(['unlinked']));
+    });
+
+    it('does not move a Store which links accounts of its pool to another pool', async () => {
+        // The shared account is still linked to the second Store
+        await expect(
+            adminClient.query(updateChannelDocument, {
+                input: { id: `T_${secondStoreId}`, customerPoolId: `T_${otherPoolId}` },
+            }),
+        ).rejects.toThrow(
+            'the Store still references accounts of its current CustomerPool in: buyer_account_store',
+        );
+    });
+
+    it("does not delete a CustomerPool which holds a plugin's accounts", async () => {
+        const pool = await connection()
+            .getRepository(CustomerPool)
+            .save(new CustomerPool({ code: 'held' }));
+        const account = await createAccount('held', Number(pool.id));
+
+        const { deleteCustomerPool: held } = await adminClient.query(deleteCustomerPool, {
+            id: `T_${pool.id}`,
+        });
+        expect(held).toEqual({
+            result: 'NOT_DELETED',
+            message:
+                'The CustomerPool cannot be deleted while it holds Customers, CustomerGroups or other accounts (1)',
+        });
+
+        await connection().getRepository(BuyerAccount).delete(account.id);
+        const { deleteCustomerPool: afterwards } = await adminClient.query(deleteCustomerPool, {
+            id: `T_${pool.id}`,
+        });
+        expect(afterwards.result).toBe('DELETED');
     });
 
     it('migrates v3 Channel assignments, and reports rows which span two pools', async () => {

@@ -7,6 +7,7 @@ import { testConfig } from '../../../e2e-common/test-config';
 import { multivendor } from './fixtures/v3-channels/multivendor';
 import { reindexDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
+import { updateChannelDocument } from './graphql/shared-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { channelsMigrationSuite } from './utils/channels-migration-suite';
 
@@ -198,6 +199,17 @@ describe('migrateChannelsFromV3() with the multivendor fixture', () => {
             const { channels } = await adminClient.query(channelCodesDocument);
             expect(channels.items.map(c => c.code)).not.toContain('bobs-parts');
             expect(channels.totalItems).toBe(channels.items.length);
+            // Nor can it be updated, nor named as a Store
+            const bobId = `T_${String(bob.id)}`;
+            await expect(
+                adminClient.query(updateChannelDocument, { input: { id: bobId, code: 'renamed' } }),
+            ).rejects.toThrow('No Channel with the id');
+            adminClient.setStoreHeader(bobId);
+            try {
+                await expect(adminClient.query(channelCodesDocument)).rejects.toThrow('No Store with the id');
+            } finally {
+                adminClient.setStoreHeader(undefined);
+            }
             const { storeReadiness } = await adminClient.query(storeReadinessDocument);
             expect(storeReadiness.findings).toBeDefined();
             await adminClient.query(reindexDocument);

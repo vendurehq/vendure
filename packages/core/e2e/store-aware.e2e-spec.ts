@@ -15,6 +15,7 @@ import {
     Product,
     RequestContext,
     RequestContextService,
+    RoleAssignment,
     Store,
     StoreAssignmentEvent,
     StoreAssignmentService,
@@ -639,6 +640,48 @@ describe('StoreAware and StoreRecord entities', () => {
                 `still has records in ${dataSource.getMetadata(TestStoreTicket).tableName}`,
             );
             await dataSource.getRepository(TestStoreTicket).delete(ticket.id);
+        });
+
+        // Deleting it would fail on the RoleAssignment, whose foreign key has no ON DELETE action,
+        // after its SalesChannel had already been deleted
+        it('writeStoreMirror() keeps an orphaned Store which RoleAssignments reference', async () => {
+            const dataSource = connection.rawConnection;
+            const createTestChannel = (code: string) =>
+                createStore(adminClient, {
+                    code,
+                    token: `${code}-token`,
+                    defaultLanguageCode: LanguageCode.en,
+                    currencyCode: CurrencyCode.USD,
+                    pricesIncludeTax: true,
+                    defaultShippingZoneId: 'T_1',
+                    defaultTaxZoneId: 'T_1',
+                });
+            await createTestChannel('assigned-orphan');
+            const orphan = await dataSource.getRepository(Store).findOneByOrFail({ code: 'assigned-orphan' });
+            const assignment = await dataSource
+                .getRepository(RoleAssignment)
+                .save(new RoleAssignment({ userId: 1, roleId: 1, storeId: orphan.id }));
+            await dataSource.getRepository(Channel).delete(orphan.id);
+            await createTestChannel('assigned-orphan-taker');
+            const taker = await dataSource
+                .getRepository(Channel)
+                .findOneByOrFail({ code: 'assigned-orphan-taker' });
+
+            const warnings: string[] = [];
+            await expect(
+                dataSource.transaction(async manager => {
+                    await manager.getRepository(Channel).update(taker.id, { code: 'assigned-orphan' });
+                    await writeStoreMirror(manager, [taker.id], { warn: message => warnings.push(message) });
+                }),
+            ).rejects.toBeInstanceOf(QueryFailedError);
+
+            expect(await dataSource.getRepository(Store).countBy({ id: orphan.id })).toBe(1);
+            expect(warnings).toHaveLength(1);
+            expect(warnings[0]).toContain(`Kept the Store ${String(orphan.id)}`);
+            expect(warnings[0]).toContain(
+                `rows in ${dataSource.getMetadata(RoleAssignment).tableName} still reference it`,
+            );
+            await dataSource.getRepository(RoleAssignment).delete(assignment.id);
         });
     });
 });

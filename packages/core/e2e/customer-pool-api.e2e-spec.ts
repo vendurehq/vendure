@@ -5,6 +5,9 @@ import {
     CustomerPoolEvent,
     CustomerStore,
     EventBus,
+    Order,
+    PriceList,
+    PriceListTarget,
     Store,
     TransactionalConnection,
 } from '@vendure/core';
@@ -88,7 +91,8 @@ const createCustomerGroupDocument = graphql(`
 `);
 
 const forbidden = 'You are not currently authorized to perform this action';
-const heldMessage = 'The CustomerPool cannot be deleted while it holds Customers or CustomerGroups (1)';
+const heldMessage =
+    'The CustomerPool cannot be deleted while it holds Customers, CustomerGroups or other accounts (1)';
 
 function decodeId(id: string): number {
     return Number(id.replace('T_', ''));
@@ -310,6 +314,48 @@ describe('CustomerPool Admin API', () => {
                 input: { id: orderChannelId, customerPoolId: poolId },
             }),
         ).rejects.toThrow('the Store has 0 Customers and 1 Order');
+    });
+
+    // An Order which belongs to the Store by its storeId alone, such as one whose Channel rows are gone
+    it('refuses a pool change once the Store has an Order outside its Channel', async () => {
+        const storeId = await addStore('with-store-order');
+        const { createDraftOrder } = await inChannel('with-store-order', () =>
+            adminClient.query(createDraftOrderDocument),
+        );
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.createQueryBuilder()
+            .relation(Order, 'channels')
+            .of(decodeId(createDraftOrder.id))
+            .remove(decodeId(storeId));
+        await expect(
+            adminClient.query(updateChannelDocument, {
+                input: { id: storeId, customerPoolId: poolId },
+            }),
+        ).rejects.toThrow('the Store has 0 Customers and 1 Order');
+    });
+
+    it('refuses a pool change once a PriceList of the Store targets accounts of its pool', async () => {
+        const storeId = await addStore('with-price-list');
+        const rawConnection = server.app.get(TransactionalConnection).rawConnection;
+        const priceList = await rawConnection.getRepository(PriceList).save(
+            new PriceList({
+                name: 'Members',
+                code: 'members',
+                currencyCode: CurrencyCode.USD,
+                ownerStoreId: decodeId(storeId),
+            }),
+        );
+        await rawConnection
+            .getRepository(PriceListTarget)
+            .save(new PriceListTarget({ priceListId: priceList.id, type: 'customerGroup', targetId: '1' }));
+        await expect(
+            adminClient.query(updateChannelDocument, {
+                input: { id: storeId, customerPoolId: poolId },
+            }),
+        ).rejects.toThrow(
+            'the Store still references accounts of its current CustomerPool in: price_list_target',
+        );
     });
 
     it('counts a soft-deleted Customer for a pool change', async () => {
