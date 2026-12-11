@@ -8,3 +8,5 @@ packages/dashboard/src/app/routeTree.gen.ts
 
 # Handlebars templates whose layout is the rendered Markdown
 packages/create/templates/*.hbs
+
+.nx/self-healing

@@ -28,7 +28,7 @@ const NX_PLUGIN_PROJECT = 'nx-plugin';
  * Each project depends on this plugin, so that `nx affected` includes the plugin
  * packages when the plugin or its shared Vitest config changes.
  *
- * @type {import('@nx/devkit').CreateNodesV2}
+ * @type {import('@nx/devkit').CreateNodes}
  */
 const createNodesV2 = [
     PLUGIN_FILE_GLOB,
