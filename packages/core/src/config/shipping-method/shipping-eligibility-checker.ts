@@ -95,7 +95,7 @@ export class ShippingEligibilityChecker<
         // The args are part of the hash, so that a change to them runs the check again
         const inputHash = createHash('sha256').update(JSON.stringify({ input, args })).digest('base64');
         const lastCheck = await this.cacheService.get<LastCheck>(cacheKey);
-        if (lastCheck?.inputHash === inputHash && typeof lastCheck.eligible === 'boolean') {
+        if (lastCheck?.inputHash === inputHash) {
             return lastCheck.eligible;
         }
         const eligible = await this.checkFn(ctx, order, argValues, method);
@@ -113,7 +113,7 @@ export class ShippingEligibilityChecker<
      */
     private getLastCheckCacheKey(ctx: RequestContext, order: Order, method: ShippingMethod) {
         const sessionId = ctx.session?.id;
-        if (sessionId == null || sessionId === '' || order?.id == null || method?.id == null) {
+        if (!sessionId || order.id == null || method.id == null) {
             return;
         }
         const storeId = ctx.store?.id ?? order.storeId ?? '';

@@ -187,6 +187,19 @@ describe('ShippingEligibilityChecker', () => {
         expect(checkSpy).toHaveBeenCalledTimes(2);
     });
 
+    it('bypasses the cache for a request without a session', async () => {
+        const checkSpy = vi.fn(() => false);
+        const checker = await createChecker(checkSpy);
+        const ctx = createCtx({ storeId: 1, marketId: 10 });
+        const order = new Order({ id: 100, shippingAddress: { countryCode: 'GB' } });
+        const method = shippingMethod({ id: 1 });
+
+        expect(await checker.check(ctx, order, [], method)).toBe(false);
+        expect(await checker.check(ctx, order, [], method)).toBe(false);
+        expect(checkSpy).toHaveBeenCalledTimes(2);
+        expect(cacheService.set).not.toHaveBeenCalled();
+    });
+
     it('bypasses the cache for unsaved mock orders or shipping methods without an id', async () => {
         const checkSpy = vi.fn(() => false);
         const checker = await createChecker(checkSpy);
