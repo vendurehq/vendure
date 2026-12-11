@@ -59,7 +59,7 @@ function getE2eSlot() {
     const slot = slotFromEnv(process.env);
     if (slot === undefined) {
         throw new Error(
-            'No e2e slot is leased for this process. The e2e Vitest config (e2e-common/vitest.config.mts) ' +
+            'No e2e slot is leased for this process. The e2e Vitest config (tools/e2e/vitest.config.mts) ' +
                 'and the dashboard Playwright config lease one in their top-level process. ' +
                 'Run the tests through them, or set E2E_SLOT.',
         );
@@ -280,7 +280,9 @@ function releaseSlotFile(slotDir, slot) {
 /**
  * Code from before leases claims a slot for a checkout and keeps it until the checkout folder is
  * deleted. Its slot file holds the path of the checkout. That claim is still live when the folder
- * exists and its code still claims slots that way.
+ * exists and its code still claims slots that way. The checkout can have newer code since its
+ * claim. Checkouts on current code keep this file at `tools/e2e/e2e-slot.js`. Checkouts on older
+ * code keep it at `e2e-common/e2e-slot.js`. Read both.
  *
  * @param {string} owner
  * @return {boolean}
@@ -289,7 +291,9 @@ function isOldClaimLive(owner) {
     if (!fs.existsSync(owner)) {
         return false;
     }
-    const ownerCode = readFile(path.join(owner, 'e2e-common', 'e2e-slot.js'));
+    const ownerCode =
+        readFile(path.join(owner, 'tools', 'e2e', 'e2e-slot.js')) ??
+        readFile(path.join(owner, 'e2e-common', 'e2e-slot.js'));
     return ownerCode === undefined || !ownerCode.includes(LEASE_CODE_MARKER);
 }
 

@@ -16,8 +16,8 @@ import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { ResultOf } from './graphql/graphql-admin';
 import {

@@ -75,7 +75,7 @@
             "inputs": [
                 "default",
                 "^production",
-                "{workspaceRoot}/e2e-common/**/*",
+                "{workspaceRoot}/tools/e2e/**/*",
                 "{workspaceRoot}/.github/workflows/build_and_test.yml",
                 { "env": "DB" },
                 { "runtime": "node --version" }

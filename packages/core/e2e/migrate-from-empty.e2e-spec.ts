@@ -5,7 +5,7 @@ import path from 'path';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { getDbConfig, TEST_SETUP_TIMEOUT_MS } from '../../../e2e-common/test-config';
+import { getDbConfig, TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 
 /**
  * Exercises the `--from-empty` shadow-database provisioning against the real server databases

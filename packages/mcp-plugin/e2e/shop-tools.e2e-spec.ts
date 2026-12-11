@@ -42,7 +42,7 @@ import {
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { awaitRunningJobs } from '../../core/e2e/utils/await-running-jobs';
 import { withRequestContextOverrides } from '../src/request-context-overrides';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';

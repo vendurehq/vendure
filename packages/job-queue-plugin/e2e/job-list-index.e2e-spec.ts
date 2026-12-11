@@ -3,7 +3,7 @@ import { Queue } from 'bullmq';
 import Redis from 'ioredis';
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { withE2eSlot } from '../../../e2e-common/e2e-slot';
+import { withE2eSlot } from '@tools/e2e/e2e-slot';
 import { JobListIndexService } from '../src/bullmq/job-list-index.service';
 
 const PREFIX = withE2eSlot('job-index-migration-test');

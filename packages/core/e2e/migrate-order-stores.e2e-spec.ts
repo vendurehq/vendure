@@ -2,7 +2,7 @@ import { migrateOrdersToStores, TransactionalConnection } from '@vendure/core';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { LoadedFixture, loadFixture, regions, v3ChannelFixtures } from './fixtures/v3-channels';
 import {

@@ -2,8 +2,8 @@ import { mergeConfig } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 
-import { initialData } from '../../../e2e-common/e2e-initial-data';
-import { testConfig } from '../../../e2e-common/test-config';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { testConfig } from '@tools/e2e/test-config';
 
 import { TestOwnerColumnsPlugin } from './fixtures/test-plugins/owner-columns-test-plugin';
 import { describeOwnerColumnsSuite } from './utils/owner-columns-suite';

@@ -89,7 +89,8 @@
     "re2"
   ],
   "workspaces": [
-    "packages/*"
+    "packages/*",
+    "tools/e2e"
   ],
   "commitlint": {
     "extends": [

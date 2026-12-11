@@ -35,7 +35,7 @@ import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ISO_COUNTRIES } from '../src/data-import/presets/iso-countries';
 
 import { graphql } from './graphql/graphql-admin';

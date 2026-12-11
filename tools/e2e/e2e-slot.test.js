@@ -176,21 +176,28 @@ test('keeps the slots that checkouts on older code claimed, and takes the stale 
     const live = createOldCheckout();
     const deleted = createOldCheckout();
     const updated = createOldCheckout();
+    const moved = createOldCheckout();
     fs.writeFileSync(path.join(slotDir, '1'), live);
     fs.writeFileSync(path.join(slotDir, '2'), deleted);
     fs.writeFileSync(path.join(slotDir, '3'), updated);
+    fs.writeFileSync(path.join(slotDir, '4'), moved);
     fs.rmSync(deleted, { recursive: true });
     // This checkout now runs the leasing code, so it no longer uses its old claim.
     fs.writeFileSync(path.join(updated, 'e2e-common', 'e2e-slot.js'), `// ${LEASE_CODE_MARKER}`);
+    // This checkout runs the leasing code from its new folder `tools/e2e`.
+    fs.rmSync(path.join(moved, 'e2e-common'), { recursive: true });
+    fs.mkdirSync(path.join(moved, 'tools', 'e2e'), { recursive: true });
+    fs.writeFileSync(path.join(moved, 'tools', 'e2e', 'e2e-slot.js'), `// ${LEASE_CODE_MARKER}`);
 
     const a = await acquireSlot({ slotDir, lockBasePort: basePort });
     const b = await acquireSlot({ slotDir, lockBasePort: basePort });
     const c = await acquireSlot({ slotDir, lockBasePort: basePort });
-    assert.deepEqual([a.slot, b.slot, c.slot], [2, 3, 4]);
+    const d = await acquireSlot({ slotDir, lockBasePort: basePort });
+    assert.deepEqual([a.slot, b.slot, c.slot, d.slot], [2, 3, 4, 5]);
     assert.equal(fs.readFileSync(path.join(slotDir, '1'), 'utf8'), live);
     // Code from before leases keeps a slot whose file holds an existing path.
     assert.ok(fs.existsSync(fs.readFileSync(path.join(slotDir, '2'), 'utf8')));
-    [a, b, c].forEach(lease => lease.release());
+    [a, b, c, d].forEach(lease => lease.release());
     assert.equal(fs.readFileSync(path.join(slotDir, '1'), 'utf8'), live);
 });
 

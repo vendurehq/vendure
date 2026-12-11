@@ -2,10 +2,10 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { getDashboardE2ePorts, leaseE2eSlot } =
-    require('../../../e2e-common/e2e-slot.js') as typeof import('../../../e2e-common/e2e-slot.js');
+    require('@tools/e2e/e2e-slot') as typeof import('@tools/e2e/e2e-slot');
 
 /**
- * The ports come from the e2e slot of this run (see e2e-common/e2e-slot.js), so that the dashboard
+ * The ports come from the e2e slot of this run (see tools/e2e/e2e-slot.js), so that the dashboard
  * e2e tests of several runs can run at the same time.
  *
  * The Playwright config imports this file first in the top-level process, which leases the slot

@@ -14,7 +14,7 @@ import gql from 'graphql-tag';
 import { randomBytes } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '../../../e2e-common/test-config';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { McpToolCallLog } from '../src/entities/mcp-tool-call-log.entity';
 import { LOCAL_TRUST_SESSION_STRATEGY } from '../src/local-trust/local-trust.service';
 import { McpPlugin } from '../src/plugin';
