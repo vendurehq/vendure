@@ -2,14 +2,16 @@ import { Type } from '@vendure/common/lib/shared-types';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { RequestContext } from '../../../api/common/request-context';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
 import { coreEntitiesMap } from '../../../entity/entities';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
 import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
-import { StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
+import { ChannelAssignmentService } from './channel-assignment.service';
 import { StoreCatalogCondition, storeCatalogCondition } from './store-catalog-membership';
 
 /**
@@ -105,5 +107,27 @@ describe('storeCatalogCondition() with a known globalCatalog', () => {
         expect((await idsOf(Product, 1, 'member', StoreGlobalCatalog.ALL)).ids).toEqual([1, 2, 4]);
         expect((await idsOf(Product, 2, 'member', StoreGlobalCatalog.SELECTED)).ids).toEqual([1, 3, 4]);
         expect((await idsOf(Product, 2, 'listed', StoreGlobalCatalog.SELECTED)).ids).toEqual([3, 4]);
+    });
+
+    // The value given is trusted over the Store's row: an API request's Store is at most
+    // channelCacheTtl old. A job's context does not give it, so its condition reads the row.
+    it('uses the globalCatalog given, even when the Store row has changed since', async () => {
+        expect((await idsOf(Product, 2, 'member', StoreGlobalCatalog.ALL)).ids).toEqual([1, 3, 4]);
+        expect((await idsOf(Product, 1, 'implicit', StoreGlobalCatalog.SELECTED)).ids).toEqual([2]);
+        expect((await idsOf(Product, 1, 'implicit')).ids).toEqual([1, 2, 4]);
+    });
+
+    it('prunes for an API request in the Store only, never for a job or another Store', () => {
+        const service = Object.create(ChannelAssignmentService.prototype) as ChannelAssignmentService;
+        const store = new Store({ id: 2, globalCatalog: StoreGlobalCatalog.SELECTED });
+        const ctxOf = (req: unknown) => ({ req, store }) as unknown as RequestContext;
+        const conditionFor = (ctx: RequestContext, storeId: number) => {
+            const qb = dataSource.getRepository(Product).createQueryBuilder('e');
+            return service.storeCatalogCondition(qb, Product, 'e', storeId, 'member', ctx) as string;
+        };
+
+        expect(conditionFor(ctxOf({}), 2)).not.toMatch(/globalCatalog/);
+        expect(conditionFor(ctxOf(undefined), 2)).toMatch(/globalCatalog/);
+        expect(conditionFor(ctxOf({}), 1)).toMatch(/globalCatalog/);
     });
 });

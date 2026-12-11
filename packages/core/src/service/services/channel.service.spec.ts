@@ -5,10 +5,21 @@ import { RequestContext } from '../../api/common/request-context';
 import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
 import { Channel } from '../../entity/channel/channel.entity';
 import { ListingStatus } from '../../entity/listing/listing.entity';
+import { Market } from '../../entity/market/market.entity';
+import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { ChannelEvent } from '../../event-bus/events/channel-event';
 import { ListingEvent } from '../../event-bus/events/listing-event';
+import { MarketEvent } from '../../event-bus/events/market-event';
+import { SalesChannelEvent } from '../../event-bus/events/sales-channel-event';
+
+import { catalogLinksExist } from '../helpers/channel-enabled-checker/catalog-gates';
 
 import { ChannelService } from './channel.service';
+
+vi.mock('../helpers/channel-enabled-checker/catalog-gates', async importOriginal => ({
+    ...(await importOriginal<typeof import('../helpers/channel-enabled-checker/catalog-gates')>()),
+    catalogLinksExist: vi.fn(() => Promise.resolve(true)),
+}));
 
 /**
  * Unit tests for the per-process Channel cache (#988). Each test counts the queries which reach
@@ -22,6 +33,8 @@ describe('ChannelService cache', () => {
     let subscribedEvent: unknown;
     let onChannelEvent: () => void;
     let onListingEvent: () => void;
+    let onMarketEvent: () => void;
+    let onSalesChannelEvent: () => void;
     /** The `sellerId:storeId` pairs with an APPROVED Listing */
     let approvedListings: Set<string>;
     let queryRunnerModes: string[];
@@ -180,6 +193,12 @@ describe('ChannelService cache', () => {
                     }
                     if (type === ListingEvent) {
                         onListingEvent = fn;
+                    }
+                    if (type === MarketEvent) {
+                        onMarketEvent = fn;
+                    }
+                    if (type === SalesChannelEvent) {
+                        onSalesChannelEvent = fn;
                     }
                 },
             }),
@@ -407,6 +426,34 @@ describe('ChannelService cache', () => {
             await service.getStoreMarkets(undefined, 2);
 
             expect(marketQueries()).toHaveLength(2);
+        });
+    });
+
+    // The catalog gates of every Shop API request
+    describe('hasCatalogLinks', () => {
+        beforeEach(() => {
+            vi.mocked(catalogLinksExist).mockClear();
+        });
+
+        it('reads whether a Market or SalesChannel has links once each', async () => {
+            expect(await service.hasCatalogLinks(undefined, Market, 2)).toBe(true);
+            expect(await service.hasCatalogLinks(undefined, Market, 2)).toBe(true);
+            expect(await service.hasCatalogLinks(undefined, SalesChannel, 2)).toBe(true);
+
+            expect(vi.mocked(catalogLinksExist).mock.calls.map(c => [c[1], c[2], c[3]])).toEqual([
+                [Market, 2, ['excludedProducts', 'excludedVariants']],
+                [SalesChannel, 2, ['assortmentProducts', 'assortmentVariants']],
+            ]);
+        });
+
+        it('reads again when a MarketEvent or SalesChannelEvent is published', async () => {
+            await service.hasCatalogLinks(undefined, Market, 2);
+            onMarketEvent();
+            await service.hasCatalogLinks(undefined, Market, 2);
+            onSalesChannelEvent();
+            await service.hasCatalogLinks(undefined, Market, 2);
+
+            expect(catalogLinksExist).toHaveBeenCalledTimes(3);
         });
     });
 

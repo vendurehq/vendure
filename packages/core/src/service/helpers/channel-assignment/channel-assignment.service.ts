@@ -300,9 +300,11 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      *   Product or Collection, a Listing that is not `APPROVED` for a ProductVariant. The Shop API
      *   also requires the entity's own `enabled` flag, where it has one.
      *
-     * When `ctx` is in the Store, the condition takes the Store's `globalCatalog` from `ctx.store`
-     * rather than reading the Store's row, which gives a simpler plan for a `SELECTED` Store. Leave
-     * it out when the Store's `globalCatalog` may have changed since the context was created.
+     * When `ctx` is an API request's context in the Store, the condition takes the Store's
+     * `globalCatalog` from `ctx.store` rather than reading the Store's row, which gives a simpler
+     * plan for a `SELECTED` Store. That value can be up to `channelCacheTtl` old on another
+     * instance after the Store changes. A job's context always reads the row. Leave `ctx` out
+     * where the condition must see a change made earlier in the same request.
      *
      * @since 4.0.0
      */
@@ -1688,9 +1690,12 @@ export function validateChannelAssignmentMetadata(
 }
 
 /**
- * The `globalCatalog` of the Store, when the context is in it.
+ * The `globalCatalog` of the Store, when the context is an API request's in that Store. Its Store
+ * comes from the per-process Store cache when the request starts, so it is at most
+ * `channelCacheTtl` old. A job's or a hand-built context may carry an older Store, so its
+ * condition reads the Store's row.
  */
 function knownGlobalCatalog(ctx: RequestContext | undefined, storeId: ID): StoreGlobalCatalog | undefined {
-    const store = ctx?.store;
+    const store = ctx?.req ? ctx.store : undefined;
     return store && idsAreEqual(store.id, storeId) ? store.globalCatalog : undefined;
 }

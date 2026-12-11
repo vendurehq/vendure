@@ -1577,4 +1577,69 @@ describe('RequestContextService', () => {
             expect(globalAdminCtx.serialize()._isAuthorized).toBe(true);
         });
     });
+
+    // The Store's Channel and SalesChannels come from the ChannelService caches
+    describe('forOrderMarket()', () => {
+        const thirdSalesChannel = new SalesChannel({
+            id: '3',
+            storeId: '2',
+            code: 'third',
+            token: 'token-3',
+        });
+
+        function adminCtx() {
+            return new RequestContext({
+                apiType: 'admin',
+                channel,
+                ...fullMirror(),
+                isAuthorized: true,
+                authorizedAsOwnerOnly: false,
+            });
+        }
+
+        it("scopes to the Order's Store, Market and SalesChannel without querying the database", async () => {
+            const { service, channelService, connection } = createService(
+                fullMirror(),
+                2,
+                secondMirror(),
+                undefined,
+                [],
+                [thirdSalesChannel],
+            );
+            const ctx = adminCtx();
+
+            const result = await service.forOrderMarket(ctx, {
+                storeId: '2',
+                marketId: '2',
+                salesChannelId: '3',
+            });
+
+            expect(channelService.getChannelOfStore).toHaveBeenCalledWith(ctx, '2');
+            expect(channelService.getStoreSalesChannels).toHaveBeenCalledWith(ctx, '2');
+            expect(connection.getRepository).not.toHaveBeenCalled();
+            expect(result.storeId).toBe('2');
+            expect(result.marketId).toBe('2');
+            expect(result.salesChannelId).toBe('3');
+        });
+
+        it("keeps the Store's SalesChannel when the Order's is no longer one of the Store's", async () => {
+            const { service } = createService(
+                fullMirror(),
+                2,
+                secondMirror(),
+                undefined,
+                [],
+                [thirdSalesChannel],
+            );
+
+            const result = await service.forOrderMarket(adminCtx(), {
+                storeId: '2',
+                marketId: '2',
+                salesChannelId: '99',
+            });
+
+            expect(result.storeId).toBe('2');
+            expect(result.salesChannelId).toBe('2');
+        });
+    });
 });

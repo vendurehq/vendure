@@ -414,12 +414,19 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
                 `(SELECT ${this.dialect.idArray(`c.${e('collectionId')}`)} FROM ${table(SearchItemCollection)} c WHERE ${ofPage('c')}) AS ${e('collectionIds')}`,
                 `(SELECT ${this.dialect.idArray(`s.${e('storeId')}`)} FROM ${table(SearchPrice)} s WHERE ${storeIdsWhere}) AS ${e('storeIds')}`,
             ];
+            // The stats are computed once: Postgres and SQLite would otherwise evaluate the joined
+            // row again for each row of the page. MySQL and MariaDB have no such hint, and
+            // materialise the aggregate once anyway.
+            const type = this.connection.rawConnection.options.type;
+            const materialized =
+                type === 'mysql' || type === 'mariadb' || type === 'aurora-mysql' ? '' : 'MATERIALIZED ';
+            ctes.push(`stats AS ${materialized}(${statsRow})`);
             // One row per item of the page, or one empty row when the page is empty. The stats are
             // on the first row only, so the JSON of the counts is not repeated on every row.
             sql =
                 `WITH ${ctes.join(', ')} SELECT stats.*, paged.*, ${lists.join(', ')} ` +
                 `FROM (SELECT 1 AS one) o LEFT JOIN paged ON 1 = 1 ` +
-                `LEFT JOIN (${statsRow}) stats ON paged.rn = 1 OR paged.rn IS NULL ORDER BY paged.rn`;
+                `LEFT JOIN stats ON paged.rn = 1 OR paged.rn IS NULL ORDER BY paged.rn`;
         } else {
             sql = `WITH ${ctes.join(', ')} ${statsRow}`;
         }
