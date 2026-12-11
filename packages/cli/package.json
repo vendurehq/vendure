@@ -77,7 +77,19 @@
             "scope:tool"
         ],
         "targets": {
-            "ci": {}
+            "ci": {},
+            "test": {
+                "dependsOn": [
+                    "build",
+                    "^build",
+                    {
+                        "projects": [
+                            "@vendure/testing"
+                        ],
+                        "target": "build"
+                    }
+                ]
+            }
         }
     }
 }
