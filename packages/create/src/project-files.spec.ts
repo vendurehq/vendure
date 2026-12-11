@@ -4,11 +4,18 @@ import path from 'node:path';
 import semver from 'semver';
 import { describe, expect, it } from 'vitest';
 
-import { CLOUD_PACKAGE_RANGE, TYPEORM_VERSION } from './constants.js';
+import {
+    CLOUD_PACKAGE_RANGE,
+    NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE,
+    NESTJS_GRAPHQL_VERSION,
+    TYPEORM_VERSION,
+    TYPESCRIPT_VERSION,
+} from './constants.js';
 import { getPackageManagerInfo } from './package-manager.js';
 import {
     buildCreateRecord,
     getNextCommands,
+    getNpmOverrides,
     getServerPackageJson,
     getWorkspaceRootPackageJson,
     renderReadme,
@@ -118,6 +125,44 @@ describe('getServerPackageJson()', () => {
     it('carries the build-script allowlist only at the root', () => {
         expect(getServerPackageJson(serverInput)).toHaveProperty('allowScripts');
         expect(getServerPackageJson({ ...serverInput, isRoot: false })).not.toHaveProperty('allowScripts');
+    });
+
+    it('installs TypeScript 7.1 and no ts-node', () => {
+        const pkg = getServerPackageJson(serverInput) as any;
+        expect(pkg.devDependencies.typescript).toBe(TYPESCRIPT_VERSION);
+        expect(pkg.devDependencies['ts-node']).toBeUndefined();
+    });
+
+    // With TypeScript 7 in the project, npm nests @nestjs/graphql (whose optional typescript peer
+    // excludes 7) under @vendure/core unless the project declares it. The range must match core's
+    // range so that npm keeps a single copy.
+    it('declares @nestjs/graphql for npm only, with the same range as @vendure/core', () => {
+        const corePackageJson = JSON.parse(
+            fs.readFileSync(path.join(import.meta.dirname, '../../core/package.json'), 'utf-8'),
+        );
+        expect(NESTJS_GRAPHQL_VERSION).toBe(corePackageJson.dependencies['@nestjs/graphql']);
+        expect((getServerPackageJson(serverInput) as any).dependencies['@nestjs/graphql']).toBe(
+            NESTJS_GRAPHQL_VERSION,
+        );
+        for (const packageManager of ['pnpm', 'yarn', 'bun'] as const) {
+            const pkg = getServerPackageJson({ ...serverInput, packageManager }) as any;
+            expect(pkg.dependencies['@nestjs/graphql']).toBeUndefined();
+        }
+    });
+
+    it("overrides @nestjs/graphql's TypeScript peer at the root of npm projects only", () => {
+        const overrides = {
+            '@nestjs/graphql': { typescript: `${NESTJS_GRAPHQL_TYPESCRIPT_PEER_RANGE} || ${TYPESCRIPT_VERSION}` },
+        };
+        expect(getNpmOverrides('npm')).toEqual({ overrides });
+        expect((getServerPackageJson(serverInput) as any).overrides).toEqual(overrides);
+        expect(getServerPackageJson({ ...serverInput, isRoot: false })).not.toHaveProperty('overrides');
+        expect(
+            (getWorkspaceRootPackageJson('my-shop', getPackageManagerInfo('npm'), '4.0.0') as any).overrides,
+        ).toEqual(overrides);
+        for (const packageManager of ['pnpm', 'yarn', 'bun'] as const) {
+            expect(getNpmOverrides(packageManager)).toEqual({});
+        }
     });
 });
 

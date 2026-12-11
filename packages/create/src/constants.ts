@@ -54,7 +54,6 @@ export const VITE_VERSION = '^8.3.5';
 /** The local services `vendure dev` starts are PostgreSQL and Redis, reached through these. */
 export const PG_VERSION = '^8.16.0';
 export const IOREDIS_VERSION = '^5.3.2';
-export const TS_NODE_VERSION = '^10.9.2';
 export const TYPES_NODE_VERSION = '^22.20.1';
 /**
  * `concurrently` runs the monorepo root's `dev` script. The major is pinned because its
