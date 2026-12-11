@@ -14,12 +14,7 @@ import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 import { RoleService } from '../../services/role.service';
 import { canActForSeller, getSellerActingScope } from '../seller-access/seller-access';
-import {
-    getDefaultCreateOwner,
-    getStoreIdOfContext,
-    isReadableOwned,
-    OwnerColumnValues,
-} from '../utils/owner-scope';
+import { getDefaultCreateOwner, isReadableOwned, OwnerColumnValues } from '../utils/owner-scope';
 
 /**
  * @description
@@ -162,7 +157,8 @@ export class OwnerAccessChecker {
             const defaultOwner: OwnerColumnValues =
                 allowedKinds.includes(OwnerKind.GLOBAL) || ctx.isSellerContext
                     ? getDefaultCreateOwner(ctx)
-                    : { ownerStoreId: getStoreIdOfContext(ctx), ownerSellerId: null };
+                    : // Throws in a context without a Store: the owner is never guessed
+                      { ownerStoreId: ctx.storeId, ownerSellerId: null };
             assertSellerOwnerAllowed(defaultOwner, { allowedKinds });
             return this.assertCanCreateFor(ctx, defaultOwner, permissions);
         }

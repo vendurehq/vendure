@@ -134,7 +134,10 @@ export class EntityDuplicatorService {
             .createQueryBuilder('entity')
             .where('entity.id = :id', { id });
         if (readsSellerRowsOnly(ctx)) {
-            restrictToSellerRows(qb, ctx, 'entity');
+            // An entity type which a Seller cannot own has no rows of the Seller
+            if (!restrictToSellerRows(qb, ctx, 'entity')) {
+                throw new EntityNotFoundError(entityName, id);
+            }
         } else {
             // A global context without a Store reads every Store's entities
             const storeId = getCatalogStoreIdOfRead(ctx);

@@ -188,7 +188,7 @@ import {
     isSameSeller,
     totalCoveredByPayments,
 } from '../helpers/utils/order-utils';
-import { getStoreIdOfContext, getStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 import { saveSurchargePrices } from '../helpers/utils/save-surcharge-prices';
@@ -1230,7 +1230,7 @@ export class OrderService implements OnApplicationBootstrap {
         if (stockLocationId != null) {
             const storeIds = await this.stockLocationService.getStoreStockLocationIds(
                 ctx,
-                getStoreIdOfContext(ctx),
+                order.storeId ?? ctx.storeId,
             );
             if (!storeIds.some(id => idsAreEqual(id, stockLocationId))) {
                 throw new EntityNotFoundError('StockLocation', stockLocationId);

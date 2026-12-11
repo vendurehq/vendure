@@ -30,6 +30,7 @@ import {
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { channelIdsOfEntity } from './utils/channel-ids-of-entity';
 import { storeScope } from './utils/role-scope';
 
 /**
@@ -775,17 +776,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 });
                 return facetValues.items.map(v => v.code).sort();
             };
-            // The Channel rows hold the Store-scoped custom field values; the mutations write them
-            const channelIdsOfFacet = async () => {
-                const facet = await server.app
-                    .get(TransactionalConnection)
-                    .rawConnection.getRepository(Facet)
-                    .findOneOrFail({
-                        where: { id: Number(globalFacetId.replace('T_', '')) },
-                        relations: { channels: true },
-                    });
-                return facet.channels.map(channel => `T_${channel.id}`);
-            };
+            // The mutations write the Channel rows, which hold the Store-scoped custom field values
             expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
 
             adminClient.setChannelToken(STORE_A_TOKEN);
@@ -793,7 +784,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 input: { facetIds: [globalFacetId], channelId: storeBId, force: true },
             });
             expect(removeFacetsFromChannel).toEqual([expect.objectContaining({ id: globalFacetId })]);
-            expect(await channelIdsOfFacet()).not.toContain(storeBId);
+            expect(await channelIdsOfEntity(server, Facet, globalFacetId)).not.toContain(storeBId);
             expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
 
             adminClient.setChannelToken(STORE_A_TOKEN);
@@ -801,7 +792,7 @@ describe('Catalog owners: Facets, FacetValues, Assets and Collections', () => {
                 input: { facetIds: [globalFacetId], channelId: storeBId },
             });
             expect(assignFacetsToChannel).toEqual([expect.objectContaining({ id: globalFacetId })]);
-            expect(await channelIdsOfFacet()).toContain(storeBId);
+            expect(await channelIdsOfEntity(server, Facet, globalFacetId)).toContain(storeBId);
             expect(await valueCodesInB()).toEqual(['acme', 'b-only']);
         });
     });

@@ -45,6 +45,7 @@ import {
     updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
+import { channelIdsOfEntity } from './utils/channel-ids-of-entity';
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
@@ -673,19 +674,6 @@ describe('Facet resolver', () => {
             expect(createFacetValues.map(v => v.code)).toEqual(['channel-brand']);
         });
 
-        // The Channel rows of the Facet, which hold its Store-scoped custom field values. Reads
-        // ignore them, as the owner decides where a Facet is read.
-        async function channelIdsOfFacet(id: string) {
-            const facet = await server.app
-                .get(TransactionalConnection)
-                .rawConnection.getRepository(Facet)
-                .findOneOrFail({
-                    where: { id: Number(id.replace('T_', '')) },
-                    relations: { channels: true },
-                });
-            return facet.channels.map(channel => `T_${channel.id}`);
-        }
-
         it('removing from channel with error', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: before } = await adminClient.query(getFacetListSimpleDocument);
@@ -713,7 +701,7 @@ describe('Facet resolver', () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
             expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
-            expect(await channelIdsOfFacet(createdFacet.id)).toContain(secondStore.storeId);
+            expect(await channelIdsOfEntity(server, Facet, createdFacet.id)).toContain(secondStore.storeId);
         });
 
         // The Store owns the Facet, so it still reads it without the Channel row
@@ -736,7 +724,9 @@ describe('Facet resolver', () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
             expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
-            expect(await channelIdsOfFacet(createdFacet.id)).not.toContain(secondStore.storeId);
+            expect(await channelIdsOfEntity(server, Facet, createdFacet.id)).not.toContain(
+                secondStore.storeId,
+            );
         });
 
         it('assigning to channel', async () => {
@@ -757,7 +747,7 @@ describe('Facet resolver', () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
             expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
-            expect(await channelIdsOfFacet(createdFacet.id)).toContain(secondStore.storeId);
+            expect(await channelIdsOfEntity(server, Facet, createdFacet.id)).toContain(secondStore.storeId);
         });
     });
 

@@ -37,7 +37,7 @@ import {
     STORE_OR_SELLER_OWNED,
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { RequestContextService } from '../helpers/request-context/request-context.service';
-import { getStoreIdOfChannel, getStoreIdOfContext, getStoreIdOfRead } from '../helpers/utils/owner-scope';
+import { getStoreIdOfChannel, getStoreIdOfRead } from '../helpers/utils/owner-scope';
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
 
@@ -79,10 +79,15 @@ export class StockLocationService {
      *
      * @since 4.0.0
      */
-    getUsableStockLocationIds(ctx: RequestContext, sellerId: ID | null = null): Promise<ID[]> {
-        // Order work runs in a context of the Order's Market (RequestContextService.forOrder)
+    async getUsableStockLocationIds(ctx: RequestContext, sellerId: ID | null = null): Promise<ID[]> {
+        if (ctx.isSellerContext && !ctx.store) {
+            // A Seller context without a Store sells only the Seller's own offer, from its own locations
+            return this.getSellerStockLocationsLoader(ctx).load(sellerId ?? ctx.sellerId);
+        }
+        // Order work runs in a context of the Order's Market (RequestContextService.forOrder).
+        // Throws in a global context without a Store.
         return this.getOfferStockLocationIds(ctx, {
-            storeId: getStoreIdOfContext(ctx),
+            storeId: ctx.storeId,
             marketId: ctx.market?.id,
             salesChannelId: ctx.salesChannel?.id,
             sellerId,
@@ -669,7 +674,7 @@ export class StockLocationService {
         if (id == null) {
             return;
         }
-        const storeIds = await this.getStoreStockLocationIds(ctx, order?.storeId ?? getStoreIdOfContext(ctx));
+        const storeIds = await this.getStoreStockLocationIds(ctx, order?.storeId ?? ctx.storeId);
         if (storeIds.some(storeLocationId => idsAreEqual(storeLocationId, id))) {
             return (await this.getAllStockLocations(ctx)).find(location => idsAreEqual(location.id, id));
         }
