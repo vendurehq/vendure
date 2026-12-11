@@ -257,18 +257,30 @@ export function chooseLoginScope(
     });
 }
 
+type GraphQLErrorLike = { extensions?: { code?: unknown; vendureCode?: unknown } };
+
+/** The length of the path of an error in a root field of a query, such as `['activeScope']`. */
+const ROOT_FIELD_PATH_LENGTH = 1;
+
 /**
  * Tells whether the server refused the scope of a request: `'scope'` when the administrator does
  * not cover its Store or Seller, or it does not exist, and `'market'` when the Store has no Market
  * with the scope's code (the error `core.market-code-not-found`). Any other error, such as a
- * network error or another server error, is not a refusal.
+ * network error or another server error, is not a refusal. Neither is an error in a field of the
+ * result, such as a field the administrator lacks the permission to read.
  */
 export function getScopeRefusal(
     error: unknown,
     scope: DashboardScope | undefined,
 ): 'scope' | 'market' | undefined {
-    const extensions = (error as { extensions?: { code?: unknown; vendureCode?: unknown } } | null)
-        ?.extensions;
+    const requestError = error as
+        | (GraphQLErrorLike & { fieldErrors?: Array<GraphQLErrorLike & { path?: readonly unknown[] }> })
+        | null;
+    // A refused scope fails the query's root field, or the whole request with no path
+    const scopeError = requestError?.fieldErrors
+        ? requestError.fieldErrors.find(e => (e.path?.length ?? 0) <= ROOT_FIELD_PATH_LENGTH)
+        : requestError;
+    const extensions = scopeError?.extensions;
     if (extensions?.code === 'FORBIDDEN' || extensions?.code === 'ENTITY_NOT_FOUND') {
         return 'scope';
     }
@@ -296,4 +308,19 @@ export function getSavedScopes(settings: {
         readStoredScope(),
         legacyChannelId ? { kind: 'STORE', storeId: legacyChannelId } : undefined,
     ];
+}
+
+/**
+ * The Store header of a query of the Stores the administrator covers, which lists them whatever
+ * the active scope. The server checks a request which names no Store in the default Store, which
+ * an administrator without a global role assignment may not cover, so they send it in the first
+ * Store they cover. Undefined for a global admin and for an admin of no Store, who send it
+ * without a scope.
+ */
+export function getStoreListHeaders(
+    coverage: ScopeCoverage,
+    storeHeaderKey: string,
+): Record<string, string> | undefined {
+    const firstStoreId = coverage.storeIds[0];
+    return coverage.global || !firstStoreId ? undefined : { [storeHeaderKey]: firstStoreId };
 }

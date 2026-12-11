@@ -16,6 +16,7 @@ import { PagedListState, SCOPE_LIST_PAGE_SIZE, usePagedList } from '@/vdb/hooks/
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { usePermissionScopesByName } from '@/vdb/hooks/use-permission-scopes-by-name.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
 import {
     hasAllowedPermissionInScope,
     hasAllowedPermissionInStore,
@@ -607,6 +608,7 @@ export function useStorePickerOptions(
     const { scope } = useScope();
     const scopesByName = usePermissionScopesByName();
     const isGlobalScope = scope?.kind === 'GLOBAL';
+    const storeHeaders = useStoreListHeaders();
 
     const fetchPage = useCallback(
         async (skip: number, term: string) => {
@@ -619,15 +621,15 @@ export function useStorePickerOptions(
             const result = await api.query(
                 scopeStoreOptionsDocument,
                 { options: { skip, take: SCOPE_LIST_PAGE_SIZE, sort: { id: 'ASC' }, filter } },
-                WITHOUT_SCOPE_HEADERS,
+                storeHeaders,
             );
             return result.stores;
         },
-        [defaultStoreLabel],
+        [defaultStoreLabel, storeHeaders],
     );
 
     const list = usePagedList<StorePickerOption>(
-        ['storePickerOptions', enabled],
+        ['storePickerOptions', enabled, storeHeaders],
         fetchPage,
         enabled,
         searchTerm,

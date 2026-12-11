@@ -36,7 +36,6 @@ const store = (id: string) => ({
     trackInventory: true,
     outOfStockThreshold: 0,
     defaultMarket: market,
-    defaultSalesChannel: { id, token: `token-${id}` },
 });
 const globalAdmin = { global: ['ReadProduct'], stores: [], sellers: [] };
 const storeAdmin = {

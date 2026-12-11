@@ -28,10 +28,6 @@ export const scopeStoreFragment = graphql(
             defaultMarket {
                 ...ScopeMarket
             }
-            defaultSalesChannel {
-                id
-                token
-            }
         }
     `,
     [scopeMarketFragment],

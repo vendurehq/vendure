@@ -37,6 +37,7 @@ const EXCLUDED_PATHS = [
     'framework/nav-menu/remembered-nav-menu.ts',
     'hooks/use-page-actions-slot.ts',
     'graphql/copy-for-agent.ts',
+    'hooks/use-store-list-headers.ts',
 ];
 const LIB_DIR = path.join(__dirname, '..', 'src', 'lib');
 const INDEX_FILE = path.join(LIB_DIR, 'index.ts');

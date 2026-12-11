@@ -8,10 +8,11 @@ import {
     DialogHeader,
     DialogTitle,
 } from '@/vdb/components/ui/dialog.js';
-import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
+import { api } from '@/vdb/graphql/api.js';
 import { scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 
@@ -41,13 +42,13 @@ export async function loadAllStoreOptions(
     return items.slice(0, CHANNEL_COLORS_STORE_LIMIT);
 }
 
-function fetchStoreOptionsPage(skip: number, take: number | undefined): Promise<StoreOptionPage> {
+function fetchStoreOptionsPage(
+    headers: Record<string, string>,
+    skip: number,
+    take: number | undefined,
+): Promise<StoreOptionPage> {
     return api
-        .query(
-            scopeStoreOptionsDocument,
-            { options: { skip, take, sort: { id: 'ASC' } } },
-            WITHOUT_SCOPE_HEADERS,
-        )
+        .query(scopeStoreOptionsDocument, { options: { skip, take, sort: { id: 'ASC' } } }, headers)
         .then(result => result.stores);
 }
 
@@ -60,9 +61,10 @@ interface ChannelColorsDialogProps {
 export function ChannelColorsDialog({ channels, open, onOpenChange }: ChannelColorsDialogProps) {
     const { getColor, canEdit, isAvailable } = useChannelColors();
     const { stores } = useScope();
+    const storeHeaders = useStoreListHeaders();
     const { data: allStoreOptions } = useQuery({
-        queryKey: ['channelColorsDialogStores'],
-        queryFn: () => loadAllStoreOptions(fetchStoreOptionsPage),
+        queryKey: ['channelColorsDialogStores', storeHeaders],
+        queryFn: () => loadAllStoreOptions((skip, take) => fetchStoreOptionsPage(storeHeaders, skip, take)),
         enabled: open && !channels && isAvailable && canEdit,
     });
 
