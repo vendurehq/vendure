@@ -2,6 +2,7 @@
     "name": "@vendure/v4-upgrade-plugin",
     "version": "3.8.2",
     "license": "GPL-3.0-or-later",
+    "private": true,
     "main": "lib/index.js",
     "types": "lib/index.d.ts",
     "files": [
@@ -21,9 +22,6 @@
     },
     "homepage": "https://www.vendure.io/",
     "funding": "https://github.com/sponsors/michaelbromley",
-    "publishConfig": {
-        "access": "public"
-    },
     "peerDependencies": {
         "@vendure/core": ">=3.7.0 <4.0.0-0"
     },
