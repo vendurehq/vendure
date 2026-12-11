@@ -131,7 +131,11 @@ import { ShippingMethodAdminEntityResolver } from './resolvers/entity/shipping-m
 import { ShippingMethodEntityResolver } from './resolvers/entity/shipping-method-entity.resolver';
 import { StockLevelAdminEntityResolver } from './resolvers/entity/stock-level-entity.resolver';
 import { StockLocationAdminEntityResolver } from './resolvers/entity/stock-location-entity.resolver';
-import { StoreAdminEntityResolver, StoreEntityResolver } from './resolvers/entity/store-entity.resolver';
+import {
+    ActiveScopeEntityResolver,
+    StoreAdminEntityResolver,
+    StoreEntityResolver,
+} from './resolvers/entity/store-entity.resolver';
 import { SurchargeEntityResolver } from './resolvers/entity/surcharge-entity.resolver';
 import {
     TaxRateAdminEntityResolver,
@@ -241,6 +245,7 @@ export const entityResolvers = [
 export const adminEntityResolvers = [
     MarketAdminEntityResolver,
     StoreAdminEntityResolver,
+    ActiveScopeEntityResolver,
     SalesChannelAdminEntityResolver,
     ListingEntityResolver,
     ChannelAdminEntityResolver,

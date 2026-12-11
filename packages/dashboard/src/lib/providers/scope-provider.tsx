@@ -55,8 +55,6 @@ export type ScopeMarket = ResultOf<typeof scopeMarketFragment>;
  */
 export type ScopeSeller = ResultOf<typeof scopeSellerFragment>;
 
-type ActiveScopeResult = ResultOf<typeof activeScopeDocument>['activeScope'];
-
 /**
  * @description
  * The active scope of the Dashboard and the means to change it. See {@link useScope}.
@@ -74,8 +72,6 @@ export interface ScopeContextValue {
     market: ScopeMarket | undefined;
     /** The Seller of a Seller scope. */
     seller: ScopeSeller | undefined;
-    /** The SalesChannel of the active scope: the Store's default SalesChannel. */
-    salesChannel: ActiveScopeResult['salesChannel'] | undefined;
     /**
      * True when the server treats the request as global. While Channel exists, that is also the
      * case in the default Store.
@@ -256,7 +252,6 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
             store: active?.store ?? undefined,
             market: active?.market ?? active?.store?.defaultMarket ?? undefined,
             seller: active?.seller ?? undefined,
-            salesChannel: active?.salesChannel ?? undefined,
             isGlobal: active?.isGlobal ?? scope?.kind === 'GLOBAL',
             canUseGlobal: coverage.global,
             coverage,

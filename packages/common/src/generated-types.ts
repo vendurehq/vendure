@@ -32,7 +32,10 @@ export type ActiveScope = {
   isGlobal: Scalars['Boolean']['output'];
   /** The Market of the request: the one its Market header names, or the Store's default */
   market?: Maybe<Market>;
-  /** The SalesChannel of the request: the Store's default SalesChannel in the Admin API */
+  /**
+   * The SalesChannel of the request: the Store's default SalesChannel in the Admin API. Needs
+   * ReadSettings or ReadSalesChannel in its Store, since a SalesChannel carries its token.
+   */
   salesChannel?: Maybe<SalesChannel>;
   seller?: Maybe<Seller>;
   store?: Maybe<Store>;
