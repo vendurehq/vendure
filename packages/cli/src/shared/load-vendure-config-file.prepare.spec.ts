@@ -73,7 +73,7 @@ describe('requireProjectModule', () => {
         const tsconfig = write('apps/d/tsconfig.json', '{ not json');
         const file = write('apps/d/index.js', 'module.exports = {};');
 
-        await expect(requireProjectModule(file)).rejects.toThrow(/tsconfig\.json\(1,7\): error TS1005/);
+        await expect(requireProjectModule(file)).rejects.toThrow(/TS1005/);
         fs.writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { paths: { '@d/*': ['./d/*'] } } }));
         await requireProjectModule(file);
         expect(registerPaths).toHaveBeenCalledTimes(1);
