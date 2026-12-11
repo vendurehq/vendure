@@ -1,6 +1,6 @@
 {
     "name": "@vendure/v4-upgrade-plugin",
-    "version": "3.8.2",
+    "version": "3.8.3",
     "license": "GPL-3.0-or-later",
     "private": true,
     "main": "lib/index.js",
@@ -27,8 +27,8 @@
     },
     "devDependencies": {
         "@types/semver": "^7.5.8",
-        "@vendure/common": "3.8.2",
-        "@vendure/core": "3.8.2",
+        "@vendure/common": "3.8.3",
+        "@vendure/core": "3.8.3",
         "semver": "^7.6.0"
     }
 }
