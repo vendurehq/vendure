@@ -450,10 +450,12 @@ describe('Catalog in a global context without a Store', () => {
         });
         // Each import creates the Facet in its own Store
         expect(
-            products.map(p => ({
-                owner: String(p.ownerStoreId),
-                facets: p.facetValues.map(v => [v.facet.code, v.code, String(v.facet.ownerStoreId)]),
-            })),
+            products
+                .map(p => ({
+                    owner: String(p.ownerStoreId),
+                    facets: p.facetValues.map(v => [v.facet.code, v.code, String(v.facet.ownerStoreId)]),
+                }))
+                .sort((a, b) => a.owner.localeCompare(b.owner)),
         ).toEqual(
             [storeAId, storeBId].map(id => ({
                 owner: id.replace('T_', ''),
