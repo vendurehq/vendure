@@ -1,5 +1,3 @@
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /**
  * #2908: tests the v4.0 trackInventory migration helpers on a database rolled back to
  * the pre-v4 schema, with pre-v4 data: GlobalSettings.trackInventory = false, Channels whose
@@ -8,6 +6,9 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
  * The "generated" schema migration is produced the same way `generateMigration()` does it
  * (`createSchemaBuilder().log()`), so this works on every driver the e2e suite runs on.
  */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';

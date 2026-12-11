@@ -1,6 +1,7 @@
+/* eslint-disable no-console */
+
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-/* eslint-disable no-console */
 import {
     backfillOrderPricingSnapshot,
     DefaultLogger,

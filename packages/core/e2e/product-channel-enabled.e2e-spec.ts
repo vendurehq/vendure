@@ -1,5 +1,3 @@
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 /**
  * Per-channel `enabled` for Products and ProductVariants (#3777).
  *
@@ -9,6 +7,9 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
  *
  * The tests run in order and share the state they set up, like the other e2e specs.
  */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
 import {
     DefaultJobQueuePlugin,

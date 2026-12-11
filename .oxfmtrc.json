@@ -7,9 +7,9 @@
     "arrowParens": "avoid",
     "sortPackageJson": false,
     // The order of the former prettier-plugin-organize-imports: packages, then parent folders,
-    // then the same folder. A comment between imports ends a sorted block, so that a file header
-    // comment such as `/* eslint-disable */` stays at the top, and an import with a comment keeps
-    // its place.
+    // then the same folder. A comment between imports ends a sorted block, so an import with a
+    // comment keeps its place. A file header comment such as `/* eslint-disable */` stays at the
+    // top only when a blank line follows it. Without the blank line, it moves with the first import.
     "sortImports": {
         "partitionByComment": true,
         "groups": [["builtin", "external", "internal", "unknown"], "parent", ["sibling", "index"]]

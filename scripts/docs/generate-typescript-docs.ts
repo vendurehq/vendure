@@ -1,5 +1,6 @@
-import { generateTypescriptDocs, type DocsSectionConfig } from '@vendure-io/docs-generator';
 /* eslint-disable no-console */
+
+import { generateTypescriptDocs, type DocsSectionConfig } from '@vendure-io/docs-generator';
 import fs from 'node:fs';
 import path, { extname } from 'path';
 

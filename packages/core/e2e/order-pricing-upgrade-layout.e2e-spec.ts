@@ -1,5 +1,6 @@
-import { testConfig } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { testConfig } from '@tools/e2e/test-config';
 import { V4_ORDER_PRICING_SNAPSHOT_COLUMNS } from '@vendure/core';
 import { initializeDataSource } from '@vendure/core/dist/connection/initialize-data-source';
 import { writeMigrationFiles } from '@vendure/core/dist/migrate';

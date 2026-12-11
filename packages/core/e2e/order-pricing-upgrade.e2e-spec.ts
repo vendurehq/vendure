@@ -1,5 +1,6 @@
-import { testConfig } from '@tools/e2e/test-config';
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { testConfig } from '@tools/e2e/test-config';
 import {
     backfillOrderPricingSnapshot,
     findTimestampColumnsToMigrate,
