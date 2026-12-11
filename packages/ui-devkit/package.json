@@ -31,6 +31,7 @@
         "build:compiler": "rimraf ./compiler && tsc -p tsconfig.compiler.json",
         "build": "npm run build:client && npm run build:compiler",
         "watch": "rimraf ./lib && rollup -c rollup.config.mjs -w",
+        "test": "vitest --config vitest.config.mts --run",
         "lint": "eslint --fix ."
     },
     "bugs": {
