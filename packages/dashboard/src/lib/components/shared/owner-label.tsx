@@ -20,8 +20,8 @@ const emptyScopes: readonly RoleScope[] = [];
  * @description
  * Names the owner of an entity, or the scope of a role assignment: the global label, the
  * Store's code or the Seller's name. Resolves from {@link useScope}'s already-loaded Stores and
- * Sellers first to avoid per-row lookups, falling back to {@link useScopeLabels} only for ids not
- * yet loaded.
+ * Sellers, and the Seller of the active scope, first to avoid per-row lookups, falling back to
+ * {@link useScopeLabels} only for ids not yet loaded.
  *
  * @docsCategory components
  * @docsPage OwnerLabel
@@ -29,7 +29,7 @@ const emptyScopes: readonly RoleScope[] = [];
  */
 export function OwnerLabel({ owner, globalLabel }: Readonly<OwnerLabelProps>) {
     const { t } = useLingui();
-    const { stores, sellers } = useScope();
+    const { stores, sellers, seller: activeSeller } = useScope();
 
     const cachedLabel = useMemo(() => {
         if (owner.kind === 'GLOBAL') {
@@ -42,13 +42,17 @@ export function OwnerLabel({ owner, globalLabel }: Readonly<OwnerLabelProps>) {
             }
         }
         if (owner.kind === 'SELLER' && owner.sellerId) {
-            const seller = sellers.items.find(s => s.id === owner.sellerId);
+            // The Seller of a Seller scope is known even to an administrator who can't list Sellers
+            const seller =
+                activeSeller?.id === owner.sellerId
+                    ? activeSeller
+                    : sellers.items.find(s => s.id === owner.sellerId);
             if (seller) {
                 return seller.name;
             }
         }
         return undefined;
-    }, [owner, globalLabel, stores.items, sellers.items, t]);
+    }, [owner, globalLabel, stores.items, sellers.items, activeSeller, t]);
 
     const fallbackScopes = useMemo(
         () => (cachedLabel === undefined ? [owner] : emptyScopes),

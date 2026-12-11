@@ -3,12 +3,15 @@ import { describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { Channel } from '../../../entity/channel/channel.entity';
+import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
+import { Facet } from '../../../entity/facet/facet.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { Store } from '../../../entity/store/store.entity';
 
 import {
     canEditOwned,
     getAdminReadChannelId,
+    getFacetValuesHiddenFromContext,
     getReadableOwners,
     getStoreIdOfRead,
     isReadableOwned,
@@ -44,6 +47,28 @@ describe('owner scope in a Seller context', () => {
             expect(isReadableOwned(ctx, otherSellerOwned)).toBe(false);
             expect(isReadableOwned(ctx, storeOwned)).toBe(false);
             expect(isReadableOwned(ctx, globalOwned)).toBe(false);
+        }
+    });
+
+    it('reads the global Facets and FacetValues too, but not those of a Store', () => {
+        const owned = (type: typeof Facet | typeof FacetValue, owner: Partial<Facet>) =>
+            Object.assign(new type(), owner);
+        for (const ctx of [context({ seller: true }), context({ seller: true, store: storeA })]) {
+            for (const type of [Facet, FacetValue]) {
+                expect(isReadableOwned(ctx, owned(type, globalOwned))).toBe(true);
+                expect(isReadableOwned(ctx, owned(type, storeOwned))).toBe(false);
+                expect(isReadableOwned(ctx, owned(type, otherSellerOwned))).toBe(false);
+            }
+        }
+    });
+
+    it('hides from a Seller the FacetValues of a Store, whatever their Channels', () => {
+        const value = (owner: Partial<FacetValue>, channelIds: string[]) =>
+            Object.assign(new FacetValue(), owner, { channels: channelIds.map(id => ({ id })) });
+        const global = value(globalOwned, ['1']);
+        const ofStore = value(storeOwned, ['2']);
+        for (const ctx of [context({ seller: true }), context({ seller: true, store: storeA })]) {
+            expect(getFacetValuesHiddenFromContext(ctx, [global, ofStore])).toEqual([ofStore]);
         }
     });
 

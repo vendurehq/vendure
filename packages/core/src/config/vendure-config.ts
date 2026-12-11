@@ -31,6 +31,7 @@ import { VerificationTokenStrategy } from './auth/verification-token-strategy';
 import { BuyerTargetStrategy } from './catalog/buyer-target-strategy';
 import { BuyerVisibilityStrategy } from './catalog/buyer-visibility-strategy';
 import { CollectionFilter } from './catalog/collection-filter';
+import { ListingApprovalStrategy } from './catalog/listing-approval-strategy';
 import { OfferSelectionStrategy } from './catalog/offer-selection-strategy';
 import { ProductVariantBuyerPriceStrategy } from './catalog/product-variant-buyer-price-strategy';
 import { ProductVariantPriceCalculationStrategy } from './catalog/product-variant-price-calculation-strategy';
@@ -1137,6 +1138,16 @@ export interface CatalogOptions {
      * @since 4.0.0
      */
     offerSelectionStrategy?: OfferSelectionStrategy;
+    /**
+     * @description
+     * Decides the status of a Seller's Listing when it is created: `PENDING`, for an administrator
+     * of the Store to approve, or `APPROVED`, so that a marketplace can put the offers of trusted
+     * Sellers on sale at once.
+     *
+     * @default DefaultListingApprovalStrategy
+     * @since 4.0.0
+     */
+    listingApprovalStrategy?: ListingApprovalStrategy;
     /**
      * @description
      * Defines how the `ProductVariant.stockLevel` value is obtained. It is usually not desirable

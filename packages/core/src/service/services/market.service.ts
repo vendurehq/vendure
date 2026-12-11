@@ -16,7 +16,12 @@ import { In } from 'typeorm';
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
 import { isGraphQlErrorResult } from '../../common/error/error-result';
-import { EntityNotFoundError, InternalServerError, UserInputError } from '../../common/error/errors';
+import {
+    EntityNotFoundError,
+    ForbiddenError,
+    InternalServerError,
+    UserInputError,
+} from '../../common/error/errors';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
 import { assertFound, idsAreEqual } from '../../common/utils';
@@ -138,8 +143,12 @@ export class MarketService {
      *
      * With a `storeId`, only the Markets of that Store, if the Seller sells in it: the two narrow
      * each other. As in findAll(), the `storeId` must be the context's Store unless the context is
-     * global, and a context which is not global reads only the Markets of its own Store. When no
-     * Store is left, the list is empty.
+     * global, and a Store context reads only the Markets of its own Store. When no Store is left,
+     * the list is empty.
+     *
+     * A Seller context reads the Markets of its own Seller only, in every Store the Seller sells
+     * in: the Store it names in the Store header does not narrow them, only the `storeId` does. Any
+     * other Seller fails with a `ForbiddenError`.
      *
      * @since 4.0.0
      */
@@ -150,11 +159,16 @@ export class MarketService {
         options?: ListQueryOptions<Market>,
         relations?: RelationPaths<Market>,
     ): Promise<PaginatedList<Market>> {
-        if (storeId != null) {
+        if (ctx.isSellerContext && !idsAreEqual(ctx.sellerId, sellerId)) {
+            throw new ForbiddenError();
+        }
+        if (storeId != null && !ctx.isSellerContext) {
             await resolveStoreOfInput(this.connection, ctx, storeId, 'error.market-store-required');
         }
         const storeIds = (await this.listingService.getStoreIdsOfSeller(ctx, sellerId)).filter(
-            id => (storeId == null || idsAreEqual(id, storeId)) && canAccessStore(ctx, id),
+            id =>
+                (storeId == null || idsAreEqual(id, storeId)) &&
+                (ctx.isSellerContext || canAccessStore(ctx, id)),
         );
         if (!storeIds.length) {
             return { items: [], totalItems: 0 };
