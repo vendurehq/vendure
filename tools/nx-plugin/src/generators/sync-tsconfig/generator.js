@@ -129,7 +129,8 @@ function createTreeReader(tree) {
     };
 }
 
-module.exports = syncTsconfigGenerator;
-module.exports.default = syncTsconfigGenerator;
-module.exports.getTsconfigFiles = getTsconfigFiles;
-module.exports.readRootLib = readRootLib;
+module.exports = Object.assign(syncTsconfigGenerator, {
+    default: syncTsconfigGenerator,
+    getTsconfigFiles,
+    readRootLib,
+});
