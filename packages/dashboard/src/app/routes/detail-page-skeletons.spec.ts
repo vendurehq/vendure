@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import ts from 'typescript';
+import * as ts from 'typescript/ast';
+import { API } from 'typescript/sync';
 import { describe, expect, it } from 'vitest';
 
 /**
@@ -30,14 +31,11 @@ function routeFiles(dir: string): string[] {
     });
 }
 
+const api = new API();
+
 function parse(file: string) {
-    return ts.createSourceFile(
-        file,
-        fs.readFileSync(file, 'utf8'),
-        ts.ScriptTarget.Latest,
-        true,
-        ts.ScriptKind.TSX,
-    );
+    return api.createSourceFile(file, fs.readFileSync(file, 'utf8'), { scriptKind: ts.ScriptKind.TSX })
+        .sourceFile;
 }
 
 function stringProperty(node: ts.ObjectLiteralExpression, name: string): string | undefined {
@@ -67,7 +65,9 @@ function skeletonOf(source: ts.SourceFile): { pageId?: string; blocks: SkeletonB
                 (p): p is ts.PropertyAssignment =>
                     ts.isPropertyAssignment(p) && p.name.getText() === 'blocks',
             );
-            const pageIdProperty = object.properties.find(p => p.name?.getText() === 'pageId');
+            const pageIdProperty = object.properties.find(
+                p => !ts.isSpreadAssignment(p) && p.name.getText() === 'pageId',
+            );
             skeleton = {
                 pageId:
                     pageIdProperty && ts.isShorthandPropertyAssignment(pageIdProperty)
@@ -83,7 +83,7 @@ function skeletonOf(source: ts.SourceFile): { pageId?: string; blocks: SkeletonB
                         : [],
             };
         }
-        ts.forEachChild(node, visit);
+        node.forEachChild(visit);
     };
     visit(source);
     return skeleton;
@@ -125,7 +125,7 @@ function pageIds(source: ts.SourceFile): string[] {
                 }
             }
         }
-        ts.forEachChild(node, visit);
+        node.forEachChild(visit);
     };
     visit(source);
     return ids;
@@ -178,7 +178,7 @@ function pageBlocks(source: ts.SourceFile): Block[] {
                 });
             }
         }
-        ts.forEachChild(node, visit);
+        node.forEachChild(visit);
     };
     visit(source);
     return blocks;
@@ -211,6 +211,7 @@ const routes = routeFiles(ROUTES_DIR)
         };
     })
     .filter(route => route !== undefined);
+api.close();
 
 // OSS-1514 — the skeleton of a detail page has the page's own blocks
 describe('detail page skeletons', () => {
