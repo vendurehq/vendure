@@ -1,6 +1,7 @@
 {
   "extends": "../tsconfig.json",
   "compilerOptions": {
+    "noEmit": false,
     "outDir": "../cli",
     "rootDir": "../src/cli"
   },
