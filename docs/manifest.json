@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-11T13:40:20+01:00"
+              "lastModified": "2026-12-11T15:45:19+01:00"
             },
             {
               "title": "Storefront Migration",
@@ -1554,7 +1554,7 @@
                   "title": "SettingsStoreFields",
                   "slug": "settings-store-fields",
                   "file": "docs/reference/typescript-api/configuration/settings-store-fields.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "SlugStrategy",
@@ -4012,7 +4012,7 @@
                   "title": "BuyerTargetStrategy",
                   "slug": "buyer-target-strategy",
                   "file": "docs/reference/typescript-api/products-stock/buyer-target-strategy.mdx",
-                  "lastModified": "2026-12-10T16:21:26Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "BuyerVisibilityStrategy",
@@ -4326,7 +4326,7 @@
                   "title": "ChannelEnabledChecker",
                   "slug": "channel-enabled-checker",
                   "file": "docs/reference/typescript-api/service-helpers/channel-enabled-checker.mdx",
-                  "lastModified": "2026-12-11T14:31:46+01:00"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "EntityDuplicatorService",
@@ -4436,7 +4436,7 @@
                   "title": "ApplyCollectionFiltersJobData",
                   "slug": "apply-collection-filters-job-data",
                   "file": "docs/reference/typescript-api/services/apply-collection-filters-job-data.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "AssetService",
@@ -4502,7 +4502,7 @@
                   "title": "CollectionService",
                   "slug": "collection-service",
                   "file": "docs/reference/typescript-api/services/collection-service.mdx",
-                  "lastModified": "2026-12-08T13:57:27+01:00"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "CountryService",
@@ -4646,7 +4646,7 @@
                   "title": "ProductOptionGroupService",
                   "slug": "product-option-group-service",
                   "file": "docs/reference/typescript-api/services/product-option-group-service.mdx",
-                  "lastModified": "2026-12-07T08:24:20+01:00"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "ProductOptionService",
@@ -4736,7 +4736,7 @@
                   "title": "SettingsStoreService",
                   "slug": "settings-store-service",
                   "file": "docs/reference/typescript-api/services/settings-store-service.mdx",
-                  "lastModified": "2026-11-17T10:15:18Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "ShippingMethodService",
@@ -4852,49 +4852,49 @@
                   "title": "CleanupOrphanedSettingsStoreEntriesOptions",
                   "slug": "cleanup-orphaned-settings-store-entries-options",
                   "file": "docs/reference/typescript-api/settings-store/cleanup-orphaned-settings-store-entries-options.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "CleanupOrphanedSettingsStoreEntriesResult",
                   "slug": "cleanup-orphaned-settings-store-entries-result",
                   "file": "docs/reference/typescript-api/settings-store/cleanup-orphaned-settings-store-entries-result.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "OrphanedSettingsStoreEntry",
                   "slug": "orphaned-settings-store-entry",
                   "file": "docs/reference/typescript-api/settings-store/orphaned-settings-store-entry.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "SetSettingsStoreValueResult",
                   "slug": "set-settings-store-value-result",
                   "file": "docs/reference/typescript-api/settings-store/set-settings-store-value-result.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "SettingsStoreFieldConfig",
                   "slug": "settings-store-field-config",
                   "file": "docs/reference/typescript-api/settings-store/settings-store-field-config.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "SettingsStoreRegistration",
                   "slug": "settings-store-registration",
                   "file": "docs/reference/typescript-api/settings-store/settings-store-registration.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "SettingsStoreScopeFunction",
                   "slug": "settings-store-scope-function",
                   "file": "docs/reference/typescript-api/settings-store/settings-store-scope-function.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "SettingsStoreScopes",
                   "slug": "settings-store-scopes",
                   "file": "docs/reference/typescript-api/settings-store/settings-store-scopes.mdx",
-                  "lastModified": "2026-12-10T09:08:37Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -6481,7 +6481,7 @@
                   "title": "UsePermissions",
                   "slug": "use-permissions",
                   "file": "docs/reference/dashboard/hooks/use-permissions.mdx",
-                  "lastModified": "2026-12-10T10:34:34Z"
+                  "lastModified": "2026-12-11T15:45:19+01:00"
                 },
                 {
                   "title": "UsePermissionScopesByName",
