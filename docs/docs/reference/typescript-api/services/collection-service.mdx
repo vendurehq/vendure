@@ -2,13 +2,13 @@
 title: "CollectionService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/collection.service.ts" sourceLine="158" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/collection.service.ts" sourceLine="160" packageName="@vendure/core" />
 
 Contains methods relating to [Collection](/reference/typescript-api/entities/collection#collection) entities.
 
 ```ts title="Signature"
 class CollectionService implements OnModuleInit {
-    constructor(connection: TransactionalConnection, channelService: ChannelService, assetService: AssetService, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, jobQueueService: JobQueueService, configService: ConfigService, slugValidator: SlugValidator, configArgService: ConfigArgService, customFieldRelationService: CustomFieldRelationService, translator: TranslatorService, roleService: RoleService, requestContextService: RequestContextService, transactionSubscriber: TransactionSubscriber, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, buyerVisibilityService: BuyerVisibilityService)
+    constructor(connection: TransactionalConnection, channelService: ChannelService, assetService: AssetService, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, jobQueueService: JobQueueService, configService: ConfigService, slugValidator: SlugValidator, configArgService: ConfigArgService, customFieldRelationService: CustomFieldRelationService, translator: TranslatorService, roleService: RoleService, requestContextService: RequestContextService, transactionSubscriber: TransactionSubscriber, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, buyerVisibilityService: BuyerVisibilityService, channelEnabledChecker: ChannelEnabledChecker)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Collection> & { topLevelOnly?: boolean }, relations?: RelationPaths<Collection>) => Promise<PaginatedList<Translated<Collection>>>;
     findOne(ctx: RequestContext, collectionId: ID, relations?: RelationPaths<Collection>) => Promise<Translated<Collection> | undefined>;
     findByIds(ctx: RequestContext, ids: ID[], relations?: RelationPaths<Collection>) => Promise<Array<Translated<Collection>>>;
@@ -21,6 +21,7 @@ class CollectionService implements OnModuleInit {
     getBreadcrumbsForMany(ctx: RequestContext, collections: Array<Translated<Collection>>) => Promise<Map<ID, Array<{ name: string; id: ID; slug: string }>>>;
     getCollectionsByProductId(ctx: RequestContext, productId: ID, publicOnly: boolean) => Promise<Array<Translated<Collection>>>;
     getDescendants(ctx: RequestContext, rootId: ID, maxDepth: number = Number.MAX_SAFE_INTEGER) => Promise<Array<Translated<Collection>>>;
+    filterReadable(ctx: RequestContext, collections: T[]) => Promise<T[]>;
     getAncestors(collectionId: ID) => Promise<Collection[]>;
     getAncestors(collectionId: ID, ctx: RequestContext) => Promise<Array<Translated<Collection>>>;
     getAncestors(collectionId: ID, ctx?: RequestContext) => Promise<Array<Translated<Collection> | Collection>>;
@@ -76,7 +77,8 @@ Returns all configured CollectionFilters, as specified by the [CatalogOptions](/
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, collectionId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>[]>`}   />
 
-Returns all child Collections of the Collection with the given id.
+Returns the child Collections of the Collection with the given id which the context may read:
+see `CollectionService.getDescendants`.
 ### getProductVariantCounts
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, collectionIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<Map<<a href='/reference/typescript-api/common/id#id'>ID</a>, number>>`}   />
@@ -101,13 +103,26 @@ avoiding N+1 query issues when resolving breadcrumbs for multiple collections at
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, productId: <a href='/reference/typescript-api/common/id#id'>ID</a>, publicOnly: boolean) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>>`}   />
 
-Returns all Collections which are associated with the given Product ID.
+Returns the Collections which contain a variant of the given Product, of those the context may
+read (see `CollectionService.getDescendants`). In the Shop API, only the variants which
+the active buyer may see count.
 ### getDescendants
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, rootId: <a href='/reference/typescript-api/common/id#id'>ID</a>, maxDepth: number = Number.MAX_SAFE_INTEGER) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>>`}   />
 
 Returns the descendants of a Collection as a flat array. The depth of the traversal can be limited
 with the maxDepth argument. So to get only the immediate children, set maxDepth = 1.
+
+Since 4.0.0, only the Collections which the context may read are returned, as
+`CollectionService.findByIds` finds them: those in the Store of the context, the
+Seller's own in a Seller context, and in the Shop API only those which the Store lists.
+### filterReadable
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, collections: T[]) => Promise<T[]>`}  since="4.0.0"  />
+
+Returns those of the given Collections which the context may read, as
+`CollectionService.findByIds` finds them. The root Collection is kept: it is the parent
+of the top-level Collections of every Store.
 ### getAncestors
 
 <MemberInfo kind="method" type={`(collectionId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>[]>`}   />

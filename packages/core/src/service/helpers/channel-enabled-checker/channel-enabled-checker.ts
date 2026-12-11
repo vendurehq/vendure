@@ -64,6 +64,38 @@ export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean |
 
 /**
  * @description
+ * The {@link ListQueryBuilder} filter which restricts a Product list to Products available in the
+ * Channel the list is scoped to (see {@link isEnabledInChannel}). The list must be scoped to a
+ * Channel (the `channelId` option of `ListQueryBuilder.build()`, as `ProductService.findAll()`
+ * does): the ListQueryBuilder then resolves `enabledInChannel` against the `ProductStore` row
+ * of that Channel. A Product which the Store lists without a row, such as a global Product in a
+ * Store whose `globalCatalog` is `ALL`, is enabled in the Channel. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
+ * is the global value.
+ *
+ * @docsCategory service-helpers
+ * @docsPage ChannelEnabledChecker
+ * @since 4.0.0
+ */
+export interface EnabledInChannelFilter {
+    enabled: { eq: true };
+    enabledInChannel: { eq: true };
+}
+
+/**
+ * @description
+ * Returns the {@link EnabledInChannelFilter}, to be combined with any other filter of the list
+ * with `_and`.
+ *
+ * @docsCategory service-helpers
+ * @docsPage ChannelEnabledChecker
+ * @since 4.0.0
+ */
+export function enabledInChannelFilter(): EnabledInChannelFilter {
+    return { enabled: { eq: true }, enabledInChannel: { eq: true } };
+}
+
+/**
+ * @description
  * Checks and sets whether Products and ProductVariants are available in a Channel. A Product or
  * ProductVariant is available in a Channel only if it is enabled globally (`enabled`) *and*
  * enabled in that Channel (the `enabled` column of its {@link ProductStore} /

@@ -2,13 +2,13 @@
 title: "ProductOptionGroupService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/product-option-group.service.ts" sourceLine="56" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/product-option-group.service.ts" sourceLine="58" packageName="@vendure/core" />
 
 Contains methods relating to [ProductOptionGroup](/reference/typescript-api/entities/product-option-group#productoptiongroup) entities.
 
 ```ts title="Signature"
 class ProductOptionGroupService {
-    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, customFieldRelationService: CustomFieldRelationService, productOptionService: ProductOptionService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, roleService: RoleService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService)
+    constructor(connection: TransactionalConnection, translatableSaver: TranslatableSaver, customFieldRelationService: CustomFieldRelationService, productOptionService: ProductOptionService, eventBus: EventBus, translator: TranslatorService, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, roleService: RoleService, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, channelEnabledChecker: ChannelEnabledChecker, buyerVisibilityService: BuyerVisibilityService)
     findAll(ctx: RequestContext, options?: ListQueryOptions<ProductOptionGroup>, relations?: RelationPaths<ProductOptionGroup>) => Promise<PaginatedList<Translated<ProductOptionGroup>>>;
     findOne(ctx: RequestContext, id: ID, relations?: RelationPaths<ProductOptionGroup>, findOneOptions?: { includeSoftDeleted: boolean }) => Promise<Translated<ProductOptionGroup> | undefined>;
     findGroupOfReadableOption(ctx: RequestContext, groupId: ID) => Promise<Translated<ProductOptionGroup> | undefined>;

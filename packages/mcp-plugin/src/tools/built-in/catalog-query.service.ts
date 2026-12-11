@@ -103,9 +103,7 @@ export class McpCatalogQueryService {
             where,
             ctx,
         });
-        // Enabled and offered in the Store, with or without a row there, and passing the gates of
-        // the Market and SalesChannel
-        await this.channelEnabledChecker.applyToQuery(ctx, qb, Product);
+        await this.channelEnabledChecker.applyCatalogGatesToQuery(ctx, qb, Product);
         await this.buyerVisibilityService.applyActiveBuyerProductCondition(ctx, qb, qb.alias);
         const [products, totalItems] = await qb.getManyAndCount();
         return {

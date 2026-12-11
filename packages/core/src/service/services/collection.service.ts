@@ -74,6 +74,7 @@ import {
     getStoreIdOfRead,
     isOwnedBySameOwnerOrGlobal,
 } from '../helpers/utils/owner-scope';
+import { getReadStoreId } from '../helpers/utils/store-scope';
 
 import { AssetService } from './asset.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';
@@ -615,9 +616,8 @@ export class CollectionService implements OnModuleInit {
      * Returns the descendants of a Collection as a flat array. The depth of the traversal can be limited
      * with the maxDepth argument. So to get only the immediate children, set maxDepth = 1.
      *
-     * Since 4.0.0, only the Collections which the context may read are returned, as
-     * {@link CollectionService.findByIds} finds them: those in the Store of the context, the
-     * Seller's own in a Seller context, and in the Shop API only those which the Store lists.
+     * Since 4.0.0, only the Collections which the context may read are returned: see
+     * {@link CollectionService.filterReadable}.
      */
     async getDescendants(
         ctx: RequestContext,
@@ -658,18 +658,21 @@ export class CollectionService implements OnModuleInit {
 
     /**
      * @description
-     * Returns those of the given Collections which the context may read, as
-     * {@link CollectionService.findByIds} finds them. The root Collection is kept: it is the parent
-     * of the top-level Collections of every Store.
+     * Returns those of the given Collections which the context may read: in a Store context, those
+     * in the Store, and in the Shop API only those which it lists; in a Seller context, the
+     * Seller's own; in a global Admin API context, all of them. The root Collection is kept: it is
+     * the parent of the top-level Collections of every Store.
      *
      * @since 4.0.0
      */
     async filterReadable<T extends Collection>(ctx: RequestContext, collections: T[]): Promise<T[]> {
         const ids = unique(collections.filter(c => !c.isRoot).map(c => c.id));
-        if (!ids.length) {
+        const storeId = getReadStoreId(ctx);
+        // A global context outside the Shop API reads every Store's Collections
+        if (!ids.length || (storeId == null && !ctx.isSellerContext)) {
             return collections;
         }
-        let readable = await this.connection.findByIdsInChannel(ctx, Collection, ids, getStoreIdOfRead(ctx), {
+        let readable = await this.connection.findByIdsInChannel(ctx, Collection, ids, storeId, {
             loadEagerRelations: false,
         });
         if (ctx.apiType === 'shop' && readable.length) {

@@ -1,4 +1,4 @@
-import { ListQueryOptions, Product } from '@vendure/core';
+import { enabledInChannelFilter, ListQueryOptions, Product } from '@vendure/core';
 import { type ListInput, listOptions } from '@vendure/mcp-sdk';
 
 // Words under four characters are left alone so short words like "gas" or "bus" aren't mangled.
@@ -29,10 +29,11 @@ export function publicProductListOptions(input: ListInput, words: string[] = [])
     const wordFilters = words.map(word => ({
         _or: [{ name: { contains: word } }, { slug: { contains: word } }],
     }));
-    // Whether the Store offers the Product is not a filter of the list: a Product can be listed
-    // without a row in the Store, so McpCatalogQueryService.findPublicProducts() checks it in SQL.
     return {
         ...options,
-        ...(wordFilters.length ? { filter: { _and: wordFilters } } : {}),
+        filter: {
+            ...enabledInChannelFilter(),
+            ...(wordFilters.length ? { _and: wordFilters } : {}),
+        },
     };
 }

@@ -391,7 +391,7 @@ describe('MCP shop product visibility & catalog gates', () => {
     });
 
     // v4 channels review #16: a Store lists a Product without a row there, such as a global Product
-    // in an ALL Store, and search_products used to require the row
+    // in an ALL Store. The enabledInChannel filter of search_products reads it as listed.
     it('search_products finds a Product which the Store lists without a row', async () => {
         const repo = server.app.get(TransactionalConnection).rawConnection.getRepository(ProductStore);
         const storeId = getIdStrategy(server.app.get(ConfigService)).decodeId(defaultStoreGqlId);

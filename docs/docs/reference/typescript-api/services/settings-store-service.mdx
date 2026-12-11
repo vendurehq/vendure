@@ -2,7 +2,7 @@
 title: "SettingsStoreService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/settings-store/settings-store.service.ts" sourceLine="50" packageName="@vendure/core" since="3.4.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/settings-store/settings-store.service.ts" sourceLine="51" packageName="@vendure/core" since="3.4.0" />
 
 The SettingsStoreService provides a flexible settings storage system with support for
 scoping, permissions, and validation. It allows plugins and the core system to
@@ -129,7 +129,9 @@ Check if the current user has permission to read a field.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, key: string) => boolean`}  since="3.5.0"  />
 
-Check if the current user has permission to write a field.
+Check if the current user has permission to write a field. Since 4.0.0, a field with the
+`global` scope needs the permission from a global role assignment, since its value is
+shared by every Store and Seller.
 ### isReadonly
 
 <MemberInfo kind="method" type={`(key: string) => boolean`}   />
