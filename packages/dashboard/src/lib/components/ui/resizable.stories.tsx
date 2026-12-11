@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { ResizableHandle, ResizablePanel, ResizablePanelGroup } from './resizable.js';
 
 const meta = {

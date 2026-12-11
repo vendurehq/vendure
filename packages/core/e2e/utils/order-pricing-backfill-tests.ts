@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     backfillOrderPricingSnapshot,
@@ -21,10 +24,8 @@ import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { In, IsNull, Not } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import type { CancellationLine } from '../../src/entity/order-line-reference/cancellation-line.entity';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
+import type { CancellationLine } from '../../src/entity/order-line-reference/cancellation-line.entity';
 import { testSuccessfulPaymentMethod } from '../fixtures/test-payment-methods';
 import {
     adminTransitionToStateDocument,

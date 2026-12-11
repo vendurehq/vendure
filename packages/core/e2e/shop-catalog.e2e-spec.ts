@@ -1,13 +1,13 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
-import { LanguageCode, LogicalOperator } from '@vendure/common/lib/generated-types';
-import { facetValueCollectionFilter } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
-import * as path from 'path';
-import { fail } from 'assert';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { LanguageCode, LogicalOperator } from '@vendure/common/lib/generated-types';
+import { facetValueCollectionFilter } from '@vendure/core';
+import { createTestEnvironment } from '@vendure/testing';
+import { fail } from 'assert';
+import * as path from 'path';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { disableProductDocument } from './graphql/admin-definitions';
 import { ResultOf } from './graphql/graphql-admin';

@@ -32,7 +32,9 @@ export function OrderLineCustomFieldsForm({ onUpdate, value }: Readonly<OrderLin
 
     return (
         <Popover open={open} onOpenChange={setOpen}>
-            <PopoverTrigger render={<Button variant="ghost" size="icon" aria-label={t`Edit custom fields`} />}>
+            <PopoverTrigger
+                render={<Button variant="ghost" size="icon" aria-label={t`Edit custom fields`} />}
+            >
                 <Settings2 className="h-4 w-4" />
             </PopoverTrigger>
             <PopoverContent className="w-80">

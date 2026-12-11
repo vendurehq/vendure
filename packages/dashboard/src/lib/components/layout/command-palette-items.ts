@@ -4,6 +4,7 @@ import {
 } from '@/vdb/framework/extension-api/types/command-palette.js';
 import { NavMenuItem, NavMenuSection } from '@/vdb/framework/nav-menu/nav-menu-extensions.js';
 import type { LucideIcon } from 'lucide-react';
+
 import { buildShortcutMap } from './navigation-shortcuts.js';
 
 /**

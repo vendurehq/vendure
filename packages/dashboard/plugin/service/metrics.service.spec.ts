@@ -4,6 +4,7 @@ import { addDays, endOfDay, format, startOfDay } from 'date-fns';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { DashboardMetricType } from '../types.js';
+
 import { MetricsService } from './metrics.service.js';
 
 describe('Dashboard MetricsService', () => {

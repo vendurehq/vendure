@@ -1,7 +1,6 @@
-import type { RoleAssignmentPair } from '../../service/helpers/utils/role-assignment-scope';
-
 import { RequestContext } from '../../api/common/request-context';
 import { User } from '../../entity/user/user.entity';
+import type { RoleAssignmentPair } from '../../service/helpers/utils/role-assignment-scope';
 import { VendureEvent } from '../vendure-event';
 
 /**

@@ -55,10 +55,7 @@ function build(options: McpPluginOptions, fixtures: RetentionFixtures = {}) {
     };
     const getRepository = vi.fn(() => ({ createQueryBuilder }));
     const connection = { getRepository };
-    const service = new McpToolCallLogRetentionService(
-        connection as any,
-        resolveMcpPluginOptions(options),
-    );
+    const service = new McpToolCallLogRetentionService(connection as any, resolveMcpPluginOptions(options));
     return { service, selectWhere, getRepository };
 }
 

@@ -1,11 +1,10 @@
+import { getDbConfig, TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { generateMigration, runMigrations } from '@vendure/core';
 import fs from 'fs-extra';
 import os from 'os';
 import path from 'path';
 import { DataSource, DataSourceOptions } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { getDbConfig, TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 
 /**
  * Exercises the `--from-empty` shadow-database provisioning against the real server databases

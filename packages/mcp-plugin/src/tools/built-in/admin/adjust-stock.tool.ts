@@ -60,7 +60,9 @@ export class AdjustStockTool implements McpToolHandler<AdjustStockInput> {
     async describe(ctx: RequestContext, input: AdjustStockInput) {
         const variant = await this.productVariantService.findOne(ctx, input.variantId);
         if (!variant) {
-            throw new UserInputError(`Product variant ${input.variantId} is not available in the active channel.`);
+            throw new UserInputError(
+                `Product variant ${input.variantId} is not available in the active channel.`,
+            );
         }
         const location = await this.stockLocationService.findOne(ctx, input.locationId);
         if (!location) {

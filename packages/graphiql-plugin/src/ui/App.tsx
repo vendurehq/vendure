@@ -1,8 +1,10 @@
 import { createGraphiQLFetcher } from '@graphiql/toolkit';
 import { GraphiQL } from 'graphiql';
 import 'graphiql/graphiql.css';
+
 import './overrides.css';
 import React, { useCallback } from 'react';
+
 import { embeddedModeStorage } from './embedded-mode-storage';
 
 interface AppProps {
@@ -46,35 +48,42 @@ const App: React.FC<AppProps> = ({ apiType }) => {
 
     return (
         <div className="graphiql-app">
-            {!embeddedMode ? <div className="vendure-header">
-                <h1>Vendure GraphiQL - {apiName}</h1>
-                <div className="switch-api">
-                    <span>Switch API:</span>
-                    <a
-                        href="#"
-                        className={apiType === 'admin' ? 'active' : ''}
-                        onClick={e => {
-                            e.preventDefault();
-                            handleSwitchApi('admin');
-                        }}
-                    >
-                        Admin API
-                    </a>
-                    <a
-                        href="#"
-                        className={apiType === 'shop' ? 'active' : ''}
-                        onClick={e => {
-                            e.preventDefault();
-                            handleSwitchApi('shop');
-                        }}
-                    >
-                        Shop API
-                    </a>
+            {!embeddedMode ? (
+                <div className="vendure-header">
+                    <h1>Vendure GraphiQL - {apiName}</h1>
+                    <div className="switch-api">
+                        <span>Switch API:</span>
+                        <a
+                            href="#"
+                            className={apiType === 'admin' ? 'active' : ''}
+                            onClick={e => {
+                                e.preventDefault();
+                                handleSwitchApi('admin');
+                            }}
+                        >
+                            Admin API
+                        </a>
+                        <a
+                            href="#"
+                            className={apiType === 'shop' ? 'active' : ''}
+                            onClick={e => {
+                                e.preventDefault();
+                                handleSwitchApi('shop');
+                            }}
+                        >
+                            Shop API
+                        </a>
+                    </div>
                 </div>
-            </div> : null}
+            ) : null}
             <div className="graphiql-wrapper">
-                <GraphiQL className={embeddedMode ? 'embedded-mode' : undefined} fetcher={fetcher()} storage={storage}
-                          defaultEditorToolsVisibility={embeddedMode ? false : true} query={query} />
+                <GraphiQL
+                    className={embeddedMode ? 'embedded-mode' : undefined}
+                    fetcher={fetcher()}
+                    storage={storage}
+                    defaultEditorToolsVisibility={embeddedMode ? false : true}
+                    query={query}
+                />
             </div>
         </div>
     );

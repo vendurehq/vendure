@@ -1,9 +1,8 @@
-import { formatFileSize } from '@/vdb/lib/utils.js';
-
 import { Label } from '@/vdb/components/ui/label.js';
 import { AssetFragment } from '@/vdb/graphql/fragments.js';
-import { ExternalLink } from 'lucide-react';
+import { formatFileSize } from '@/vdb/lib/utils.js';
 import { Trans } from '@lingui/react/macro';
+import { ExternalLink } from 'lucide-react';
 
 export interface AssetPropertiesProps {
     asset: AssetFragment;

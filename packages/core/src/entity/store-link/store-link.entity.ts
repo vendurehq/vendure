@@ -1,5 +1,6 @@
 import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { CreateDateColumn } from 'typeorm';
+
 import type { Store } from '../store/store.entity';
 
 /**

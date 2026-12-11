@@ -1,4 +1,5 @@
 import { addons } from 'storybook/manager-api';
+
 import vendureTheme from './vendure-theme';
 
 addons.setConfig({

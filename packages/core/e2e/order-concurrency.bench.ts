@@ -26,6 +26,8 @@
  *   BENCH_K, BENCH_R  orders, and payment attempts per order, of the paymentPileUp scenario
  *   BENCH_C  cheap mutations, and as many reads, of the cheapBehindSlowPayment scenario
  */
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import { DefaultLogger, LogLevel, mergeConfig, PaymentMethodHandler, VendureLogger } from '@vendure/core';
 import { createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
@@ -33,9 +35,6 @@ import fs from 'fs';
 import { parse } from 'graphql';
 import path from 'path';
 import { afterAll, beforeAll, describe, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 const DB = process.env.DB ?? 'sqljs';
 const VARIANT = process.env.BENCH_VARIANT ?? 'unknown';

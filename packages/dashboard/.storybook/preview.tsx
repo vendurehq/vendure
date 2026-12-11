@@ -1,9 +1,9 @@
 import '../src/app/styles.css';
-
 import { registerDefaults } from '@/vdb/framework/defaults.js';
 import { defaultLocale, dynamicActivate } from '@/vdb/providers/i18n-provider.js';
 import type { Preview } from '@storybook/react-vite';
 import { useEffect } from 'react';
+
 import { CommonProviders } from './providers.js';
 import { transformDocumentNodeInSource } from './transform-document-node.js';
 

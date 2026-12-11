@@ -1,6 +1,3 @@
-import { Trans } from '@lingui/react/macro';
-import { Folder, Forward, MoreHorizontal, Trash2, type LucideIcon } from 'lucide-react';
-
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -17,6 +14,8 @@ import {
     SidebarMenuItem,
     useSidebar,
 } from '@/vdb/components/ui/sidebar.js';
+import { Trans } from '@lingui/react/macro';
+import { Folder, Forward, MoreHorizontal, Trash2, type LucideIcon } from 'lucide-react';
 
 export function NavProjects({
     projects,

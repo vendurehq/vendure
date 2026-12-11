@@ -20,15 +20,18 @@ export function omit<T, K extends keyof T>(obj: T, keysToOmit: string[], recursi
         return obj.map((item: any) => omit(item, keysToOmit, true)) as T;
     }
 
-    return Object.keys(obj as object).reduce((output: any, key) => {
-        if (keysToOmit.includes(key)) {
-            return output;
-        }
-        if (recursive) {
-            return { ...output, [key]: omit((obj as any)[key], keysToOmit, true) };
-        }
-        return { ...output, [key]: (obj as any)[key] };
-    }, {} as Omit<T, K>);
+    return Object.keys(obj as object).reduce(
+        (output: any, key) => {
+            if (keysToOmit.includes(key)) {
+                return output;
+            }
+            if (recursive) {
+                return { ...output, [key]: omit((obj as any)[key], keysToOmit, true) };
+            }
+            return { ...output, [key]: (obj as any)[key] };
+        },
+        {} as Omit<T, K>,
+    );
 }
 
 function isObject(input: any): input is object {

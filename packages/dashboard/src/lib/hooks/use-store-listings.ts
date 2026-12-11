@@ -362,12 +362,7 @@ export function useProductStoreListings(
     const permissions = useStoreListingPermissions(PRODUCT_UPDATE_PERMISSIONS);
 
     const filtered = useMemo(
-        () =>
-            filterRowsForActiveScope(
-                query.data?.items ?? [],
-                query.data?.totalItems ?? 0,
-                activeStoreId,
-            ),
+        () => filterRowsForActiveScope(query.data?.items ?? [], query.data?.totalItems ?? 0, activeStoreId),
         [query.data, activeStoreId],
     );
 
@@ -543,12 +538,7 @@ export function useProductVariantStoreListings(
     const permissions = useStoreListingPermissions(VARIANT_UPDATE_PERMISSIONS);
 
     const filtered = useMemo(
-        () =>
-            filterRowsForActiveScope(
-                query.data?.items ?? [],
-                query.data?.totalItems ?? 0,
-                activeStoreId,
-            ),
+        () => filterRowsForActiveScope(query.data?.items ?? [], query.data?.totalItems ?? 0, activeStoreId),
         [query.data, activeStoreId],
     );
 

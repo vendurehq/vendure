@@ -1,0 +1,659 @@
+{
+    // Lint rules of the repository. Run them with `bun run lint` at the root, or with the `lint`
+    // target of a package: `bunx nx run <package>:lint`.
+    // The module boundary rules are in .oxlintrc.boundaries.json.
+    //
+    // `options.typeAware` runs the type-aware rules (for example no-floating-promises) through
+    // oxlint-tsgolint, which uses the nearest tsconfig.json of each file.
+    "$schema": "./node_modules/oxlint/configuration_schema.json",
+    "extends": [
+        "./.oxlintrc.boundaries.json"
+    ],
+    "plugins": [
+        "eslint",
+        "typescript",
+        "react"
+    ],
+    "jsPlugins": [
+        "./tools/oxlint/plugin.mjs"
+    ],
+    "categories": {
+        "correctness": "off"
+    },
+    "options": {
+        "typeAware": true
+    },
+    "env": {
+        "builtin": true,
+        "es2024": true,
+        "node": true
+    },
+    "ignorePatterns": [
+        "**/generated*",
+        "**/*.d.ts",
+        "packages/dev-server/load-testing/**",
+        "packages/dashboard/storybook-static/**",
+        "packages/dashboard/.temp/**",
+        "packages/dashboard/e2e/.dist/**",
+        "**/__temp/**",
+        "**/fake_node_modules/**",
+        "docs/**",
+        "packages/cli/e2e/fixtures/ts5-project/**"
+    ],
+    "overrides": [
+        // TypeScript files outside the Dashboard. The Dashboard has its own rules below, as it had
+        // its own ESLint config. The rules that typescript-eslint added to its recommended configs
+        // after v5 are warnings until the existing code is cleaned up.
+        {
+            "files": [
+                "**/*.ts",
+                "**/*.tsx",
+                "**/*.mts",
+                "**/*.cts"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/**"
+            ],
+            "rules": {
+                "typescript/adjacent-overload-signatures": "error",
+                "typescript/array-type": [
+                    "error",
+                    {
+                        "default": "array-simple"
+                    }
+                ],
+                "typescript/await-thenable": "error",
+                "typescript/consistent-type-assertions": "error",
+                "typescript/dot-notation": "error",
+                "typescript/no-array-delete": "warn",
+                "typescript/no-base-to-string": "warn",
+                "typescript/no-duplicate-enum-values": "error",
+                "typescript/no-duplicate-type-constituents": "warn",
+                "typescript/no-empty-object-type": [
+                    "error",
+                    {
+                        "allowInterfaces": "always"
+                    }
+                ],
+                "typescript/no-extra-non-null-assertion": "error",
+                "typescript/no-floating-promises": "error",
+                "typescript/no-for-in-array": "error",
+                "typescript/no-implied-eval": "error",
+                "typescript/no-inferrable-types": [
+                    "error",
+                    {
+                        "ignoreParameters": true
+                    }
+                ],
+                "typescript/no-misused-new": "error",
+                "typescript/no-misused-promises": "warn",
+                "typescript/no-namespace": "error",
+                "typescript/no-non-null-asserted-optional-chain": "error",
+                "typescript/no-non-null-assertion": "error",
+                "typescript/no-redundant-type-constituents": "warn",
+                "typescript/no-require-imports": "warn",
+                "typescript/no-this-alias": "error",
+                "typescript/no-unnecessary-type-assertion": "error",
+                "typescript/no-unnecessary-type-constraint": "error",
+                "typescript/no-unsafe-declaration-merging": "error",
+                "typescript/no-unsafe-enum-comparison": "warn",
+                "typescript/no-unsafe-function-type": "error",
+                "typescript/no-unsafe-unary-minus": "error",
+                "typescript/no-var-requires": "error",
+                "typescript/no-wrapper-object-types": "error",
+                "typescript/only-throw-error": "warn",
+                "typescript/prefer-as-const": "error",
+                "typescript/prefer-for-of": "error",
+                "typescript/prefer-function-type": "error",
+                "typescript/prefer-namespace-keyword": "error",
+                "typescript/prefer-promise-reject-errors": "warn",
+                "typescript/require-await": "warn",
+                "typescript/restrict-plus-operands": "error",
+                "typescript/restrict-template-expressions": "error",
+                "typescript/triple-slash-reference": [
+                    "error",
+                    {
+                        "path": "always",
+                        "types": "prefer-import",
+                        "lib": "always"
+                    }
+                ],
+                "typescript/unbound-method": "error",
+                "typescript/unified-signatures": "error",
+                "constructor-super": "error",
+                "eqeqeq": [
+                    "error",
+                    "smart"
+                ],
+                "guard-for-in": "error",
+                "no-array-constructor": "error",
+                "no-bitwise": "error",
+                "no-caller": "error",
+                "no-cond-assign": "error",
+                "no-console": "error",
+                "no-debugger": "error",
+                "no-empty": "error",
+                "no-empty-function": "error",
+                "no-eval": "error",
+                "no-fallthrough": "error",
+                "no-loss-of-precision": "error",
+                "no-new-wrappers": "error",
+                "no-shadow": [
+                    "error",
+                    {
+                        "hoist": "all"
+                    }
+                ],
+                "no-throw-literal": "error",
+                "no-unsafe-finally": "error",
+                "no-unused-expressions": "error",
+                "no-unused-labels": "error",
+                "no-var": "error",
+                "object-shorthand": "error",
+                "one-var": [
+                    "error",
+                    "never"
+                ],
+                "prefer-const": "error",
+                "prefer-rest-params": "error",
+                "prefer-spread": "error",
+                "radix": "error",
+                "use-isnan": "error"
+            }
+        },
+        // Dashboard source files. Spec files are excluded: issue references like "(#2608)" in test
+        // titles are false-positive hex colors.
+        //
+        // The theme resets Tailwind's own font size, radius and shadow steps, so a class outside the
+        // token scale draws nothing. The vendure/restricted-syntax selectors, in order:
+        // - A link row built by hand (a router Link or an anchor with its own hover fill) misses the
+        //   row height, focus ring and "opens" chevron of the design system. Only a plain className
+        //   string is checked: a cn() call also builds menu items, which are not rows.
+        // - A Badge with its own button is a hand-made removable tag. Chip owns the remove button.
+        // - Label/value lists use DescriptionList, not hand-built dl/dt/dd.
+        // - transition-all also animates layout properties, and a numeric duration or delay skips the
+        //   motion tokens. Any string is checked, so cn() arguments count too.
+        // - An icon-only Button has no text, so a screen reader announces it only as "button".
+        // The selector rules that belong in @vendure-io/design-lint move there once it has a rule.
+        // Each one is a copy of vendure/restricted-syntax under its own name, so that the overrides
+        // below do not replace the options of the others.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.ts",
+                "packages/dashboard/src/**/*.tsx",
+                "packages/dashboard/src/**/*.js",
+                "packages/dashboard/src/**/*.jsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.ts",
+                "packages/dashboard/src/**/*.spec.tsx"
+            ],
+            "jsPlugins": [
+                {
+                    "name": "@vendure-io/design",
+                    "specifier": "@vendure-io/design-lint/eslint"
+                }
+            ],
+            "rules": {
+                "@vendure-io/design/no-raw-colors": "error",
+                "@vendure-io/design/no-raw-font-sizes": "error",
+                "@vendure-io/design/no-raw-radius": "error",
+                "@vendure-io/design/no-raw-shadow": "error",
+                "vendure/restricted-syntax": [
+                    "error",
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^(Link|a)$/] > JSXAttribute[name.name='className'] > Literal[value=/(^|\\s)hover:bg-/]",
+                        "message": "A link row is ListRow + ListRowLink, or DataTableRowLink in a table. Do not give a Link or <a> its own hover fill."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^(Link|a)$/] > JSXAttribute[name.name='className'] > JSXExpressionContainer > TemplateLiteral > TemplateElement[value.raw=/(^|\\s)hover:bg-/]",
+                        "message": "A link row is ListRow + ListRowLink, or DataTableRowLink in a table. Do not give a Link or <a> its own hover fill."
+                    },
+                    {
+                        "selector": "JSXElement[openingElement.name.name='Badge'] JSXElement[openingElement.name.name=/^(button|Button)$/]",
+                        "message": "A removable tag is Chip with onRemove and removeLabel, not a Badge with its own button."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^(dl|dt|dd)$/]",
+                        "message": "Use DescriptionList, DescriptionItem or DescriptionListItem from @/vdb/components/ui/description-list.js."
+                    },
+                    {
+                        "selector": "Literal[value=/(^|[\\s:])transition-all(\\s|$)|(^|[\\s:])(duration|delay)-\\d+(\\s|$)/]",
+                        "message": "List the transition properties instead of transition-all, and use a motion token (duration-fast, duration-normal, ease-default\u2026) instead of a numeric duration or delay."
+                    },
+                    {
+                        "selector": "TemplateElement[value.raw=/(^|[\\s:])transition-all(\\s|$)|(^|[\\s:])(duration|delay)-\\d+(\\s|$)/]",
+                        "message": "List the transition properties instead of transition-all, and use a motion token (duration-fast, duration-normal, ease-default\u2026) instead of a numeric duration or delay."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name='Button']:has(> JSXAttribute[name.name='size'][value.value=/^icon/]):not(:has(> JSXAttribute[name.name=/^aria-label(ledby)?$/]))",
+                        "message": "An icon-only Button needs an accessible name. Add aria-label={t`\u2026`}."
+                    }
+                ]
+            }
+        },
+        // Status markers come from the design system: TimelineMarker (a feed or a step list) or
+        // StatusBadge (a single state), with a state-dictionary tone. Warn on a small round element in
+        // a tone colour drawn by hand, and on the colour-class marker prop of HistoryEntry. Expect the
+        // odd false positive.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/**/*.stories.tsx",
+                "packages/dashboard/src/lib/components/ui/**"
+            ],
+            "rules": {
+                "vendure/status-marker-syntax": [
+                    "warn",
+                    {
+                        "selector": "JSXAttribute[name.name='className'] :matches(Literal[value=/\\brounded-full\\b/][value=/(^|\\s)(size|h)-[2-7](\\s|$)/][value=/(^|[\\s:])(bg|border)-(success|warning|destructive|info)/], TemplateElement[value.raw=/\\brounded-full\\b/][value.raw=/(^|\\s)(size|h)-[2-7](\\s|$)/][value.raw=/(^|[\\s:])(bg|border)-(success|warning|destructive|info)/])",
+                        "message": "Hand-drawn status marker. Use TimelineMarker or StatusBadge with a state-dictionary tone."
+                    },
+                    {
+                        "selector": ":matches(JSXAttribute[name.name='timelineIconClassName'], ObjectExpression > Property[key.name='timelineIconClassName'])",
+                        "message": "timelineIconClassName is deprecated. Pass a state-dictionary `tone` to HistoryEntry."
+                    }
+                ]
+            }
+        },
+        // A hand-drawn spinner keeps turning under reduced motion and has no role or name: Spinner and
+        // LoadingState own both. Shortcut hints use Kbd, which keeps key names left to right in RTL
+        // pages. A heading takes a title role, not its own size or weight.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/lib/components/ui/**"
+            ],
+            "rules": {
+                "vendure/design-primitives-syntax": [
+                    "error",
+                    {
+                        "selector": "JSXAttribute[name.name='className'] Literal[value=/(^|\\s)animate-spin(\\s|$)/]",
+                        "message": "Use Spinner from @/vdb/components/ui/spinner.js, or LoadingState variant=\"spinner\" for a loading region. Do not spin an icon or a border with animate-spin."
+                    },
+                    {
+                        "selector": "JSXAttribute[name.name='className'] TemplateElement[value.raw=/(^|\\s)animate-spin(\\s|$)/]",
+                        "message": "Use Spinner from @/vdb/components/ui/spinner.js, or LoadingState variant=\"spinner\" for a loading region. Do not spin an icon or a border with animate-spin."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name='kbd']",
+                        "message": "Use Kbd or KbdGroup from @/vdb/components/ui/kbd.js, not a raw <kbd>."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^h[1-6]$/] > JSXAttribute[name.name='className'] Literal[value=/(^|[\\s:])(text-(xs|sm|base|lg|xl|[2-9]xl)|font-(medium|semibold|bold))(\\s|$)/]",
+                        "message": "A heading takes a title role, not its own size or weight: text-style-page-title, text-style-section-title, text-style-card-title (or PageHeader, CardTitle, DialogTitle). Remove text-* sizes and font-* weights."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^h[1-6]$/] > JSXAttribute[name.name='className'] TemplateElement[value.raw=/(^|[\\s:])(text-(xs|sm|base|lg|xl|[2-9]xl)|font-(medium|semibold|bold))(\\s|$)/]",
+                        "message": "A heading takes a title role, not its own size or weight: text-style-page-title, text-style-section-title, text-style-card-title (or PageHeader, CardTitle, DialogTitle). Remove text-* sizes and font-* weights."
+                    }
+                ]
+            }
+        },
+        // A native title is a hover hint the design system does not draw: it opens late, ignores
+        // keyboard focus and touch, and looks like the operating system. Lower-case tags are checked,
+        // and so is Button, which passes title through to the native button. iframe and abbr keep
+        // title, where it names the frame or expands the abbreviation.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/lib/components/ui/**"
+            ],
+            "rules": {
+                "vendure/native-title-syntax": [
+                    "error",
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^(?!(iframe|abbr)$)[a-z]/] > JSXAttribute[name.name='title']",
+                        "message": "Use Tooltip from @/vdb/components/ui/tooltip.js, or RelativeTime for a time. Do not use a native title for a hover hint."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='title']",
+                        "message": "Button passes title to the native button. An icon-only Button takes aria-label plus Tooltip; a Button with visible text drops the title."
+                    }
+                ]
+            }
+        },
+        // A raw <button> sets its own text size, colour, hover, focus ring and click area. Use Button,
+        // ToggleGroup for a two-way switch, or ListRow / Item for rows and choices. The excluded files
+        // are not migrated yet. Remove a file from the list once it is fixed.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/**/*.stories.tsx",
+                "packages/dashboard/src/lib/components/ui/**",
+                "packages/dashboard/src/lib/components/data-table/data-table-views-tabs.tsx",
+                "packages/dashboard/src/lib/components/shared/rich-text-editor/resizable-image.tsx",
+                "packages/dashboard/src/lib/components/shared/rich-text-editor/table-grid-picker.tsx",
+                "packages/dashboard/src/lib/components/shared/asset/asset-gallery.tsx",
+                "packages/dashboard/src/lib/components/shared/configurable-operation-sentence.tsx",
+                "packages/dashboard/src/lib/components/data-input/string-list-input.tsx",
+                "packages/dashboard/src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx"
+            ],
+            "rules": {
+                "vendure/raw-button-syntax": [
+                    "error",
+                    {
+                        "selector": "JSXOpeningElement[name.name='button']",
+                        "message": "Use Button from @/vdb/components/ui/button.js (variant=\"link\" for a text action), ToggleGroup for a switch, or ListRow / Item for a row. Do not draw a raw <button>."
+                    }
+                ]
+            }
+        },
+        // An avatar takes its corners from Avatar: round for a person (the default), shape="square"
+        // for a channel or an account. A rounded-* class sets them by hand and misses the ::after
+        // border.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/lib/components/ui/**"
+            ],
+            "rules": {
+                "vendure/avatar-radius-syntax": [
+                    "error",
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^Avatar(Fallback|Image)?$/] > JSXAttribute[name.name='className'] Literal[value=/(^|[\\s:])rounded(-[a-z0-9]+)?(\\s|$)/]",
+                        "message": "Do not round an avatar by hand. Use Avatar shape=\"square\" for a channel or an account; a person keeps the round default."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^Avatar(Fallback|Image)?$/] > JSXAttribute[name.name='className'] TemplateElement[value.raw=/(^|[\\s:])rounded(-[a-z0-9]+)?(\\s|$)/]",
+                        "message": "Do not round an avatar by hand. Use Avatar shape=\"square\" for a channel or an account; a person keeps the round default."
+                    }
+                ]
+            }
+        },
+        // A Button that sets its own hover colour drifts from the design-system variants. Height,
+        // width, padding and text-size classes on Button or Toggle are the `size` prop's job. w-full,
+        // w-fit, w-auto, min-w-0 and max-w-* place the button in its layout, so they stay. The excluded
+        // file needs a dev-mode tone.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/**/*.stories.tsx",
+                "packages/dashboard/src/lib/components/ui/**",
+                "packages/dashboard/src/lib/framework/layout-engine/dev-mode-button.tsx"
+            ],
+            "rules": {
+                "vendure/button-repaint-syntax": [
+                    "error",
+                    {
+                        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='className'] Literal[value=/(^|[\\s:])hover:(bg|text)-/]",
+                        "message": "Do not repaint Button with a hover colour. Use a design-system variant: ghost, outline or destructive-outline."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name='Button'] > JSXAttribute[name.name='className'] TemplateElement[value.raw=/(^|[\\s:])hover:(bg|text)-/]",
+                        "message": "Do not repaint Button with a hover colour. Use a design-system variant: ghost, outline or destructive-outline."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^(Button|Toggle)$/] > JSXAttribute[name.name='className'] Literal[value=/(^|[\\s:!])-?((h|size|min-h|max-h|p[xytblrse]?)-|(min-)?w-(?!(0|full|fit|auto)!?(\\s|$))|text-(3xs|2xs|xs|sm|base|lg|xl|[2-9]xl|\\[\\d))/]",
+                        "message": "Do not resize Button or Toggle with classes. Use the size prop (xs, sm, default, lg, icon-xs, icon-sm, icon, icon-lg)."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^(Button|Toggle)$/] > JSXAttribute[name.name='className'] TemplateElement[value.raw=/(^|[\\s:!])-?((h|size|min-h|max-h|p[xytblrse]?)-|(min-)?w-(?!(0|full|fit|auto)!?(\\s|$))|text-(3xs|2xs|xs|sm|base|lg|xl|[2-9]xl|\\[\\d))/]",
+                        "message": "Do not resize Button or Toggle with classes. Use the size prop (xs, sm, default, lg, icon-xs, icon-sm, icon, icon-lg)."
+                    }
+                ]
+            }
+        },
+        // A search picker is Combobox (ComboboxChips for several values), not a Popover with a Command
+        // list inside: Combobox owns the popup width, the empty state, paging and the keyboard.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/**/*.stories.tsx",
+                "packages/dashboard/src/lib/components/ui/**"
+            ],
+            "rules": {
+                "vendure/search-picker-syntax": [
+                    "error",
+                    {
+                        "selector": "JSXElement[openingElement.name.name='PopoverContent'] JSXElement[openingElement.name.name='Command']",
+                        "message": "Use Combobox from @/vdb/components/ui/combobox.js for a search picker, not a Popover with a Command list."
+                    }
+                ]
+            }
+        },
+        // A dialog or sheet takes its width from the `size` prop, not from its own w-*, min-w-* or
+        // max-w-* class, so that the widths do not drift apart. Height and layout classes stay.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/lib/components/ui/**"
+            ],
+            "rules": {
+                "vendure/dialog-width-syntax": [
+                    "error",
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^(DialogContent|SheetContent)$/] > JSXAttribute[name.name='className'] Literal[value=/(^|[\\s:!])(min-|max-)?w-/]",
+                        "message": "Set the width with the size prop (DialogContent: default, lg, xl, full; SheetContent: default, xl), not a w-*, min-w-* or max-w-* class."
+                    },
+                    {
+                        "selector": "JSXOpeningElement[name.name=/^(DialogContent|SheetContent)$/] > JSXAttribute[name.name='className'] TemplateElement[value.raw=/(^|[\\s:!])(min-|max-)?w-/]",
+                        "message": "Set the width with the size prop (DialogContent: default, lg, xl, full; SheetContent: default, xl), not a w-*, min-w-* or max-w-* class."
+                    }
+                ]
+            }
+        },
+        // A count pinned to the top corner of a bell or a filter trigger is CountBadge, which owns its
+        // size, colour and position. Matches only the corner placement.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/**/*.stories.tsx",
+                "packages/dashboard/src/lib/components/ui/**"
+            ],
+            "rules": {
+                "vendure/count-badge-syntax": [
+                    "error",
+                    {
+                        "selector": "JSXAttribute[name.name='className'] Literal[value=/(^|[\\s:])absolute(\\s|$)/][value=/(^|[\\s:])-top-/][value=/(^|[\\s:])-(right|end)-/][value=/(^|[\\s:])rounded-full(\\s|$)/]",
+                        "message": "A count on the corner of an icon button is CountBadge from @/vdb/components/ui/count-badge.js with placement=\"corner\" (and relative on the button). Do not position and colour it by hand."
+                    },
+                    {
+                        "selector": "JSXAttribute[name.name='className'] TemplateElement[value.raw=/(^|[\\s:])absolute(\\s|$)/][value.raw=/(^|[\\s:])-top-/][value.raw=/(^|[\\s:])-(right|end)-/][value.raw=/(^|[\\s:])rounded-full(\\s|$)/]",
+                        "message": "A count on the corner of an icon button is CountBadge from @/vdb/components/ui/count-badge.js with placement=\"corner\" (and relative on the button). Do not position and colour it by hand."
+                    }
+                ]
+            }
+        },
+        // A component defined inside another component's render is a new component on every render, so
+        // it loses its state and focus. allowAsProps lets a render function sit in a prop or a column
+        // definition: the owner calls it as a function, so nothing remounts. Spec and story files define
+        // throwaway components on purpose.
+        {
+            "files": [
+                "packages/dashboard/src/**/*.tsx"
+            ],
+            "excludeFiles": [
+                "packages/dashboard/src/**/*.spec.tsx",
+                "packages/dashboard/src/**/*.stories.tsx"
+            ],
+            "rules": {
+                "react/no-unstable-nested-components": [
+                    "error",
+                    {
+                        "allowAsProps": true
+                    }
+                ]
+            }
+        },
+        // Node build and tooling scripts of the Dashboard (scripts/, .storybook/, *.config.js), not
+        // browser code: the recommended rules of ESLint, React and React Hooks.
+        {
+            "files": [
+                "packages/dashboard/**/*.js",
+                "packages/dashboard/**/*.jsx"
+            ],
+            "env": {
+                "browser": true,
+                "node": true
+            },
+            "rules": {
+                "constructor-super": "error",
+                "for-direction": "error",
+                "getter-return": "error",
+                "no-async-promise-executor": "error",
+                "no-case-declarations": "error",
+                "no-class-assign": "error",
+                "no-compare-neg-zero": "error",
+                "no-cond-assign": "error",
+                "no-const-assign": "error",
+                "no-constant-binary-expression": "error",
+                "no-constant-condition": "error",
+                "no-control-regex": "error",
+                "no-debugger": "error",
+                "no-delete-var": "error",
+                "no-dupe-class-members": "error",
+                "no-dupe-else-if": "error",
+                "no-dupe-keys": "error",
+                "no-duplicate-case": "error",
+                "no-empty": "error",
+                "no-empty-character-class": "error",
+                "no-empty-pattern": "error",
+                "no-empty-static-block": "error",
+                "no-ex-assign": "error",
+                "no-extra-boolean-cast": "error",
+                "no-fallthrough": "error",
+                "no-func-assign": "error",
+                "no-global-assign": "error",
+                "no-import-assign": "error",
+                "no-invalid-regexp": "error",
+                "no-irregular-whitespace": "error",
+                "no-loss-of-precision": "error",
+                "no-misleading-character-class": "error",
+                "no-new-native-nonconstructor": "error",
+                "no-nonoctal-decimal-escape": "error",
+                "no-obj-calls": "error",
+                "no-prototype-builtins": "error",
+                "no-redeclare": "error",
+                "no-regex-spaces": "error",
+                "no-self-assign": "error",
+                "no-setter-return": "error",
+                "no-shadow-restricted-names": "error",
+                "no-sparse-arrays": "error",
+                "no-this-before-super": "error",
+                "no-undef": "error",
+                "no-unexpected-multiline": "error",
+                "no-unreachable": "error",
+                "no-unsafe-finally": "error",
+                "no-unsafe-negation": "error",
+                "no-unsafe-optional-chaining": "error",
+                "no-unused-labels": "error",
+                "no-unused-private-class-members": "error",
+                "no-unused-vars": [
+                    "error",
+                    {
+                        "argsIgnorePattern": "^_",
+                        "varsIgnorePattern": "^_",
+                        "caughtErrorsIgnorePattern": "^_"
+                    }
+                ],
+                "no-useless-backreference": "error",
+                "no-useless-catch": "error",
+                "no-useless-escape": "error",
+                "no-with": "error",
+                "require-yield": "error",
+                "use-isnan": "error",
+                "valid-typeof": "error",
+                "react/display-name": 2,
+                "react/jsx-key": 2,
+                "react/jsx-no-comment-textnodes": 2,
+                "react/jsx-no-duplicate-props": 2,
+                "react/jsx-no-undef": 2,
+                "react/no-children-prop": 2,
+                "react/no-danger-with-children": 2,
+                "react/no-direct-mutation-state": 2,
+                "react/no-find-dom-node": 2,
+                "react/no-is-mounted": 2,
+                "react/no-render-return-value": 2,
+                "react/no-string-refs": 2,
+                "react/no-unescaped-entities": 2,
+                "react/no-unknown-property": 2,
+                "react/require-render-return": 2,
+                "react/rules-of-hooks": "error",
+                "react/exhaustive-deps": "warn",
+                "react/only-export-components": [
+                    "warn",
+                    {
+                        "allowConstantExport": true
+                    }
+                ]
+            }
+        },
+        // The recommended rules of eslint-plugin-storybook for stories.
+        {
+            "files": [
+                "packages/dashboard/**/*.stories.ts",
+                "packages/dashboard/**/*.stories.tsx",
+                "packages/dashboard/**/*.stories.js",
+                "packages/dashboard/**/*.stories.jsx",
+                "packages/dashboard/**/*.stories.mjs",
+                "packages/dashboard/**/*.stories.cjs",
+                "packages/dashboard/**/*.story.ts",
+                "packages/dashboard/**/*.story.tsx",
+                "packages/dashboard/**/*.story.js",
+                "packages/dashboard/**/*.story.jsx",
+                "packages/dashboard/**/*.story.mjs",
+                "packages/dashboard/**/*.story.cjs"
+            ],
+            "jsPlugins": [
+                "eslint-plugin-storybook"
+            ],
+            "rules": {
+                "react/rules-of-hooks": "off",
+                "storybook/await-interactions": "error",
+                "storybook/context-in-play-function": "error",
+                "storybook/default-exports": "error",
+                "storybook/hierarchy-separator": "warn",
+                "storybook/no-redundant-story-name": "warn",
+                "storybook/no-renderer-packages": "error",
+                "storybook/prefer-pascal-case": "warn",
+                "storybook/story-exports": "error",
+                "storybook/use-storybook-expect": "error",
+                "storybook/use-storybook-testing-library": "error"
+            }
+        },
+        // The rule reads the package.json in the working directory, so it only gives the right result
+        // when oxlint runs in packages/dashboard, as `bun run lint` of the Dashboard does.
+        {
+            "files": [
+                "packages/dashboard/.storybook/main.js",
+                "packages/dashboard/.storybook/main.cjs",
+                "packages/dashboard/.storybook/main.mjs",
+                "packages/dashboard/.storybook/main.ts"
+            ],
+            "jsPlugins": [
+                "eslint-plugin-storybook"
+            ],
+            "rules": {
+                "storybook/no-uninstalled-addons": "error"
+            }
+        }
+    ]
+}

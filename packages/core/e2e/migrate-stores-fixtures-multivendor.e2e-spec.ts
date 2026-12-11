@@ -1,6 +1,5 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { LoadedFixture, loadFixture, summarizeChannels } from './fixtures/v3-channels';
 import { multivendor } from './fixtures/v3-channels/multivendor';

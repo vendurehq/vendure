@@ -1,7 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
-import type { DashboardUserContext } from '../user-context/dashboard-user-context.js';
 
 import { globalRegistry } from '../registry/global-registry.js';
+import type { DashboardUserContext } from '../user-context/dashboard-user-context.js';
 
 import { BUILT_IN_NAV_ITEM_IDS, BUILT_IN_NAV_SECTION_IDS } from './nav-menu-ids.js';
 

@@ -14,6 +14,8 @@ import {
     TransactionalConnection,
 } from '@vendure/core';
 // The relation lists are internal.
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     LINE_RELATIONS_DROPPED,
     LINE_RELATIONS_KEPT_BY_REFERENCE,
@@ -24,9 +26,6 @@ import {
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { addItemToOrderDocument, setShippingMethodDocument } from './graphql/shop-definitions';
 

@@ -143,14 +143,9 @@ export function buildInitialWidgetState(
                 candidateLayout.x < 0 ||
                 candidateLayout.y < 0 ||
                 candidateLayout.x + candidateLayout.w > DEFAULT_COLS;
-            const hasOverlap = occupiedLayouts.some(occupied =>
-                layoutsOverlap(candidateLayout, occupied),
-            );
+            const hasOverlap = occupiedLayouts.some(occupied => layoutsOverlap(candidateLayout, occupied));
             if (!useDefaultPositions || isOutOfBounds || hasOverlap) {
-                const pos = findNextAvailablePosition(
-                    { ...candidateLayout, y: 0 },
-                    occupiedLayouts,
-                );
+                const pos = findNextAvailablePosition({ ...candidateLayout, y: 0 }, occupiedLayouts);
                 instance.layout.x = pos.x;
                 instance.layout.y = pos.y;
             }

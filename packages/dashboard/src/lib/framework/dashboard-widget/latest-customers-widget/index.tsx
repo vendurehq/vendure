@@ -15,8 +15,10 @@ import {
     ListRowTrailing,
 } from '@vendure-io/ui/components/molecules/list-row';
 import { Users } from 'lucide-react';
+
 import { DashboardBaseWidget } from '../base-widget.js';
 import { ListRowsSkeleton } from '../widget-skeletons.js';
+
 import { latestCustomersQuery } from './latest-customers-widget.graphql.js';
 
 const WIDGET_ID = 'latest-customers-widget';

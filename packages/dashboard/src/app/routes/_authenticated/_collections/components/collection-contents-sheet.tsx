@@ -10,6 +10,7 @@ import {
 import { FullWidthPageBlock } from '@/vdb/framework/layout-engine/page-layout.js';
 import { Trans } from '@lingui/react/macro';
 import { PanelLeftOpen } from 'lucide-react';
+
 import { CollectionContentsTable } from './collection-contents-table.js';
 
 export interface CollectionContentsSheetProps {

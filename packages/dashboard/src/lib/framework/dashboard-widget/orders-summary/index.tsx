@@ -9,7 +9,9 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { differenceInDays, subDays } from 'date-fns';
 import { type ReactNode, useMemo } from 'react';
+
 import { DashboardBaseWidget } from '../base-widget.js';
+
 import { orderSummaryComparisonQuery } from './order-summary-widget.graphql.js';
 
 const WIDGET_ID = 'orders-summary-widget';

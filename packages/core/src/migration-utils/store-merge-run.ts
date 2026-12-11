@@ -1,7 +1,6 @@
 import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
-import type { StoreMergeMode, StoreMergeOptions, StoreMergePreview } from './store-merge';
 
 import { Market } from '../entity/market/market.entity';
 import { Order } from '../entity/order/order.entity';
@@ -19,6 +18,7 @@ import { SELLER_CHANNEL_TABLE } from '../service/helpers/store-mirror/seller-cha
 import { findStoreMirrorDrift } from '../service/helpers/store-mirror/store-mirror';
 
 import { escTable, MigrationSql } from './migration-sql';
+import type { StoreMergeMode, StoreMergeOptions, StoreMergePreview } from './store-merge';
 import { CatalogSnapshot, StoreMergeCatalog } from './store-merge-catalog';
 import { chunks, freeCode, isTrue, isUniqueViolation, Junction, normalizeId } from './store-merge-utils';
 import { findTableReferences, lastSegment, TableReference } from './table-references';

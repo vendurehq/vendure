@@ -142,7 +142,11 @@ To create a new plugin package, run `bunx nx g ./tools/nx-plugin:package <name>-
 
 When you add or remove an entry point, a `*.spec-d.ts` file or a `.tsx` file, run `bunx nx sync` to update the `tsconfig*.json` files. CI runs `bunx nx sync:check` and fails when they are out of date.
 
-Each package has a scope tag in `nx.tags`. ESLint uses the tags to stop `core` and `common` from importing any package other than each other. See [`.eslintrc.boundaries.js`](./.eslintrc.boundaries.js). Every project must have a tag.
+Each package has a scope tag in `nx.tags`. A local oxlint rule uses the tags to stop `core` and `common` from importing any package other than each other. See [`.oxlintrc.boundaries.json`](./.oxlintrc.boundaries.json) and [`tools/oxlint/plugin.mjs`](./tools/oxlint/plugin.mjs). Run `bun run lint:boundaries` to check them. Every project must have a tag.
+
+The repository is linted with [oxlint](https://oxc.rs/docs/guide/usage/linter). `bun run lint` lints all packages, and `bunx nx run <package>:lint` lints one package. The type-aware rules run through `oxlint-tsgolint`. The rules are in [`.oxlintrc.json`](./.oxlintrc.json).
+
+The code is formatted with [oxfmt](https://oxc.rs/docs/guide/usage/formatter). Run `bun run format`. The options are in [`.oxfmtrc.json`](./.oxfmtrc.json). A commit runs oxlint and oxfmt on the staged files.
 
 ### 3. Start the docker containers
 

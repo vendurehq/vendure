@@ -4,6 +4,7 @@ import { Input } from '@/vdb/components/ui/input.js';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { useEffect, useState } from 'react';
+
 import { HumanReadableOperator } from '../human-readable-operator.js';
 
 export interface DataTableNumberFilterProps {
@@ -97,7 +98,9 @@ export function DataTableNumberFilter({
         <div className="flex flex-col gap-2">
             <div className="flex flex-col md:flex-row gap-2">
                 <Select
-                    items={Object.fromEntries(NUMBER_OPERATORS.map(op => [op, <HumanReadableOperator key={op} operator={op} />]))}
+                    items={Object.fromEntries(
+                        NUMBER_OPERATORS.map(op => [op, <HumanReadableOperator key={op} operator={op} />]),
+                    )}
                     value={operator}
                     onValueChange={value => value != null && setOperator(value)}
                 >

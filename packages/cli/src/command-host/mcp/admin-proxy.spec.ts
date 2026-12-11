@@ -173,7 +173,11 @@ describe('AdminProxy', () => {
         await proxy.call('admin_set_active_store', { token: 'eu-token', confirm: 'd' }, signal());
         await proxy.call('admin_list_stores', {}, signal());
         const calls = store.sent.filter(r => r.message.method === 'tools/call');
-        expect(calls.map(r => r.headers['vendure-sales-channel'])).toEqual([undefined, undefined, 'eu-token']);
+        expect(calls.map(r => r.headers['vendure-sales-channel'])).toEqual([
+            undefined,
+            undefined,
+            'eu-token',
+        ]);
         expect(proxy.activeChannelToken).toBe('eu-token');
     });
 

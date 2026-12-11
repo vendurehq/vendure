@@ -882,7 +882,7 @@ function isRootChannelsJoinCondition(
 }
 
 function findRootAlias(call: CallExpression, repositoryCall: CallExpression): string | undefined {
-    for (let node: Node = call.getExpression(); node !== repositoryCall; ) {
+    for (let node: Node = call.getExpression(); node !== repositoryCall;) {
         if (Node.isCallExpression(node)) {
             const [first] = node.getArguments();
             if (
@@ -932,7 +932,7 @@ function isRootAliasChannelCondition(
     }
     let rootAlias: string | undefined;
     const joinAliases: string[] = [];
-    for (let node: Node = whereCall.getExpression(); node !== repositoryCall; ) {
+    for (let node: Node = whereCall.getExpression(); node !== repositoryCall;) {
         if (Node.isCallExpression(node)) {
             const method = lastName(node.getExpression().getText());
             const [first, second] = node.getArguments();

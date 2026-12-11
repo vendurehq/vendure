@@ -7,6 +7,7 @@ import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMemo, useState } from 'react';
 import { uiConfig } from 'virtual:vendure-ui-config';
+
 import { Button } from '../ui/button.js';
 import {
     DialogClose,

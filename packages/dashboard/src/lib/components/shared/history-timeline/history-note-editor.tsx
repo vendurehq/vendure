@@ -10,6 +10,7 @@ import {
 import { Textarea } from '@/vdb/components/ui/textarea.js';
 import { Trans } from '@lingui/react/macro';
 import { useState } from 'react';
+
 import { HistoryNoteCheckbox } from './history-note-checkbox.js';
 
 interface NoteEditorProps {

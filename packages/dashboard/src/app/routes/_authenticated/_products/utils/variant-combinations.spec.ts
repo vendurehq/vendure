@@ -106,10 +106,7 @@ describe('partitionVariantCombinations', () => {
     it('matches existing variants regardless of option-id order', () => {
         // The existing variant stores its options in the reverse order to how the
         // combination is generated; it must still be recognised as existing.
-        const { existing, missing } = partitionVariantCombinations(
-            [size, color],
-            [['o-red', 'o-s']],
-        );
+        const { existing, missing } = partitionVariantCombinations([size, color], [['o-red', 'o-s']]);
         expect(existing.map(c => c.optionIds)).toEqual([['o-s', 'o-red']]);
         expect(missing.map(c => c.optionIds)).toEqual([
             ['o-s', 'o-blue'],

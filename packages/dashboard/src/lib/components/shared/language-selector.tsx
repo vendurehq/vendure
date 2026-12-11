@@ -4,6 +4,7 @@ import { useSortedLanguages } from '@/vdb/hooks/use-sorted-languages.js';
 import { useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
+
 import { MultiSelect } from './multi-select.js';
 
 const availableGlobalLanguages = graphql(`

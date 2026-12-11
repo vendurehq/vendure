@@ -29,10 +29,10 @@ import {
 import { api } from '@/vdb/graphql/api.js';
 import { graphql, ResultOf } from '@/vdb/graphql/graphql.js';
 import { Trans, useLingui } from '@lingui/react/macro';
-import { DateTime } from '@vendure-io/ui/components/molecules/date-time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { createColumnHelper } from '@tanstack/react-table';
+import { DateTime } from '@vendure-io/ui/components/molecules/date-time';
 import { CirclePlay, EllipsisIcon, FileJson } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -143,7 +143,9 @@ function ScheduledTasksPage() {
             // A long description is cut to one line, so the table fits its card.
             cell: ({ getValue }) => (
                 <Tooltip>
-                    <TooltipTrigger render={<div className="max-w-48 truncate" />}>{getValue()}</TooltipTrigger>
+                    <TooltipTrigger render={<div className="max-w-48 truncate" />}>
+                        {getValue()}
+                    </TooltipTrigger>
                     <TooltipContent className="max-w-80">{getValue()}</TooltipContent>
                 </Tooltip>
             ),

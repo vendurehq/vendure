@@ -1,11 +1,10 @@
+import { REDACTED_SECRET_PLACEHOLDER, SECRET_PLACEHOLDER_PREFIX } from '@vendure/common/lib/shared-constants';
 import { graphql, VariablesOf } from 'gql.tada';
 import { describe, expect, it } from 'vitest';
 
 import { FieldInfo, getOperationVariablesFields } from '../document-introspection/get-document-structure.js';
 
-import { REDACTED_SECRET_PLACEHOLDER, SECRET_PLACEHOLDER_PREFIX } from '@vendure/common/lib/shared-constants';
 import { ConfigurableFieldDef } from './form-engine-types.js';
-
 import {
     convertEmptyStringsToNull,
     deepEqual,

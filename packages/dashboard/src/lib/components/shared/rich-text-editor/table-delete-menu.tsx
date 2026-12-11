@@ -1,7 +1,9 @@
 import { useLingui } from '@lingui/react/macro';
 import { Editor } from '@tiptap/react';
 import { Trash2Icon } from 'lucide-react';
+
 import { Button } from '../../ui/button.js';
+
 import { useTableControlsPosition } from './use-table-controls-position.js';
 
 export interface TableDeleteMenuProps {

@@ -1,6 +1,7 @@
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { useLingui } from '@lingui/react/macro';
 import { useEffect, useState } from 'react';
+
 import { HumanReadableOperator } from '../human-readable-operator.js';
 
 export interface DataTableEnumFilterProps {
@@ -11,7 +12,11 @@ export interface DataTableEnumFilterProps {
 
 export const ENUM_OPERATORS = ['eq', 'notEq', 'isNull'] as const;
 
-export function DataTableEnumFilter({ value: incomingValue, options, onChange }: Readonly<DataTableEnumFilterProps>) {
+export function DataTableEnumFilter({
+    value: incomingValue,
+    options,
+    onChange,
+}: Readonly<DataTableEnumFilterProps>) {
     const { t } = useLingui();
     const operatorLabels: Record<string, string> = {
         eq: t`is equal to`,

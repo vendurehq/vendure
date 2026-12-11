@@ -6,6 +6,7 @@ import { ListPage } from '@/vdb/framework/page/list-page.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { PlusIcon } from 'lucide-react';
+
 import { DeleteTaxCategoriesBulkAction } from './components/tax-category-bulk-actions.js';
 import { taxCategoryListQuery } from './tax-categories.graphql.js';
 

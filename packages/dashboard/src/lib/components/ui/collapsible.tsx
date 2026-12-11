@@ -1,5 +1,5 @@
-import { CollapsiblePrimitive } from '@vendure-io/ui/lib/base-ui';
 import { cn } from '@/vdb/lib/utils.js';
+import { CollapsiblePrimitive } from '@vendure-io/ui/lib/base-ui';
 
 function Collapsible({ ...props }: CollapsiblePrimitive.Root.Props) {
     return <CollapsiblePrimitive.Root data-slot="collapsible" {...props} />;

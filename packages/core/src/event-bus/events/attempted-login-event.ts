@@ -12,7 +12,11 @@ import { VendureEvent } from '../vendure-event';
  * @docsPage Event Types
  */
 export class AttemptedLoginEvent extends VendureEvent {
-    constructor(public ctx: RequestContext, public strategy: string, public identifier?: string) {
+    constructor(
+        public ctx: RequestContext,
+        public strategy: string,
+        public identifier?: string,
+    ) {
         super();
     }
 }

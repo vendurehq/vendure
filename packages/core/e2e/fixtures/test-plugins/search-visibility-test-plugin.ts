@@ -43,10 +43,7 @@ export class TestSearchVisibilityMember extends VendureEntity {
 export class TestSearchVisibilityStrategy implements BuyerVisibilityStrategy {
     readonly code = 'test-search-visibility';
 
-    async getVisibility(
-        _ctx: RequestContext,
-        input: { buyer: Buyer },
-    ): Promise<BuyerVisibilityResult> {
+    async getVisibility(_ctx: RequestContext, input: { buyer: Buyer }): Promise<BuyerVisibilityResult> {
         const customerId = await input.buyer.getCustomerId();
         const keys = customerId != null ? TestSearchVisibilityPlugin.keys.get(String(customerId)) : undefined;
         return keys != null

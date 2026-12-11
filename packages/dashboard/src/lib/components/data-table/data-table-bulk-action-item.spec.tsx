@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { Dialog, DialogContent, DialogTitle } from '../ui/dialog.js';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from '../ui/dropdown-menu.js';
+
 import { BulkActionMenu, BulkActionMenuContent } from './bulk-action-menu.js';
 import { DataTableBulkActionItem } from './data-table-bulk-action-item.js';
 import { useGeneratedColumns } from './use-generated-columns.js';

@@ -1,7 +1,7 @@
 import { CallHandler, ExecutionContext, Injectable, NestInterceptor } from '@nestjs/common';
 import { Observable } from 'rxjs';
-import { GqlExecutionContext } from '../../common/nestjs-graphql-internals';
 
+import { GqlExecutionContext } from '../../common/nestjs-graphql-internals';
 import { IdArgumentDecoder } from '../common/id-argument-decoder';
 import { parseContext } from '../common/parse-context';
 

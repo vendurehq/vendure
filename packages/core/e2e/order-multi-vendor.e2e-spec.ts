@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { ListingStatus, Permission } from '@vendure/common/lib/generated-types';
 import {
     mergeConfig,
@@ -13,9 +16,6 @@ import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { getOrderWithSellerOrdersDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';

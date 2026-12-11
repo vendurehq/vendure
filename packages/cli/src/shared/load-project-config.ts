@@ -275,7 +275,7 @@ export async function resolveProjectConfig(
         projectDir,
         configFile,
         signal: options.signal ?? new AbortController().signal,
-        // Lazy: ts-node and `.env` are set up only when a resolver calls it.
+        // Lazy: the TypeScript hook and `.env` are set up only when a resolver calls it.
         loadModule: file => requireProjectModule(path.resolve(projectDir, file)),
     };
     const resolvers: Array<{ owner: string; load: () => Promise<ConfigResolverModule> }> = [];
@@ -291,10 +291,10 @@ export async function resolveProjectConfig(
     for (const { owner, load } of resolvers) {
         const config = await resolveWith(owner, load, ctx);
         if (config) {
-            // `loadSourceConfig` loads `.env` and registers ts-node to require the config file. A
-            // resolved config skipped that, and the files it names, such as migrations that TypeORM
+            // `loadSourceConfig` loads `.env` and registers the TypeScript hook to require the config
+            // file. A resolved config skipped that, and the files it names, such as migrations that TypeORM
             // requires, may be TypeScript or read `.env`. When the resolver was required, or called
-            // `loadModule`, ts-node is registered already, and this registers nothing.
+            // `loadModule`, the hook is registered already, and this registers nothing.
             try {
                 await prepareToRequireProjectFiles(projectDir);
             } catch (e) {

@@ -14,6 +14,7 @@ import { api } from '../../../graphql/api.js';
 import { FieldReset } from '../../ui/field.js';
 import { InputGroup } from '../../ui/input-group.js';
 import { createAssetsDocument } from '../asset/asset-documents.js';
+
 import { LinkBubbleMenu } from './link-bubble-menu.js';
 import { ResizableImage } from './resizable-image.js';
 import { ResponsiveToolbar } from './responsive-toolbar.js';

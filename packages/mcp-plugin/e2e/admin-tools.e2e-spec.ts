@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { GlobalFlag, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     Asset,
@@ -37,7 +38,6 @@ import { Readable } from 'stream';
 import { SelectQueryBuilder } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { McpOauthGrant } from '../src/entities/mcp-oauth-grant.entity';
 import { deriveHashKey, hashLookupToken } from '../src/oauth/token-hash';
 import { McpPlugin } from '../src/plugin';

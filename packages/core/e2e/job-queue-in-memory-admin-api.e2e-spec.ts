@@ -1,4 +1,6 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { JobState } from '@vendure/common/lib/generated-types';
 import {
     ConfigService,
@@ -12,9 +14,6 @@ import {
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import { PluginWithJobQueue } from './fixtures/test-plugins/with-job-queue';
 import { graphql } from './graphql/graphql-admin';

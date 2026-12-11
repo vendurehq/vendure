@@ -1,3 +1,5 @@
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode, OwnerKind } from '@vendure/common/lib/generated-types';
 import {
     CollectionStore,
@@ -14,8 +16,6 @@ import path from 'node:path';
 import { EntityTarget, ObjectLiteral } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { reindexDocument } from '../graphql/admin-definitions';
 import { graphql } from '../graphql/graphql-admin';
 import { graphql as shopGraphql } from '../graphql/graphql-shop';

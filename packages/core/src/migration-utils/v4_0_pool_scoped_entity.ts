@@ -1,8 +1,8 @@
 import { Type } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
-import type { StoreLink } from '../entity/store-link/store-link.entity';
 
 import { Logger } from '../config/logger/vendure-logger';
+import type { StoreLink } from '../entity/store-link/store-link.entity';
 import { getStoreLinkOptions } from '../service/helpers/store-link/store-link-visibility';
 import { isPoolScoped } from '../service/helpers/utils/pool-scope';
 

@@ -1,3 +1,4 @@
+import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     Asset,
@@ -19,7 +20,6 @@ import { storeCatalogCondition } from '@vendure/core/dist/service/helpers/channe
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { ensureCatalogAssignmentsMigrated } from '../../src/migration-utils/v4_0_stores_catalog';
 import { FixtureDefinition, LoadedFixture, loadFixture } from '../fixtures/v3-channels';
 

@@ -1,12 +1,11 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { TrashIcon } from 'lucide-react';
-import { toast } from 'sonner';
-
 import { DataTableBulkActionItem } from '@/vdb/components/data-table/data-table-bulk-action-item.js';
 import { getMutationName } from '@/vdb/framework/document-introspection/get-document-structure.js';
 import { api } from '@/vdb/graphql/api.js';
 import { usePaginatedList } from '@/vdb/hooks/use-paginated-list.js';
 import { Trans, useLingui } from '@lingui/react/macro';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { TrashIcon } from 'lucide-react';
+import { toast } from 'sonner';
 
 interface DeleteBulkActionProps {
     /** The GraphQL mutation document to execute */
@@ -166,7 +165,13 @@ export function DeleteBulkAction({
             label={<Trans>Delete</Trans>}
             variant="destructive"
             confirmationTitle={
-                singleName ? <Trans>Delete "{singleName}"?</Trans> : <Trans>Delete {count} {entityName}?</Trans>
+                singleName ? (
+                    <Trans>Delete "{singleName}"?</Trans>
+                ) : (
+                    <Trans>
+                        Delete {count} {entityName}?
+                    </Trans>
+                )
             }
             confirmationText={<Trans>This cannot be undone.</Trans>}
             confirmLabel={<Trans>Delete</Trans>}

@@ -1,4 +1,5 @@
 import { type ComponentProps } from 'react';
+
 import { formatShortcut } from '../../../keyboard-shortcut.js';
 import { Kbd } from '../../ui/kbd.js';
 import { Toggle } from '../../ui/toggle.js';

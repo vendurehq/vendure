@@ -1,6 +1,3 @@
-import { GripVertical } from 'lucide-react';
-import { KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
-
 import { Chip, type ChipRemoveProps } from '@/vdb/components/ui/chip.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import type { DashboardFormComponentProps } from '@/vdb/framework/form-engine/form-engine-types.js';
@@ -24,6 +21,8 @@ import {
 } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
 import { useLingui } from '@lingui/react';
+import { GripVertical } from 'lucide-react';
+import { KeyboardEvent, useEffect, useId, useRef, useState } from 'react';
 
 interface SortableItemProps {
     id: string;

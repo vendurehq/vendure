@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import { useAlerts } from '../../hooks/use-alerts.js';
 import type { DashboardExtension } from '../extension-api/extension-api-types.js';
 import { registerAlertExtensions } from '../extension-api/logic/alerts.js';
+
 import { getAlert, getAlertRegistry, registerAlert } from './alert-extensions.js';
 
 const alert = {

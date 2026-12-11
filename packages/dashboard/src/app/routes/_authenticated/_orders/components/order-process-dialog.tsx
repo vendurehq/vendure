@@ -43,13 +43,7 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
     return (
         <Dialog>
             <DialogTrigger
-                render={
-                    <Button
-                        variant="outline"
-                        size="icon"
-                        aria-label={t`View order process`}
-                    />
-                }
+                render={<Button variant="outline" size="icon" aria-label={t`View order process`} />}
             >
                 <Workflow className="h-4 w-4" />
             </DialogTrigger>
@@ -60,8 +54,7 @@ export function OrderProcessDialog({ currentState }: Readonly<OrderProcessDialog
                     </DialogTitle>
                     <DialogDescription>
                         <Trans>
-                            All possible order states and their transitions. The current state is
-                            highlighted.
+                            All possible order states and their transitions. The current state is highlighted.
                         </Trans>
                     </DialogDescription>
                 </DialogHeader>

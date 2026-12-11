@@ -4,11 +4,13 @@ import type { DashboardScope } from '@/vdb/utils/scope.js';
 import { QueryClient, useMutation, useQuery } from '@tanstack/react-query';
 import { ColumnFiltersState } from '@tanstack/react-table';
 import React, { createContext, useEffect, useRef, useState } from 'react';
+
 import { api } from '../graphql/api.js';
 import {
     getSettingsStoreValueDocument,
     setSettingsStoreValueDocument,
 } from '../graphql/settings-store-operations.js';
+
 import { Theme } from './theme-provider.js';
 
 export interface TableSettings {

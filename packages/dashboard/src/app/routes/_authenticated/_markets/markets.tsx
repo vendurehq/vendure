@@ -9,6 +9,7 @@ import { PlusIcon } from 'lucide-react';
 
 import { useSettingsStore, validateStoreIdSearch } from '../../../common/settings-store/settings-store.js';
 import { StorePicker } from '../../../common/settings-store/store-picker.js';
+
 import { DeleteMarketsBulkAction } from './components/market-bulk-actions.js';
 import { marketListQuery } from './markets.graphql.js';
 

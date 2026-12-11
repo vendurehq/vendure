@@ -3,12 +3,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { registerPaths, registerTsNode } = vi.hoisted(() => ({
+const { registerPaths } = vi.hoisted(() => ({
     registerPaths: vi.fn(),
-    registerTsNode: vi.fn(),
 }));
 vi.mock('tsconfig-paths', () => ({ register: registerPaths }));
-vi.mock('ts-node', () => ({ register: registerTsNode }));
 
 import { requireProjectModule } from './load-vendure-config-file.js';
 
@@ -75,7 +73,7 @@ describe('requireProjectModule', () => {
         const tsconfig = write('apps/d/tsconfig.json', '{ not json');
         const file = write('apps/d/index.js', 'module.exports = {};');
 
-        await expect(requireProjectModule(file)).rejects.toThrow(/Failed to parse TypeScript config/);
+        await expect(requireProjectModule(file)).rejects.toThrow(/TS1005/);
         fs.writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { paths: { '@d/*': ['./d/*'] } } }));
         await requireProjectModule(file);
         expect(registerPaths).toHaveBeenCalledTimes(1);

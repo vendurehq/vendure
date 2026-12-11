@@ -132,7 +132,7 @@ describe('createTargets', () => {
             executor: 'nx:run-commands',
             options: { command: 'tsc -p ./tsconfig.build.json --watch', cwd: '{projectRoot}' },
         });
-        expect(targets.lint.options).toEqual({ command: 'eslint --fix .', cwd: '{projectRoot}' });
+        expect(targets.lint.options).toEqual({ command: 'oxlint --fix .', cwd: '{projectRoot}' });
     });
 
     it('builds to the folder of `main`', () => {

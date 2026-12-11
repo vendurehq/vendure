@@ -1,7 +1,7 @@
 import { Permission } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
-import '../../../entity/index';
 
+import '../../../entity/index';
 import { RequestContext } from '../../../api/common/request-context';
 import { ListingStatus } from '../../../entity/listing/listing.entity';
 

@@ -1,3 +1,4 @@
+import { deleteGeneratedDocs, generateFrontMatter } from '@vendure-io/docs-generator';
 import fs from 'fs';
 import {
     buildClientSchema,
@@ -19,8 +20,6 @@ import {
     isUnionType,
 } from 'graphql';
 import path from 'path';
-
-import { deleteGeneratedDocs, generateFrontMatter } from '@vendure-io/docs-generator';
 
 /* eslint-disable no-console */
 
@@ -146,13 +145,13 @@ function buildTypeLinksMap(referencedTypes: Set<string>): Record<string, string>
 function escapeUnicodeCharacters(str: string): string {
     return str.replace(/[^\x00-\x7F]/g, char => {
         const codePoint = char.codePointAt(0);
-        if (codePoint !== undefined && codePoint <= 0xFFFF) {
+        if (codePoint !== undefined && codePoint <= 0xffff) {
             return `\\u${codePoint.toString(16).toUpperCase().padStart(4, '0')}`;
         }
         // For characters outside BMP, use surrogate pairs
         if (codePoint !== undefined) {
-            const highSurrogate = Math.floor((codePoint - 0x10000) / 0x400) + 0xD800;
-            const lowSurrogate = ((codePoint - 0x10000) % 0x400) + 0xDC00;
+            const highSurrogate = Math.floor((codePoint - 0x10000) / 0x400) + 0xd800;
+            const lowSurrogate = ((codePoint - 0x10000) % 0x400) + 0xdc00;
             return `\\u${highSurrogate.toString(16).toUpperCase()}\\u${lowSurrogate.toString(16).toUpperCase()}`;
         }
         return char;
@@ -164,9 +163,7 @@ function escapeUnicodeCharacters(str: string): string {
  */
 function escapeTemplateString(str: string): string {
     // Escape backslashes first, then backticks and ${
-    return escapeUnicodeCharacters(
-        str.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${'),
-    );
+    return escapeUnicodeCharacters(str.replace(/\\/g, '\\\\').replace(/`/g, '\\`').replace(/\$\{/g, '\\${'));
 }
 
 /**
@@ -212,11 +209,7 @@ function renderTypeString(type: GraphQLType): string {
 /**
  * Renders a single field as SDL
  */
-function renderFieldSDL(
-    field: GraphQLField<any, any>,
-    indent = '  ',
-    includeDescription = true,
-): string {
+function renderFieldSDL(field: GraphQLField<any, any>, indent = '  ', includeDescription = true): string {
     let result = '';
     if (includeDescription && field.description) {
         result += renderSDLDescription(field.description, indent);
@@ -307,7 +300,10 @@ function renderUnionSDL(type: GraphQLUnionType): string {
     if (type.description) {
         result += renderSDLDescription(type.description);
     }
-    const members = type.getTypes().map(t => t.name).join(' | ');
+    const members = type
+        .getTypes()
+        .map(t => t.name)
+        .join(' | ');
     result += `union ${type.name} = ${members}`;
     return result;
 }
@@ -316,7 +312,10 @@ function renderUnionSDL(type: GraphQLUnionType): string {
  * Renders a query/mutation field wrapped in its parent type as SDL
  * Note: Description is included at the top level, not inside the field
  */
-function renderQueryMutationFieldSDL(field: GraphQLField<any, any>, parentTypeName: 'Query' | 'Mutation'): string {
+function renderQueryMutationFieldSDL(
+    field: GraphQLField<any, any>,
+    parentTypeName: 'Query' | 'Mutation',
+): string {
     let result = '';
     if (field.description) {
         result += renderSDLDescription(field.description);
@@ -349,9 +348,7 @@ function renderGraphQLDocComponent(options: {
     const typeLinksEntries = Object.entries(typeLinks);
     let typeLinksStr = '{}';
     if (typeLinksEntries.length > 0) {
-        const entries = typeLinksEntries
-            .map(([name, url]) => `    ${name}: '${url}'`)
-            .join(',\n');
+        const entries = typeLinksEntries.map(([name, url]) => `    ${name}: '${url}'`).join(',\n');
         typeLinksStr = `{\n${entries},\n  }`;
     }
 
@@ -518,7 +515,9 @@ function generateGraphqlDocs(outputDir: string) {
 
     // Generate _index.mdx for the API section
     const apiTitle = targetApi === 'admin' ? 'Admin API' : 'Shop API';
-    const indexOutput = generateFrontMatter(apiTitle) + '\n\n' +
+    const indexOutput =
+        generateFrontMatter(apiTitle) +
+        '\n\n' +
         `<LinkCard href="${docsUrl}${FileName.QUERY}" title="Queries" />\n` +
         `<LinkCard href="${docsUrl}${FileName.MUTATION}" title="Mutations" />\n` +
         `<LinkCard href="${docsUrl}${FileName.OBJECT}" title="Types" />\n` +

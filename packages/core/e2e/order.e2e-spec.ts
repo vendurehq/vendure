@@ -1,4 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { initialData } from '@tools/e2e/e2e-initial-data';
+import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
     DeletionResult,
@@ -33,9 +36,6 @@ import {
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-
-import { initialData } from '@tools/e2e/e2e-initial-data';
-import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 
 import {
     failsToCancelPaymentMethod,
@@ -1954,9 +1954,10 @@ describe('Orders resolver', () => {
             expect(order.state).toBe('PaymentSettled');
             expect(order.payments?.length).toBe(2);
             expect(
-                omit(order.payments!.find(p => p.method === singleStageRefundablePaymentMethod.code)!, [
-                    'id',
-                ]),
+                omit(
+                    order.payments!.find(p => p.method === singleStageRefundablePaymentMethod.code)!,
+                    ['id'],
+                ),
             ).toEqual({
                 amount: orderTotalWithTax - PARTIAL_PAYMENT_AMOUNT,
                 metadata: {},

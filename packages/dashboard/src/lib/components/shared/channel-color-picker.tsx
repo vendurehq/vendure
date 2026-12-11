@@ -1,11 +1,5 @@
 import { ChannelColorSwatch } from '@/vdb/components/shared/channel-identity.js';
-import {
-    Select,
-    SelectContent,
-    SelectItem,
-    SelectTrigger,
-    SelectValue,
-} from '@/vdb/components/ui/select.js';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/vdb/components/ui/select.js';
 import { ChannelColor, channelColorValues, useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
 import { Trans } from '@lingui/react/macro';
 import type { ReactNode } from 'react';

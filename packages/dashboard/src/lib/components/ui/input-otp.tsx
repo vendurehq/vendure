@@ -1,1 +1,6 @@
-export { InputOTP, InputOTPGroup, InputOTPSlot, InputOTPSeparator } from '@vendure-io/ui/components/atoms/input-otp';
+export {
+    InputOTP,
+    InputOTPGroup,
+    InputOTPSlot,
+    InputOTPSeparator,
+} from '@vendure-io/ui/components/atoms/input-otp';

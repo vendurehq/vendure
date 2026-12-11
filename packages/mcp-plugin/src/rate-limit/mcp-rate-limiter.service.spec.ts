@@ -522,7 +522,9 @@ describe('McpRateLimiterService local-trust buckets', () => {
         const { service } = build({ rateLimits: { perSession: { rpm: 1 }, perUser: { rpm: 0 } } });
         const local = { executionContext: localCtx(), endpoint: 'admin' as const, subject: 'list_orders' };
         const inProcess = {
-            executionContext: { ctx: { session: { token: '__dummy_session_token__' }, activeUserId: '1' } } as any,
+            executionContext: {
+                ctx: { session: { token: '__dummy_session_token__' }, activeUserId: '1' },
+            } as any,
             endpoint: 'admin' as const,
             subject: 'list_orders',
         };
@@ -532,7 +534,11 @@ describe('McpRateLimiterService local-trust buckets', () => {
 
     it('gives the local agent its own per-tool bucket', async () => {
         const { service } = build({
-            rateLimits: { perSession: { rpm: 0 }, perUser: { rpm: 0 }, perTool: { refund_order: { rpm: 1 } } },
+            rateLimits: {
+                perSession: { rpm: 0 },
+                perUser: { rpm: 0 },
+                perTool: { refund_order: { rpm: 1 } },
+            },
         });
         const local = { executionContext: localCtx(), endpoint: 'admin' as const, subject: 'refund_order' };
         const oauth = {

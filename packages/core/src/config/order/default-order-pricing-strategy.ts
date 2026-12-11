@@ -2,13 +2,6 @@ import { AdjustmentType } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { summate } from '@vendure/common/lib/shared-utils';
 import { unique } from '@vendure/common/lib/unique';
-import type { TransactionalConnection } from '../../connection/transactional-connection';
-import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
-import type { OrderTaxTargetResolver } from '../../service/helpers/order-pricing/order-tax-target-resolver';
-import type { ProductVariantService } from '../../service/services/product-variant.service';
-import type { SellerService } from '../../service/services/seller.service';
-import type { ConfigService } from '../config.service';
-import type { TaxLineCalculationStrategy } from '../tax/tax-line-calculation-strategy';
 
 import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
@@ -48,13 +41,20 @@ import { storedLineValues } from '../../common/order-pricing/stored-line-values'
 import { roundMoney } from '../../common/round-money';
 import { StoredTaxLine, sumTaxAmounts, withoutTaxAmounts } from '../../common/tax-utils';
 import { idsAreEqual } from '../../common/utils';
+import type { TransactionalConnection } from '../../connection/transactional-connection';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingLine } from '../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../entity/surcharge/surcharge.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 import { isUnsavedSurchargeKey } from '../../service/helpers/order-pricing/order-price-snapshot';
+import type { OrderPricingStepDeps } from '../../service/helpers/order-pricing/order-pricing-steps';
+import type { OrderTaxTargetResolver } from '../../service/helpers/order-pricing/order-tax-target-resolver';
+import type { ProductVariantService } from '../../service/services/product-variant.service';
+import type { SellerService } from '../../service/services/seller.service';
+import type { ConfigService } from '../config.service';
 import { Logger } from '../logger/vendure-logger';
+import type { TaxLineCalculationStrategy } from '../tax/tax-line-calculation-strategy';
 import { OrderTaxLinesResult } from '../tax/tax-line-calculation-strategy';
 
 import type { OrderItemPriceCalculationStrategy } from './order-item-price-calculation-strategy';

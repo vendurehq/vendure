@@ -1,8 +1,10 @@
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Settings } from 'lucide-react';
 import React, { useState } from 'react';
+
 import { Button } from '../ui/button.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '../ui/tooltip.js';
-import { Trans, useLingui } from '@lingui/react/macro';
+
 import { GlobalViewsSheet } from './global-views-sheet.js';
 
 export const ManageGlobalViewsButton: React.FC = () => {
@@ -12,13 +14,17 @@ export const ManageGlobalViewsButton: React.FC = () => {
     return (
         <>
             <Tooltip>
-                <TooltipTrigger render={<Button
+                <TooltipTrigger
+                    render={
+                        <Button
                             variant="outline"
                             size="icon-sm"
                             onClick={() => setSheetOpen(true)}
                             aria-label={t`Manage global views`}
-                        />}>
-                        <Settings />
+                        />
+                    }
+                >
+                    <Settings />
                 </TooltipTrigger>
                 <TooltipContent>
                     <Trans>Manage global views</Trans>

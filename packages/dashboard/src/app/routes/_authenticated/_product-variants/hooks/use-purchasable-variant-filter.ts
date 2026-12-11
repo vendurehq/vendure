@@ -8,6 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import type { ColumnFiltersState } from '@tanstack/react-table';
 import { useCallback, useEffect, useMemo } from 'react';
+
 import { searchPurchasableVariantIdsDocument } from '../product-variants.graphql.js';
 import {
     applyPurchasableVariantIds,

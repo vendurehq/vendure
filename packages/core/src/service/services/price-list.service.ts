@@ -225,7 +225,9 @@ export class PriceListService {
                             relations: { markets: true },
                             select: { id: true, markets: { id: true } },
                         });
-                        const byId = new Map(lists.map(l => [String(l.id), (l.markets ?? []).map(m => m.id)]));
+                        const byId = new Map(
+                            lists.map(l => [String(l.id), (l.markets ?? []).map(m => m.id)]),
+                        );
                         return priceListIds.map(id => byId.get(String(id)) ?? []);
                     },
                     { maxBatchSize: ID_CHUNK_SIZE, cacheKeyFn: String },

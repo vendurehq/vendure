@@ -1,5 +1,3 @@
-import { ChevronsUpDown, Palette, Plus } from 'lucide-react';
-
 import { ChannelColorsDialog } from '@/vdb/components/shared/channel-colors-dialog.js';
 import { ChannelIdentity } from '@/vdb/components/shared/channel-identity.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
@@ -19,6 +17,7 @@ import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
 import { ScopeSwitcherGroup, ScopeSwitcherOption, useScopeSwitcher } from '@/vdb/hooks/use-scope-switcher.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
+import { ChevronsUpDown, Palette, Plus } from 'lucide-react';
 import { useState } from 'react';
 
 /**

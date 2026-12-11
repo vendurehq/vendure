@@ -19,9 +19,7 @@ describe('delete_payment_method', () => {
         const { tool, paymentMethodService } = build({ id: 4, code: 'card', name: 'Card' });
         const ctx = { store: { id: 1, code: 'default' } } as any;
 
-        expect(await tool.describe(ctx, { id: 4 })).toBe(
-            'Delete payment method "Card" (code card, id 4).',
-        );
+        expect(await tool.describe(ctx, { id: 4 })).toBe('Delete payment method "Card" (code card, id 4).');
         expect(await tool.execute(ctx, { id: 4 })).toEqual({ result: 'DELETED', message: null });
         expect(paymentMethodService.findOne).toHaveBeenCalledWith(ctx, 4);
         expect(paymentMethodService.delete).toHaveBeenCalledWith(ctx, 4);

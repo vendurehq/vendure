@@ -264,9 +264,7 @@ export async function getStoreIdsOf(
     const add = (entityId: ID, storeId: ID) => result.get(String(entityId))?.add(String(storeId));
 
     const idChunkSize = 500;
-    const storeIdChunks: Array<ID[] | undefined> = storeIds
-        ? chunkIds(storeIds, idChunkSize)
-        : [undefined];
+    const storeIdChunks: Array<ID[] | undefined> = storeIds ? chunkIds(storeIds, idChunkSize) : [undefined];
 
     if (condition === 'member') {
         const rowFilter = Object.fromEntries(Object.keys(assignment.rowFilter).map(key => [key, IsNull()]));

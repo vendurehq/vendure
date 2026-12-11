@@ -12,7 +12,9 @@ export const storeGlobalCatalogSchema = z
 
 /** Fields for `create_store`, matching `CreateStoreInput`. */
 export const createStoreFieldsSchema = z.strictObject({
-    code: shortText.describe('Unique store code, e.g. "uk-store". Also used for its default market and sales channel.'),
+    code: shortText.describe(
+        'Unique store code, e.g. "uk-store". Also used for its default market and sales channel.',
+    ),
     token: shortText.describe(
         'Unique sales channel token for the store default sales channel. Clients send it in the vendure-token or vendure-sales-channel-token header.',
     ),
@@ -28,7 +30,9 @@ export const createStoreFieldsSchema = z.strictObject({
     pricesIncludeTax: z
         .boolean()
         .describe('Whether prices entered for the default market already include tax.'),
-    defaultTaxZoneId: idSchema.describe('Default tax zone of the default market when an order has no address yet.'),
+    defaultTaxZoneId: idSchema.describe(
+        'Default tax zone of the default market when an order has no address yet.',
+    ),
     defaultShippingZoneId: idSchema.describe(
         'Default shipping zone of the default market when an order has no address yet.',
     ),

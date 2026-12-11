@@ -2,6 +2,7 @@ import { useBulkActionMenu } from '@/vdb/hooks/use-bulk-action-menu.js';
 import { useState } from 'react';
 
 import { DropdownMenu, DropdownMenuContent } from '../ui/dropdown-menu.js';
+
 import { BulkActionMenuContext } from './bulk-action-menu-context.js';
 
 /**

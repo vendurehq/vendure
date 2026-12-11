@@ -1,9 +1,9 @@
 import { Permission } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+
 import type { RequestContext } from '../../../api/common/request-context';
 import type { TransactionalConnection } from '../../../connection/transactional-connection';
-
 import { CustomerStore } from '../../../entity/customer-store/customer-store.entity';
 import {
     applyStoreLinkVisibility,

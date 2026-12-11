@@ -1,4 +1,5 @@
 import { create } from 'storybook/theming';
+
 import logo from './assets/vendure-logo.svg';
 
 export default create({

@@ -2,9 +2,10 @@ import path from 'path';
 import { pathToFileURL } from 'url';
 import { loadEnv } from 'vite';
 import { defineConfig } from 'vitest/config';
-import { vendureDashboardPlugin } from './vite/vite-plugin-vendure-dashboard.js';
 
 import { sharedTestConfig } from '../../vitest.shared.mjs';
+
+import { vendureDashboardPlugin } from './vite/vite-plugin-vendure-dashboard.js';
 
 /**
  * This config is used for local development

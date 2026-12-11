@@ -11,6 +11,7 @@ import { useMutation } from '@tanstack/react-query';
 import { ChevronLeft, ChevronRight, FocusIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
+
 import { AssetFocalPointEditor, Point } from './asset-focal-point-editor.js';
 import { AssetPreviewSelector } from './asset-preview-selector.js';
 import { AssetProperties } from './asset-properties.js';

@@ -21,6 +21,7 @@ import { Trans, useLingui } from '@lingui/react/macro';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { toast } from 'sonner';
+
 import { globalSettingsDocument, updateGlobalSettingsDocument } from './global-settings.graphql.js';
 
 const pageId = 'global-settings';

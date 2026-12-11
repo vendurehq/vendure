@@ -1,4 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+
 import { ScrollArea } from './scroll-area.js';
 import { Separator } from './separator.js';
 

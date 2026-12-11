@@ -36,7 +36,11 @@ const profDir = path.join(__dirname, 'profiles');
 const nodeArgs = [];
 if (cpuProf) {
     fs.mkdirSync(profDir, { recursive: true });
-    nodeArgs.push('--cpu-prof', `--cpu-prof-dir=${profDir}`, `--cpu-prof-name=${target}-${Date.now()}.cpuprofile`);
+    nodeArgs.push(
+        '--cpu-prof',
+        `--cpu-prof-dir=${profDir}`,
+        `--cpu-prof-name=${target}-${Date.now()}.cpuprofile`,
+    );
 }
 
 const results = [];

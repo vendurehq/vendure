@@ -3,11 +3,12 @@ import { Button } from '@/vdb/components/ui/button.js';
 import { Form } from '@/vdb/components/ui/form.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/vdb/components/ui/tooltip.js';
-import { Trans, useLingui } from '@lingui/react/macro';
 import { z, zodResolver } from '@/vdb/lib/zod.js';
+import { Trans, useLingui } from '@lingui/react/macro';
 import { Plus, Trash2 } from 'lucide-react';
 import { useEffect } from 'react';
 import { Control, useFieldArray, useForm } from 'react-hook-form';
+
 import { OptionValueInput } from './option-value-input.js';
 
 export const optionValueSchema = z.object({
@@ -38,7 +39,6 @@ export interface SingleOptionGroup {
 export interface OptionGroupConfiguration {
     optionGroups: SingleOptionGroup[];
 }
-
 
 // The `control` of any react-hook-form form. Since react-hook-form 7.72.0 a form's `Control<T>`
 // is not assignable to `Control<any, any>`. Typing every member as `any` keeps the check that

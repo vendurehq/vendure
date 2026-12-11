@@ -560,7 +560,10 @@ describe('runPluginConfigurations() with strategy layers', () => {
 
     it('removes a plugin layer with removeLayer() in the project config', async () => {
         const config = await runPluginConfigurations(
-            makeLayerConfig([Plugin100, Plugin200, Plugin300], removeLayer<OrderItemPriceCalculationStrategy>(new TestBasePrice(), Layer200)),
+            makeLayerConfig(
+                [Plugin100, Plugin200, Plugin300],
+                removeLayer<OrderItemPriceCalculationStrategy>(new TestBasePrice(), Layer200),
+            ),
         );
         expect(await callOrder(config)).toEqual(['Layer100', 'Layer300', 'TestBasePrice']);
     });
@@ -589,7 +592,10 @@ describe('runPluginConfigurations() with strategy layers', () => {
     it('keeps the chain through mergeConfig()', async () => {
         const projectConfig = mergeConfig(makeLayerConfig([Plugin100, Plugin200]), {
             orderOptions: {
-                orderItemPriceCalculationStrategy: removeLayer<OrderItemPriceCalculationStrategy>(new TestBasePrice(), Layer100),
+                orderItemPriceCalculationStrategy: removeLayer<OrderItemPriceCalculationStrategy>(
+                    new TestBasePrice(),
+                    Layer100,
+                ),
             },
         });
         @VendurePlugin({ configuration: cfg => mergeConfig(cfg, {}) })

@@ -1,4 +1,6 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+import { testConfig } from '@tools/e2e/test-config';
 import {
     backfillOrderPricingSnapshot,
     findTimestampColumnsToMigrate,
@@ -13,8 +15,6 @@ import fs from 'fs-extra';
 import path from 'path';
 import { MigrationInterface } from 'typeorm';
 import { describe, expect, it } from 'vitest';
-
-import { testConfig } from '@tools/e2e/test-config';
 
 import { adminTransitionToStateDocument, modifyOrderDocument } from './graphql/shared-definitions';
 import { OrderPrices, setUpOrderPricingUpgradeTests } from './utils/order-pricing-upgrade-utils';

@@ -8,11 +8,6 @@ import {
     IsNull,
     SelectQueryBuilder,
 } from 'typeorm';
-import type {
-    ChannelAssignment,
-    StoreAssignment,
-} from '../../../entity/channel-assignment/channel-assignment';
-import type { StoreListingChange } from '../../../event-bus/events/store-listing-change';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
@@ -28,6 +23,10 @@ import {
     getAssignmentScopeId,
     requireAssignmentScopeId,
 } from '../../../entity/channel-assignment/assignment-scope-id';
+import type {
+    ChannelAssignment,
+    StoreAssignment,
+} from '../../../entity/channel-assignment/channel-assignment';
 import {
     getAssignmentScopeIdProperty,
     getChannelAssignmentEntities,
@@ -42,6 +41,7 @@ import {
 } from '../../../entity/channel-assignment/channel-custom-fields';
 import { Channel } from '../../../entity/channel/channel.entity';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
+import type { StoreListingChange } from '../../../event-bus/events/store-listing-change';
 
 import {
     getStoreIdsOf,

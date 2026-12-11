@@ -1,9 +1,8 @@
 import type { StorybookConfig } from '@storybook/react-vite';
-
-import { dirname, resolve } from 'path';
-
 import { vendureDashboardPlugin } from '@vendure/dashboard/vite';
+import { dirname, resolve } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
+
 import { extractJSDocPlugin } from './extract-jsdoc-plugin.js';
 import { transformJSDocPlugin } from './transform-jsdoc-plugin.js';
 
@@ -21,19 +20,8 @@ const config: StorybookConfig = {
         builder: '@storybook/builder-vite',
     },
     typescript: {
-        reactDocgen: 'react-docgen-typescript',
-        reactDocgenTypescriptOptions: {
-            shouldExtractLiteralValuesFromEnum: true,
-            shouldRemoveUndefinedFromOptional: true,
-            propFilter: prop => {
-                // Filter out props from node_modules
-                if (prop.parent) {
-                    return !prop.parent.fileName.includes('node_modules');
-                }
-                return true;
-            },
-            savePropValueAsString: true,
-        },
+        // react-docgen-typescript needs the TypeScript 5/6 compiler API, which TypeScript 7 does not have.
+        reactDocgen: 'react-docgen',
     },
     async viteFinal(config) {
         // Stories render the dashboard's source components, so serve the source rather than the bundle.

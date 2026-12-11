@@ -47,10 +47,7 @@ export function patchTypeOrmRelationIdLoader() {
     patchApplied = true;
 
     const proto = RelationIdLoader.prototype as any;
-    for (const methodName of [
-        'loadForManyToOneAndOneToOneOwner',
-        'loadForOneToManyAndOneToOneNotOwner',
-    ]) {
+    for (const methodName of ['loadForManyToOneAndOneToOneOwner', 'loadForOneToManyAndOneToOneNotOwner']) {
         // eslint-disable-next-line @typescript-eslint/unbound-method
         const originalMethod = proto[methodName];
         proto[methodName] = async function (

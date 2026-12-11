@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { registerDashboardPageBlock } from '../../framework/layout-engine/layout-extensions.js';
 import { DetailPageSkeletonLayout } from '../../framework/page/detail-page-skeleton.js';
+
 import { RoutePending } from './route-pending.js';
 
 const pendingMatch = vi.hoisted(() => ({

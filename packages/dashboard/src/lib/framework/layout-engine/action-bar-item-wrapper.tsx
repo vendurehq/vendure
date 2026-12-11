@@ -5,6 +5,7 @@ import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
 import { cn } from '@/vdb/lib/utils.js';
 import React, { useEffect, useState } from 'react';
+
 import { DevModeButton } from './dev-mode-button.js';
 import { DevModeDetail, devModeOutlineClassName, useDevModeButtonPlacement } from './location-wrapper.js';
 

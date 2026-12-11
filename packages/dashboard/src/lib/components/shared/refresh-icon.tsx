@@ -7,8 +7,10 @@ import { RefreshCw } from 'lucide-react';
 export function RefreshIcon({ spinning }: Readonly<{ spinning?: boolean }>) {
     return (
         <RefreshCw
-            // eslint-disable-next-line design-primitives/no-restricted-syntax -- OSS-1663: Spinner cannot spin another icon yet.
-            className={spinning ? 'animate-spin [animation-duration:700ms] motion-reduce:animate-none' : undefined}
+            className={
+                // eslint-disable-next-line vendure/design-primitives-syntax -- OSS-1663: Spinner cannot spin another icon yet.
+                spinning ? 'animate-spin [animation-duration:700ms] motion-reduce:animate-none' : undefined
+            }
         />
     );
 }
