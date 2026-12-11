@@ -26,3 +26,9 @@ jobs:
               run: bun run build:core-common
             - name: Generate GraphQL types
               run: bun run codegen
+            - name: Check generated types are up to date
+              run: |
+                  if ! git diff --exit-code; then
+                      echo "::error::The generated GraphQL types are out of date. Run 'bun run codegen' and commit the result."
+                      exit 1
+                  fi

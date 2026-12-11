@@ -2677,6 +2677,8 @@ export enum OrderPricingStatus {
 }
 
 export type OrderSortParameter = {
+    /** An order is active as long as the payment process has not been completed */
+    active?: InputMaybe<SortOrder>;
     /** A unique code for the Order */
     code?: InputMaybe<SortOrder>;
     createdAt?: InputMaybe<SortOrder>;
@@ -3284,6 +3286,7 @@ export type ProductOptionTranslation = {
 export type ProductSortParameter = {
     createdAt?: InputMaybe<SortOrder>;
     description?: InputMaybe<SortOrder>;
+    enabled?: InputMaybe<SortOrder>;
     id?: InputMaybe<SortOrder>;
     name?: InputMaybe<SortOrder>;
     slug?: InputMaybe<SortOrder>;
