@@ -68,8 +68,14 @@ export class StockLocation extends VendureEntity implements HasCustomFields, Cha
     }
 
     @ManyToMany(type => Channel, channel => channel.stockLocations)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
+    // The junction table is owned by the Store assignment entity, which manages its schema. Its rows
+    // point at Stores, and each Store has the id of the Channel it mirrors.
+    @JoinTable({
+        name: 'stock_location_store',
+        joinColumn: { name: 'stockLocationId' },
+        inverseJoinColumn: { name: 'storeId' },
+        synchronize: false,
+    })
     channels: Channel[];
 
     @OneToMany(type => StockMovement, movement => movement.stockLocation)

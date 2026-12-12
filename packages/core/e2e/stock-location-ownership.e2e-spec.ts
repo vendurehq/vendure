@@ -279,13 +279,7 @@ describe('StockLocation owners and resolution', () => {
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const service = server.app.get(StockLocationService);
         const withMarket = (id: string | number) =>
-            ({
-                channelId: ctx.channelId,
-                store: ctx.store,
-                storeId: ctx.storeId,
-                market: { id },
-                channel: ctx.channel,
-            }) as any;
+            ({ storeId: ctx.storeId, store: ctx.store, market: { id } }) as any;
         const marketId = decodeId(market.id);
         expect(await service.getUsableStockLocationIds(withMarket(marketId))).toEqual([
             decodeId(warehouseId),
@@ -318,12 +312,10 @@ describe('StockLocation owners and resolution', () => {
         });
         const at = (marketId: string | number, salesChannelId: string) =>
             ({
-                channelId: ctx.channelId,
-                store: ctx.store,
                 storeId: ctx.storeId,
+                store: ctx.store,
                 market: { id: marketId },
                 salesChannel: { id: decodeId(salesChannelId) },
-                channel: ctx.channel,
             }) as any;
         expect(await service.getUsableStockLocationIds(at(all, till.id))).toEqual([
             decodeId(defaultLocationId),

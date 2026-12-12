@@ -1,7 +1,5 @@
 import { OnApplicationBootstrap } from '@nestjs/common';
 import {
-    Channel,
-    ChannelService,
     configureDefaultOrderProcess,
     EventBus,
     LanguageCode,
@@ -74,9 +72,9 @@ import { MultivendorPluginOptions } from './types';
  * - Create a ShippingMethod owned by Bob's Seller, which ships only his lines
  * - Create Bob's offers on the given variants: a `PENDING` Listing of each in the marketplace
  *   Store, which a Store admin then approves (see "Listings" below)
- * - Create a Role & Administrator for Bob to access his shop admin account. Until Roles can be
- *   scoped to a Seller, the Role is granted on a Channel of Bob's Seller, which is used for
- *   nothing else.
+ * - Create a Role & Administrator for Bob to access his shop admin account. The Role is granted
+ *   on Bob's Seller, so Bob works on the rows of his Seller, such as its seller Orders, in every
+ *   Store he sells in.
  *
  * The returned Seller id is what the storefront passes to `addItemToOrder` to buy Bob's offer.
  *
@@ -141,9 +139,8 @@ import { MultivendorPluginOptions } from './types';
  *
  * ### Payment
  *
- * This plugin automatically creates a "connected payment method" when the server starts, and assigns
- * it to every Channel that exists then (not to Channels created later), which is a simple simulation
- * of something like Stripe Connect.
+ * When the server starts with a single Store, this plugin automatically creates a "connected
+ * payment method" in it, which is a simple simulation of something like Stripe Connect.
  *
  * ```graphql
  * mutation {
@@ -200,7 +197,6 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
 
     constructor(
         private connection: TransactionalConnection,
-        private channelService: ChannelService,
         private requestContextService: RequestContextService,
         private paymentMethodService: PaymentMethodService,
         private eventBus: EventBus,
@@ -232,9 +228,16 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
             },
         });
         if (!paymentMethod) {
-            const ctx = await this.requestContextService.create({ apiType: 'admin' });
-            const allChannels = await this.connection.getRepository(ctx, Channel).find();
-            const createdPaymentMethod = await this.paymentMethodService.create(ctx, {
+            // With one Store, a global context has that Store, which then owns the method
+            const ctx = await this.requestContextService.create({ apiType: 'admin', isGlobal: true });
+            if (!ctx.store) {
+                Logger.warn(
+                    `There are several Stores, so create the "${CONNECTED_PAYMENT_METHOD_CODE}" PaymentMethod in each`,
+                    'MultivendorPlugin',
+                );
+                return;
+            }
+            await this.paymentMethodService.create(ctx, {
                 code: CONNECTED_PAYMENT_METHOD_CODE,
                 enabled: true,
                 handler: {
@@ -248,12 +251,6 @@ export class MultivendorPlugin implements OnApplicationBootstrap {
                     },
                 ],
             });
-            await this.channelService.assignToChannels(
-                ctx,
-                PaymentMethod,
-                createdPaymentMethod.id,
-                allChannels.map(c => c.id),
-            );
         }
     }
 }

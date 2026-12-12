@@ -10,7 +10,7 @@ import { StoreReadinessService } from './store-readiness.service';
 // stand-in below does not build. The e2e tests cover that condition.
 vi.mock('../helpers/channel-assignment/store-catalog-membership', async importOriginal => ({
     ...(await importOriginal<typeof import('../helpers/channel-assignment/store-catalog-membership')>()),
-    restrictToChannel: vi.fn(),
+    variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
 // No Channel here was made a pure Seller by the v3 data migration
 vi.mock('../helpers/store-mirror/seller-channel-record', async importOriginal => ({
@@ -72,7 +72,7 @@ function build(overrides: Record<string, unknown> = {}) {
         },
         stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
         orderTestingService: { testEligibleShippingMethods: () => Promise.resolve([{ id: 'm1' }]) },
-        requestContextService: { create: vi.fn(() => Promise.resolve({ channelId: 1 })) },
+        requestContextService: { create: vi.fn(() => Promise.resolve({ channelId: 1, storeId: 1 })) },
         roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
         priceListResolver: {},

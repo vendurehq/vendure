@@ -2635,24 +2635,17 @@ describe('Marketplace', () => {
             expect(unchanged.__typename).toBe('Promotion');
         });
 
-        it("assigning a promotion to a Store's Channel checks the coupon codes of that Store", async () => {
+        it("assigning a promotion to another Store's Channel does not compare coupon codes", async () => {
+            // A Promotion applies in its owner's Store only, so its code cannot clash in the other one
             const spring = await create('SPRING1', { kind: OwnerKind.STORE, storeId: m.megaMart.id });
             await create('spring1', { kind: OwnerKind.STORE, storeId: m.outlet.id });
-            const summer = await create('SUMMER1', { kind: OwnerKind.STORE, storeId: m.megaMart.id });
-            if (spring.__typename !== 'Promotion' || summer.__typename !== 'Promotion') {
-                throw new Error(JSON.stringify([spring, summer]));
+            if (spring.__typename !== 'Promotion') {
+                throw new Error(JSON.stringify(spring));
             }
-            await expectThrows(
-                () =>
-                    adminClient.query(assignPromotionsToChannelDocument, {
-                        input: { promotionIds: [spring.id], channelId: m.outlet.id },
-                    }),
-                'Coupon code "SPRING1" is already used by another Promotion of the Channel',
-            );
             const { assignPromotionsToChannel } = await adminClient.query(assignPromotionsToChannelDocument, {
-                input: { promotionIds: [summer.id], channelId: m.outlet.id },
+                input: { promotionIds: [spring.id], channelId: m.outlet.id },
             });
-            expect(assignPromotionsToChannel.map(p => p.id)).toEqual([summer.id]);
+            expect(assignPromotionsToChannel.map(p => p.id)).toEqual([spring.id]);
         });
 
         it("a shopper can apply a Seller's coupon code in a Store the Seller sells in", async () => {

@@ -67,7 +67,6 @@ export const taxCountryOutsideDefaultZone = defineError<TaxCountryOutsideZoneDet
     ],
 });
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_market tool.
 export const noMarketTaxCountry = defineError<{ channel: Channel; market: Market }>({
     code: 'store.market.no-tax-country',
     exit: COMMAND_EXIT_CODES.failed,

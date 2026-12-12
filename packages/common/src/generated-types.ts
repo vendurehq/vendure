@@ -3602,8 +3602,8 @@ export type Mutation = {
   /** Assigns Facets to the specified Channel */
   assignFacetsToChannel: Array<Facet>;
   /**
-   * Assigns PaymentMethods to the specified Channel
-   * @deprecated A PaymentMethod is owned by one Store, and only that Store offers it
+   * Assigns PaymentMethods to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect.
+   * @deprecated Since 4.0 the owner Store decides where it applies; this has no effect.
    */
   assignPaymentMethodsToChannel: Array<PaymentMethod>;
   /** Assigns ProductOptionGroups to the specified Channel */
@@ -3612,7 +3612,10 @@ export type Mutation = {
   assignProductVariantsToChannel: Array<ProductVariant>;
   /** Assigns all ProductVariants of Product to the specified Channel */
   assignProductsToChannel: Array<Product>;
-  /** Assigns Promotions to the specified Channel */
+  /**
+   * Assigns Promotions to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect.
+   * @deprecated Since 4.0 the owner Store decides where it applies; this has no effect.
+   */
   assignPromotionsToChannel: Array<Promotion>;
   /**
    * Assign a Role to an Administrator
@@ -3626,7 +3629,10 @@ export type Mutation = {
    * scope involved. The SuperAdmin Role can only be granted globally.
    */
   assignRolesToUser: User;
-  /** Assigns ShippingMethods to the specified Channel */
+  /**
+   * Assigns ShippingMethods to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect.
+   * @deprecated Since 4.0 the owner Store decides where it applies; this has no effect.
+   */
   assignShippingMethodsToChannel: Array<ShippingMethod>;
   /** Assigns StockLocations to the specified Channel */
   assignStockLocationsToChannel: Array<StockLocation>;
@@ -3895,8 +3901,8 @@ export type Mutation = {
    */
   removeOptionGroupFromProduct: RemoveOptionGroupFromProductResult;
   /**
-   * Removes PaymentMethods from the specified Channel
-   * @deprecated A PaymentMethod is owned by one Store, and only that Store offers it
+   * Removes PaymentMethods from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect.
+   * @deprecated Since 4.0 the owner Store decides where it applies; this has no effect.
    */
   removePaymentMethodsFromChannel: Array<PaymentMethod>;
   /** Removes ProductOptionGroups from the specified Channel */
@@ -3905,7 +3911,10 @@ export type Mutation = {
   removeProductVariantsFromChannel: Array<ProductVariant>;
   /** Removes all ProductVariants of Product from the specified Channel */
   removeProductsFromChannel: Array<Product>;
-  /** Removes Promotions from the specified Channel */
+  /**
+   * Removes Promotions from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect.
+   * @deprecated Since 4.0 the owner Store decides where it applies; this has no effect.
+   */
   removePromotionsFromChannel: Array<Promotion>;
   /**
    * Revokes each Role at the given scope from the User, under the same rules as
@@ -3914,7 +3923,10 @@ export type Mutation = {
   removeRolesFromUser: User;
   /** Remove all settled jobs in the given queues older than the given date. Returns the number of jobs deleted. */
   removeSettledJobs: Scalars['Int']['output'];
-  /** Removes ShippingMethods from the specified Channel */
+  /**
+   * Removes ShippingMethods from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect.
+   * @deprecated Since 4.0 the owner Store decides where it applies; this has no effect.
+   */
   removeShippingMethodsFromChannel: Array<ShippingMethod>;
   /** Removes StockLocations from the specified Channel */
   removeStockLocationsFromChannel: Array<StockLocation>;

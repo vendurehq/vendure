@@ -89,7 +89,9 @@ describe('TelemetryService', () => {
                 metrics: {
                     entities: {
                         Product: '1-100',
-                        Channel: '1-100',
+                        Store: '1-100',
+                        Market: '1-100',
+                        SalesChannel: '1-100',
                         PaymentMethod: '1-100',
                         ShippingMethod: '1-100',
                     },
@@ -123,7 +125,7 @@ describe('TelemetryService', () => {
         mockFeaturesCollector = {
             collect: vi.fn().mockImplementation((_config: any) =>
                 Promise.resolve({
-                    multiChannel: false,
+                    multiStore: false,
                     multiVendor: false,
                     multiStockLocation: false,
                     apiKeysEnabled: false,
@@ -304,7 +306,7 @@ describe('TelemetryService', () => {
                 const body = JSON.parse(fetchCall[1].body);
 
                 expect(body.features).toEqual({
-                    multiChannel: false,
+                    multiStore: false,
                     multiVendor: false,
                     multiStockLocation: false,
                     apiKeysEnabled: false,
@@ -320,17 +322,20 @@ describe('TelemetryService', () => {
                 const fetchCall = mockFetch.mock.calls[0];
                 const body = JSON.parse(fetchCall[1].body);
 
-                expect(body.config.channelCount).toBe('1-100');
+                expect(body.config.storeCount).toBe('1-100');
+                expect(body.config.marketCount).toBe('1-100');
+                expect(body.config.salesChannelCount).toBe('1-100');
+                expect(body.config.channelCount).toBeUndefined();
                 expect(body.config.paymentMethodCount).toBe('1-100');
                 expect(body.config.shippingMethodCount).toBe('1-100');
             });
 
-            it('sets schemaVersion to 2', async () => {
+            it('sets schemaVersion to 3', async () => {
                 service.onApplicationBootstrap();
                 await flushPromises();
 
                 const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-                expect(body.schemaVersion).toBe(2);
+                expect(body.schemaVersion).toBe(3);
             });
 
             it('tags the initial send with sendReason "startup"', async () => {
@@ -652,7 +657,7 @@ describe('TelemetryService', () => {
                 await flushPromises();
                 expect(mockFetch).toHaveBeenCalled();
                 const body = JSON.parse(mockFetch.mock.calls[0][1].body);
-                expect(body.config.channelCount).toBeUndefined();
+                expect(body.config.storeCount).toBeUndefined();
             });
 
             it('handles systemInfoCollector returning empty object', async () => {

@@ -100,9 +100,7 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "shippingMethods": [
       "bobs-parts-shipping",
     ],
-    "stockLocations": [
-      "Bob's Parts Warehouse",
-    ],
+    "stockLocations": [],
     "taxZone": "Europe",
     "variants": [],
   },
@@ -275,6 +273,7 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "orderLineSellers",
     "ordersToStores",
     "prices",
+    "stockLocationStores",
     "stockLocationOwners",
     "paymentMethodOwners",
     "promotionAndShippingOwners",

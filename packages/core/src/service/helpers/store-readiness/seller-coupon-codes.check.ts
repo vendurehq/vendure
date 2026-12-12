@@ -34,7 +34,7 @@ export const sellerCouponCodeClash = defineError<{
  * of a soft-deleted Seller are left out.
  */
 export async function checkSellerCouponCodes(
-    { ctx, channel }: ChannelReadinessInput,
+    { ctx, channel, storeId }: ChannelReadinessInput,
     connection: TransactionalConnection,
 ): Promise<StoreReadinessFinding[]> {
     const qb = connection.getRepository(ctx, Promotion).createQueryBuilder('sellerPromotion');
@@ -45,14 +45,6 @@ export async function checkSellerCouponCodes(
         .where('listing.storeId = :storeId')
         .andWhere('listing.status = :approved')
         .getQuery();
-    const channelPromotions = qb
-        .subQuery()
-        .select('channelPromotion.id')
-        .from(Promotion, 'channelPromotion')
-        .innerJoin('channelPromotion.channels', 'promotionChannel')
-        .where('promotionChannel.id = :storeId')
-        .getQuery();
-    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
     const rows = await qb
         .innerJoin(Seller, 'seller', 'seller.id = sellerPromotion.ownerSellerId')
         .innerJoin(
@@ -65,8 +57,9 @@ export async function checkSellerCouponCodes(
         .andWhere('sellerPromotion.deletedAt IS NULL')
         .andWhere('storePromotion.deletedAt IS NULL')
         .andWhere('storePromotion.ownerSellerId IS NULL')
-        .andWhere(`(storePromotion.ownerStoreId = :storeId OR storePromotion.id IN ${channelPromotions})`)
-        .setParameters({ storeId: channel.id, approved: ListingStatus.APPROVED })
+        // A Promotion applies in the Store which owns it
+        .andWhere('storePromotion.ownerStoreId = :storeId')
+        .setParameters({ storeId, approved: ListingStatus.APPROVED })
         .select('seller.name', 'sellerName')
         .addSelect('sellerPromotion.couponCode', 'couponCode')
         .distinct(true)

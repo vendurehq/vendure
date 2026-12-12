@@ -31,6 +31,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
+import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 
 const CHANNEL_B_TOKEN = 'channel-b-token';
 
@@ -272,14 +273,6 @@ const SHOP_PRODUCT_STOCK = graphqlShop(`
                 id
                 stockLevel
             }
-        }
-    }
-`);
-
-const ASSIGN_SHIPPING_METHODS = graphqlAdmin(`
-    mutation GranularAssignShipping($input: AssignShippingMethodsToChannelInput!) {
-        assignShippingMethodsToChannel(input: $input) {
-            id
         }
     }
 `);
@@ -615,9 +608,7 @@ describe('Stock control: granular trackInventory', () => {
         // #2908 — Every Order also belongs to the default Channel, so an Administrator there
         // can add the payment that triggers allocation. Tracking must follow the Order's Channel.
         it("an admin in the default channel paying a channel B order allocates by channel B's rules", async () => {
-            await adminClient.query(ASSIGN_SHIPPING_METHODS, {
-                input: { channelId: channelBId, shippingMethodIds: ['T_1'] },
-            });
+            await copyShippingMethodsToStore(adminClient, channelBId);
             const before = levelAt(await getStock('T_3'), defaultLocationId)!;
             shopClient.setChannelToken(CHANNEL_B_TOKEN);
             const orderId = await startOrder('T_3', 3);
@@ -681,8 +672,11 @@ describe('Stock control: granular trackInventory', () => {
                 });
                 expect((addManualPaymentToOrder as any).state).toBe('PaymentSettled');
                 expect(lockedVariantIds).toContain('3');
+                // The location of channel B serves its own Store only, so it is read there
+                adminClient.setChannelToken(CHANNEL_B_TOKEN);
                 expect(levelAt(await getStock('T_3'), channelBLocationId)!.stockAllocated).toBe(1);
             } finally {
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 stockLevelService.getLockedStockLevelsForVariant = original;
                 stockLevelService.lockStockLevelsForVariants = originalBatch;
                 await adminClient.query(UPDATE_CHANNEL, { input: { id: 'T_1', trackInventory: true } });

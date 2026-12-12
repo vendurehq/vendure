@@ -19,7 +19,7 @@ import {
     toFinding,
 } from './store-readiness-types';
 import { resolveTaxTargets } from './tax-rates.check';
-import { findChannelTaxCategoryIds } from './variant-queries';
+import { findStoreTaxCategoryIds } from './variant-queries';
 
 interface InclusiveRateUnknownDetails {
     channel: Channel;
@@ -141,7 +141,7 @@ export async function checkTaxInclusiveRates(
         return [];
     }
     const zone = allZones.find(z => idsAreEqual(z.id, defaultZoneId)) ?? channel.defaultTaxZone;
-    const categoryIds = await findChannelTaxCategoryIds(ctx, services.connection, channel.id);
+    const categoryIds = await findStoreTaxCategoryIds(ctx, services.connection, input.storeId);
     if (categoryIds.length === 0) {
         return [];
     }

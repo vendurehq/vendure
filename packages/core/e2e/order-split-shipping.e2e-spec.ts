@@ -217,7 +217,8 @@ describe('Order splitting with a default-Channel-only ShippingMethod', () => {
         const { order } = await adminClient.query(GET_SELLER_ORDER_SHIPPING, { id: orderId });
         expect(order.sellerOrders.length).toBe(1);
         const sellerOrder = order.sellerOrders[0];
-        expect(sellerOrder.channels.map((c: { code: string }) => c.code)).toContain('seller-channel');
+        // The seller Order is in the Channels of the aggregate Order, not in the Seller's Channel
+        expect(sellerOrder.channels.map((c: { code: string }) => c.code)).not.toContain('seller-channel');
         expect(sellerOrder.shippingLines.length).toBe(1);
         expect(sellerOrder.shippingLines[0].shippingMethod.code).toBe(shippingMethodCode);
         // The ShippingLine carries over at exactly the price calculated on the aggregate Order.

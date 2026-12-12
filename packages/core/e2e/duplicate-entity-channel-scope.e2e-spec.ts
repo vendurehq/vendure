@@ -4,12 +4,16 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import {
     CurrencyCode,
+    defaultEntityDuplicators,
+    EntityDuplicator,
     Facet,
     FacetValue,
     freeShipping,
     LanguageCode,
+    mergeConfig,
     minimumOrderAmount,
     Permission,
+    Promotion,
     TransactionalConnection,
 } from '@vendure/core';
 import {
@@ -22,7 +26,7 @@ import {
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { ResultOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignProductToChannelDocument,
     createAdministratorDocument,
@@ -41,7 +45,7 @@ import {
     getPromotionListDocument,
     removeProductVariantFromChannelDocument,
 } from './graphql/shared-definitions';
-import { storeScope } from './utils/role-scope';
+import { sellerScope, storeScope } from './utils/role-scope';
 
 const CHANNEL_B_TOKEN = 'channel-b-token';
 const CHANNEL_B_ADMIN_IDENTIFIER = 'channel-b@test.com';
@@ -60,8 +64,36 @@ const GLOBAL_FACET_ID = 'T_1';
 const CHANNEL_A_STORE_ID = 1;
 const SHARED_PRODUCT_ID = 'T_1';
 
+let unscopedConnection: TransactionalConnection;
+
+/**
+ * A custom duplicator which scopes nothing itself, as a plugin's may not, so that only the check of
+ * the EntityDuplicatorService stands between the caller and another owner's Promotion.
+ */
+const unscopedPromotionDuplicator = new EntityDuplicator({
+    code: 'unscoped-promotion-duplicator',
+    description: [{ languageCode: LanguageCode.en, value: 'Copies a Promotion without scoping' }],
+    requiresPermission: [Permission.CreatePromotion],
+    forEntities: ['Promotion'],
+    args: {},
+    init(injector) {
+        unscopedConnection = injector.get(TransactionalConnection);
+    },
+    async duplicate({ ctx, id }) {
+        return unscopedConnection.getRepository(ctx, Promotion).findOneByOrFail({ id });
+    },
+});
+
+const SELLER_ADMIN_IDENTIFIER = 'seller@test.com';
+
 describe('duplicateEntity channel scope', () => {
-    const { server, adminClient } = createTestEnvironment(testConfig());
+    const { server, adminClient } = createTestEnvironment(
+        mergeConfig(testConfig(), {
+            entityOptions: {
+                entityDuplicators: [...defaultEntityDuplicators, unscopedPromotionDuplicator],
+            },
+        }),
+    );
 
     const duplicateEntityGuard: ErrorResultGuard<
         Exclude<ResultOf<typeof duplicateEntityDocument>['duplicateEntity'], { errorCode: unknown }>
@@ -72,6 +104,7 @@ describe('duplicateEntity channel scope', () => {
     let channelAProductId: string;
     let channelAPromotionId: string;
     let channelAFacetId: string;
+    let sellerId: string;
 
     /**
      * Authenticates as the administrator whose role is scoped to channel B only,
@@ -197,6 +230,19 @@ describe('duplicateEntity channel scope', () => {
                     roleId: createRole.id,
                     scope: storeScope(channelId),
                 })),
+            },
+        });
+
+        // An administrator of a Seller, who may create Promotions of the Seller only
+        const { createSeller } = await adminClient.query(CREATE_SELLER, { input: { name: 'Dup seller' } });
+        sellerId = createSeller.id;
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Seller',
+                lastName: 'Admin',
+                emailAddress: SELLER_ADMIN_IDENTIFIER,
+                password: CHANNEL_B_ADMIN_PASSWORD,
+                roleAssignments: [{ roleId: createRole.id, scope: sellerScope(sellerId) }],
             },
         });
     }, TEST_SETUP_TIMEOUT_MS);
@@ -462,4 +508,36 @@ describe('duplicateEntity channel scope', () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
     });
+
+    // A Seller context which names no Store reads the Seller's own rows only, so it cannot copy a
+    // Store's Promotion, even with a duplicator which does not scope its own lookup
+    it("a Seller's administrator cannot duplicate a Store's Promotion", async () => {
+        await adminClient.asUserWithCredentials(SELLER_ADMIN_IDENTIFIER, CHANNEL_B_ADMIN_PASSWORD);
+        adminClient.setChannelToken(null);
+        adminClient.setSellerHeader(sellerId);
+        try {
+            const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
+                input: {
+                    entityName: 'Promotion',
+                    entityId: channelAPromotionId,
+                    duplicatorInput: { code: unscopedPromotionDuplicator.code, arguments: [] },
+                },
+            });
+
+            duplicateEntityGuard.assertErrorResult(duplicateEntity);
+            expect(duplicateEntity.duplicationError).toBe(ENTITY_NOT_FOUND_ERROR);
+        } finally {
+            adminClient.setSellerHeader(undefined);
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        }
+    });
 });
+
+const CREATE_SELLER = graphql(`
+    mutation CreateDuplicateScopeSeller($input: CreateSellerInput!) {
+        createSeller(input: $input) {
+            id
+        }
+    }
+`);

@@ -372,11 +372,15 @@ export class FastImporterService {
                 false,
             );
         }
-        await this.stockMovementService.adjustProductVariantStock(
-            ctx,
-            createdVariant.id,
-            input.stockLevels ?? input.stockOnHand ?? 0,
-        );
+        // Stock is recorded only when given, as ProductVariantService.create() does. A global context
+        // without a Store has no default location, so it can import a variant without stock.
+        if (input.stockLevels != null || input.stockOnHand != null) {
+            await this.stockMovementService.adjustProductVariantStock(
+                ctx,
+                createdVariant.id,
+                input.stockLevels ?? (input.stockOnHand as number),
+            );
+        }
         await this.writeBasePrices(ctx, createdVariant.id, input.price, input.prices ?? undefined, false);
 
         await this.writeStoreValues(ctx, ProductVariant, input.customFields, createdVariant);

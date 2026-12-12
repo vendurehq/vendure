@@ -202,6 +202,7 @@ export class StoreReadinessService {
                 callerStoreId: ctx.store?.id,
                 newContext: () => this.createChannelContext(ctx, channel),
                 channel,
+                storeId: channelCtx.storeId,
                 allZones: channelZones,
                 shippingZones: channelShippingZones,
                 markets,

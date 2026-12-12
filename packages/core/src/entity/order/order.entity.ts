@@ -94,7 +94,7 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      *
      * @since 4.0.0
      */
-    // TODO(v4-channels P11-2): non-null, with StoreRecordColumns, once Order reads filter on the Store instead of the Channel join.
+    // TODO(v4-channels P11-2): non-null, with StoreRecordColumns. Order reads filter on this column already; registering Order as a Store record waits for it to be NOT NULL.
     @Index()
     @ManyToOne(type => Store, { nullable: true, onDelete: 'RESTRICT' })
     store?: Store | null;

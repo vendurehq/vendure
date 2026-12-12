@@ -12,11 +12,10 @@ import { RepriceOrderInput } from '../../services/order.service';
 import { OrderSplitter } from './order-splitter';
 
 describe('OrderSplitter', () => {
-    const channelService = { getDefaultChannel: async () => new Channel({ id: 1 }) } as any;
-
     /**
      * A repository for every entity: `save` returns the entity with an id, the aggregate Order is in
-     * the Channels 1 (default) and 2 (its Store), and Seller 5 has the legacy Channel 3.
+     * the Channels 1 (default) and 2 (its Store), and Seller 5 has the legacy Channel 3, which the
+     * seller Orders do not get.
      */
     function createConnection(save: (entity: any) => any = entity => ({ ...entity, id: 'new' })) {
         return {
@@ -71,7 +70,6 @@ describe('OrderSplitter', () => {
                 return { ...entity, id: `new-${savedShippingLines.length}` };
             }),
             createConfig({ state: 'ArrangingPayment', lines: [], shippingLines: [shippingLine] }),
-            channelService,
             { repriceOrder: async () => undefined } as any,
         );
 
@@ -100,7 +98,6 @@ describe('OrderSplitter', () => {
                 return { ...entity, id: 'new' };
             }),
             createConfig({ state: 'ArrangingPayment', lines: [], shippingLines: [] }),
-            channelService,
             {
                 repriceOrder: async (ctx: RequestContext) => {
                     pricedIn.push(ctx);
@@ -113,8 +110,8 @@ describe('OrderSplitter', () => {
 
         expect(savedOrders).toHaveLength(1);
         expect(savedOrders[0]).toMatchObject({ storeId: 2, marketId: 7, salesChannelId: 8, sellerId: 5 });
-        // The aggregate's Channels, and the Seller's own
-        expect(savedOrders[0].channels.map(c => c.id)).toEqual([1, 2, 3]);
+        // The aggregate's Channels only: a Seller's admin reads the seller Order by its sellerId
+        expect(savedOrders[0].channels.map(c => c.id)).toEqual([1, 2]);
         // OrderService scopes the context to the seller Order's Store and Market
         expect(pricedIn).toEqual([aggregateCtx]);
     });
@@ -147,7 +144,6 @@ describe('OrderSplitter', () => {
                 id: entity instanceof OrderLine ? 'L1-copy' : 'S1',
             })),
             createConfig({ state: 'PaymentSettled', lines: [aggregateLine], shippingLines: [] }),
-            channelService,
             {
                 repriceOrder: async (
                     _ctx: RequestContext,
