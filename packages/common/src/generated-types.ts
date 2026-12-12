@@ -6806,6 +6806,10 @@ export type ProductOptionFilterParameter = {
 
 export type ProductOptionGroup = Node & {
   __typename?: 'ProductOptionGroup';
+  /**
+   * The Channels whose Stores hold Store-scoped custom field values of the group. Since 4.0 the owner decides where it is read.
+   * @deprecated Since 4.0 the owner decides where it is read; this only lists the Channels whose Stores hold Store-scoped custom field values.
+   */
   channels: Array<Channel>;
   code: Scalars['String']['output'];
   createdAt: Scalars['DateTime']['output'];
@@ -6827,10 +6831,6 @@ export type ProductOptionGroupFilterParameter = {
   _or?: InputMaybe<Array<ProductOptionGroupFilterParameter>>;
   code?: InputMaybe<StringOperators>;
   createdAt?: InputMaybe<DateOperators>;
-  /**
-   * The Channels whose Stores hold Store-scoped custom field values of the group. Since 4.0 the owner decides where it is read.
-   * @deprecated Since 4.0 the owner decides where it is read; this only lists the Channels whose Stores hold Store-scoped custom field values.
-   */
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
@@ -8366,6 +8366,7 @@ export type RemoveFacetFromChannelResult = Facet | FacetInUseError;
 export type RemoveFacetsFromChannelInput = {
   channelId: Scalars['ID']['input'];
   facetIds: Array<Scalars['ID']['input']>;
+  /** @deprecated Since 4.0 the Store-scoped custom field values are reset whether or not it is in use; this has no effect. */
   force?: InputMaybe<Scalars['Boolean']['input']>;
 };
 
@@ -8382,6 +8383,7 @@ export type RemoveProductOptionGroupFromChannelResult = ProductOptionGroup | Pro
 
 export type RemoveProductOptionGroupsFromChannelInput = {
   channelId: Scalars['ID']['input'];
+  /** @deprecated Since 4.0 the Store-scoped custom field values are reset whether or not it is in use; this has no effect. */
   force?: InputMaybe<Scalars['Boolean']['input']>;
   productOptionGroupIds: Array<Scalars['ID']['input']>;
 };
@@ -8410,7 +8412,6 @@ export type RemoveShippingMethodsFromChannelInput = {
   channelId: Scalars['ID']['input'];
   shippingMethodIds: Array<Scalars['ID']['input']>;
 };
-  /** @deprecated Since 4.0 the Store-scoped custom field values are reset whether or not it is in use; this has no effect. */
 
 export type RemoveStockLocationsFromChannelInput = {
   channelId: Scalars['ID']['input'];
@@ -8427,7 +8428,6 @@ export type Return = Node & StockMovement & {
   customFields?: Maybe<Scalars['JSON']['output']>;
   id: Scalars['ID']['output'];
   productVariant: ProductVariant;
-  /** @deprecated Since 4.0 the Store-scoped custom field values are reset whether or not it is in use; this has no effect. */
   quantity: Scalars['Int']['output'];
   type: StockMovementType;
   updatedAt: Scalars['DateTime']['output'];
