@@ -845,23 +845,23 @@ describe('the migration of a v3 database with Channels', () => {
         expect([...order].sort((a, b) => a - b)).toEqual(order);
     });
 
-    it('passes the entity mapping to migrateChannelsFromV3 as an object literal', () => {
+    it('passes the entity mapping to migrateChannelsFromV3 and removeLegacyChannelTables as an object literal', () => {
         const template = getTemplate('v4-upgrade', 1700000000000, [], [], [], {
             afterComposer: [],
             entityMapping: { Review: 'PoolScoped', Banner: null },
         });
         expect(template).not.toContain('.json"');
-        expect(template).toContain(
-            [
-                'await migrateChannelsFromV3(queryRunner, {',
-                '            // From vendure-v4-entities.json, when this migration was generated',
-                '            entities: {',
-                '                "Banner": null,',
-                '                "Review": "PoolScoped",',
-                '            },',
-                '        });',
-            ].join('\n'),
-        );
+        const mapping = [
+            '            // From vendure-v4-entities.json, when this migration was generated',
+            '            entities: {',
+            '                "Banner": null,',
+            '                "Review": "PoolScoped",',
+            '            },',
+            '        });',
+        ];
+        expect(template).toContain(['await migrateChannelsFromV3(queryRunner, {', ...mapping].join('\n'));
+        // It drops only the join tables of the plugin entities which the mapping migrated
+        expect(template).toContain(['await removeLegacyChannelTables(queryRunner, {', ...mapping].join('\n'));
     });
 
     // A generated migration must compile in a project with the default tsconfig, which has no

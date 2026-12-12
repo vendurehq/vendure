@@ -3,7 +3,6 @@ import { DataSource, EntityMetadata, QueryRunner, Table, TableColumn } from 'typ
 import { ColumnMetadata } from 'typeorm/metadata/ColumnMetadata';
 import { TableUtils } from 'typeorm/schema-builder/util/TableUtils';
 
-import { Channel } from '../entity/channel/channel.entity';
 import { CustomerGroup } from '../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../entity/customer/customer.entity';
@@ -11,6 +10,7 @@ import { getPoolScopedEntities } from '../entity/pool/pool-scoped-registry';
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
 
 import { escTable, qualifiedTableName } from './migration-sql';
+import { V3Channel } from './v3-channels';
 import {
     addTo,
     ChannelPools,
@@ -75,18 +75,16 @@ export interface CustomerPoolsMigrationOptions {
      * @description
      * Returns the code of the CustomerPool for the Store of the given Channel. Channels which
      * return the same code share one customer base. The pools are created if they do not exist,
-     * and each Store is moved to the pool of its Channel. The Channel is loaded with its Seller
-     * and its default zones.
+     * and each Store is moved to the pool of its Channel. The Channel is a row of the v3
+     * `channel` table, with its Seller and its default zones: see {@link V3Channel}.
      *
-     * When running with `dryRun: true` before the v4 schema migration, the `Channel` passed to
-     * `poolForChannel` is hydrated from the existing v3 columns (with `seller`, `defaultTaxZone`
-     * and `defaultShippingZone`), so v4-only columns (`trackInventory`, `outOfStockThreshold`,
-     * `taxCountryCode`) and `seller.translations` are not populated yet.
+     * When running with `dryRun: true` before the v4 schema migration, the row has the v3 columns
+     * only, so the columns which the v4 migration adds, such as `trackInventory`, are missing.
      *
      * Without it, every Customer and CustomerGroup goes to the default pool, and the Stores stay
      * on the pools they are on, which is the default pool after migrateChannelsToStores().
      */
-    poolForChannel?: (channel: Channel) => string | Promise<string>;
+    poolForChannel?: (channel: V3Channel) => string | Promise<string>;
     /**
      * @description
      * Pre-v4 versions join every Customer to the default Channel, so that membership does not show

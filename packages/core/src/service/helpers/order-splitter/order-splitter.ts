@@ -69,7 +69,7 @@ export class OrderSplitter {
             const sellerOrder = await this.connection.getRepository(ctx, Order).save(
                 new Order({
                     type: OrderType.Seller,
-                    storeId: order.storeId ?? null,
+                    storeId: order.storeId,
                     marketId: order.marketId ?? null,
                     salesChannelId: order.salesChannelId ?? null,
                     sellerId: partialOrder.sellerId,

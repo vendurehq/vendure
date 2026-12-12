@@ -7,15 +7,21 @@ import { idsAreEqual } from '../../../common/utils';
 import { Logger } from '../../../config/logger/vendure-logger';
 import { escapeTablePath } from '../../../connection/escape-table-path';
 import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../../connection/owner-metadata';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
 import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { mirroredColumns, MirrorEntityName, mirrorValues } from '../../../entity/store/store-mirror-columns';
+import {
+    MirroredChannel,
+    mirroredColumns,
+    MirrorEntityName,
+    mirrorValues,
+} from '../../../entity/store/store-mirror-columns';
 import { Store } from '../../../entity/store/store.entity';
+import { escTable, qualifiedTableName } from '../../../migration-utils/migration-sql';
+import { loadMirroredChannels } from '../../../migration-utils/v3-channels';
 import { copyLegacyCatalogAssignmentsOfChannels } from '../../../migration-utils/v4_0_stores_catalog_rows';
 
 import {
@@ -311,10 +317,10 @@ const globallyUniqueColumns: Record<MirrorEntityName, string[]> = {
  */
 async function addChannelsHoldingTheirValues(
     manager: EntityManager,
-    channels: Channel[],
+    channels: MirroredChannel[],
     deletedOrphans: StoreMirrorWriteResult['deletedOrphans'],
     warn: (message: string) => void,
-): Promise<Channel[]> {
+): Promise<MirroredChannel[]> {
     let batch = channels;
     for (;;) {
         const batchIds = new Set(batch.map(c => String(c.id)));
@@ -372,7 +378,7 @@ export function formatDeletedOrphans(orphans: DeletedStoreMirrorOrphan[]): strin
  */
 async function deleteCollidingOrphans(
     manager: EntityManager,
-    channels: Channel[],
+    channels: MirroredChannel[],
     warn: (message: string) => void,
 ): Promise<DeletedStoreMirrorOrphan[]> {
     const deleted: DeletedStoreMirrorOrphan[] = [];
@@ -457,20 +463,16 @@ async function findOrphans(
     field: 'code' | 'token',
     values: string[],
 ): Promise<Array<{ id: ID; value: string }>> {
+    const esc = (name: string) => manager.connection.driver.escape(name);
     const rows: Array<{ id: ID; value: string }> = await manager
         .createQueryBuilder(entity, 'row')
         .select('row.id', 'id')
         .addSelect(`row.${field}`, 'value')
         .where(`row.${field} IN (:...values)`, { values })
-        .andWhere(qb => {
-            const ownerColumn = entity === Store ? 'row.id' : 'row.storeId';
-            const channels = qb
-                .subQuery()
-                .select('1')
-                .from(Channel, 'channel')
-                .where(`channel.id = ${ownerColumn}`);
-            return `NOT EXISTS ${channels.getQuery()}`;
-        })
+        .andWhere(
+            `NOT EXISTS (SELECT 1 FROM ${escTable(manager, qualifiedTableName(manager, 'channel'))} channel ` +
+                `WHERE channel.${esc('id')} = ${entity === Store ? 'row.id' : 'row.storeId'})`,
+        )
         .getRawMany();
     return rows;
 }
@@ -658,29 +660,10 @@ export function formatStoreMirrorDrift(drift: StoreMirrorDrift[]): string {
         .join('\n');
 }
 
-async function loadChannels(manager: EntityManager, ids?: ID[]): Promise<Channel[]> {
-    // Only the columns the mirror reads are selected, so that a column added by a later
-    // migration (such as a custom field) can't break the query on an older schema.
-    const channels = await manager.getRepository(Channel).find({
-        where: ids ? { id: In(ids) } : {},
-        select: {
-            id: true,
-            code: true,
-            token: true,
-            defaultLanguageCode: true,
-            availableLanguageCodes: true,
-            defaultCurrencyCode: true,
-            availableCurrencyCodes: true,
-            pricesIncludeTax: true,
-            taxCountryCode: true,
-            trackInventory: true,
-            outOfStockThreshold: true,
-            defaultTaxZone: { id: true },
-            defaultShippingZone: { id: true },
-        },
-        relations: { defaultTaxZone: true, defaultShippingZone: true },
-        order: { id: 'ASC' },
-    });
+async function loadChannels(manager: EntityManager, ids?: ID[]): Promise<MirroredChannel[]> {
+    // Read with SQL, not the Channel entity, so that the migration can write the Stores of the v3
+    // Channels on a schema without it.
+    const channels = await loadMirroredChannels(manager, ids);
     // A Channel which the v3 data migration made a pure Seller has no Store to mirror into
     return withoutPureSellerChannels(manager, channels);
 }
@@ -813,7 +796,11 @@ async function insertWithNewIds(
  * Channel with several currencies has a Market for each. The Channel's own Market has its default
  * currency, also before the mirror writes a change of it.
  */
-function missingCurrencies(channel: Channel, markets: MirrorRow[], ownMarket?: MirrorRow): CurrencyCode[] {
+function missingCurrencies(
+    channel: MirroredChannel,
+    markets: MirrorRow[],
+    ownMarket?: MirrorRow,
+): CurrencyCode[] {
     const covered = new Set([
         String(channel.defaultCurrencyCode),
         ...markets
@@ -831,7 +818,7 @@ function missingCurrencies(channel: Channel, markets: MirrorRow[], ownMarket?: M
  * the Store like any other: the mirror doesn't update it or delete it. Removing the currency
  * with {@link ChannelService}`.update()` deletes it. Returns the number inserted.
  */
-async function insertCurrencyMarkets(manager: EntityManager, channels: Channel[]): Promise<number> {
+async function insertCurrencyMarkets(manager: EntityManager, channels: MirroredChannel[]): Promise<number> {
     const markets = await findMirrorRows(manager, 'Market', { storeId: In(channels.map(c => c.id)) });
     const rows: Array<Record<string, unknown>> = [];
     for (const channel of channels) {

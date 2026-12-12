@@ -6,6 +6,5 @@ exports[`migration rehearsal: multi-branch quick-commerce behaves the same after
   "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-north: "forbidden" -> 1 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-south: "forbidden" -> 2 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:head-office / branch-west: "forbidden" -> 1 order(s)",
-  "global widening of the default Channel administrators: visibleOrders admin:head-office / default: 0 order(s) -> 6 order(s)",
 ]
 `;

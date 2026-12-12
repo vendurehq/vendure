@@ -61,7 +61,12 @@ describe('migrateOrderLineSellers() with the multivendor fixture', () => {
         const stores = await migrateOrdersToStores(queryRunner);
 
         expect(sellers).toEqual({ lines: 6, sellerOrders: 3, sellerOrdersWithoutSeller: [] });
-        expect(stores).toEqual({ migrated: Object.keys(placed).length, withoutMarket: [], sellerOrders: 3 });
+        expect(stores).toEqual({
+            migrated: Object.keys(placed).length,
+            withoutMarket: [],
+            sellerOrders: 3,
+            withoutStore: 0,
+        });
         expect(await queryRunner.hasTable('v4_order_line_seller')).toBe(false);
         expect(await readOrderDestinations(loaded)).toEqual(placed);
     });

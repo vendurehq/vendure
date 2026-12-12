@@ -1,8 +1,29 @@
+import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { Channel } from '../channel/channel.entity';
-
 import { Store } from './store.entity';
+
+/**
+ * The columns of a Channel which the mirror reads. A Channel entity has them, and so does a row
+ * of the v3 `channel` table which the migration reads with SQL.
+ *
+ * @internal
+ */
+export interface MirroredChannel {
+    id: ID;
+    code: string;
+    token: string;
+    defaultLanguageCode: LanguageCode;
+    availableLanguageCodes: LanguageCode[] | null;
+    defaultCurrencyCode: CurrencyCode;
+    availableCurrencyCodes: CurrencyCode[] | null;
+    pricesIncludeTax: boolean;
+    taxCountryCode: string | null;
+    trackInventory: boolean;
+    outOfStockThreshold: number;
+    defaultTaxZone: { id: ID } | null;
+    defaultShippingZone: { id: ID } | null;
+}
 
 /**
  * While Channel still exists, each Channel is mirrored into one Store, one Market and one
@@ -16,26 +37,26 @@ import { Store } from './store.entity';
  */
 export const mirroredColumns = {
     Store: {
-        code: (c: Channel) => c.code,
-        defaultLanguageCode: (c: Channel) => c.defaultLanguageCode,
-        trackInventory: (c: Channel) => c.trackInventory,
-        outOfStockThreshold: (c: Channel) => c.outOfStockThreshold,
+        code: (c: MirroredChannel) => c.code,
+        defaultLanguageCode: (c: MirroredChannel) => c.defaultLanguageCode,
+        trackInventory: (c: MirroredChannel) => c.trackInventory,
+        outOfStockThreshold: (c: MirroredChannel) => c.outOfStockThreshold,
     },
     Market: {
-        storeId: (c: Channel) => c.id,
-        code: (c: Channel) => c.code,
-        currencyCode: (c: Channel) => c.defaultCurrencyCode,
-        defaultLanguageCode: (c: Channel) => c.defaultLanguageCode,
-        availableLanguageCodes: (c: Channel) => c.availableLanguageCodes ?? [],
-        pricesIncludeTax: (c: Channel) => c.pricesIncludeTax,
-        taxCountryCode: (c: Channel) => c.taxCountryCode ?? null,
-        defaultTaxZoneId: (c: Channel) => zoneId(c.defaultTaxZone),
-        defaultShippingZoneId: (c: Channel) => zoneId(c.defaultShippingZone),
+        storeId: (c: MirroredChannel) => c.id,
+        code: (c: MirroredChannel) => c.code,
+        currencyCode: (c: MirroredChannel) => c.defaultCurrencyCode,
+        defaultLanguageCode: (c: MirroredChannel) => c.defaultLanguageCode,
+        availableLanguageCodes: (c: MirroredChannel) => c.availableLanguageCodes ?? [],
+        pricesIncludeTax: (c: MirroredChannel) => c.pricesIncludeTax,
+        taxCountryCode: (c: MirroredChannel) => c.taxCountryCode ?? null,
+        defaultTaxZoneId: (c: MirroredChannel) => zoneId(c.defaultTaxZone),
+        defaultShippingZoneId: (c: MirroredChannel) => zoneId(c.defaultShippingZone),
     },
     SalesChannel: {
-        storeId: (c: Channel) => c.id,
-        code: (c: Channel) => c.code,
-        token: (c: Channel) => c.token,
+        storeId: (c: MirroredChannel) => c.id,
+        code: (c: MirroredChannel) => c.code,
+        token: (c: MirroredChannel) => c.token,
     },
 } as const;
 
@@ -47,10 +68,13 @@ export type MirrorEntityName = keyof typeof mirroredColumns;
  *
  * @internal
  */
-export function mirrorValues(entityName: MirrorEntityName, channel: Channel): Record<string, unknown> {
+export function mirrorValues(
+    entityName: MirrorEntityName,
+    channel: MirroredChannel,
+): Record<string, unknown> {
     const values: Record<string, unknown> = {};
     for (const [field, value] of Object.entries(mirroredColumns[entityName])) {
-        values[field] = (value as (c: Channel) => unknown)(channel);
+        values[field] = (value as (c: MirroredChannel) => unknown)(channel);
     }
     return values;
 }
@@ -74,6 +98,6 @@ function zoneId(zone: unknown): ID | null {
  *
  * @internal
  */
-export function storeMirrorFromChannel(channel: Channel): { store: Store } {
+export function storeMirrorFromChannel(channel: MirroredChannel): { store: Store } {
     return { store: new Store({ id: channel.id, ...mirrorValues('Store', channel) }) };
 }

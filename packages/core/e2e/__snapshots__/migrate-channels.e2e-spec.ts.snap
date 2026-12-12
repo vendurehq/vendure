@@ -376,6 +376,7 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > migrates the v3 data as the 
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }
@@ -896,6 +897,7 @@ exports[`migrateChannelsFromV3() > 'regions' > migrates the v3 data as the previ
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }
@@ -1127,6 +1129,7 @@ exports[`migrateChannelsFromV3() > 'single_shop' > migrates the v3 data as the p
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }
@@ -1456,6 +1459,7 @@ exports[`migrateChannelsFromV3() > 'tenants' > migrates the v3 data as the previ
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }
@@ -1883,6 +1887,7 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > migrates the v3 data as the p
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }

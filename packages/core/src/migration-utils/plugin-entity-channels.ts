@@ -1,4 +1,3 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { EntityMetadata, QueryRunner } from 'typeorm';
 
 import {
@@ -7,6 +6,7 @@ import {
 } from '../service/helpers/store-mirror/seller-channel-record';
 
 import { MigrationSql } from './migration-sql';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 
 // Reading the v3 Channel assignments of a plugin entity, shared by the data migrations of the
 // plugin entity shapes.
@@ -69,7 +69,7 @@ export async function findDefaultStore(
         `SELECT s.${e('id')} AS ${e('id')}, s.${e('poolId')} AS ${e('poolId')}
          FROM ${sql.tbl('channel')} c INNER JOIN ${sql.tbl('store')} s ON s.${e('id')} = c.${e('id')}
          WHERE c.${e('code')} = :code`,
-        { code: DEFAULT_CHANNEL_CODE },
+        { code: V3_DEFAULT_CHANNEL_CODE },
     );
     if (!defaultStore) {
         throw new Error(`${helper}: the default Channel has no Store. Call migrateChannelsToStores() first.`);

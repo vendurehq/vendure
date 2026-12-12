@@ -32,13 +32,14 @@ export function lastSegment(name: string): string {
 /**
  * The columns which reference one of the `referenced` tables (names without the `entityPrefix`):
  * those of the database's foreign keys, and those of the ManyToOne relations of the entity
- * metadata, which may have no constraint.
+ * metadata, which may have no constraint. With `foreignKeysOnly`, only those of the foreign keys.
  *
  * @internal
  */
 export async function findTableReferences(
     sql: MigrationSql,
     referenced: string[],
+    options: { foreignKeysOnly?: boolean } = {},
 ): Promise<TableReference[]> {
     const { queryRunner } = sql;
     const connection = queryRunner.connection;
@@ -119,7 +120,7 @@ export async function findTableReferences(
             }
         }
     }
-    for (const metadata of connection.entityMetadatas) {
+    for (const metadata of options.foreignKeysOnly ? [] : connection.entityMetadatas) {
         for (const relation of metadata.manyToOneRelations) {
             const referencedTable = names.get(lastSegment(relation.inverseEntityMetadata.tablePath));
             if (referencedTable) {

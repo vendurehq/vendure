@@ -2,7 +2,6 @@
 
 exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'b2b_segments' > behaves the same after migrateChannelsFromV3() 1`] = `
 [
-  "global widening of the default Channel administrators: visibleOrders admin:sales / default: 0 order(s) -> 3 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:sales / education: "forbidden" -> 1 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:sales / trade: "forbidden" -> 1 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:sales / wholesale: "forbidden" -> 1 order(s)",
@@ -21,7 +20,6 @@ exports[`migration rehearsal: the v3 fixtures behave the same after migrateChann
 exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'tenants' > behaves the same after migrateChannelsFromV3() 1`] = `
 [
   "global widening of the default Channel administrators: visibleOrders admin:platform / acme: "forbidden" -> 1 order(s)",
-  "global widening of the default Channel administrators: visibleOrders admin:platform / default: 0 order(s) -> 2 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:platform / globex: "forbidden" -> 1 order(s)",
   "products owned by another Store leave the default Store: storefronts default / products / lamp: {"LAMP":{"currencyCode":"USD","defaultOffer":{"price":4000,"priceWithTax":4800,"sellerId":null},"price":4000,"priceWithTax":4800,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
   "products owned by another Store leave the default Store: storefronts default / products / mug: {"MUG":{"currencyCode":"USD","defaultOffer":{"price":500,"priceWithTax":600,"sellerId":null},"price":500,"priceWithTax":600,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",

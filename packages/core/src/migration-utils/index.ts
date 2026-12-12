@@ -11,6 +11,7 @@ export {
     TranslationTableToDeduplicate,
     deduplicateTranslations,
 } from './translation-deduplication';
+export { V3Channel, V3ChannelRelation } from './v3-channels';
 export { migrateAssetTranslationData } from './v3_6_asset_translations';
 export { migrateProductOptionGroupData } from './v3_6_shared_option_groups';
 export {
@@ -61,6 +62,7 @@ export {
     removeLegacyCustomerChannelTable,
 } from './v4_0_customer_store_links';
 export { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
+export { KeptLegacyChannelTable, LegacyChannelTableDropResult } from './v4_0_legacy_channel_tables';
 export {
     OrderLineSellersMigrationResult,
     migrateOrderLineSellers,

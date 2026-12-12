@@ -12,6 +12,7 @@ import {
     CustomerStore,
     migrateCustomersToPools,
     Store,
+    V3Channel,
 } from '@vendure/core';
 import {
     assertCustomerPoolsMigrated,
@@ -172,7 +173,7 @@ describe('migrateCustomersToPools', () => {
                 ],
             };
             // One pool per Channel
-            const poolForChannel = (channel: Channel) =>
+            const poolForChannel = (channel: V3Channel) =>
                 channel.code === DEFAULT_CHANNEL_CODE ? 'default' : channel.code;
             let loaded: LoadedFixture;
             let runner: CustomerPoolsMigrationRunner;

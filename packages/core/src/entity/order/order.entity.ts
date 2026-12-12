@@ -89,18 +89,18 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      * The {@link Store} the Order belongs to. It is set when the Order is created, from the Store
      * of the context. A seller Order belongs to the seller's Store.
      *
-     * The column is nullable only so that the v4 migration can add it to a v3 database before
-     * the Stores exist. `migrateOrdersToStores()` fills it, and Vendure always sets it.
+     * The v4 migration adds the column nullable to a v3 database, before the Stores exist.
+     * `migrateOrdersToStores()` fills it and then makes it NOT NULL.
      *
      * @since 4.0.0
      */
-    // TODO(v4-channels P11-2): non-null, with StoreRecordColumns. Order reads filter on this column already; registering Order as a Store record waits for it to be NOT NULL.
+    // TODO(v4-channels P11-2): register Order as a Store record (StoreRecordColumns), now that storeId is NOT NULL.
     @Index()
-    @ManyToOne(type => Store, { nullable: true, onDelete: 'RESTRICT' })
-    store?: Store | null;
+    @ManyToOne(type => Store, { nullable: false, onDelete: 'RESTRICT' })
+    store?: Store;
 
-    @EntityId({ nullable: true })
-    storeId?: ID | null;
+    @EntityId({ nullable: false })
+    storeId: ID;
 
     /**
      * @description

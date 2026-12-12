@@ -2,7 +2,7 @@
 title: "OrderStoresMigrationResult"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_stores.ts" sourceLine="36" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_stores.ts" sourceLine="37" packageName="@vendure/core" since="4.0.0" />
 
 The result of [migrateOrdersToStores](/reference/typescript-api/migration/migrate-orders-to-stores#migrateorderstostores).
 
@@ -11,6 +11,7 @@ interface OrderStoresMigrationResult {
     migrated: number;
     withoutMarket: OrdersWithoutMarket[];
     sellerOrders: number;
+    withoutStore: number;
 }
 ```
 
@@ -27,6 +28,11 @@ interface OrderStoresMigrationResult {
 
 
 ### sellerOrders
+
+<MemberInfo kind="property" type={`number`}   />
+
+
+### withoutStore
 
 <MemberInfo kind="property" type={`number`}   />
 

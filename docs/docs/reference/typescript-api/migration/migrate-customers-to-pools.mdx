@@ -4,7 +4,7 @@ generated: true
 ---
 ## migrateCustomersToPools
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="300" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="298" packageName="@vendure/core" since="4.0.0" />
 
 v4.0 data migration for CustomerPools. In v4 every Customer and CustomerGroup belongs to one
 CustomerPool, and an email address identifies one Customer per pool. The v4 migration of a 3.x
@@ -83,6 +83,161 @@ Parameters
 
 <MemberInfo kind="parameter" type={`<a href='/reference/typescript-api/migration/migrate-customers-to-pools#customerpoolsmigrationoptions'>CustomerPoolsMigrationOptions</a>`} />
 
+## V3ChannelRelation
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v3-channels.ts" sourceLine="39" packageName="@vendure/core" since="4.0.0" />
+
+A row of another table which a [V3Channel](/reference/typescript-api/migration/migrate-customers-to-pools#v3channel) refers to, such as its Seller or a Zone: its
+columns by name, with the custom fields in `customFields`, as [V3Channel](/reference/typescript-api/migration/migrate-customers-to-pools#v3channel) has them.
+
+```ts title="Signature"
+interface V3ChannelRelation {
+    id: ID;
+    customFields: Record<string, unknown>;
+    [column: string]: unknown;
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`Record<string, unknown>`}   />
+
+
+### [index]
+
+<MemberInfo kind="property" type={`unknown`}   />
+
+
+
+
+</div>
+## V3Channel
+
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v3-channels.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
+
+A Channel of a v3 database, as the v4.0 migration reads it from the `channel` table, for the
+`poolForChannel` option of [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools) and [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3).
+Vendure v4 has no Channel entity, so it is a plain object.
+
+It has every column of the row, by column name. A column which the database lacks is missing,
+as on a database which the v4 schema migration has not changed yet. The simple-array columns
+are arrays, and `pricesIncludeTax` is a boolean on every database. The custom field columns,
+such as `customFieldsRegion`, are also in `customFields` by field name (`region`). A relation
+custom field is there as its id column (`customFieldsBrandId` gives `brandId`).
+
+```ts title="Signature"
+interface V3Channel {
+    id: ID;
+    code: string;
+    token: string;
+    defaultLanguageCode: LanguageCode;
+    availableLanguageCodes: LanguageCode[];
+    defaultCurrencyCode: CurrencyCode;
+    availableCurrencyCodes: CurrencyCode[];
+    pricesIncludeTax: boolean;
+    sellerId: ID | null;
+    seller?: V3ChannelRelation;
+    defaultTaxZoneId: ID | null;
+    defaultTaxZone?: V3ChannelRelation;
+    defaultShippingZoneId: ID | null;
+    defaultShippingZone?: V3ChannelRelation;
+    customFields: Record<string, unknown>;
+    [column: string]: unknown;
+}
+```
+
+<div className="members-wrapper">
+
+### id
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### code
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### token
+
+<MemberInfo kind="property" type={`string`}   />
+
+
+### defaultLanguageCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>`}   />
+
+
+### availableLanguageCodes
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>[]`}   />
+
+
+### defaultCurrencyCode
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>`}   />
+
+
+### availableCurrencyCodes
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/currency-code#currencycode'>CurrencyCode</a>[]`}   />
+
+
+### pricesIncludeTax
+
+<MemberInfo kind="property" type={`boolean`}   />
+
+
+### sellerId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### seller
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-customers-to-pools#v3channelrelation'>V3ChannelRelation</a>`}   />
+
+
+### defaultTaxZoneId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### defaultTaxZone
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-customers-to-pools#v3channelrelation'>V3ChannelRelation</a>`}   />
+
+
+### defaultShippingZoneId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}   />
+
+
+### defaultShippingZone
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/migration/migrate-customers-to-pools#v3channelrelation'>V3ChannelRelation</a>`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`Record<string, unknown>`}   />
+
+
+### [index]
+
+<MemberInfo kind="property" type={`unknown`}   />
+
+
+
+
+</div>
 ## CustomerSplit
 
 <GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="52" packageName="@vendure/core" since="4.0.0" />
@@ -150,7 +305,7 @@ Options for [migrateCustomersToPools](/reference/typescript-api/migration/migrat
 
 ```ts title="Signature"
 interface CustomerPoolsMigrationOptions {
-    poolForChannel?: (channel: Channel) => string | Promise<string>;
+    poolForChannel?: (channel: V3Channel) => string | Promise<string>;
     defaultChannelIsStorefront?: boolean;
     dryRun?: boolean;
     onCustomerSplit?: (queryRunner: QueryRunner, split: CustomerSplit) => Promise<void>;
@@ -161,17 +316,15 @@ interface CustomerPoolsMigrationOptions {
 
 ### poolForChannel
 
-<MemberInfo kind="property" type={`(channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>) => string | Promise<string>`}   />
+<MemberInfo kind="property" type={`(channel: <a href='/reference/typescript-api/migration/migrate-customers-to-pools#v3channel'>V3Channel</a>) => string | Promise<string>`}   />
 
 Returns the code of the CustomerPool for the Store of the given Channel. Channels which
 return the same code share one customer base. The pools are created if they do not exist,
-and each Store is moved to the pool of its Channel. The Channel is loaded with its Seller
-and its default zones.
+and each Store is moved to the pool of its Channel. The Channel is a row of the v3
+`channel` table, with its Seller and its default zones: see [V3Channel](/reference/typescript-api/migration/migrate-customers-to-pools#v3channel).
 
-When running with `dryRun: true` before the v4 schema migration, the `Channel` passed to
-`poolForChannel` is hydrated from the existing v3 columns (with `seller`, `defaultTaxZone`
-and `defaultShippingZone`), so v4-only columns (`trackInventory`, `outOfStockThreshold`,
-`taxCountryCode`) and `seller.translations` are not populated yet.
+When running with `dryRun: true` before the v4 schema migration, the row has the v3 columns
+only, so the columns which the v4 migration adds, such as `trackInventory`, are missing.
 
 Without it, every Customer and CustomerGroup goes to the default pool, and the Stores stay
 on the pools they are on, which is the default pool after migrateChannelsToStores().
@@ -206,7 +359,7 @@ DDL, such as creating a table: on MySQL and MariaDB that commits the transaction
 </div>
 ## CustomerPoolsMigrationResult
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="130" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_customer_pools.ts" sourceLine="128" packageName="@vendure/core" since="4.0.0" />
 
 The result of [migrateCustomersToPools](/reference/typescript-api/migration/migrate-customers-to-pools#migratecustomerstopools).
 
