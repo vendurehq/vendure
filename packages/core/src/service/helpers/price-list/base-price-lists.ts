@@ -148,7 +148,6 @@ export async function writeBaseLists(
             needed.push(n);
         }
     }
-    await syncGlobalDefaultLists(manager, storeIds);
     const existing = await loadBaseLists(manager, storeIds);
     const drift = compareBaseLists(existing, needed);
     if (!drift.length) {
@@ -193,50 +192,6 @@ export async function writeBaseLists(
         created++;
     }
     return { created, updated };
-}
-
-/**
- * Each global default list takes the `pricesIncludeTax` of the oldest Market which sells in its
- * currency, as each Store's base lists take their Markets', so that a plain price entered in a
- * global context keeps its meaning when the setting changes. Nothing is done unless a Market of
- * one of the given Stores is the oldest in the currency of a global default list.
- */
-async function syncGlobalDefaultLists(manager: EntityManager, storeIds: ID[]): Promise<void> {
-    const lists = (
-        await manager.getRepository(PriceList).find({
-            where: { ownerStoreId: IsNull(), ownerSellerId: IsNull(), isBase: false },
-            select: { id: true, code: true, currencyCode: true, pricesIncludeTax: true },
-        })
-    ).filter(list => list.code === globalDefaultPriceListCode(list.currencyCode));
-    if (!lists.length) {
-        return;
-    }
-    const markets = await manager.getRepository(Market).find({
-        where: { currencyCode: In(unique(lists.map(list => list.currencyCode))) },
-        order: { createdAt: 'ASC', id: 'ASC' },
-        select: { id: true, storeId: true, currencyCode: true, pricesIncludeTax: true },
-    });
-    const outdated: Array<{ id: ID; pricesIncludeTax: boolean }> = [];
-    for (const list of lists) {
-        const oldest = markets.find(market => market.currencyCode === list.currencyCode);
-        if (
-            oldest &&
-            storeIds.some(id => idsAreEqual(id, oldest.storeId)) &&
-            Boolean(list.pricesIncludeTax) !== Boolean(oldest.pricesIncludeTax)
-        ) {
-            outdated.push({ id: list.id, pricesIncludeTax: Boolean(oldest.pricesIncludeTax) });
-        }
-    }
-    const idsOf = (pricesIncludeTax: boolean) =>
-        outdated.filter(l => l.pricesIncludeTax === pricesIncludeTax).map(l => l.id);
-    const withTax = idsOf(true);
-    const withoutTax = idsOf(false);
-    if (withTax.length) {
-        await manager.getRepository(PriceList).update({ id: In(withTax) }, { pricesIncludeTax: true });
-    }
-    if (withoutTax.length) {
-        await manager.getRepository(PriceList).update({ id: In(withoutTax) }, { pricesIncludeTax: false });
-    }
 }
 
 /**

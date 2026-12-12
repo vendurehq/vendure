@@ -240,6 +240,14 @@ const updateMarketDocument = graphql(`
     }
 `);
 
+const updateVariantPricesDocument = graphql(`
+    mutation PriceListUpdateVariantPrices($input: [UpdateProductVariantInput!]!) {
+        updateProductVariants(input: $input) {
+            id
+        }
+    }
+`);
+
 const deletePriceListEntriesDocument = graphql(`
     mutation DeletePriceListEntries($priceListId: ID!, $ids: [ID!]!) {
         deletePriceListEntries(priceListId: $priceListId, ids: $ids) {
@@ -1469,6 +1477,50 @@ describe('PriceList', () => {
                 },
             });
             expect(createPriceList.owner).toEqual({ kind: 'STORE', storeId: storeAId });
+        });
+
+        // The basis is set when the list is created, so a later change to the Markets in its currency
+        // does not change what its prices mean
+        it('keeps the pricesIncludeTax of a global default list when Stores and Markets change', async () => {
+            await asSuperAdminIn(null);
+            const createChfStore = async (code: string, pricesIncludeTax: boolean) =>
+                (
+                    await createStore(adminClient, {
+                        code,
+                        token: code,
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.CHF,
+                        pricesIncludeTax,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
+                    })
+                ).storeId;
+            // The oldest Market in CHF includes tax, so the global CHF list does
+            const grossId = await createChfStore('chf-gross', true);
+            const netId = await createChfStore('chf-net', false);
+            await adminClient.query(updateVariantPricesDocument, {
+                input: [{ id: globalVariantId, prices: [{ currencyCode: CurrencyCode.CHF, price: 500 }] }],
+            });
+            const defaultChf = async () => {
+                await asSuperAdminIn(null);
+                const { priceLists } = await adminClient.query(priceListsDocument, {
+                    options: { filter: { code: { eq: 'default-chf' } } },
+                });
+                return priceLists.items[0];
+            };
+            expect((await defaultChf()).pricesIncludeTax).toBe(true);
+
+            await adminClient.query(deleteStoreDocument, { id: grossId });
+            await adminClient.query(updateMarketDocument, {
+                input: { id: await defaultMarketIdOf(netId), code: 'chf-net-renamed' },
+            });
+            expect((await defaultChf()).pricesIncludeTax).toBe(true);
+
+            // Only an update of the list changes it
+            const { id } = await defaultChf();
+            await adminClient.query(updatePriceListDocument, { input: { id, pricesIncludeTax: false } });
+            expect((await defaultChf()).pricesIncludeTax).toBe(false);
+            await adminClient.query(deleteStoreDocument, { id: netId });
         });
 
         it('reads every owner in a global context', async () => {
