@@ -5962,7 +5962,7 @@
                   "title": "Mutations",
                   "slug": "mutations",
                   "file": "docs/reference/graphql-api/admin/mutations.mdx",
-                  "lastModified": "2026-12-11T20:43:57Z"
+                  "lastModified": "2026-12-12T18:28:24Z"
                 },
                 {
                   "title": "Queries",
@@ -5974,7 +5974,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-11T20:43:57Z"
+                  "lastModified": "2026-12-12T18:28:24Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
