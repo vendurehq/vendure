@@ -43,7 +43,7 @@ Each run stores a `pricingStatus` on the Order: `final`, or `estimate` while the
 | Step | What it does | Configured by |
 |---|---|---|
 | 1. Line prices | The list price of each line, or the price of whole lines from an external system. | `orderOptions.orderItemPriceCalculationStrategy` |
-| 2. Tax for promotions | The tax rates of each line, and the tax they give, so that promotions in a Channel with tax-inclusive prices see gross prices. | `taxOptions.taxLineCalculationStrategy`, its `calculate()` method |
+| 2. Tax for promotions | The tax rates of each line, and the tax they give, so that promotions in a Market with tax-inclusive prices see gross prices. | `taxOptions.taxLineCalculationStrategy`, its `calculate()` method |
 | 3. Promotions | The conditions and actions of the Order's promotions, and the split of order-level discounts over the lines. | `promotionOptions.promotionConditions` and `promotionActions`, `orderOptions.orderLineDiscountDistributionStrategy` and `promotionFreezeStrategy` |
 | 4. Shipping | The price of the chosen shipping method, then the shipping promotions. | The ShippingMethod's calculator and eligibility checker, from `shippingOptions.shippingCalculators` and `shippingEligibilityCheckers` |
 | 5. Final tax | The tax amount of every part of the Order. | `taxOptions.taxLineCalculationStrategy`, its `calculateOrderTaxLines()` method, or the rates, rounded as `taxOptions.taxRounding` sets |

@@ -175,7 +175,7 @@ through an actor-made `assign` or `remove`:
   see, so a User outside it is reported as not found too.
 - The active user must hold `UpdateAdministrator` (for an Administrator) or
   `UpdateApiKey` (for an ApiKey) at the scope of every pair, not just on the active
-  Channel which the `@Allow()` decorator checks.
+  Store which the `@Allow()` decorator checks.
 
 `assign` and `remove` do not call this themselves: the services which create
 Administrators and ApiKeys assign Roles to a User whose entity they are still writing.
@@ -186,7 +186,7 @@ They check the pairs' scopes with `assertActiveUserHasPermissionAtScopes`.
 
 Asserts that the active user holds the permission at every one of the given scopes,
 typically the scopes of the `(roleId, scope)` pairs an actor-made write names. The
-`@Allow()` decorator checks a mutation's permission on the active Channel only, while a
+`@Allow()` decorator checks a mutation's permission on the active Store only, while a
 pair may name any scope: without this check an actor holding `UpdateAdministrator` in
 one Store and a Role's permissions in another could change that other Store's
 assignments. A global scope needs the permission globally.
@@ -208,8 +208,9 @@ key which is still being created.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, roleIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<<a href='/reference/typescript-api/auth/role-assignment-pair#roleassignmentpair'>RoleAssignmentPair</a>[]>`}  since="4.0.0"  />
 
 The pairs a deprecated input which names no scope makes for the given Roles: each Role in
-the request's Store, as in v3, except in a request to the default Channel, which assigns
-them globally, and the SuperAdmin Role always globally (see `getDeprecatedInputPair()`).
+the request's Store, or for the request's Seller in a Seller context, and globally in a
+global context. The SuperAdmin Role is always assigned globally (see
+`getDeprecatedInputPair()`).
 The `roleIds` inputs, `assignRoleToAdministrator` and the global Roles which an external
 authentication strategy returns all resolve their pairs here.
 ### getRequestedRoleAssignments

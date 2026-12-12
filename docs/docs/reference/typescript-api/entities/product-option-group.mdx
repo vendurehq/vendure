@@ -2,12 +2,12 @@
 title: "ProductOptionGroup"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/product-option-group/product-option-group.entity.ts" sourceLine="29" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/product-option-group/product-option-group.entity.ts" sourceLine="28" packageName="@vendure/core" />
 
 A grouping of one or more [ProductOption](/reference/typescript-api/entities/product-option#productoption)s.
 
 ```ts title="Signature"
-class ProductOptionGroup extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable, ChannelAware, Owned {
+class ProductOptionGroup extends VendureEntity implements Translatable, HasCustomFields, SoftDeletable, Owned {
     constructor(input?: DeepPartial<ProductOptionGroup>)
     ownerStoreId: ID | null;
     ownerStore?: Store | null;
@@ -27,16 +27,6 @@ class ProductOptionGroup extends VendureEntity implements Translatable, HasCusto
         onUpdate: 'NO ACTION',
     })
     products: Product[];
-    @ManyToMany(type => Channel, channel => channel.productOptionGroups)
-    // The rows of ProductOptionGroupStore, which hold the Store-scoped custom field values: each Store has the id
-    // of the Channel it mirrors. They do not say where the ProductOptionGroup can be read.
-    @JoinTable({
-        name: 'product_option_group_store',
-        joinColumn: { name: 'productOptionGroupId' },
-        inverseJoinColumn: { name: 'storeId' },
-        synchronize: false,
-    })
-    channels: Channel[];
     @Column(type => CustomProductOptionGroupFields)
     customFields: CustomProductOptionGroupFields;
     getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomProductOptionGroupFields>) => Promise<Partial<CustomProductOptionGroupFields> | undefined>;
@@ -45,7 +35,7 @@ class ProductOptionGroup extends VendureEntity implements Translatable, HasCusto
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
+* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`SoftDeletable`](/reference/typescript-api/entities/interfaces#softdeletable), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
@@ -101,11 +91,6 @@ class ProductOptionGroup extends VendureEntity implements Translatable, HasCusto
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product#product'>Product</a>[]`}   />
 
 
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
 ### customFields
 
 <MemberInfo kind="property" type={`CustomProductOptionGroupFields`}   />
@@ -115,9 +100,9 @@ class ProductOptionGroup extends VendureEntity implements Translatable, HasCusto
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomProductOptionGroupFields>) => Promise<Partial<CustomProductOptionGroupFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the ProductOptionGroup's Store-scoped custom fields in a Channel, or `undefined` if
-it is not assigned to that Channel. A ProductOptionGroup loaded with a RequestContext already has the
-values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
+Returns the values of the ProductOptionGroup's Store-scoped custom fields in a Store, or `undefined` if
+it is not assigned to that Store. A ProductOptionGroup loaded with a RequestContext already has the
+values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 
 
 </div>

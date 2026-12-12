@@ -2,7 +2,7 @@
 title: "StockMovementService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-movement.service.ts" sourceLine="53" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-movement.service.ts" sourceLine="52" packageName="@vendure/core" />
 
 Contains methods relating to [StockMovement](/reference/typescript-api/entities/stock-movement#stockmovement) entities.
 
@@ -10,7 +10,7 @@ Contains methods relating to [StockMovement](/reference/typescript-api/entities/
 class StockMovementService {
     shippingEligibilityCheckers: ShippingEligibilityChecker[];
     shippingCalculators: ShippingCalculator[];
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, stockLevelService: StockLevelService, eventBus: EventBus, stockLocationService: StockLocationService, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, stockReservationService: StockReservationService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, stockLevelService: StockLevelService, eventBus: EventBus, stockLocationService: StockLocationService, requestContextService: RequestContextService, ownerAccessChecker: OwnerAccessChecker, stockReservationService: StockReservationService)
     getStockMovementsByProductVariantId(ctx: RequestContext, productVariantId: ID, options?: StockMovementListOptions) => Promise<PaginatedList<StockMovement>>;
     adjustProductVariantStock(ctx: RequestContext, productVariantId: ID, stockOnHandNumberOrInput: number | StockLevelInput[]) => Promise<StockAdjustment[]>;
     createAllocationsForOrder(ctx: RequestContext, order: Order) => Promise<Allocation[]>;
@@ -52,7 +52,8 @@ surrounding transaction commits. Two concurrent adjustments of the same ProductV
 therefore serialize, and the stored value is the one the later of the two asked for.
 
 A plain number is recorded in the location which `StockLocationService.defaultStockLocation()`
-returns. Without one, 0 records nothing, and any other number throws.
+returns. Without one, 0 records nothing, and any other number throws. A global context
+without a Store has none: pass `stockLevels` there.
 
 When adjusting more than one ProductVariant in a transaction, call
 `StockLevelService.lockStockLevelsForVariants` for the whole set first, with

@@ -43,7 +43,7 @@ internally.
 *Example*
 
 ```ts
-// Override gate-level permissions per channel (#2051 use case)
+// Override gate-level permissions per store (#2051 use case)
 class B2BAccessControlStrategy extends DefaultEntityAccessControlStrategy {
     async canAccess(ctx: RequestContext, permissions: Permission[]) {
         if (permissions.includes(Permission.Public)
@@ -169,7 +169,7 @@ If your access control logic requires async lookups, perform them in
 
 The default EntityAccessControlStrategy which implements the standard
 Vendure permission evaluation logic. It checks the `@Allow()` decorator
-permissions against the current user's channel permissions.
+permissions against the current user's store permissions.
 
 Custom strategies should extend this class and override `canAccess()`
 to customize gate-level permissions, implement `prepareAccessControl()`

@@ -2,7 +2,7 @@
 title: "PaymentMethod"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/payment-method/payment-method.entity.ts" sourceLine="34" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/payment-method/payment-method.entity.ts" sourceLine="28" packageName="@vendure/core" />
 
 A PaymentMethod is created automatically according to the configured [PaymentMethodHandler](/reference/typescript-api/payment/payment-method-handler#paymentmethodhandler)s defined
 in the [PaymentOptions](/reference/typescript-api/payment/payment-options#paymentoptions) config.
@@ -12,7 +12,7 @@ some of the Store's Markets. A `code` can be used by several Stores, each with i
 A Seller does not own PaymentMethods.
 
 ```ts title="Signature"
-class PaymentMethod extends VendureEntity implements Translatable, ChannelAware, HasCustomFields, Owned {
+class PaymentMethod extends VendureEntity implements Translatable, HasCustomFields, Owned {
     constructor(input?: DeepPartial<PaymentMethod>)
     ownerStoreId: ID | null;
     ownerStore?: Store | null;
@@ -26,22 +26,17 @@ class PaymentMethod extends VendureEntity implements Translatable, ChannelAware,
     @Column() enabled: boolean;
     @Column('simple-json', { nullable: true }) checker: ConfigurableOperation | null;
     @Column('simple-json') handler: ConfigurableOperation;
-    @ManyToMany(type => Channel, channel => channel.paymentMethods)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
     @ManyToMany(type => Market)
     @JoinTable()
     markets: Market[];
     @Column(type => CustomPaymentMethodFields)
     customFields: CustomPaymentMethodFields;
-    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomPaymentMethodFields>) => Promise<Partial<CustomPaymentMethodFields> | undefined>;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), HasCustomFields, [`Owned`](/reference/typescript-api/entities/interfaces#owned)
+* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
@@ -102,11 +97,6 @@ class PaymentMethod extends VendureEntity implements Translatable, ChannelAware,
 <MemberInfo kind="property" type={`ConfigurableOperation`}   />
 
 
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
 ### markets
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a>[]`}  since="4.0.0"  />
@@ -117,13 +107,6 @@ The Markets in which the method is offered. Empty means every Market of its Stor
 <MemberInfo kind="property" type={`CustomPaymentMethodFields`}   />
 
 
-### getChannelCustomFields
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomPaymentMethodFields>) => Promise<Partial<CustomPaymentMethodFields> | undefined>`}  since="4.0.0"  />
-
-Returns the values of the PaymentMethod's Store-scoped custom fields in a Channel, or `undefined` if
-it is not assigned to that Channel. A PaymentMethod loaded with a RequestContext already has the
-values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 
 
 </div>

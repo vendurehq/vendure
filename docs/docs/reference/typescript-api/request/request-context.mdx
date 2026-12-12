@@ -2,7 +2,7 @@
 title: "RequestContext"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="350" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="358" packageName="@vendure/core" />
 
 The RequestContext holds information relevant to the current request, which may be
 required at various points of the stack.
@@ -40,8 +40,6 @@ myMutation(@Ctx() ctx: RequestContext) {
 
 ```ts title="Signature"
 class RequestContext {
-    scopeOf(channel: Channel | undefined, scope: RequestContextScope | undefined, createdWithoutStore: boolean) => RequestContextScope;
-    isDefaultChannel(channel: Channel | undefined) => boolean;
     empty() => RequestContext;
     deserialize(ctxObject: SerializedRequestContext) => RequestContext;
     userHasPermissions(permissions: Permission[], target?: PermissionTarget | ID) => boolean;
@@ -62,19 +60,10 @@ class RequestContext {
              * Whether the copy is global. By default, as described above. Since 4.0.0.
              */
             isGlobal?: boolean;
-            /**
-             * @description
-             * The Channel of the copy's Store, for code which still reads the channel getter.
-             *
-             * @internal
-             */
-            channel?: Channel;
         }) => RequestContext;
     requestId: string | undefined
     req: Request | undefined
     apiType: ApiType
-    channel: Channel
-    channelId: ID
     store: Store | undefined
     storeId: ID
     market: Market | undefined
@@ -102,16 +91,6 @@ class RequestContext {
 ```
 
 <div className="members-wrapper">
-
-### scopeOf
-
-<MemberInfo kind="method" type={`(channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | undefined, scope: <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a> | undefined, createdWithoutStore: boolean) => <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a>`}   />
-
-
-### isDefaultChannel
-
-<MemberInfo kind="method" type={`(channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | undefined) => boolean`}   />
-
 
 ### empty
 
@@ -229,7 +208,7 @@ job data serializable. A RequestContext instance passed straight into job data t
 takes the same path as `serialize()`.
 ### copy
 
-<MemberInfo kind="method" type={`(scope?: <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a>, options?: {             /**              * @description              * Keeps the language of this context, rather than switching it to the default of the              * new <a href='/reference/typescript-api/entities/market#market'>Market</a> or <a href='/reference/typescript-api/entities/store#store'>Store</a>, and its currency when the copy has no <a href='/reference/typescript-api/entities/market#market'>Market</a>. A copy with a              * <a href='/reference/typescript-api/entities/market#market'>Market</a> is in the <a href='/reference/typescript-api/entities/market#market'>Market</a>'s currency. Since 4.0.0.              */             keepCurrencyAndLanguage?: boolean;             /**              * @description              * Whether the copy is global. By default, as described above. Since 4.0.0.              */             isGlobal?: boolean;             /**              * @description              * The <a href='/reference/typescript-api/entities/channel#channel'>Channel</a> of the copy's <a href='/reference/typescript-api/entities/store#store'>Store</a>, for code which still reads the channel getter.              *              * @internal              */             channel?: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>;         }) => <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`}   />
+<MemberInfo kind="method" type={`(scope?: <a href='/reference/typescript-api/request/request-context-scope#requestcontextscope'>RequestContextScope</a>, options?: {             /**              * @description              * Keeps the language of this context, rather than switching it to the default of the              * new <a href='/reference/typescript-api/entities/market#market'>Market</a> or <a href='/reference/typescript-api/entities/store#store'>Store</a>, and its currency when the copy has no <a href='/reference/typescript-api/entities/market#market'>Market</a>. A copy with a              * <a href='/reference/typescript-api/entities/market#market'>Market</a> is in the <a href='/reference/typescript-api/entities/market#market'>Market</a>'s currency. Since 4.0.0.              */             keepCurrencyAndLanguage?: boolean;             /**              * @description              * Whether the copy is global. By default, as described above. Since 4.0.0.              */             isGlobal?: boolean;         }) => <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>`}   />
 
 Creates a shallow copy of the RequestContext instance. This means that
 mutations to the copy itself will not affect the original, but deep mutations
@@ -289,20 +268,6 @@ one. Do not populate it on a synthetic context.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/request/api-type#apitype'>ApiType</a>`}   />
 
 Signals which API this request was received by, e.g. `admin` or `shop`.
-### channel
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>`}   />
-
-The [Channel](/reference/typescript-api/entities/channel#channel) of the context's Store, which has the Store's id, or the default Channel
-in a context without a Store, as `RequestContextService` sets them. An empty Channel in
-`RequestContext.empty()`. Not set in a copy to another Store made with `copy()`: use
-`channelId`, or `RequestContextService.forStore()`, which sets it.
-### channelId
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
-
-The id of `RequestContext.channel`, or without one, the id of the Store, as a Store's
-Channel has the Store's id.
 ### store
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | undefined`}  since="4.0.0"  />

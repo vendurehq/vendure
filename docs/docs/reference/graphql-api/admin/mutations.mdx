@@ -251,155 +251,6 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
-<a name="assignassetstochannel"></a>
-
-## assignAssetsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignAssetsToChannel"
-  typeLinks={{
-    Asset: '/reference/graphql-api/admin/object-types#asset',
-    AssignAssetsToChannelInput: '/reference/graphql-api/admin/input-types#assignassetstochannelinput',
-  }}
-  deprecated="Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values."
->
-{`"""Copies the Store-scoped custom field values of Assets to the specified Channel's Store. Since 4.0 the owner decides where an Asset is read."""
-type Mutation {
-  assignAssetsToChannel(input: AssignAssetsToChannelInput!): [Asset!]!
-}`}
-</GraphQLDoc>
-
-<a name="assigncollectionstochannel"></a>
-
-## assignCollectionsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignCollectionsToChannel"
-  typeLinks={{
-    Collection: '/reference/graphql-api/admin/object-types#collection',
-    AssignCollectionsToChannelInput: '/reference/graphql-api/admin/input-types#assigncollectionstochannelinput',
-  }}
->
-{`"""Assigns Collections to the specified Channel"""
-type Mutation {
-  assignCollectionsToChannel(input: AssignCollectionsToChannelInput!): [Collection!]!
-}`}
-</GraphQLDoc>
-
-<a name="assignfacetstochannel"></a>
-
-## assignFacetsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignFacetsToChannel"
-  typeLinks={{
-    Facet: '/reference/graphql-api/admin/object-types#facet',
-    AssignFacetsToChannelInput: '/reference/graphql-api/admin/input-types#assignfacetstochannelinput',
-  }}
-  deprecated="Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values."
->
-{`"""Copies the Store-scoped custom field values of Facets and their values to the specified Channel's Store. Since 4.0 the owner decides where a Facet is read."""
-type Mutation {
-  assignFacetsToChannel(input: AssignFacetsToChannelInput!): [Facet!]!
-}`}
-</GraphQLDoc>
-
-<a name="assignpaymentmethodstochannel"></a>
-
-## assignPaymentMethodsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignPaymentMethodsToChannel"
-  typeLinks={{
-    PaymentMethod: '/reference/graphql-api/admin/object-types#paymentmethod',
-    AssignPaymentMethodsToChannelInput: '/reference/graphql-api/admin/input-types#assignpaymentmethodstochannelinput',
-  }}
-  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
->
-{`"""Assigns PaymentMethods to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
-type Mutation {
-  assignPaymentMethodsToChannel(input: AssignPaymentMethodsToChannelInput!): [PaymentMethod!]!
-}`}
-</GraphQLDoc>
-
-<a name="assignproductoptiongroupstochannel"></a>
-
-## assignProductOptionGroupsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignProductOptionGroupsToChannel"
-  typeLinks={{
-    ProductOptionGroup: '/reference/graphql-api/admin/object-types#productoptiongroup',
-    AssignProductOptionGroupsToChannelInput: '/reference/graphql-api/admin/input-types#assignproductoptiongroupstochannelinput',
-  }}
-  deprecated="Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values."
->
-{`"""Copies the Store-scoped custom field values of ProductOptionGroups and their options to the specified Channel's Store. Since 4.0 the owner decides where a ProductOptionGroup is read."""
-type Mutation {
-  assignProductOptionGroupsToChannel(input: AssignProductOptionGroupsToChannelInput!): [ProductOptionGroup!]!
-}`}
-</GraphQLDoc>
-
-<a name="assignproductvariantstochannel"></a>
-
-## assignProductVariantsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignProductVariantsToChannel"
-  typeLinks={{
-    ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
-    AssignProductVariantsToChannelInput: '/reference/graphql-api/admin/input-types#assignproductvariantstochannelinput',
-  }}
->
-{`"""Assigns ProductVariants to the specified Channel"""
-type Mutation {
-  assignProductVariantsToChannel(input: AssignProductVariantsToChannelInput!): [ProductVariant!]!
-}`}
-</GraphQLDoc>
-
-<a name="assignproductstochannel"></a>
-
-## assignProductsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignProductsToChannel"
-  typeLinks={{
-    Product: '/reference/graphql-api/admin/object-types#product',
-    AssignProductsToChannelInput: '/reference/graphql-api/admin/input-types#assignproductstochannelinput',
-  }}
->
-{`"""Assigns all ProductVariants of Product to the specified Channel"""
-type Mutation {
-  assignProductsToChannel(input: AssignProductsToChannelInput!): [Product!]!
-}`}
-</GraphQLDoc>
-
-<a name="assignpromotionstochannel"></a>
-
-## assignPromotionsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignPromotionsToChannel"
-  typeLinks={{
-    Promotion: '/reference/graphql-api/admin/object-types#promotion',
-    AssignPromotionsToChannelInput: '/reference/graphql-api/admin/input-types#assignpromotionstochannelinput',
-  }}
-  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
->
-{`"""Assigns Promotions to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
-type Mutation {
-  assignPromotionsToChannel(input: AssignPromotionsToChannelInput!): [Promotion!]!
-}`}
-</GraphQLDoc>
-
 <a name="assignroletoadministrator"></a>
 
 ## assignRoleToAdministrator
@@ -411,7 +262,7 @@ type Mutation {
     Administrator: '/reference/graphql-api/admin/object-types#administrator',
     ID: '/reference/graphql-api/admin/object-types#id',
   }}
-  deprecated="Use assignRolesToUser instead. assignRoleToAdministrator assigns the Role on the active Channel only."
+  deprecated="Use assignRolesToUser instead. assignRoleToAdministrator assigns the Role in the active Store only."
 >
 {`"""Assign a Role to an Administrator"""
 type Mutation {
@@ -439,43 +290,6 @@ scope involved. The SuperAdmin Role can only be granted globally.
 """
 type Mutation {
   assignRolesToUser(input: AssignRolesToUserInput!): User!
-}`}
-</GraphQLDoc>
-
-<a name="assignshippingmethodstochannel"></a>
-
-## assignShippingMethodsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignShippingMethodsToChannel"
-  typeLinks={{
-    ShippingMethod: '/reference/graphql-api/admin/object-types#shippingmethod',
-    AssignShippingMethodsToChannelInput: '/reference/graphql-api/admin/input-types#assignshippingmethodstochannelinput',
-  }}
-  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
->
-{`"""Assigns ShippingMethods to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
-type Mutation {
-  assignShippingMethodsToChannel(input: AssignShippingMethodsToChannelInput!): [ShippingMethod!]!
-}`}
-</GraphQLDoc>
-
-<a name="assignstocklocationstochannel"></a>
-
-## assignStockLocationsToChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="assignStockLocationsToChannel"
-  typeLinks={{
-    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
-    AssignStockLocationsToChannelInput: '/reference/graphql-api/admin/input-types#assignstocklocationstochannelinput',
-  }}
->
-{`"""Assigns StockLocations to the specified Channel"""
-type Mutation {
-  assignStockLocationsToChannel(input: AssignStockLocationsToChannelInput!): [StockLocation!]!
 }`}
 </GraphQLDoc>
 
@@ -622,24 +436,6 @@ type Mutation {
 {`"""Create a new Asset"""
 type Mutation {
   createAssets(input: [CreateAssetInput!]!): [CreateAssetResult!]!
-}`}
-</GraphQLDoc>
-
-<a name="createchannel"></a>
-
-## createChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="createChannel"
-  typeLinks={{
-    CreateChannelResult: '/reference/graphql-api/admin/object-types#createchannelresult',
-    CreateChannelInput: '/reference/graphql-api/admin/input-types#createchannelinput',
-  }}
->
-{`"""Create a new Channel"""
-type Mutation {
-  createChannel(input: CreateChannelInput!): CreateChannelResult!
 }`}
 </GraphQLDoc>
 
@@ -1309,42 +1105,6 @@ type Mutation {
 {`"""Delete multiple Assets"""
 type Mutation {
   deleteAssets(input: DeleteAssetsInput!): DeletionResponse!
-}`}
-</GraphQLDoc>
-
-<a name="deletechannel"></a>
-
-## deleteChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="deleteChannel"
-  typeLinks={{
-    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`"""Delete a Channel"""
-type Mutation {
-  deleteChannel(id: ID!): DeletionResponse!
-}`}
-</GraphQLDoc>
-
-<a name="deletechannels"></a>
-
-## deleteChannels
-
-<GraphQLDoc
-  type="mutation"
-  typeName="deleteChannels"
-  typeLinks={{
-    DeletionResponse: '/reference/graphql-api/admin/object-types#deletionresponse',
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`"""Delete multiple Channels"""
-type Mutation {
-  deleteChannels(ids: [ID!]!): [DeletionResponse!]!
 }`}
 </GraphQLDoc>
 
@@ -2440,24 +2200,6 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
-<a name="removecollectionsfromchannel"></a>
-
-## removeCollectionsFromChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="removeCollectionsFromChannel"
-  typeLinks={{
-    Collection: '/reference/graphql-api/admin/object-types#collection',
-    RemoveCollectionsFromChannelInput: '/reference/graphql-api/admin/input-types#removecollectionsfromchannelinput',
-  }}
->
-{`"""Removes Collections from the specified Channel"""
-type Mutation {
-  removeCollectionsFromChannel(input: RemoveCollectionsFromChannelInput!): [Collection!]!
-}`}
-</GraphQLDoc>
-
 <a name="removecouponcodefromdraftorder"></a>
 
 ## removeCouponCodeFromDraftOrder
@@ -2510,25 +2252,6 @@ type Mutation {
 {`"""Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup."""
 type Mutation {
   removeDraftOrderLine(orderId: ID!, orderLineId: ID!): RemoveOrderItemsResult!
-}`}
-</GraphQLDoc>
-
-<a name="removefacetsfromchannel"></a>
-
-## removeFacetsFromChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="removeFacetsFromChannel"
-  typeLinks={{
-    RemoveFacetFromChannelResult: '/reference/graphql-api/admin/object-types#removefacetfromchannelresult',
-    RemoveFacetsFromChannelInput: '/reference/graphql-api/admin/input-types#removefacetsfromchannelinput',
-  }}
-  deprecated="Since 4.0 the owner decides where it is read; this only resets the Store-scoped custom field values."
->
-{`"""Resets the Store-scoped custom field values of Facets and their values in the specified Channel's Store. Since 4.0 the owner decides where a Facet is read."""
-type Mutation {
-  removeFacetsFromChannel(input: RemoveFacetsFromChannelInput!): [RemoveFacetFromChannelResult!]!
 }`}
 </GraphQLDoc>
 
@@ -2610,99 +2333,6 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
-<a name="removepaymentmethodsfromchannel"></a>
-
-## removePaymentMethodsFromChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="removePaymentMethodsFromChannel"
-  typeLinks={{
-    PaymentMethod: '/reference/graphql-api/admin/object-types#paymentmethod',
-    RemovePaymentMethodsFromChannelInput: '/reference/graphql-api/admin/input-types#removepaymentmethodsfromchannelinput',
-  }}
-  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
->
-{`"""Removes PaymentMethods from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
-type Mutation {
-  removePaymentMethodsFromChannel(input: RemovePaymentMethodsFromChannelInput!): [PaymentMethod!]!
-}`}
-</GraphQLDoc>
-
-<a name="removeproductoptiongroupsfromchannel"></a>
-
-## removeProductOptionGroupsFromChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="removeProductOptionGroupsFromChannel"
-  typeLinks={{
-    RemoveProductOptionGroupFromChannelResult: '/reference/graphql-api/admin/object-types#removeproductoptiongroupfromchannelresult',
-    RemoveProductOptionGroupsFromChannelInput: '/reference/graphql-api/admin/input-types#removeproductoptiongroupsfromchannelinput',
-  }}
-  deprecated="Since 4.0 the owner decides where it is read; this only resets the Store-scoped custom field values."
->
-{`"""Resets the Store-scoped custom field values of ProductOptionGroups and their options in the specified Channel's Store. Since 4.0 the owner decides where a ProductOptionGroup is read."""
-type Mutation {
-  removeProductOptionGroupsFromChannel(input: RemoveProductOptionGroupsFromChannelInput!): [RemoveProductOptionGroupFromChannelResult!]!
-}`}
-</GraphQLDoc>
-
-<a name="removeproductvariantsfromchannel"></a>
-
-## removeProductVariantsFromChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="removeProductVariantsFromChannel"
-  typeLinks={{
-    ProductVariant: '/reference/graphql-api/admin/object-types#productvariant',
-    RemoveProductVariantsFromChannelInput: '/reference/graphql-api/admin/input-types#removeproductvariantsfromchannelinput',
-  }}
->
-{`"""Removes ProductVariants from the specified Channel"""
-type Mutation {
-  removeProductVariantsFromChannel(input: RemoveProductVariantsFromChannelInput!): [ProductVariant!]!
-}`}
-</GraphQLDoc>
-
-<a name="removeproductsfromchannel"></a>
-
-## removeProductsFromChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="removeProductsFromChannel"
-  typeLinks={{
-    Product: '/reference/graphql-api/admin/object-types#product',
-    RemoveProductsFromChannelInput: '/reference/graphql-api/admin/input-types#removeproductsfromchannelinput',
-  }}
->
-{`"""Removes all ProductVariants of Product from the specified Channel"""
-type Mutation {
-  removeProductsFromChannel(input: RemoveProductsFromChannelInput!): [Product!]!
-}`}
-</GraphQLDoc>
-
-<a name="removepromotionsfromchannel"></a>
-
-## removePromotionsFromChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="removePromotionsFromChannel"
-  typeLinks={{
-    Promotion: '/reference/graphql-api/admin/object-types#promotion',
-    RemovePromotionsFromChannelInput: '/reference/graphql-api/admin/input-types#removepromotionsfromchannelinput',
-  }}
-  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
->
-{`"""Removes Promotions from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
-type Mutation {
-  removePromotionsFromChannel(input: RemovePromotionsFromChannelInput!): [Promotion!]!
-}`}
-</GraphQLDoc>
-
 <a name="removerolesfromuser"></a>
 
 ## removeRolesFromUser
@@ -2740,43 +2370,6 @@ type Mutation {
 {`"""Remove all settled jobs in the given queues older than the given date. Returns the number of jobs deleted."""
 type Mutation {
   removeSettledJobs(queueNames: [String!], olderThan: DateTime): Int!
-}`}
-</GraphQLDoc>
-
-<a name="removeshippingmethodsfromchannel"></a>
-
-## removeShippingMethodsFromChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="removeShippingMethodsFromChannel"
-  typeLinks={{
-    ShippingMethod: '/reference/graphql-api/admin/object-types#shippingmethod',
-    RemoveShippingMethodsFromChannelInput: '/reference/graphql-api/admin/input-types#removeshippingmethodsfromchannelinput',
-  }}
-  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
->
-{`"""Removes ShippingMethods from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
-type Mutation {
-  removeShippingMethodsFromChannel(input: RemoveShippingMethodsFromChannelInput!): [ShippingMethod!]!
-}`}
-</GraphQLDoc>
-
-<a name="removestocklocationsfromchannel"></a>
-
-## removeStockLocationsFromChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="removeStockLocationsFromChannel"
-  typeLinks={{
-    StockLocation: '/reference/graphql-api/admin/object-types#stocklocation',
-    RemoveStockLocationsFromChannelInput: '/reference/graphql-api/admin/input-types#removestocklocationsfromchannelinput',
-  }}
->
-{`"""Removes StockLocations from the specified Channel"""
-type Mutation {
-  removeStockLocationsFromChannel(input: RemoveStockLocationsFromChannelInput!): [StockLocation!]!
 }`}
 </GraphQLDoc>
 
@@ -3422,24 +3015,6 @@ type Mutation {
 }`}
 </GraphQLDoc>
 
-<a name="updatechannel"></a>
-
-## updateChannel
-
-<GraphQLDoc
-  type="mutation"
-  typeName="updateChannel"
-  typeLinks={{
-    UpdateChannelResult: '/reference/graphql-api/admin/object-types#updatechannelresult',
-    UpdateChannelInput: '/reference/graphql-api/admin/input-types#updatechannelinput',
-  }}
->
-{`"""Update an existing Channel"""
-type Mutation {
-  updateChannel(input: UpdateChannelInput!): UpdateChannelResult!
-}`}
-</GraphQLDoc>
-
 <a name="updatecollection"></a>
 
 ## updateCollection
@@ -3648,10 +3223,7 @@ type Mutation {
     UpdateMarketInput: '/reference/graphql-api/admin/input-types#updatemarketinput',
   }}
 >
-{`"""
-Update a Market. The default Market of a Store is the Market of the Store's Channel, so its
-settings are written to the Channel too, and its code can't be changed. Since 4.0.0
-"""
+{`"""Update a Market. The code of a Store's default Market can't be changed. Since 4.0.0"""
 type Mutation {
   updateMarket(input: UpdateMarketInput!): Market!
 }`}
@@ -3883,10 +3455,7 @@ type Mutation {
     UpdateSalesChannelInput: '/reference/graphql-api/admin/input-types#updatesaleschannelinput',
   }}
 >
-{`"""
-Update a SalesChannel. The default SalesChannel of a Store is the SalesChannel of the Store's
-Channel, so its code and token are changed on the Channel. Since 4.0.0
-"""
+{`"""Update a SalesChannel. Since 4.0.0"""
 type Mutation {
   updateSalesChannel(input: UpdateSalesChannelInput!): SalesChannel!
 }`}

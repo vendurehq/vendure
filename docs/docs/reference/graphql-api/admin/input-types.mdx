@@ -420,158 +420,6 @@ generated: true
 }`}
 </GraphQLDoc>
 
-<a name="assignassetstochannelinput"></a>
-
-## AssignAssetsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignAssetsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input AssignAssetsToChannelInput {
-  assetIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="assigncollectionstochannelinput"></a>
-
-## AssignCollectionsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignCollectionsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input AssignCollectionsToChannelInput {
-  collectionIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="assignfacetstochannelinput"></a>
-
-## AssignFacetsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignFacetsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input AssignFacetsToChannelInput {
-  facetIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="assignpaymentmethodstochannelinput"></a>
-
-## AssignPaymentMethodsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignPaymentMethodsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input AssignPaymentMethodsToChannelInput {
-  paymentMethodIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="assignproductoptiongroupstochannelinput"></a>
-
-## AssignProductOptionGroupsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignProductOptionGroupsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input AssignProductOptionGroupsToChannelInput {
-  productOptionGroupIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="assignproductvariantstochannelinput"></a>
-
-## AssignProductVariantsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignProductVariantsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    Float: '/reference/graphql-api/admin/object-types#float',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
-  }}
->
-{`input AssignProductVariantsToChannelInput {
-  productVariantIds: [ID!]!
-  channelId: ID!
-  priceFactor: Float
-  """
-  Sets whether they are enabled in the target Channel. If not set, newly assigned entities copy
-  the value from the active Channel, and already assigned ones are left unchanged.
-  """
-  enabledInChannel: Boolean
-}`}
-</GraphQLDoc>
-
-<a name="assignproductstochannelinput"></a>
-
-## AssignProductsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignProductsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    Float: '/reference/graphql-api/admin/object-types#float',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
-  }}
->
-{`input AssignProductsToChannelInput {
-  productIds: [ID!]!
-  channelId: ID!
-  priceFactor: Float
-  """
-  Sets whether they are enabled in the target Channel. If not set, newly assigned entities copy
-  the value from the active Channel, and already assigned ones are left unchanged.
-  """
-  enabledInChannel: Boolean
-}`}
-</GraphQLDoc>
-
-<a name="assignpromotionstochannelinput"></a>
-
-## AssignPromotionsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignPromotionsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input AssignPromotionsToChannelInput {
-  promotionIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
 <a name="assignrolestouserinput"></a>
 
 ## AssignRolesToUserInput
@@ -587,40 +435,6 @@ generated: true
 {`input AssignRolesToUserInput {
   userId: ID!
   assignments: [RoleAssignmentInput!]!
-}`}
-</GraphQLDoc>
-
-<a name="assignshippingmethodstochannelinput"></a>
-
-## AssignShippingMethodsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignShippingMethodsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input AssignShippingMethodsToChannelInput {
-  shippingMethodIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="assignstocklocationstochannelinput"></a>
-
-## AssignStockLocationsToChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="AssignStockLocationsToChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input AssignStockLocationsToChannelInput {
-  stockLocationIds: [ID!]!
-  channelId: ID!
 }`}
 </GraphQLDoc>
 
@@ -697,99 +511,6 @@ input BooleanOperators {
   """Specify whether the shipping charges should also be cancelled. Defaults to false"""
   cancelShipping: Boolean
   reason: String
-}`}
-</GraphQLDoc>
-
-<a name="channelfilterparameter"></a>
-
-## ChannelFilterParameter
-
-<GraphQLDoc
-  type="input"
-  typeName="ChannelFilterParameter"
-  typeLinks={{
-    StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
-    IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
-    DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
-    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
-    NumberOperators: '/reference/graphql-api/admin/input-types#numberoperators',
-    ChannelFilterParameter: '/reference/graphql-api/admin/input-types#channelfilterparameter',
-  }}
->
-{`input ChannelFilterParameter {
-  """Which global Products and Collections the Channel's Store sells. Null if the Channel has no Store. Since 4.0.0"""
-  globalCatalog: StringOperators
-  id: IDOperators
-  createdAt: DateOperators
-  updatedAt: DateOperators
-  code: StringOperators
-  token: StringOperators
-  defaultLanguageCode: StringOperators
-  defaultCurrencyCode: StringOperators
-  """Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose \`trackInventory\` is \`INHERIT\`. Since 4.0.0"""
-  trackInventory: BooleanOperators
-  """The stock level below which a ProductVariant with \`useGlobalOutOfStockThreshold\` may not be sold in this Channel. Since 4.0.0"""
-  outOfStockThreshold: NumberOperators
-  pricesIncludeTax: BooleanOperators
-  """The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"""
-  taxCountryCode: StringOperators
-  _and: [ChannelFilterParameter!]
-  _or: [ChannelFilterParameter!]
-}`}
-</GraphQLDoc>
-
-<a name="channellistoptions"></a>
-
-## ChannelListOptions
-
-<GraphQLDoc
-  type="input"
-  typeName="ChannelListOptions"
-  typeLinks={{
-    Int: '/reference/graphql-api/admin/object-types#int',
-    ChannelSortParameter: '/reference/graphql-api/admin/input-types#channelsortparameter',
-    ChannelFilterParameter: '/reference/graphql-api/admin/input-types#channelfilterparameter',
-    LogicalOperator: '/reference/graphql-api/admin/enums#logicaloperator',
-  }}
->
-{`input ChannelListOptions {
-  """Skips the first n results, for use in pagination"""
-  skip: Int
-  """Takes n results, for use in pagination"""
-  take: Int
-  """Specifies which properties to sort the results by"""
-  sort: ChannelSortParameter
-  """Allows the results to be filtered"""
-  filter: ChannelFilterParameter
-  """Specifies whether multiple top-level "filter" fields should be combined with a logical AND or OR operation. Defaults to AND."""
-  filterOperator: LogicalOperator
-}`}
-</GraphQLDoc>
-
-<a name="channelsortparameter"></a>
-
-## ChannelSortParameter
-
-<GraphQLDoc
-  type="input"
-  typeName="ChannelSortParameter"
-  typeLinks={{
-    SortOrder: '/reference/graphql-api/admin/enums#sortorder',
-  }}
->
-{`input ChannelSortParameter {
-  id: SortOrder
-  createdAt: SortOrder
-  updatedAt: SortOrder
-  code: SortOrder
-  token: SortOrder
-  """Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose \`trackInventory\` is \`INHERIT\`. Since 4.0.0"""
-  trackInventory: SortOrder
-  """The stock level below which a ProductVariant with \`useGlobalOutOfStockThreshold\` may not be sold in this Channel. Since 4.0.0"""
-  outOfStockThreshold: SortOrder
-  pricesIncludeTax: SortOrder
-  """The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"""
-  taxCountryCode: SortOrder
 }`}
 </GraphQLDoc>
 
@@ -1096,7 +817,7 @@ input CreateAddressInput {
   lastName: String!
   emailAddress: String!
   password: String!
-  """Grants the Roles on the active Channel, and globally on the default Channel. Cannot be combined with roleAssignments."""
+  """Grants the Roles in the active Store, or globally in a global context. Cannot be combined with roleAssignments."""
   roleIds: [ID!]
   """The RoleAssignments to create for the new Administrator's User. Cannot be combined with roleIds."""
   roleAssignments: [RoleAssignmentInput!]
@@ -1125,7 +846,7 @@ which gets determined by the User who does the request.
 input CreateApiKeyInput {
   """
   Which roles to attach to this ApiKey, granted at the scope of the request: globally in a request
-  to the default Channel, and in the request's Store otherwise.
+  in a global context, and in the request's Store otherwise.
   You may only grant roles which you, yourself have.
   Cannot be combined with roleAssignments.
   """
@@ -1182,47 +903,6 @@ input CreateApiKeyInput {
   file: Upload!
   tags: [String!]
   translations: [AssetTranslationInput!]
-  customFields: JSON
-}`}
-</GraphQLDoc>
-
-<a name="createchannelinput"></a>
-
-## CreateChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="CreateChannelInput"
-  typeLinks={{
-    String: '/reference/graphql-api/admin/object-types#string',
-    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
-    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
-    Int: '/reference/graphql-api/admin/object-types#int',
-    ID: '/reference/graphql-api/admin/object-types#id',
-    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
-    JSON: '/reference/graphql-api/admin/object-types#json',
-  }}
->
-{`input CreateChannelInput {
-  code: String!
-  token: String!
-  defaultLanguageCode: LanguageCode!
-  availableLanguageCodes: [LanguageCode!]
-  pricesIncludeTax: Boolean!
-  defaultCurrencyCode: CurrencyCode!
-  availableCurrencyCodes: [CurrencyCode!]
-  trackInventory: Boolean
-  outOfStockThreshold: Int
-  defaultTaxZoneId: ID!
-  defaultShippingZoneId: ID!
-  """The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"""
-  taxCountryCode: String
-  sellerId: ID
-  """The CustomerPool of the Channel's Store. Defaults to the default pool. Only available in a global context. Since 4.0.0"""
-  customerPoolId: ID
-  """Which global Products and Collections the Channel's Store sells. Defaults to SELECTED. Since 4.0.0"""
-  globalCatalog: StoreGlobalCatalog
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -1620,7 +1300,7 @@ input CreatePriceListEntryInput {
 {`input CreateProductInput {
   featuredAssetId: ID
   enabled: Boolean
-  """Sets whether it is enabled in the active Channel. Defaults to \`true\`."""
+  """Sets whether it is enabled in the active Store. Defaults to \`true\`."""
   enabledInChannel: Boolean
   assetIds: [ID!]
   facetValueIds: [ID!]
@@ -1701,17 +1381,27 @@ input CreatePriceListEntryInput {
 {`input CreateProductVariantInput {
   productId: ID!
   enabled: Boolean
-  """Sets whether it is enabled in the active Channel. Defaults to \`true\`."""
+  """Sets whether it is enabled in the active Store. Defaults to \`true\`."""
   enabledInChannel: Boolean
   translations: [ProductVariantTranslationInput!]!
   facetValueIds: [ID!]
   sku: String!
+  """
+  The price in the active Market's currency. In a global context without a Store, it is in the
+  currency of the default Market of the Store which owns the Product, and it is refused for a
+  global Product: pass it in \`prices\` with its currency.
+  """
   price: Money
   prices: [CreateProductVariantPriceInput]
   taxCategoryId: ID
   optionIds: [ID!]
   featuredAssetId: ID
   assetIds: [ID!]
+  """
+  The stock on hand in the default StockLocation of the active Store. In a global context without
+  a Store, that of the Store which owns the Product; for a global Product only 0 is accepted:
+  pass \`stockLevels\`.
+  """
   stockOnHand: Int
   stockLevels: [StockLevelInput!]
   outOfStockThreshold: Int
@@ -2454,7 +2144,6 @@ input DateOperators {
 {`input DeleteAssetInput {
   assetId: ID!
   force: Boolean
-  deleteFromAllChannels: Boolean
 }`}
 </GraphQLDoc>
 
@@ -2473,7 +2162,6 @@ input DateOperators {
 {`input DeleteAssetsInput {
   assetIds: [ID!]!
   force: Boolean
-  deleteFromAllChannels: Boolean
 }`}
 </GraphQLDoc>
 
@@ -3926,7 +3614,7 @@ input PriceRangeInput {
   """Filters by the owning Seller: null for a global or Store-owned Product. Since 4.0.0"""
   ownerSellerId: IDOperators
   """
-  Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
+  Whether the Product is enabled in the active Store. It is available in the Store only if it is
   also enabled globally (\`enabled\`).
   """
   enabledInChannel: BooleanOperators
@@ -4185,7 +3873,7 @@ input PriceRangeInput {
 >
 {`input ProductSortParameter {
   """
-  Whether the Product is enabled in the active Channel. It is available in the Channel only if it is
+  Whether the Product is enabled in the active Store. It is available in the Store only if it is
   also enabled globally (\`enabled\`).
   """
   enabledInChannel: SortOrder
@@ -4247,13 +3935,13 @@ input PriceRangeInput {
   ownerSellerId: IDOperators
   enabled: BooleanOperators
   """
-  Whether the ProductVariant is enabled in the active Channel. It is available in the Channel only if it is
+  Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
   also enabled globally (\`enabled\`).
   """
   enabledInChannel: BooleanOperators
   trackInventory: StringOperators
   """
-  Whether stock limits apply to this ProductVariant in the active Channel: false when any
+  Whether stock limits apply to this ProductVariant in the active Store: false when any
   StockLevel the StockLocationStrategy counts does not track inventory, so the variant can be
   sold and fulfilled without limit.
   """
@@ -4261,7 +3949,7 @@ input PriceRangeInput {
   """
   The total stock on hand, as reported by the configured StockLocationStrategy. By default this
   is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
-  StockLocations of the active Channel. Use \`stockLevels\` for the per-location values.
+  StockLocations of the active Store. Use \`stockLevels\` for the per-location values.
   """
   stockOnHand: NumberOperators
   """The total allocated stock, counted in the same way as \`stockOnHand\`."""
@@ -4272,7 +3960,7 @@ input PriceRangeInput {
   """
   stockReserved: NumberOperators
   outOfStockThreshold: NumberOperators
-  """When true, the \`outOfStockThreshold\` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"""
+  """When true, the \`outOfStockThreshold\` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings"""
   useGlobalOutOfStockThreshold: BooleanOperators
   id: IDOperators
   productId: IDOperators
@@ -4282,16 +3970,20 @@ input PriceRangeInput {
   sku: StringOperators
   name: StringOperators
   """
-  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
   
   It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
   ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: NumberOperators
+  """
+  The currency of \`price\` and \`priceWithTax\`: that of the active Market. It is null in a context
+  without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
+  """
   currencyCode: StringOperators
   """
-  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, with tax. It is null when the ProductVariant has no
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: NumberOperators
@@ -4344,12 +4036,12 @@ input PriceRangeInput {
 {`input ProductVariantSortParameter {
   enabled: SortOrder
   """
-  Whether the ProductVariant is enabled in the active Channel. It is available in the Channel only if it is
+  Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
   also enabled globally (\`enabled\`).
   """
   enabledInChannel: SortOrder
   """
-  Whether stock limits apply to this ProductVariant in the active Channel: false when any
+  Whether stock limits apply to this ProductVariant in the active Store: false when any
   StockLevel the StockLocationStrategy counts does not track inventory, so the variant can be
   sold and fulfilled without limit.
   """
@@ -4357,7 +4049,7 @@ input PriceRangeInput {
   """
   The total stock on hand, as reported by the configured StockLocationStrategy. By default this
   is the sum over all StockLevels; the MultiChannelStockLocationStrategy counts only the
-  StockLocations of the active Channel. Use \`stockLevels\` for the per-location values.
+  StockLocations of the active Store. Use \`stockLevels\` for the per-location values.
   """
   stockOnHand: SortOrder
   """The total allocated stock, counted in the same way as \`stockOnHand\`."""
@@ -4368,7 +4060,7 @@ input PriceRangeInput {
   """
   stockReserved: SortOrder
   outOfStockThreshold: SortOrder
-  """When true, the \`outOfStockThreshold\` of the Channel is used instead of the variant's own. Since 4.0.0 it comes from the Channel, not the GlobalSettings"""
+  """When true, the \`outOfStockThreshold\` of the Store is used instead of the variant's own. Since 4.0.0 it comes from the Store, not the GlobalSettings"""
   useGlobalOutOfStockThreshold: SortOrder
   id: SortOrder
   productId: SortOrder
@@ -4377,7 +4069,7 @@ input PriceRangeInput {
   sku: SortOrder
   name: SortOrder
   """
-  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
   
   It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
@@ -4385,7 +4077,7 @@ input PriceRangeInput {
   """
   price: SortOrder
   """
-  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, with tax. It is null when the ProductVariant has no
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: SortOrder
@@ -4743,129 +4435,6 @@ input RefundTargetInput {
 }`}
 </GraphQLDoc>
 
-<a name="removecollectionsfromchannelinput"></a>
-
-## RemoveCollectionsFromChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="RemoveCollectionsFromChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input RemoveCollectionsFromChannelInput {
-  collectionIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="removefacetsfromchannelinput"></a>
-
-## RemoveFacetsFromChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="RemoveFacetsFromChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
-  }}
->
-{`input RemoveFacetsFromChannelInput {
-  facetIds: [ID!]!
-  channelId: ID!
-  force: Boolean
-}`}
-</GraphQLDoc>
-
-<a name="removepaymentmethodsfromchannelinput"></a>
-
-## RemovePaymentMethodsFromChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="RemovePaymentMethodsFromChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input RemovePaymentMethodsFromChannelInput {
-  paymentMethodIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="removeproductoptiongroupsfromchannelinput"></a>
-
-## RemoveProductOptionGroupsFromChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="RemoveProductOptionGroupsFromChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
-  }}
->
-{`input RemoveProductOptionGroupsFromChannelInput {
-  productOptionGroupIds: [ID!]!
-  channelId: ID!
-  force: Boolean
-}`}
-</GraphQLDoc>
-
-<a name="removeproductvariantsfromchannelinput"></a>
-
-## RemoveProductVariantsFromChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="RemoveProductVariantsFromChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input RemoveProductVariantsFromChannelInput {
-  productVariantIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="removeproductsfromchannelinput"></a>
-
-## RemoveProductsFromChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="RemoveProductsFromChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input RemoveProductsFromChannelInput {
-  productIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="removepromotionsfromchannelinput"></a>
-
-## RemovePromotionsFromChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="RemovePromotionsFromChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input RemovePromotionsFromChannelInput {
-  promotionIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
 <a name="removerolesfromuserinput"></a>
 
 ## RemoveRolesFromUserInput
@@ -4881,40 +4450,6 @@ input RefundTargetInput {
 {`input RemoveRolesFromUserInput {
   userId: ID!
   assignments: [RoleAssignmentInput!]!
-}`}
-</GraphQLDoc>
-
-<a name="removeshippingmethodsfromchannelinput"></a>
-
-## RemoveShippingMethodsFromChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="RemoveShippingMethodsFromChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input RemoveShippingMethodsFromChannelInput {
-  shippingMethodIds: [ID!]!
-  channelId: ID!
-}`}
-</GraphQLDoc>
-
-<a name="removestocklocationsfromchannelinput"></a>
-
-## RemoveStockLocationsFromChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="RemoveStockLocationsFromChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-  }}
->
-{`input RemoveStockLocationsFromChannelInput {
-  stockLocationIds: [ID!]!
-  channelId: ID!
 }`}
 </GraphQLDoc>
 
@@ -5127,7 +4662,7 @@ input RoleAssignmentInput {
   code: StringOperators
   """The token which Shop API requests send to name the SalesChannel"""
   token: StringOperators
-  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
+  """True for the Store's default SalesChannel"""
   isDefault: BooleanOperators
   _and: [SalesChannelFilterParameter!]
   _or: [SalesChannelFilterParameter!]
@@ -5182,7 +4717,7 @@ input RoleAssignmentInput {
   code: SortOrder
   """The token which Shop API requests send to name the SalesChannel"""
   token: SortOrder
-  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
+  """True for the Store's default SalesChannel"""
   isDefault: SortOrder
 }`}
 </GraphQLDoc>
@@ -6294,7 +5829,7 @@ input UpdateAddressInput {
   emailAddress: String
   password: String
   """
-  Replaces the User's Roles on the active Channel, and its global Roles on the default Channel:
+  Replaces the User's Roles in the active Store, or its global Roles in a global context:
   Roles held there but absent from the list are removed, Roles in the list not yet held are
   assigned. The active user must be permitted to make each of those changes, including the
   removals.
@@ -6322,7 +5857,7 @@ input UpdateAddressInput {
   id: ID!
   """
   Which roles to attach to this ApiKey, replacing its Roles at the scope of the request (global in
-  a request to the default Channel, otherwise the request's Store): Roles held there but absent
+  a global context, otherwise the request's Store): Roles held there but absent
   from the list are removed, Roles in the list not yet held are assigned.
   You may only make changes for roles which you, yourself have, including the removals.
   """
@@ -6376,48 +5911,6 @@ input UpdateAddressInput {
   focalPoint: CoordinateInput
   tags: [String!]
   translations: [AssetTranslationInput!]
-  customFields: JSON
-}`}
-</GraphQLDoc>
-
-<a name="updatechannelinput"></a>
-
-## UpdateChannelInput
-
-<GraphQLDoc
-  type="input"
-  typeName="UpdateChannelInput"
-  typeLinks={{
-    ID: '/reference/graphql-api/admin/object-types#id',
-    String: '/reference/graphql-api/admin/object-types#string',
-    LanguageCode: '/reference/graphql-api/admin/enums#languagecode',
-    Boolean: '/reference/graphql-api/admin/object-types#boolean',
-    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
-    Int: '/reference/graphql-api/admin/object-types#int',
-    StoreGlobalCatalog: '/reference/graphql-api/admin/enums#storeglobalcatalog',
-    JSON: '/reference/graphql-api/admin/object-types#json',
-  }}
->
-{`input UpdateChannelInput {
-  id: ID!
-  code: String
-  token: String
-  defaultLanguageCode: LanguageCode
-  availableLanguageCodes: [LanguageCode!]
-  pricesIncludeTax: Boolean
-  defaultCurrencyCode: CurrencyCode
-  availableCurrencyCodes: [CurrencyCode!]
-  trackInventory: Boolean
-  outOfStockThreshold: Int
-  defaultTaxZoneId: ID
-  defaultShippingZoneId: ID
-  """The code of the country whose tax rate the Channel's tax-inclusive prices include. Set it to null to clear it. Since 4.0.0"""
-  taxCountryCode: String
-  sellerId: ID
-  """Which global Products and Collections the Channel's Store sells. Since 4.0.0"""
-  globalCatalog: StoreGlobalCatalog
-  """The CustomerPool of the Channel's Store. It cannot be changed once the Store has Customers or Orders. Only available in a global context. Since 4.0.0"""
-  customerPoolId: ID
   customFields: JSON
 }`}
 </GraphQLDoc>
@@ -6817,7 +6310,7 @@ input UpdateAddressInput {
 {`input UpdateProductInput {
   id: ID!
   enabled: Boolean
-  """Sets whether it is enabled in the active Channel. If not set, it is left unchanged."""
+  """Sets whether it is enabled in the active Store. If not set, it is left unchanged."""
   enabledInChannel: Boolean
   featuredAssetId: ID
   assetIds: [ID!]
@@ -6894,19 +6387,28 @@ input UpdateAddressInput {
 {`input UpdateProductVariantInput {
   id: ID!
   enabled: Boolean
-  """Sets whether it is enabled in the active Channel. If not set, it is left unchanged."""
+  """Sets whether it is enabled in the active Store. If not set, it is left unchanged."""
   enabledInChannel: Boolean
   translations: [ProductVariantTranslationInput!]
   facetValueIds: [ID!]
   optionIds: [ID!]
   sku: String
   taxCategoryId: ID
-  """Sets the price for the ProductVariant in the Channel's default currency"""
+  """
+  The price in the active Market's currency. In a global context without a Store, it is in the
+  currency of the default Market of the Store which owns the Product, and it is refused for a
+  global Product: pass it in \`prices\` with its currency.
+  """
   price: Money
   """Allows multiple prices to be set for the ProductVariant in different currencies."""
   prices: [UpdateProductVariantPriceInput!]
   featuredAssetId: ID
   assetIds: [ID!]
+  """
+  The stock on hand in the default StockLocation of the active Store. In a global context without
+  a Store, that of the Store which owns the Product; for a global Product only 0 is accepted:
+  pass \`stockLevels\`.
+  """
   stockOnHand: Int
   stockLevels: [StockLevelInput!]
   outOfStockThreshold: Int
@@ -6931,8 +6433,8 @@ input UpdateAddressInput {
   }}
 >
 {`"""
-Used to set up update the price of a ProductVariant in a particular Channel.
-If the \`delete\` flag is \`true\`, the price will be deleted for the given Channel.
+Used to set up update the price of a ProductVariant in a particular Market.
+If the \`delete\` flag is \`true\`, the price will be deleted for the given Market.
 """
 input UpdateProductVariantPriceInput {
   currencyCode: CurrencyCode!
@@ -7171,7 +6673,7 @@ input UpdateProductVariantPriceInput {
 >
 {`input UpdateStoreInput {
   id: ID!
-  """Also the code of the Store's default Market and SalesChannel"""
+  """The Store's own code. The codes of its Markets and SalesChannels are not changed."""
   code: String
   """The token of the Store's default SalesChannel"""
   token: String

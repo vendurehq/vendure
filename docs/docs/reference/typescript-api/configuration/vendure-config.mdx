@@ -2,7 +2,7 @@
 title: "VendureConfig"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1683" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1679" packageName="@vendure/core" />
 
 All possible configuration options are defined by the
 [`VendureConfig`](https://github.com/vendurehq/vendure/blob/master/packages/core/src/config/vendure-config.ts) interface.
@@ -16,7 +16,7 @@ interface VendureConfig {
     customFields?: CustomFields;
     settingsStoreFields?: SettingsStoreFields;
     dbConnectionOptions: DataSourceOptions;
-    defaultChannelToken?: string | null;
+    defaultSalesChannelToken?: string | null;
     defaultLanguageCode?: LanguageCode;
     entityOptions?: EntityOptions;
     importExportOptions?: ImportExportOptions;
@@ -76,12 +76,13 @@ require any changes to the database schema.
 The connection options used by TypeORM to connect to the database.
 See the [TypeORM documentation](https://typeorm.io/#/connection-options) for a
 full description of all available options.
-### defaultChannelToken
+### defaultSalesChannelToken
 
-<MemberInfo kind="property" type={`string | null`} default={`null`}   />
+<MemberInfo kind="property" type={`string | null`} default={`null`}  since="4.0.0"  />
 
-The token for the default channel. If not specified, a token
-will be randomly generated.
+The token of the SalesChannel that Vendure creates with the first Store of a new
+installation. If not specified, a token will be randomly generated. Vendure does not
+change the token of an existing SalesChannel.
 ### defaultLanguageCode
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>`} default={`<a href='/reference/typescript-api/common/language-code#languagecode'>LanguageCode</a>.en`}   />

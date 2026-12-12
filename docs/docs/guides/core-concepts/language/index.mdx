@@ -1,7 +1,7 @@
 ---
 title: "Language & Translations"
 metaTitle: "Multi-Language Content and Translations in Vendure"
-metaDescription: "How Vendure handles multi-language content using the Translatable entity pattern, channel language settings, and API language resolution."
+metaDescription: "How Vendure handles multi-language content using the Translatable entity pattern, Market language settings, and API language resolution."
 ---
 
 Vendure has built-in support for multi-language content, allowing you to serve a fully localized storefront
@@ -36,14 +36,14 @@ The following core entities use the Translatable pattern:
 
 Plugins can also define their own translatable custom entities using the same pattern.
 
-## Channel language settings
+## Market language settings
 
-Each [Channel](/core-concepts/channels/) is configured with two language-related properties:
+Each [Market](/core-concepts/channels/) is configured with two language-related properties:
 
-- **`availableLanguageCodes`** — the set of languages that this channel supports.
+- **`availableLanguageCodes`** — the set of languages that this Market supports.
 - **`defaultLanguageCode`** — the language used when no explicit language is requested.
 
-These settings determine which translations are expected to exist for entities within that channel, and
+These settings determine which translations are expected to exist for entities within that Market, and
 which language the API falls back to when a requested translation is not available.
 
 ## How the API resolves language
@@ -52,7 +52,7 @@ When a client makes a GraphQL API request, Vendure determines the language to us
 query parameter. For example, appending `?languageCode=de` to the API URL will cause the response to
 return German translations where available.
 
-If no `languageCode` parameter is provided, the channel's `defaultLanguageCode` is used. If a translation
+If no `languageCode` parameter is provided, the Market's `defaultLanguageCode` is used. If a translation
 for the requested language does not exist on a given entity, Vendure falls back to the default language
 translation.
 
@@ -68,5 +68,5 @@ multi-language without additional effort.
 
 ## Further reading
 
-- [Channels](/core-concepts/channels/) — how language settings relate to channel configuration
+- [Stores, Markets and Sales Channels](/core-concepts/channels/) — how language settings relate to Market configuration
 - [Translations developer guide](/developer-guide/translations/) — implementing translations in custom entities and plugins

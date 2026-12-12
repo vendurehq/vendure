@@ -9,7 +9,7 @@ sequence on bootstrap.
 
 ```ts title="Signature"
 class InitializerService {
-    constructor(connection: TransactionalConnection, zoneService: ZoneService, channelService: ChannelService, roleService: RoleService, administratorService: AdministratorService, shippingMethodService: ShippingMethodService, globalSettingsService: GlobalSettingsService, taxRateService: TaxRateService, sellerService: SellerService, eventBus: EventBus, stockLocationService: StockLocationService, paymentMethodService: PaymentMethodService, configService: ConfigService)
+    constructor(connection: TransactionalConnection, zoneService: ZoneService, storeService: StoreService, roleService: RoleService, administratorService: AdministratorService, shippingMethodService: ShippingMethodService, globalSettingsService: GlobalSettingsService, taxRateService: TaxRateService, sellerService: SellerService, eventBus: EventBus, stockLocationService: StockLocationService, paymentMethodService: PaymentMethodService, configService: ConfigService)
     onModuleInit() => ;
 }
 ```

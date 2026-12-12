@@ -2,7 +2,7 @@
 title: "ListingService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/listing.service.ts" sourceLine="49" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/listing.service.ts" sourceLine="47" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Listing](/reference/typescript-api/entities/listing#listing) entities: the offers of Sellers on ProductVariants,
 per Store.
@@ -14,8 +14,6 @@ on its own. A marketplace plugin applies its own approval policy by setting the 
 
 The shop's own Listing of a variant is written through the variant's `enabledInChannel`, as
 before, and not through this service.
-
-Part of the v4 Channel redesign: Store, Market and SalesChannel.
 
 ```ts title="Signature"
 class ListingService {
@@ -64,7 +62,7 @@ it back on sale needs `UpdateListing`. The shop's own Listing is set through the
 `enabledInChannel` instead.
 
 Approving is refused when the variant's Product is not yet in the Store and one of its slugs
-is taken there (`error.slug-conflict-in-channel`).
+is taken there (`error.slug-conflict-in-store`).
 
 Approving is not refused when a Promotion of the Seller shares a coupon code with one of the
 Store's: the store check warns of it (`store.channel.seller-coupon-code-clash`), and the

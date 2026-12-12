@@ -61,7 +61,7 @@ An interceptor is an [InjectableStrategy](/reference/typescript-api/common/injec
 
 Every method gets a `RequestContext`, the entity and a context object.
 
-The `RequestContext` is the one of the transaction which the write is made in. When a service writes with a different context inside that transaction, for example one for another Channel, the interceptor still gets the context of the transaction.
+The `RequestContext` is the one of the transaction which the write is made in. When a service writes with a different context inside that transaction, for example one for another Store, the interceptor still gets the context of the transaction.
 
 `context.apiInput` describes the GraphQL mutation which caused the write. It has the `apiType` (`'admin'` or `'shop'`), the `operation`, which is the name of the mutation such as `updateCustomer`, and the `args` the resolver received, with decoded IDs. One mutation can write several entities, and each of them gets the same `apiInput`, so check the operation before you rely on the arguments. The `args` are the raw input of the mutation and can hold secrets such as a password, so don't log them.
 

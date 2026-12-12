@@ -38,7 +38,7 @@ export class ProductService {
      * Returns a Product with the given id, or undefined if not found.
      */
     async findOne(ctx: RequestContext, productId: ID): Promise<Product | undefined> {
-        const product = await this.connection.findOneInChannel(ctx, Product, productId, ctx.channelId, {
+        const product = await this.connection.findOneInStore(ctx, Product, productId, ctx.storeId, {
             where: {
                 deletedAt: IsNull(),
             },

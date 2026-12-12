@@ -23,7 +23,7 @@ cannot make shipping negative. Units added to an existing OrderLine get no disco
 the line keeps the discount amount it had.
 
 Returning `false` re-tests the Promotions. The candidates are the Promotions active in the
-Channel plus the ones already on the Order, so a Promotion the customer paid with still applies
+Store plus the ones already on the Order, so a Promotion the customer paid with still applies
 after it has been disabled, as long as its conditions still pass.
 
 The coupon codes of an Order cannot change while its Promotions are frozen, because a coupon

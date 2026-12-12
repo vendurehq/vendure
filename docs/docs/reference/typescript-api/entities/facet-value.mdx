@@ -2,12 +2,12 @@
 title: "FacetValue"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/facet-value/facet-value.entity.ts" sourceLine="31" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/facet-value/facet-value.entity.ts" sourceLine="30" packageName="@vendure/core" />
 
 A particular value of a [Facet](/reference/typescript-api/entities/facet#facet).
 
 ```ts title="Signature"
-class FacetValue extends VendureEntity implements Translatable, HasCustomFields, ChannelAware, Owned {
+class FacetValue extends VendureEntity implements Translatable, HasCustomFields, Owned {
     constructor(input?: DeepPartial<FacetValue>)
     ownerStoreId: ID | null;
     ownerStore?: Store | null;
@@ -25,16 +25,6 @@ class FacetValue extends VendureEntity implements Translatable, HasCustomFields,
     @Column(type => CustomFacetValueFields)
     customFields: CustomFacetValueFields;
     getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomFacetValueFields>) => Promise<Partial<CustomFacetValueFields> | undefined>;
-    @ManyToMany(type => Channel, channel => channel.facetValues)
-    // The rows of FacetValueStore, which hold the Store-scoped custom field values: each Store has the id
-    // of the Channel it mirrors. They do not say where the FacetValue can be read.
-    @JoinTable({
-        name: 'facet_value_store',
-        joinColumn: { name: 'facetValueId' },
-        inverseJoinColumn: { name: 'storeId' },
-        synchronize: false,
-    })
-    channels: Channel[];
     @ManyToMany(() => Product, product => product.facetValues, { onDelete: 'CASCADE', onUpdate: 'NO ACTION' })
     products: Product[];
     @ManyToMany(type => ProductVariant, productVariant => productVariant.facetValues, {
@@ -47,7 +37,7 @@ class FacetValue extends VendureEntity implements Translatable, HasCustomFields,
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`Owned`](/reference/typescript-api/entities/interfaces#owned)
+* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`Owned`](/reference/typescript-api/entities/interfaces#owned)
 
 
 
@@ -107,14 +97,9 @@ class FacetValue extends VendureEntity implements Translatable, HasCustomFields,
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomFacetValueFields>) => Promise<Partial<CustomFacetValueFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the FacetValue's Store-scoped custom fields in a Channel, or `undefined` if
-it is not assigned to that Channel. A FacetValue loaded with a RequestContext already has the
-values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
+Returns the values of the FacetValue's Store-scoped custom fields in a Store, or `undefined` if
+it is not assigned to that Store. A FacetValue loaded with a RequestContext already has the
+values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### products
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/product#product'>Product</a>[]`}   />

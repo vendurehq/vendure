@@ -2,7 +2,7 @@
 title: "RolePermissionResolver"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/role-permission-resolver/role-permission-resolver.ts" sourceLine="94" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/role-permission-resolver/role-permission-resolver.ts" sourceLine="93" packageName="@vendure/core" since="4.0.0" />
 
 Resolves a User's effective permissions from [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment) rows, per scope. This is the
 single source of truth for permission resolution, used by the session cache, `login`/`me`,
@@ -27,7 +27,6 @@ single source of truth for permission resolution, used by the session cache, `lo
 class RolePermissionResolver {
     constructor(connection: TransactionalConnection, configService: ConfigService, moduleRef: ModuleRef)
     resolvePermissions(userId: ID, ctx?: RequestContext) => Promise<ResolvedUserPermissions>;
-    expandGlobalPermissions(resolved: ResolvedUserPermissions, ctx?: RequestContext) => Promise<UserChannelPermissions[]>;
 }
 ```
 
@@ -45,16 +44,6 @@ inside a transaction which later rolls back would cache permissions that never e
 Pass the `ctx` where the result only describes the current request, such as the
 `CurrentUser` a login returns, so that a Customer created in the same transaction (e.g. on
 a first login through an external authentication strategy) is taken into account.
-### expandGlobalPermissions
-
-<MemberInfo kind="method" type={`(resolved: <a href='/reference/typescript-api/auth/resolved-user-permissions#resolveduserpermissions'>ResolvedUserPermissions</a>, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/auth/session-cache-strategy#userchannelpermissions'>UserChannelPermissions</a>[]>`}   />
-
-Expands [ResolvedUserPermissions](/reference/typescript-api/auth/resolved-user-permissions#resolveduserpermissions) into a plain per-Store array, for the deprecated
-`CurrentUser.channels` field: every Store the User holds permissions in, with the global
-permissions applied to all Stores. A User with global permissions is therefore listed on
-every Store, which reads every Store. Each entry has the id and code of the Store, and the
-token of its default SalesChannel. `CurrentUser.scopes` gives the same information without
-the expansion. The Seller entries are not listed.
 
 
 </div>

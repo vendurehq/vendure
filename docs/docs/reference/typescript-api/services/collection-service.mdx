@@ -2,13 +2,13 @@
 title: "CollectionService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/collection.service.ts" sourceLine="163" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/collection.service.ts" sourceLine="160" packageName="@vendure/core" />
 
 Contains methods relating to [Collection](/reference/typescript-api/entities/collection#collection) entities.
 
 ```ts title="Signature"
 class CollectionService implements OnModuleInit {
-    constructor(connection: TransactionalConnection, channelService: ChannelService, assetService: AssetService, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, jobQueueService: JobQueueService, configService: ConfigService, slugValidator: SlugValidator, configArgService: ConfigArgService, customFieldRelationService: CustomFieldRelationService, translator: TranslatorService, roleService: RoleService, requestContextService: RequestContextService, transactionSubscriber: TransactionSubscriber, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, buyerVisibilityService: BuyerVisibilityService, channelEnabledChecker: ChannelEnabledChecker)
+    constructor(connection: TransactionalConnection, assetService: AssetService, listQueryBuilder: ListQueryBuilder, translatableSaver: TranslatableSaver, eventBus: EventBus, jobQueueService: JobQueueService, configService: ConfigService, slugValidator: SlugValidator, configArgService: ConfigArgService, customFieldRelationService: CustomFieldRelationService, translator: TranslatorService, roleService: RoleService, requestContextService: RequestContextService, transactionSubscriber: TransactionSubscriber, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService, buyerVisibilityService: BuyerVisibilityService, channelEnabledChecker: ChannelEnabledChecker)
     findAll(ctx: RequestContext, options?: ListQueryOptions<Collection> & { topLevelOnly?: boolean }, relations?: RelationPaths<Collection>) => Promise<PaginatedList<Translated<Collection>>>;
     findOne(ctx: RequestContext, collectionId: ID, relations?: RelationPaths<Collection>) => Promise<Translated<Collection> | undefined>;
     findByIds(ctx: RequestContext, ids: ID[], relations?: RelationPaths<Collection>) => Promise<Array<Translated<Collection>>>;
@@ -33,8 +33,6 @@ class CollectionService implements OnModuleInit {
     setApplyAllFiltersOnProductUpdates(applyAllFiltersOnProductUpdates: boolean) => ;
     triggerApplyFiltersJob(ctx: RequestContext, options?: { collectionIds?: ID[]; applyToChangedVariantsOnly?: boolean }) => ;
     getCollectionProductVariantIds(collection: Collection, ctx?: RequestContext) => Promise<ID[]>;
-    assignCollectionsToChannel(ctx: RequestContext, input: AssignCollectionsToChannelInput) => Promise<Array<Translated<Collection>>>;
-    removeCollectionsFromChannel(ctx: RequestContext, input: RemoveCollectionsFromChannelInput) => Promise<Array<Translated<Collection>>>;
 }
 ```
 * Implements: OnModuleInit
@@ -198,16 +196,6 @@ logged with the ids of the affected collections instead.
 <MemberInfo kind="method" type={`(collection: <a href='/reference/typescript-api/entities/collection#collection'>Collection</a>, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[]>`}   />
 
 
-### assignCollectionsToChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignCollectionsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>>`}   />
-
-Assigns Collections to the specified Channel
-### removeCollectionsFromChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: RemoveCollectionsFromChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>>>>`}   />
-
-Remove Collections from the specified Channel
 
 
 </div>

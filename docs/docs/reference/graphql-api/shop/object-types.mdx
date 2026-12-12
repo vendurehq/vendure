@@ -393,50 +393,6 @@ type BuyerVisibility {
 }`}
 </GraphQLDoc>
 
-<a name="channel"></a>
-
-## Channel
-
-<GraphQLDoc
-  type="type"
-  typeName="Channel"
-  typeLinks={{
-    ID: '/reference/graphql-api/shop/object-types#id',
-    DateTime: '/reference/graphql-api/shop/object-types#datetime',
-    String: '/reference/graphql-api/shop/object-types#string',
-    Zone: '/reference/graphql-api/shop/object-types#zone',
-    LanguageCode: '/reference/graphql-api/shop/enums#languagecode',
-    CurrencyCode: '/reference/graphql-api/shop/enums#currencycode',
-    Boolean: '/reference/graphql-api/shop/object-types#boolean',
-    Int: '/reference/graphql-api/shop/object-types#int',
-    Seller: '/reference/graphql-api/shop/object-types#seller',
-    JSON: '/reference/graphql-api/shop/object-types#json',
-  }}
->
-{`type Channel {
-  id: ID!
-  createdAt: DateTime!
-  updatedAt: DateTime!
-  code: String!
-  token: String!
-  defaultTaxZone: Zone
-  defaultShippingZone: Zone
-  defaultLanguageCode: LanguageCode!
-  availableLanguageCodes: [LanguageCode!]
-  defaultCurrencyCode: CurrencyCode!
-  availableCurrencyCodes: [CurrencyCode!]!
-  """Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose \`trackInventory\` is \`INHERIT\`. Since 4.0.0"""
-  trackInventory: Boolean
-  """The stock level below which a ProductVariant with \`useGlobalOutOfStockThreshold\` may not be sold in this Channel. Since 4.0.0"""
-  outOfStockThreshold: Int
-  pricesIncludeTax: Boolean!
-  """The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0"""
-  taxCountryCode: String
-  seller: Seller
-  customFields: JSON
-}`}
-</GraphQLDoc>
-
 <a name="charge"></a>
 
 ## Charge
@@ -821,38 +777,14 @@ type CouponCodeLimitError {
   typeLinks={{
     ID: '/reference/graphql-api/shop/object-types#id',
     String: '/reference/graphql-api/shop/object-types#string',
-    CurrentUserChannel: '/reference/graphql-api/shop/object-types#currentuserchannel',
     CurrentUserScopes: '/reference/graphql-api/shop/object-types#currentuserscopes',
   }}
 >
 {`type CurrentUser {
   id: ID!
   identifier: String!
-  """Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion."""
-  channels: [CurrentUserChannel!]!
   """The permissions the user holds globally, per Store and per Seller."""
   scopes: CurrentUserScopes!
-}`}
-</GraphQLDoc>
-
-<a name="currentuserchannel"></a>
-
-## CurrentUserChannel
-
-<GraphQLDoc
-  type="type"
-  typeName="CurrentUserChannel"
-  typeLinks={{
-    ID: '/reference/graphql-api/shop/object-types#id',
-    String: '/reference/graphql-api/shop/object-types#string',
-    Permission: '/reference/graphql-api/shop/enums#permission',
-  }}
->
-{`type CurrentUserChannel {
-  id: ID!
-  token: String!
-  code: String!
-  permissions: [Permission!]!
 }`}
 </GraphQLDoc>
 
@@ -1754,7 +1686,7 @@ type InvalidCredentialsError {
 >
 {`"""
 Returned by \`startImpersonationSession\` when the code is unknown, has already been used, has expired,
-or was created for another Channel.
+or was created for another Store.
 """
 type InvalidImpersonationCodeError {
   errorCode: ErrorCode!
@@ -3113,16 +3045,20 @@ type PriceRange {
   featuredAsset: Asset
   assets: [Asset!]!
   """
-  The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+  The catalog price in the active Store, without tax. It is null when the ProductVariant has no
   price, and never 0 for a missing price: see \`purchasable\` for the reason. Since 4.0.0 it is nullable.
   
   It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
   ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: Money
-  currencyCode: CurrencyCode!
   """
-  The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+  The currency of \`price\` and \`priceWithTax\`: that of the active Market. It is null in a context
+  without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
+  """
+  currencyCode: CurrencyCode
+  """
+  The catalog price in the active Store, with tax. It is null when the ProductVariant has no
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
   """
   priceWithTax: Money
@@ -3146,7 +3082,7 @@ type PriceRange {
   facetValues: [FacetValue!]!
   translations: [ProductVariantTranslation!]!
   """
-  Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+  Whether the ProductVariant can be bought in the active Store and, if not, why. It is the
   status of the shop's own offer, as for \`price\`. Since 4.0.0
   """
   purchasable: PurchasableStatus!
@@ -3708,7 +3644,7 @@ type SalesChannel {
   code: String!
   """The token which Shop API requests send to name the SalesChannel"""
   token: String!
-  """True for the Store's default SalesChannel, the SalesChannel of its Channel"""
+  """True for the Store's default SalesChannel"""
   isDefault: Boolean!
   """The Market of requests which name none. One of the allowed Markets"""
   defaultMarket: Market

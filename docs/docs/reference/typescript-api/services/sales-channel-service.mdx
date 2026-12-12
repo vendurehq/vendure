@@ -2,7 +2,7 @@
 title: "SalesChannelService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="63" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/sales-channel.service.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel) entities.
 
@@ -11,13 +11,11 @@ web storefront, an app and a till, for example. A context in a Store reads and w
 SalesChannels of that Store only. A global context reads and writes those of any Store, and
 names the Store when it creates one.
 
-Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, each Store's default
-SalesChannel is the SalesChannel of its Channel: it is created and deleted with the Channel,
-and its code and token are the Channel's, so they are changed on the Channel.
+Each Store has a default SalesChannel, which is created and deleted with the Store.
 
 ```ts title="Signature"
 class SalesChannelService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService)
+    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, storeService: StoreService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, stockLocationService: StockLocationService)
     findAll(ctx: RequestContext, storeId?: ID | null, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>) => Promise<PaginatedList<SalesChannel>>;
     findAllOfStore(ctx: RequestContext, storeId: ID, options?: ListQueryOptions<SalesChannel>, relations?: RelationPaths<SalesChannel>) => Promise<PaginatedList<SalesChannel>>;
     findOne(ctx: RequestContext, id: ID) => Promise<SalesChannel | undefined>;
@@ -81,11 +79,6 @@ the Store's default Market if that one is allowed, and otherwise the first allow
 Updates a SalesChannel. `null` or an empty string for the code or token leaves it
 unchanged, as an empty token on create gives a generated one. Changing the `assortment`
 empties the assortment list, whose meaning it reverses.
-
-The code and token of a Store's default SalesChannel are its Channel's, which the mirror
-writes, so changing them here throws `error.sales-channel-default-follows-channel`: change
-them on the Channel. MarketService.update() does not need this rule, as a Market's code is
-not used to find it in requests.
 ### getAssortment
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, salesChannel: <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>) => Promise<{ productIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]; productVariantIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[] }>`}  since="4.0.0"  />
@@ -116,7 +109,7 @@ Store's.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
 Deletes a SalesChannel. A Store's default SalesChannel can't be deleted: it is deleted with
-its Channel.
+its Store.
 
 
 </div>

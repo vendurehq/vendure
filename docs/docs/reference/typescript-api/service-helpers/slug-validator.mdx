@@ -4,24 +4,23 @@ generated: true
 ---
 ## SlugValidator
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="97" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="93" packageName="@vendure/core" />
 
 Used to validate slugs to ensure they are URL-safe and unique. Designed to be used with translatable
 entities such as [Product](/reference/typescript-api/entities/product#product) and [Collection](/reference/typescript-api/entities/collection#collection).
 
-With the default uniqueness scope of `'channel'` (see [SlugStrategy](/reference/typescript-api/configuration/slug-strategy#slugstrategy)), a slug must be unique (per language)
+With the default uniqueness scope of `'store'` (see [SlugStrategy](/reference/typescript-api/configuration/slug-strategy#slugstrategy)), a slug must be unique (per language)
 in every Store the entity is in. That includes the global entities which the Store lists without
 a row, because its `globalCatalog` is `ALL`. If the slug is taken, a suffix is added. The one
 exception: a global entity whose slug is taken in a Store by an entity owned by that Store (or by
 a Seller) is rejected with an error which names the Store.
 
-Global entities are always unique among themselves. While Channel exists, the default Channel is a
-special case: every entity is assigned to it, so it does not count as a Store which lists a global
-entity. A Store-owned entity which is only in the default Channel is checked against every entity.
+Global entities are always unique among themselves. An entity which is in no Store is checked
+against every entity.
 
 ```ts title="Signature"
 class SlugValidator {
-    constructor(connection: TransactionalConnection, configService: ConfigService, channelService: ChannelService, channelAssignmentService: ChannelAssignmentService)
+    constructor(connection: TransactionalConnection, configService: ConfigService, channelAssignmentService: ChannelAssignmentService)
     validateSlugs(ctx: RequestContext, input: T, translationEntity: Type<E>, owner?: OwnerColumnValues, options: ValidateSlugsOptions = {}) => Promise<T>;
     assertNoConflictsInStore(ctx: RequestContext, translationEntity: Type<E>, entityIds: ID[], storeId: ID) => Promise<void>;
     resolveSlug(ctx: RequestContext, translationEntity: Type<E>, slug: string) => Promise<ID | undefined>;
@@ -53,7 +52,7 @@ assignment is the only behaviour that cannot silently change a URL in another St
 Finds the id of the entity with this slug in the context's Store. In a global context without
 a Store, every entity is searched. More than one entity can match: the slug may exist in
 several languages, and a global context sees the entities of every Store. The order is: a
-translation in the request language, then in the channel default language; then (in a global
+translation in the request language, then in the store default language; then (in a global
 context) a globally owned entity; then the oldest entity, then the lowest id.
 ### getScope
 
@@ -67,7 +66,7 @@ the `owner` of the entity if it is already known, or that of an entity which is 
 </div>
 ## InputWithSlug
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="27" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="26" packageName="@vendure/core" />
 
 
 
@@ -99,7 +98,7 @@ type InputWithSlug = {
 </div>
 ## TranslationEntity
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="40" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="39" packageName="@vendure/core" />
 
 
 
@@ -113,7 +112,7 @@ type TranslationEntity = VendureEntity & {
 ```
 ## ValidateSlugsOptions
 
-<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="68" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/slug-validator/slug-validator.ts" sourceLine="65" packageName="@vendure/core" since="4.0.0" />
 
 Options for [SlugValidator](/reference/typescript-api/service-helpers/slug-validator#slugvalidator)`.validateSlugs()`.
 
