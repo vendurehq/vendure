@@ -87,9 +87,7 @@ export class McpGrantSessionService {
             if (!(e instanceof GrantSessionAlreadyReplaced)) {
                 throw e;
             }
-            // The session row we created was rolled back with the rest of the transaction, but
-            // Core had already written it to the session cache, so that entry has to go by hand.
-            await deleteCachedVendureSession(this.configService, createdSessionToken);
+            // The rolled-back session was never cached.
             return this.loadSessionOfReplacedGrant(ctx, grant);
         }
 

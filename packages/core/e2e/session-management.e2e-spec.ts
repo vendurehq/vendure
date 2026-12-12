@@ -11,6 +11,7 @@ import {
     SessionCacheStrategy,
     SessionService,
     TransactionalConnection,
+    User,
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import { fail } from 'assert';
@@ -308,6 +309,62 @@ describe('Session caching', () => {
             expect(paidOrder.payments).toHaveLength(1);
             expect((await readDatabaseSession()).activeOrderId).toBeNull();
             expect((await service.getSessionFromToken(token))!.activeOrderId).toBeNull();
+        });
+    });
+
+    describe('sessions created in a transaction', () => {
+        async function createSession(rollBackSavepoint: boolean) {
+            const service = server.app.get(SessionService);
+            const connection = server.app.get(TransactionalConnection);
+            const user = await connection.rawConnection
+                .getRepository(User)
+                .findOneOrFail({ where: { identifier: SUPER_ADMIN_USER_IDENTIFIER } });
+            let token: string | undefined;
+            await connection.withTransaction(RequestContext.empty(), async outerCtx => {
+                const create = async (ctx: RequestContext) => {
+                    token = (
+                        await service.createNewAuthenticatedSession(ctx, user, 'test', undefined, 'admin')
+                    ).token;
+                };
+                if (!rollBackSavepoint) {
+                    return create(outerCtx);
+                }
+                // The nested transaction runs in a savepoint of the outer one
+                await connection
+                    .withTransaction(outerCtx, async innerCtx => {
+                        await create(innerCtx);
+                        throw new Error('roll back the savepoint');
+                    })
+                    .catch(() => undefined);
+            });
+            return token!;
+        }
+
+        async function identifierOfToken(token: string) {
+            const previousToken = adminClient.getAuthToken();
+            adminClient.setAuthToken(token);
+            try {
+                const { me } = await adminClient.query(MeDocument);
+                return me?.identifier;
+            } catch {
+                return undefined;
+            } finally {
+                adminClient.setAuthToken(previousToken);
+            }
+        }
+
+        it('caches a session once its transaction has committed', async () => {
+            const token = await createSession(false);
+
+            expect(testSessionCache.get(token)?.user?.globalPermissions.length).toBeGreaterThan(0);
+            expect(await identifierOfToken(token)).toBe(SUPER_ADMIN_USER_IDENTIFIER);
+        });
+
+        it('does not cache a session whose savepoint rolled back when the outer transaction commits', async () => {
+            const token = await createSession(true);
+
+            expect(testSessionCache.has(token)).toBe(false);
+            expect(await identifierOfToken(token)).toBeUndefined();
         });
     });
 });
