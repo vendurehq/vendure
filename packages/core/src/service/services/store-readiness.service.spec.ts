@@ -12,27 +12,34 @@ vi.mock('../helpers/channel-assignment/store-catalog-membership', async importOr
     ...(await importOriginal<typeof import('../helpers/channel-assignment/store-catalog-membership')>()),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
-// No Channel here was made a pure Seller by the v3 data migration
-vi.mock('../helpers/store-mirror/seller-channel-record', async importOriginal => ({
-    ...(await importOriginal<typeof import('../helpers/store-mirror/seller-channel-record')>()),
-    withoutPureSellerChannels: (_manager: unknown, channels: unknown[]) => Promise.resolve(channels),
-}));
 
-const channel = {
+const store = {
     id: 1,
     code: 'default',
+    defaultMarketId: 10,
     defaultLanguageCode: LanguageCode.en,
-    defaultCurrencyCode: CurrencyCode.USD,
-    availableCurrencyCodes: [CurrencyCode.USD],
-    defaultTaxZone: { id: 'z1' },
-    defaultShippingZone: { id: 'z1' },
+};
+
+const defaultMarket = {
+    id: 10,
+    code: 'main',
+    storeId: 1,
+    currencyCode: CurrencyCode.USD,
+    defaultLanguageCode: LanguageCode.en,
+    pricesIncludeTax: false,
+    defaultTaxZoneId: 1,
+    defaultShippingZoneId: 1,
+    stockLocations: [],
 };
 
 /**
  * A service whose collaborators report a ready store, except where a test overrides one. The
- * channel's variant count is zero, so the price, tax and search checks have nothing to compare.
+ * store's variant count is zero, so the price, tax and search checks have nothing to compare.
  */
 function build(overrides: Record<string, unknown> = {}) {
+    const stores =
+        (overrides.stores as ((options: { skip?: number; take?: number }) => unknown[]) | undefined) ??
+        (() => [store]);
     const queryBuilder: any = new Proxy(
         {},
         {
@@ -47,10 +54,12 @@ function build(overrides: Record<string, unknown> = {}) {
     );
     const deps: Record<string, any> = {
         connection: {
-            getRepository: () => ({
+            getRepository: (_ctx: unknown, entity: { name: string }) => ({
                 createQueryBuilder: () => queryBuilder,
-                find: () =>
-                    Promise.resolve([{ id: 1, code: 'main', defaultTaxZoneId: 1, stockLocations: [] }]),
+                find: (options: { skip?: number; take?: number } = {}) =>
+                    Promise.resolve(entity?.name === 'Store' ? stores(options) : [defaultMarket]),
+                findOne: ({ where }: { where: { id: number } }) =>
+                    Promise.resolve(where.id === 1 ? store : null),
             }),
             rawConnection: { hasMetadata: () => false },
         },
@@ -58,10 +67,6 @@ function build(overrides: Record<string, unknown> = {}) {
             authOptions: { superadminCredentials: { identifier: 'superadmin' } },
             paymentOptions: { paymentMethodHandlers: [] },
             taxOptions: { taxZoneStrategy: { determineTaxZone: () => undefined } },
-        },
-        channelService: {
-            findAll: () => Promise.resolve({ items: [channel], totalItems: 1 }),
-            findOne: (_ctx: unknown, id: number) => Promise.resolve(id === 1 ? channel : undefined),
         },
         zoneService: { getAllWithMembers: () => Promise.resolve([]) },
         taxRateService: { findOverlappingZoneRates: () => Promise.resolve([]) },
@@ -72,7 +77,7 @@ function build(overrides: Record<string, unknown> = {}) {
         },
         stockLocationService: { findAll: () => Promise.resolve({ items: [], totalItems: 1 }) },
         orderTestingService: { testEligibleShippingMethods: () => Promise.resolve([{ id: 'm1' }]) },
-        requestContextService: { create: vi.fn(() => Promise.resolve({ channelId: 1, storeId: 1 })) },
+        requestContextService: { create: vi.fn(() => Promise.resolve({ storeId: 1 })) },
         roleService: { userHasPermissionOn: vi.fn(() => Promise.resolve(true)) },
         passwordCipher: { check: () => Promise.resolve(false) },
         priceListResolver: {},
@@ -81,7 +86,6 @@ function build(overrides: Record<string, unknown> = {}) {
     const service = new StoreReadinessService(
         deps.connection,
         deps.configService,
-        deps.channelService,
         deps.zoneService,
         deps.taxRateService,
         deps.shippingMethodService,
@@ -96,15 +100,15 @@ function build(overrides: Record<string, unknown> = {}) {
     return { service, deps };
 }
 
-/** A caller context: the default channel, holding every permission. */
-const superadminCtx = { channelId: 1, userHasPermissions: () => true } as any;
+/** A caller context: the default store, holding every permission. */
+const superadminCtx = { store: { id: 1 }, userHasPermissions: () => true } as any;
 
 describe('StoreReadinessService', () => {
     it('reports a store with no gaps as ready', async () => {
         const { service, deps } = build();
         expect(await service.check(superadminCtx)).toEqual({ ready: true, findings: [] });
         expect(deps.requestContextService.create).toHaveBeenCalledWith(
-            expect.objectContaining({ channelOrToken: channel, currencyCode: CurrencyCode.USD }),
+            expect.objectContaining({ store: 1, marketCode: 'main', currencyCode: CurrencyCode.USD }),
         );
     });
 
@@ -121,7 +125,7 @@ describe('StoreReadinessService', () => {
             expect(report.ready).toBe(false);
             expect(report.findings.map(f => f.code)).toEqual([
                 'store.check.failed',
-                'store.channel.no-stock-location',
+                'store.no-stock-location',
             ]);
             expect(report.findings[0].message).toContain('payment-methods');
             expect(report.findings[0].message).toContain('database is down');
@@ -130,22 +134,20 @@ describe('StoreReadinessService', () => {
         }
     });
 
-    it('skips channels the caller may not read, and refuses them when asked for by ID', async () => {
+    it('skips stores the caller may not read, and refuses them when asked for by ID', async () => {
         const denied = build({ roleService: { userHasPermissionOn: () => Promise.resolve(false) } });
         expect(await denied.service.check(superadminCtx)).toEqual({ ready: true, findings: [] });
         expect(denied.deps.requestContextService.create).not.toHaveBeenCalled();
 
-        // A channel asked for by ID is refused rather than skipped, so the report never looks ready
-        // for a channel it did not check.
-        await expect(denied.service.check(superadminCtx, { channelIds: [1] })).rejects.toThrow(
-            ForbiddenError,
-        );
-        await expect(build().service.check(superadminCtx, { channelIds: [2] })).rejects.toThrow(
+        // A store asked for by ID is refused rather than skipped, so the report never looks ready
+        // for a store it did not check.
+        await expect(denied.service.check(superadminCtx, { storeIds: [1] })).rejects.toThrow(ForbiddenError);
+        await expect(build().service.check(superadminCtx, { storeIds: [2] })).rejects.toThrow(
             EntityNotFoundError,
         );
 
         const asked = build();
-        await asked.service.check(superadminCtx, { channelIds: [1] });
+        await asked.service.check(superadminCtx, { storeIds: [1] });
         expect(asked.deps.requestContextService.create).toHaveBeenCalled();
     });
 
@@ -158,22 +160,17 @@ describe('StoreReadinessService', () => {
 
     it('checks the superadmin password only for a superadmin', async () => {
         const { service } = build({ passwordCipher: { check: () => Promise.resolve(true) } });
-        const channelAdmin = { channelId: 1, userHasPermissions: () => false } as any;
-        expect((await service.check(channelAdmin)).findings).toEqual([]);
+        const storeAdmin = { store: { id: 1 }, userHasPermissions: () => false } as any;
+        expect((await service.check(storeAdmin)).findings).toEqual([]);
     });
 
-    it('pages through every channel', async () => {
-        const findAll = vi.fn((_ctx: unknown, options: { skip: number; take: number }) =>
-            Promise.resolve({
-                items:
-                    options.skip < 150 ? Array(Math.min(options.take, 150 - options.skip)).fill(channel) : [],
-                totalItems: 150,
-            }),
+    it('pages through every store', async () => {
+        const manyStores = vi.fn((options: { skip?: number; take?: number }) =>
+            Array(Math.max(0, Math.min(options.take ?? 0, 150 - (options.skip ?? 0)))).fill(store),
         );
-        const { service, deps } = build({ channelService: { findAll } });
+        const { service, deps } = build({ stores: manyStores });
         await service.check(superadminCtx);
-        expect(findAll).toHaveBeenCalledTimes(2);
-        // One context per channel; the sample orders get their own only when there are zones to sample.
+        // One context per store; the sample orders get their own only when there are zones to sample.
         expect(deps.requestContextService.create).toHaveBeenCalledTimes(150);
     });
 });

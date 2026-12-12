@@ -13,7 +13,7 @@ const serializer = {
     }),
 } as any;
 const configService = {
-    apiOptions: { salesChannelTokenKey: 'x-sales-channel', channelTokenKey: 'x-shop-channel' },
+    apiOptions: { salesChannelTokenKey: 'x-sales-channel' },
 } as any;
 
 function ctxWithStoreAccess(storeId: number) {
@@ -65,40 +65,6 @@ describe('SetActiveStoreTool', () => {
             store: { id: 2, code: 'store-2', token: 'st-2' },
             salesChannelToken: 'st-2',
             salesChannelTokenHeader: 'x-sales-channel',
-        });
-        expect(update).not.toHaveBeenCalled();
-    });
-
-    it('falls back to channelTokenKey under local trust when salesChannelTokenKey is unset', async () => {
-        const { update } = build();
-        const fallbackConfig = { apiOptions: { channelTokenKey: 'x-shop-channel' } } as any;
-        const fallbackTool = new SetActiveStoreTool(
-            {
-                getRepository: (_ctx: unknown, entity: unknown) => {
-                    if (entity === SalesChannel) {
-                        return {
-                            findOne: () => Promise.resolve({ token: 'st-2', store: storeFixture }),
-                        };
-                    }
-                    return { update };
-                },
-            } as any,
-            serializer,
-            fallbackConfig,
-        );
-
-        const result = await fallbackTool.execute(
-            ctxWithStoreAccess(2),
-            { token: 'st-2' },
-            {
-                localTrust: true,
-            },
-        );
-
-        expect(result).toEqual({
-            store: { id: 2, code: 'store-2', token: 'st-2' },
-            salesChannelToken: 'st-2',
-            salesChannelTokenHeader: 'x-shop-channel',
         });
         expect(update).not.toHaveBeenCalled();
     });

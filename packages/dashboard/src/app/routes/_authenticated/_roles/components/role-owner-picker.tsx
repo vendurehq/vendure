@@ -27,13 +27,7 @@ export function RoleOwnerPicker({ owner, onKindChange, onChange }: Readonly<Role
     const [search, setSearch] = useState('');
     const kind = owner?.kind ?? 'GLOBAL';
     const entityKind = kind === 'GLOBAL' ? undefined : kind;
-    // The default Store can't own a Role: a request in it is global, so the Role would be shared
-    const { items, ...list } = useScopeEntityPages({
-        kind: entityKind,
-        ids: 'ALL',
-        search,
-        excludeDefaultStore: true,
-    });
+    const { items, ...list } = useScopeEntityPages({ kind: entityKind, ids: 'ALL', search });
     const picked = owner && (owner.storeId || owner.sellerId) ? owner : undefined;
 
     return (

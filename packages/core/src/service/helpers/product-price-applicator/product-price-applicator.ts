@@ -30,7 +30,7 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 /**
  * @description
  * This helper is used to apply the correct price to a ProductVariant based on the current context
- * including active Channel, any current Order, etc. If you use the {@link TransactionalConnection} to
+ * including active Store, any current Order, etc. If you use the {@link TransactionalConnection} to
  * directly query ProductVariants, you will find that the `price` and `priceWithTax` properties will
  * always be `null` until you use the `applyChannelPriceAndTax()` method:
  *
@@ -296,7 +296,7 @@ export class ProductPriceApplicator {
     }
 
     /**
-     * One loader per RequestContext and scope. The search indexer switches the Channel, and with it
+     * One loader per RequestContext and scope. The search indexer switches the Store, and with it
      * the Store, Market and currency, of a single RequestContext, so the scope is part of the key,
      * and captured here rather than read from the context when the batch runs. `cache: false`
      * batches without memoizing, as the StockLevelService does, so a price written earlier in the

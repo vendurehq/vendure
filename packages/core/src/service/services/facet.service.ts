@@ -1,13 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
-    AssignFacetsToChannelInput,
     CreateFacetInput,
     DeletionResponse,
     DeletionResult,
     LanguageCode,
     Permission,
-    RemoveFacetFromChannelResult,
-    RemoveFacetsFromChannelInput,
     UpdateFacetInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -37,7 +34,6 @@ import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/o
 import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
-import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
 import { RoleService } from './role.service';
 
@@ -56,7 +52,6 @@ export class FacetService {
         private translatableSaver: TranslatableSaver,
         private listQueryBuilder: ListQueryBuilder,
         private configService: ConfigService,
-        private channelService: ChannelService,
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private translator: TranslatorService,
@@ -205,7 +200,7 @@ export class FacetService {
     }
 
     async update(ctx: RequestContext, input: UpdateFacetInput): Promise<Translated<Facet>> {
-        // Ensure the entity belongs to the active channel, and that the context may edit it.
+        // Ensure the entity belongs to the active store, and that the context may edit it.
         const existing = await this.getReadableOrThrow(ctx, input.id);
         await this.ownerAccessChecker.assertCanEdit(ctx, existing, [
             Permission.UpdateCatalog,
@@ -302,93 +297,5 @@ export class FacetService {
         } while (conflict);
 
         return candidate;
-    }
-
-    /**
-     * @description
-     * Copies the values of the Store-scoped custom fields of the Facets, and of their values which
-     * the Store reads, to the Store of the specified Channel: they take the values of the active
-     * Store, or else of the default Store.
-     *
-     * @deprecated Since 4.0 the owner decides where a Facet is read; this only copies the
-     * Store-scoped custom field values.
-     */
-    async assignFacetsToChannel(
-        ctx: RequestContext,
-        input: AssignFacetsToChannelInput,
-    ): Promise<Array<Translated<Facet>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdateFacet, Permission.UpdateCatalog],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
-        const facetsToAssign = await findReadableOwnedByIds(ctx, this.connection, Facet, input.facetIds, {
-            relations: { values: true },
-        });
-        // Only the values which the target Channel's Store can see: the global ones and its own. A
-        // value of another Store would be hidden there anyway.
-        // TODO(v4-channels P11-2): the target Channel's Store has the Channel's id while Channel exists.
-        const valuesToAssign = facetsToAssign.flatMap(facet =>
-            facet.values.filter(value => isVisibleInStore(value, input.channelId)),
-        );
-
-        await Promise.all<any>([
-            ...facetsToAssign.map(async facet => {
-                return this.channelService.assignToChannels(ctx, Facet, facet.id, [input.channelId]);
-            }),
-            ...valuesToAssign.map(async value =>
-                this.channelService.assignToChannels(ctx, FacetValue, value.id, [input.channelId]),
-            ),
-        ]);
-        return findReadableOwnedByIds(
-            ctx,
-            this.connection,
-            Facet,
-            facetsToAssign.map(f => f.id),
-        ).then(facets => facets.map(facet => translateDeep(facet, ctx.languageCode)));
-    }
-
-    /**
-     * @description
-     * Resets the values of the Store-scoped custom fields of the Facets, and of all their values, in
-     * the Store of the specified Channel to the default values. Never returns a `FacetInUseError`.
-     *
-     * @deprecated Since 4.0 the owner decides where a Facet is read; this only resets the
-     * Store-scoped custom field values.
-     */
-    async removeFacetsFromChannel(
-        ctx: RequestContext,
-        input: RemoveFacetsFromChannelInput,
-    ): Promise<Array<ErrorResultUnion<RemoveFacetFromChannelResult, Facet>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.DeleteFacet, Permission.DeleteCatalog],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
-        const facetsToRemove = await findReadableOwnedByIds(ctx, this.connection, Facet, input.facetIds, {
-            relations: { values: true },
-        });
-        const results: Array<ErrorResultUnion<RemoveFacetFromChannelResult, Facet>> = [];
-        for (const facet of facetsToRemove) {
-            await this.channelService.removeFromChannels(ctx, Facet, facet.id, [input.channelId]);
-            await Promise.all(
-                facet.values.map(fv =>
-                    this.channelService.removeFromChannels(ctx, FacetValue, fv.id, [input.channelId]),
-                ),
-            );
-            const result = await this.findOne(ctx, facet.id);
-            if (result) {
-                results.push(result);
-            }
-        }
-        return results;
     }
 }

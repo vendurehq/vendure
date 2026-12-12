@@ -49,7 +49,8 @@ const PRICES_LIST_QUERY_ALIAS = 'productvariant__baseprice';
  * quantity 1 in a base list in the currency of the list's RequestContext, by the owner rule of
  * {@link BasePriceService}. In a Store that is the Store's base list, or else, for a global Product,
  * the global default list. In a global context it is the global default list for a global Product,
- * and the owner Store's base list for a Store's Product. It is the base price, not the
+ * and the owner Store's base list for a Store's Product, in the currency of the context or, without
+ * one, of the owner Store's default Market. It is the base price, not the
  * price that the {@link PriceList}s resolve to in a Market: resolving every variant of a list to sort
  * it would cost as much as an index build.
  *
@@ -73,6 +74,21 @@ function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContex
     const baseListStore = ctx?.isGlobal ? `${product}.ownerStoreId` : ':lqbPriceStoreId';
     const ofList = (alias: string) =>
         `${alias}.productVariantId = ${qb.alias}.id AND ${alias}.minQuantity = :lqbPriceMinQuantity`;
+    const currencyCode = ctx?.currencyCode;
+    // A global context with several Stores has no currency: a Store's Product is then priced in the
+    // currency of its owner Store's default Market. Named by entity name, as the entities import this.
+    const ownerMarket = `${PRICES_LIST_QUERY_ALIAS}_market`;
+    const ownerStore = `${PRICES_LIST_QUERY_ALIAS}_store`;
+    const baseListCurrency =
+        ctx?.isGlobal && !currencyCode
+            ? qb
+                  .subQuery()
+                  .select(`${ownerMarket}.currencyCode`)
+                  .from('Market', ownerMarket)
+                  .innerJoin('Store', ownerStore, `${ownerStore}.defaultMarketId = ${ownerMarket}.id`)
+                  .where(`${ownerStore}.id = ${product}.ownerStoreId`)
+                  .getQuery()
+            : ':lqbPriceCurrencyCode';
     const listOfPrice = qb
         .subQuery()
         .select(`${list}.id`)
@@ -86,14 +102,13 @@ function joinPricesForListQuery(qb: SelectQueryBuilder<any>, ctx?: RequestContex
                 `${product}.ownerSellerId IS NULL)` +
                 (ctx?.isGlobal || storeId != null
                     ? ` OR (${list}.isBase = :lqbPriceIsBase AND ${list}.ownerStoreId = ${baseListStore} AND ` +
-                      `${list}.currencyCode = :lqbPriceCurrencyCode)`
+                      `${list}.currencyCode = ${baseListCurrency})`
                     : ''),
         )
         // The Store's base price wins over the global default price
         .orderBy(`${list}.isBase`, 'DESC')
         .limit(1)
         .getQuery();
-    const currencyCode = ctx?.currencyCode;
     qb.leftJoinAndSelect(
         PriceListEntry,
         PRICES_LIST_QUERY_ALIAS,
@@ -137,7 +152,7 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
     sku: string;
 
     /**
-     * Calculated at run-time. It is `null` when the variant has no price in the Channel and currency
+     * Calculated at run-time. It is `null` when the variant has no price in the Store and currency
      * of the context, see {@link ProductPriceApplicator}.
      */
     listPrice: number | null;
@@ -157,9 +172,9 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
     listPriceList: AppliedPriceList | null;
 
     /**
-     * Calculated at run-time
+     * Calculated at run-time: the currency of the active Market, undefined in a context without one
      */
-    currencyCode: CurrencyCode;
+    currencyCode: CurrencyCode | undefined;
 
     @Calculated({
         query: joinPricesForListQuery,
@@ -235,11 +250,11 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
 
     /**
      * @description
-     * When true, the `outOfStockThreshold` of the Channel is used and the value set on this
-     * ProductVariant is ignored. The Channel is the one of the request, or of the Order when stock
+     * When true, the `outOfStockThreshold` of the Store is used and the value set on this
+     * ProductVariant is ignored. The Store is the one of the request, or of the Order when stock
      * is allocated or sold.
      *
-     * @since 4.0.0 - The threshold is taken from the Channel, not from the GlobalSettings
+     * @since 4.0.0 - The threshold is taken from the Store, not from the GlobalSettings
      */
     @Column({ default: true })
     useGlobalOutOfStockThreshold: boolean;
@@ -266,9 +281,9 @@ export class ProductVariant extends VendureEntity implements Translatable, HasCu
 
     /**
      * @description
-     * Returns the values of the ProductVariant's Store-scoped custom fields in a Channel, or `undefined` if
-     * it is not assigned to that Channel. A ProductVariant loaded with a RequestContext already has the
-     * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * Returns the values of the ProductVariant's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not assigned to that Store. A ProductVariant loaded with a RequestContext already has the
+     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0

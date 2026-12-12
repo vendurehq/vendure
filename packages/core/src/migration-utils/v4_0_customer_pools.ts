@@ -7,7 +7,7 @@ import { CustomerGroup } from '../entity/customer-group/customer-group.entity';
 import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../entity/customer/customer.entity';
 import { getPoolScopedEntities } from '../entity/pool/pool-scoped-registry';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 
 import { escTable, qualifiedTableName } from './migration-sql';
 import { V3Channel } from './v3-channels';

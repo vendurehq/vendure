@@ -29,7 +29,6 @@ import { getDatabaseType, VendureDatabaseType } from '../connection/database-typ
 import { getTimestampColumnType } from '../connection/timezone-utils';
 
 import { getChannelAssignmentEntities } from './channel-assignment/channel-assignment';
-import { getAssignmentScopeIdProperty } from './channel-assignment/channel-assignment-registry';
 import { coreEntitiesMap } from './entities';
 import { EntityId } from './entity-id.decorator';
 import { getScopeKeyColumns } from './owner/owner-registry';
@@ -243,7 +242,7 @@ export function registerCustomFieldsForEntity(
                         name,
                         nullable: nullable === false ? false : true,
                         // A Store-scoped field is unique within each Store, by an index which also
-                        // covers the Store, or Channel (see registerStoreScopedCustomFields)
+                        // covers the Store (see registerStoreScopedCustomFields)
                         unique: !storeScoped && (customField.unique ?? false),
                     };
                     if ((customField.type === 'string' || customField.type === 'localeString') && !list) {
@@ -552,9 +551,8 @@ function registerStoreScopedCustomFields(config: VendureConfig, entityName: stri
     if (customFieldsClass && typeof customFieldsClass !== 'string') {
         registerCustomFieldsForEntity(config, entityName, customFieldsClass as any, false, true);
     }
-    // A `unique` Store-scoped field is unique within each Store (or Channel, for a Channel
-    // assignment entity): the same value can be used in another one, so the unique index covers
-    // the Store or Channel as well as the value. A table which also holds rows that are not
+    // A `unique` Store-scoped field is unique within each Store: the same value can be used in another one, so the unique index covers
+    // the Store as well as the value. A table which also holds rows that are not
     // assignments, such as the Listings of Sellers, keys the index by the scope key of the columns
     // that tell them apart (`sellerScopeKey`), so a value of a Seller's row does not collide with
     // the shop's row in the same Store.
@@ -569,11 +567,7 @@ function registerStoreScopedCustomFields(config: VendureConfig, entityName: stri
         if (field.unique !== true || field.type === 'relation') {
             continue;
         }
-        const columns = [
-            getAssignmentScopeIdProperty(assignmentOptions),
-            ...rowFilterScopeKeys,
-            `customFields.${field.name}`,
-        ];
+        const columns = ['storeId', ...rowFilterScopeKeys, `customFields.${field.name}`];
         const alreadyRegistered = metadataArgsStorage.indices.some(
             index =>
                 index.target === assignmentEntity &&

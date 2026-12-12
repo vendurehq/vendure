@@ -17,13 +17,13 @@ import {
     OrderPricingStrategy,
 } from '../../../config/order/order-pricing-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
 import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
+import { storeScopeOf } from '../../../testing/order-test-utils';
 
 import { readStoredPriceResult } from './order-cancellation';
 import { OrderPricingValidationError, takeRemovedSurcharges } from './order-price-snapshot';
@@ -70,7 +70,6 @@ describe('OrderPricingRunner', () => {
         return new RequestContext({
             req: req as any,
             apiType: 'shop',
-            channel: new Channel({ id: 1, pricesIncludeTax: false }),
             authorizedAsOwnerOnly: false,
             languageCode: LanguageCode.en,
             isAuthorized: true,
@@ -137,8 +136,7 @@ describe('OrderPricingRunner', () => {
             const eurContext = () =>
                 new RequestContext({
                     apiType: 'admin',
-                    channel: new Channel({ id: 1, pricesIncludeTax: false }),
-                    currencyCode: CurrencyCode.EUR,
+                    ...storeScopeOf({ id: 1, currencyCode: CurrencyCode.EUR }),
                     authorizedAsOwnerOnly: false,
                     languageCode: LanguageCode.en,
                     isAuthorized: true,
@@ -616,20 +614,18 @@ describe('OrderPricingRunner', () => {
             reset();
             const req = {};
             await runner.priceOrder(createContext(req), fullOrder(), baseRun());
-            const grossChannel = new RequestContext({
+            const grossMarket = new RequestContext({
                 req: req as any,
                 apiType: 'shop',
-                channel: new Channel({ id: 1, pricesIncludeTax: true }),
                 market: new Market({ id: 1, pricesIncludeTax: true, currencyCode: 'USD' as any }),
                 authorizedAsOwnerOnly: false,
                 languageCode: LanguageCode.en,
                 isAuthorized: true,
             });
-            await runner.priceOrder(grossChannel, fullOrder(), baseRun());
+            await runner.priceOrder(grossMarket, fullOrder(), baseRun());
             const otherCurrency = new RequestContext({
                 req: req as any,
                 apiType: 'shop',
-                channel: new Channel({ id: 1, pricesIncludeTax: false }),
                 authorizedAsOwnerOnly: false,
                 languageCode: LanguageCode.en,
                 isAuthorized: true,
@@ -645,7 +641,6 @@ describe('OrderPricingRunner', () => {
         const marketContext = () =>
             new RequestContext({
                 apiType: 'shop',
-                channel: new Channel({ id: 1, pricesIncludeTax: false }),
                 market,
                 authorizedAsOwnerOnly: false,
                 languageCode: LanguageCode.en,

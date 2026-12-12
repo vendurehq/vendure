@@ -1618,6 +1618,11 @@ msgstr ""
 msgid "Content:"
 msgstr "Съдържание:"
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit Market"
+msgstr ""
+
 #: src/app/routes/_authenticated/_system/settings-store.tsx
 msgid "Key"
 msgstr "Ключ"
@@ -1772,8 +1777,8 @@ msgstr ""
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Edit Store"
-msgstr ""
+#~ msgid "Edit Store"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #~ msgid "Add or remove facet values for {0} {entityType}"
@@ -2350,8 +2355,8 @@ msgid ", {0} selected"
 msgstr ", {0} избрани"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "User & Store (legacy)"
-msgstr ""
+#~ msgid "User & Store (legacy)"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-apply promotions"
@@ -2364,6 +2369,21 @@ msgstr "Няма намерени държави"
 #: src/lib/providers/format-messages.ts
 msgid "Toggle sidebar"
 msgstr "Показване/скриване на страничната лента"
+
+#: src/app/common/settings-store/store-picker.tsx
+#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
+#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
+#: src/lib/components/shared/owner-label.tsx
+#: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-code-label.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-listings-block.tsx
+#: src/lib/components/shared/store-picker-dialog.tsx
+#: src/lib/hooks/use-owner-column.tsx
+#: src/lib/hooks/use-scope-labels.ts
+#: src/lib/hooks/use-scope-switcher.ts
+msgid "Default store"
+msgstr "Канал по подразбиране"
 
 #: src/app/routes/_authenticated/_products/components/generate-missing-variants-dialog.tsx
 #: src/app/routes/_authenticated/_products/components/generate-variants-panel.tsx
@@ -4443,21 +4463,6 @@ msgstr "Управлявайте глобалните изгледи"
 #: src/lib/components/data-input/default-relation-input.tsx
 msgid "Select store"
 msgstr ""
-
-#: src/app/common/settings-store/store-picker.tsx
-#: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
-#: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/owner-label.tsx
-#: src/lib/components/shared/pick-a-store-prompt.tsx
-#: src/lib/components/shared/store-code-label.tsx
-#: src/lib/components/shared/store-listings-block.tsx
-#: src/lib/components/shared/store-listings-block.tsx
-#: src/lib/components/shared/store-picker-dialog.tsx
-#: src/lib/hooks/use-owner-column.tsx
-#: src/lib/hooks/use-scope-labels.ts
-#: src/lib/hooks/use-scope-switcher.ts
-msgid "Default channel"
-msgstr "Канал по подразбиране"
 
 #: src/lib/components/shared/rich-text-editor/image-dialog.tsx
 msgid "Insert a new image with source, title, and dimensions"
@@ -10054,8 +10059,8 @@ msgid "Role assigned"
 msgstr ""
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "Store (legacy)"
-msgstr ""
+#~ msgid "Store (legacy)"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx

@@ -14,9 +14,6 @@ type Mutation {
     deleteAsset(input: DeleteAssetInput!): DeletionResponse!
     "Delete multiple Assets"
     deleteAssets(input: DeleteAssetsInput!): DeletionResponse!
-    "Copies the Store-scoped custom field values of Assets to the specified Channel's Store. Since 4.0 the owner decides where an Asset is read."
-    assignAssetsToChannel(input: AssignAssetsToChannelInput!): [Asset!]!
-        @deprecated(reason: "Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values.")
 }
 
 type MimeTypeError implements ErrorResult {
@@ -54,13 +51,11 @@ input CoordinateInput {
 input DeleteAssetInput {
     assetId: ID!
     force: Boolean
-    deleteFromAllChannels: Boolean
 }
 
 input DeleteAssetsInput {
     assetIds: [ID!]!
     force: Boolean
-    deleteFromAllChannels: Boolean
 }
 
 input UpdateAssetInput {
@@ -69,9 +64,4 @@ input UpdateAssetInput {
     focalPoint: CoordinateInput
     tags: [String!]
     translations: [AssetTranslationInput!]
-}
-
-input AssignAssetsToChannelInput {
-    assetIds: [ID!]!
-    channelId: ID!
 }

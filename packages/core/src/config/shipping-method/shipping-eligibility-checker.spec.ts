@@ -2,7 +2,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { CacheService } from '../../cache/index';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ShippingMethod } from '../../entity/shipping-method/shipping-method.entity';
@@ -64,7 +63,6 @@ describe('ShippingEligibilityChecker', () => {
                 : undefined;
         return new RequestContext({
             apiType: 'shop',
-            channel: new Channel({ id: options.storeId ?? 1 }),
             store,
             market,
             isAuthorized: true,

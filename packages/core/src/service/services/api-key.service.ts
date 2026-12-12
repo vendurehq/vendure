@@ -251,7 +251,7 @@ export class ApiKeyService {
             translationType: ApiKeyTranslation,
             beforeSave: async () => {
                 // Deprecated `roleIds` input (since 4.0.0): replaces the user's Roles at the scope of the
-                // request (global in a request to the default Channel, otherwise the Store), as deltas through assign / remove. Role changes otherwise go
+                // request (global in a global context, otherwise the Store), as deltas through assign / remove. Role changes otherwise go
                 // through the assignRolesToUser / removeRolesFromUser mutations. Remove this
                 // branch in v5.0.0.
                 if (input.roleIds) {
@@ -425,7 +425,7 @@ export class ApiKeyService {
     /**
      * @description
      * Is soft-delete aware, translates the entity as well. The lookup id names the key, so the active
-     * Channel does not matter: the scope of a key is that of its role assignments.
+     * Store does not matter: the scope of a key is that of its role assignments.
      */
     async findOneByLookupId(
         ctx: RequestContext,

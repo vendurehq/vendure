@@ -69,7 +69,7 @@ export function getStoreLinkVisibility(
  */
 export function getStoreLinkOptions(linkEntity: Type<StoreLink>) {
     const options = getChannelAssignmentEntities().get(linkEntity);
-    if (!options || options.scope !== 'store' || options.storage !== 'entity') {
+    if (!options || options.storage !== 'entity') {
         throw new InternalServerError(
             `${linkEntity.name} is not declared with @StoreAssignmentEntity() and storage: 'entity'`,
         );

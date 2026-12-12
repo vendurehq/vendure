@@ -215,7 +215,7 @@ export function ProductStoreListingsBlock({
 }: Readonly<ProductStoreListingsBlockProps>) {
     const { t } = useLingui();
     const state = useProductStoreListings(productId);
-    const defaultStoreLabel = t`Default channel`;
+    const defaultStoreLabel = t`Default store`;
     const showSearch =
         !state.isStoreScoped && (state.totalItems > state.pageSize || state.searchTerm.length > 0);
 
@@ -342,7 +342,7 @@ export function ProductVariantStoreListingsBlock({
 }: Readonly<ProductVariantStoreListingsBlockProps>) {
     const { t } = useLingui();
     const state = useProductVariantStoreListings(productVariantId);
-    const defaultStoreLabel = t`Default channel`;
+    const defaultStoreLabel = t`Default store`;
     const showSearch =
         !state.isStoreScoped && (state.totalItems > state.pageSize || state.searchTerm.length > 0);
 

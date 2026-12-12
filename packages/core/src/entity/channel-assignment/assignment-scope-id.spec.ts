@@ -1,22 +1,17 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
-import { Channel } from '../channel/channel.entity';
 import { Seller } from '../seller/seller.entity';
 import { Store } from '../store/store.entity';
 
 import { getAssignmentScopeId, requireAssignmentScopeId } from './assignment-scope-id';
 
 describe('assignment-scope-id', () => {
-    const defaultChannel = new Channel({ id: 1, code: DEFAULT_CHANNEL_CODE });
-    const storeChannel = new Channel({ id: 2, code: 'store-b' });
     const storeB = new Store({ id: 2, code: 'store-b' });
 
     const storeCtx = () =>
         new RequestContext({
             apiType: 'admin',
-            channel: storeChannel,
             store: storeB,
             isGlobal: false,
             isAuthorized: true,
@@ -26,7 +21,6 @@ describe('assignment-scope-id', () => {
     const globalWithoutStoreCtx = () =>
         new RequestContext({
             apiType: 'admin',
-            channel: defaultChannel,
             isGlobal: true,
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
@@ -35,7 +29,6 @@ describe('assignment-scope-id', () => {
     const sellerWithoutStoreCtx = () =>
         new RequestContext({
             apiType: 'admin',
-            channel: defaultChannel,
             seller: new Seller({ id: 5, name: 'Acme' }),
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
@@ -46,16 +39,14 @@ describe('assignment-scope-id', () => {
             expect(getAssignmentScopeId(storeCtx())).toBe(2);
         });
 
-        it('returns undefined in a global context without a Store even when ctx.channelId is 1', () => {
+        it('returns undefined in a global context without a Store', () => {
             const ctx = globalWithoutStoreCtx();
-            expect(ctx.channelId).toBe(1);
             expect(ctx.store).toBeUndefined();
             expect(getAssignmentScopeId(ctx)).toBeUndefined();
         });
 
         it('returns undefined in a Seller context without a Store', () => {
             const ctx = sellerWithoutStoreCtx();
-            expect(ctx.channelId).toBe(1);
             expect(getAssignmentScopeId(ctx)).toBeUndefined();
         });
 

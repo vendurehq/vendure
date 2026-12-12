@@ -74,7 +74,6 @@ import { Surcharge } from '../../../entity/surcharge/surcharge.entity';
 import { OrderEvent } from '../../../event-bus';
 import { EventBus } from '../../../event-bus/event-bus';
 import { OrderLineEvent } from '../../../event-bus/events/order-line-event';
-import { ChannelService } from '../../services/channel.service';
 import { CountryService } from '../../services/country.service';
 import { HistoryService } from '../../services/history.service';
 import { PaymentService } from '../../services/payment.service';
@@ -189,7 +188,6 @@ export class OrderModifier {
         private historyService: HistoryService,
         private translator: TranslatorService,
         private stockLevelService: StockLevelService,
-        private channelService: ChannelService,
         private requestCache: RequestContextCacheService,
         private requestContextService: RequestContextService,
     ) {}
@@ -581,7 +579,7 @@ export class OrderModifier {
      * The lines that get fewer units than asked for (or, on a line the customer may change, than
      * the customer's quantity) are the `shortfalls`.
      * A line with no units left is a removal. `stockCtx` is the context in which the saleable stock
-     * is read: the Order's own Channel when the Order is edited from a global context.
+     * is read: the Order's own Store when the Order is edited from a global context.
      *
      * @internal
      */
@@ -1118,8 +1116,8 @@ export class OrderModifier {
             reason: refund.reason || input.note,
         }));
 
-        // Saleable stock is judged in the Order's Channel, not the Administrator's, and the lock is
-        // taken in the same Channel so it covers the variants the check treats as tracked.
+        // Saleable stock is judged in the Order's Store, not the Administrator's, and the lock is
+        // taken in the same Store so it covers the variants the check treats as tracked.
         const stockCtx = await this.requestContextService.forOrder(ctx, order.id);
         await this.lockStockLevelsForModification(stockCtx, order, input);
 
@@ -1908,7 +1906,7 @@ export class OrderModifier {
         };
         const variant =
             sellerId == null
-                ? await this.connection.findOneInChannel(
+                ? await this.connection.findOneInStore(
                       ctx,
                       ProductVariant,
                       productVariantId,

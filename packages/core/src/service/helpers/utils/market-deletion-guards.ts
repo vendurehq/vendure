@@ -45,8 +45,8 @@ export async function findMarketIdsWithOrders(
 
 /**
  * Finds the SalesChannels, PaymentMethods and Orders blocking deletion of each given Market id.
- * Shared by {@link MarketService.delete} and {@link ChannelService.deleteMarketsOfRemovedCurrencies}
- * so removing a currency on a Channel cannot bypass the restrictions that Market deletion checks.
+ * Shared by {@link MarketService.delete} and {@link StoreService.deleteMarketsOfRemovedCurrencies}
+ * so removing a currency on a Store cannot bypass the restrictions that Market deletion checks.
  *
  * @internal
  */

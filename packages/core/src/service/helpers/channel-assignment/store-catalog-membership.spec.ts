@@ -115,7 +115,7 @@ describe('storeCatalogCondition() with a known globalCatalog', () => {
     });
 
     // The value given is trusted over the Store's row: an API request's Store is at most
-    // channelCacheTtl old. A job's context does not give it, so its condition reads the row.
+    // storeCacheTtl old. A job's context does not give it, so its condition reads the row.
     it('uses the globalCatalog given, even when the Store row has changed since', async () => {
         expect((await idsOf(Product, 2, 'member', StoreGlobalCatalog.ALL)).ids).toEqual([1, 3, 4]);
         expect((await idsOf(Product, 1, 'implicit', StoreGlobalCatalog.SELECTED)).ids).toEqual([2]);

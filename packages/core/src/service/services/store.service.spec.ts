@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Store } from '../../entity/store/store.entity';
 import { StoreEvent } from '../../event-bus/events/store-event';
 
@@ -12,15 +11,8 @@ describe('StoreService', () => {
         const store = options.store ?? new Store({ id: 2, code: 'store-b', customFields: {} });
         const save = vi.fn(async () => store);
         const findOne = vi.fn(async () => store);
-        const getEntityOrThrow = vi.fn(async () => store);
         const connection = {
-            getEntityOrThrow,
             getRepository: vi.fn(() => ({ save, findOne })),
-        };
-        const channelService = {
-            create: vi.fn(async () => new Channel({ id: store.id, code: store.code })),
-            update: vi.fn(async () => new Channel({ id: store.id, code: store.code })),
-            clearStoreCaches: vi.fn(),
         };
         const roleService = {
             getActiveUserVisibleScopes: vi.fn(async () => undefined),
@@ -30,20 +22,23 @@ describe('StoreService', () => {
         };
         const eventBus = {
             publish: vi.fn(async () => undefined),
+            ofType: vi.fn(() => ({ subscribe: vi.fn() })),
         };
         const service = new StoreService(
             connection as any,
             {} as any,
-            channelService as any,
-            roleService as any,
+            {} as any,
             customFieldRelationService as any,
             eventBus as any,
+            {} as any,
+            {} as any,
+            roleService as any,
         );
-        return { service, channelService, customFieldRelationService, eventBus, save };
+        return { service, customFieldRelationService, eventBus, save, store };
     }
 
-    it('clears store caches in writeCustomFields after updating Store customFields', async () => {
-        const { service, channelService, customFieldRelationService, eventBus, save } = createStoreService();
+    it('saves the Store, writes its custom field relations and publishes a StoreEvent on update', async () => {
+        const { service, customFieldRelationService, eventBus, save } = createStoreService();
         const ctx = RequestContext.empty();
 
         await service.update(ctx, {
@@ -53,19 +48,19 @@ describe('StoreService', () => {
 
         expect(save).toHaveBeenCalledTimes(1);
         expect(customFieldRelationService.updateRelations).toHaveBeenCalledTimes(1);
-        expect(channelService.clearStoreCaches).toHaveBeenCalledWith(ctx);
-        expect(channelService.clearStoreCaches.mock.invocationCallOrder[0]).toBeGreaterThan(
+        expect(save.mock.invocationCallOrder[0]).toBeLessThan(
             customFieldRelationService.updateRelations.mock.invocationCallOrder[0],
         );
         expect(eventBus.publish).toHaveBeenCalledWith(expect.any(StoreEvent));
     });
 
-    it('does not call clearStoreCaches from writeCustomFields when customFields is omitted', async () => {
-        const { service, channelService } = createStoreService();
+    it('drops the cached Store scopes of the update', async () => {
+        const { service } = createStoreService();
+        const clearCache = vi.spyOn(service as any, 'clearCache');
         const ctx = RequestContext.empty();
 
         await service.update(ctx, { id: 2, outOfStockThreshold: 5 });
 
-        expect(channelService.clearStoreCaches).not.toHaveBeenCalled();
+        expect(clearCache).toHaveBeenCalledWith(ctx);
     });
 });

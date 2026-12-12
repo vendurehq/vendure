@@ -610,7 +610,7 @@ export class ConfigurableOperationDef<T extends ConfigArgs = ConfigArgs> {
      *
      * The merged entry carries the language code the client asked for. Every client looks up its
      * own display language and falls back to the first entry in the array when it finds no exact
-     * match, so a match reached by truncating `pt_BR` to `pt`, or one taken from the channel
+     * match, so a match reached by truncating `pt_BR` to `pt`, or one taken from the store
      * default or English further down the list, would be passed over if it were filed under the
      * code the catalog entry was found for.
      *

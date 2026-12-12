@@ -224,31 +224,6 @@ export type BuyerVisibility = {
     restricted: Scalars['Boolean']['output'];
 };
 
-export type Channel = Node & {
-    __typename?: 'Channel';
-    availableCurrencyCodes: Array<CurrencyCode>;
-    availableLanguageCodes?: Maybe<Array<LanguageCode>>;
-    code: Scalars['String']['output'];
-    createdAt: Scalars['DateTime']['output'];
-    customFields?: Maybe<Scalars['JSON']['output']>;
-    defaultCurrencyCode: CurrencyCode;
-    defaultLanguageCode: LanguageCode;
-    defaultShippingZone?: Maybe<Zone>;
-    defaultTaxZone?: Maybe<Zone>;
-    id: Scalars['ID']['output'];
-    /** The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be sold in this Channel. Since 4.0.0 */
-    outOfStockThreshold?: Maybe<Scalars['Int']['output']>;
-    pricesIncludeTax: Scalars['Boolean']['output'];
-    /** @deprecated A Seller sells in a Store through its Listings (see createListing), not through a Channel of its own. Since 4.0.0 */
-    seller?: Maybe<Seller>;
-    /** The code of the country whose tax rate the Channel's tax-inclusive prices include. Since 4.0.0 */
-    taxCountryCode?: Maybe<Scalars['String']['output']>;
-    token: Scalars['String']['output'];
-    /** Whether inventory is tracked for the ProductVariants and StockLevels of this Channel whose `trackInventory` is `INHERIT`. Since 4.0.0 */
-    trackInventory?: Maybe<Scalars['Boolean']['output']>;
-    updatedAt: Scalars['DateTime']['output'];
-};
-
 /**
  * A positive amount on an OrderLine that is not part of its price, such as a
  * deposit or an eco fee. It counts towards the prorated price of the line.
@@ -824,23 +799,10 @@ export enum CurrencyCode {
 
 export type CurrentUser = {
     __typename?: 'CurrentUser';
-    /**
-     * Every Channel the user holds permissions on, with the user's global permissions added to each. A user with global permissions is listed on every Channel. Use scopes, which lists the permissions per scope without that expansion.
-     * @deprecated Use scopes
-     */
-    channels: Array<CurrentUserChannel>;
     id: Scalars['ID']['output'];
     identifier: Scalars['String']['output'];
     /** The permissions the user holds globally, per Store and per Seller. */
     scopes: CurrentUserScopes;
-};
-
-export type CurrentUserChannel = {
-    __typename?: 'CurrentUserChannel';
-    code: Scalars['String']['output'];
-    id: Scalars['ID']['output'];
-    permissions: Array<Permission>;
-    token: Scalars['String']['output'];
 };
 
 /** The permissions of a user, grouped by the scope of the role assignments which grant them. */
@@ -1510,7 +1472,7 @@ export type InvalidCredentialsError = ErrorResult & {
 
 /**
  * Returned by `startImpersonationSession` when the code is unknown, has already been used, has expired,
- * or was created for another Channel.
+ * or was created for another Store.
  */
 export type InvalidImpersonationCodeError = ErrorResult & {
     __typename?: 'InvalidImpersonationCodeError';
@@ -2912,8 +2874,6 @@ export enum Permission {
     CreateAsset = 'CreateAsset',
     /** Grants permission to create Products, Facets, Assets, Collections */
     CreateCatalog = 'CreateCatalog',
-    /** Grants permission to create Channel */
-    CreateChannel = 'CreateChannel',
     /** Grants permission to create Collection */
     CreateCollection = 'CreateCollection',
     /** Grants permission to create Country */
@@ -2970,8 +2930,6 @@ export enum Permission {
     DeleteAsset = 'DeleteAsset',
     /** Grants permission to delete Products, Facets, Assets, Collections */
     DeleteCatalog = 'DeleteCatalog',
-    /** Grants permission to delete Channel */
-    DeleteChannel = 'DeleteChannel',
     /** Grants permission to delete Collection */
     DeleteCollection = 'DeleteCollection',
     /** Grants permission to delete Country */
@@ -3034,8 +2992,6 @@ export enum Permission {
     ReadAsset = 'ReadAsset',
     /** Grants permission to read Products, Facets, Assets, Collections */
     ReadCatalog = 'ReadCatalog',
-    /** Grants permission to read Channel */
-    ReadChannel = 'ReadChannel',
     /** Grants permission to read Collection */
     ReadCollection = 'ReadCollection',
     /** Grants permission to read Country */
@@ -3098,8 +3054,6 @@ export enum Permission {
     UpdateAsset = 'UpdateAsset',
     /** Grants permission to update Products, Facets, Assets, Collections */
     UpdateCatalog = 'UpdateCatalog',
-    /** Grants permission to update Channel */
-    UpdateChannel = 'UpdateChannel',
     /** Grants permission to update Collection */
     UpdateCollection = 'UpdateCollection',
     /** Grants permission to update Country */
@@ -3308,7 +3262,11 @@ export type ProductVariant = Node & {
     __typename?: 'ProductVariant';
     assets: Array<Asset>;
     createdAt: Scalars['DateTime']['output'];
-    currencyCode: CurrencyCode;
+    /**
+     * The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
+     * without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
+     */
+    currencyCode?: Maybe<CurrencyCode>;
     customFields?: Maybe<Scalars['JSON']['output']>;
     /**
      * The offer which the configured OfferSelectionStrategy selects among `offers` (the "buy box"): by
@@ -3329,7 +3287,7 @@ export type ProductVariant = Node & {
     offers: Array<Offer>;
     options: Array<ProductOption>;
     /**
-     * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+     * The catalog price in the active Store, without tax. It is null when the ProductVariant has no
      * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
      *
      * It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
@@ -3337,14 +3295,14 @@ export type ProductVariant = Node & {
      */
     price?: Maybe<Scalars['Money']['output']>;
     /**
-     * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+     * The catalog price in the active Store, with tax. It is null when the ProductVariant has no
      * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
      */
     priceWithTax?: Maybe<Scalars['Money']['output']>;
     product: Product;
     productId: Scalars['ID']['output'];
     /**
-     * Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+     * Whether the ProductVariant can be bought in the active Store and, if not, why. It is the
      * status of the shop's own offer, as for `price`. Since 4.0.0
      */
     purchasable: PurchasableStatus;
@@ -3361,12 +3319,16 @@ export type ProductVariantFilterParameter = {
     _and?: InputMaybe<Array<ProductVariantFilterParameter>>;
     _or?: InputMaybe<Array<ProductVariantFilterParameter>>;
     createdAt?: InputMaybe<DateOperators>;
+    /**
+     * The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
+     * without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
+     */
     currencyCode?: InputMaybe<StringOperators>;
     id?: InputMaybe<IdOperators>;
     languageCode?: InputMaybe<StringOperators>;
     name?: InputMaybe<StringOperators>;
     /**
-     * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+     * The catalog price in the active Store, without tax. It is null when the ProductVariant has no
      * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
      *
      * It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
@@ -3374,7 +3336,7 @@ export type ProductVariantFilterParameter = {
      */
     price?: InputMaybe<NumberOperators>;
     /**
-     * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+     * The catalog price in the active Store, with tax. It is null when the ProductVariant has no
      * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
      */
     priceWithTax?: InputMaybe<NumberOperators>;
@@ -3409,7 +3371,7 @@ export type ProductVariantSortParameter = {
     id?: InputMaybe<SortOrder>;
     name?: InputMaybe<SortOrder>;
     /**
-     * The catalog price in the active Channel, without tax. It is null when the ProductVariant has no
+     * The catalog price in the active Store, without tax. It is null when the ProductVariant has no
      * price, and never 0 for a missing price: see `purchasable` for the reason. Since 4.0.0 it is nullable.
      *
      * It is the price of the shop's own offer, which the cart charges, also when a Seller offers the
@@ -3417,7 +3379,7 @@ export type ProductVariantSortParameter = {
      */
     price?: InputMaybe<SortOrder>;
     /**
-     * The catalog price in the active Channel, with tax. It is null when the ProductVariant has no
+     * The catalog price in the active Store, with tax. It is null when the ProductVariant has no
      * price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
      */
     priceWithTax?: InputMaybe<SortOrder>;
@@ -3532,8 +3494,6 @@ export type Query = {
      * shared cache.
      */
     activeBuyerVisibility: BuyerVisibility;
-    /** The active Channel */
-    activeChannel: Channel;
     /** The active Customer */
     activeCustomer?: Maybe<Customer>;
     /**
@@ -3563,10 +3523,10 @@ export type Query = {
      * The unit price of a ProductVariant that the configured ProductVariantBuyerPriceStrategy
      * calculates for the active Customer and the given quantity, for example for a product detail
      * page. Unlike `ProductVariant.price` and `ProductVariant.priceWithTax`, which give the price of
-     * the Channel, this is the price that the default cart pricing starts from. No Order is needed.
+     * the shop's own offer, this is the price that the default cart pricing starts from. No Order is needed.
      *
      * It is `null` when the variant does not exist or is deleted, when the variant or its Product is
-     * not available in the active Channel, or when the strategy gives no price for this buyer, for
+     * not available in the active Store, or when the strategy gives no price for this buyer, for
      * example for a price on request.
      *
      * When OrderLine custom fields are defined, the query also has a `customFields` argument, with
@@ -3825,7 +3785,7 @@ export type SalesChannel = Node & {
     /** The Market of requests which name none. One of the allowed Markets */
     defaultMarket?: Maybe<Market>;
     id: Scalars['ID']['output'];
-    /** True for the Store's default SalesChannel, the SalesChannel of its Channel */
+    /** True for the Store's default SalesChannel */
     isDefault: Scalars['Boolean']['output'];
     storeId: Scalars['ID']['output'];
     /** The token which Shop API requests send to name the SalesChannel */

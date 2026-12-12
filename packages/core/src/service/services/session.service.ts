@@ -34,7 +34,6 @@ import {
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { ApiKey } from '../../entity/api-key/api-key.entity';
-import { Channel } from '../../entity/channel/channel.entity';
 import { CustomerImpersonationCode } from '../../entity/customer-impersonation-code/customer-impersonation-code.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -43,6 +42,7 @@ import { Role } from '../../entity/role/role.entity';
 import { AnonymousSession } from '../../entity/session/anonymous-session.entity';
 import { AuthenticatedSession } from '../../entity/session/authenticated-session.entity';
 import { Session } from '../../entity/session/session.entity';
+import { Store } from '../../entity/store/store.entity';
 import { User } from '../../entity/user/user.entity';
 import { EventBus } from '../../event-bus/event-bus';
 import { CustomerImpersonationEvent } from '../../event-bus/events/customer-impersonation-event';
@@ -283,10 +283,10 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
         change: 'insert' | 'update' | 'remove',
     ) {
         if (event.entity) {
-            // A Channel or Role change can leave the permissions of any cached session wrong, so the
-            // whole cache is cleared. Creating a Channel is no such change: a global assignment
+            // A Store or Role change can leave the permissions of any cached session wrong, so the
+            // whole cache is cleared. Creating a Store is no such change: a global assignment
             // already covers a Store created later, and an assignment can only name an existing one.
-            if ((event.entity instanceof Channel && change !== 'insert') || event.entity instanceof Role) {
+            if ((event.entity instanceof Store && change !== 'insert') || event.entity instanceof Role) {
                 await this.withTimeout(this.sessionCacheStrategy.clear());
             }
             // A RoleAssignment write only affects one user's permissions, so their cached
@@ -462,7 +462,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     /**
      * A session cached by an earlier version of Vendure stores its user's permissions in another
-     * shape, such as the per-Channel `channelPermissions` before v4.0. Such an entry is read from
+     * shape, such as the per-Store `channelPermissions` before v4.0. Such an entry is read from
      * the database again, rather than read with the wrong shape.
      */
     private hasOutdatedShape(session: CachedSession): boolean {

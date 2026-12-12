@@ -2,7 +2,7 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import { ID } from '@vendure/common/lib/shared-types';
 
 import { RequestContext } from '../../api/common/request-context';
-import { isGraphQlErrorResult } from '../../common/error/error-result';
+import { idsAreEqual } from '../../common/utils';
 import { manualFulfillmentHandler } from '../../config/fulfillment/manual-fulfillment-handler';
 import { dummyPaymentHandler } from '../../config/payment/dummy-payment-method-handler';
 import { defaultShippingCalculator } from '../../config/shipping-method/default-shipping-calculator';
@@ -19,7 +19,7 @@ export interface BaseDataTaxCategory {
     name: string;
     isDefault?: boolean;
     /**
-     * The rate on the preset's zone, in percent. In a tax-inclusive channel with no
+     * The rate on the preset's zone, in percent. In a tax-inclusive store with no
      * `taxCountryCode`, it is the rate the entered prices include, so the default tax zone needs one.
      * Leave it out when the plan sets a tax country, whose country rate is then the included rate.
      */
@@ -41,7 +41,7 @@ export interface BaseDataPlan {
     pricesIncludeTax: boolean;
     zone: { name: string; countryCodes: string[] };
     /**
-     * The country whose rates the entered prices include, set as the channel's `taxCountryCode`.
+     * The country whose rates the entered prices include, set as the store's `taxCountryCode`.
      * It must be in the zone, with a country rate in each tax category.
      */
     taxCountryCode?: string;
@@ -52,7 +52,7 @@ export interface BaseDataPlan {
 
 /**
  * The price of the flat-rate shipping method a preset creates, in minor units: 5.00 in the
- * channel's currency. It is a placeholder for the merchant to change.
+ * store's currency. It is a placeholder for the merchant to change.
  */
 export const DEFAULT_SHIPPING_RATE = 500;
 
@@ -61,7 +61,7 @@ export const DEFAULT_SHIPPING_RATE = 500;
  * Creates the data of a {@link BaseDataPlan} through the services, in the transaction of `ctx`. It
  * never catches an error, so any failure rolls the whole preset back.
  *
- * Names are English, stored as the `en` translation whatever the channel's default language is.
+ * Names are English, stored as the `en` translation whatever the store's default language is.
  * An entity shows its first translation when it has none in the requested language, so a merchant
  * adds real translations later without overwriting English text.
  */
@@ -199,20 +199,25 @@ export async function seedBaseData(
         stockLocations++;
     }
 
-    const channel = await services.channelService.getDefaultChannel(ctx);
-    const updated = await services.channelService.update(ctx, {
-        id: channel.id,
-        defaultCurrencyCode: plan.currencyCode,
-        availableCurrencyCodes: [plan.currencyCode],
-        availableLanguageCodes: [channel.defaultLanguageCode],
+    // The preset sets up the default Market of the only Store
+    const store = ctx.store;
+    if (!store) {
+        throw new Error('A preset is applied to the only Store, but there is none, or there are several');
+    }
+    const markets = await services.storeService.getStoreMarkets(ctx, store.id);
+    const market = markets.find(m => idsAreEqual(m.id, store.defaultMarketId)) ?? markets[0];
+    if (!market) {
+        throw new Error(`The Store "${store.code}" has no Market`);
+    }
+    await services.marketService.update(ctx, {
+        id: market.id,
+        currencyCode: plan.currencyCode,
+        availableLanguageCodes: [market.defaultLanguageCode],
         pricesIncludeTax: plan.pricesIncludeTax,
         ...(plan.taxCountryCode ? { taxCountryCode: plan.taxCountryCode } : {}),
         defaultTaxZoneId: zone.id,
         defaultShippingZoneId: zone.id,
     });
-    if (isGraphQlErrorResult(updated)) {
-        throw new Error(`Could not update the default channel: ${updated.message}`);
-    }
 
     return {
         preset: plan.preset,
@@ -227,8 +232,8 @@ export async function seedBaseData(
             stockLocations,
         },
         notices,
-        channel: {
-            defaultCurrencyCode: plan.currencyCode,
+        market: {
+            currencyCode: plan.currencyCode,
             pricesIncludeTax: plan.pricesIncludeTax,
             ...(plan.taxCountryCode ? { taxCountryCode: plan.taxCountryCode } : {}),
             defaultTaxZone: plan.zone.name,

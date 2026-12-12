@@ -26,7 +26,6 @@ import { Logger } from '../../../config/logger/vendure-logger';
 import { findOptionsArrayToObject } from '../../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { Asset } from '../../../entity/asset/asset.entity';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
@@ -43,7 +42,7 @@ import {
 import { isEnabledInChannel } from '../../../service/helpers/channel-enabled-checker/channel-enabled-checker';
 import { ProductPriceApplicator } from '../../../service/helpers/product-price-applicator/product-price-applicator';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
-import { ChannelService } from '../../../service/services/channel.service';
+import { StoreService } from '../../../service/services/store.service';
 import { ProductVariantService } from '../../../service/services/product-variant.service';
 import { PLUGIN_INIT_OPTIONS } from '../constants';
 import { SearchItemCollection } from '../entities/search-item-collection.entity';
@@ -114,7 +113,7 @@ export class IndexerController {
         private productVariantService: ProductVariantService,
         private channelAssignmentService: ChannelAssignmentService,
         private requestContextService: RequestContextService,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         @Inject(PLUGIN_INIT_OPTIONS) private options: DefaultSearchPluginInitOptions,
     ) {}
 
@@ -375,10 +374,6 @@ export class IndexerController {
         for (const ids of chunk(selection.variantIds, ID_CHUNK_SIZE)) {
             await this.queue.push(() => this.deleteRows(ctx, { productVariantId: In(ids) }));
         }
-    }
-
-    private async loadChannel(ctx: MutableRequestContext, channelId: ID): Promise<Channel> {
-        return await this.connection.getRepository(ctx, Channel).findOneOrFail({ where: { id: channelId } });
     }
 
     /**
@@ -667,18 +662,16 @@ export class IndexerController {
         fn: (storeId: string, market: Market) => Promise<void>,
         marketIds?: ID[],
     ) {
-        const originalChannel = ctx.channel;
-        const originalScope = { store: ctx.store, market: ctx.market, salesChannel: ctx.salesChannel };
         try {
             for (const storeId of storeIds) {
-                // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-                const channel = await this.loadChannel(ctx, storeId);
-                const scope = await this.scopeOfChannel(ctx, channel);
-                const markets = (await this.channelService.getStoreMarkets(ctx, storeId)).filter(
+                // Each row belongs to the Store, also when the job runs in a global context without one
+                const storeCtx = await this.requestContextService.forStore(ctx, storeId);
+                const scope = { store: storeCtx.store, salesChannel: storeCtx.salesChannel };
+                const markets = (await this.storeService.getStoreMarkets(ctx, storeId)).filter(
                     market => !marketIds || marketIds.some(id => idsAreEqual(id, market.id)),
                 );
                 for (const market of markets) {
-                    ctx.setChannel(channel, { ...scope, market });
+                    ctx.setScope({ ...scope, market });
                     try {
                         await fn(storeId, market);
                     } catch (e) {
@@ -694,15 +687,8 @@ export class IndexerController {
                 }
             }
         } finally {
-            ctx.setChannel(originalChannel, originalScope);
+            ctx.setScope();
         }
-    }
-
-    private async scopeOfChannel(ctx: MutableRequestContext, channel: Channel): Promise<RequestContextScope> {
-        // Each row belongs to the Channel's Store, also when the job runs in a global context
-        // without one
-        const channelCtx = await this.requestContextService.forChannel(ctx, channel, { withStore: true });
-        return { store: channelCtx.store, market: channelCtx.market, salesChannel: channelCtx.salesChannel };
     }
 
     private addTextRows(rows: IndexRows, product: Product, variant: ProductVariant | undefined) {

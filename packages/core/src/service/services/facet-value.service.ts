@@ -274,7 +274,7 @@ export class FacetValueService {
     }
 
     async update(ctx: RequestContext, input: UpdateFacetValueInput): Promise<Translated<FacetValue>> {
-        // Ensure the entity belongs to the active channel, and that the context may edit it.
+        // Ensure the entity belongs to the active store, and that the context may edit it.
         const existing = await this.getReadableOrThrow(ctx, input.id);
         await this.ownerAccessChecker.assertCanEdit(ctx, existing, [
             Permission.UpdateCatalog,
@@ -376,7 +376,7 @@ export class FacetValueService {
                 .leftJoin('product.channels', 'product_channel')
                 .andWhere('product_channel.id = :channelId')
                 .setParameter('channelId', channelId);
-            this.channelAssignmentService.restrictToChannel(
+            this.channelAssignmentService.restrictToStoreMembers(
                 consumingVariantsQb,
                 ProductVariant,
                 'variant',

@@ -38,9 +38,10 @@ export class JobEntityResolver {
             const session = ctx._session as Record<string, any> | undefined;
             copy.ctx = {
                 ...pick(ctx, ['_apiType', '_languageCode', '_authorizedAsOwnerOnly', '_isAuthorized']),
-                // Only the identifying fields: the full Channel can carry custom fields which
-                // are restricted by permission or internal.
-                _channel: ctx._channel ? pick(ctx._channel, ['id', 'code', 'token']) : {},
+                // Only the identifying fields of the Store (or, in a job queued before v4.0, of the
+                // Channel)
+                ...(ctx._store ? { _store: pick(ctx._store, ['id', 'code']) } : {}),
+                ...(ctx._channel ? { _channel: pick(ctx._channel, ['id', 'code']) } : {}),
                 _session: session
                     ? {
                           ...omit(session, ['token']),

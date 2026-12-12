@@ -28,6 +28,7 @@ import {
     buildCreateVariantInput,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
 } from './variant-generation-fields.js';
@@ -108,7 +109,7 @@ function GenerateMissingVariantsForm({
     onSuccess: () => void;
 }>) {
     const { t } = useLingui();
-    const { defaultLanguageCode, currencyCode } = useVariantGenerationDefaults();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults();
 
     const { existing, missing } = useMemo(
         () =>
@@ -141,6 +142,7 @@ function GenerateMissingVariantsForm({
                     productId,
                     productName,
                     languageCode: defaultLanguageCode,
+                    pricing,
                 }),
             );
 
@@ -174,6 +176,7 @@ function GenerateMissingVariantsForm({
     return (
         <Form {...form}>
             <div className="space-y-4">
+                <VariantPriceCurrencyPicker pricing={pricing} />
                 {/* Cap the table height so a large grid (e.g. 3 groups × 5 options = 125 rows)
                     scrolls internally and the footer's Create button stays on screen. */}
                 <div className="max-h-[60vh] overflow-y-auto rounded-md border border-border">
@@ -235,6 +238,7 @@ function GenerateMissingVariantsForm({
                                         control={form.control}
                                         variantId={variant.id}
                                         currency={currencyCode}
+                                        stockDisabled={!pricing.sendsStock}
                                     />
                                 </TableRow>
                             ))}

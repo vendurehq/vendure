@@ -9,7 +9,6 @@ import { ZoneSelector } from '@/vdb/components/shared/zone-selector.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Input } from '@/vdb/components/ui/input.js';
 import { Switch } from '@/vdb/components/ui/switch.js';
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import {
     CustomFieldsPageBlock,
@@ -99,9 +98,7 @@ function StoreDetailPage() {
                             control={form.control}
                             name="code"
                             label={<Trans>Code</Trans>}
-                            render={({ field }) => (
-                                <Input {...field} disabled={entity?.code === DEFAULT_CHANNEL_CODE} />
-                            )}
+                            render={({ field }) => <Input {...field} />}
                         />
                         <FormFieldWrapper
                             control={form.control}

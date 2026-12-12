@@ -3,7 +3,7 @@ import { EntityMetadata, QueryRunner } from 'typeorm';
 import {
     PURE_SELLER_KIND,
     SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
+} from './seller-channel-record';
 
 import { MigrationSql } from './migration-sql';
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';

@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
-    AssignStockLocationsToChannelInput,
     CreateStockLocationInput,
     DeleteStockLocationInput,
     DeletionResponse,
     DeletionResult,
     Permission,
-    RemoveStockLocationsFromChannelInput,
     UpdateStockLocationInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -34,6 +32,7 @@ import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus, StockLocationEvent } from '../../event-bus/index';
+import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
 import {
@@ -46,7 +45,6 @@ import { isInStockLocationList } from '../helpers/utils/stock-location-list';
 import { getReadStoreId } from '../helpers/utils/store-scope';
 import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 
-import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
 
 /**
@@ -61,7 +59,6 @@ export class StockLocationService {
     constructor(
         private requestContextService: RequestContextService,
         private connection: TransactionalConnection,
-        private channelService: ChannelService,
         private roleService: RoleService,
         private listQueryBuilder: ListQueryBuilder,
         private configService: ConfigService,
@@ -69,6 +66,7 @@ export class StockLocationService {
         private customFieldRelationService: CustomFieldRelationService,
         private eventBus: EventBus,
         private ownerAccessChecker: OwnerAccessChecker,
+        private channelAssignmentService: ChannelAssignmentService,
     ) {}
 
     async initStockLocations() {
@@ -81,8 +79,8 @@ export class StockLocationService {
      * or is assigned to, narrowed by the list of its Market and the list of its SalesChannel. An
      * empty list narrows nothing. With a `sellerId`, those which serve that Seller's offer in the
      * request's Store instead (see `getOfferStockLocationIds()`). A Seller context which names no
-     * Store gets the locations of its Seller, and a global context which names no Store gets every
-     * location.
+     * Store gets the locations of its Seller. A global context which names no Store makes no sales,
+     * and throws.
      *
      * @since 4.0.0
      */
@@ -444,27 +442,28 @@ export class StockLocationService {
 
     /**
      * @description
-     * Assigns multiple StockLocations to the specified Channel. Requires the `UpdateStockLocation`
-     * permission on the target channel.
+     * Assigns StockLocations to the Store. Requires the `UpdateStockLocation` permission in the
+     * Store.
+     *
+     * @since 4.0.0
      */
-    async assignStockLocationsToChannel(
+    async assignStockLocationsToStore(
         ctx: RequestContext,
-        input: AssignStockLocationsToChannelInput,
+        stockLocationIds: ID[],
+        storeId: ID,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdateStockLocation],
-        );
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
+            Permission.UpdateStockLocation,
+        ]);
         if (!hasPermission) {
             throw new ForbiddenError();
         }
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
-        const stockLocations = await this.findReadable(ctx, input.stockLocationIds);
+        const stockLocations = await this.findReadable(ctx, stockLocationIds);
         for (const stockLocation of stockLocations) {
             await this.assertCanEdit(ctx, stockLocation, Permission.UpdateStockLocation);
-            await this.channelService.assignToChannels(ctx, StockLocation, stockLocation.id, [
-                input.channelId,
+            await this.channelAssignmentService.assignToStores(ctx, StockLocation, stockLocation.id, [
+                storeId,
             ]);
         }
         return this.findReadable(
@@ -475,29 +474,26 @@ export class StockLocationService {
 
     /**
      * @description
-     * Removes multiple StockLocations from the specified Channel. Requires the `DeleteStockLocation`
-     * permission on the target channel. StockLocations cannot be removed from the default channel.
+     * Removes StockLocations from the Store. Requires the `DeleteStockLocation` permission in the
+     * Store. A StockLocation cannot be removed from the Store which owns it.
+     *
+     * @since 4.0.0
      */
-    async removeStockLocationsFromChannel(
+    async removeStockLocationsFromStore(
         ctx: RequestContext,
-        input: RemoveStockLocationsFromChannelInput,
+        stockLocationIds: ID[],
+        storeId: ID,
     ): Promise<StockLocation[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.DeleteStockLocation],
-        );
+        const hasPermission = await this.roleService.userHasAnyPermissionsOn(ctx, { storeId }, [
+            Permission.DeleteStockLocation,
+        ]);
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
-        const stockLocations = await this.findReadable(ctx, input.stockLocationIds);
+        const stockLocations = await this.findReadable(ctx, stockLocationIds);
         // The owner Store keeps its locations: its row holds their Store-scoped custom fields
-        const removedStoreId = input.channelId;
+        const removedStoreId = storeId;
         if (
             stockLocations.some(
                 location =>
@@ -516,8 +512,8 @@ export class StockLocationService {
         }
         for (const stockLocation of stockLocations) {
             await this.assertCanEdit(ctx, stockLocation, Permission.DeleteStockLocation);
-            await this.channelService.removeFromChannels(ctx, StockLocation, stockLocation.id, [
-                input.channelId,
+            await this.channelAssignmentService.removeFromStores(ctx, StockLocation, stockLocation.id, [
+                storeId,
             ]);
         }
         return this.findReadable(

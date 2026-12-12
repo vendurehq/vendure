@@ -96,8 +96,8 @@ export class CustomFieldRelationService {
      * @description
      * Writes the values of the entity's Store-scoped custom fields (see the `scope`
      * custom field option) from `customFieldsInput` to its assignment row in the given Store
-     * (defaults to the active Store; for an entity whose assignment rows are per Channel, the
-     * active Channel). A global Product, ProductVariant or Collection which is in the Store without
+     * (defaults to the active Store; for an entity whose assignment rows are per Store, the
+     * active Store). A global Product, ProductVariant or Collection which is in the Store without
      * a row, as in a Store whose `globalCatalog` is `ALL`, gets a row. {@link updateRelations}
      * calls this; services which save custom field input without calling {@link updateRelations}
      * must call it after the entity is assigned to the Store.
@@ -173,7 +173,7 @@ export class CustomFieldRelationService {
         ctx: RequestContext,
         field: RelationCustomFieldConfig,
         idOrIds: unknown,
-        // The Store (or Channel) the value is written for; its targets must be in it
+        // The Store the value is written for; its targets must be in it
         channelId?: ID,
     ): Promise<VendureEntity | VendureEntity[] | null | undefined> {
         if (idOrIds === null) {
@@ -193,13 +193,13 @@ export class CustomFieldRelationService {
      * @description
      * Throws an {@link EntityNotFoundError} if any of the given ids does not belong to an entity
      * of the type the relation custom field points at. If that type is ChannelAware, the entity
-     * must also be assigned to the active Channel, and if it is StoreAware or a Store record, it
+     * must also be assigned to the active Store, and if it is StoreAware or a Store record, it
      * must be in the active Store (except in a global admin context). `null` and `undefined` pass, since they clear or
      * leave alone the relation.
      *
      * Without this check, an unknown id on a single relation fails as a raw foreign key error from
      * the database, an unknown id in a list relation is silently dropped, and a relation can link
-     * to an entity of a Channel the caller has no access to.
+     * to an entity of a Store the caller has no access to.
      */
     async assertRelationsExist(
         ctx: RequestContext,
@@ -218,8 +218,8 @@ export class CustomFieldRelationService {
 
     /**
      * Loads the target entities with the given ids. A ChannelAware target is limited to the given
-     * Channel, by default the active one. A StoreAware target or a Store record is limited to the
-     * Store of the given Channel, or without one to the Store a read in the context sees (see
+     * Store, by default the active one. A StoreAware target or a Store record is limited to the
+     * given Store, or without one to the Store a read in the context sees (see
      * `getReadStoreId()`). A PoolScoped target is limited to the pool a read in the context sees
      * (see `getReadPoolId()`). It throws an
      * {@link EntityNotFoundError} for the first id which matches none. One query either way, so
@@ -254,10 +254,9 @@ export class CustomFieldRelationService {
             // A global context without a Store links to the entities of every Store
             const storeId = channelId ?? getCatalogStoreIdOfRead(ctx);
             if (storeId != null) {
-                this.channelAssignmentService.restrictToChannel(qb, field.entity, 'target', storeId);
+                this.channelAssignmentService.restrictToStoreMembers(qb, field.entity, 'target', storeId);
             }
         } else if (scope.order) {
-            // Each Channel has a Store with the same id, so the Channel's id is its Store's id
             if (channelId != null) {
                 restrictToStore(qb, 'storeRecord', 'target', channelId);
             } else {
@@ -269,7 +268,6 @@ export class CustomFieldRelationService {
                 restrictToStoreStockLocations(qb, 'target', storeId);
             }
         } else if (scope.storeScope) {
-            // Each Channel has a Store with the same id, so the Channel's id is its Store's id
             const storeId = channelId ?? getReadStoreId(ctx);
             if (storeId != null) {
                 restrictToStore(qb, scope.storeScope, 'target', storeId);

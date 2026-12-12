@@ -16,7 +16,7 @@ import { getReadableOwners } from './owner-scope';
  *
  * `groupAlias` is the alias of the ProductOptionGroup in the query. Lists and single lookups use
  * this one condition, so that a list never leaves out a group which can be fetched by id. It is
- * `readableOptionGroupCondition()`, which a read in a Store's Channel uses too.
+ * `readableOptionGroupCondition()`, which a read in a Store uses too.
  *
  * @internal
  */

@@ -70,7 +70,7 @@ export class CollectionEntityResolver {
     ): Promise<PaginatedList<Translated<ProductVariant>>> {
         const { options } = this.idArgumentDecoder.decode(info, args);
         // In the Shop API, getVariantsByCollectionId() only returns variants available in the active
-        // Channel (see ChannelEnabledChecker)
+        // Store (see ChannelEnabledChecker)
         return this.productVariantService.getVariantsByCollectionId(ctx, collection.id, options, relations);
     }
 

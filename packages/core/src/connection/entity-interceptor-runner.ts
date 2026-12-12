@@ -115,8 +115,8 @@ export class EntityInterceptorRunner {
      * query runner.
      *
      * A query runner has one such manager, as it has one `manager`, so a nested transaction gets
-     * the manager of the transaction around it. Code such as the Channel cache of the
-     * ChannelService tells transactions apart by their manager.
+     * the manager of the transaction around it. Code such as the Store cache of the
+     * StoreService tells transactions apart by their manager.
      */
     managerOf(queryRunner: QueryRunner): EntityManager {
         if (!this.hasInterceptors) {

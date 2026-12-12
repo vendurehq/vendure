@@ -131,7 +131,7 @@ function computeSellerReadShape(metadata: EntityMetadata): SellerReadShape {
  * @description
  * True if the context reads only the rows of its Seller: a Seller context. The Store-scoped
  * helpers of the {@link TransactionalConnection} and the {@link ListQueryBuilder} then limit their
- * reads with {@link restrictToSellerRows} instead of the Store or Channel they are given.
+ * reads with {@link restrictToSellerRows} instead of the Store they are given.
  *
  * @internal
  */

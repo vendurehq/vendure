@@ -2,7 +2,7 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, Index, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import type { RequestContext } from '../../api/common/request-context';
-import { ChannelAware, Owned } from '../../common/types/common-types';
+import { Owned } from '../../common/types/common-types';
 import { LocaleString, Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
@@ -10,7 +10,6 @@ import {
     ChannelCustomFieldsOptions,
     readChannelCustomFields,
 } from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { CustomFacetFields } from '../custom-entity-fields';
 import { FacetValue } from '../facet-value/facet-value.entity';
 import { OwnerColumns } from '../owner/owner-columns.decorator';
@@ -34,7 +33,7 @@ import { FacetTranslation } from './facet-translation.entity';
 @OwnerColumns()
 @Index(['code', 'ownerScopeKey'], { unique: true })
 @Entity()
-export class Facet extends VendureEntity implements Translatable, HasCustomFields, ChannelAware, Owned {
+export class Facet extends VendureEntity implements Translatable, HasCustomFields, Owned {
     constructor(input?: DeepPartial<Facet>) {
         super(input);
     }
@@ -73,9 +72,9 @@ export class Facet extends VendureEntity implements Translatable, HasCustomField
 
     /**
      * @description
-     * Returns the values of the Facet's Store-scoped custom fields in a Channel, or `undefined` if
-     * it is not assigned to that Channel. A Facet loaded with a RequestContext already has the
-     * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * Returns the values of the Facet's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not assigned to that Store. A Facet loaded with a RequestContext already has the
+     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
@@ -86,15 +85,4 @@ export class Facet extends VendureEntity implements Translatable, HasCustomField
     ): Promise<Partial<CustomFacetFields> | undefined> {
         return readChannelCustomFields(ctx, Facet, this, options);
     }
-
-    @ManyToMany(type => Channel, channel => channel.facets)
-    // The rows of FacetStore, which hold the Store-scoped custom field values: each Store has the id
-    // of the Channel it mirrors. They do not say where the Facet can be read.
-    @JoinTable({
-        name: 'facet_store',
-        joinColumn: { name: 'facetId' },
-        inverseJoinColumn: { name: 'storeId' },
-        synchronize: false,
-    })
-    channels: Channel[];
 }

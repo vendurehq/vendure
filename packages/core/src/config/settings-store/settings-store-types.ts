@@ -149,15 +149,15 @@ export type SettingsStoreFields = {
  * context may name a Store, but does not act for it. A context without a Store, such as a Seller
  * context which names none, has no Store whose values it could share.
  */
-function getSharedStoreScopeId(ctx: RequestContext, scopeName: 'store' | 'channel'): ID {
+function getSharedStoreScopeId(ctx: RequestContext): ID {
     if (ctx.isSellerContext) {
         throw new UserInputError(
-            `SettingsStoreScopes.${scopeName} is not available in a Seller context, which does not act for a Store`,
+            'SettingsStoreScopes.store is not available in a Seller context, which does not act for a Store',
         );
     }
     if (ctx.store?.id == null) {
         throw new UserInputError(
-            `SettingsStoreScopes.${scopeName} requires a Store-scoped RequestContext (not available in a global context)`,
+            'SettingsStoreScopes.store requires a Store-scoped RequestContext (not available in a global context)',
         );
     }
     return ctx.store.id;
@@ -213,7 +213,7 @@ export const SettingsStoreScopes = {
      *
      * @since 4.0.0
      */
-    store: ({ ctx }: { ctx: RequestContext }): string => `store:${getSharedStoreScopeId(ctx, 'store')}`,
+    store: ({ ctx }: { ctx: RequestContext }): string => `store:${getSharedStoreScopeId(ctx)}`,
 
     /**
      * @description
@@ -235,27 +235,6 @@ export const SettingsStoreScopes = {
         }
         return `user:${ctx.activeUserId}:store:${ctx.store.id}`;
     },
-
-    /**
-     * @description
-     * Channel-specific scoping - separate values per channel.
-     *
-     * @deprecated Use `store`. The key is `channel:<id>`, where the id is that of the Store. Like
-     * `store`, it throws in a context without a Store and in a Seller context.
-     */
-    // TODO(v4-channels P11-2): remove legacy channel scope after cutover.
-    channel: ({ ctx }: { ctx: RequestContext }): string => `channel:${getSharedStoreScopeId(ctx, 'channel')}`,
-
-    /**
-     * @description
-     * User and channel specific scoping - separate values per user per channel.
-     *
-     * @deprecated Use `userAndStore`. The key is `user:<userId>:channel:<id>`, where the id is that
-     * of the Store, or empty in a context without one.
-     */
-    userAndChannel: ({ ctx }: { ctx: RequestContext }): string =>
-        // TODO(v4-channels P11-2): remove legacy userAndChannel scope after cutover.
-        `user:${ctx.activeUserId || ''}:channel:${ctx.store?.id ?? ''}`,
 };
 
 /**

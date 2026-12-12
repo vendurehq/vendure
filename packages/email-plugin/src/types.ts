@@ -416,7 +416,7 @@ export interface EmailTemplateConfig {
     storeCode?: string | 'default';
     /**
      * @description
-     * Specifies the Store (formerly Channel) code to which this configuration will apply. If set to `'default'`,
+     * Specifies the Store code to which this configuration will apply. If set to `'default'`,
      * it will be applied to all Stores.
      *
      * @deprecated Use `storeCode` or a custom {@link TemplateLoader} instead.

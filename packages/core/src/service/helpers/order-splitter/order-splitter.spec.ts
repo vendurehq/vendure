@@ -2,7 +2,6 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
@@ -13,16 +12,12 @@ import { OrderSplitter } from './order-splitter';
 
 describe('OrderSplitter', () => {
     /**
-     * A repository for every entity: `save` returns the entity with an id, the aggregate Order is in
-     * the Channels 1 (default) and 2 (its Store), and Seller 5 has the legacy Channel 3, which the
-     * seller Orders do not get.
+     * A repository for every entity: `save` returns the entity with an id.
      */
     function createConnection(save: (entity: any) => any = entity => ({ ...entity, id: 'new' })) {
         return {
             getRepository: () => ({
                 save: async (entity: any) => save(entity),
-                findOne: async () => ({ channels: [new Channel({ id: 1 }), new Channel({ id: 2 })] }),
-                find: async (options: any) => (options.where.sellerId === 5 ? [new Channel({ id: 3 })] : []),
                 createQueryBuilder: () => ({
                     relation: () => ({ of: () => ({ add: async () => undefined }) }),
                 }),
@@ -110,8 +105,6 @@ describe('OrderSplitter', () => {
 
         expect(savedOrders).toHaveLength(1);
         expect(savedOrders[0]).toMatchObject({ storeId: 2, marketId: 7, salesChannelId: 8, sellerId: 5 });
-        // The aggregate's Channels only: a Seller's admin reads the seller Order by its sellerId
-        expect(savedOrders[0].channels.map(c => c.id)).toEqual([1, 2]);
         // OrderService scopes the context to the seller Order's Store and Market
         expect(pricedIn).toEqual([aggregateCtx]);
     });

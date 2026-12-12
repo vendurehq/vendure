@@ -15,8 +15,7 @@ type Mutation {
     """
     createSalesChannel(input: CreateSalesChannelInput!): SalesChannel!
     """
-    Update a SalesChannel. The default SalesChannel of a Store is the SalesChannel of the Store's
-    Channel, so its code and token are changed on the Channel. Since 4.0.0
+    Update a SalesChannel. Since 4.0.0
     """
     updateSalesChannel(input: UpdateSalesChannelInput!): SalesChannel!
     "Delete a SalesChannel. A Store's default SalesChannel can't be deleted. Since 4.0.0"

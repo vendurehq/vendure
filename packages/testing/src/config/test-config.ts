@@ -13,7 +13,17 @@ import { TestingAssetPreviewStrategy } from './testing-asset-preview-strategy';
 import { TestingAssetStorageStrategy } from './testing-asset-storage-strategy';
 import { TestingEntityIdStrategy } from './testing-entity-id-strategy';
 
-export const E2E_DEFAULT_CHANNEL_TOKEN = 'e2e-default-channel';
+/**
+ * The token of the SalesChannel of the first Store in an e2e test server.
+ *
+ * @since 4.0.0
+ */
+export const E2E_DEFAULT_SALES_CHANNEL_TOKEN = 'e2e-default-channel';
+
+/**
+ * @deprecated Use `E2E_DEFAULT_SALES_CHANNEL_TOKEN`.
+ */
+export const E2E_DEFAULT_CHANNEL_TOKEN = E2E_DEFAULT_SALES_CHANNEL_TOKEN;
 
 const logger = process.env.LOG ? new DefaultLogger() : new NoopLogger();
 
@@ -49,7 +59,7 @@ export const testConfig: Required<VendureConfig> = mergeConfig(defaultConfig, {
         shopApiPath: SHOP_API_PATH,
         cors: true,
     },
-    defaultChannelToken: E2E_DEFAULT_CHANNEL_TOKEN,
+    defaultSalesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     authOptions: {
         tokenMethod: 'bearer',
         requireVerification: true,

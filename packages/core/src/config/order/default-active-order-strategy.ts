@@ -45,7 +45,7 @@ export class DefaultActiveOrderStrategy implements ActiveOrderStrategy {
         }
         // The active Order belongs to a Store: the Session's Order counts only in its own Store,
         // whichever SalesChannel of the Store the request comes through
-        // TODO(v4-channels P6-6): provisional: a Session's Order of another Store is not used, so an anonymous Session starts a new cart there.
+        // A Session's Order of another Store is not used, so an anonymous Session starts a new cart there.
         let order =
             ctx.session.activeOrderId && ctx.store
                 ? await this.connection.getRepository(ctx, Order).findOne({

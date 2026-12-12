@@ -64,7 +64,7 @@ export enum ListingStatus {
 })
 @Index(['productVariantId', 'storeId', 'sellerScopeKey'], { unique: true })
 @Index(['storeId', 'productVariantId'])
-// For ChannelService.sellerSellsInStore(): Listing exists({ sellerId, storeId, status: APPROVED })
+// For StoreService.sellerSellsInStore(): Listing exists({ sellerId, storeId, status: APPROVED })
 @Index(['sellerId', 'status', 'storeId'])
 export class Listing extends VendureEntity {
     constructor(input?: DeepPartial<Listing>) {

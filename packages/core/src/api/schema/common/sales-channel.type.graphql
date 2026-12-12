@@ -12,7 +12,7 @@ type SalesChannel implements Node {
     code: String!
     "The token which Shop API requests send to name the SalesChannel"
     token: String!
-    "True for the Store's default SalesChannel, the SalesChannel of its Channel"
+    "True for the Store's default SalesChannel"
     isDefault: Boolean!
     "The Market of requests which name none. One of the allowed Markets"
     defaultMarket: Market

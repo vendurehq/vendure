@@ -55,18 +55,6 @@ type Mutation {
 
     "Delete multiple ProductVariants"
     deleteProductVariants(ids: [ID!]!): [DeletionResponse!]!
-
-    "Assigns all ProductVariants of Product to the specified Channel"
-    assignProductsToChannel(input: AssignProductsToChannelInput!): [Product!]!
-
-    "Removes all ProductVariants of Product from the specified Channel"
-    removeProductsFromChannel(input: RemoveProductsFromChannelInput!): [Product!]!
-
-    "Assigns ProductVariants to the specified Channel"
-    assignProductVariantsToChannel(input: AssignProductVariantsToChannelInput!): [ProductVariant!]!
-
-    "Removes ProductVariants from the specified Channel"
-    removeProductVariantsFromChannel(input: RemoveProductVariantsFromChannelInput!): [ProductVariant!]!
 }
 
 input StockMovementListOptions {
@@ -110,7 +98,7 @@ input ProductTranslationInput {
 input CreateProductInput {
     featuredAssetId: ID
     enabled: Boolean
-    "Sets whether it is enabled in the active Channel. Defaults to `true`."
+    "Sets whether it is enabled in the active Store. Defaults to `true`."
     enabledInChannel: Boolean
     assetIds: [ID!]
     facetValueIds: [ID!]
@@ -122,7 +110,7 @@ input CreateProductInput {
 input UpdateProductInput {
     id: ID!
     enabled: Boolean
-    "Sets whether it is enabled in the active Channel. If not set, it is left unchanged."
+    "Sets whether it is enabled in the active Store. If not set, it is left unchanged."
     enabledInChannel: Boolean
     featuredAssetId: ID
     assetIds: [ID!]
@@ -158,15 +146,14 @@ input StockLevelInput {
     trackInventory: GlobalFlag
 }
 
-
 input CreateProductVariantPriceInput {
     currencyCode: CurrencyCode!
     price: Money!
 }
 
 """
-Used to set up update the price of a ProductVariant in a particular Channel.
-If the `delete` flag is `true`, the price will be deleted for the given Channel.
+Used to set up update the price of a ProductVariant in a particular Market.
+If the `delete` flag is `true`, the price will be deleted for the given Market.
 """
 input UpdateProductVariantPriceInput {
     currencyCode: CurrencyCode!
@@ -177,17 +164,27 @@ input UpdateProductVariantPriceInput {
 input CreateProductVariantInput {
     productId: ID!
     enabled: Boolean
-    "Sets whether it is enabled in the active Channel. Defaults to `true`."
+    "Sets whether it is enabled in the active Store. Defaults to `true`."
     enabledInChannel: Boolean
     translations: [ProductVariantTranslationInput!]!
     facetValueIds: [ID!]
     sku: String!
+    """
+    The price in the active Market's currency. In a global context without a Store, it is in the
+    currency of the default Market of the Store which owns the Product, and it is refused for a
+    global Product: pass it in `prices` with its currency.
+    """
     price: Money
     prices: [CreateProductVariantPriceInput]
     taxCategoryId: ID
     optionIds: [ID!]
     featuredAssetId: ID
     assetIds: [ID!]
+    """
+    The stock on hand in the default StockLocation of the active Store. In a global context without
+    a Store, that of the Store which owns the Product; for a global Product only 0 is accepted:
+    pass `stockLevels`.
+    """
     stockOnHand: Int
     stockLevels: [StockLevelInput!]
     outOfStockThreshold: Int
@@ -198,7 +195,7 @@ input CreateProductVariantInput {
 input UpdateProductVariantInput {
     id: ID!
     enabled: Boolean
-    "Sets whether it is enabled in the active Channel. If not set, it is left unchanged."
+    "Sets whether it is enabled in the active Store. If not set, it is left unchanged."
     enabledInChannel: Boolean
     translations: [ProductVariantTranslationInput!]
     facetValueIds: [ID!]
@@ -206,7 +203,9 @@ input UpdateProductVariantInput {
     sku: String
     taxCategoryId: ID
     """
-    Sets the price for the ProductVariant in the Channel's default currency
+    The price in the active Market's currency. In a global context without a Store, it is in the
+    currency of the default Market of the Store which owns the Product, and it is refused for a
+    global Product: pass it in `prices` with its currency.
     """
     price: Money
     """
@@ -215,43 +214,16 @@ input UpdateProductVariantInput {
     prices: [UpdateProductVariantPriceInput!]
     featuredAssetId: ID
     assetIds: [ID!]
+    """
+    The stock on hand in the default StockLocation of the active Store. In a global context without
+    a Store, that of the Store which owns the Product; for a global Product only 0 is accepted:
+    pass `stockLevels`.
+    """
     stockOnHand: Int
     stockLevels: [StockLevelInput!]
     outOfStockThreshold: Int
     useGlobalOutOfStockThreshold: Boolean
     trackInventory: GlobalFlag
-}
-
-input AssignProductsToChannelInput {
-    productIds: [ID!]!
-    channelId: ID!
-    priceFactor: Float
-    """
-    Sets whether they are enabled in the target Channel. If not set, newly assigned entities copy
-    the value from the active Channel, and already assigned ones are left unchanged.
-    """
-    enabledInChannel: Boolean
-}
-
-input RemoveProductsFromChannelInput {
-    productIds: [ID!]!
-    channelId: ID!
-}
-
-input AssignProductVariantsToChannelInput {
-    productVariantIds: [ID!]!
-    channelId: ID!
-    priceFactor: Float
-    """
-    Sets whether they are enabled in the target Channel. If not set, newly assigned entities copy
-    the value from the active Channel, and already assigned ones are left unchanged.
-    """
-    enabledInChannel: Boolean
-}
-
-input RemoveProductVariantsFromChannelInput {
-    productVariantIds: [ID!]!
-    channelId: ID!
 }
 
 type ProductOptionInUseError implements ErrorResult {

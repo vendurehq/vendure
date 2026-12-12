@@ -6,6 +6,7 @@ import { applyOwnerFilter } from '../../../connection/owner-filter';
 import { EntityOwner } from '../../../connection/types';
 import { AssetUsage } from '../../../entity/asset/asset-usage';
 import { Asset } from '../../../entity/asset/asset.entity';
+import { getStoreAssignmentOf } from '../../../entity/channel-assignment/channel-assignment-registry';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { PaymentMethod } from '../../../entity/payment-method/payment-method.entity';
@@ -31,7 +32,7 @@ import { getStoreScope, StoreScope } from '../utils/store-scope';
 export interface RelationTargetScope {
     /**
      * The target has a `channels` relation, or is listed in Stores (a ProductVariant). Only entities
-     * in the active Channel, or its Store, can be linked, and only those are returned. The catalog
+     * in the active Store, or its Store, can be linked, and only those are returned. The catalog
      * entities which are read by owner only, such as a Facet or an Asset, and the Promotions,
      * ShippingMethods and PaymentMethods, are `owned` instead, an Order is `order`, and a
      * StockLocation is `stockLocation`.
@@ -54,7 +55,7 @@ export interface RelationTargetScope {
     softDeletable: boolean;
     /**
      * The target is a Product or ProductVariant. The Shop API returns only those available in the
-     * active Channel (see `ChannelEnabledChecker`).
+     * active Store (see `ChannelEnabledChecker`).
      */
     channelEnabled: boolean;
     /**
@@ -92,7 +93,7 @@ export interface RelationTargetScope {
     customerVisibility: boolean;
 }
 
-/** The commerce entities which an owner Store or Seller scopes, rather than their Channel rows. */
+/** The commerce entities which an owner Store or Seller scopes, rather than their Store rows. */
 const OWNED_COMMERCE_ENTITIES: Array<Type<any>> = [Promotion, ShippingMethod, PaymentMethod];
 
 function extendsOrIs(type: Type<any>, base: Type<any>): boolean {
@@ -120,13 +121,13 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
               : undefined;
         const order = extendsOrIs(entity, Order);
         const stockLocation = extendsOrIs(entity, StockLocation);
-        // Their Channel rows decide nothing: the owner decides where they apply
+        // Their Store rows decide nothing: the owner decides where they apply
         const readByOwner =
             isCatalogEntityReadByOwner(entity) || OWNED_COMMERCE_ENTITIES.some(t => extendsOrIs(entity, t));
         // A StockLocation's `stock_location_store` rows say which Stores it serves, also when disabled
         const channelAware =
             !stockLocation &&
-            ((metadata.relations.some(r => r.propertyPath === 'channels') && !readByOwner && !order) ||
+            ((!!getStoreAssignmentOf(entity) && !readByOwner && !order) ||
                 !!getStoreCatalogAssignment(entity));
         scope = {
             channelAware,

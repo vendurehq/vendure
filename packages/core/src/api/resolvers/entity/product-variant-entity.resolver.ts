@@ -10,9 +10,8 @@ import { GraphQLResolveInfo } from 'graphql';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { CacheKey } from '../../../common/constants';
 import { Translated } from '../../../common/types/locale-types';
-import { idsAreEqual } from '../../../common/utils';
 import { ProductVariantOffer } from '../../../config/catalog/offer-selection-strategy';
-import { Asset, Channel, FacetValue, Product, ProductOption, StockLevel, TaxRate } from '../../../entity';
+import { Asset, FacetValue, Product, ProductOption, StockLevel, TaxRate } from '../../../entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { StockMovement } from '../../../entity/stock-movement/stock-movement.entity';
@@ -37,11 +36,7 @@ import { RequestContext } from '../../common/request-context';
 import { Api } from '../../decorators/api.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 
-import {
-    resolveChannelsOfMember,
-    resolveEnabledInStore,
-    resolveStoreIdsOfMember,
-} from './store-membership-fields';
+import { resolveEnabledInStore, resolveStoreIdsOfMember } from './store-membership-fields';
 
 /**
  * The parent object of the GraphQL `Offer` type: an offer with its variant.
@@ -125,8 +120,11 @@ export class ProductVariantEntityResolver {
     async currencyCode(
         @Ctx() ctx: RequestContext,
         @Parent() productVariant: ProductVariant,
-    ): Promise<CurrencyCode> {
-        return this.productVariantService.hydratePriceFields(ctx, productVariant, 'currencyCode');
+    ): Promise<CurrencyCode | null> {
+        // A context without a Market has no currency
+        return (
+            (await this.productVariantService.hydratePriceFields(ctx, productVariant, 'currencyCode')) ?? null
+        );
     }
 
     @ResolveField()
@@ -307,18 +305,6 @@ export class ProductVariantAdminEntityResolver {
             this.channelAssignmentService,
             ProductVariant,
             CacheKey.ProductVariantStoreIdsLoader,
-            productVariant.id,
-        );
-    }
-
-    @ResolveField()
-    channels(@Ctx() ctx: RequestContext, @Parent() productVariant: ProductVariant): Promise<Channel[]> {
-        return resolveChannelsOfMember(
-            ctx,
-            this.requestContextCache,
-            this.channelAssignmentService,
-            ProductVariant,
-            CacheKey.ProductVariantChannelsLoader,
             productVariant.id,
         );
     }

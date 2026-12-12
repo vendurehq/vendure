@@ -184,7 +184,7 @@ export class LocalTrustService implements OnApplicationBootstrap, OnApplicationS
             req,
             apiType: 'admin',
             user,
-            channelOrToken: salesChannelToken,
+            salesChannelToken,
             isGlobal: !salesChannelToken ? true : undefined,
             languageCode: getLanguageCodeFromQuery(req),
         });

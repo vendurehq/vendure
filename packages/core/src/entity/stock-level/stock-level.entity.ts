@@ -46,7 +46,7 @@ export class StockLevel extends VendureEntity implements HasCustomFields {
      * @description
      * Whether inventory is tracked for this ProductVariant at this StockLocation.
      * `INHERIT` defers to {@link ProductVariant}`.trackInventory`, which in turn defers to
-     * {@link Channel}`.trackInventory`. See {@link resolveTrackInventory}.
+     * {@link Store}`.trackInventory`. See {@link resolveTrackInventory}.
      *
      * @since 4.0.0
      */

@@ -5,6 +5,7 @@ import { QueryRunner } from 'typeorm';
 
 import { PermissionDefinition } from '../common/permission-definition';
 import { permissionAppliesAt } from '../common/permission-scopes';
+import { LEGACY_PERMISSIONS } from '../entity/role/role.entity';
 
 import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { DefaultChannelAssignments, qualifiedTableName } from './v4_0_role_assignments';
@@ -434,7 +435,16 @@ export async function previewRoleAssignmentMigration(
         }
         const permissions = (role.permissions ?? '')
             .split(',')
-            .filter(permission => permission && !permissionAppliesAt(permission, 'store', customPermissions));
+            // A v3 name is checked under its v4 name, and listed as the role has it
+            .filter(
+                permission =>
+                    permission &&
+                    !permissionAppliesAt(
+                        LEGACY_PERMISSIONS.get(permission) ?? permission,
+                        'store',
+                        customPermissions,
+                    ),
+            );
         return permissions.length
             ? [
                   {

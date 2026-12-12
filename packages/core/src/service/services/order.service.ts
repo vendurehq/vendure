@@ -120,7 +120,6 @@ import { isRetriableTransactionError } from '../../connection/is-retriable-trans
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { LockRowOptions, TransactionalConnection } from '../../connection/transactional-connection';
 import { withEagerRelationPaths } from '../../connection/with-eager-relation-paths';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Customer } from '../../entity/customer/customer.entity';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { HistoryEntry } from '../../entity/history-entry/history-entry.entity';
@@ -198,7 +197,6 @@ import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
 
 import { BuyerIdentityService } from './buyer-identity.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';
-import { ChannelService } from './channel.service';
 import { CountryService } from './country.service';
 import { CustomerService } from './customer.service';
 import { FulfillmentService } from './fulfillment.service';
@@ -212,6 +210,7 @@ import { SalesChannelService } from './sales-channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
 import { StockReservationService } from './stock-reservation.service';
+import { StoreService } from './store.service';
 
 /**
  * Thrown inside `cancelOrder` to roll back its transaction when the `Cancelled` transition is
@@ -329,7 +328,6 @@ export class OrderService implements OnApplicationBootstrap {
         private historyService: HistoryService,
         private promotionService: PromotionService,
         private eventBus: EventBus,
-        private channelService: ChannelService,
         private orderModifier: OrderModifier,
         private customFieldRelationService: CustomFieldRelationService,
         private requestCache: RequestContextCacheService,
@@ -342,6 +340,7 @@ export class OrderService implements OnApplicationBootstrap {
         private listingService: ListingService,
         private stockReservationService: StockReservationService,
         private salesChannelService: SalesChannelService,
+        private storeService: StoreService,
     ) {}
 
     /** @internal */
@@ -672,15 +671,6 @@ export class OrderService implements OnApplicationBootstrap {
                   .then(result => result ?? undefined);
     }
 
-    getOrderChannels(ctx: RequestContext, order: Order): Promise<Channel[]> {
-        return this.connection
-            .getRepository(ctx, Order)
-            .createQueryBuilder('order')
-            .relation('channels')
-            .of(order)
-            .loadMany();
-    }
-
     /**
      * @description
      * Returns any Order associated with the specified User's Customer account
@@ -724,7 +714,6 @@ export class OrderService implements OnApplicationBootstrap {
                 newOrder.customer = customer;
             }
         }
-        await this.channelService.assignToCurrentChannel(newOrder, ctx);
         const order = await this.connection.getRepository(ctx, Order).save(newOrder);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'created'));
         const transitionResult = await this.transitionToState(ctx, order.id, 'AddingItems');
@@ -738,7 +727,6 @@ export class OrderService implements OnApplicationBootstrap {
     async createDraft(ctx: RequestContext) {
         const newOrder = await this.createEmptyOrderEntity(ctx);
         newOrder.active = false;
-        await this.channelService.assignToCurrentChannel(newOrder, ctx);
         const order = await this.connection.getRepository(ctx, Order).save(newOrder);
         await this.eventBus.publish(new OrderEvent(ctx, order, 'created'));
         const transitionResult = await this.transitionToState(ctx, order.id, 'Draft');
@@ -903,7 +891,7 @@ export class OrderService implements OnApplicationBootstrap {
         const storeId = order.storeId ?? ctx.store?.id;
         const market =
             storeId != null &&
-            (await this.channelService.getStoreMarkets(ctx, storeId)).find(m => idsAreEqual(m.id, marketId));
+            (await this.storeService.getStoreMarkets(ctx, storeId)).find(m => idsAreEqual(m.id, marketId));
         if (!market) {
             throw new EntityNotFoundError('Market', marketId);
         }
@@ -1065,7 +1053,7 @@ export class OrderService implements OnApplicationBootstrap {
             // found, and is NOT_LISTED. A Seller's offer is listed by the Seller's Listing instead.
             const variantIdsOf = (offerLines: OrderLine[]) => unique(offerLines.map(checkedVariantIdOf));
             const relations = { product: true, taxCategory: true };
-            const shopVariants = await this.connection.findByIdsInChannel(
+            const shopVariants = await this.connection.findByIdsInStore(
                 orderCtx,
                 ProductVariant,
                 variantIdsOf(linesToCheck.filter(line => line.sellerId == null)),
@@ -1147,7 +1135,7 @@ export class OrderService implements OnApplicationBootstrap {
                 return lockedOrder;
             }
             const previousSalesChannelId = lockedOrder.salesChannelId ?? null;
-            // TODO(v4-channels P6-6): provisional: the Order moves to the request's SalesChannel and keeps its Market, rather than a new cart per SalesChannel.
+            // The Order moves to the request's SalesChannel and keeps its Market, rather than a new cart per SalesChannel.
             await this.connection
                 .getRepository(txCtx, Order)
                 .update(lockedOrder.id, { salesChannelId: salesChannel.id });
@@ -1765,7 +1753,7 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     /**
-     * Whether the variant is missing or not listed in the Channel. The Shop API reason of an
+     * Whether the variant is missing or not listed in the Store. The Shop API reason of an
      * ErrorResult cannot tell this from a missing price, so the merge asks for the internal one.
      */
     private async isNotListed(
@@ -3117,7 +3105,7 @@ export class OrderService implements OnApplicationBootstrap {
             // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
             const lineInput = input.lines.find(l => idsAreEqual(l.orderLineId, line.id))!;
 
-            // Judged in the Order's Channel, not the Channel of the Administrator fulfilling it.
+            // Judged in the Order's Store, not the Store of the Administrator fulfilling it.
             const orderCtx = await this.requestContextService.forOrder(ctx, line.order.id);
             const fulfillableStockLevel = await this.productVariantService.getFulfillableStockLevel(
                 orderCtx,
@@ -3430,8 +3418,8 @@ export class OrderService implements OnApplicationBootstrap {
         });
         // An empty `lines` array is a legitimate way to refund shipping or an arbitrary amount, but
         // it also means the PaymentOrderMismatchError check below has nothing to compare against.
-        // The Channel check is therefore the only thing which keeps the Payment (which is not
-        // ChannelAware) inside the caller's Channel, and it must run before the PaymentMethodHandler
+        // The Store check is therefore the only thing which keeps the Payment (which is not
+        // ChannelAware) inside the caller's Store, and it must run before the PaymentMethodHandler
         // is asked to move any money.
         await assertOrderIsVisible(ctx, this.connection, payment.order.id, 'Payment', input.paymentId);
         if (orders && orders.length && !idsAreEqual(payment.order.id, orders[0].id)) {
@@ -3943,7 +3931,7 @@ export class OrderService implements OnApplicationBootstrap {
         line: { productVariantId: ID; quantity: number; customFields?: any; sellerId?: ID | null },
     ): Promise<Order> {
         const fullOrder = await this.getOrderOrThrow(ctx, order.id);
-        // TODO(v4-channels P6-6): provisional: a guest line in another currency is dropped, since its price can't carry over; decide whether to keep it unpriced.
+        // A guest line in another currency is dropped, since its price can't carry over.
         if (guest.currencyCode !== fullOrder.currencyCode) {
             return order;
         }
@@ -3988,12 +3976,11 @@ export class OrderService implements OnApplicationBootstrap {
 
     /**
      * The context in which the saleable stock of an Order being edited is checked: the Order's
-     * Channel. The check on the transition to ArrangingPayment uses the Order's Channel too.
+     * Store. The check on the transition to ArrangingPayment uses the Order's Store too.
      *
-     * Every Order is also assigned to the default Channel, so an Administrator working in a global
-     * context can edit a draft Order of another Channel. In any other context, the Order being edited belongs
-     * to the Channel of the request, so the Order's Channels are not loaded: this keeps a query
-     * off every Shop API add-to-cart.
+     * An Administrator working in a global context can edit a draft Order of any Store. In any
+     * other context, the Order being edited belongs to the Store of the request, so the Order is
+     * not loaded again: this keeps a query off every Shop API add-to-cart.
      */
     private async getStockContextForOrderEdit(ctx: RequestContext, orderId: ID): Promise<RequestContext> {
         if (!ctx.isGlobal) {
@@ -4221,16 +4208,16 @@ export class OrderService implements OnApplicationBootstrap {
      *
      * Pass `options.recalculateShipping: false` to leave the Order's existing ShippingLine prices
      * untouched. This is needed when the Order's ShippingMethods cannot be resolved in the current
-     * Channel, e.g. for a seller Order whose ShippingLines were already calculated on the aggregate
+     * Store, e.g. for a seller Order whose ShippingLines were already calculated on the aggregate
      * Order. The existing shipping Promotion adjustments are then left in place too, unless
      * `options.recalculateShippingPromotions: true` is also passed, which revalidates them against
-     * the Promotions of the current Channel.
+     * the Promotions of the current Store.
      *
      * Note that `recalculateShipping: false` also leaves the ShippingLine's `taxLines` and
      * `listPriceIncludesTax` as they were, since both are produced by the ShippingMethod's
      * {@link ShippingCalculator} and that is only run when the prices are recalculated. The
-     * OrderLine taxes are still recalculated for the current Channel's tax zone, so an Order priced
-     * this way in a Channel which resolves to a different tax zone, or which has a different
+     * OrderLine taxes are still recalculated for the current Store's tax zone, so an Order priced
+     * this way in a Store which resolves to a different tax zone, or which has a different
      * `pricesIncludeTax` setting, ends up with its lines and its shipping taxed on different bases.
      * The built-in `defaultShippingCalculator` takes its tax rate from a ShippingMethod arg
      * rather than from the tax zone, so this only affects the `includesTax: 'auto'` setting and

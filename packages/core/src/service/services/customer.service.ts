@@ -249,7 +249,7 @@ export class CustomerService {
     /**
      * @description
      * Creates a new Customer, including creation of a new User. Customer permissions are
-     * derived from channel membership (see {@link CUSTOMER_PERMISSIONS}), so no Role is
+     * derived from store membership (see {@link CUSTOMER_PERMISSIONS}), so no Role is
      * involved.
      *
      * If the `password` argument is specified, the Customer will be immediately verified. If not,
@@ -287,7 +287,7 @@ export class CustomerService {
         ) {
             return new EmailAddressConflictAdminError();
         }
-        // TODO(v4-channels P5-2): provisional: creating a pool Customer who is not linked here links it, without changing its profile.
+        // Creating a pool Customer who is not linked here links it, without changing its profile.
         if (existingCustomer && existingUser) {
             // Linking reveals a Customer of another Store of the pool, which only an administrator
             // who may read the whole pool may see.
@@ -709,7 +709,7 @@ export class CustomerService {
 
     /**
      * Whether a verification, password reset or identifier change token may be redeemed on the
-     * active Channel. A token belongs to the Customer of the User it was issued to, and may only be
+     * active Store. A token belongs to the Customer of the User it was issued to, and may only be
      * redeemed in a Store of that Customer's pool. Checked before the token is redeemed, so that a
      * token from another pool changes nothing. An unknown token returns `true`, so that the normal
      * flow reports it as invalid.
@@ -754,7 +754,7 @@ export class CustomerService {
         const user = await this.userService.setPasswordResetToken(ctx, emailAddress);
         if (user) {
             // The User was found in the active CustomerPool, so its Customer may act on this
-            // Channel even if it has not joined it yet (it joins on its first authenticated request).
+            // Store even if it has not joined it yet (it joins on its first authenticated request).
             const customer = await this.findOneByUserId(ctx, user.id, false);
             if (!customer) {
                 throw new InternalServerError('error.cannot-locate-customer-for-user');
@@ -938,7 +938,7 @@ export class CustomerService {
             return false;
         }
         // The scope was checked before the token was redeemed, so the Customer is found even if it
-        // has not joined the active Channel yet.
+        // has not joined the active Store yet.
         const customer = await this.findOneByUserId(ctx, user.id, false);
         if (!customer) {
             return false;

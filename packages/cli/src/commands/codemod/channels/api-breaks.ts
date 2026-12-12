@@ -18,9 +18,8 @@ export const ApiMessages = {
         'The permission target is a Store, a Seller or global in v4: pass { storeId }, { sellerId } or ' +
         "'global'. A plain id is deprecated and read as a Store id.",
     currentUserChannels:
-        'CurrentUser.channels is deprecated: it lists every Channel the user holds permissions on, with the ' +
-        'global permissions added to each. Use scopes, which lists global, stores { storeId permissions } and ' +
-        'sellers { sellerId permissions }.',
+        'CurrentUser.channels was removed in v4. Use scopes, which lists global, stores { storeId permissions } ' +
+        'and sellers { sellerId permissions }.',
     splitOrderChannelId:
         'SplitOrderContents.channelId is replaced by sellerId, the Seller of the seller Order. ' +
         'The seller Order belongs to the Store and Market of the aggregate Order.',
@@ -28,8 +27,8 @@ export const ApiMessages = {
         'OrderSellerStrategy.setOrderLineSellerChannel() was removed in v4: the customer chooses the Seller ' +
         'of a line (the sellerId of addItemToOrder), and the line records it in OrderLine.sellerId.',
     externalAuthRoles:
-        'createAdministratorAndUser() grants each of roles at the scope of the active Channel in v4: ' +
-        'globally in a request to the default Channel, in its Store otherwise. To choose the scope, pass ' +
+        'createAdministratorAndUser() grants each of roles at the scope of the request in v4: ' +
+        'globally in a global context, in its Store otherwise. To choose the scope, pass ' +
         'roleAssignments: [{ role, scope }].',
     sessionCacheStrategy:
         'A SessionCacheStrategy must store the whole CachedSession: v4 adds user.globalPermissions, ' +

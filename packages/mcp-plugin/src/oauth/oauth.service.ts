@@ -456,7 +456,7 @@ export class McpOauthService {
         const ctx = await this.requestContextService.create({
             req,
             apiType,
-            channelOrToken: salesChannelToken,
+            salesChannelToken,
             isGlobal: apiType === 'admin' && grant.channelId == null,
             languageCode: getLanguageCodeFromQuery(req),
             session: vendureSession,

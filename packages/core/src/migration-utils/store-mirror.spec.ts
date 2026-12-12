@@ -3,25 +3,21 @@ import { ID, Type } from '@vendure/common/lib/shared-types';
 import { DataSource } from 'typeorm';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { RequestContext } from '../../../api/common/request-context';
-import { CacheKey } from '../../../common/constants';
-import { ensureConfigLoaded } from '../../../config/config-helpers';
-import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
-import { initializeDataSource } from '../../../connection/initialize-data-source';
-import { Channel } from '../../../entity/channel/channel.entity';
-import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
-import { coreEntitiesMap } from '../../../entity/entities';
-import { Market } from '../../../entity/market/market.entity';
-import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
-import { PriceList } from '../../../entity/price-list/price-list.entity';
-import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
-import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
-import { Store } from '../../../entity/store/store.entity';
-import { ensureStoreMirrorInSync } from '../../../migration-utils/v4_0_stores_mirror';
-import { searchIndexEntities } from '../../../plugin/default-search-plugin/entities/search-index-entities';
+import { ensureConfigLoaded } from '../config/config-helpers';
+import { AutoIncrementIdStrategy } from '../config/entity/auto-increment-id-strategy';
+import { initializeDataSource } from '../connection/initialize-data-source';
+import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
+import { coreEntitiesMap } from '../entity/entities';
+import { Market } from '../entity/market/market.entity';
+import { PriceListTarget } from '../entity/price-list/price-list-target.entity';
+import { PriceList } from '../entity/price-list/price-list.entity';
+import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
+import { setEntityIdStrategy } from '../entity/set-entity-id-strategy';
+import { Store } from '../entity/store/store.entity';
+import { searchIndexEntities } from '../plugin/default-search-plugin/entities/search-index-entities';
 
 import { deleteStoreMirror, findStoreMirrorDrift, writeStoreMirror } from './store-mirror';
-import { StoreMirrorInsertGuard } from './store-mirror-guard';
+import { ensureStoreMirrorInSync } from './v4_0_stores_mirror';
 
 const entities = [...Object.values(coreEntitiesMap), ...searchIndexEntities] as Array<Type<any>>;
 
@@ -35,9 +31,19 @@ describe('store mirror', () => {
         dataSource = await initializeDataSource({
             type: 'sqljs',
             entities,
-            subscribers: [StoreMirrorInsertGuard],
+
             synchronize: true,
         });
+        // The v3 channel table, which the mirror reads with SQL: no entity maps it any more
+        await dataSource.query(
+            `CREATE TABLE "channel" ("id" integer PRIMARY KEY AUTOINCREMENT NOT NULL,
+             "code" varchar NOT NULL, "token" varchar NOT NULL, "defaultLanguageCode" varchar NOT NULL,
+             "availableLanguageCodes" text, "defaultCurrencyCode" varchar NOT NULL,
+             "availableCurrencyCodes" text, "pricesIncludeTax" boolean NOT NULL DEFAULT (0),
+             "taxCountryCode" varchar, "trackInventory" boolean NOT NULL DEFAULT (1),
+             "outOfStockThreshold" integer NOT NULL DEFAULT (0), "defaultTaxZoneId" integer,
+             "defaultShippingZoneId" integer)`,
+        );
     });
 
     afterAll(async () => {
@@ -49,33 +55,64 @@ describe('store mirror', () => {
     });
 
     beforeEach(async () => {
-        for (const entity of [
-            PriceListTarget,
-            PriceList,
-            SalesChannel,
-            Market,
-            Store,
-            CustomerPool,
-            Channel,
-        ]) {
+        for (const entity of [PriceListTarget, PriceList, SalesChannel, Market, Store, CustomerPool]) {
             await dataSource.getRepository(entity).clear();
         }
+        await dataSource.query('DELETE FROM "channel"');
     });
 
-    function saveChannel(code: string, input: Partial<Channel> = {}) {
-        return dataSource.getRepository(Channel).save(
-            new Channel({
-                code,
-                token: `${code}-token`,
-                defaultLanguageCode: LanguageCode.en,
-                availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
-                defaultCurrencyCode: CurrencyCode.EUR,
-                availableCurrencyCodes: [CurrencyCode.EUR],
-                pricesIncludeTax: true,
-                taxCountryCode: 'DE',
-                ...input,
-            }),
+    interface ChannelRow {
+        code: string;
+        token: string;
+        defaultLanguageCode: LanguageCode;
+        availableLanguageCodes: LanguageCode[];
+        defaultCurrencyCode: CurrencyCode;
+        availableCurrencyCodes: CurrencyCode[];
+        pricesIncludeTax: boolean;
+        taxCountryCode: string | null;
+        trackInventory: boolean;
+        outOfStockThreshold: number;
+    }
+
+    function toColumnValue(value: unknown): unknown {
+        return Array.isArray(value) ? value.join(',') : typeof value === 'boolean' ? Number(value) : value;
+    }
+
+    /** Inserts a row of the v3 channel table. */
+    async function saveChannel(code: string, input: Partial<ChannelRow> = {}) {
+        const row: ChannelRow = {
+            code,
+            token: `${code}-token`,
+            defaultLanguageCode: LanguageCode.en,
+            availableLanguageCodes: [LanguageCode.en, LanguageCode.de],
+            defaultCurrencyCode: CurrencyCode.EUR,
+            availableCurrencyCodes: [CurrencyCode.EUR],
+            pricesIncludeTax: true,
+            taxCountryCode: 'DE',
+            trackInventory: true,
+            outOfStockThreshold: 0,
+            ...input,
+        };
+        const columns = Object.keys(row);
+        await dataSource.query(
+            `INSERT INTO "channel" (${columns.map(c => `"${c}"`).join(', ')})
+             VALUES (${columns.map(() => '?').join(', ')})`,
+            Object.values(row).map(toColumnValue),
         );
+        const [{ id }] = await dataSource.query('SELECT MAX("id") AS "id" FROM "channel"');
+        return { id: id as number, ...row };
+    }
+
+    async function updateChannel(id: number | string, input: Partial<ChannelRow>) {
+        const columns = Object.keys(input);
+        await dataSource.query(
+            `UPDATE "channel" SET ${columns.map(c => `"${c}" = ?`).join(', ')} WHERE "id" = ?`,
+            [...Object.values(input).map(toColumnValue), id],
+        );
+    }
+
+    async function deleteChannel(id: number | string) {
+        await dataSource.query('DELETE FROM "channel" WHERE "id" = ?', [id]);
     }
 
     it('writes one Store, Market and SalesChannel per Channel with its id, on one pool', async () => {
@@ -121,9 +158,7 @@ describe('store mirror', () => {
     it('updates existing rows and only inserts missing ones', async () => {
         const a = await saveChannel('a');
         await writeStoreMirror(dataSource.manager);
-        await dataSource
-            .getRepository(Channel)
-            .update(a.id, { code: 'a2', defaultCurrencyCode: CurrencyCode.GBP });
+        await updateChannel(a.id, { code: 'a2', defaultCurrencyCode: CurrencyCode.GBP });
         await dataSource.getRepository(SalesChannel).delete(a.id);
 
         expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([
@@ -190,14 +225,14 @@ describe('store mirror', () => {
         await writeStoreMirror(dataSource.manager);
 
         await deleteStoreMirror(dataSource.manager, a.id);
-        await dataSource.getRepository(Channel).delete(a.id);
+        await deleteChannel(a.id);
         expect(await dataSource.getRepository(Store).count()).toBe(1);
         expect(await dataSource.getRepository(Market).count()).toBe(1);
         expect(await dataSource.getRepository(SalesChannel).count()).toBe(1);
         // The Store's base list goes with it.
         expect((await dataSource.getRepository(PriceList).find()).map(l => l.ownerStoreId)).toEqual([b.id]);
 
-        await dataSource.getRepository(Channel).delete(b.id);
+        await deleteChannel(b.id);
         expect((await findStoreMirrorDrift(dataSource.manager)).map(d => [d.entity, d.id, d.kind])).toEqual([
             ['Store', b.id, 'orphaned'],
             ['Market', b.id, 'orphaned'],
@@ -208,7 +243,7 @@ describe('store mirror', () => {
     it('deletes orphaned rows which hold the code or token of a Channel, and returns them', async () => {
         const a = await saveChannel('a');
         await writeStoreMirror(dataSource.manager);
-        await dataSource.getRepository(Channel).delete(a.id);
+        await deleteChannel(a.id);
         const b = await saveChannel('a');
         const warn = vi.fn();
 
@@ -237,7 +272,7 @@ describe('store mirror', () => {
         const a = await saveChannel('a');
         await writeStoreMirror(dataSource.manager);
         // Channel a is changed without the ChannelService, so its rows still hold 'a' and 'a-token'.
-        await dataSource.getRepository(Channel).update(a.id, { code: 'a2', token: 'a2-token' });
+        await updateChannel(a.id, { code: 'a2', token: 'a2-token' });
         const b = await saveChannel('a');
 
         // B's three rows are created. A's Store, Market and SalesChannel are corrected (the
@@ -305,7 +340,7 @@ describe('store mirror', () => {
     it('adds the base list of a new currency, follows pricesIncludeTax, and keeps the old lists', async () => {
         const a = await saveChannel('a');
         await writeStoreMirror(dataSource.manager);
-        await dataSource.getRepository(Channel).update(a.id, {
+        await updateChannel(a.id, {
             defaultCurrencyCode: CurrencyCode.GBP,
             availableCurrencyCodes: [CurrencyCode.GBP],
             pricesIncludeTax: false,
@@ -345,7 +380,7 @@ describe('store mirror', () => {
         ]);
 
         // The base list follows the Market, once the mirror has written the Channel's setting to it
-        await dataSource.getRepository(Channel).update(a.id, { pricesIncludeTax: true });
+        await updateChannel(a.id, { pricesIncludeTax: true });
         expect((await findStoreMirrorDrift(dataSource.manager)).filter(d => d.entity !== 'Store')).toEqual([
             {
                 entity: 'Market',
@@ -368,9 +403,7 @@ describe('store mirror', () => {
         const a = await saveChannel('a');
         await writeStoreMirror(dataSource.manager);
         await dataSource.getRepository(PriceList).save(storeList(a.id, 'base-usd', false));
-        await dataSource
-            .getRepository(Channel)
-            .update(a.id, { availableCurrencyCodes: [CurrencyCode.EUR, CurrencyCode.USD] });
+        await updateChannel(a.id, { availableCurrencyCodes: [CurrencyCode.EUR, CurrencyCode.USD] });
 
         await writeStoreMirror(dataSource.manager, [a.id]);
         const usd = await dataSource
@@ -389,21 +422,6 @@ describe('store mirror', () => {
             await dataSource.getRepository(PriceList).save(storeList(a.id, code, false));
         }
         expect(await dataSource.getRepository(PriceList).count()).toBe(3);
-    });
-
-    it('rejects a Store inserted outside the mirror', async () => {
-        await saveChannel('a');
-        await writeStoreMirror(dataSource.manager);
-        const error = /A Store can't be created on its own yet/;
-        const store = { code: 'x', poolId: 1, defaultLanguageCode: LanguageCode.en };
-
-        await expect(dataSource.getRepository(Store).save(store)).rejects.toThrow(error);
-        await expect(dataSource.getRepository(Store).save(new Store(store))).rejects.toThrow(error);
-        await expect(dataSource.getRepository(Store).insert(store)).rejects.toThrow(error);
-        await expect(
-            dataSource.createQueryBuilder().insert().into(Store).values(store).execute(),
-        ).rejects.toThrow(error);
-        expect(await dataSource.getRepository(Store).count()).toBe(1);
     });
 
     describe('Markets with ids of their own', () => {
@@ -451,23 +469,8 @@ describe('store mirror', () => {
                 String((await dataSource.getRepository(Market).findOneByOrFail({ id: extra.id })).storeId),
             ).toBe(String(a.id));
             expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
-            // A context built by hand from the Channel can't know its Market's id without a query.
-            // It has none, rather than the extra Market of the other Store, which has the Channel's id.
-            const ctx = new RequestContext({
-                apiType: 'admin',
-                channel: await dataSource.getRepository(Channel).findOneByOrFail({ id: b.id }),
-                isAuthorized: true,
-                authorizedAsOwnerOnly: false,
-            });
-            expect(String(ctx.storeId)).toBe(String(b.id));
-            expect(ctx.market).toBeUndefined();
-            expect(ctx.store?.defaultMarketId).toBeUndefined();
-            expect(ctx.salesChannel).toBeUndefined();
-            expect(() => ctx.marketId).toThrow('error.request-context-scope-not-set');
-            expect(CacheKey.ActiveTaxZone_PPA(ctx, 9)).toBe(`ActiveTaxZone_PPA:${String(b.id)}::9`);
-
             // A Channel update writes its own Market, not the one with its id
-            await dataSource.getRepository(Channel).update(b.id, { pricesIncludeTax: false });
+            await updateChannel(b.id, { pricesIncludeTax: false });
             await writeStoreMirror(dataSource.manager, [b.id]);
             expect(
                 (await dataSource.getRepository(Market).findOneByOrFail({ id: market.id })).pricesIncludeTax,
@@ -533,7 +536,7 @@ describe('store mirror', () => {
             expect(await findStoreMirrorDrift(dataSource.manager)).toEqual([]);
 
             // A Channel update writes its own SalesChannel, not the one with its id
-            await dataSource.getRepository(Channel).update(b.id, { token: 'b2-token' });
+            await updateChannel(b.id, { token: 'b2-token' });
             await writeStoreMirror(dataSource.manager, [b.id]);
             expect((await dataSource.getRepository(SalesChannel).findOneByOrFail({ id: own.id })).token).toBe(
                 'b2-token',

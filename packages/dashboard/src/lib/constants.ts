@@ -15,7 +15,11 @@ export {
 export const NEW_ENTITY_PATH = 'new';
 // Must match the literal passed to createFileRoute() in src/app/routes/_authenticated.tsx.
 export const AUTHENTICATED_ROUTE_PREFIX = '/_authenticated';
-export const DEFAULT_CHANNEL_CODE = '__default_channel__';
+/**
+ * The code of the Store which the default Channel of a v3 database became. Dashboard labels it
+ * "Default store". A fresh install has no Store with this code.
+ */
+export const V3_DEFAULT_CHANNEL_CODE = '__default_channel__';
 export const SUPER_ADMIN_ROLE_CODE = '__super_admin_role__';
 /**
  * @deprecated The Customer role was removed in v4.0.0 — customer permissions are derived

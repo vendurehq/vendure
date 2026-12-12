@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { useLingui } from '@lingui/react/macro';
 
 /**
@@ -8,7 +8,7 @@ import { useLingui } from '@lingui/react/macro';
 export function useStoreCodeLabel() {
     const { t } = useLingui();
     return <T extends string | undefined>(code: T) =>
-        code === DEFAULT_CHANNEL_CODE ? t`Default channel` : code;
+        code === V3_DEFAULT_CHANNEL_CODE ? t`Default store` : code;
 }
 
 export function StoreCodeLabel({ code }: Readonly<{ code: string }> | Readonly<{ code: undefined }>) {

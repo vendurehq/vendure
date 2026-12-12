@@ -8,7 +8,6 @@ import { DefaultStockLocationStrategy } from '../../config/catalog/default-stock
 import { DefaultVariantComponentStrategy } from '../../config/catalog/default-variant-component-strategy';
 import { VariantComponent } from '../../config/catalog/variant-component-strategy';
 import { Logger } from '../../config/logger/vendure-logger';
-import { Channel } from '../../entity/channel/channel.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
@@ -45,13 +44,11 @@ describe('StockLevelService locking and atomic updates', () => {
     let variants: ProductVariant[];
     /** The StockLevels which `getTrackedVariantIds` reads to find per-location overrides. */
     let trackingStockLevels: StockLevel[];
-    let channelTrackInventory: boolean;
+    let storeTrackInventory: boolean;
 
     /** Tracking defaults to the Store of the RequestContext, so it is built per test. */
-    function contextWithChannelTracking(trackInventory: boolean): RequestContext {
+    function contextWithStoreTracking(trackInventory: boolean): RequestContext {
         return {
-            channel: new Channel({ id: 1, trackInventory }),
-            channelId: 1,
             store: new Store({ id: 1, trackInventory, outOfStockThreshold: 0 }),
         } as RequestContext;
     }
@@ -109,8 +106,8 @@ describe('StockLevelService locking and atomic updates', () => {
         updateAffected = 0;
         variants = [];
         trackingStockLevels = [];
-        channelTrackInventory = true;
-        ctx = contextWithChannelTracking(channelTrackInventory);
+        storeTrackInventory = true;
+        ctx = contextWithStoreTracking(storeTrackInventory);
         findResult = [];
         findOneResult = new StockLevel({ id: 42, stockOnHand: 10, stockAllocated: 3 });
         selectQueryBuilder = {
@@ -309,7 +306,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('does not lock variants which do not track inventory', async () => {
-            ctx = contextWithChannelTracking(false);
+            ctx = contextWithStoreTracking(false);
             variants = [
                 new ProductVariant({ id: 1, trackInventory: GlobalFlag.TRUE }),
                 new ProductVariant({ id: 2, trackInventory: GlobalFlag.FALSE }),
@@ -323,8 +320,8 @@ describe('StockLevelService locking and atomic updates', () => {
             ).toEqual([1]);
         });
 
-        it("locks variants which inherit inventory tracking when the Channel's trackInventory is on", async () => {
-            ctx = contextWithChannelTracking(true);
+        it("locks variants which inherit inventory tracking when the Store's trackInventory is on", async () => {
+            ctx = contextWithStoreTracking(true);
             variants = [
                 new ProductVariant({ id: 2, trackInventory: GlobalFlag.FALSE }),
                 new ProductVariant({ id: 3, trackInventory: GlobalFlag.INHERIT }),
@@ -338,7 +335,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('locks an untracked variant whose only tracked signal is a StockLevel set to TRUE', async () => {
-            ctx = contextWithChannelTracking(false);
+            ctx = contextWithStoreTracking(false);
             variants = [
                 new ProductVariant({ id: 1, trackInventory: GlobalFlag.FALSE }),
                 new ProductVariant({ id: 2, trackInventory: GlobalFlag.INHERIT }),
@@ -361,7 +358,7 @@ describe('StockLevelService locking and atomic updates', () => {
         });
 
         it('locks variants which do not track inventory when asked to include them', async () => {
-            ctx = contextWithChannelTracking(false);
+            ctx = contextWithStoreTracking(false);
             variants = [
                 new ProductVariant({ id: 1, trackInventory: GlobalFlag.TRUE }),
                 new ProductVariant({ id: 2, trackInventory: GlobalFlag.FALSE }),
@@ -422,7 +419,7 @@ describe('StockLevelService locking and atomic updates', () => {
             expect(ids).toEqual([10, 9, 2]);
         });
 
-        it("resolves an INHERIT variant against the Channel's trackInventory", async () => {
+        it("resolves an INHERIT variant against the Store's trackInventory", async () => {
             findResult = [
                 new StockLevel({
                     id: 1,
@@ -433,7 +430,7 @@ describe('StockLevelService locking and atomic updates', () => {
                 }),
             ];
             variants = [new ProductVariant({ id: 1, trackInventory: GlobalFlag.INHERIT })];
-            ctx = contextWithChannelTracking(false);
+            ctx = contextWithStoreTracking(false);
 
             const result = await createService().getAvailableStock(ctx, 1);
 
@@ -584,7 +581,7 @@ const mockConnection = {
 } as any;
 
 // Sums the levels it is given, as DefaultStockLocationStrategy does, so the assertions are
-// about which rows reach the strategy rather than about channel filtering or tracking.
+// about which rows reach the strategy rather than about Store filtering or tracking.
 const strategyGetAvailableStock = vi.fn(
     (ctx: RequestContext, productVariantId: any, stockLevels: StockLevel[], productVariant?: any) => ({
         stockOnHand: stockLevels.reduce((sum, sl) => sum + sl.stockOnHand, 0),
@@ -597,10 +594,10 @@ const mockConfigService = {
     },
 } as any;
 
-function newCtx(channelId = 1): RequestContext {
+function newCtx(storeId = 1): RequestContext {
     return new RequestContext({
         apiType: 'shop',
-        channel: new Channel({ id: channelId, trackInventory: true }),
+        store: new Store({ id: storeId, trackInventory: true }),
         authorizedAsOwnerOnly: false,
         isAuthorized: true,
         session: {} as any,
@@ -689,7 +686,7 @@ describe('StockLevelService', () => {
         });
     });
 
-    // The Admin API `ProductVariant.stockLevels` field, which is channel-filtered and therefore
+    // The Admin API `ProductVariant.stockLevels` field, which is Store-filtered and therefore
     // reads through its own loader rather than the one behind `getAvailableStock`.
     describe('getStockLevelsForVariant', () => {
         it('batches concurrent lookups into a single query', async () => {

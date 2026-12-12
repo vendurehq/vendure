@@ -214,7 +214,7 @@ export class RoleService {
      * Returns the special RoleEditor Role, which always exists in Vendure. It bundles the
      * Role CRUD permissions (`CreateRole`, `ReadRole`, `UpdateRole`, `DeleteRole`). It is
      * granted and revoked like any ordinary Role, by an actor who holds those permissions
-     * on the target Channel; no Administrator receives it automatically.
+     * on the target Store; no Administrator receives it automatically.
      *
      * @since 4.0.0
      */
@@ -369,7 +369,7 @@ export class RoleService {
      * Resolves (and request-caches) the active user's effective permissions. Cached per
      * request since guard-heavy code paths (e.g. the GetActiveAdministrator query in the
      * admin ui) would otherwise re-resolve for every check, causing unbounded quadratic
-     * slowdown on instances with many channels.
+     * slowdown on instances with many stores.
      */
     private async getActiveUserResolvedPermissions(ctx: RequestContext): Promise<ResolvedUserPermissions> {
         const { activeUserId } = ctx;
@@ -1011,7 +1011,7 @@ export class RoleService {
 
     /**
      * The codes of the system Roles, and of the pre-v4 Customer role, cannot be taken by
-     * another Role: they would be shown on every Channel as system Roles, which nobody may
+     * another Role: they would be shown on every Store as system Roles, which nobody may
      * modify or delete.
      */
     private checkCodeIsNotReserved(code: string | null | undefined) {

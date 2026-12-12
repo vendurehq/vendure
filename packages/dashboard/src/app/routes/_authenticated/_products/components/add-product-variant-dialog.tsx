@@ -28,6 +28,11 @@ import { toast } from 'sonner';
 import { createProductOptionDocument, createProductVariantsDocument } from '../products.graphql.js';
 
 import { ProductOptionSelect } from './product-option-select.js';
+import {
+    buildVariantPriceAndStock,
+    useVariantPricing,
+    VariantPriceCurrencyPicker,
+} from './variant-generation-fields.js';
 
 const getProductOptionGroupsDocument = graphql(`
     query GetProductOptionGroups($productId: ID!) {
@@ -116,7 +121,7 @@ export function AddProductVariantDialog({
 function AddProductVariantForm({ productId, onCreated }: { productId: string; onCreated: () => void }) {
     const { market, store } = useScope();
     const defaultLanguageCode = market?.defaultLanguageCode ?? store?.defaultLanguageCode ?? 'en';
-    const currencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
+    const pricing = useVariantPricing();
     const { t } = useLingui();
     const [duplicateVariantError, setDuplicateVariantError] = useState<string | null>(null);
     const [nameTouched, setNameTouched] = useState(false);
@@ -249,8 +254,10 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                     {
                         productId,
                         sku: values.sku,
-                        price: Number(values.price),
-                        stockOnHand: Number(values.stockOnHand),
+                        ...buildVariantPriceAndStock(
+                            { price: values.price, stock: values.stockOnHand },
+                            pricing,
+                        ),
                         optionIds: Object.values(values.options),
                         translations: [
                             {
@@ -268,6 +275,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
             duplicateVariantError,
             productId,
             defaultLanguageCode,
+            pricing,
         ],
     );
 
@@ -347,6 +355,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                     label={<Trans>SKU</Trans>}
                     render={({ field }) => <Input {...field} />}
                 />
+                <VariantPriceCurrencyPicker pricing={pricing} />
                 <FormFieldWrapper
                     control={form.control}
                     name="price"
@@ -356,16 +365,19 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                             {...field}
                             value={Number(field.value) || 0}
                             onChange={value => field.onChange(value.toString())}
-                            currency={currencyCode}
+                            currency={pricing.currencyCode}
                         />
                     )}
                 />
-                <FormFieldWrapper
-                    control={form.control}
-                    name="stockOnHand"
-                    label={<Trans>Stock level</Trans>}
-                    render={({ field }) => <Input type="number" {...field} />}
-                />
+                {/* The global scope has no default StockLocation: stock is set per location */}
+                {pricing.sendsStock && (
+                    <FormFieldWrapper
+                        control={form.control}
+                        name="stockOnHand"
+                        label={<Trans>Stock level</Trans>}
+                        render={({ field }) => <Input type="number" {...field} />}
+                    />
+                )}
                 <DialogFooter className="flex flex-col items-end gap-2">
                     {duplicateVariantError && <FieldError>{duplicateVariantError}</FieldError>}
                     <Button

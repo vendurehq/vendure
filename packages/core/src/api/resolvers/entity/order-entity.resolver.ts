@@ -5,19 +5,17 @@ import {
     Permission,
     SortOrder,
 } from '@vendure/common/lib/generated-types';
-import { ID } from '@vendure/common/lib/shared-types';
 import { GraphQLResolveInfo } from 'graphql';
 
-import { holdsSomePermissionFor } from '../../../common/permission-coverage';
 import { assertFound, idsAreEqual } from '../../../common/utils';
 import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { CustomerService, TranslatorService } from '../../../service/index';
-import { ChannelService } from '../../../service/services/channel.service';
 import { HistoryService } from '../../../service/services/history.service';
 import { OrderService } from '../../../service/services/order.service';
 import { SellerService } from '../../../service/services/seller.service';
+import { StoreService } from '../../../service/services/store.service';
 import { ApiType } from '../../common/get-api-type';
 import { IdArgumentDecoder } from '../../common/id-argument-decoder';
 import { RequestContext } from '../../common/request-context';
@@ -133,7 +131,7 @@ export class OrderEntityResolver {
 export class OrderAdminEntityResolver {
     constructor(
         private orderService: OrderService,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private sellerService: SellerService,
         private translator: TranslatorService,
     ) {}
@@ -158,14 +156,8 @@ export class OrderAdminEntityResolver {
         if (order.marketId == null || order.storeId == null) {
             return null;
         }
-        const markets = await this.channelService.getStoreMarkets(ctx, order.storeId);
+        const markets = await this.storeService.getStoreMarkets(ctx, order.storeId);
         return markets.find(market => idsAreEqual(market.id, order.marketId)) ?? null;
-    }
-
-    @ResolveField()
-    async channels(@Ctx() ctx: RequestContext, @Parent() order: Order) {
-        const channels = order.channels ?? (await this.orderService.getOrderChannels(ctx, order));
-        return channels.filter(channel => this.holdsPermissionsInChannel(ctx, channel.id));
     }
 
     @ResolveField()
@@ -221,15 +213,5 @@ export class OrderAdminEntityResolver {
             (order.sellerId != null &&
                 ctx.userHasPermissions([Permission.ReadOrder], { sellerId: order.sellerId }))
         );
-    }
-
-    /**
-     * Whether the active user holds any permission in the Store of the Channel, which has the
-     * Channel's id. A global role assignment covers every Store.
-     */
-    private holdsPermissionsInChannel(ctx: RequestContext, channelId: ID): boolean {
-        // TODO(v4-channels P11-2): the channels field goes with Channel.
-        const user = ctx.session?.user;
-        return !!user && holdsSomePermissionFor(user, { storeId: channelId });
     }
 }

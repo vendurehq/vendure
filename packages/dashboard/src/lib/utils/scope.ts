@@ -113,9 +113,9 @@ export function isScopeCovered(scope: DashboardScope, coverage: ScopeCoverage): 
 
 /**
  * Chooses the scope to work in: the last one used, if the administrator still covers it;
- * otherwise the global scope for an administrator with a global assignment; otherwise the first
- * Store; otherwise the first Seller. A scope with a Store is never global on the server, so a
- * global administrator defaults to the global scope.
+ * otherwise the first Store, also for a global administrator, because Orders, metrics,
+ * Promotions and payment and shipping methods are those of a Store; otherwise the global scope for
+ * an administrator with a global assignment; otherwise the first Seller.
  */
 export function chooseDefaultScope(input: {
     lastScope: DashboardScope | undefined;
@@ -127,11 +127,11 @@ export function chooseDefaultScope(input: {
     if (lastScope && isScopeCovered(lastScope, coverage)) {
         return lastScope;
     }
-    if (coverage.global) {
-        return { kind: 'GLOBAL' };
-    }
     if (firstStoreId) {
         return { kind: 'STORE', storeId: firstStoreId };
+    }
+    if (coverage.global) {
+        return { kind: 'GLOBAL' };
     }
     if (firstSellerId) {
         return { kind: 'SELLER', sellerId: firstSellerId };
@@ -241,16 +241,22 @@ export function pickLastScope(
 
 /**
  * Chooses the scope to log in to, before the Stores are loaded: the first saved scope (see
- * {@link getSavedScopes}) which is still covered, otherwise the global scope for a global admin,
- * otherwise the first Store or Seller of the role assignments.
+ * {@link getSavedScopes}) which is still covered, otherwise as {@link chooseDefaultScope} with the
+ * first Store or Seller of the role assignments. A global admin without a saved scope gets none:
+ * their requests need no Store header, and the ScopeProvider picks the first Store once the
+ * Stores are loaded.
  */
 export function chooseLoginScope(
     scopes: UserScopes | undefined,
     savedScopes: ReadonlyArray<DashboardScope | undefined>,
 ): DashboardScope | undefined {
     const coverage = getScopeCoverage(scopes);
+    const lastScope = pickLastScope(savedScopes, coverage);
+    if (!lastScope && coverage.global) {
+        return undefined;
+    }
     return chooseDefaultScope({
-        lastScope: pickLastScope(savedScopes, coverage),
+        lastScope,
         coverage,
         firstStoreId: coverage.storeIds[0],
         firstSellerId: coverage.sellerIds[0],

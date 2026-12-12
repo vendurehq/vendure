@@ -21,11 +21,9 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
 import { initializeDataSource } from '../../../connection/initialize-data-source';
-import { ChannelAssignmentEntityOptions } from '../../../entity/channel-assignment/channel-assignment-registry';
+import { RegisteredAssignmentEntityOptions } from '../../../entity/channel-assignment/channel-assignment-registry';
 import { coreEntitiesMap } from '../../../entity/entities';
 import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
-
-import { validateChannelAssignmentMetadata } from './channel-assignment.service';
 
 @Entity('channel')
 class TestChannel {
@@ -101,9 +99,9 @@ class RelatedThingChannel {
 }
 
 const registryEntry = (entity: () => any, entityProperty: string, tableName: string) =>
-    ({ entity, entityProperty, tableName }) as ChannelAssignmentEntityOptions;
+    ({ entity, entityProperty, tableName }) as RegisteredAssignmentEntityOptions;
 
-const registry = new Map<any, ChannelAssignmentEntityOptions>([
+const registry = new Map<any, RegisteredAssignmentEntityOptions>([
     [ThingChannel, registryEntry(() => Thing, 'thing', 'thing_channels_channel')],
     [SyncedThingChannel, registryEntry(() => SyncedThing, 'syncedThing', 'synced_thing_channels_channel')],
     [
@@ -149,95 +147,6 @@ class VerbatimCustomNamesNamingStrategy extends SnakeCaseNamingStrategy {
         return customName ?? this.snake([...prefixes, propertyName].join('_'));
     }
 }
-
-describe('validateChannelAssignmentMetadata() with the core entities', () => {
-    beforeAll(async () => {
-        await ensureConfigLoaded();
-        setEntityIdStrategy(
-            new AutoIncrementIdStrategy(),
-            Object.values(coreEntitiesMap) as Array<Type<any>>,
-        );
-    });
-
-    async function coreMetadataWith(namingStrategy: NamingStrategyInterface) {
-        const entities = Object.values(coreEntitiesMap) as Array<Type<any>>;
-        const dataSource = new DataSource({ type: 'sqljs', entities, namingStrategy });
-        await dataSource.initialize();
-        const { entityMetadatas } = dataSource;
-        await dataSource.destroy();
-        return entityMetadatas;
-    }
-
-    // The @JoinTable() of Product.channels and Collection.channels names the junction columns, and
-    // the naming strategy maps those names as it maps the property names of the key columns of
-    // ProductStore and CollectionStore.
-    it('accepts the Store assignment entities with a snake_case naming strategy', async () => {
-        const entityMetadatas = await coreMetadataWith(new SnakeCaseNamingStrategy());
-
-        expect(() => validateChannelAssignmentMetadata(entityMetadatas)).not.toThrow();
-        const productStore = entityMetadatas.find(m => m.tableName === 'product_store');
-        expect(productStore?.primaryColumns.map(c => c.databaseName).sort()).toEqual([
-            'product_id',
-            'store_id',
-        ]);
-    });
-
-    it('rejects a naming strategy which maps custom column names differently, naming the columns', async () => {
-        const entityMetadatas = await coreMetadataWith(new VerbatimCustomNamesNamingStrategy());
-
-        // The first mismatching entity is reported, which depends on the order the entities load in
-        expect(() => validateChannelAssignmentMetadata(entityMetadatas)).toThrow(
-            /"(\w+)_store" of \w+ .* primary columns (\w+)Id, storeId; found "\1_store" with \2_id, store_id/,
-        );
-    });
-});
-
-describe('validateChannelAssignmentMetadata()', () => {
-    it('accepts an unsynchronized junction owned by a matching assignment entity', async () => {
-        const metadatas = await metadataFor([Thing, ThingChannel]);
-        expect(() => validateChannelAssignmentMetadata(metadatas, registry)).not.toThrow();
-    });
-
-    it('accepts a ChannelAware entity without an assignment entity, on a synchronized junction', async () => {
-        const metadatas = await metadataFor([SyncedThing]);
-        expect(() => validateChannelAssignmentMetadata(metadatas, registry)).not.toThrow();
-    });
-
-    it('rejects an assignment entity on a junction which TypeORM synchronizes', async () => {
-        const metadatas = await metadataFor([SyncedThing, SyncedThingChannel]);
-        expect(() => validateChannelAssignmentMetadata(metadatas, registry)).toThrow(
-            /SyncedThingChannel maps the "synced_thing_channels_channel" table, so .* must use `@JoinTable\(\{ synchronize: false \}\)`/,
-        );
-    });
-
-    it('rejects an unregistered entity on a junction which TypeORM synchronizes', async () => {
-        const metadatas = await metadataFor([SyncedThing, SyncedThingChannel]);
-        expect(() => validateChannelAssignmentMetadata(metadatas, new Map())).toThrow(
-            /SyncedThingChannel maps the "synced_thing_channels_channel" table/,
-        );
-    });
-
-    it('rejects an unsynchronized junction without an assignment entity', async () => {
-        const metadatas = await metadataFor([OrphanThing]);
-        expect(() => validateChannelAssignmentMetadata(metadatas, registry)).toThrow(
-            /"orphan_thing_channels_channel" of OrphanThing must be owned by an assignment entity/,
-        );
-    });
-
-    it('rejects an assignment entity whose key columns do not match the junction', async () => {
-        const metadatas = await metadataFor([MismatchedThing, MismatchedThingChannel]);
-        expect(() => validateChannelAssignmentMetadata(metadatas, registry)).toThrow(
-            /found "mismatched_thing_channels_channel" with channelId, mismatched_thing_id/,
-        );
-    });
-
-    it('rejects a relation declared directly on an assignment entity', async () => {
-        const metadatas = await metadataFor([RelatedThing, RelatedThingChannel]);
-        expect(() => validateChannelAssignmentMetadata(metadatas, registry)).toThrow(
-            /RelatedThingChannel declares the relation\(s\) "featuredChannel"/,
-        );
-    });
-});
 
 @Entity('renamed_thing')
 class RenamedThing {

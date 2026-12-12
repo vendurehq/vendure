@@ -102,7 +102,7 @@ export class CustomerBuyerTargetStrategy implements BuyerTargetStrategy {
                 .getRepository(ctx, Customer)
                 .exists({ where: { id: targetId, deletedAt: IsNull() } });
         }
-        // TODO(v4-channels P5-1): a customer is in reach of the Stores which share its pool; until then, of the Stores it is linked to.
+        // TODO: a customer is in reach of the Stores which share its pool; until then, of the Stores it is linked to.
         return this.connection.getRepository(ctx, CustomerStore).exists({
             where: { customerId: targetId, storeId: In(storeIds), customer: { deletedAt: IsNull() } },
         });

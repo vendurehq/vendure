@@ -7,7 +7,7 @@ import { getStoreRecordEntities } from '../entity/store-record/store-record-regi
 import {
     isPureSellerChannelSql,
     SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
+} from './seller-channel-record';
 
 import { escTable, MigrationSql } from './migration-sql';
 import {

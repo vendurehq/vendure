@@ -6,8 +6,8 @@ import { Logger } from '../config/logger/vendure-logger';
 import { PriceList } from '../entity/price-list/price-list.entity';
 import { Store } from '../entity/store/store.entity';
 import { globalDefaultPriceListCode } from '../service/helpers/price-list/global-default-price-list';
-import { newGlobalDefaultPriceList, writeBaseLists } from '../service/helpers/store-mirror/base-price-lists';
-import { findPureSellerChannelIds } from '../service/helpers/store-mirror/seller-channel-record';
+import { newGlobalDefaultPriceList, writeBaseLists } from '../service/helpers/price-list/base-price-lists';
+import { findPureSellerChannelIds } from './seller-channel-record';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
 import { loadMirroredChannels, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';

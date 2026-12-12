@@ -27,8 +27,6 @@ describe('permission scopes', () => {
         expect(namesWith('global')).toEqual(
             [
                 ...crud('Country', 'CustomerPool', 'System', 'TaxCategory'),
-                'CreateChannel',
-                'DeleteChannel',
                 'CreateSeller',
                 'DeleteSeller',
                 'CreateStore',
@@ -51,8 +49,6 @@ describe('permission scopes', () => {
                     'TaxRate',
                     'Zone',
                 ),
-                'ReadChannel',
-                'UpdateChannel',
                 'CreateFacet',
                 'UpdateFacet',
                 'DeleteFacet',

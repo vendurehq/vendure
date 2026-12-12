@@ -8,7 +8,7 @@ import { EntityAccessControlStrategy } from './entity-access-control-strategy';
  * @description
  * The default EntityAccessControlStrategy which implements the standard
  * Vendure permission evaluation logic. It checks the `@Allow()` decorator
- * permissions against the current user's channel permissions.
+ * permissions against the current user's store permissions.
  *
  * Custom strategies should extend this class and override `canAccess()`
  * to customize gate-level permissions, implement `prepareAccessControl()`

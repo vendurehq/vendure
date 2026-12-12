@@ -150,24 +150,13 @@ describe('filterAssignmentGroups', () => {
 
 describe('storeSearchFilter', () => {
     it('searches by code, and finds the default Store by its label', () => {
-        expect(storeSearchFilter('', 'Default channel', '__default_channel__')).toEqual({});
-        expect(storeSearchFilter('shop', 'Default channel', '__default_channel__')).toEqual({
+        expect(storeSearchFilter('', 'Default store', 'default-store')).toEqual({});
+        expect(storeSearchFilter('shop', 'Default store', 'default-store')).toEqual({
             code: { contains: 'shop' },
         });
-        expect(storeSearchFilter(' Default ', 'Default channel', '__default_channel__')).toEqual({
-            _or: [{ code: { contains: 'Default' } }, { code: { eq: '__default_channel__' } }],
+        expect(storeSearchFilter(' Default ', 'Default store', 'default-store')).toEqual({
+            _or: [{ code: { contains: 'Default' } }, { code: { eq: 'default-store' } }],
         });
-    });
-
-    it('leaves out the default Store when asked, also when searching for its label', () => {
-        expect(
-            storeSearchFilter('', 'Default channel', '__default_channel__', { excludeDefaultStore: true }),
-        ).toEqual({ code: { notEq: '__default_channel__' } });
-        expect(
-            storeSearchFilter('Default', 'Default channel', '__default_channel__', {
-                excludeDefaultStore: true,
-            }),
-        ).toEqual({ code: { notEq: '__default_channel__', contains: 'Default' } });
     });
 
     it('matches labels ignoring case', () => {

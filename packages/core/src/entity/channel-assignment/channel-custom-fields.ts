@@ -33,7 +33,7 @@ export interface ChannelCustomFieldsOptions<Fields> {
     relations?: Array<ChannelCustomFieldRelations<Fields>>;
     /**
      * @description
-     * The Channel to read the values of. Defaults to the active Channel of the RequestContext.
+     * The Store to read the values of. Defaults to the active Store of the RequestContext.
      */
     channelId?: ID;
 }
@@ -98,7 +98,7 @@ export async function readChannelCustomFields<Fields>(
         );
     }
     if (entity.id == null) {
-        // Not saved yet, so not assigned to any Channel
+        // Not saved yet, so not assigned to any Store
         return undefined;
     }
     return (await store.getChannelCustomFields(ctx, entityType, entity, options)) as Fields | undefined;
@@ -106,7 +106,7 @@ export async function readChannelCustomFields<Fields>(
 
 /**
  * @internal
- * Sets the values of the Store-scoped custom fields in the Channel of `ctx` on the `customFields`
+ * Sets the values of the Store-scoped custom fields in the Store of `ctx` on the `customFields`
  * of the entities in `result` (the result of a repository or QueryBuilder read, including the
  * entities of its loaded relations). Called by the TransactionalConnection after reads.
  */
@@ -120,7 +120,7 @@ export async function applyChannelCustomFields(ctx: RequestContext, result: unkn
 /**
  * @internal
  * Writes the Store-scoped custom field values which have changed on the `customFields` of the
- * saved entities to the Channel of `ctx`. Called by the TransactionalConnection after `save()`.
+ * saved entities to the Store of `ctx`. Called by the TransactionalConnection after `save()`.
  */
 export async function persistChannelCustomFields(
     ctx: RequestContext,

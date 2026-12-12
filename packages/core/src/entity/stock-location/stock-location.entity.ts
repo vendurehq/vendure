@@ -2,14 +2,13 @@ import { DeepPartial, ID } from '@vendure/common/lib/shared-types';
 import { Column, Entity, JoinTable, ManyToMany, OneToMany } from 'typeorm';
 
 import type { RequestContext } from '../../api/common/request-context';
-import { ChannelAware, Owned } from '../../common/types/common-types';
+import { Owned } from '../../common/types/common-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
 import {
     ChannelCustomFieldsOptions,
     readChannelCustomFields,
 } from '../channel-assignment/channel-custom-fields';
-import { Channel } from '../channel/channel.entity';
 import { CustomStockLocationFields } from '../custom-entity-fields';
 import { OwnerColumns } from '../owner/owner-columns.decorator';
 import { Seller } from '../seller/seller.entity';
@@ -29,7 +28,7 @@ import { Store } from '../store/store.entity';
  */
 @Entity()
 @OwnerColumns()
-export class StockLocation extends VendureEntity implements HasCustomFields, ChannelAware, Owned {
+export class StockLocation extends VendureEntity implements HasCustomFields, Owned {
     constructor(input: DeepPartial<StockLocation>) {
         super(input);
     }
@@ -53,9 +52,9 @@ export class StockLocation extends VendureEntity implements HasCustomFields, Cha
 
     /**
      * @description
-     * Returns the values of the StockLocation's Store-scoped custom fields in a Channel, or `undefined` if
-     * it is not assigned to that Channel. A StockLocation loaded with a RequestContext already has the
-     * values of its Channel on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
+     * Returns the values of the StockLocation's Store-scoped custom fields in a Store, or `undefined` if
+     * it is not assigned to that Store. A StockLocation loaded with a RequestContext already has the
+     * values of its Store on `customFields`: see {@link ChannelAssignmentService.getChannelCustomFields}
      * for when to use this method, and its options.
      *
      * @since 4.0.0
@@ -66,17 +65,6 @@ export class StockLocation extends VendureEntity implements HasCustomFields, Cha
     ): Promise<Partial<CustomStockLocationFields> | undefined> {
         return readChannelCustomFields(ctx, StockLocation, this, options);
     }
-
-    @ManyToMany(type => Channel, channel => channel.stockLocations)
-    // The junction table is owned by the Store assignment entity, which manages its schema. Its rows
-    // point at Stores, and each Store has the id of the Channel it mirrors.
-    @JoinTable({
-        name: 'stock_location_store',
-        joinColumn: { name: 'stockLocationId' },
-        inverseJoinColumn: { name: 'storeId' },
-        synchronize: false,
-    })
-    channels: Channel[];
 
     @OneToMany(type => StockMovement, movement => movement.stockLocation)
     stockMovements: StockMovement[];

@@ -12,7 +12,7 @@ import { ProductStore } from '../../../entity/channel-assignment/channel-assignm
 import { Listing } from '../../../entity/listing/listing.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
-import { ChannelService } from '../../services/channel.service';
+import { StoreService } from '../../services/store.service';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { carriesCatalogPriceInStore } from '../price-list-resolver/carried-catalog-prices';
 
@@ -33,7 +33,7 @@ import {
 
 /**
  * @description
- * The entity types which can be enabled or disabled per Channel.
+ * The entity types which can be enabled or disabled per Store.
  *
  * @docsCategory service-helpers
  * @docsPage ChannelEnabledChecker
@@ -43,13 +43,13 @@ export type ChannelEnabledEntityType = Type<Product> | Type<ProductVariant>;
 
 /**
  * @description
- * Decides whether a {@link Product} or {@link ProductVariant} is available in a Channel, from its
- * global `enabled` value and whether the Store of that Channel lists it (`ProductStore.enabled`, or
+ * Decides whether a {@link Product} or {@link ProductVariant} is available in a Store, from its
+ * global `enabled` value and whether that Store lists it (`ProductStore.enabled`, or
  * the status of the ProductVariant's {@link Listing}, exposed in the Admin API as `enabledInChannel`).
  *
- * The global value is a master switch: the entity is available in a Channel only if it is enabled
- * globally and enabled in that Channel. `enabledInChannel` is `undefined` if the entity is not
- * assigned to the Channel, in which case it is not available there either.
+ * The global value is a master switch: the entity is available in a Store only if it is enabled
+ * globally and enabled in that Store. `enabledInChannel` is `undefined` if the entity is not
+ * assigned to the Store, in which case it is not available there either.
  *
  * This is the pure form of {@link ChannelEnabledChecker}, for code which already has both values,
  * such as search indexers.
@@ -65,14 +65,14 @@ export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean |
 /**
  * @description
  * The {@link ListQueryBuilder} filter which restricts a Product list to Products available in the
- * Channel the list is scoped to (see {@link isEnabledInChannel}). The list must be scoped to a
- * Channel (the `channelId` option of `ListQueryBuilder.build()`, as `ProductService.findAll()`
+ * Store the list is scoped to (see {@link isEnabledInChannel}). The list must be scoped to a
+ * Store (the `channelId` option of `ListQueryBuilder.build()`, as `ProductService.findAll()`
  * does): the ListQueryBuilder then resolves `enabledInChannel` against the `ProductStore` row
- * of that Channel. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
+ * of that Store. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
  * is the global value.
  *
  * A Product which the Store lists without a row, such as a global Product in a Store whose
- * `globalCatalog` is `ALL`, is enabled in the Channel.
+ * `globalCatalog` is `ALL`, is enabled in the Store.
  *
  * @docsCategory service-helpers
  * @docsPage ChannelEnabledChecker
@@ -98,14 +98,14 @@ export function enabledInChannelFilter(): EnabledInChannelFilter {
 
 /**
  * @description
- * Checks and sets whether Products and ProductVariants are available in a Channel. A Product or
- * ProductVariant is available in a Channel only if it is enabled globally (`enabled`) *and*
- * enabled in that Channel (the `enabled` column of its {@link ProductStore} /
+ * Checks and sets whether Products and ProductVariants are available in a Store. A Product or
+ * ProductVariant is available in a Store only if it is enabled globally (`enabled`) *and*
+ * enabled in that Store (the `enabled` column of its {@link ProductStore} /
  * {@link Listing}, `enabledInChannel` in the Admin API). See
  * {@link isEnabledInChannel}.
  *
  * Use this helper rather than reading `enabled` directly when deciding what customers can see or
- * buy in a Channel.
+ * buy in a Store.
  *
  * @example
  * ```ts
@@ -133,13 +133,13 @@ export class ChannelEnabledChecker {
         private channelAssignmentService: ChannelAssignmentService,
         private connection: TransactionalConnection,
         private requestContextCache: RequestContextCacheService,
-        private channelService: ChannelService,
+        private storeService: StoreService,
     ) {}
 
     /**
      * @description
-     * Returns whether the entity is available in the active Channel: enabled globally, and listed
-     * in the Store of the Channel, with or without a row there (see
+     * Returns whether the entity is available in the active Store: enabled globally, and listed
+     * in the Store, with or without a row there (see
      * `ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant's row is its
      * {@link Listing}, which lists it when it is `APPROVED`. A ProductVariant must also have a price
      * in the Store, in any currency: an entry in an enabled {@link PriceList} of the Store or in a
@@ -179,7 +179,7 @@ export class ChannelEnabledChecker {
 
     /**
      * @description
-     * Returns whether the Shop API catalog shows the entity in the active Channel: the shop sells
+     * Returns whether the Shop API catalog shows the entity in the active Store: the shop sells
      * it, as {@link ChannelEnabledChecker.isEnabled} checks, or a Seller has an `APPROVED`
      * {@link Listing} of it in the Store (of the ProductVariant, or of a variant of the Product).
      * The entity must be enabled globally. Whether the shop's own offer is on sale is
@@ -239,10 +239,10 @@ export class ChannelEnabledChecker {
 
     /**
      * @description
-     * Restricts the query to entities which are available in the active Channel: enabled globally,
-     * and listed in the Store of the Channel, with or without a row there (see
+     * Restricts the query to entities which are available in the active Store: enabled globally,
+     * and listed in the Store, with or without a row there (see
      * `ChannelAssignmentService.storeCatalogCondition()`). A ProductVariant must also have a price
-     * in the Channel. No separate join on `channels` is needed. `alias` is the alias of the Product
+     * in the Store. No separate join on `channels` is needed. `alias` is the alias of the Product
      * or ProductVariant in the query, and defaults to the query's main alias.
      *
      * It also applies the gates of the request's Market and SalesChannel (see
@@ -403,13 +403,13 @@ export class ChannelEnabledChecker {
     }
 
     // Once for each request: whether the Market has exclusions, and whether the SalesChannel's
-    // assortment can hide anything. ChannelService caches both across requests.
+    // assortment can hide anything. StoreService caches both across requests.
     private getCatalogGates(ctx: RequestContext): Promise<CatalogGates> {
         return this.requestContextCache.get(ctx, CacheKey.CatalogGates, () =>
             findCatalogGates(
                 this.connection.getRepository(ctx, ProductVariant).manager,
                 ctx,
-                (owner, ownerId) => this.channelService.hasCatalogLinks(ctx, owner, ownerId),
+                (owner, ownerId) => this.storeService.hasCatalogLinks(ctx, owner, ownerId),
             ),
         );
     }
@@ -440,7 +440,7 @@ export class ChannelEnabledChecker {
     /**
      * @description
      * Sets whether the entities are enabled in the given Store (defaults to the active
-     * Store) from the `enabledInChannel` field of a create, update or assign-to-channel input: a
+     * Store) from the `enabledInChannel` field of a create, update or assign-to-store input: a
      * Product's `ProductStore.enabled`, or a ProductVariant's {@link Listing} status (`APPROVED` or
      * `PAUSED`). Does nothing if the field is omitted. The entities must be members of the Store. A
      * member without a row gets one.
@@ -474,10 +474,10 @@ export class ChannelEnabledChecker {
 
     /**
      * @description
-     * Throws unless the shop may assign the Products, or the variants, to a Channel. The shop never
-     * sells a Product a Seller owns, so it is not assigned to any Channel: that would write a price to
+     * Throws unless the shop may assign the Products, or the variants, to a Store. The shop never
+     * sells a Product a Seller owns, so it is not assigned to any Store: that would write a price to
      * the Store's base list and a shop Listing. A Seller sells in a Store through its Listings, not
-     * through a Channel, so this refuses every Channel, also one which the Seller is linked to.
+     * through a Store, so this refuses every Store, also one which the Seller is linked to.
      */
     async assertNotSellerOwned(
         ctx: RequestContext,
@@ -485,7 +485,7 @@ export class ChannelEnabledChecker {
         ids: ID[],
     ): Promise<void> {
         if (await this.hasSellerOwned(ctx, entityType, ids)) {
-            throw new UserInputError('error.seller-owned-cannot-be-assigned-to-channel');
+            throw new UserInputError('error.seller-owned-cannot-be-added-to-store');
         }
     }
 

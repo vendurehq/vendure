@@ -46,10 +46,6 @@ export enum StoreGlobalCatalog {
  * {@link Market}s, through one or more {@link SalesChannel}s, and its customers come from one
  * {@link CustomerPool}.
  *
- * Part of the v4 Channel redesign. While {@link Channel} still exists, the {@link ChannelService}
- * keeps one Store per Channel, with the Channel's primary key, so that a Store's id is its
- * Channel's id. The {@link StoreService} writes a Store through its Channel.
- *
  * @docsCategory entities
  * @since 4.0.0
  */
@@ -110,8 +106,7 @@ export class Store extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * The Market of requests which name none, when their SalesChannel has no default Market
-     * either. Every Store has one: while {@link Channel} still exists, it is the Market which
-     * mirrors the Store's Channel. It can't be deleted. The column is nullable only because a
+     * either. Every Store has one. It can't be deleted. The column is nullable only because a
      * Store is inserted before its first Market.
      *
      * @since 4.0.0
@@ -126,9 +121,7 @@ export class Store extends VendureEntity implements HasCustomFields {
     /**
      * @description
      * The SalesChannel of admin requests in the Store, and of Shop API requests which send no
-     * token when the Store has only this one. While {@link Channel} still exists, it is the
-     * SalesChannel which mirrors the Store's Channel and carries the Channel's token. It can't be
-     * deleted. The column is nullable only because a Store is inserted before its first
+     * token when the Store has only this one. It can't be deleted. The column is nullable only because a Store is inserted before its first
      * SalesChannel.
      *
      * @since 4.0.0
