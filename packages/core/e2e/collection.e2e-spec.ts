@@ -41,8 +41,6 @@ import { pick } from '../../common/lib/pick';
 import { collectionFragment, facetValueFragment } from './graphql/fragments-admin';
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
-    assignCollectionsToChannelDocument,
-    assignProductToChannelDocument,
     createCollectionDocument,
     createProductDocument,
     createProductVariantsDocument,
@@ -57,6 +55,11 @@ import {
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import {
+    listCollectionsInStores,
+    listProductsInStores,
+    updateStoreDocument,
+} from './utils/store-catalog-listing';
 import { sortById } from './utils/test-order-utils';
 
 describe('Collection resolver', () => {
@@ -2076,24 +2079,20 @@ describe('Collection resolver', () => {
             testCollection = createCollection;
         });
 
-        it('assign to channel', async () => {
+        it('list in a Store', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { collections: before } = await adminClient.query(getCollectionListDocument);
             expect(before.items.length).toBe(1);
             expect(before.items.map(i => i.id).includes(testCollection.id)).toBe(false);
 
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { assignCollectionsToChannel } = await adminClient.query(
-                assignCollectionsToChannelDocument,
-                {
-                    input: {
-                        channelId: secondChannel.storeId,
-                        collectionIds: [testCollection.id],
-                    },
-                },
+            const listed = await listCollectionsInStores(
+                adminClient,
+                [testCollection.id],
+                [secondChannel.storeId],
             );
 
-            expect(assignCollectionsToChannel.map(c => c.id)).toEqual([testCollection.id]);
+            expect(listed.map(c => c.id)).toEqual([testCollection.id]);
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { collections: after } = await adminClient.query(getCollectionListDocument);
@@ -2101,19 +2100,16 @@ describe('Collection resolver', () => {
             expect(after.items.map(i => i.id).includes(testCollection.id)).toBe(true);
         });
 
-        it('remove from channel', async () => {
+        it('unlist from a Store', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { removeCollectionsFromChannel } = await adminClient.query(
-                removeCollectionsFromChannelDocument,
-                {
-                    input: {
-                        channelId: secondChannel.storeId,
-                        collectionIds: [testCollection.id],
-                    },
-                },
+            const unlisted = await listCollectionsInStores(
+                adminClient,
+                [testCollection.id],
+                [secondChannel.storeId],
+                false,
             );
 
-            expect(removeCollectionsFromChannel.map(c => c.id)).toEqual([testCollection.id]);
+            expect(unlisted.map(c => c.id)).toEqual([testCollection.id]);
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { collections: after } = await adminClient.query(getCollectionListDocument);
@@ -2491,9 +2487,7 @@ describe('Collection resolver', () => {
             expect(inOneChannel.items).toBe(scalingCollectionIds.length);
             expect(inOneChannel.rows).toBeGreaterThan(0);
 
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { collectionIds: scalingCollectionIds, channelId: secondChannel.storeId },
-            });
+            await listCollectionsInStores(adminClient, scalingCollectionIds, [secondChannel.storeId]);
             await awaitRunningJobs(adminClient);
 
             // The counts are deterministic, so compare exactly.
@@ -2730,14 +2724,12 @@ describe('Collection resolver', () => {
             });
         });
 
-        it('resolves the original root when a stray root is also assigned to the default Channel', async () => {
+        it('resolves the original root when a stray root exists', async () => {
             const rawConnection = server.app.get(TransactionalConnection).rawConnection;
             const collectionRepo = rawConnection.getRepository(Collection);
             const [realRoot] = await collectionRepo.find({ where: { isRoot: true } });
-            const defaultChannelId = 1;
-            const secondChannelId = Number(secondChannel.storeId.replace('T_', ''));
 
-            // A stray root left behind by the bug, later also assigned to the default Channel
+            // A stray root left behind by the bug
             const strayTranslation = await rawConnection.getRepository(CollectionTranslation).save(
                 new CollectionTranslation({
                     languageCode: LanguageCode.en,
@@ -2752,19 +2744,12 @@ describe('Collection resolver', () => {
                     position: 0,
                     filters: [],
                     translations: [strayTranslation],
-                    channels: [{ id: secondChannelId }, { id: defaultChannelId }] as any,
                 }),
             );
             try {
                 // Without an ORDER BY, postgres returns the root lookup's rows in physical order, and
                 // re-writing the real root's rows places them after the stray root's. sqlite, mysql and
                 // mariadb return them in id order, so there this test passes with or without the fix.
-                const channelsRelation = collectionRepo
-                    .createQueryBuilder()
-                    .relation(Collection, 'channels')
-                    .of(realRoot.id);
-                await channelsRelation.remove(defaultChannelId);
-                await channelsRelation.add(defaultChannelId);
                 await collectionRepo.update({ id: realRoot.id }, { position: 0 });
                 // eslint-disable-next-line @typescript-eslint/dot-notation
                 server.app.get(CollectionService)['rootCollection'] = undefined;
@@ -2829,10 +2814,7 @@ describe('Collection resolver', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(setGlobalCatalogDocument, {
-                id: storeId,
-                globalCatalog,
-            });
+            await adminClient.query(updateStoreDocument, { input: { id: storeId, globalCatalog } });
             return storeId;
         }
 
@@ -2865,10 +2847,11 @@ describe('Collection resolver', () => {
             storeAId = await createStoreWithCatalog(STORE_A_TOKEN, StoreGlobalCatalog.SELECTED);
             await createStoreWithCatalog(STORE_B_TOKEN, StoreGlobalCatalog.ALL);
             // Store A sells Product T_3 and its variants. Store B sells every global Product.
-            const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: storeAId, productIds: ['T_3'] },
+            await listProductsInStores(adminClient, ['T_3'], [storeAId]);
+            const { product: storeAProduct } = await adminClient.query(productVariantIdsDocument, {
+                id: 'T_3',
             });
-            storeAVariantIds = assignProductsToChannel[0].variants.map(v => v.id).sort();
+            storeAVariantIds = (storeAProduct?.variants.map(v => v.id) ?? []).sort();
             const { product: laptop } = await adminClient.query(productVariantIdsDocument, { id: 'T_1' });
             globalVariantIds = [...(laptop?.variants.map(v => v.id) ?? []), ...storeAVariantIds].sort();
             expect(storeAVariantIds.length).toBeGreaterThan(0);
@@ -2924,9 +2907,7 @@ describe('Collection resolver', () => {
 
         it('shows in each Store only the variants that Store sells', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: storeAId, collectionIds: [globalCollectionId] },
-            });
+            await listCollectionsInStores(adminClient, [globalCollectionId], [storeAId]);
 
             const everyVariant = await variantIdsIn(E2E_DEFAULT_CHANNEL_TOKEN, globalCollectionId);
             expect(everyVariant).toEqual(globalVariantIds);
@@ -2937,9 +2918,7 @@ describe('Collection resolver', () => {
 
         it('does not run the filters again when the Collection is assigned to another Store', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: secondChannel.storeId, collectionIds: [globalCollectionId] },
-            });
+            await listCollectionsInStores(adminClient, [globalCollectionId], [secondChannel.storeId]);
 
             expect(await newFilterJobs()).toEqual([]);
         });
@@ -3255,17 +3234,6 @@ const previewCollectionVariantsDocument = graphql(`
     }
 `);
 
-const removeCollectionsFromChannelDocument = graphql(
-    `
-        mutation RemoveCollectionsFromChannel($input: RemoveCollectionsFromChannelInput!) {
-            removeCollectionsFromChannel(input: $input) {
-                ...Collection
-            }
-        }
-    `,
-    [collectionFragment],
-);
-
 const deleteCollectionsBulkDocument = graphql(`
     mutation DeleteCollectionsBulk($ids: [ID!]!) {
         deleteCollections(ids: $ids) {
@@ -3291,16 +3259,6 @@ const collectionListForScalingDocument = graphql(`
                     id
                     name
                 }
-            }
-        }
-    }
-`);
-
-const setGlobalCatalogDocument = graphql(`
-    mutation CollectionFiltersSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
-        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
-            ... on Channel {
-                id
             }
         }
     }

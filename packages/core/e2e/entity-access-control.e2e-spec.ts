@@ -286,14 +286,14 @@ describe('EntityAccessControlStrategy', () => {
             expect(ids).toEqual(['T_1', 'T_2', 'T_3', 'T_4', 'T_5']);
         });
 
-        it('cannot access a product outside the filter by ID (findOneInChannel path)', async () => {
+        it('cannot access a product outside the filter by ID (single lookup path)', async () => {
             // T_10 has id > 5 so should be filtered out
             const { product } = await adminClient.query(getProductSimpleDocument, { id: 'T_10' });
 
             expect(product).toBeNull();
         });
 
-        it('can access a product inside the filter by ID (findOneInChannel path)', async () => {
+        it('can access a product inside the filter by ID (single lookup path)', async () => {
             // T_1 has id <= 5 so should be visible
             const { product } = await adminClient.query(getProductSimpleDocument, { id: 'T_1' });
 

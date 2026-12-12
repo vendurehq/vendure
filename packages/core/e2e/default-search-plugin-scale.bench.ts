@@ -1,13 +1,18 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import {
     DefaultJobQueuePlugin,
     DefaultSearchPlugin,
     mergeConfig,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
+import {
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+    SimpleGraphQLClient,
+} from '@vendure/testing';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -15,7 +20,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { reindexDocument } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
-import { createChannelDocument } from './graphql/shared-definitions';
 import { searchProductsShopDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
 import { inCurrencyMarket } from './utils/currency-market';
@@ -35,28 +39,10 @@ const ITERATIONS = Number(process.env.SEARCH_BENCH_ITERATIONS ?? 200);
 const COUNTED_FACETS = 10;
 const COUNTED_FACET_VALUES = 4;
 
-const assignProductsDocument = graphql(`
-    mutation ScaleBenchAssignProducts($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-const assignFacetsDocument = graphql(`
-    mutation ScaleBenchAssignFacets($input: AssignFacetsToChannelInput!) {
-        assignFacetsToChannel(input: $input) {
-            id
-        }
-    }
-`);
-
-const facetIdsDocument = graphql(`
-    query ScaleBenchFacetIds {
-        facets(options: { take: 100 }) {
-            items {
-                id
-            }
+const listProductsDocument = graphql(`
+    mutation ScaleBenchListProducts($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
         }
     }
 `);
@@ -134,24 +120,32 @@ function writeCatalogueCsv(): string {
     return file;
 }
 
-async function createStore(client: SimpleGraphQLClient, code: string, currencies: CurrencyCode[]) {
-    client.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-    const { createChannel } = await client.query(createChannelDocument, {
-        input: {
-            code,
-            token: code,
-            defaultLanguageCode: LanguageCode.en,
-            defaultCurrencyCode: currencies[0],
-            availableCurrencyCodes: currencies,
-            pricesIncludeTax: true,
-            defaultShippingZoneId: 'T_1',
-            defaultTaxZoneId: 'T_1',
-        },
+async function createBenchStore(client: SimpleGraphQLClient, code: string, currencies: CurrencyCode[]) {
+    client.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    const { storeId } = await createStore(client, {
+        code,
+        token: code,
+        defaultLanguageCode: LanguageCode.en,
+        currencyCode: currencies[0],
+        availableCurrencyCodes: currencies,
+        pricesIncludeTax: true,
+        defaultShippingZoneId: 'T_1',
+        defaultTaxZoneId: 'T_1',
     });
-    if (!('id' in createChannel)) {
-        throw new Error(`Could not create the Store ${code}`);
+    return storeId;
+}
+
+/** Lists a batch of the shared Products in the Store, with their variants. */
+async function listProducts(storeId: string, productIds: string[]) {
+    for (let i = 0; i < productIds.length; i += 100) {
+        await adminClient.query(listProductsDocument, {
+            input: {
+                storeIds: [storeId],
+                productIds: productIds.slice(i, i + 100),
+                status: StoreListingStatus.LISTED,
+            },
+        });
     }
-    return createChannel.id;
 }
 
 async function median(run: () => Promise<unknown>): Promise<number> {
@@ -216,31 +210,16 @@ beforeAll(async () => {
 
     const { products } = await adminClient.query(productIdsDocument, { options: { take: PRODUCTS } });
     const productIds = products.items.map(p => p.id);
-    // The Shop API returns the counts of the FacetValues in the Store
-    const { facets } = await adminClient.query(facetIdsDocument);
-    const facetIds = facets.items.map(f => f.id);
     for (let s = 0; s < STORES; s++) {
-        const storeId = await createStore(adminClient, `scale-store-${s}`, [CurrencyCode.EUR]);
-        for (let i = 0; i < productIds.length; i += 100) {
-            await adminClient.query(assignProductsDocument, {
-                input: { channelId: storeId, productIds: productIds.slice(i, i + 100) },
-            });
-        }
-        await adminClient.query(assignFacetsDocument, { input: { channelId: storeId, facetIds } });
+        const storeId = await createBenchStore(adminClient, `scale-store-${s}`, [CurrencyCode.EUR]);
+        await listProducts(storeId, productIds);
     }
     // A Store which sells a tenth of the shared catalogue
-    const partStoreId = await createStore(adminClient, 'scale-part', [CurrencyCode.EUR]);
-    await adminClient.query(assignProductsDocument, {
-        input: { channelId: partStoreId, productIds: productIds.slice(0, PRODUCTS / 10) },
-    });
-    await adminClient.query(assignFacetsDocument, { input: { channelId: partStoreId, facetIds } });
-    const marketsStoreId = await createStore(adminClient, 'scale-markets', MARKET_CURRENCIES);
-    for (let i = 0; i < productIds.length; i += 100) {
-        await adminClient.query(assignProductsDocument, {
-            input: { channelId: marketsStoreId, productIds: productIds.slice(i, i + 100) },
-        });
-    }
-    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    const partStoreId = await createBenchStore(adminClient, 'scale-part', [CurrencyCode.EUR]);
+    await listProducts(partStoreId, productIds.slice(0, PRODUCTS / 10));
+    const marketsStoreId = await createBenchStore(adminClient, 'scale-markets', MARKET_CURRENCIES);
+    await listProducts(marketsStoreId, productIds);
+    adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     await dropIndexJobs();
     await adminClient.query(reindexDocument);
     await awaitRunningJobs(adminClient, JOBS_TIMEOUT_MS);
@@ -257,7 +236,7 @@ describe.skipIf(process.env.NODE_ENV === 'development')('Default search plugin a
         it(`shared catalogue, ${STORES} Stores: ${name}`, async () => {
             let s = 0;
             const p50 = await median(async () => {
-                shopClient.setChannelToken(`scale-store-${s++ % STORES}`);
+                shopClient.setSalesChannelToken(`scale-store-${s++ % STORES}`);
                 const { search } = await shopClient.query(searchProductsShopDocument, { input });
                 expect(search.totalItems).toBeGreaterThan(0);
             });
@@ -265,7 +244,7 @@ describe.skipIf(process.env.NODE_ENV === 'development')('Default search plugin a
         }, 120_000);
 
         it(`1 Store with a tenth of the catalogue: ${name}`, async () => {
-            shopClient.setChannelToken('scale-part');
+            shopClient.setSalesChannelToken('scale-part');
             const p50 = await median(async () => {
                 const { search } = await shopClient.query(searchProductsShopDocument, { input });
                 expect(search.totalItems).toBeGreaterThan(0);
@@ -274,7 +253,7 @@ describe.skipIf(process.env.NODE_ENV === 'development')('Default search plugin a
         }, 120_000);
 
         it(`1 Store, ${MARKET_CURRENCIES.length} Markets: ${name}`, async () => {
-            shopClient.setChannelToken('scale-markets');
+            shopClient.setSalesChannelToken('scale-markets');
             let m = 0;
             const p50 = await median(async () => {
                 const currency = MARKET_CURRENCIES[m++ % MARKET_CURRENCIES.length];
@@ -297,7 +276,7 @@ describe.skipIf(process.env.NODE_ENV === 'development')('Default search plugin a
         it(`shared catalogue, ${STORES} Stores: ${name}`, async () => {
             let s = 0;
             const p50 = await median(async () => {
-                shopClient.setChannelToken(`scale-store-${s++ % STORES}`);
+                shopClient.setSalesChannelToken(`scale-store-${s++ % STORES}`);
                 const { search } = await shopClient.query(searchFacetCountsDocument, { input });
                 expect(search.facetValues.length).toBeGreaterThanOrEqual(
                     COUNTED_FACETS * COUNTED_FACET_VALUES,

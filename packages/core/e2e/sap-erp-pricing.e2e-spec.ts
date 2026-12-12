@@ -443,10 +443,10 @@ const UPDATE_VARIANTS = gql`
         }
     }
 `;
-const ASSIGN_PRODUCTS = gql`
-    mutation SapAssignProducts($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
-            id
+const LIST_PRODUCTS = gql`
+    mutation SapListProducts($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
         }
     }
 `;
@@ -1460,8 +1460,8 @@ describe('SAP-style ERP pricing', () => {
                 defaultTaxZoneId: 'T_1',
                 trackInventory: false,
             });
-            await adminClient.query(ASSIGN_PRODUCTS, {
-                input: { channelId: storeId, productIds: [NUT, GIFT], priceFactor: 1 },
+            await adminClient.query(LIST_PRODUCTS, {
+                input: { storeIds: [storeId], productIds: [NUT, GIFT], status: 'LISTED' },
             });
             // The default Channel tracks GIFT and has 1 in stock; channel B doesn't track it.
             await adminClient.query(UPDATE_VARIANTS, {

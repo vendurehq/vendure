@@ -24,7 +24,6 @@ import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-    assignFacetsToChannelDocument,
     createAdministratorDocument,
     createCollectionDocument,
     createFacetDocument,
@@ -1169,9 +1168,6 @@ describe('Admin API Store and Seller headers', () => {
                 });
                 facets.globalId = globalFacet.id;
                 facets.globalValueId = globalFacet.values[0].id;
-                await adminClient.query(assignFacetsToChannelDocument, {
-                    input: { facetIds: [facets.globalId], channelId: m.megaMart.id },
-                });
                 adminClient.setChannelToken(null);
                 adminClient.setStoreHeader(m.megaMart.id);
                 const { createFacet: storeFacet } = await adminClient.query(createFacetDocument, {

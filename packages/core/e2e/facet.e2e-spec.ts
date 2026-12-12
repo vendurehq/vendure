@@ -3,7 +3,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import { pick } from '@vendure/common/lib/pick';
 import {
-    Facet,
     FacetService,
     FacetValueService,
     RequestContextService,
@@ -21,8 +20,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { facetWithValuesFragment } from './graphql/fragments-admin';
 import { FragmentOf, ResultOf } from './graphql/graphql-admin';
 import {
-    assignFacetsToChannelDocument,
-    assignProductToChannelDocument,
     createFacetDocument,
     createFacetValueDocument,
     createFacetValuesDocument,
@@ -37,7 +34,6 @@ import {
     getProductsListWithVariantsDocument,
     getProductWithFacetValuesDocument,
     getProductWithVariantsDocument,
-    removeFacetsFromChannelDocument,
     updateFacetDocument,
     updateFacetValueDocument,
     updateFacetValuesDocument,
@@ -45,7 +41,7 @@ import {
     updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
-import { channelIdsOfEntity } from './utils/channel-ids-of-entity';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
@@ -525,13 +521,7 @@ describe('Facet resolver', () => {
                 defaultTaxZoneId: 'T_1',
             });
 
-            const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-                input: {
-                    channelId: secondStore.storeId,
-                    productIds: ['T_1'],
-                    priceFactor: 0.5,
-                },
-            });
+            await listProductsInStores(adminClient, ['T_1'], [secondStore.storeId]);
 
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
         });
@@ -675,82 +665,6 @@ describe('Facet resolver', () => {
                 ],
             });
             expect(createFacetValues.map(v => v.code)).toEqual(['channel-brand']);
-        });
-
-        it('removing from channel with error', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { facets: before } = await adminClient.query(getFacetListSimpleDocument);
-            expect(before.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
-
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { removeFacetsFromChannel } = await adminClient.query(removeFacetsFromChannelDocument, {
-                input: {
-                    channelId: secondStore.storeId,
-                    facetIds: [createdFacet.id],
-                    force: false,
-                },
-            });
-
-            expect(removeFacetsFromChannel).toEqual([
-                {
-                    errorCode: 'FACET_IN_USE_ERROR',
-                    message:
-                        'The Facet "channel-facet" includes FacetValues which are assigned to 1 Product 1 ProductVariant',
-                    productCount: 1,
-                    variantCount: 1,
-                },
-            ]);
-
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
-            expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
-            expect(await channelIdsOfEntity(server, Facet, createdFacet.id)).toContain(secondStore.storeId);
-        });
-
-        // The Store owns the Facet, so it still reads it without the Channel row
-        it('force removing from channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { facets: before } = await adminClient.query(getFacetListSimpleDocument);
-            expect(before.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
-
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { removeFacetsFromChannel } = await adminClient.query(removeFacetsFromChannelDocument, {
-                input: {
-                    channelId: secondStore.storeId,
-                    facetIds: [createdFacet.id],
-                    force: true,
-                },
-            });
-
-            expect(removeFacetsFromChannel).toEqual([{ id: 'T_4', name: 'Channel Facet' }]);
-
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
-            expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
-            expect(await channelIdsOfEntity(server, Facet, createdFacet.id)).not.toContain(
-                secondStore.storeId,
-            );
-        });
-
-        it('assigning to channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { facets: before } = await adminClient.query(getFacetListSimpleDocument);
-            expect(before.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
-
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { assignFacetsToChannel } = await adminClient.query(assignFacetsToChannelDocument, {
-                input: {
-                    channelId: secondStore.storeId,
-                    facetIds: [createdFacet.id],
-                },
-            });
-
-            expect(assignFacetsToChannel).toEqual([{ id: 'T_4', name: 'Channel Facet' }]);
-
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { facets: after } = await adminClient.query(getFacetListSimpleDocument);
-            expect(after.items).toContainEqual({ id: 'T_4', name: 'Channel Facet' });
-            expect(await channelIdsOfEntity(server, Facet, createdFacet.id)).toContain(secondStore.storeId);
         });
     });
 

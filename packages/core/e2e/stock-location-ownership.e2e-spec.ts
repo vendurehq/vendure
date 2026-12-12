@@ -12,6 +12,7 @@ import {
     RequestContextService,
     StockLocation,
     StockLocationService,
+    StockLocationStore,
     TransactionalConnection,
 } from '@vendure/core';
 import {
@@ -27,11 +28,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { storeScope } from './utils/role-scope';
+import { listProductsInStores } from './utils/store-catalog-listing';
+import { assignStockLocationsToStores, removeStockLocationsFromStores } from './utils/store-stock-locations';
 
 /**
  * StockLocations are owned by one Store and assigned to others, and the locations which serve a
  * request are narrowed by its Market. This is a suite of its own because it needs a second
- * Channel with its own administrator, which the StockLocation CRUD suite does not set up.
+ * Store with its own administrator, which the StockLocation CRUD suite does not set up.
  */
 
 const STORE_B_TOKEN = 'stock-store-b';
@@ -43,13 +46,6 @@ const CREATE_LOCATION = gql`
             owner {
                 storeId
             }
-        }
-    }
-`;
-const ASSIGN_LOCATIONS = gql`
-    mutation AssignLocations($input: AssignStockLocationsToChannelInput!) {
-        assignStockLocationsToChannel(input: $input) {
-            id
         }
     }
 `;
@@ -78,7 +74,8 @@ const STOCK = gql`
 
 describe('StockLocation owners and resolution', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(mergeConfig(testConfig(), {}));
-    let defaultStoreId: string;
+    // The Store which a new install starts with
+    const defaultStoreId = 'T_1';
     let storeBId: string;
     let defaultLocationId: string;
     let warehouseId: string;
@@ -95,12 +92,9 @@ describe('StockLocation owners and resolution', () => {
         });
         await adminClient.asSuperAdmin();
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { activeChannel, stockLocations } = await adminClient.query(gql`
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        const { stockLocations } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
-                }
                 stockLocations {
                     items {
                         id
@@ -108,7 +102,6 @@ describe('StockLocation owners and resolution', () => {
                 }
             }
         `);
-        defaultStoreId = activeChannel.id;
         defaultLocationId = stockLocations.items[0].id;
         const createdStore = await createStore(adminClient, {
             code: 'stock-b',
@@ -120,16 +113,7 @@ describe('StockLocation owners and resolution', () => {
             defaultTaxZoneId: 'T_1',
         });
         storeBId = createdStore.storeId;
-        await adminClient.query(
-            gql`
-                mutation ($input: AssignProductsToChannelInput!) {
-                    assignProductsToChannel(input: $input) {
-                        id
-                    }
-                }
-            `,
-            { input: { productIds: ['T_1'], channelId: storeBId } },
-        );
+        await listProductsInStores(adminClient, ['T_1'], [storeBId]);
         const { createRole } = await adminClient.query(
             gql`
                 mutation ($input: CreateRoleInput!) {
@@ -169,9 +153,7 @@ describe('StockLocation owners and resolution', () => {
         });
         warehouseId = createStockLocation.id;
         expect(createStockLocation.owner.storeId).toBe(defaultStoreId);
-        await adminClient.query(ASSIGN_LOCATIONS, {
-            input: { stockLocationIds: [warehouseId], channelId: storeBId },
-        });
+        await assignStockLocationsToStores(adminClient, [warehouseId], [storeBId]);
         await adminClient.query(SET_STOCK, {
             input: [
                 {
@@ -191,16 +173,16 @@ describe('StockLocation owners and resolution', () => {
     });
 
     it('serves both Stores from a shared location', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         expect((await adminClient.query(STOCK)).productVariant.stockOnHand).toBe(25);
-        adminClient.setChannelToken(STORE_B_TOKEN);
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
         expect((await adminClient.query(STOCK)).productVariant.stockOnHand).toBe(20);
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     });
 
     it('lets only the owner edit the location and its stock', async () => {
         await adminClient.asUserWithCredentials('b@test.com', 'test');
-        adminClient.setChannelToken(STORE_B_TOKEN);
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
         await expect(
             adminClient.query(UPDATE_LOCATION, { input: { id: warehouseId, name: 'Renamed' } }),
         ).rejects.toThrow('You are not currently authorized');
@@ -213,28 +195,19 @@ describe('StockLocation owners and resolution', () => {
         await adminClient.query(SET_STOCK, {
             input: [{ id: 'T_1', stockLevels: [{ stockLocationId: warehouseId, stockOnHand: 20 }] }],
         });
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await adminClient.asSuperAdmin();
     });
 
-    it('refuses to remove a location from the Channel of its owner', async () => {
-        // The default Channel refuses every removal, so the owner here is another Store.
-        adminClient.setChannelToken(STORE_B_TOKEN);
+    it('refuses to remove a location from its owner Store', async () => {
+        // The default Store refuses every removal, so the owner here is another Store.
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
         const { createStockLocation } = await adminClient.query(CREATE_LOCATION, {
             input: { name: 'Owned by B' },
         });
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await expect(
-            adminClient.query(
-                gql`
-                    mutation ($input: RemoveStockLocationsFromChannelInput!) {
-                        removeStockLocationsFromChannel(input: $input) {
-                            id
-                        }
-                    }
-                `,
-                { input: { stockLocationIds: [createStockLocation.id], channelId: storeBId } },
-            ),
+            removeStockLocationsFromStores(adminClient, [createStockLocation.id], [storeBId]),
         ).rejects.toThrow('A StockLocation cannot be removed from the Channel of the Store which owns it');
         await server.app
             .get(TransactionalConnection)
@@ -244,19 +217,12 @@ describe('StockLocation owners and resolution', () => {
 
     it('refuses a Market list with a location of another Store', async () => {
         const { createStockLocation } = await (async () => {
-            adminClient.setChannelToken(STORE_B_TOKEN);
+            adminClient.setSalesChannelToken(STORE_B_TOKEN);
             const result = await adminClient.query(CREATE_LOCATION, { input: { name: 'B only' } });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             return result;
         })();
-        // It is also assigned to the default Channel, as every new location is
         const storeBOnly = createStockLocation.id;
-        await server.app
-            .get(TransactionalConnection)
-            .rawConnection.createQueryBuilder()
-            .relation(StockLocation, 'channels')
-            .of(decodeId(storeBOnly))
-            .remove(decodeId(defaultStoreId));
         await expect(
             createMarket(adminClient, {
                 code: 'foreign',
@@ -374,17 +340,14 @@ describe('StockLocation owners and resolution', () => {
         const defaultLocation = decodeId(defaultLocationId);
         expect(delivered.map(l => l.location.id)).toEqual([defaultLocation]);
 
-        // A collect-at location which no longer serves the Store is ignored
+        // A collect-at location which does not serve the Store is ignored
         const { createStockLocation } = await adminClient.query(CREATE_LOCATION, {
             input: { name: 'Pop-up' },
         });
         const popUp = decodeId(createStockLocation.id);
         await orderService.setCollectAtStockLocation(ctx, order.id, popUp);
-        await connection.rawConnection
-            .createQueryBuilder()
-            .relation(StockLocation, 'channels')
-            .of(popUp)
-            .remove(ctx.channelId);
+        // The location serves the Store of its owner and the Stores of its assignments
+        await connection.rawConnection.getRepository(StockLocationStore).delete({ stockLocationId: popUp });
         await connection.rawConnection.getRepository(StockLocation).update(popUp, { ownerStoreId: null });
         const afterRemoval = await locations.getAllocationLocations(
             await server.app.get(RequestContextService).create({
@@ -414,7 +377,7 @@ describe('StockLocation owners and resolution', () => {
         const locations = await connection.rawConnection
             .getRepository(StockLocation)
             .find({ order: { id: 'ASC' } });
-        // The warehouse is in exactly one Channel besides the default one, so it belongs there.
+        // The warehouse is in exactly one Store besides the default one, so it belongs there.
         expect(locations.map(l => String(l.ownerStoreId))).toEqual([
             String(decodeId(defaultStoreId)),
             String(decodeId(storeBId)),
@@ -432,9 +395,7 @@ describe('StockLocation owners and resolution', () => {
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
         });
-        await adminClient.query(ASSIGN_LOCATIONS, {
-            input: { stockLocationIds: [warehouseId], channelId: createdStore.storeId },
-        });
+        await assignStockLocationsToStores(adminClient, [warehouseId], [createdStore.storeId]);
         const warehouse = decodeId(warehouseId);
         await connection.rawConnection.getRepository(StockLocation).update(warehouse, { ownerStoreId: null });
         const queryRunner = connection.rawConnection.createQueryRunner();

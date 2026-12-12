@@ -5,9 +5,6 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import {
     Asset,
     AssetService,
-    ChangeChannelEvent,
-    Channel,
-    ChannelService,
     Collection,
     EntityNotFoundError,
     EventBus,
@@ -17,18 +14,15 @@ import {
     Product,
     RequestContext,
     RequestContextService,
-    RoleAssignment,
     Store,
     StoreAssignmentEvent,
     StoreAssignmentService,
     TaxCategory,
     TransactionalConnection,
 } from '@vendure/core';
-import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
-import { QueryFailedError } from 'typeorm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
@@ -36,6 +30,7 @@ import {
     TestStoreAwarePlugin,
     TestStoreTicket,
 } from './fixtures/test-plugins/store-aware-test-plugin';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 const SECOND_CHANNEL_TOKEN = 'store-aware-second';
 
@@ -70,7 +65,6 @@ describe('StoreAware and StoreRecord entities', () => {
     let sharedBrand: TestBrand;
     let secondOnlyBrand: TestBrand;
     let events: StoreAssignmentEvent[] = [];
-    let channelEvents: Array<ChangeChannelEvent<any>> = [];
 
     async function inChannel<T>(token: string, fn: () => Promise<T>) {
         adminClient.setChannelToken(token);
@@ -129,7 +123,6 @@ describe('StoreAware and StoreRecord entities', () => {
 
         const eventBus = server.app.get(EventBus);
         eventBus.ofType(StoreAssignmentEvent).subscribe(event => events.push(event));
-        eventBus.ofType(ChangeChannelEvent).subscribe(event => channelEvents.push(event));
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -138,7 +131,6 @@ describe('StoreAware and StoreRecord entities', () => {
 
     beforeEach(() => {
         events = [];
-        channelEvents = [];
     });
 
     // Events are published after the transaction commits, so wait for the event loop to deliver them
@@ -380,21 +372,6 @@ describe('StoreAware and StoreRecord entities', () => {
             ).rejects.toThrow('CollectionService.assignCollectionsToChannel()');
             expect(await connection.findOneInStore(secondCtx, Product, 1, secondStoreId)).toBeUndefined();
         });
-
-        it('ChannelService publishes a StoreAssignmentEvent for a Product, next to ChangeChannelEvent', async () => {
-            const channelService = server.app.get(ChannelService);
-            await channelService.assignToChannels(defaultCtx, Product, 1, [secondStoreId]);
-            await flushEvents();
-            expect(await connection.findOneInStore(secondCtx, Product, 1, secondStoreId)).toBeDefined();
-            expect(events.map(e => [e.type, e.entityType, e.storeIds])).toEqual([
-                ['assigned', Product, [secondStoreId]],
-            ]);
-            expect(channelEvents).toHaveLength(1);
-
-            await channelService.removeFromChannels(defaultCtx, Product, 1, [secondStoreId]);
-            await flushEvents();
-            expect(events.map(e => e.type)).toEqual(['assigned', 'removed']);
-        });
     });
 
     describe('relation custom fields to a StoreAware entity', () => {
@@ -433,8 +410,7 @@ describe('StoreAware and StoreRecord entities', () => {
 
         beforeAll(async () => {
             // The Product is also in the second Store for these cases
-            await server.app.get(ChannelService).assignToChannels(defaultCtx, Product, 1, [secondStoreId]);
-            // `secondOnlyBrand` was removed from the default Store above
+            await listProductsInStores(adminClient, ['T_1'], [`T_${secondStoreId}`]);
         });
 
         it('rejects a brand which is not in the active Store', async () => {
@@ -575,11 +551,11 @@ describe('StoreAware and StoreRecord entities', () => {
             const ticket = await tickets.save(
                 new TestStoreTicket({ name: 'third ticket', storeId: thirdStoreId }),
             );
-            const deleteChannel = () =>
+            const deleteStore = () =>
                 adminClient.query(
                     gql`
                         mutation ($id: ID!) {
-                            deleteChannel(id: $id) {
+                            deleteStore(id: $id) {
                                 result
                                 message
                             }
@@ -588,7 +564,7 @@ describe('StoreAware and StoreRecord entities', () => {
                     { id: thirdStoreGqlId },
                 );
 
-            const { deleteChannel: refused } = await deleteChannel();
+            const { deleteStore: refused } = await deleteStore();
             expect(refused).toEqual({
                 result: 'NOT_DELETED',
                 message: `The Channel cannot be deleted because its Store still has records in ${
@@ -600,92 +576,8 @@ describe('StoreAware and StoreRecord entities', () => {
             ).not.toBeNull();
 
             await tickets.delete(ticket.id);
-            const { deleteChannel: result } = await deleteChannel();
+            const { deleteStore: result } = await deleteStore();
             expect(result.result).toBe('DELETED');
-        });
-
-        it('writeStoreMirror() keeps an orphaned Store which has records, and names their table', async () => {
-            const createTestChannel = (code: string) =>
-                createStore(adminClient, {
-                    code,
-                    token: `${code}-token`,
-                    defaultLanguageCode: LanguageCode.en,
-                    currencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                });
-            const dataSource = connection.rawConnection;
-            await createTestChannel('record-orphan');
-            const orphan = await dataSource.getRepository(Store).findOneByOrFail({ code: 'record-orphan' });
-            const ticket = await dataSource
-                .getRepository(TestStoreTicket)
-                .save(new TestStoreTicket({ name: 'orphan ticket', storeId: orphan.id }));
-            // Deleting the Channel row directly, as a v3 server would, leaves its Store behind
-            await dataSource.getRepository(Channel).delete(orphan.id);
-            await createTestChannel('record-orphan-taker');
-            const taker = await dataSource
-                .getRepository(Channel)
-                .findOneByOrFail({ code: 'record-orphan-taker' });
-
-            const warnings: string[] = [];
-            await expect(
-                dataSource.transaction(async manager => {
-                    await manager.getRepository(Channel).update(taker.id, { code: 'record-orphan' });
-                    await writeStoreMirror(manager, [taker.id], { warn: message => warnings.push(message) });
-                }),
-                // The taker's Store cannot take the code the kept orphan holds
-            ).rejects.toBeInstanceOf(QueryFailedError);
-
-            expect(await dataSource.getRepository(Store).countBy({ id: orphan.id })).toBe(1);
-            expect(warnings).toHaveLength(1);
-            expect(warnings[0]).toContain(`Kept the Store ${String(orphan.id)}`);
-            expect(warnings[0]).toContain(
-                `still has records in ${dataSource.getMetadata(TestStoreTicket).tableName}`,
-            );
-            await dataSource.getRepository(TestStoreTicket).delete(ticket.id);
-        });
-
-        // Deleting it would fail on the RoleAssignment, whose foreign key has no ON DELETE action,
-        // after its SalesChannel had already been deleted
-        it('writeStoreMirror() keeps an orphaned Store which RoleAssignments reference', async () => {
-            const dataSource = connection.rawConnection;
-            const createTestChannel = (code: string) =>
-                createStore(adminClient, {
-                    code,
-                    token: `${code}-token`,
-                    defaultLanguageCode: LanguageCode.en,
-                    currencyCode: CurrencyCode.USD,
-                    pricesIncludeTax: true,
-                    defaultShippingZoneId: 'T_1',
-                    defaultTaxZoneId: 'T_1',
-                });
-            await createTestChannel('assigned-orphan');
-            const orphan = await dataSource.getRepository(Store).findOneByOrFail({ code: 'assigned-orphan' });
-            const assignment = await dataSource
-                .getRepository(RoleAssignment)
-                .save(new RoleAssignment({ userId: 1, roleId: 1, storeId: orphan.id }));
-            await dataSource.getRepository(Channel).delete(orphan.id);
-            await createTestChannel('assigned-orphan-taker');
-            const taker = await dataSource
-                .getRepository(Channel)
-                .findOneByOrFail({ code: 'assigned-orphan-taker' });
-
-            const warnings: string[] = [];
-            await expect(
-                dataSource.transaction(async manager => {
-                    await manager.getRepository(Channel).update(taker.id, { code: 'assigned-orphan' });
-                    await writeStoreMirror(manager, [taker.id], { warn: message => warnings.push(message) });
-                }),
-            ).rejects.toBeInstanceOf(QueryFailedError);
-
-            expect(await dataSource.getRepository(Store).countBy({ id: orphan.id })).toBe(1);
-            expect(warnings).toHaveLength(1);
-            expect(warnings[0]).toContain(`Kept the Store ${String(orphan.id)}`);
-            expect(warnings[0]).toContain(
-                `rows in ${dataSource.getMetadata(RoleAssignment).tableName} still reference it`,
-            );
-            await dataSource.getRepository(RoleAssignment).delete(assignment.id);
         });
     });
 });

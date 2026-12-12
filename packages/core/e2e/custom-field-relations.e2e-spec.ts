@@ -48,7 +48,6 @@ const entitiesWithCustomFields: Array<keyof CustomFields> = [
     'Address',
     'Administrator',
     'Asset',
-    'Channel',
     'Collection',
     'Customer',
     'CustomerGroup',
@@ -68,6 +67,7 @@ const entitiesWithCustomFields: Array<keyof CustomFields> = [
     'Role',
     'Seller',
     'ShippingMethod',
+    'Store',
     'TaxCategory',
     'TaxRate',
     'User',
@@ -290,7 +290,7 @@ describe('Custom field relations', () => {
             assertTranslatableCustomFieldValues(createProduct);
         });
 
-        it('translatable entities get translated on findOneInChannel', async () => {
+        it('translatable entities get translated when found by id', async () => {
             const { product } = await adminClient.query(gql`
                 query {
                     product(id: "${productId}") { ${productCustomFieldRelationsSelection} }
@@ -1846,7 +1846,7 @@ describe('Custom field relations', () => {
             });
 
             // https://github.com/vendurehq/vendure/issues/1636
-            it('calling TransactionalConnection.findOneInChannel() returns custom field relations', async () => {
+            it('loading an entity by id with the TransactionalConnection returns custom field relations', async () => {
                 TestPlugin1636_1664.testResolverSpy.mockReset();
                 await shopClient.query(gql`
                     query {

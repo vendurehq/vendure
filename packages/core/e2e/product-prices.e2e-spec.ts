@@ -5,6 +5,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, StoreGlobalCatalog } from '@vendure/common/lib/generated-types';
 import {
     createErrorResultGuard,
+    createMarket,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
@@ -15,11 +16,9 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
-    assignProductToChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     getProductWithVariantsDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
@@ -32,19 +31,14 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
+import {
+    listProductsInStores,
+    updateDefaultMarket,
+    updateStoreDocument,
+} from './utils/store-catalog-listing';
 
 // `input` is a list type. GraphQL input coercion accepts a single object where a list is expected.
 const asList = <T>(input: T) => input as unknown as T[];
-
-const setGlobalCatalogDocument = graphql(`
-    mutation ProductPricesSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
-        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
-            ... on Channel {
-                id
-            }
-        }
-    }
-`);
 
 describe('Product prices', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
@@ -68,12 +62,15 @@ describe('Product prices', () => {
         // With several Stores, a request names its Store: the default one, unless a test names another
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        await adminClient.query(updateChannelDocument, {
-            input: {
-                id: 'T_1',
-                availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP, CurrencyCode.EUR],
-            },
-        });
+        for (const currencyCode of [CurrencyCode.GBP, CurrencyCode.EUR]) {
+            await createMarket(adminClient, {
+                storeId: 'T_1',
+                code: currencyMarketCode(currencyCode),
+                currencyCode,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
+            });
+        }
         const { createProduct } = await adminClient.query(createProductDocument, {
             input: {
                 translations: [
@@ -365,9 +362,7 @@ describe('Product prices', () => {
                     defaultShippingZoneId: 'T_1',
                     defaultTaxZoneId: 'T_1',
                 });
-                await adminClient.query(assignProductToChannelDocument, {
-                    input: { channelId: storeId, productIds: [multiPriceProduct.id] },
-                });
+                await listProductsInStores(adminClient, [multiPriceProduct.id], [storeId]);
             }
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
@@ -421,7 +416,7 @@ describe('Product prices', () => {
         });
 
         // The global default lists stay in their currency, as other Stores may still sell in it
-        it('a currency change of the default Channel leaves the global prices of a Store in the old currency', async () => {
+        it('a currency change of the default Market leaves the global prices of a Store in the old currency', async () => {
             const { storeId } = await createStore(adminClient, {
                 code: 'usd-all-store',
                 token: 'usd-all-store',
@@ -431,9 +426,8 @@ describe('Product prices', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(setGlobalCatalogDocument, {
-                id: storeId,
-                globalCatalog: StoreGlobalCatalog.ALL,
+            await adminClient.query(updateStoreDocument, {
+                input: { id: storeId, globalCatalog: StoreGlobalCatalog.ALL },
             });
             const priceIn = async (token: string) => {
                 adminClient.setChannelToken(token);
@@ -444,22 +438,23 @@ describe('Product prices', () => {
             };
             expect(await priceIn('usd-all-store')).toBe(1200);
 
+            // The default Store has Orders, so another Store changes its currency
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', defaultCurrencyCode: CurrencyCode.EUR },
+            const switching = await createStore(adminClient, {
+                code: 'usd-switch-store',
+                token: 'usd-switch-store',
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
-            try {
-                expect(await priceIn('usd-all-store')).toBe(1200);
-                expect(await pricesIn(E2E_DEFAULT_CHANNEL_TOKEN)).toContainEqual({
-                    currencyCode: CurrencyCode.USD,
-                    price: 1200,
-                });
-            } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(updateChannelDocument, {
-                    input: { id: 'T_1', defaultCurrencyCode: CurrencyCode.USD },
-                });
-            }
+            await updateDefaultMarket(adminClient, switching.storeId, { currencyCode: CurrencyCode.EUR });
+
+            expect(await priceIn('usd-all-store')).toBe(1200);
+            expect(await pricesIn(E2E_DEFAULT_CHANNEL_TOKEN)).toContainEqual({
+                currencyCode: CurrencyCode.USD,
+                price: 1200,
+            });
         });
     });
 });

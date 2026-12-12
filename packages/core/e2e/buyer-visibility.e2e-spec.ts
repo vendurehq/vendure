@@ -21,7 +21,6 @@ import { graphql as adminGraphql } from './graphql/graphql-admin';
 import { graphql } from './graphql/graphql-shop';
 import {
     addCustomersToGroupDocument,
-    assignProductToChannelDocument,
     attemptLoginDocument,
     createAdministratorDocument,
     createCustomerGroupDocument,
@@ -39,6 +38,7 @@ import {
 } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
 import { globalScope } from './utils/role-scope';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 const getPurchasableDocument = graphql(`
     query GetPurchasableForBuyerVisibility($id: ID!) {
@@ -1070,9 +1070,7 @@ describe('Buyer visibility', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: storeId, productIds: [LAPTOP] },
-            });
+            await listProductsInStores(adminClient, [LAPTOP], [storeId]);
             adminClient.setChannelToken('store-b-token');
             await adminClient.query(setCatalogDocument, {
                 input: {

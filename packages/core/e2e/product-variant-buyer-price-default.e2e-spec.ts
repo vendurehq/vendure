@@ -10,7 +10,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-shop';
 import {
-    assignProductToChannelDocument,
     deleteProductVariantDocument,
     getCustomerListDocument,
     updateProductDocument,
@@ -18,6 +17,7 @@ import {
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { insertPriceListEntries, savePriceList } from './utils/price-list-test-data';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 const buyerPriceDocument = graphql(`
     query GetBuyerPriceDefault($productVariantId: ID!, $quantity: Int) {
@@ -242,7 +242,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
             expect(prices.map(p => p?.productVariantId ?? null)).toEqual(['T_3', null, 'T_1']);
         });
 
-        it('gives null for a variant of another Channel', async () => {
+        it('gives null for a variant of another Store', async () => {
             const { storeId } = await createStore(adminClient, {
                 code: 'buyer-price-second-channel',
                 token: SECOND_CHANNEL_TOKEN,
@@ -252,10 +252,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: storeId, productIds: ['T_2'] },
-            });
-            expect(assignProductsToChannel[0].variants.map(v => v.id)).toEqual(['T_5', 'T_6']);
+            await listProductsInStores(adminClient, ['T_2'], [storeId]);
             shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             try {
                 const prices = await getBuyerPrices(['T_1', 'T_5']);

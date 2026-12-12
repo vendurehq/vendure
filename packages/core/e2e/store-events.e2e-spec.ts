@@ -1,34 +1,37 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import { CollectionStoreEvent, EventBus, ProductStoreEvent } from '@vendure/core';
 import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { graphql } from './graphql/graphql-admin';
-import {
-    assignCollectionsToChannelDocument,
-    assignProductToChannelDocument,
-    createCollectionDocument,
-    removeProductFromChannelDocument,
-} from './graphql/shared-definitions';
+import { createCollectionDocument } from './graphql/shared-definitions';
 
-const removeCollectionsFromChannelDocument = graphql(`
-    mutation StoreEventsRemoveCollections($input: RemoveCollectionsFromChannelInput!) {
-        removeCollectionsFromChannel(input: $input) {
+const setProductsStoreListingDocument = graphql(`
+    mutation StoreEventsSetProducts($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
+        }
+    }
+`);
+
+const setCollectionsStoreListingDocument = graphql(`
+    mutation StoreEventsSetCollections($input: SetCollectionsStoreListingInput!) {
+        setCollectionsStoreListing(input: $input) {
             id
         }
     }
 `);
 
-// Assigning a Product or Collection to a Store, or removing it, publishes ProductStoreEvent or
+// Listing a Product or Collection in a Store, or unlisting it, publishes ProductStoreEvent or
 // CollectionStoreEvent with whether the Store lists it before and after.
 describe('ProductStoreEvent and CollectionStoreEvent', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
     const productEvents: ProductStoreEvent[] = [];
     const collectionEvents: CollectionStoreEvent[] = [];
-    let channelId: string;
+    let storeId: string;
     let collectionId: string;
 
     beforeAll(async () => {
@@ -42,7 +45,7 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
         eventBus.ofType(ProductStoreEvent).subscribe(event => productEvents.push(event));
         eventBus.ofType(CollectionStoreEvent).subscribe(event => collectionEvents.push(event));
 
-        ({ storeId: channelId } = await createStore(adminClient, {
+        ({ storeId } = await createStore(adminClient, {
             code: 'store-events',
             token: 'store-events',
             defaultLanguageCode: LanguageCode.en,
@@ -76,6 +79,18 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
         await new Promise(resolve => setTimeout(resolve, 100));
     }
 
+    async function setProductsListing(productIds: string[], status: StoreListingStatus) {
+        await adminClient.query(setProductsStoreListingDocument, {
+            input: { productIds, storeIds: [storeId], status },
+        });
+    }
+
+    async function setCollectionListed(listed: boolean) {
+        await adminClient.query(setCollectionsStoreListingDocument, {
+            input: { collectionIds: [collectionId], storeIds: [storeId], listed },
+        });
+    }
+
     const summarize = (events: Array<ProductStoreEvent | CollectionStoreEvent>) =>
         events.map(e => ({
             id: 'product' in e ? e.product.id : e.collection.id,
@@ -86,30 +101,24 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
     const byId = (events: ProductStoreEvent[]) =>
         Object.fromEntries(events.map(e => [String(e.product.id), e.listed]));
 
-    it('assigning a Product publishes ProductStoreEvent, listed before false and after true', async () => {
-        await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId, productIds: ['T_1'], priceFactor: 1 },
-        });
+    it('listing a Product publishes ProductStoreEvent, listed before false and after true', async () => {
+        await setProductsListing(['T_1'], StoreListingStatus.LISTED);
         await eventsSettled();
 
         expect(summarize(productEvents)).toEqual([
-            { id: 1, storeId: Number(channelId.replace('T_', '')), listed: { before: false, after: true } },
+            { id: 1, storeId: Number(storeId.replace('T_', '')), listed: { before: false, after: true } },
         ]);
     });
 
-    it('assigning it again publishes it with listed true before and after', async () => {
-        await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId, productIds: ['T_1'], priceFactor: 1 },
-        });
+    it('listing it again publishes it with listed true before and after', async () => {
+        await setProductsListing(['T_1'], StoreListingStatus.LISTED);
         await eventsSettled();
 
         expect(summarize(productEvents).map(e => e.listed)).toEqual([{ before: true, after: true }]);
     });
 
-    it('assigning several Products gives each its own listed value', async () => {
-        await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId, productIds: ['T_1', 'T_2'], priceFactor: 1 },
-        });
+    it('listing several Products gives each its own listed value', async () => {
+        await setProductsListing(['T_1', 'T_2'], StoreListingStatus.LISTED);
         await eventsSettled();
 
         expect(byId(productEvents)).toEqual({
@@ -118,51 +127,39 @@ describe('ProductStoreEvent and CollectionStoreEvent', () => {
         });
     });
 
-    // As ProductChannelEvent did, the event is published for a Product which the Store does not list.
-    it('removing Products publishes listed after false, and false before for one that was not listed', async () => {
-        await adminClient.query(removeProductFromChannelDocument, {
-            input: { channelId, productIds: ['T_1', 'T_2', 'T_3'] },
-        });
+    it('unlisting Products publishes listed after false', async () => {
+        await setProductsListing(['T_1', 'T_2'], StoreListingStatus.NOT_LISTED);
         await eventsSettled();
 
         expect(byId(productEvents)).toEqual({
             1: { before: true, after: false },
             2: { before: true, after: false },
-            3: { before: false, after: false },
         });
     });
 
-    it('assigning and removing a Collection publishes CollectionStoreEvent', async () => {
-        await adminClient.query(assignCollectionsToChannelDocument, {
-            input: { channelId, collectionIds: [collectionId] },
-        });
+    it('listing and unlisting a Collection publishes CollectionStoreEvent', async () => {
+        await setCollectionListed(true);
         await eventsSettled();
         expect(summarize(collectionEvents)).toEqual([
             {
                 id: Number(collectionId.replace('T_', '')),
-                storeId: Number(channelId.replace('T_', '')),
+                storeId: Number(storeId.replace('T_', '')),
                 listed: { before: false, after: true },
             },
         ]);
 
         collectionEvents.length = 0;
-        await adminClient.query(assignCollectionsToChannelDocument, {
-            input: { channelId, collectionIds: [collectionId] },
-        });
+        await setCollectionListed(true);
         await eventsSettled();
         expect(summarize(collectionEvents).map(e => e.listed)).toEqual([{ before: true, after: true }]);
 
         collectionEvents.length = 0;
-        await adminClient.query(removeCollectionsFromChannelDocument, {
-            input: { channelId, collectionIds: [collectionId] },
-        });
+        await setCollectionListed(false);
         await eventsSettled();
         expect(summarize(collectionEvents).map(e => e.listed)).toEqual([{ before: true, after: false }]);
 
         collectionEvents.length = 0;
-        await adminClient.query(removeCollectionsFromChannelDocument, {
-            input: { channelId, collectionIds: [collectionId] },
-        });
+        await setCollectionListed(false);
         await eventsSettled();
         expect(summarize(collectionEvents).map(e => e.listed)).toEqual([{ before: false, after: false }]);
     });

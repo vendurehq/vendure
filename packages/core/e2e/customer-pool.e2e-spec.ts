@@ -20,7 +20,6 @@ import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import {
-    assignProductToChannelDocument,
     attemptLoginDocument,
     createCustomerDocument,
     getCustomerListDocument,
@@ -37,6 +36,7 @@ import {
     updatePasswordDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 /**
  * Customer accounts scoped by CustomerPool.
@@ -53,6 +53,7 @@ const BRAND_B = { code: 'brand-b', token: 'brand-b-token', pool: 'brand-b' };
 const FORBIDDEN_MESSAGE = 'You are not currently authorized to perform this action';
 
 const passwordResetEvents: PasswordResetEvent[] = [];
+const storeIds: Record<string, string> = {};
 
 /** A social-login style strategy that uses the recommended customer lookup. */
 class TestSocialStrategy implements AuthenticationStrategy<{ sub: string; email: string; name: string }> {
@@ -177,9 +178,8 @@ describe('Customer pools', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: storeId, productIds: ['T_1'] },
-            });
+            storeIds[code] = storeId;
+            await listProductsInStores(adminClient, ['T_1'], [storeId]);
         }
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -315,7 +315,7 @@ describe('Customer pools', () => {
         shopClient.setChannelToken(BRAND_A.token);
         await shopClient.query(requestPasswordResetDocument, { identifier: 'frank@test.com' });
         await waitForPasswordResetEvents(1);
-        expect(passwordResetEvents.map(e => e.ctx.channel.code)).toEqual([BRAND_A.code]);
+        expect(passwordResetEvents.map(e => e.ctx.store?.code)).toEqual([BRAND_A.code]);
     });
 
     it('a brand B session does not authenticate on the default channel', async () => {
@@ -358,9 +358,23 @@ describe('Customer pools', () => {
         expect(globalSettings.serverConfig.customerPoolCount).toBe(3);
     });
 
-    it("login.channels only lists the channels of the Customer's pool", async () => {
-        const result = await login(BRAND_A.token, 'alice@test.com', 'alice-a-pass');
-        expect((result as any).channels.map((c: any) => c.code)).toEqual([BRAND_A.code]);
+    it("login.scopes only lists the Stores of the Customer's pool", async () => {
+        shopClient.setChannelToken(BRAND_A.token);
+        await shopClient.asAnonymousUser();
+        const { login: result } = await shopClient.query(gql`
+            mutation {
+                login(username: "alice@test.com", password: "alice-a-pass") {
+                    ... on CurrentUser {
+                        scopes {
+                            stores {
+                                storeId
+                            }
+                        }
+                    }
+                }
+            }
+        `);
+        expect(result.scopes.stores.map((s: any) => s.storeId)).toEqual([storeIds[BRAND_A.code]]);
     });
 
     it('an external login creates a separate account per brand', async () => {

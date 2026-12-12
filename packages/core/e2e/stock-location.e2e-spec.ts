@@ -14,27 +14,31 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import {
-    testAssignStockLocationToChannelDocument,
     testCreateStockLocationDocument,
     testDeleteStockLocationDocument,
     testGetStockLevelsForVariantDocument,
     testGetStockLocationsListDocument,
-    testRemoveStockLocationsFromChannelDocument,
     testSetStockLevelInLocationDocument,
     testUpdateStockLocationDocument,
 } from './graphql/admin-definitions';
 import { graphql } from './graphql/graphql-admin';
 import { FragmentOf as ShopFragmentOf } from './graphql/graphql-shop';
 import {
-    assignProductToChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
+    getProductWithVariantsDocument,
 } from './graphql/shared-definitions';
 import {
     getProductWithStockLevelDocument,
     localUpdatedOrderFragment,
     testOrderFragment,
 } from './graphql/shop-definitions';
+import { listProductsInStores } from './utils/store-catalog-listing';
+import {
+    assignStockLocationsToStores,
+    removeStockLocationsFromStores,
+    removeStockLocationsFromStoresDocument,
+} from './utils/store-stock-locations';
 
 const createMarketDocument = graphql(`
     mutation CreateMarketWithStockLocations($input: CreateMarketInput!) {
@@ -76,8 +80,8 @@ describe('Stock location', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -212,59 +216,47 @@ describe('Stock location', () => {
             });
             secondChannelId = secondStoreId;
 
-            await adminClient.query(assignProductToChannelDocument, {
-                input: {
-                    channelId: secondChannelId,
-                    productIds: ['T_1'],
-                },
-            });
+            await listProductsInStores(adminClient, ['T_1'], [secondChannelId]);
         });
 
         it('stock location not visible in channel before being assigned', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { stockLocations } = await adminClient.query(testGetStockLocationsListDocument);
 
             expect(stockLocations.items.length).toBe(0);
         });
 
         it('assign stock location to channel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { assignStockLocationsToChannel } = await adminClient.query(
-                testAssignStockLocationToChannelDocument,
-                {
-                    input: {
-                        stockLocationIds: [channelStockLocationId],
-                        channelId: secondChannelId,
-                    },
-                },
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const assigned = await assignStockLocationsToStores(
+                adminClient,
+                [channelStockLocationId],
+                [secondChannelId],
             );
-            expect(assignStockLocationsToChannel.length).toBe(1);
-            expect(assignStockLocationsToChannel[0].name).toBe('Channel location');
+            expect(assigned.length).toBe(1);
+            expect(assigned[0].name).toBe('Channel location');
         });
 
         it('stock location visible in channel once assigned', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { stockLocations } = await adminClient.query(testGetStockLocationsListDocument);
 
             expect(stockLocations.items.length).toBe(1);
             expect(stockLocations.items[0].name).toBe('Channel location');
         });
 
-        it('assigning a product to the channel seeds a StockLevel for the channel location (#4860)', async () => {
-            // Re-assign the product now that the channel has its own stock location: the assignment
-            // should create a `stockOnHand: 0` StockLevel for that location, so per-channel inventory
+        it('listing a product in the Store seeds a StockLevel for the Store location (#4860)', async () => {
+            // List another product now that the Store has its own stock location: the listing
+            // should create a `stockOnHand: 0` StockLevel for that location, so per-Store inventory
             // is usable immediately (without manually setting any stock).
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignProductToChannelDocument, {
-                input: {
-                    channelId: secondChannelId,
-                    productIds: ['T_1'],
-                },
-            });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { product } = await adminClient.query(getProductWithVariantsDocument, { id: 'T_2' });
+            const variantId = product!.variants[0].id;
+            await listProductsInStores(adminClient, ['T_2'], [secondChannelId]);
 
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { productVariant } = await adminClient.query(testGetStockLevelsForVariantDocument, {
-                id: 'T_1',
+                id: variantId,
             });
 
             expect(productVariant?.stockLevels.length).toBe(1);
@@ -276,7 +268,7 @@ describe('Stock location', () => {
         });
 
         it('assign stock to location in channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { updateProductVariants } = await adminClient.query(testSetStockLevelInLocationDocument, {
                 input: {
                     id: 'T_1',
@@ -291,7 +283,7 @@ describe('Stock location', () => {
         });
 
         it('assigned variant stock level visible in channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { productVariant } = await adminClient.query(testGetStockLevelsForVariantDocument, {
                 id: 'T_1',
             });
@@ -305,10 +297,10 @@ describe('Stock location', () => {
         });
 
         it('variant created in a channel records numeric stockOnHand at the channel location (#4741)', async () => {
-            // Repro for OSS-645: creating a variant while operating in a non-default channel with a
+            // Repro for OSS-645: creating a variant while operating in a non-default Store with a
             // numeric `stockOnHand` (as the Dashboard's inline create-variant table does) must record
             // that stock against the *active channel's* stock location, not the global default one.
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
                     translations: [
@@ -357,7 +349,7 @@ describe('Stock location', () => {
             let marketId: string;
 
             beforeAll(async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 const { createMarket } = await adminClient.query(createMarketDocument, {
                     input: {
                         storeId: secondChannelId,
@@ -372,14 +364,14 @@ describe('Stock location', () => {
             });
 
             afterAll(async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await adminClient.query(deleteMarketDocument, { id: marketId });
             });
 
             it('cannot remove the stock location from the channel', async () => {
                 await expect(
-                    adminClient.query(testRemoveStockLocationsFromChannelDocument, {
-                        input: { stockLocationIds: [channelStockLocationId], channelId: secondChannelId },
+                    adminClient.query(removeStockLocationsFromStoresDocument, {
+                        input: { stockLocationIds: [channelStockLocationId], storeIds: [secondChannelId] },
                     }),
                 ).rejects.toThrow(
                     'A StockLocation cannot be removed while these stock location lists name it: Market listing-market',
@@ -400,23 +392,19 @@ describe('Stock location', () => {
         });
 
         it('remove stock location from channel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { removeStockLocationsFromChannel } = await adminClient.query(
-                testRemoveStockLocationsFromChannelDocument,
-                {
-                    input: {
-                        stockLocationIds: [channelStockLocationId],
-                        channelId: secondChannelId,
-                    },
-                },
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const removed = await removeStockLocationsFromStores(
+                adminClient,
+                [channelStockLocationId],
+                [secondChannelId],
             );
 
-            expect(removeStockLocationsFromChannel.length).toBe(1);
-            expect(removeStockLocationsFromChannel[0].name).toBe('Channel location');
+            expect(removed.length).toBe(1);
+            expect(removed[0].name).toBe('Channel location');
         });
 
         it('variant stock level no longer visible once removed from channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { productVariant } = await adminClient.query(testGetStockLevelsForVariantDocument, {
                 id: 'T_1',
             });
@@ -426,14 +414,14 @@ describe('Stock location', () => {
 
         // Cross-channel update protection
         // Verifies that a channel-scoped admin cannot update a StockLocation belonging
-        // to another channel. This is the guard added by the channelId fix.
-        describe('cross-channel update protection', () => {
-            const CHANNEL_A_TOKEN = 'stock-loc-cross-channel-a';
-            const CHANNEL_B_TOKEN = 'stock-loc-cross-channel-b';
+        // to another Store. This is the guard added by the channelId fix.
+        describe('cross-Store update protection', () => {
+            const CHANNEL_A_TOKEN = 'stock-loc-cross-Store-a';
+            const CHANNEL_B_TOKEN = 'stock-loc-cross-Store-b';
             let targetLocationId: string;
 
             beforeAll(async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 // Create two isolated channels
                 for (const [code, token] of [
                     ['stock-loc-cross-a', CHANNEL_A_TOKEN],
@@ -449,24 +437,24 @@ describe('Stock location', () => {
                         defaultTaxZoneId: 'T_1',
                     });
                 }
-                // Create a StockLocation in Channel A
-                adminClient.setChannelToken(CHANNEL_A_TOKEN);
+                // Create a StockLocation in Store A
+                adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
                 const { createStockLocation } = await adminClient.query(testCreateStockLocationDocument, {
                     input: {
                         name: 'Channel-A Location',
-                        description: 'Belongs to Channel A only',
+                        description: 'Belongs to Store A only',
                     },
                 });
                 targetLocationId = createStockLocation.id;
             });
 
             afterAll(() => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             });
 
-            it('cannot update a StockLocation belonging to another channel', async () => {
-                // Channel B does not contain this StockLocation; the update must be rejected.
-                adminClient.setChannelToken(CHANNEL_B_TOKEN);
+            it('cannot update a StockLocation belonging to another Store', async () => {
+                // Store B does not contain this StockLocation; the update must be rejected.
+                adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
                 await expect(
                     adminClient.query(testUpdateStockLocationDocument, {
                         input: {
@@ -477,12 +465,12 @@ describe('Stock location', () => {
                     }),
                 ).rejects.toThrow(/No StockLocation with the id .* could be found/);
 
-                // Verify the original entity in Channel A is completely unchanged.
-                adminClient.setChannelToken(CHANNEL_A_TOKEN);
+                // Verify the original entity in Store A is completely unchanged.
+                adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
                 const { stockLocations } = await adminClient.query(testGetStockLocationsListDocument);
                 const target = stockLocations.items.find((sl: any) => sl.id === targetLocationId);
                 expect(target?.name).toBe('Channel-A Location');
-                expect(target?.description).toBe('Belongs to Channel A only');
+                expect(target?.description).toBe('Belongs to Store A only');
             });
         });
 
@@ -515,7 +503,7 @@ describe('Stock location', () => {
             }
 
             beforeAll(async () => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 const { createStockLocation } = await adminClient.query(testCreateStockLocationDocument, {
                     input: {
                         name: 'Cache test location',
@@ -543,33 +531,23 @@ describe('Stock location', () => {
                     defaultTaxZoneId: 'T_1',
                 });
                 cacheTestChannelId = cacheTestStoreId;
-                await adminClient.query(assignProductToChannelDocument, {
-                    input: {
-                        channelId: cacheTestChannelId,
-                        productIds: ['T_1'],
-                    },
-                });
+                await listProductsInStores(adminClient, ['T_1'], [cacheTestChannelId]);
             });
 
             afterAll(() => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             });
 
             it('saleable stock becomes visible once the StockLocation is assigned to the channel', async () => {
                 // Populate the strategy's channelId cache for the location while it is
                 // not yet assigned to the new channel
-                shopClient.setChannelToken(CACHE_TEST_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(CACHE_TEST_CHANNEL_TOKEN);
                 const before = await shopClient.query(getProductWithStockLevelDocument, { id: 'T_1' });
                 expect(before.product?.variants[0].stockLevel).toBe('OUT_OF_STOCK');
 
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(testAssignStockLocationToChannelDocument, {
-                    input: {
-                        stockLocationIds: [cacheTestLocationId],
-                        channelId: cacheTestChannelId,
-                    },
-                });
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await assignStockLocationsToStores(adminClient, [cacheTestLocationId], [cacheTestChannelId]);
 
                 expect(await pollShopStockLevel('IN_STOCK')).toBe('IN_STOCK');
             });
@@ -580,10 +558,10 @@ describe('Stock location', () => {
                 // which the fixtures of the assignment test above cannot provide.
                 // Ordering constraint: the location's StockLevel row is created only
                 // after the channel assignment, because any admin response that
-                // resolves variant stock in between (e.g. assignProductsToChannel)
+                // resolves variant stock in between (e.g. a product listing)
                 // runs the strategy and would seed the cache with the pre-assignment
                 // channel list.
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 const { createStockLocation } = await adminClient.query(testCreateStockLocationDocument, {
                     input: {
                         name: 'Cache removal test location',
@@ -599,18 +577,8 @@ describe('Stock location', () => {
                     defaultShippingZoneId: 'T_1',
                     defaultTaxZoneId: 'T_1',
                 });
-                await adminClient.query(assignProductToChannelDocument, {
-                    input: {
-                        channelId: removalStoreId,
-                        productIds: ['T_1'],
-                    },
-                });
-                await adminClient.query(testAssignStockLocationToChannelDocument, {
-                    input: {
-                        stockLocationIds: [removalLocationId],
-                        channelId: removalStoreId,
-                    },
-                });
+                await listProductsInStores(adminClient, ['T_1'], [removalStoreId]);
+                await assignStockLocationsToStores(adminClient, [removalLocationId], [removalStoreId]);
                 await adminClient.query(testSetStockLevelInLocationDocument, {
                     input: {
                         id: 'T_1',
@@ -624,16 +592,11 @@ describe('Stock location', () => {
                 });
 
                 // Warm the cache with the post-assignment channel list
-                shopClient.setChannelToken(CACHE_REMOVAL_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(CACHE_REMOVAL_CHANNEL_TOKEN);
                 expect(await pollShopStockLevel('IN_STOCK')).toBe('IN_STOCK');
 
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                await adminClient.query(testRemoveStockLocationsFromChannelDocument, {
-                    input: {
-                        stockLocationIds: [removalLocationId],
-                        channelId: removalStoreId,
-                    },
-                });
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await removeStockLocationsFromStores(adminClient, [removalLocationId], [removalStoreId]);
 
                 // The removal does not touch the location's stock, so a lingering
                 // IN_STOCK below could only come from the stale cached membership
