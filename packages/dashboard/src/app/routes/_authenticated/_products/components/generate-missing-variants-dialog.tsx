@@ -250,7 +250,9 @@ function GenerateMissingVariantsForm({
                     <Button
                         type="button"
                         onClick={handleCreate}
-                        disabled={createVariantsMutation.isPending || enabledCount === 0 || pricing.isLoading}
+                        disabled={
+                            createVariantsMutation.isPending || enabledCount === 0 || !pricing.canCreate
+                        }
                         data-testid="create-missing-variants-btn"
                     >
                         <Save className="mr-2 h-4 w-4" />

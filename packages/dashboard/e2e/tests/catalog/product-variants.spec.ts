@@ -38,6 +38,35 @@ test.describe('product variant generation', () => {
         productId = (match as RegExpMatchArray)[1];
     });
 
+    // An option group is created with the Product's owner, so it can't be saved without it
+    test('should not save an option group while the product owner could not be loaded', async ({ page }) => {
+        await page.route('**/admin-api**', async route => {
+            if ((route.request().postData() ?? '').includes('query ProductOwnerForOptionGroup(')) {
+                await route.fulfill({ json: { errors: [{ message: 'Simulated owner failure' }] } });
+                return;
+            }
+            await route.continue();
+        });
+        await page.goto(`/products/${productId}`);
+        await page.getByRole('button', { name: /Product with options/i }).click();
+        const dialog = page.getByRole('dialog');
+        await dialog.getByRole('tab', { name: 'Create new' }).click();
+        await dialog.getByPlaceholder('e.g. Size').fill('Colour');
+        const optionInput = dialog.getByPlaceholder('Enter value and press Enter');
+        await optionInput.fill('Red');
+        await optionInput.press('Enter');
+
+        await expect(dialog.getByText('Simulated owner failure')).toBeVisible({ timeout: 20_000 });
+        const save = dialog.getByRole('button', { name: 'Save option group' });
+        await expect(save).toBeDisabled();
+
+        // Once the owner loads, the option group can be saved
+        await page.unroute('**/admin-api**');
+        await dialog.getByRole('button', { name: 'Try again' }).click();
+        await expect(save).toBeEnabled();
+        await page.keyboard.press('Escape');
+    });
+
     test('should add an option group to the product via the sidebar dialog', async ({ page }) => {
         await page.goto(`/products/${productId}`);
         await expect(page.getByRole('heading', { name: 'E2E Variant Test Product' })).toBeVisible({

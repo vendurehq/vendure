@@ -81,7 +81,7 @@ export function useVariantPricing() {
     const { isGlobal, market, store, isLoading: scopeLoading } = useScope();
     const scopeCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     const picksCurrency = !scopeCurrencyCode;
-    const { data, isPending } = useQuery({
+    const { data, isPending, error } = useQuery({
         queryKey: ['variantPriceCurrencies'],
         queryFn: () => api.query(variantPriceCurrenciesDocument, { options: { take: MARKET_PAGE_SIZE } }),
         enabled: picksCurrency,
@@ -94,8 +94,14 @@ export function useVariantPricing() {
         currencyCodes,
         picksCurrency,
         setCurrencyCode,
-        // Until the scope and the currencies are loaded, a variant would be created without a price
-        isLoading: scopeLoading || (picksCurrency && isPending),
+        /**
+         * Whether a variant can be created with a price: not while the scope or the currencies to
+         * pick from are loading, nor when they could not be loaded or there are none, as the variant
+         * would be created without a price.
+         */
+        canCreate: !scopeLoading && !(picksCurrency && isPending) && !!currencyCode,
+        /** The error of loading the currencies to pick from. */
+        error: picksCurrency ? error : null,
         // A global context with several Stores has no Store, so no default StockLocation
         sendsStock: !isGlobal || !!store,
     };
@@ -140,6 +146,7 @@ export function VariantPriceCurrencyPicker({ pricing }: Readonly<{ pricing: Vari
                 onChange={value => pricing.setCurrencyCode(String(value))}
                 availableCurrencyCodes={pricing.currencyCodes}
             />
+            {pricing.error && <FieldError errors={[{ message: pricing.error.message }]} />}
         </Field>
     );
 }

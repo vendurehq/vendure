@@ -17,7 +17,7 @@ import {
     DialogTrigger,
 } from '@/vdb/components/ui/dialog.js';
 import { Form } from '@/vdb/components/ui/form.js';
-import { LoadingState } from '@/vdb/components/ui/state-views.js';
+import { ErrorState, LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
 import { graphql } from '@/vdb/graphql/graphql.js';
@@ -93,8 +93,13 @@ export function AddOptionGroupDialog({
         mode: 'onChange',
     });
 
-    // The option group is created with the Product's owner, so it can't be created before that is loaded
-    const { data: productOwnerData, isPending: ownerLoading } = useQuery({
+    // The option group is created with the Product's owner, so it can't be created before that is
+    // loaded, nor when it could not be
+    const {
+        data: productOwnerData,
+        error: ownerError,
+        refetch: refetchOwner,
+    } = useQuery({
         queryKey: ['productOwnerForOptionGroup', productId],
         queryFn: () => api.query(productOwnerDocument, { id: productId }),
         enabled: open,
@@ -221,13 +226,21 @@ export function AddOptionGroupDialog({
                             <Form {...form}>
                                 <SingleOptionGroupEditor control={form.control} fieldArrayPath={''} />
                             </Form>
+                            {ownerError && (
+                                <ErrorState
+                                    size="sm"
+                                    description={ownerError.message}
+                                    onRetry={() => void refetchOwner()}
+                                    retryLabel={t`Try again`}
+                                />
+                            )}
                         </div>
                         <DialogFooter className="mt-4">
                             <Button
                                 onClick={handleCreateNew}
                                 disabled={
                                     !form.formState.isValid ||
-                                    ownerLoading ||
+                                    !productOwnerData?.product ||
                                     createOptionGroupMutation.isPending ||
                                     addOptionGroupToProductMutation.isPending
                                 }
