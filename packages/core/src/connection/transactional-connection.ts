@@ -754,10 +754,7 @@ export class TransactionalConnection {
         if (getStoreCatalogAssignment(entity)) {
             return 'storeAssignment';
         }
-        // A ProductVariant is in the catalogs of the Stores which list it
-        const scope =
-            getStoreScope(this.rawConnection.getMetadata(entity)) ??
-            (getStoreCatalogAssignment(entity) ? 'storeAssignment' : undefined);
+        const scope = getStoreScope(this.rawConnection.getMetadata(entity));
         if (!scope) {
             throw new InternalServerError(
                 `${entity.name} is not scoped to Stores: it is neither StoreAware nor a StoreRecord`,
@@ -1148,7 +1145,7 @@ function joinChannelAssignment(
  */
 function getStoreScopedValuesRow(ctx: RequestContext, target: unknown) {
     const assignment = Array.from(getChannelAssignmentEntities()).find(
-        ([, options]) => options.entity() === target,
+        ([, entityOptions]) => entityOptions.entity() === target,
     );
     if (!assignment) {
         return undefined;
@@ -1160,9 +1157,9 @@ function getStoreScopedValuesRow(ctx: RequestContext, target: unknown) {
 }
 
 /**
- * A Store id, which a Seller context may leave out (see `getStoreIdOfRead()`): its reads
- * are limited to its Seller's rows before the id is read. Elsewhere it is passed on as before: a
- * context without a Store id, such as one made by `RequestContext.empty()`, has none either.
+ * Limits the query to the entities in the Store: the members of the Store for an entity with a
+ * Store assignment entity (see `restrictToStoreMembers()`), and otherwise the rows assigned to the
+ * Store or belonging to it.
  */
 function restrictToScope(
     qb: SelectQueryBuilder<any>,
@@ -1177,6 +1174,11 @@ function restrictToScope(
     }
 }
 
+/**
+ * A Store id, which a Seller context may leave out (see `getStoreIdOfRead()`): its reads
+ * are limited to its Seller's rows before the id is read. Elsewhere it is passed on as before: a
+ * context without a Store id, such as one made by `RequestContext.empty()`, has none either.
+ */
 function scopeIdOf(id: ID | undefined): ID {
     return id as ID;
 }
