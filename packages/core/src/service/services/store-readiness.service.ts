@@ -143,7 +143,7 @@ export class StoreReadinessService {
         }
 
         for (const store of await this.findStoresToCheck(ctx, options.storeIds)) {
-            let markets: Market[] = [];
+            let markets: Market[] | undefined;
             await run(
                 'markets',
                 async () => {
@@ -162,6 +162,10 @@ export class StoreReadinessService {
                 },
                 store,
             );
+            if (!markets) {
+                // The failed step is reported, and the Store has no Markets to check in
+                continue;
+            }
             const defaultMarket = pickDefaultMarket(store, markets);
             if (!defaultMarket) {
                 // A Store with no Market has no context to check in
