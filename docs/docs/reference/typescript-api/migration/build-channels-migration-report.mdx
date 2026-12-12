@@ -4,7 +4,7 @@ generated: true
 ---
 ## buildChannelsMigrationReport
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="207" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="208" packageName="@vendure/core" since="4.0.0" />
 
 Reports what to check before and after [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3), from the v3 tables, and
 suggests merges for the patterns it detects. It only reads, so it is safe to run against
@@ -44,7 +44,7 @@ Parameters
 
 ## ChannelPatternKind
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="53" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
 
 A pattern of v3 Channels which the report of `vendure migrate channels` detects:
 
@@ -74,7 +74,7 @@ type ChannelPatternKind = | 'regions'
 ```
 ## ChannelPattern
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="71" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
 
 A detected pattern of v3 Channels, with what the report suggests for it. The migration changes
 nothing for it: every Channel becomes a Store, or a Seller.
@@ -121,7 +121,7 @@ interface ChannelPattern {
 </div>
 ## ChannelsMigrationMethodCopy
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="96" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="97" packageName="@vendure/core" since="4.0.0" />
 
 A Promotion, ShippingMethod or PaymentMethod which several Stores used: the migration keeps it
 in one Store and copies it to each of the others.
@@ -168,7 +168,7 @@ interface ChannelsMigrationMethodCopy {
 </div>
 ## ChannelsMigrationReport
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="117" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="118" packageName="@vendure/core" since="4.0.0" />
 
 The report of [buildChannelsMigrationReport](/reference/typescript-api/migration/build-channels-migration-report#buildchannelsmigrationreport).
 
@@ -230,7 +230,7 @@ interface ChannelsMigrationReport {
 </div>
 ## ChannelsMigrationReportOptions
 
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="165" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_channels_report.ts" sourceLine="166" packageName="@vendure/core" since="4.0.0" />
 
 Options of [buildChannelsMigrationReport](/reference/typescript-api/migration/build-channels-migration-report#buildchannelsmigrationreport): those of the migration that change what it
 reports.

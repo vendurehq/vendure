@@ -7,6 +7,7 @@ import {
     Channel,
     Collection,
     CollectionStore,
+    ConfigService,
     ID,
     Listing,
     mergeConfig,
@@ -18,6 +19,7 @@ import {
     ProductStore,
     ProductVariant,
     Promotion,
+    Seller,
     SettingsStoreScopes,
     ShippingMethod,
     StockLocation,
@@ -558,14 +560,17 @@ async function buildFixture(
         }
     }
 
-    for (const {
-        channel: code,
-        emailAddress,
-        products: slugs,
-        sellers = {},
-        shippingMethods = [`${code}-shipping`],
-        paymentMethod,
-    } of orders) {
+    for (const [
+        index,
+        {
+            channel: code,
+            emailAddress,
+            products: slugs,
+            sellers = {},
+            shippingMethods = [`${code}-shipping`],
+            paymentMethod,
+        },
+    ] of orders.entries()) {
         shopClient.setChannelToken(channel(code).token);
         await shopClient.asUserWithCredentials(emailAddress, 'test');
         // Logging in switches the client to the first Channel of the user
@@ -613,6 +618,12 @@ async function buildFixture(
                 `Could not place an order on channel ${code}: ${JSON.stringify(addPaymentToOrder)}`,
             );
         }
+        const idStrategy = server.app.get(ConfigService).entityOptions.entityIdStrategy;
+        await fixOrderCodes(
+            server.app.get(TransactionalConnection),
+            idStrategy ? idStrategy.decodeId(addPaymentToOrder.id) : addPaymentToOrder.id,
+            `ORDER-${String(index + 1).padStart(2, '0')}`,
+        );
         await shopClient.asAnonymousUser();
     }
     // v3 rows have no owner, and each is offered in every Channel it is assigned to. The orders
@@ -631,6 +642,34 @@ async function buildFixture(
     await rewindSellersToV3(server.app.get(TransactionalConnection));
 
     return { channels, apiKeys };
+}
+
+/**
+ * Gives a placed order a fixed code, and each of its seller orders `<code>-<Seller name>`. The
+ * codes of a fixture are then the same on every run, so that the migration rehearsal can compare
+ * the orders with its committed baseline.
+ */
+async function fixOrderCodes(connection: TransactionalConnection, orderId: ID, code: string) {
+    const manager = connection.rawConnection.manager;
+    await manager.update(Order, { id: orderId }, { code });
+    if ((await manager.count(Order, { where: { id: orderId, code } })) !== 1) {
+        throw new Error(`Could not give the order ${String(orderId)} the code ${code}`);
+    }
+    const sellerOrders = await manager.find(Order, { where: { aggregateOrderId: orderId } });
+    const sellerIds = sellerOrders.map(order => order.sellerId).filter((id): id is ID => id != null);
+    const sellerNames = new Map(
+        (sellerIds.length ? await manager.find(Seller, { where: { id: In(sellerIds) } }) : []).map(seller => [
+            String(seller.id),
+            seller.name,
+        ]),
+    );
+    for (const sellerOrder of sellerOrders) {
+        const sellerName = sellerNames.get(String(sellerOrder.sellerId));
+        if (!sellerName) {
+            throw new Error(`The seller order ${sellerOrder.code} of ${code} has no Seller`);
+        }
+        await manager.update(Order, { id: sellerOrder.id }, { code: `${code}-${sellerName}` });
+    }
 }
 
 /**

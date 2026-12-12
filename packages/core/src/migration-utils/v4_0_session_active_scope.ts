@@ -18,8 +18,8 @@ export interface SessionActiveScopeMigrationResult {
  * @description
  * Sets `session.activeStoreId`, `activeMarketId` and `activeSalesChannelId` from
  * `session.activeChannelId`. The Store of a Channel has the Channel's id, and the Market and the
- * SalesChannel are the Store's defaults. Run it after {@link migrateChannelsFromV3}, which writes
- * the Stores, and after the migration which adds the three columns.
+ * SalesChannel are the Store's defaults. {@link migrateChannelsFromV3} calls it after writing the
+ * Stores. Call it on its own only when the three columns are added by a later migration.
  *
  * A session whose active Channel has no Store is left unchanged, and gets its scope on its next
  * request. Idempotent: a session which already has an active Store is not changed.

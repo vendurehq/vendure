@@ -1,13 +1,12 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { randomUUID } from 'crypto';
 import { QueryRunner } from 'typeorm';
 
 import { idsAreEqual } from '../common/utils';
 import { Logger } from '../config/logger/vendure-logger';
-import { getStoreIdOfChannel } from '../service/helpers/utils/owner-scope';
 
 import { getExplicitIdClauses, MigrationSql } from './migration-sql';
+import { storeIdOfChannel, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 
 // Shared by the migrations which give a v3 entity in several Channels one owner per Store.
 
@@ -64,7 +63,7 @@ export async function migrateOwnedRows(
     const { table, translationTable, assignmentTable, assignmentKey, codeColumn } = options;
     const [defaultChannel] = await sql.rows<{ id: ID }>(
         `SELECT ${esc('id')} FROM ${tbl('channel')} WHERE ${esc('code')} = :code`,
-        { code: DEFAULT_CHANNEL_CODE },
+        { code: V3_DEFAULT_CHANNEL_CODE },
     );
     const rows = await sql.rows<{ id: ID; code: string | null; deletedAt?: unknown }>(
         `SELECT * FROM ${tbl(table)}
@@ -95,7 +94,7 @@ export async function migrateOwnedRows(
         );
 
     const storeIds = (await sql.rows<{ id: ID }>(`SELECT ${esc('id')} FROM ${tbl('store')}`)).map(s => s.id);
-    const hasStore = (channelId: ID) => storeIds.some(id => idsAreEqual(id, getStoreIdOfChannel(channelId)));
+    const hasStore = (channelId: ID) => storeIds.some(id => idsAreEqual(id, storeIdOfChannel(channelId)));
     const copies: OwnedRowCopy[] = [];
     const withoutStore = new Set<string>();
     for (const row of rows) {
@@ -120,7 +119,7 @@ export async function migrateOwnedRows(
             if (idsAreEqual(channel.id, ownerChannel.id)) {
                 continue;
             }
-            const storeId = getStoreIdOfChannel(channel.id);
+            const storeId = storeIdOfChannel(channel.id);
             const existing = await idsOfStore(storeId);
             // A uuid without a database default is generated here, so that it is known
             const newId = rowId.columns ? randomUUID() : undefined;
@@ -156,7 +155,7 @@ export async function migrateOwnedRows(
             copies.push(copy);
         }
         await sql.run(`UPDATE ${tbl(table)} SET ${esc('ownerStoreId')} = :storeId WHERE ${esc('id')} = :id`, {
-            storeId: getStoreIdOfChannel(ownerChannel.id),
+            storeId: storeIdOfChannel(ownerChannel.id),
             id: row.id,
         });
     }

@@ -281,6 +281,7 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }
@@ -662,6 +663,7 @@ exports[`migrateChannelsFromV3() with Seller Channels which detection does not d
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }

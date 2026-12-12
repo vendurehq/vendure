@@ -1,4 +1,3 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner, Table } from 'typeorm';
 
@@ -6,6 +5,7 @@ import { Logger } from '../config/logger/vendure-logger';
 
 import { idColumnOptions, MigrationSql, SELLER_ORDER_TYPE } from './migration-sql';
 import { chunks } from './plugin-entity-channels';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 
 /**
  * @description
@@ -70,7 +70,7 @@ export async function prepareOrderLineSellers(queryRunner: QueryRunner): Promise
         `INSERT INTO ${tbl(ORDER_LINE_SELLER_WORK_TABLE)} (${esc('orderLineId')}, ${esc('sellerId')})
          SELECT l.${esc('id')}, c.${esc('sellerId')}
          FROM ${tbl('order_line')} l INNER JOIN ${tbl('channel')} c ON c.${esc('id')} = l.${esc(LEGACY_COLUMN)}
-         WHERE c.${esc('sellerId')} IS NOT NULL AND c.${esc('code')} <> '${DEFAULT_CHANNEL_CODE}'`,
+         WHERE c.${esc('sellerId')} IS NOT NULL AND c.${esc('code')} <> '${V3_DEFAULT_CHANNEL_CODE}'`,
     );
     const [{ count }] = await sql.rows<{ count: number | string }>(
         `SELECT COUNT(*) AS ${esc('count')} FROM ${tbl(ORDER_LINE_SELLER_WORK_TABLE)}`,

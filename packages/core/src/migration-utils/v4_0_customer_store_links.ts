@@ -1,9 +1,9 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { QueryRunner } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
 
 import { MigrationSql } from './migration-sql';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 
 /**
  * @description
@@ -101,7 +101,7 @@ export async function migrateCustomerStoreLinks(
     const defaultChannelId = await findDefaultChannelId(sql);
     if (defaultChannelId == null) {
         Logger.warn(
-            `migrateCustomerStoreLinks: there is no Channel with the code "${DEFAULT_CHANNEL_CODE}", ` +
+            `migrateCustomerStoreLinks: there is no Channel with the code "${V3_DEFAULT_CHANNEL_CODE}", ` +
                 'so the memberships of the default Channel cannot be told apart. Nothing was copied.',
         );
         return result;
@@ -160,7 +160,7 @@ export async function migrateCustomerStoreLinks(
 async function findDefaultChannelId(sql: MigrationSql): Promise<string | number | undefined> {
     const [defaultChannel] = await sql.rows<{ id: string | number }>(
         `SELECT ${sql.esc('id')} FROM ${sql.tbl('channel')} WHERE ${sql.esc('code')} = :code`,
-        { code: DEFAULT_CHANNEL_CODE },
+        { code: V3_DEFAULT_CHANNEL_CODE },
     );
     return defaultChannel?.id;
 }

@@ -42,6 +42,7 @@ import { withMissingPoolColumnsNullable } from './migration-utils/v4_0_customer_
 import { findV38RescaledLines } from './migration-utils/v4_0_order_pricing_backfill';
 import { hasV3OrderTable, withSnapshotColumnsNullable } from './migration-utils/v4_0_order_pricing_upgrade';
 import { hasV39QuoteColumns } from './migration-utils/v4_0_order_pricing_v39_columns';
+import { withPendingOrderStoreColumnNullable } from './migration-utils/v4_0_order_stores';
 import { withMissingStoreRecordColumnsNullable } from './migration-utils/v4_0_plugin_entities';
 import {
     findTimestamptzColumnsDeclaredAsTimestamp,
@@ -472,11 +473,13 @@ export async function writeMigrationFiles(
             : logSchemaChanges(connection);
     // The date columns which are still `timestamp` are left out of the diff, which would drop and
     // re-add them. The timestamptz migration converts them, keeping their values.
-    // Likewise the poolId columns of Customers and CustomerGroups, and the storeId columns of
-    // StoreRecord plugin entities, which the database lacks: migrateCustomersToPools() and
-    // migrateStoreRecordEntity() fill them after the schema migration.
+    // Likewise the poolId columns of Customers and CustomerGroups, the storeId column of Orders and
+    // the storeId columns of StoreRecord plugin entities, which the database lacks:
+    // migrateCustomersToPools(), migrateOrdersToStores() and migrateStoreRecordEntity() fill them
+    // after the schema migration.
     let poolUpgrade = false;
     let storeRecordUpgrade = false;
+    let orderStoreUpgrade = false;
     const { result: sqlInMemory, columns: timestampColumns } = options.fromEmpty
         ? { result: await logChanges(), columns: [] }
         : await withUnconvertedTimestampColumns(connection, () =>
@@ -484,7 +487,10 @@ export async function writeMigrationFiles(
                   poolUpgrade = columnsAdded > 0;
                   return withMissingStoreRecordColumnsNullable(connection, storeRecordColumnsAdded => {
                       storeRecordUpgrade = storeRecordColumnsAdded > 0;
-                      return logChanges();
+                      return withPendingOrderStoreColumnNullable(connection, columnAdded => {
+                          orderStoreUpgrade = columnAdded;
+                          return logChanges();
+                      });
                   });
               }),
           );
@@ -587,6 +593,11 @@ export async function writeMigrationFiles(
                               (channelsUpgrade
                                   ? `// migrateChannelsFromV3() fills them and sets NOT NULL.\n`
                                   : `// migrateCustomersToPools() after migrateChannelsToStores() to fill them and set NOT NULL.\n`)
+                            : '') +
+                        (orderStoreUpgrade
+                            ? `// The storeId column of the Orders is added nullable here. ` +
+                              `${channelsUpgrade ? 'migrateChannelsFromV3()' : 'migrateOrdersToStores()'} fills it, and ` +
+                              `removeLegacyChannelTables() sets NOT NULL.\n`
                             : '') +
                         (storeRecordUpgrade
                             ? `// The storeId columns of StoreRecord plugin entities are added nullable here.\n` +
@@ -1279,7 +1290,10 @@ export function getTemplate(
         await migrateChannelsFromV3(queryRunner${channels.entityMapping ? formatEntityMapping(channels.entityMapping) : ''});
         // Drops the v3 tables. For a rolling deployment, in which v3 servers keep running, move
         // these statements to a later migration, and run it once the last v3 server has stopped.
-${[...channels.afterComposer, '        await removeLegacyChannelTables(queryRunner);'].join(`
+${[
+    ...channels.afterComposer,
+    `        await removeLegacyChannelTables(queryRunner${channels.entityMapping ? formatEntityMapping(channels.entityMapping) : ''});`,
+].join(`
 `)}
 `
         : '';

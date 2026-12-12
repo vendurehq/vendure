@@ -1,0 +1,312 @@
+{
+    "buyerPays": {
+        "acme ann@example.com": {
+            "lines": {
+                "mug": "500/600"
+            },
+            "subTotal": "500/600"
+        },
+        "globex ann@example.com": {
+            "lines": {
+                "lamp": "6000/7200"
+            },
+            "subTotal": "6000/7200"
+        }
+    },
+    "orderDestinations": {
+        "acme": {
+            "ORDER-01": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: shop at 500"
+                ],
+                "market": "acme",
+                "salesChannel": "acme",
+                "seller": null,
+                "store": "acme",
+                "type": "Regular"
+            }
+        },
+        "default": {
+            "ORDER-01": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: shop at 500"
+                ],
+                "market": "acme",
+                "salesChannel": "acme",
+                "seller": null,
+                "store": "acme",
+                "type": "Regular"
+            },
+            "ORDER-02": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "LAMP: shop at 6000"
+                ],
+                "market": "globex",
+                "salesChannel": "globex",
+                "seller": null,
+                "store": "globex",
+                "type": "Regular"
+            }
+        },
+        "globex": {
+            "ORDER-02": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "LAMP: shop at 6000"
+                ],
+                "market": "globex",
+                "salesChannel": "globex",
+                "seller": null,
+                "store": "globex",
+                "type": "Regular"
+            }
+        }
+    },
+    "storefronts": {
+        "acme": {
+            "channel": "acme",
+            "products": {
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 500,
+                            "priceWithTax": 600,
+                            "sellerId": null
+                        },
+                        "price": 500,
+                        "priceWithTax": 600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1000,
+                            "priceWithTax": 1200,
+                            "sellerId": null
+                        },
+                        "price": 1000,
+                        "priceWithTax": 1200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1200,
+                            "priceWithTax": 1440,
+                            "sellerId": null
+                        },
+                        "price": 1200,
+                        "priceWithTax": 1440,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "acme",
+                "salesChannel": "acme",
+                "store": "acme"
+            },
+            "totalItems": 2
+        },
+        "default": {
+            "channel": "__default_channel__",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 4000,
+                            "priceWithTax": 4800,
+                            "sellerId": null
+                        },
+                        "price": 4000,
+                        "priceWithTax": 4800,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 500,
+                            "priceWithTax": 600,
+                            "sellerId": null
+                        },
+                        "price": 500,
+                        "priceWithTax": 600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2000,
+                            "priceWithTax": 2400,
+                            "sellerId": null
+                        },
+                        "price": 2000,
+                        "priceWithTax": 2400,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1000,
+                            "priceWithTax": 1200,
+                            "sellerId": null
+                        },
+                        "price": 1000,
+                        "priceWithTax": 1200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1200,
+                            "priceWithTax": 1440,
+                            "sellerId": null
+                        },
+                        "price": 1200,
+                        "priceWithTax": 1440,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "store": "__default_channel__"
+            },
+            "totalItems": 4
+        },
+        "globex": {
+            "channel": "globex",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 6000,
+                            "priceWithTax": 7200,
+                            "sellerId": null
+                        },
+                        "price": 6000,
+                        "priceWithTax": 7200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 3000,
+                            "priceWithTax": 3600,
+                            "sellerId": null
+                        },
+                        "price": 3000,
+                        "priceWithTax": 3600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "globex",
+                "salesChannel": "globex",
+                "store": "globex"
+            },
+            "totalItems": 2
+        }
+    },
+    "visibleOrders": {
+        "admin:acme-admin": {
+            "acme": [
+                "ORDER-01"
+            ],
+            "default": "forbidden",
+            "globex": "forbidden"
+        },
+        "admin:globex-admin": {
+            "acme": "forbidden",
+            "default": "forbidden",
+            "globex": [
+                "ORDER-02"
+            ]
+        },
+        "admin:platform": {
+            "acme": "forbidden",
+            "default": [
+                "ORDER-01",
+                "ORDER-02"
+            ],
+            "globex": "forbidden"
+        },
+        "apiKey:integration": {
+            "acme": [
+                "ORDER-01"
+            ],
+            "default": "forbidden",
+            "globex": "forbidden"
+        },
+        "superadmin": {
+            "acme": [
+                "ORDER-01"
+            ],
+            "default": [
+                "ORDER-01",
+                "ORDER-02"
+            ],
+            "globex": [
+                "ORDER-02"
+            ]
+        }
+    }
+}

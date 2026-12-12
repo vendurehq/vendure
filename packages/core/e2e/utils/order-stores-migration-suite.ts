@@ -1,8 +1,13 @@
 import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { migrateOrdersToStores, TransactionalConnection, VendureConfig } from '@vendure/core';
+import {
+    assertOrderStoresMigrated,
+    requireOrderStores,
+} from '@vendure/core/dist/migration-utils/v4_0_order_stores';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { withSqliteForeignKeysOff } from '../../src/migration-utils/migration-sql';
 import { FixtureDefinition, LoadedFixture, loadFixture } from '../fixtures/v3-channels';
 
 const COLUMNS = ['storeId', 'marketId', 'salesChannelId'];
@@ -37,8 +42,23 @@ export async function countSellerOrders(queryRunner: QueryRunner): Promise<numbe
 
 export async function clearOrderScopes(queryRunner: QueryRunner, where = '') {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    await makeOrderStoreNullable(queryRunner);
     const set = COLUMNS.map(c => `${esc(c)} = NULL`).join(', ');
     await queryRunner.query(`UPDATE ${esc('order')} SET ${set} ${where}`);
+}
+
+/**
+ * Makes `order.storeId` nullable, as the generated v4 migration adds it to a v3 database.
+ * `requireOrderStores()`, which `removeLegacyChannelTables()` calls, makes it NOT NULL again.
+ */
+export async function makeOrderStoreNullable(queryRunner: QueryRunner) {
+    const table = await queryRunner.getTable('order');
+    const column = table?.findColumnByName('storeId');
+    if (table && column && !column.isNullable) {
+        const nullable = column.clone();
+        nullable.isNullable = true;
+        await withSqliteForeignKeysOff(queryRunner, () => queryRunner.changeColumn(table, column, nullable));
+    }
 }
 
 /**
@@ -71,7 +91,10 @@ export function orderStoresMigrationSuite(fixtures: FixtureDefinition[], config:
                 migrated: placed.length,
                 withoutMarket: [],
                 sellerOrders: await countSellerOrders(queryRunner),
+                withoutStore: 0,
             });
+            // v3 servers may still create Orders without a Store, until removeLegacyChannelTables()
+            expect(await storeIdIsNullable(queryRunner)).toBe(true);
             const migrated = await readOrderScopes(queryRunner);
             expect(migrated).toEqual(placed);
             expect(migrated.map(({ id, ...scope }) => scope)).toMatchSnapshot();
@@ -84,8 +107,33 @@ export function orderStoresMigrationSuite(fixtures: FixtureDefinition[], config:
                 migrated: 0,
                 withoutMarket: [],
                 sellerOrders: 0,
+                withoutStore: 0,
             });
             expect(await readOrderScopes(queryRunner)).toEqual(before);
         });
+
+        it('makes order.storeId NOT NULL, but not while an Order has no Store', async () => {
+            const [order] = await readOrderScopes(queryRunner);
+            await clearOrderScopes(
+                queryRunner,
+                `WHERE ${queryRunner.connection.driver.escape('id')} = ${String(order.id)}`,
+            );
+            await expect(requireOrderStores(queryRunner)).rejects.toThrow('1 Order(s) have no Store');
+            expect(await storeIdIsNullable(queryRunner)).toBe(true);
+            // While the v3 tables are there, as during a rolling deployment, a v4 server starts and warns
+            const warnings: string[] = [];
+            await assertOrderStoresMigrated(queryRunner, { warn: message => warnings.push(message) });
+            expect(warnings).toEqual([expect.stringContaining('1 Order(s) have no Store yet')]);
+
+            await migrateOrdersToStores(queryRunner);
+            await requireOrderStores(queryRunner);
+
+            expect(await storeIdIsNullable(queryRunner)).toBe(false);
+        });
     });
+}
+
+/** Whether `order.storeId` is nullable, as it is until `removeLegacyChannelTables()`. */
+export async function storeIdIsNullable(queryRunner: QueryRunner): Promise<boolean | undefined> {
+    return (await queryRunner.getTable('order'))?.findColumnByName('storeId')?.isNullable;
 }

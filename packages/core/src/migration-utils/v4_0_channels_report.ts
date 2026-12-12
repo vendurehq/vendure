@@ -1,4 +1,4 @@
-import { CUSTOMER_ROLE_CODE, DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
+import { CUSTOMER_ROLE_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
@@ -7,6 +7,7 @@ import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-orde
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName, readChannelJoinTable } from './plugin-entity-channels';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { channelCurrencies, ChannelsMigrationOptions, PluginEntityMapping } from './v4_0_channels';
 import { loadChannelPools } from './v4_0_customer_pools_plan';
 import {
@@ -219,7 +220,7 @@ export async function buildChannelsMigrationReport(
         known.sellerChannels ??
         (await detectSellerChannels(queryRunner, { sellerChannels: options.sellerChannels }));
     const channels = await readChannels(sql, queryRunner, options);
-    const defaultChannel = channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
+    const defaultChannel = channels.find(c => c.code === V3_DEFAULT_CHANNEL_CODE);
     if (!defaultChannel) {
         throw new Error('buildChannelsMigrationReport: the database has no default Channel.');
     }
@@ -588,7 +589,7 @@ async function detectPatterns(
                     locations ? `${locations} own StockLocation(s)` : '',
                     roles ? `${roles} Channel-scoped Role(s)` : '',
                     price.differing
-                        ? `${price.differing} of ${price.shared} prices differ from ${DEFAULT_CHANNEL_CODE}`
+                        ? `${price.differing} of ${price.shared} prices differ from ${V3_DEFAULT_CHANNEL_CODE}`
                         : '',
                 ].filter(Boolean);
                 return `${c.code}: ${parts.join(', ')}`;
@@ -633,7 +634,7 @@ async function detectPatterns(
             signals: segmentSignals.sort(compareStrings),
             mergeInto: 'priceLists',
             suggestion:
-                `Merge into price lists for customer groups in the Store of ${DEFAULT_CHANNEL_CODE}. ` +
+                `Merge into price lists for customer groups in the Store of ${V3_DEFAULT_CHANNEL_CODE}. ` +
                 'mergeStores() has no priceLists mode yet: create a customer group and a price list for each ' +
                 'segment, and move its customers, yourself.',
         });
