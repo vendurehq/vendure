@@ -226,6 +226,9 @@ export function restrictToChannel(
 }
 
 const valuesAssignmentCache = new Map<Type<any>, RegisteredAssignmentEntityOptions | null>();
+// The registry size the cache was built for. A plugin's assignment entity can be registered after a
+// type was looked up, so the cache, misses included, is dropped whenever the registry changes.
+let valuesAssignmentCacheRegistrySize = -1;
 
 /**
  * Returns the registered Store assignment entity of the entity, or of a class it extends, whose
@@ -238,9 +241,14 @@ const valuesAssignmentCache = new Map<Type<any>, RegisteredAssignmentEntityOptio
 export function getStoreValuesAssignment(
     entityType: Type<any>,
 ): RegisteredAssignmentEntityOptions | undefined {
+    const registry = getChannelAssignmentEntities();
+    if (registry.size !== valuesAssignmentCacheRegistrySize) {
+        valuesAssignmentCache.clear();
+        valuesAssignmentCacheRegistrySize = registry.size;
+    }
     if (!valuesAssignmentCache.has(entityType)) {
         let found: RegisteredAssignmentEntityOptions | undefined;
-        for (const options of getChannelAssignmentEntities().values()) {
+        for (const options of registry.values()) {
             if (
                 options.scope === 'store' &&
                 options.valuesOnly &&
