@@ -65,7 +65,7 @@ e2e/
 │   ├── customers/     # Customers and groups
 │   ├── marketing/     # Promotions
 │   ├── sales/         # Orders and order modification
-│   ├── settings/      # Channels, roles, payment methods, etc.
+│   ├── settings/      # Stores, roles, payment methods, etc.
 │   └── system/        # Jobs, health checks, scheduled tasks
 ├── layout-stability/  # Layout shift specs (see below)
 ├── global-setup.ts

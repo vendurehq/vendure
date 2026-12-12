@@ -1,5 +1,5 @@
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { DetailPageButton } from '@/vdb/components/shared/detail-page-button.js';
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { ActionBarItem } from '@/vdb/framework/layout-engine/action-bar-item-wrapper.js';
 import { ListPage } from '@/vdb/framework/page/list-page.js';
@@ -44,7 +44,7 @@ function StoreListPage() {
                     cell: ({ row }) => (
                         <DetailPageButton
                             id={row.original.id}
-                            label={<ChannelCodeLabel code={row.original.code} />}
+                            label={<StoreCodeLabel code={row.original.code} />}
                         />
                     ),
                 },

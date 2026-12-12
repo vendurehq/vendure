@@ -42,7 +42,7 @@ export interface UserSettings {
     /**
      * @description
      * The scope the user last worked in, which the Dashboard returns to. Replaces
-     * `activeChannelId`.
+     * `activeChannelId`, which the Dashboard still reads as a Store scope.
      *
      * @since 4.0.0
      */

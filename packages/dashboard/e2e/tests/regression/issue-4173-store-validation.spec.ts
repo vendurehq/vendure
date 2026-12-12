@@ -5,9 +5,9 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 // Regression: https://github.com/vendurehq/vendure/issues/4173
 // Fix PR: https://github.com/vendurehq/vendure/pull/4198
 //
-// Creating a Channel with missing required fields showed a raw GraphQL error toast, and the
+// Creating a Store with missing required fields showed a raw GraphQL error toast, and the
 // offending fields were not highlighted. Required `ID!` relations (the default zones) were seeded
-// with '' and passed the generated `z.string()`. The Store form, which replaces the Channel form,
+// with '' and passed the generated `z.string()`. The Store form, which replaces the old Channel form,
 // must flag them in place.
 
 test.describe('Issue #4173: Store form validation', () => {

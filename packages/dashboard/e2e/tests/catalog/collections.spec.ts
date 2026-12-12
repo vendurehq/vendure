@@ -896,7 +896,7 @@ test.describe('Issue #5393: Collections Move dialog filter input', () => {
     });
 });
 
-// v4 Channel redesign: bulk "List in Store…" on collections
+// v4 Stores redesign: bulk "List in Store…" on collections
 test.describe('list collections in Store', () => {
     test('lists a collection in the second Store via the Store picker dialog', async ({ page }) => {
         const client = new VendureAdminClient(page);
@@ -957,7 +957,7 @@ test.describe('list collections in Store', () => {
     });
 });
 
-// v4 Channel redesign (B4): search-backed ProductMultiSelectorDialog in Global ("All Stores") scope
+// v4 Stores redesign (B4): search-backed ProductMultiSelectorDialog in Global ("All Stores") scope
 test.describe('Collection product picker search across scopes', () => {
     test('searches and picks a product in "All Stores" scope', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);

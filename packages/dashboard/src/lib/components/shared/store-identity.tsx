@@ -1,9 +1,9 @@
 import { Avatar, AvatarFallback } from '@/vdb/components/ui/avatar.js';
-import { ChannelColor } from '@/vdb/hooks/use-channel-colors.js';
+import { StoreColor } from '@/vdb/hooks/use-store-colors.js';
 import { cn } from '@/vdb/lib/utils.js';
 import { Store } from 'lucide-react';
 
-const colorClasses: Record<ChannelColor, string> = {
+const colorClasses: Record<StoreColor, string> = {
     neutral: 'bg-muted-foreground',
     'viz-1': 'bg-chart-1',
     'viz-2': 'bg-chart-2',
@@ -12,7 +12,7 @@ const colorClasses: Record<ChannelColor, string> = {
     'viz-5': 'bg-chart-5',
 };
 
-export function ChannelIdentity({ color, className }: { color: ChannelColor; className?: string }) {
+export function StoreIdentity({ color, className }: { color: StoreColor; className?: string }) {
     return (
         <Avatar shape="square" className={className}>
             <AvatarFallback>
@@ -28,7 +28,7 @@ export function ChannelIdentity({ color, className }: { color: ChannelColor; cla
     );
 }
 
-export function ChannelColorSwatch({ color }: { color: ChannelColor }) {
+export function StoreColorSwatch({ color }: { color: StoreColor }) {
     return (
         <span
             className={cn(

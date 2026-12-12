@@ -73,8 +73,8 @@ export interface ScopeContextValue {
     /** The Seller of a Seller scope. */
     seller: ScopeSeller | undefined;
     /**
-     * True when the server treats the request as global. While Channel exists, that is also the
-     * case in the default Store.
+     * True when the server treats the request as global: in the global scope, also with a single
+     * Store, where the request names none.
      */
     isGlobal: boolean;
     /** True if the administrator has a global role assignment, so may pick the global scope. */
@@ -167,13 +167,17 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         id => !refusedKeys.has(getScopeTargetKey({ kind: 'SELLER', sellerId: id })),
     );
     const scopeChoiceMade = !!scopes && settingsReady && !stores.isLoading;
+    // The only Store the administrator can list, for the scope saved by a Dashboard before 4.0.0. A
+    // global administrator sees every Store, so it is the installation's only Store; the Stores of
+    // another administrator are those they are assigned to.
+    const soleStoreId = stores.totalItems === 1 ? stores.items[0]?.id : undefined;
 
     // Choose the scope once the role assignments, the saved settings and the first Stores are known
     React.useEffect(() => {
         if (!isAuthenticated || !scopeChoiceMade) {
             return;
         }
-        const savedScope = pickLastScope(getSavedScopes(settings), coverage, refusedKeys);
+        const savedScope = pickLastScope(getSavedScopes(settings, soleStoreId), coverage, refusedKeys);
         // A refused Market is dropped for this session, but stays saved
         const lastScope =
             savedScope && refusedMarketKeys.has(getScopeKey(savedScope))
@@ -205,6 +209,7 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         refusedMarketKeys,
         firstStoreId,
         firstSellerId,
+        soleStoreId,
         scopeKey,
         applyScope,
         setActiveScope,

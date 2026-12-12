@@ -1,4 +1,4 @@
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Trans } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 
@@ -28,7 +28,7 @@ export function CustomerPoolStores({ poolId }: Readonly<{ poolId: string }>) {
                 {data.items.map(store => (
                     <li key={store.id}>
                         <Link to="/stores/$id" params={{ id: store.id }} className="hover:underline">
-                            <ChannelCodeLabel code={store.code} />
+                            <StoreCodeLabel code={store.code} />
                         </Link>
                     </li>
                 ))}

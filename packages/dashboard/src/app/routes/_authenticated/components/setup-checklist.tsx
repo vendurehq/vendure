@@ -107,10 +107,10 @@ const FINDING_COPY: Record<string, FindingCopy> = {
         title: msg`No default shipping zone`,
         action: msg`Set shipping zone`,
     },
-    'store.channel.tax-country-unknown': { title: msg`Unknown tax country`, action: msg`Edit channel` },
+    'store.channel.tax-country-unknown': { title: msg`Unknown tax country`, action: msg`Edit Store` },
     'store.channel.tax-country-outside-default-zone': {
         title: msg`Tax country outside the default zone`,
-        action: msg`Edit channel`,
+        action: msg`Edit Store`,
     },
     'store.tax.no-rate': { title: msg`Missing tax rate`, action: msg`Add tax rate` },
     'store.tax.inclusive-rate-unknown': { title: msg`Unknown tax-inclusive rate`, action: msg`Add tax rate` },

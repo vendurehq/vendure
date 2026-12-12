@@ -32,7 +32,7 @@ globalThis.PointerEvent ??= class extends MouseEvent {} as typeof PointerEvent;
 
 const i18n = setupI18n({ locale: 'en', messages: { en: {} } });
 
-// A bulk action with its own dialog, as `AssignToChannelBulkAction` has.
+// A bulk action with its own dialog, as `ListProductsInStoreBulkAction` has.
 function OwnDialogAction() {
     const [open, setOpen] = useState(false);
     return (

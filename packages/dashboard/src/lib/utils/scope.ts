@@ -294,19 +294,31 @@ export function getScopeRefusal(
  * The scopes saved by an earlier session, in order of preference: in the user settings, which
  * follow the administrator across browsers, in localStorage, and the active Channel of a
  * Dashboard before 4.0.0, whose id is its Store's id.
+ *
+ * With a single Store (`soleStoreId`), the Channel of the old Dashboard is read as the global
+ * scope, which sends no Store header: the server gives a global context the only Store, and a
+ * request which names that Store would be a Store context instead, which is not global. An
+ * administrator without a global assignment doesn't cover the global scope, so they keep their
+ * Store scope.
  */
-export function getSavedScopes(settings: {
-    activeScope?: unknown;
-    activeChannelId?: unknown;
-}): Array<DashboardScope | undefined> {
+export function getSavedScopes(
+    settings: {
+        activeScope?: unknown;
+        activeChannelId?: unknown;
+    },
+    soleStoreId?: string,
+): Array<DashboardScope | undefined> {
     const legacyChannelId =
         typeof settings.activeChannelId === 'string' && settings.activeChannelId
             ? settings.activeChannelId
             : undefined;
+    const legacyScope: DashboardScope | undefined = legacyChannelId
+        ? { kind: 'STORE', storeId: legacyChannelId }
+        : undefined;
     return [
         toDashboardScope(settings.activeScope),
         readStoredScope(),
-        legacyChannelId ? { kind: 'STORE', storeId: legacyChannelId } : undefined,
+        legacyChannelId && legacyChannelId === soleStoreId ? { kind: 'GLOBAL' } : legacyScope,
     ];
 }
 

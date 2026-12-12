@@ -1,6 +1,6 @@
 import { CustomFieldListInput } from '@/vdb/components/data-input/custom-field-list-input.js';
 import { StructFormInput } from '@/vdb/components/data-input/struct-form-input.js';
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import { Field, FieldDescription, FieldError, FieldLabel } from '@/vdb/components/ui/field.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
@@ -472,10 +472,9 @@ function CustomFieldFormItem({
                 <FieldDescription>{getTranslation(fieldDef.description)}</FieldDescription>
             )}
             {showStoreScopedHint && (
-                <FieldDescription data-testid="channel-scoped-hint">
+                <FieldDescription data-testid="store-scoped-hint">
                     <Trans>
-                        Applies to <ChannelCodeLabel code={store?.code} /> only. Each channel has its own
-                        value.
+                        Applies to <StoreCodeLabel code={store?.code} /> only. Each Store has its own value.
                     </Trans>
                 </FieldDescription>
             )}

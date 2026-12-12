@@ -286,8 +286,8 @@ msgid "Select {0}"
 msgstr "{0}を選択"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel"
-msgstr ""
+#~ msgid "Inherit from channel"
+#~ msgstr ""
 
 #. placeholder {0}: selectedItems.length
 #: src/lib/components/data-input/relation-selector.tsx
@@ -1764,6 +1764,11 @@ msgstr "ウィジェットを追加"
 msgid "Custom"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #~ msgid "Add or remove facet values for {0} {entityType}"
 #~ msgstr "{0}{entityType}のファセット値を追加または削除"
@@ -1869,6 +1874,10 @@ msgstr "{display}で並べ替え"
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "商品が見つかりません"
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Configure available languages for your Stores"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
@@ -2011,8 +2020,8 @@ msgid "Scope"
 msgstr "スコープ"
 
 #: src/lib/components/shared/custom-fields-form.tsx
-msgid "Applies to <0/> only. Each channel has its own value."
-msgstr ""
+#~ msgid "Applies to <0/> only. Each channel has its own value."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Offer a product variant in a Store. New listings start as pending until the Store approves them."
@@ -2061,6 +2070,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #~ msgid "facets"
 #~ msgstr "ファセット"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Applies to <0/> only. Each Store has its own value."
+msgstr ""
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select Variants"
@@ -2317,6 +2330,10 @@ msgstr "新しい注文をシミュレートして配送方法をテストしま
 msgid "No items selected"
 msgstr "アイテムが選択されていません"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store (Do not track)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #~ msgid "1 channel"
 #~ msgstr ""
@@ -2325,6 +2342,10 @@ msgstr "アイテムが選択されていません"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr "、{0} 件選択中"
+
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store (legacy)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-apply promotions"
@@ -2363,8 +2384,8 @@ msgid "Stock"
 msgstr "在庫"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel (Track)"
-msgstr ""
+#~ msgid "Inherit from channel (Track)"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "No sales for this period"
@@ -2414,6 +2435,10 @@ msgstr "住所を削除しました"
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Cancel {cancellableCount} jobs}}"
 msgstr "{cancellableCount, plural, other {{cancellableCount} 件のジョブをキャンセル}}"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store (Track)"
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #~ msgid "{buttonText}"
 #~ msgstr "{buttonText}"
@@ -2423,8 +2448,8 @@ msgid "Item added to order"
 msgstr "注文にアイテムを追加しました"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel (Do not track)"
-msgstr ""
+#~ msgid "Inherit from channel (Do not track)"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
@@ -2597,7 +2622,7 @@ msgstr "これらの指標を読み込めませんでした"
 msgid "Display language"
 msgstr "表示言語"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 2"
 msgstr ""
 
@@ -3712,8 +3737,8 @@ msgstr "カテゴリ"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
-msgid "fieldName.channels"
-msgstr "チャネル"
+#~ msgid "fieldName.channels"
+#~ msgstr "チャネル"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4123,8 +4148,8 @@ msgid "Tax summary"
 msgstr "税の概要"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
-msgid "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
-msgstr "すべてのチャネルで利用可能な言語を設定します。個々のチャネルは、これらの言語のサブセットをサポートできます。"
+#~ msgid "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
+#~ msgstr "すべてのチャネルで利用可能な言語を設定します。個々のチャネルは、これらの言語のサブセットをサポートできます。"
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Create your first facet"
@@ -4407,9 +4432,9 @@ msgstr ""
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-code-label.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -4707,8 +4732,8 @@ msgid "after"
 msgstr "以降"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "Channel"
-msgstr "チャネル"
+#~ msgid "Channel"
+#~ msgstr "チャネル"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -4762,6 +4787,10 @@ msgstr "商品オプション"
 #: src/lib/components/shared/country-selector.tsx
 msgid "Select country"
 msgstr "国を選択"
+
+#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+msgid "Sets the languages that are available for all Stores. Individual Stores can then support a subset of these languages."
+msgstr ""
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -4998,6 +5027,10 @@ msgstr "顧客なし"
 msgid "Failed to remove countries from zone"
 msgstr "ゾーンから国を削除できませんでした"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #~ msgid "promotions"
 #~ msgstr "プロモーション"
@@ -5073,8 +5106,8 @@ msgstr "上書き"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Edit channel"
-msgstr "チャネルを編集"
+#~ msgid "Edit channel"
+#~ msgstr "チャネルを編集"
 
 #~ msgid "Notifications"
 #~ msgstr ""
@@ -5245,6 +5278,10 @@ msgstr "返金が正常に処理されました"
 msgid "Select value"
 msgstr "値を選択"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store"
+msgstr ""
+
 #. placeholder {0}: action.label
 #. placeholder {0}: entry.type.replace(/_/g, ' ').toLowerCase()
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
@@ -5321,6 +5358,10 @@ msgstr "レイアウトを保存"
 msgid "Password reset verified"
 msgstr "パスワードリセットを確認しました"
 
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "These languages will be available for all Stores to use"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #~ msgid "option groups"
 #~ msgstr "オプショングループ"
@@ -5337,7 +5378,7 @@ msgstr "ビューの削除に失敗しました"
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "このページから移動してもよろしいですか？保存されていない変更は失われます。"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 1"
 msgstr ""
 
@@ -5768,7 +5809,7 @@ msgstr "利用可能な言語"
 msgid "Expires"
 msgstr ""
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 3"
 msgstr ""
 
@@ -5884,6 +5925,10 @@ msgstr "国を選択"
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
 msgid "Market"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Store default"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -6531,6 +6576,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
@@ -7221,6 +7267,10 @@ msgstr ""
 msgid "Default"
 msgstr "デフォルト"
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Manage my views"
 msgstr "マイビューを管理"
@@ -7244,6 +7294,10 @@ msgstr "インラインコード"
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
 msgid "Failed to update the price list"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Store default ({storeOutOfStockThreshold})"
 msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
@@ -7491,8 +7545,8 @@ msgstr ""
 #~ msgstr "商品オプショングループの更新に失敗しました"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
-msgstr "この顧客はデフォルトチャネルの顧客ベースに属します。別のストアフロントの顧客を作成するには、先にそのチャネルに切り替えてください。"
+#~ msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
+#~ msgstr "この顧客はデフォルトチャネルの顧客ベースに属します。別のストアフロントの顧客を作成するには、先にそのチャネルに切り替えてください。"
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -7579,7 +7633,7 @@ msgstr "商品"
 msgid "Promotions"
 msgstr "プロモーション"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Neutral"
 msgstr ""
 
@@ -7740,7 +7794,7 @@ msgstr "支払いメタデータを表示"
 msgid "Toggle all visible variants"
 msgstr "表示中のすべてのバリアントを切り替え"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 4"
 msgstr ""
 
@@ -8086,6 +8140,10 @@ msgstr "パスワードをリセット"
 msgid "Select"
 msgstr "選択"
 
+#: src/lib/providers/auth.tsx
+msgid "You do not have access to any Store"
+msgstr ""
+
 #. placeholder {0}: payment.refunds.length
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
@@ -8187,8 +8245,8 @@ msgid "Choose a new password for your account"
 msgstr "アカウントの新しいパスワードを選択してください"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Channel default ({channelOutOfStockThreshold})"
-msgstr ""
+#~ msgid "Channel default ({channelOutOfStockThreshold})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to create stock location"
@@ -8608,8 +8666,8 @@ msgid "{entityIdsLength, plural, one {Successfully updated facet values for # va
 msgstr "{entityIdsLength, plural, other {# 件のバリエーションのファセット値を更新しました}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Channel default"
-msgstr ""
+#~ msgid "Channel default"
+#~ msgstr ""
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
@@ -8908,6 +8966,10 @@ msgstr "ロケールを選択"
 msgid "Search collections..."
 msgstr "コレクションを検索..."
 
+#: src/lib/components/shared/store-colors-dialog.tsx
+msgid "Use a shared color marker to make Stores easier to recognize."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
 msgstr "商品にオプショングループを追加"
@@ -8954,8 +9016,8 @@ msgstr "税率の作成に失敗しました"
 #~ msgstr "この API Key を保存しました"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your store and channels"
-msgstr "ストアとチャネルで利用可能な言語を設定"
+#~ msgid "Configure available languages for your store and channels"
+#~ msgstr "ストアとチャネルで利用可能な言語を設定"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxKits} refundable)"
@@ -8989,8 +9051,8 @@ msgid "Type and press Enter or comma to add..."
 msgstr "入力してEnterまたはカンマで追加..."
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "User & Channel"
-msgstr ""
+#~ msgid "User & Channel"
+#~ msgstr ""
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
@@ -9435,8 +9497,8 @@ msgid "Create your first customer"
 msgstr "最初の顧客を作成しましょう"
 
 #: src/lib/components/shared/channel-colors-dialog.tsx
-msgid "Use a shared color marker to make channels easier to recognize."
-msgstr ""
+#~ msgid "Use a shared color marker to make channels easier to recognize."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -9699,9 +9761,8 @@ msgid "No actions available"
 msgstr "利用可能なアクションがありません"
 
 #: src/lib/components/layout/scope-switcher.tsx
-#: src/lib/components/shared/channel-colors-dialog.tsx
-msgid "Customize channel colors"
-msgstr "チャネルの色をカスタマイズ"
+#~ msgid "Customize channel colors"
+#~ msgstr "チャネルの色をカスタマイズ"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -9795,7 +9856,7 @@ msgstr "販売者注文"
 msgid "New facet"
 msgstr "新しいファセット"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"
 msgstr ""
 
@@ -9960,6 +10021,10 @@ msgstr "注文カスタムフィールドが更新されました"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
+msgstr ""
+
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "Store (legacy)"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
@@ -10579,8 +10644,8 @@ msgid "Combine with the condition before"
 msgstr ""
 
 #: src/lib/providers/auth.tsx
-msgid "You do not have access to any channel"
-msgstr ""
+#~ msgid "You do not have access to any channel"
+#~ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
@@ -10653,6 +10718,11 @@ msgstr "値の更新に失敗しました"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "API Key の作成に失敗しました"
+
+#: src/lib/components/layout/scope-switcher.tsx
+#: src/lib/components/shared/store-colors-dialog.tsx
+msgid "Customize Store colors"
+msgstr ""
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"
@@ -10781,8 +10851,8 @@ msgid "Successfully updated API key"
 msgstr "API Key の更新に成功しました"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all channels to use"
-msgstr "これらの言語は、すべてのチャネルで使用できます"
+#~ msgid "These languages will be available for all channels to use"
+#~ msgstr "これらの言語は、すべてのチャネルで使用できます"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."
