@@ -30,8 +30,7 @@ type Mutation {
     """
     createMarket(input: CreateMarketInput!): Market!
     """
-    Update a Market. The default Market of a Store is the Market of the Store's Channel, so its
-    settings are written to the Channel too, and its code can't be changed. Since 4.0.0
+    Update a Market. The code of a Store's default Market can't be changed. Since 4.0.0
     """
     updateMarket(input: UpdateMarketInput!): Market!
     "Delete a Market. A Store's default Market can't be deleted. Since 4.0.0"

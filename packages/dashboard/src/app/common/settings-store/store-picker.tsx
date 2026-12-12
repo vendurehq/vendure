@@ -7,7 +7,7 @@ import {
     ComboboxItem,
     ComboboxList,
 } from '@/vdb/components/ui/combobox.js';
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { useScopeLabels } from '@/vdb/hooks/use-scope-labels.js';
 import { useScopeStoreList } from '@/vdb/hooks/use-scope-lists.js';
 import { ScopeStore } from '@/vdb/providers/scope-provider.js';
@@ -33,13 +33,13 @@ export function StorePicker({ value, onChange }: Readonly<StorePickerProps>) {
     const [open, setOpen] = useState(false);
     const [searchTerm, setSearchTerm] = useState('');
     const debouncedTerm = useDebounce(searchTerm, SEARCH_DEBOUNCE_MS);
-    const defaultStoreLabel = t`Default channel`;
+    const defaultStoreLabel = t`Default store`;
     const stores = useScopeStoreList(open, debouncedTerm, defaultStoreLabel);
     const scopes = useMemo(() => (value ? [{ kind: 'STORE' as const, storeId: value }] : []), [value]);
     const { labelFor } = useScopeLabels(scopes);
     const anchor = useRef<HTMLButtonElement>(null);
     const labelOf = (store: ScopeStore) =>
-        store.code === DEFAULT_CHANNEL_CODE ? defaultStoreLabel : store.code;
+        store.code === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : store.code;
 
     return (
         <Combobox

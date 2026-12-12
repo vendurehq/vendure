@@ -94,12 +94,20 @@ describe('chooseDefaultScope()', () => {
     });
 
     // A scope with a Store is never global on the server, also for the default Store
-    it('chooses the global scope for a global admin, unless they saved another scope', () => {
+    it('chooses the first Store for a global admin, the global scope without one, unless they saved another scope', () => {
         expect(
             chooseDefaultScope({
                 lastScope: undefined,
                 coverage: globalAdmin,
                 firstStoreId: '1',
+                firstSellerId: '7',
+            }),
+        ).toEqual({ kind: 'STORE', storeId: '1' });
+        expect(
+            chooseDefaultScope({
+                lastScope: undefined,
+                coverage: globalAdmin,
+                firstStoreId: undefined,
                 firstSellerId: '7',
             }),
         ).toEqual({ kind: 'GLOBAL' });
@@ -205,8 +213,10 @@ describe('chooseLoginScope()', () => {
         expect(chooseLoginScope(scopes([], [], ['7']), [])).toEqual({ kind: 'SELLER', sellerId: '7' });
     });
 
-    it('chooses the global scope for a global admin, or their saved Store', () => {
-        expect(chooseLoginScope(scopes(['ReadProduct'], ['2']), [])).toEqual({ kind: 'GLOBAL' });
+    // The ScopeProvider picks the first Store once the Stores are loaded
+    it('chooses no scope for a global admin, or their saved Store', () => {
+        expect(chooseLoginScope(scopes(['ReadProduct'], ['2']), [])).toBeUndefined();
+        expect(chooseLoginScope(scopes(['ReadProduct'], []), [])).toBeUndefined();
         expect(chooseLoginScope(scopes(['ReadProduct'], []), [{ kind: 'STORE', storeId: '3' }])).toEqual({
             kind: 'STORE',
             storeId: '3',

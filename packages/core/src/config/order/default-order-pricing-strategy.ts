@@ -641,7 +641,7 @@ export class DefaultOrderPricingStrategy implements OrderPricingStrategy {
             }
             // The ShippingMethod relation is not always loaded, as on the move to ArrangingPayment.
             // A method that can no longer be found is not offered. As in pricing, a Seller's
-            // method, which is assigned to no Channel, is found too.
+            // method, which is assigned to no Store, is found too.
             const shippingMethod =
                 shippingLine.shippingMethod ??
                 (await deps.shippingMethodService.findOne(

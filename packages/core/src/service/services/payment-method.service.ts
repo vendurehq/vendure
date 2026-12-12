@@ -1,13 +1,11 @@
 import { Injectable } from '@nestjs/common';
 import { PaymentMethodQuote } from '@vendure/common/lib/generated-shop-types';
 import {
-    AssignPaymentMethodsToChannelInput,
     ConfigurableOperationDefinition,
     CreatePaymentMethodInput,
     DeletionResponse,
     DeletionResult,
     Permission,
-    RemovePaymentMethodsFromChannelInput,
     UpdatePaymentMethodInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -27,7 +25,6 @@ import { PaymentMethodEligibilityChecker } from '../../config/payment/payment-me
 import { PaymentMethodHandler } from '../../config/payment/payment-method-handler';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
@@ -41,7 +38,6 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { assignToOwnerChannel } from '../helpers/utils/owner-assignment';
 import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 
 import { RoleService } from './role.service';
@@ -162,10 +158,6 @@ export class PaymentMethodService {
                 if (input.marketIds) {
                     pm.markets = await this.getMarketsOfStore(ctx, input.marketIds, storeId);
                 }
-                await assignToOwnerChannel(ctx, this.eventBus, pm, {
-                    ownerStoreId: storeId,
-                    ownerSellerId: null,
-                });
             },
         });
         await this.customFieldRelationService.updateRelations(ctx, PaymentMethod, input, savedPaymentMethod);
@@ -289,52 +281,6 @@ export class PaymentMethodService {
                     .join(', ')}. Call migratePaymentMethodOwners() in a migration.`,
             );
         }
-    }
-
-    /**
-     * @description
-     * Checks the permission and that the PaymentMethods exist, and returns them. Writes nothing.
-     *
-     * @deprecated Since 4.0 the owner Store decides where a PaymentMethod applies; this has no effect.
-     */
-    async assignPaymentMethodsToChannel(
-        ctx: RequestContext,
-        input: AssignPaymentMethodsToChannelInput,
-    ): Promise<Array<Translated<PaymentMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdatePaymentMethod, Permission.UpdateSettings],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
-        const paymentMethods = await this.findReadableByIds(ctx, input.paymentMethodIds);
-        return paymentMethods.map(method => this.translator.translate(method, ctx));
-    }
-
-    /**
-     * @description
-     * Checks the permission and that the PaymentMethods exist, and returns them. Writes nothing.
-     *
-     * @deprecated Since 4.0 the owner Store decides where a PaymentMethod applies; this has no effect.
-     */
-    async removePaymentMethodsFromChannel(
-        ctx: RequestContext,
-        input: RemovePaymentMethodsFromChannelInput,
-    ): Promise<Array<Translated<PaymentMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.DeletePaymentMethod, Permission.DeleteSettings],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
-        const paymentMethods = await this.findReadableByIds(ctx, input.paymentMethodIds);
-        return paymentMethods.map(method => this.translator.translate(method, ctx));
     }
 
     getPaymentMethodEligibilityCheckers(ctx: RequestContext): ConfigurableOperationDefinition[] {

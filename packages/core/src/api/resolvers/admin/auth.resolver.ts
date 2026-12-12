@@ -27,8 +27,7 @@ import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
 import { Ctx } from '../../decorators/request-context.decorator';
 import { Transaction } from '../../decorators/transaction.decorator';
-import { BaseAuthResolver } from '../base/base-auth.resolver';
-import { CurrentUserWithScopes } from '../entity/current-user-entity.resolver';
+import { BaseAuthResolver, CurrentUserWithScopes } from '../base/base-auth.resolver';
 
 @Resolver()
 export class AuthResolver extends BaseAuthResolver {

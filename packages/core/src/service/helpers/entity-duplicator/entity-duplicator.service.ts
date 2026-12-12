@@ -18,7 +18,6 @@ import { ChannelAssignmentService } from '../channel-assignment/channel-assignme
 import { ConfigArgService } from '../config-arg/config-arg.service';
 import { getRelationTargetScope } from '../custom-field-relation/relation-target-scope';
 import { isCatalogEntityReadable, isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
-import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
 import { assertOrderIsVisible } from '../utils/order-utils';
 import { getCatalogStoreIdOfRead, getReadableOwners } from '../utils/owner-scope';
 import { getReadStoreId, getStoreScope } from '../utils/store-scope';
@@ -138,7 +137,7 @@ export class EntityDuplicatorService {
             await assertOrderIsVisible(ctx, this.connection, id, entityName, id);
             return;
         }
-        if (!scope.owned && !scope.stockLocation && !isChannelAwareMetadata(metadata)) {
+        if (!scope.owned && !scope.stockLocation && !this.channelAssignmentService.getMetadata(entityType)) {
             return;
         }
         const qb = this.connection
@@ -171,7 +170,7 @@ export class EntityDuplicatorService {
             if (storeId == null) {
                 return;
             }
-            this.channelAssignmentService.restrictToChannel(qb, entityType, 'entity', storeId);
+            this.channelAssignmentService.restrictToStoreMembers(qb, entityType, 'entity', storeId);
         }
         if (!(await qb.getExists())) {
             throw new EntityNotFoundError(entityName, id);

@@ -144,10 +144,10 @@ export type BaseTypedCustomFieldConfig<T extends CustomFieldType, C extends Cust
      *   creates an override row. Until then, the field reads as `defaultValue`. That override row
      *   persists; if the Store later switches `globalCatalog` to `SELECTED`, the entity remains
      *   listed in that Store.
-     * - When the entity is assigned to another Store with `ChannelService.assignToChannels()`,
+     * - When the entity is assigned to another Store with `StoreAssignmentService.assignToStores()`,
      *   the new Store starts with a copy of an existing assignment's values: from the active Store
-     *   if assigned there, otherwise from the default Store, otherwise from any existing Store
-     *   assignment. Later changes in one Store are not copied to other Stores.
+     *   if assigned there, otherwise from any existing Store assignment. Later changes in one Store
+     *   are not copied to other Stores.
      * - An entity which is not in the active Store reads `null`.
      * - Removing the entity from a Store deletes its values in that Store.
      *

@@ -1,12 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import {
-    AssignProductOptionGroupsToChannelInput,
     CreateProductOptionGroupInput,
     DeletionResponse,
     DeletionResult,
     Permission,
-    RemoveProductOptionGroupFromChannelResult,
-    RemoveProductOptionGroupsFromChannelInput,
     UpdateProductOptionGroupInput,
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
@@ -23,7 +20,6 @@ import { findOptionsArrayToObject } from '../../connection/find-options-array-to
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { VendureFindOneOptions } from '../../connection/types';
-import { Channel } from '../../entity/channel/channel.entity';
 import { ProductOptionGroupTranslation } from '../../entity/product-option-group/product-option-group-translation.entity';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
 import { ProductOption } from '../../entity/product-option/product-option.entity';
@@ -45,7 +41,6 @@ import {
 import { getCatalogStoreIdOfRead } from '../helpers/utils/owner-scope';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
-import { ChannelService } from './channel.service';
 import { ProductOptionService } from './product-option.service';
 import { RoleService } from './role.service';
 
@@ -66,7 +61,6 @@ export class ProductOptionGroupService {
         private eventBus: EventBus,
         private translator: TranslatorService,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
         private roleService: RoleService,
         private ownerAccessChecker: OwnerAccessChecker,
         private channelAssignmentService: ChannelAssignmentService,
@@ -201,18 +195,7 @@ export class ProductOptionGroupService {
 
     /**
      * @description
-     * Returns all Channels to which the ProductOptionGroup is assigned.
-     */
-    async getOptionGroupChannels(ctx: RequestContext, optionGroupId: ID): Promise<Channel[]> {
-        const optionGroup = await this.getReadableGroupOrThrow(ctx, optionGroupId, {
-            relations: ['channels'],
-        });
-        return optionGroup.channels;
-    }
-
-    /**
-     * @description
-     * Returns the number of non-deleted Products in the current channel
+     * Returns the number of non-deleted Products in the current store
      * that use the given ProductOptionGroup.
      */
     getProductCount(ctx: RequestContext, optionGroupId: ID): Promise<number> {
@@ -362,96 +345,6 @@ export class ProductOptionGroupService {
         return {
             result: DeletionResult.DELETED,
         };
-    }
-
-    /**
-     * @description
-     * Copies the values of the Store-scoped custom fields of the ProductOptionGroups, and of their
-     * options, to the Store of the specified Channel: they take the values of the active Store, or
-     * else of the default Store.
-     *
-     * @deprecated Since 4.0 the owner decides where a ProductOptionGroup is read; this only copies
-     * the Store-scoped custom field values.
-     */
-    async assignProductOptionGroupsToChannel(
-        ctx: RequestContext,
-        input: AssignProductOptionGroupsToChannelInput,
-    ): Promise<Array<Translated<ProductOptionGroup>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdateCatalog, Permission.UpdateProduct],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const groupsToAssign = await this.findReadableByIds(ctx, input.productOptionGroupIds);
-        // Soft-deleted options remain on the group. assignToChannels throws if given one.
-        const optionsToAssign = groupsToAssign.reduce(
-            (options, group) => [...options, ...group.options.filter(option => !option.deletedAt)],
-            [] as ProductOption[],
-        );
-
-        await Promise.all([
-            ...groupsToAssign.map(group =>
-                this.channelService.assignToChannels(ctx, ProductOptionGroup, group.id, [input.channelId]),
-            ),
-            ...optionsToAssign.map(option =>
-                this.channelService.assignToChannels(ctx, ProductOption, option.id, [input.channelId]),
-            ),
-        ]);
-        return this.findReadableByIds(
-            ctx,
-            groupsToAssign.map(g => g.id),
-        ).then(groups => groups.map(group => this.translator.translate(group, ctx, ['options'])));
-    }
-
-    /**
-     * @description
-     * Resets the values of the Store-scoped custom fields of the ProductOptionGroups, and of their
-     * options, in the Store of the specified Channel to the default values. Never returns a
-     * `ProductOptionGroupInUseError`.
-     *
-     * @deprecated Since 4.0 the owner decides where a ProductOptionGroup is read; this only resets
-     * the Store-scoped custom field values.
-     */
-    async removeProductOptionGroupsFromChannel(
-        ctx: RequestContext,
-        input: RemoveProductOptionGroupsFromChannelInput,
-    ): Promise<
-        Array<ErrorResultUnion<RemoveProductOptionGroupFromChannelResult, Translated<ProductOptionGroup>>>
-    > {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.DeleteCatalog, Permission.DeleteProduct],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const groupsToRemove = await this.findReadableByIds(ctx, input.productOptionGroupIds);
-
-        const results: Array<
-            ErrorResultUnion<RemoveProductOptionGroupFromChannelResult, Translated<ProductOptionGroup>>
-        > = [];
-        for (const group of groupsToRemove) {
-            await this.channelService.removeFromChannels(ctx, ProductOptionGroup, group.id, [
-                input.channelId,
-            ]);
-            await Promise.all(
-                group.options.map(option =>
-                    this.channelService.removeFromChannels(ctx, ProductOption, option.id, [input.channelId]),
-                ),
-            );
-            const result = await this.findOne(ctx, group.id);
-            if (result) {
-                results.push(result);
-            }
-        }
-
-        return results;
     }
 
     /**

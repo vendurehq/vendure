@@ -21,7 +21,7 @@ import {
     UseFilters,
 } from '@nestjs/common';
 import {
-    ChannelNotFoundError,
+    SalesChannelNotFoundError,
     ConfigService,
     ExceptionLoggerFilter,
     I18nRequest,
@@ -64,18 +64,17 @@ interface JsonRpcMessage {
     params?: { name?: unknown };
 }
 
-// Converts an invalid channel token to a 400 instead of a 500, keeping Vendure's default response format and logging.
-@Catch(ChannelNotFoundError)
+// Converts an invalid SalesChannel token to a 400 instead of a 500, keeping Vendure's default response format and logging.
+@Catch(SalesChannelNotFoundError)
 export class McpSalesChannelTokenExceptionFilter extends ExceptionLoggerFilter {
     private readonly salesChannelTokenHeader: string;
 
     constructor(configService: ConfigService) {
         super(configService);
-        const { salesChannelTokenKey, channelTokenKey } = configService.apiOptions;
-        this.salesChannelTokenHeader = salesChannelTokenKey ?? channelTokenKey;
+        this.salesChannelTokenHeader = configService.apiOptions.salesChannelTokenKey;
     }
 
-    catch(exception: ChannelNotFoundError, host: ArgumentsHost) {
+    catch(exception: SalesChannelNotFoundError, host: ArgumentsHost) {
         return super.catch(
             new BadRequestException(
                 `The ${this.salesChannelTokenHeader} query parameter or header does not name a sales channel of this server.`,
@@ -519,7 +518,7 @@ export class McpTransportController {
         return this.requestContextService.create({
             req,
             apiType: 'shop',
-            channelOrToken: salesChannelToken || undefined,
+            salesChannelToken: salesChannelToken || undefined,
             languageCode: getLanguageCodeFromQuery(req),
             session: resolution.session,
             isAuthorized: false,

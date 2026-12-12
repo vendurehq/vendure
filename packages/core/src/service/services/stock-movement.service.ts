@@ -37,7 +37,6 @@ import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access
 import { RequestContextService } from '../helpers/request-context/request-context.service';
 import { OrderLineStockLedger } from '../helpers/utils/order-line-stock-ledger';
 
-import { ChannelService } from './channel.service';
 import { StockLevelService } from './stock-level.service';
 import { StockLocationService } from './stock-location.service';
 import { StockReservationService } from './stock-reservation.service';
@@ -60,7 +59,6 @@ export class StockMovementService {
     constructor(
         private connection: TransactionalConnection,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
         private stockLevelService: StockLevelService,
         private eventBus: EventBus,
         private stockLocationService: StockLocationService,
@@ -104,7 +102,8 @@ export class StockMovementService {
      * therefore serialize, and the stored value is the one the later of the two asked for.
      *
      * A plain number is recorded in the location which `StockLocationService.defaultStockLocation()`
-     * returns. Without one, 0 records nothing, and any other number throws.
+     * returns. Without one, 0 records nothing, and any other number throws. A global context
+     * without a Store has none: pass `stockLevels` there.
      *
      * When adjusting more than one ProductVariant in a transaction, call
      * {@link StockLevelService.lockStockLevelsForVariants} for the whole set first, with
@@ -124,6 +123,13 @@ export class StockMovementService {
         return this.connection.withTransaction(ctx, async txCtx => {
             let stockOnHandInputs: StockLevelInput[];
             if (typeof stockOnHandNumberOrInput === 'number') {
+                if (txCtx.isGlobal && !txCtx.store && !txCtx.isSellerContext) {
+                    // A global context has no Store, so no default StockLocation
+                    if (stockOnHandNumberOrInput === 0) {
+                        return [];
+                    }
+                    throw new UserInputError('error.global-stock-needs-stock-location');
+                }
                 const defaultStockLocation = await this.stockLocationService.defaultStockLocation(txCtx);
                 if (!defaultStockLocation) {
                     // Nothing to record: a client such as the Dashboard sends 0 for a new variant, also
@@ -285,8 +291,8 @@ export class StockMovementService {
                     quantity,
                 })),
             );
-            // Lock the variants which are tracked in the Channel of the Order they are allocated
-            // for, which need not be the Channel of whoever triggered the allocation. One sorted
+            // Lock the variants which are tracked in the Store of the Order they are allocated
+            // for, which need not be the Store of whoever triggered the allocation. One sorted
             // lock call for the whole batch keeps the shared lock order.
             const trackedVariantIds: ID[] = [];
             for (const { orderLine } of orderLinesToAllocate) {
@@ -302,8 +308,8 @@ export class StockMovementService {
             });
 
             for (const { orderLine, quantity } of orderLinesToAllocate) {
-                // Stock decisions follow the Order's Channel, not the Channel of whoever triggered
-                // the allocation (e.g. an Administrator adding a payment from the default Channel).
+                // Stock decisions follow the Order's Store, not the Store of whoever triggered
+                // the allocation (e.g. an Administrator adding a payment from a global context).
                 const orderCtx = await this.getOrderContext(txCtx, orderLine.order.id, orderContexts);
                 const productVariant = await this.connection.getEntityOrThrow(
                     orderCtx,
@@ -317,7 +323,7 @@ export class StockMovementService {
                     quantity,
                 );
                 const allocatedForLine = allocationLocations.reduce((sum, l) => sum + l.quantity, 0);
-                // Stock can only fall short if none of the StockLevels the Order's Channel can
+                // Stock can only fall short if none of the StockLevels the Order's Store can
                 // allocate from is untracked. Resolved per StockLevel, so a StockLevel set to TRUE
                 // on an otherwise untracked variant still reports its shortfall.
                 if (

@@ -59,7 +59,7 @@ export class CustomFieldRelationResolverService {
      * @description
      * Filters a value of the field which was loaded together with the owning entity (an `eager`
      * relation, or one the query joined), down to the related entities the caller may see. The
-     * load that produced it applied no Channel, soft-deletion or `enabled` filter. Returns the
+     * load that produced it applied no Store, soft-deletion or `enabled` filter. Returns the
      * value unchanged if the target entity has no such scope.
      *
      * Checking visibility costs one id-only query per target entity type per request, batched
@@ -164,7 +164,7 @@ export class CustomFieldRelationResolverService {
         const assignment = isStoreScopedCustomField(fieldDef)
             ? this.channelAssignmentService.getMetadataByEntityName(entityName)
             : undefined;
-        // Only the queried table, its id column and the Channel condition differ
+        // Only the queried table, its id column and the Store condition differ
         const idColumn = assignment ? `entity.${assignment.entityIdProperty}` : 'entity.id';
         const mappingQb = this.connection
             .getRepository(ctx, assignment ? assignment.target : entityName)
@@ -246,7 +246,7 @@ export class CustomFieldRelationResolverService {
      * Store record (except in a global admin context), the global entities and those of the
      * Store if it is Owned, Customers the administrator may see, entities in the pool the
      * context reads if it is PoolScoped, and in the Shop API, entities which are not
-     * soft-deleted and, for Products and ProductVariants, enabled in the active Channel.
+     * soft-deleted and, for Products and ProductVariants, enabled in the active Store.
      */
     private async applyTargetScope(
         ctx: RequestContext,
@@ -266,7 +266,7 @@ export class CustomFieldRelationResolverService {
             return;
         }
         if (isShop && scope.channelEnabled) {
-            // Also restricts the query to entities assigned to the active Channel.
+            // Also restricts the query to entities assigned to the active Store.
             await this.channelEnabledChecker.applyToQuery(ctx, qb, fieldDef.entity as any, qb.alias);
             // Nor a Product or ProductVariant which the active buyer may not see, except on an Order
             // record, which keeps showing its variants
@@ -281,7 +281,7 @@ export class CustomFieldRelationResolverService {
             // A global context without a Store reads the entities of every Store
             const storeId = getCatalogStoreIdOfRead(ctx);
             if (storeId != null) {
-                this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, storeId);
+                this.channelAssignmentService.restrictToStoreMembers(qb, fieldDef.entity, qb.alias, storeId);
             }
         } else if (scope.order) {
             restrictOrdersToReadStore(qb, ctx, qb.alias);

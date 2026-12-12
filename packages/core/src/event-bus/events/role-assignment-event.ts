@@ -16,7 +16,7 @@ import { VendureEvent } from '../vendure-event';
  * actor or an authentication strategy (`assignRolesToUser` / `removeRolesFromUser`, the
  * `roleAssignments` and deprecated `roleIds` inputs of the administrator and API-key mutations,
  * SSO administrator creation, the bootstrap SuperAdmin seed). Deleting an Administrator, an API
- * key, a Channel or a Seller emits `'removed'` for the rows it removes. Rows written by
+ * key, a Store or a Seller emits `'removed'` for the rows it removes. Rows written by
  * {@link migrateRoleAssignmentData} are not reported.
  *
  * This event replaces the `RoleChangeEvent` removed in v4.0.0, which was keyed on the

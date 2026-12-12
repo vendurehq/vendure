@@ -17,6 +17,6 @@ export class StoreReadinessResolver {
         @Ctx() ctx: RequestContext,
         @Args() args: QueryStoreReadinessArgs,
     ): Promise<StoreReadinessReport> {
-        return this.storeReadinessService.check(ctx, { channelIds: args.channelIds ?? undefined });
+        return this.storeReadinessService.check(ctx, { storeIds: args.storeIds ?? undefined });
     }
 }

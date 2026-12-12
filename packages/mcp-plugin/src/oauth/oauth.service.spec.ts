@@ -434,7 +434,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
         expect(createCtx).toHaveBeenLastCalledWith(
             expect.objectContaining({
                 apiType: 'admin',
-                channelOrToken: 'store-sales-channel-token',
+                salesChannelToken: 'store-sales-channel-token',
                 isGlobal: false,
             }),
         );
@@ -451,7 +451,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
         expect(createCtx).toHaveBeenLastCalledWith(
             expect.objectContaining({
                 apiType: 'admin',
-                channelOrToken: undefined,
+                salesChannelToken: undefined,
                 isGlobal: true,
             }),
         );
@@ -478,7 +478,7 @@ describe('McpOauthService authenticateBearerToken isGlobal scoping', () => {
         expect(createCtx).toHaveBeenLastCalledWith(
             expect.objectContaining({
                 apiType: 'shop',
-                channelOrToken: 'store-sales-channel-token',
+                salesChannelToken: 'store-sales-channel-token',
                 isGlobal: false,
             }),
         );

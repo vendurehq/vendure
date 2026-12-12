@@ -8,7 +8,7 @@ import { globalDefaultPriceListCode } from '../service/helpers/price-list/global
 import {
     RecordedSellerChannelKind,
     SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
+} from './seller-channel-record';
 
 import {
     escTable,
@@ -139,6 +139,8 @@ const STORE_ROW_TABLES = [
     'product_store',
     'collection_store',
     'customer_store',
+    // The Stores a stock location serves: the Seller's own locations keep serving its Listings
+    'stock_location_store',
     // The Store-scoped custom field values of catalog entities, which only the Store reads
     'facet_store',
     'facet_value_store',

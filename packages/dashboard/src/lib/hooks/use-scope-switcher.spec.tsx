@@ -96,8 +96,8 @@ describe('useScopeSwitcher()', () => {
         await render({ kind: 'STORE', storeId: '1' }, globalAdmin, {
             store: { id: '1', code: '__default_channel__' },
         });
-        expect(result?.activeLabel).toBe('Default channel');
-        expect(result?.stores.options.map(o => o.label)).toEqual(['Default channel', 'store-b']);
+        expect(result?.activeLabel).toBe('Default store');
+        expect(result?.stores.options.map(o => o.label)).toEqual(['Default store', 'store-b']);
         await render({ kind: 'SELLER', sellerId: '7' }, globalAdmin, {
             seller: { id: '7', name: 'Seller Seven' },
         });

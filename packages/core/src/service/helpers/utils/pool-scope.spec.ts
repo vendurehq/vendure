@@ -1,4 +1,3 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { Type } from '@vendure/common/lib/shared-types';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -7,7 +6,6 @@ import { RequestContext } from '../../../api/common/request-context';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
 import { initializeDataSource } from '../../../connection/initialize-data-source';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { coreEntitiesMap } from '../../../entity/entities';
@@ -29,14 +27,10 @@ function metadata(target: any) {
     } as any;
 }
 
-/** A global context is in the default Channel, and a Store has its Channel's id. */
+/** A context with the given Store, or without one */
 function ctxWith(options: { store?: Store; isGlobal?: boolean; apiType?: 'admin' | 'shop' }) {
     return new RequestContext({
         apiType: options.apiType ?? 'admin',
-        channel: new Channel({
-            id: options.store?.id ?? 'T_2',
-            code: options.isGlobal ? DEFAULT_CHANNEL_CODE : 'brand',
-        }),
         store: options.store,
         isGlobal: options.isGlobal,
         isAuthorized: true,
@@ -79,8 +73,8 @@ describe('getActivePoolId()', () => {
 
     it('reads the pool of a Store which was built without it, once per context', async () => {
         const { connection, findStore } = connectionWith({ storePoolId: 'P2' });
-        // Built from the Channel alone, as a RequestContext constructed by hand is
-        const ctx = ctxWith({});
+        // A Store without its pool, as a RequestContext constructed by hand has it
+        const ctx = ctxWith({ store: new Store({ id: 'T_2' }) });
 
         expect(await getActivePoolId(ctx, connection)).toBe('P2');
         expect(await getActivePoolId(ctx, connection)).toBe('P2');
@@ -149,7 +143,7 @@ describe('isInReadPool()', () => {
 });
 
 // The list filter and getReadPoolId() follow one rule. A context without a Store, such as one a job
-// or plugin builds from a Channel alone, uses the only pool, as getActivePoolId() does.
+// or plugin builds by hand, uses the only pool, as getActivePoolId() does.
 describe('restrictToReadPool()', () => {
     let dataSource: DataSource;
     let firstPool: CustomerPool;
@@ -185,7 +179,6 @@ describe('restrictToReadPool()', () => {
     it('uses the only pool in a context without a Store, as getReadPoolId() does', async () => {
         const ctx = new RequestContext({
             apiType: 'shop',
-            channel: new Channel(),
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
         });
@@ -215,7 +208,6 @@ describe('restrictToReadPool()', () => {
     it('finds nothing in a context without a Store when there are several pools', async () => {
         const ctx = new RequestContext({
             apiType: 'shop',
-            channel: new Channel(),
             isAuthorized: true,
             authorizedAsOwnerOnly: false,
         });

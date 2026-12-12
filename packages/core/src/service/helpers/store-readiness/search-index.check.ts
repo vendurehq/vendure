@@ -6,19 +6,18 @@ import { RequestContext } from '../../../api/common/request-context';
 import { PUBLIC_BUYER_TARGET_TYPE } from '../../../common/constants';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Listing } from '../../../entity/listing/listing.entity';
 import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceListTarget } from '../../../entity/price-list/price-list-target.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { SearchPrice } from '../../../plugin/default-search-plugin/entities/search-price.entity';
 import { SYNTHETIC_VARIANT_ID } from '../../../plugin/default-search-plugin/indexer/index-item-utils';
-import { getStoreIdOfChannel } from '../utils/owner-scope';
 
 import {
-    ChannelReadinessInput,
     StoreReadinessFinding,
+    StoreReadinessInput,
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
@@ -26,38 +25,38 @@ import { countIndexedVariants } from './variant-queries';
 
 const REBUILD = 'rebuild the search index with the reindex mutation';
 
-export const searchIndexMissing = defineError<{ channel: Channel; market: Market; variants: number }>({
+export const searchIndexMissing = defineError<{ store: Store; market: Market; variants: number }>({
     code: 'store.search.index-missing',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, market, variants }) =>
-        `The search index has no entries for Market "${market.code}" of channel "${channel.code}", which ` +
+    message: ({ store, market, variants }) =>
+        `The search index has no entries for Market "${market.code}" of store "${store.code}", which ` +
         `sells ${variants} product variant(s), so customers in that Market cannot find any of them. ` +
         `To fix it, ${REBUILD}.`,
 });
 
 export const searchIndexIncomplete = defineError<{
-    channel: Channel;
+    store: Store;
     market: Market;
     indexed: number;
     variants: number;
 }>({
     code: 'store.search.index-incomplete',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, market, indexed, variants }) =>
-        `The search index of Market "${market.code}" of channel "${channel.code}" holds ${indexed} of ` +
+    message: ({ store, market, indexed, variants }) =>
+        `The search index of Market "${market.code}" of store "${store.code}" holds ${indexed} of ` +
         `its ${variants} product variant(s), so customers in that Market cannot find the rest. To fix it, ${REBUILD}.`,
 });
 
 export const searchIndexStale = defineError<{
-    channel: Channel;
+    store: Store;
     market: Market;
     changedAt: Date;
     indexedAt: Date;
 }>({
     code: 'store.search.index-stale',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, market, changedAt, indexedAt }) =>
-        `The search index of Market "${market.code}" of channel "${channel.code}" may be out of date: ` +
+    message: ({ store, market, changedAt, indexedAt }) =>
+        `The search index of Market "${market.code}" of store "${store.code}" may be out of date: ` +
         `the Market or a price list which prices it changed at ${changedAt.toISOString()}, since the ` +
         `last index write in the Market at ${indexedAt.toISOString()}. The search index jobs which ` +
         `are queued bring it up to date.`,
@@ -94,19 +93,18 @@ const CLOCK_TOLERANCE_MS = 2000;
  *   to another currency, as the list is no longer in the Market's reach, so neither is reported.
  */
 export async function checkSearchIndex(
-    { ctx, channel, markets, allZones }: ChannelReadinessInput,
+    { ctx, store, storeId, markets, allZones }: StoreReadinessInput,
     connection: TransactionalConnection,
     taxZoneStrategy: TaxZoneStrategy,
 ): Promise<StoreReadinessFinding[]> {
     if (!connection.rawConnection.hasMetadata(SearchPrice)) {
         return [];
     }
-    const storeId = getStoreIdOfChannel(channel.id);
     const variants = await countIndexedVariants(ctx, connection, storeId);
     if (variants === 0) {
         return [];
     }
-    const target = { channelId: channel.id, dashboardUrl: '/products' };
+    const target = { storeId: store.id, dashboardUrl: '/products' };
     const findings: StoreReadinessFinding[] = [];
     for (const market of markets) {
         // The indexer prices each Market in the Zone which the strategy picks without an Order, and
@@ -120,7 +118,7 @@ export async function checkSearchIndex(
                 toFinding(
                     searchIndexMissing,
                     StoreReadinessSeverity.ERROR,
-                    { channel, market, variants },
+                    { store, market, variants },
                     target,
                 ),
             );
@@ -131,7 +129,7 @@ export async function checkSearchIndex(
                 toFinding(
                     searchIndexIncomplete,
                     StoreReadinessSeverity.WARNING,
-                    { channel, market, indexed, variants },
+                    { store, market, indexed, variants },
                     target,
                 ),
             );
@@ -142,7 +140,7 @@ export async function checkSearchIndex(
                 toFinding(
                     searchIndexStale,
                     StoreReadinessSeverity.WARNING,
-                    { channel, market, changedAt, indexedAt },
+                    { store, market, changedAt, indexedAt },
                     target,
                 ),
             );

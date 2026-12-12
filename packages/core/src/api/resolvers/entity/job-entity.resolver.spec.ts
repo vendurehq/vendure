@@ -15,12 +15,11 @@ describe('JobEntityResolver', () => {
             _languageCode: 'en',
             _isAuthorized: false,
             _authorizedAsOwnerOnly: false,
-            _channel: {
+            _store: {
                 id: 1,
-                code: '__default_channel__',
-                token: 'channel-token',
-                customFields: { internalNotes: 'channel-secret' },
-                defaultTaxZone: { id: 1, name: 'Europe' },
+                code: 'default',
+                trackInventory: true,
+                customFields: { internalNotes: 'store-secret' },
             },
             _session: {
                 id: 1,
@@ -102,10 +101,10 @@ describe('JobEntityResolver', () => {
             expect(data.attachments).toEqual([{ filename: 'invoice.pdf', contentType: 'application/pdf' }]);
         });
 
-        it('prunes ctx._channel to id, code and token', async () => {
+        it('prunes ctx._store to id and code', async () => {
             const data = await resolver.data(sendEmailJob());
 
-            expect(data.ctx._channel).toEqual({ id: 1, code: '__default_channel__', token: 'channel-token' });
+            expect(data.ctx._store).toEqual({ id: 1, code: 'default' });
             expect(data.ctx._session.token).toBeUndefined();
             expect(data.ctx._req).toBeUndefined();
         });
@@ -129,7 +128,7 @@ describe('JobEntityResolver', () => {
             for (const secret of [
                 'reset-token-value',
                 'session-token',
-                'channel-secret',
+                'store-secret',
                 'attachment-body',
                 'presigned',
             ]) {
@@ -343,6 +342,14 @@ describe('JobEntityResolver', () => {
             expect(result.ctx._session.token).toBeUndefined();
             expect(result.ctx._req).toBeUndefined();
             expect(JSON.stringify(result)).not.toContain('legacy-session-token');
+        });
+
+        it('prunes the Channel of a legacy context to its id and code', async () => {
+            const job = createJobWithLegacyContext();
+            (job.data.ctx as any)._channel = { id: 1, code: 'default', token: 'channel-token' };
+            const result: any = await resolver.data(job);
+
+            expect(result.ctx._channel).toEqual({ id: 1, code: 'default' });
         });
 
         // A JobQueueStrategy may hand out the live Job objects, so pruning must not mutate

@@ -35,7 +35,7 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
 
     onApplicationBootstrap() {
         // Placing an order in a Store links its Customer to the Store.
-        // TODO(v4-channels P5-2): provisional: a link is made on creation, order placement and sign-in (unless the strategy declines), and grants Authenticated.
+        // A link is made on creation, order placement and sign-in (unless the strategy declines), and grants Authenticated.
         this.eventBus.ofType(OrderPlacedEvent).subscribe(event => {
             const customerId = event.order.customerId ?? event.order.customer?.id;
             const storeId = event.order.storeId ?? event.order.store?.id;
@@ -134,7 +134,7 @@ export class CustomerStoreLinkService implements OnApplicationBootstrap {
      * @description
      * Links the Customer of the active User to the active Store when it signs in, or makes an
      * authenticated request, there, unless the {@link CustomerStoreLinkStrategy} declines. Called
-     * by the AuthGuard when a session's active Channel changes.
+     * by the AuthGuard when a session's active Store changes.
      *
      * A global context serves the whole pool, so it links nothing.
      */

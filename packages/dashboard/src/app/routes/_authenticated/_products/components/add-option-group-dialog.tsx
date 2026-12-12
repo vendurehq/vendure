@@ -20,6 +20,7 @@ import { Form } from '@/vdb/components/ui/form.js';
 import { LoadingState } from '@/vdb/components/ui/state-views.js';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/vdb/components/ui/tabs.js';
 import { api } from '@/vdb/graphql/api.js';
+import { graphql } from '@/vdb/graphql/graphql.js';
 import { zodResolver } from '@/vdb/lib/zod.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useMutation, useQuery } from '@tanstack/react-query';
@@ -33,6 +34,40 @@ import { optionGroupListDocument } from '../../_option-groups/option-groups.grap
 import { addOptionGroupToProductDocument, createProductOptionGroupDocument } from '../products.graphql.js';
 
 import { OptionGroup, optionGroupSchema, SingleOptionGroupEditor } from './option-groups-editor.js';
+
+const productOwnerDocument = graphql(`
+    query ProductOwnerForOptionGroup($id: ID!) {
+        product(id: $id) {
+            id
+            owner {
+                kind
+                storeId
+                sellerId
+            }
+        }
+    }
+`);
+
+/**
+ * The owner of a new option group: the Product's, because a Product uses global option groups or
+ * those of its own owner. Without it the server gives the active Store, which a global Product
+ * can't use.
+ */
+function toOptionGroupOwner(
+    owner:
+        | { kind: 'GLOBAL' | 'STORE' | 'SELLER'; storeId?: string | null; sellerId?: string | null }
+        | null
+        | undefined,
+) {
+    if (!owner) {
+        return undefined;
+    }
+    return {
+        kind: owner.kind,
+        ...(owner.kind === 'STORE' && owner.storeId ? { storeId: owner.storeId } : {}),
+        ...(owner.kind === 'SELLER' && owner.sellerId ? { sellerId: owner.sellerId } : {}),
+    };
+}
 
 export function AddOptionGroupDialog({
     productId,
@@ -56,6 +91,12 @@ export function AddOptionGroupDialog({
             values: [],
         },
         mode: 'onChange',
+    });
+
+    const { data: productOwnerData } = useQuery({
+        queryKey: ['productOwnerForOptionGroup', productId],
+        queryFn: () => api.query(productOwnerDocument, { id: productId }),
+        enabled: open,
     });
 
     const createOptionGroupMutation = useMutation({
@@ -89,6 +130,7 @@ export function AddOptionGroupDialog({
             // instead of hardcoding 'en'
             const createResult = await createOptionGroupMutation.mutateAsync({
                 input: {
+                    owner: toOptionGroupOwner(productOwnerData?.product?.owner),
                     code: formValue.name.toLowerCase().replace(/\s+/g, '-'),
                     translations: [
                         {

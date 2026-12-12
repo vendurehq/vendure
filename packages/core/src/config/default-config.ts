@@ -89,7 +89,7 @@ import { RuntimeVendureConfig } from './vendure-config';
  * @docsCategory configuration
  */
 export const defaultConfig: RuntimeVendureConfig = {
-    defaultChannelToken: null,
+    defaultSalesChannelToken: null,
     defaultLanguageCode: LanguageCode.en,
     logger: new DefaultLogger(),
     apiOptions: {
@@ -182,7 +182,7 @@ export const defaultConfig: RuntimeVendureConfig = {
         moneyStrategy: new DefaultMoneyStrategy(),
         entityDuplicators: defaultEntityDuplicators,
         entityInterceptors: [],
-        channelCacheTtl: 30000,
+        storeCacheTtl: 30000,
         zoneCacheTtl: 30000,
         taxRateCacheTtl: 30000,
         metadataModifiers: [],

@@ -1,7 +1,6 @@
 import { DeepPartial } from '@vendure/common/lib/shared-types';
 import { Column, Entity, OneToMany } from 'typeorm';
 
-import { Channel } from '..';
 import { SoftDeletable } from '../../common/types/common-types';
 import { Translatable, Translation } from '../../common/types/locale-types';
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
@@ -13,8 +12,8 @@ import { SellerTranslation } from './seller-translation.entity';
 
 /**
  * @description
- * A Seller represents the person or organization who is selling the goods on a given {@link Channel}.
- * By default, a single-channel Vendure installation will have a single default Seller.
+ * A Seller represents the person or organization who is selling the goods in a {@link Store}.
+ * By default, a Vendure installation has a single default Seller.
  *
  * @docsCategory entities
  */
@@ -55,6 +54,4 @@ export class Seller extends VendureEntity implements SoftDeletable, HasCustomFie
     @Column(type => CustomSellerFields)
     customFields: CustomSellerFields;
 
-    @OneToMany(type => Channel, channel => channel.seller)
-    channels: Channel[];
 }

@@ -24,8 +24,7 @@ import { getStoreScope } from '../utils/store-scope';
  * slugs and updates its variants, prices, assets, filters and listing. Use
  * `ProductService.assignProductsToChannel()` and `CollectionService.assignCollectionsToChannel()`.
  *
- * Like `ChannelService.assignToChannels()`, these methods do not check permissions: the API's
- * permission guards check the users.
+ * These methods do not check permissions: the API's permission guards check the users.
  *
  * @docsCategory service-helpers
  * @since 4.0.0
@@ -43,8 +42,8 @@ export class StoreAssignmentService {
      * It does not save the entity: the assignment is written when the entity is saved, and the
      * entity's created event reports it, so no {@link StoreAssignmentEvent} is published.
      *
-     * Unlike `ChannelService.assignToCurrentChannel()`, it does not add a default Store, since there
-     * is none. In a global context without a Store, pass the Store.
+     * It adds no default Store, since there is none. In a global context without a Store, pass the
+     * Store.
      */
     assignToStore<T extends StoreAware & VendureEntity>(
         ctx: RequestContext,
@@ -130,8 +129,8 @@ export class StoreAssignmentService {
         }
         if (scope === 'storeAssignment') {
             throw new InternalServerError(
-                `Assign ${entityType.name} to Stores with ProductService.assignProductsToChannel() or ` +
-                    'CollectionService.assignCollectionsToChannel(), which also update its related data',
+                `Assign ${entityType.name} to Stores with StoreListingService.setProductsStoreListing(), ` +
+                    'setProductVariantsStoreListing() or setCollectionsStoreListing(), which also update its related data',
             );
         }
         throw new InternalServerError(

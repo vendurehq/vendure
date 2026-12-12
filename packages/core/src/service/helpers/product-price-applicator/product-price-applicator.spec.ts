@@ -1,17 +1,15 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { RequestContextCacheService } from '../../../cache/request-context-cache.service';
 import { DefaultTaxZoneStrategy } from '../../../config/tax/default-tax-zone-strategy';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
 import { MutableRequestContext } from '../../../plugin/default-search-plugin/indexer/mutable-request-context';
 import {
-    mirrorScopeOf,
     MockTaxRateService,
+    storeScopeOf,
     taxCategoryStandard,
     zoneDefault,
     zoneOther,
@@ -70,8 +68,8 @@ function withCatalogOffers(resolver: CatalogPricesResolver) {
 describe('ProductPriceApplicator', () => {
     function createApplicator(
         resolver: unknown = createResolver([
-            { variantId: 'variant-1', storeId: 'channel-a', price: 1000 },
-            { variantId: 'variant-1', storeId: 'channel-b', price: 1000 },
+            { variantId: 'variant-1', storeId: 'store-a', price: 1000 },
+            { variantId: 'variant-1', storeId: 'store-b', price: 1000 },
         ]).resolver,
     ) {
         const requestCache = new RequestContextCacheService();
@@ -103,28 +101,15 @@ describe('ProductPriceApplicator', () => {
         return applicator;
     }
 
-    it('applies correct tax zone per channel with MutableRequestContext', async () => {
+    it('applies correct tax zone per Store with MutableRequestContext', async () => {
         const applicator = createApplicator();
 
-        const channelA = new Channel({
-            id: 'channel-a',
-            code: 'channel-a',
-            defaultTaxZone: zoneDefault,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
-        const channelB = new Channel({
-            id: 'channel-b',
-            code: 'channel-b',
-            defaultTaxZone: zoneOther,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
+        const storeA = storeScopeOf({ id: 'store-a', defaultTaxZone: zoneDefault });
+        const storeB = storeScopeOf({ id: 'store-b', defaultTaxZone: zoneOther });
 
         const ctx = new MutableRequestContext({
             apiType: 'admin',
-            channel: channelA,
-            ...mirrorScopeOf(channelA),
+            ...storeA,
             authorizedAsOwnerOnly: false,
             isAuthorized: true,
             session: {} as any,
@@ -136,22 +121,22 @@ describe('ProductPriceApplicator', () => {
                 taxCategory: taxCategoryStandard,
             });
 
-        // Apply price with channel A (zoneDefault = 20% standard tax)
-        ctx.setChannel(channelA, mirrorScopeOf(channelA));
+        // Apply price with Store A (zoneDefault = 20% standard tax)
+        ctx.setScope(storeA);
         const variantA = createVariant();
         await applicator.applyChannelPriceAndTax(variantA, ctx);
         expect(variantA.taxRateApplied.value).toBe(20);
 
-        // Switch to channel B (zoneOther = 15% standard tax)
-        ctx.setChannel(channelB, mirrorScopeOf(channelB));
+        // Switch to Store B (zoneOther = 15% standard tax)
+        ctx.setScope(storeB);
         const variantB = createVariant();
         await applicator.applyChannelPriceAndTax(variantB, ctx);
 
-        // Without the fix, this would return 20 (channel A's cached tax zone)
+        // Without the fix, this would return 20 (Store A's cached tax zone)
         expect(variantB.taxRateApplied.value).toBe(15);
 
-        // Switch back to channel A to verify its cache entry is intact
-        ctx.setChannel(channelA, mirrorScopeOf(channelA));
+        // Switch back to Store A to verify its cache entry is intact
+        ctx.setScope(storeA);
         const variantA2 = createVariant();
         await applicator.applyChannelPriceAndTax(variantA2, ctx);
         expect(variantA2.taxRateApplied.value).toBe(20);
@@ -159,20 +144,7 @@ describe('ProductPriceApplicator', () => {
 
     // Only a Seller context and a global context may have no Store, and so no Market
     describe('a context without a Market', () => {
-        const defaultChannel = new Channel({
-            id: 'default',
-            code: DEFAULT_CHANNEL_CODE,
-            defaultTaxZone: zoneDefault,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
-        const channelA = new Channel({
-            id: 'channel-a',
-            code: 'channel-a',
-            defaultTaxZone: zoneDefault,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
+        const storeA = storeScopeOf({ id: 'store-a', defaultTaxZone: zoneDefault });
         const contextOptions = {
             apiType: 'admin' as const,
             authorizedAsOwnerOnly: false,
@@ -181,7 +153,7 @@ describe('ProductPriceApplicator', () => {
         const variant = () => new ProductVariant({ id: 'variant-1', taxCategory: taxCategoryStandard });
 
         it('gives no catalog price in a global context without a Store', async () => {
-            const ctx = new RequestContext({ ...contextOptions, channel: defaultChannel, isGlobal: true });
+            const ctx = new RequestContext({ ...contextOptions, isGlobal: true });
             expect([ctx.store, ctx.market]).toEqual([undefined, undefined]);
             const priced = await createApplicator().applyChannelPriceAndTax(variant(), ctx);
             expect([priced.listPrice, priced.listPriceList]).toEqual([null, null]);
@@ -190,7 +162,6 @@ describe('ProductPriceApplicator', () => {
         it('gives no catalog price in a Seller context without a Store', async () => {
             const ctx = new RequestContext({
                 ...contextOptions,
-                channel: defaultChannel,
                 seller: new Seller({ id: 'seller-1', name: 'Seller' }),
             });
             expect([ctx.store, ctx.market]).toEqual([undefined, undefined]);
@@ -201,8 +172,7 @@ describe('ProductPriceApplicator', () => {
         it('throws in a Store context without a Market', async () => {
             const ctx = new RequestContext({
                 ...contextOptions,
-                channel: channelA,
-                ...mirrorScopeOf(channelA),
+                ...storeA,
                 market: undefined,
             });
             expect(ctx.store).toBeDefined();
@@ -214,30 +184,17 @@ describe('ProductPriceApplicator', () => {
     });
 
     describe('resolving the catalog prices of the active Store', () => {
-        const channelA = new Channel({
-            id: 'channel-a',
-            code: 'channel-a',
-            defaultTaxZone: zoneDefault,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
-        const channelB = new Channel({
-            id: 'channel-b',
-            code: 'channel-b',
-            defaultTaxZone: zoneDefault,
-            defaultCurrencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-        });
+        const storeA = storeScopeOf({ id: 'store-a', defaultTaxZone: zoneDefault });
+        const storeB = storeScopeOf({ id: 'store-b', defaultTaxZone: zoneDefault });
         const stored = [
-            { variantId: 'v1', storeId: 'channel-a', price: 1000 },
-            { variantId: 'v1', storeId: 'channel-b', price: 2000 },
-            { variantId: 'v2', storeId: 'channel-a', price: 3000 },
+            { variantId: 'v1', storeId: 'store-a', price: 1000 },
+            { variantId: 'v1', storeId: 'store-b', price: 2000 },
+            { variantId: 'v2', storeId: 'store-a', price: 3000 },
         ];
         const createCtx = () =>
             new MutableRequestContext({
                 apiType: 'admin',
-                channel: channelA,
-                ...mirrorScopeOf(channelA),
+                ...storeA,
                 authorizedAsOwnerOnly: false,
                 isAuthorized: true,
                 session: {} as any,
@@ -258,7 +215,7 @@ describe('ProductPriceApplicator', () => {
             expect(v1.listPrice).toBe(1000);
             expect(v2.listPrice).toBe(3000);
             expect(v1.listPriceList).toEqual({ id: 'list', code: 'base' });
-            expect(queries).toEqual([{ variantIds: ['v1', 'v2'], storeId: 'channel-a' }]);
+            expect(queries).toEqual([{ variantIds: ['v1', 'v2'], storeId: 'store-a' }]);
         });
 
         it('preloadChannelPrices() resolves a list in one query', async () => {
@@ -329,7 +286,7 @@ describe('ProductPriceApplicator', () => {
             expect(queries.length).toBe(1);
         });
 
-        // The search indexer prices one variant object in every channel of its product in turn.
+        // The search indexer prices one variant object in every Store of its product in turn.
         it('resolves each Store in turn, and carries the prices of each', async () => {
             const { resolver, queries } = createResolver(stored);
             const applicator = createApplicator(resolver);
@@ -338,14 +295,14 @@ describe('ProductPriceApplicator', () => {
 
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(1000);
-            ctx.setChannel(channelB, mirrorScopeOf(channelB));
+            ctx.setScope(storeB);
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(2000);
-            ctx.setChannel(channelA, mirrorScopeOf(channelA));
+            ctx.setScope(storeA);
             await applicator.applyChannelPriceAndTax(variant, ctx);
             expect(variant.listPrice).toBe(1000);
 
-            expect(queries.map(q => q.storeId)).toEqual(['channel-a', 'channel-b']);
+            expect(queries.map(q => q.storeId)).toEqual(['store-a', 'store-b']);
         });
     });
 });

@@ -2,8 +2,6 @@ import { Parent, ResolveField, Resolver } from '@nestjs/graphql';
 import { Permission } from '@vendure/common/lib/generated-types';
 
 import { Translated } from '../../../common/types/locale-types';
-import { idsAreEqual } from '../../../common/utils';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductOption } from '../../../entity/product-option/product-option.entity';
 import { LocaleStringHydrator } from '../../../service/helpers/locale-string-hydrator/locale-string-hydrator';
@@ -58,21 +56,6 @@ export class ProductOptionGroupEntityResolver {
 @Resolver('ProductOptionGroup')
 export class ProductOptionGroupAdminEntityResolver {
     constructor(private productOptionGroupService: ProductOptionGroupService) {}
-
-    @ResolveField()
-    async channels(
-        @Ctx() ctx: RequestContext,
-        @Parent() optionGroup: ProductOptionGroup,
-    ): Promise<Channel[]> {
-        const channels =
-            optionGroup.channels ||
-            (await this.productOptionGroupService.getOptionGroupChannels(ctx, optionGroup.id));
-        // The Channels whose Stores hold Store-scoped custom field values of the group. A Store context
-        // sees its own Channel only.
-        return channels.filter(channel =>
-            ctx.isGlobal ? true : ctx.store != null && idsAreEqual(channel.id, ctx.store.id),
-        );
-    }
 
     @ResolveField()
     owner(@Parent() optionGroup: ProductOptionGroup) {

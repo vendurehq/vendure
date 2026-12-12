@@ -14,8 +14,7 @@ type MarketInputTypes = CreateMarketInput | UpdateMarketInput | MarketExclusions
 /**
  * @description
  * This event is fired whenever a {@link Market} is added, updated or deleted through the
- * {@link MarketService}. The Market of a Channel's Store which the Channel mirrors is also
- * written when the Channel is, which publishes a {@link ChannelEvent} instead.
+ * {@link MarketService}.
  *
  * @docsCategory events
  * @docsPage Event Types

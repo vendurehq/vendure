@@ -40,7 +40,7 @@ export function restrictToPool<T extends ObjectLiteral>(
  * - `every`: a global context outside the Shop API reads every pool (only for reads).
  * - `pool`: the pool of the context's Store is known.
  * - `store`: the context has a Store which was loaded without its pool, such as a context built
- *   from a Channel alone, so the pool is read from the Store.
+ *   from a Store alone, so the pool is read from the Store.
  * - `only`: the context has no Store, so it uses the only pool, if there is exactly one.
  */
 type PoolSource =
@@ -115,7 +115,7 @@ const resolvedPoolIds = new WeakMap<RequestContext, Promise<ID>>();
  * new Customer uses this pool.
  *
  * The pool of a context built by the `RequestContextService` is loaded with its Store. A context
- * built another way, for example from a Channel alone, may have a Store without its pool, which is
+ * built another way, for example from a Store alone, may have a Store without its pool, which is
  * then read from the database. A context without a Store, such as a global context in an
  * installation with several Stores or `RequestContext.empty()`, uses the only pool when there is
  * exactly one, and throws otherwise.

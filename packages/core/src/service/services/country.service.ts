@@ -18,7 +18,6 @@ import { assertFound } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Address } from '../../entity';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
 import { Country } from '../../entity/region/country.entity';
 import { RegionTranslation } from '../../entity/region/region-translation.entity';
@@ -26,10 +25,8 @@ import { SellerTaxOrigin } from '../../entity/seller/seller-tax-origin.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { TaxRate } from '../../entity/tax-rate/tax-rate.entity';
 import { EventBus } from '../../event-bus';
-import { ChannelEvent } from '../../event-bus/events/channel-event';
 import { CountryEvent } from '../../event-bus/events/country-event';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { writeStoreMirror } from '../helpers/store-mirror/store-mirror';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
 
@@ -124,7 +121,7 @@ export class CountryService {
 
     /**
      * @description
-     * Updates a Country. When its code changes, every Channel and Market that uses the old code
+     * Updates a Country. When its code changes, every Market that uses the old code
      * as its `taxCountryCode`, and every Seller and SellerTaxOrigin that uses it as its
      * `countryCode`, is updated to the new one.
      */
@@ -139,7 +136,7 @@ export class CountryService {
             translationType: RegionTranslation,
         });
         if (previousCode && previousCode !== country.code) {
-            await this.updateChannelTaxCountryCodes(ctx, previousCode, country.code);
+            await this.updateMarketTaxCountryCodes(ctx, previousCode, country.code);
             await this.updateSellerCountryCodes(ctx, previousCode, country.code);
             // Country rates are cached by code, so they are found by the new code from now on
             await this.taxRateService.refreshActiveTaxRates(ctx);
@@ -149,30 +146,19 @@ export class CountryService {
     }
 
     /**
-     * The `taxCountryCode` of a Market (and of a Channel, which its default Market mirrors) has no
-     * foreign key, so it follows a code change here. The Country stays the same, and so do its
-     * rates, so no MarketTaxSettingsEvent is published. Each Channel gets a ChannelEvent, which
-     * clears the cached Channels, Stores and Markets.
+     * The `taxCountryCode` of a Market has no foreign key, so it follows a code change here. The
+     * Country stays the same, and so do its rates, so no MarketTaxSettingsEvent is published. The
+     * CountryEvent clears the cached Stores and Markets.
      */
-    private async updateChannelTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
-        const repository = this.connection.getRepository(ctx, Channel);
-        await repository.manager
-            .getRepository(Market)
+    private async updateMarketTaxCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
+        await this.connection
+            .getRepository(ctx, Market)
             .update({ taxCountryCode: previousCode }, { taxCountryCode: code });
-        const channels = await repository.find({ where: { taxCountryCode: previousCode } });
-        for (const channel of channels) {
-            channel.taxCountryCode = code;
-            await repository.update(channel.id, { taxCountryCode: code });
-            await writeStoreMirror(repository.manager, [channel.id]);
-            await this.eventBus.publish(
-                new ChannelEvent(ctx, channel, 'updated', { id: channel.id, taxCountryCode: code }),
-            );
-        }
     }
 
     /**
      * The tax origins of Sellers have no foreign key either. The CountryEvent clears the Sellers
-     * and Markets which the ChannelService caches.
+     * and Markets which the StoreService caches.
      */
     private async updateSellerCountryCodes(ctx: RequestContext, previousCode: string, code: string) {
         await this.connection
@@ -208,17 +194,6 @@ export class CountryService {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.country-used-in-tax-rates', {
                     taxRateNames: taxRatesUsingCountry.map(t => t.name).join(', '),
-                }),
-            };
-        }
-        const channelsUsingCountry = await this.connection
-            .getRepository(ctx, Channel)
-            .find({ where: { taxCountryCode: country.code }, order: { id: 'ASC' } });
-        if (0 < channelsUsingCountry.length) {
-            return {
-                result: DeletionResult.NOT_DELETED,
-                message: ctx.translate('message.country-used-as-channel-tax-country', {
-                    channelCodes: channelsUsingCountry.map(c => c.code).join(', '),
                 }),
             };
         }

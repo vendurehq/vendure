@@ -22,6 +22,7 @@ import {
     buildCreateVariantInput,
     useVariantGenerationDefaults,
     VariantGenerationFieldCells,
+    VariantPriceCurrencyPicker,
     variantGenerationFormSchema,
     VariantGenerationFormValues,
 } from './variant-generation-fields.js';
@@ -43,7 +44,7 @@ export function GenerateVariantsPanel({
     };
 }>) {
     const { t } = useLingui();
-    const { defaultLanguageCode, currencyCode } = useVariantGenerationDefaults();
+    const { defaultLanguageCode, currencyCode, pricing } = useVariantGenerationDefaults();
 
     const variants = useMemo(() => generateVariantCombinations(optionGroups), [optionGroups]);
 
@@ -78,6 +79,7 @@ export function GenerateVariantsPanel({
                     productId,
                     productName,
                     languageCode: defaultLanguageCode,
+                    pricing,
                 }),
             );
 
@@ -171,6 +173,7 @@ export function GenerateVariantsPanel({
                         </div>
                     </div>
                 )}
+                <VariantPriceCurrencyPicker pricing={pricing} />
                 <Table>
                     <TableHeader>
                         <TableRow>
@@ -241,6 +244,7 @@ export function GenerateVariantsPanel({
                                     control={form.control}
                                     variantId={variant.id}
                                     currency={currencyCode}
+                                    stockDisabled={!pricing.sendsStock}
                                 />
                             </TableRow>
                         ))}

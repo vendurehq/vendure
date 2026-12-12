@@ -18,7 +18,6 @@ import { RequestContext } from '../../../api/common/request-context';
 import { ConfigService } from '../../../config/config.service';
 import { getStoreScopedCustomFields } from '../../../config/custom-field/custom-field-types';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductOptionGroupTranslation } from '../../../entity/product-option-group/product-option-group-translation.entity';
@@ -36,7 +35,6 @@ import { CustomFieldRelationService } from '../../../service/helpers/custom-fiel
 import { BasePriceService, PriceOwner } from '../../../service/helpers/price-list/base-price.service';
 import { TranslatableSaver } from '../../../service/helpers/translatable-saver/translatable-saver';
 import { getDefaultCreateOwner } from '../../../service/helpers/utils/owner-scope';
-import { ChannelService } from '../../../service/services/channel.service';
 import { StockMovementService } from '../../../service/services/stock-movement.service';
 
 import { writesStoreRows } from './writes-store-rows';
@@ -97,7 +95,6 @@ export class FastImporterService {
     /** @internal */
     constructor(
         private connection: TransactionalConnection,
-        private channelService: ChannelService,
         private stockMovementService: StockMovementService,
         private translatableSaver: TranslatableSaver,
         private customFieldRelationService: CustomFieldRelationService,
@@ -107,17 +104,11 @@ export class FastImporterService {
     ) {}
 
     /**
-     * The Channels whose Store rows a new entity gets: none in a shared import or a Seller import.
-     * In a Store import, the import Store and the default Channel, as
-     * `ChannelService.assignToCurrentChannel()` assigns them.
+     * The Stores whose rows a new entity gets: none in a shared import or a Seller import, and the
+     * import Store in a Store import.
      */
-    private async getStoreRowChannelIds(ctx: RequestContext): Promise<ID[]> {
-        if (!writesStoreRows(ctx)) {
-            return [];
-        }
-        // TODO(v4-channels P11-2): the default Channel's Store gets a row as it does from ChannelService.assignToCurrentChannel(); the single-Store rule replaces the default Channel.
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        return unique([defaultChannel.id, ctx.storeId]);
+    private getStoreRowIds(ctx: RequestContext): ID[] {
+        return writesStoreRows(ctx) ? [ctx.storeId] : [];
     }
 
     /**
@@ -125,7 +116,7 @@ export class FastImporterService {
      * Creates a Product.
      */
     async createProduct(input: CreateProductInput, ctx: RequestContext): Promise<ID> {
-        const storeRowChannelIds = await this.getStoreRowChannelIds(ctx);
+        const storeRowIds = this.getStoreRowIds(ctx);
         // https://github.com/vendurehq/vendure/issues/2053
         // normalizes slug without validation for faster performance
         input.translations.map(translation => {
@@ -141,10 +132,12 @@ export class FastImporterService {
             translationType: ProductTranslation,
             beforeSave: p => {
                 Object.assign(p, getDefaultCreateOwner(ctx));
-                p.channels = storeRowChannelIds.map(id => ({ id }) as Channel);
                 this.setProductRelations(p, input);
             },
         });
+        if (storeRowIds.length) {
+            await this.channelAssignmentService.insertRows(ctx, Product, product.id, storeRowIds);
+        }
         if (input.assetIds) {
             await this.saveAssets(ctx, ProductAsset, 'productId', product.id, input.assetIds, false);
         }
@@ -315,7 +308,7 @@ export class FastImporterService {
     async createProductVariant(input: CreateProductVariantInput, ctx: RequestContext): Promise<ID> {
         // The SKU is not checked for uniqueness, just as slugs are not validated here (see
         // createProduct), so that an import is not slowed down or stopped by existing data.
-        const storeRowChannelIds = await this.getStoreRowChannelIds(ctx);
+        const storeRowIds = this.getStoreRowIds(ctx);
         if (!input.optionIds) {
             input.optionIds = [];
         }
@@ -339,12 +332,12 @@ export class FastImporterService {
                 variant.product = { id: input.productId } as any;
             },
         });
-        if (storeRowChannelIds.length) {
+        if (storeRowIds.length) {
             await this.channelAssignmentService.insertRows(
                 ctx,
                 ProductVariant,
                 createdVariant.id,
-                storeRowChannelIds,
+                storeRowIds,
             );
         }
         if (input.assetIds) {
@@ -536,8 +529,8 @@ export class FastImporterService {
     }
 
     /**
-     * The custom field input without the values of Store-scoped fields in a shared import: saving
-     * them through the TransactionalConnection would write them to the default Channel's Store.
+     * The custom field input without the values of Store-scoped fields in a shared import, which
+     * has no Store to write them to.
      */
     private withoutStoreValues(
         ctx: RequestContext,

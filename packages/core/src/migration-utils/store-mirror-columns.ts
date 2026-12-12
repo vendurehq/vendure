@@ -1,7 +1,7 @@
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 
-import { Store } from './store.entity';
+import { Store } from '../entity/store/store.entity';
 
 /**
  * The columns of a Channel which the mirror reads. A Channel entity has them, and so does a row

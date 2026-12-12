@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { ApplyCouponCodeResult } from '@vendure/common/lib/generated-shop-types';
 import {
-    AssignPromotionsToChannelInput,
     ConfigurableOperation,
     ConfigurableOperationDefinition,
     CreatePromotionInput,
@@ -10,7 +9,6 @@ import {
     DeletionResult,
     OrderType,
     Permission,
-    RemovePromotionsFromChannelInput,
     UpdatePromotionInput,
     UpdatePromotionResult,
 } from '@vendure/common/lib/generated-types';
@@ -58,10 +56,9 @@ import {
 import { getStoreIdsOfSeller } from '../helpers/seller-access/seller-store-ids';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { assignToOwnerChannel, changeOwner, findOwnedForAssignment } from '../helpers/utils/owner-assignment';
+import { changeOwner } from '../helpers/utils/owner-assignment';
 import { getReadableOwners, isReadableOwned, OwnerColumnValues } from '../helpers/utils/owner-scope';
 
-import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
 
 /**
@@ -79,7 +76,6 @@ export class PromotionService {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
-        private channelService: ChannelService,
         private listQueryBuilder: ListQueryBuilder,
         private configArgService: ConfigArgService,
         private customFieldRelationService: CustomFieldRelationService,
@@ -172,7 +168,6 @@ export class PromotionService {
                 p.actions = actions;
                 p.ownerStoreId = owner.ownerStoreId;
                 p.ownerSellerId = owner.ownerSellerId;
-                await assignToOwnerChannel(ctx, this.eventBus, p, owner);
             },
         });
         const promotionWithRelations = await this.customFieldRelationService.updateRelations(
@@ -268,7 +263,6 @@ export class PromotionService {
             ctx,
             {
                 connection: this.connection,
-                channelService: this.channelService,
                 ownerAccessChecker: this.ownerAccessChecker,
             },
             Promotion,
@@ -295,47 +289,6 @@ export class PromotionService {
         return {
             result: DeletionResult.DELETED,
         };
-    }
-
-    /**
-     * @description
-     * Checks the permission and that the Promotions exist, and returns them. Writes nothing.
-     *
-     * @deprecated Since 4.0 the owner Store decides where a Promotion applies; this has no effect.
-     */
-    async assignPromotionsToChannel(
-        ctx: RequestContext,
-        input: AssignPromotionsToChannelInput,
-    ): Promise<Promotion[]> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdatePromotion],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
-        return promotions.map(p => this.translator.translate(p, ctx));
-    }
-
-    /**
-     * @description
-     * Checks the permission and that the Promotions exist, and returns them. Writes nothing.
-     *
-     * @deprecated Since 4.0 the owner Store decides where a Promotion applies; this has no effect.
-     */
-    async removePromotionsFromChannel(ctx: RequestContext, input: RemovePromotionsFromChannelInput) {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdatePromotion],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
-        return promotions.map(p => this.translator.translate(p, ctx));
     }
 
     /** The saved Promotion, even if its new owner is not readable in the context. */
@@ -646,7 +599,7 @@ export class PromotionService {
      * where a Promotion of this owner applies: the owner Store, or each Store the owner Seller sells
      * in. A Seller's own Promotions count too, wherever it sells. Approving a Seller's Listing does
      * not check its codes: a clash with the Store's is reported by the store check
-     * (`store.channel.seller-coupon-code-clash`), and the Store's enabled Promotion wins the code.
+     * (`store.seller-coupon-code-clash`), and the Store's enabled Promotion wins the code.
      */
     private async checkCouponCodeIsFree(
         ctx: RequestContext,

@@ -5,8 +5,9 @@ import { In } from 'typeorm';
 import { idsAreEqual } from '../../../common/utils';
 import { TaxZoneStrategy } from '../../../config/tax/tax-zone-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { Order } from '../../../entity/order/order.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 import { Zone } from '../../../entity/zone/zone.entity';
 import { TaxRateService } from '../../services/tax-rate.service';
@@ -14,16 +15,16 @@ import { resolveTaxCountryCode } from '../utils/resolve-tax-country-code';
 
 import {
     adminToolPath,
-    ChannelReadinessInput,
     countryMembers,
     StoreReadinessFinding,
+    StoreReadinessInput,
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
 import { findStoreTaxCategoryIds } from './variant-queries';
 
 interface NoRateDetails {
-    channel: Channel;
+    store: Store;
     zone: Zone;
     taxCategory: TaxCategory;
     /** The countries whose orders get this tax zone and no rate. */
@@ -35,14 +36,14 @@ interface NoRateDetails {
 export const noApplicableTaxRate = defineError<NoRateDetails>({
     code: 'store.tax.no-rate',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, zone, taxCategory, countryCodes, withoutAddress }) => {
+    message: ({ store, zone, taxCategory, countryCodes, withoutAddress }) => {
         const orders = [
             ...(countryCodes.length ? [`orders to ${countryCodes.join(', ')}`] : []),
             ...(withoutAddress ? ['orders with no address yet'] : []),
         ].join(' and ');
         return (
-            `No tax rate for tax category "${taxCategory.name}" applies to ${orders} in channel ` +
-            `"${channel.code}", whose tax zone is "${zone.name}", so they are taxed at 0%.`
+            `No tax rate for tax category "${taxCategory.name}" applies to ${orders} in store ` +
+            `"${store.code}", whose tax zone is "${zone.name}", so they are taxed at 0%.`
         );
     },
     fix: ({ zone, taxCategory }) => [
@@ -73,20 +74,23 @@ export interface TaxTarget {
 }
 
 /**
- * For each tax category the Channel's variants use, an order to each country the Channel ships to,
+ * For each tax category the Store's variants use, an order to each country the Store ships to,
  * and an order with no address yet, get a configured tax rate. The tax zone and the tax country of
  * each order come from the configured {@link TaxZoneStrategy}, and the rate from
  * {@link TaxRateService}, as at checkout.
  */
 export async function checkTaxRates(
-    input: ChannelReadinessInput,
+    input: StoreReadinessInput,
     services: {
         connection: TransactionalConnection;
         taxRateService: TaxRateService;
         taxZoneStrategy: TaxZoneStrategy;
     },
 ): Promise<StoreReadinessFinding[]> {
-    const { ctx, channel } = input;
+    const { ctx, store, defaultMarket } = input;
+    if (!defaultMarket) {
+        return [];
+    }
     const categoryIds = await findStoreTaxCategoryIds(ctx, services.connection, input.storeId);
     if (categoryIds.length === 0) {
         return [];
@@ -101,18 +105,18 @@ export async function checkTaxRates(
         // When core cannot tell which rate the entered prices include, checkTaxInclusiveRates reports
         // the default tax zone, with the orders it leaves untaxed, so it is not reported twice.
         const includedRateUnknown =
-            channel.pricesIncludeTax &&
+            defaultMarket.pricesIncludeTax &&
             !(await services.taxRateService.findIncludedTaxRate(
                 input.ctx,
                 input.ctx.requireMarket(),
                 taxCategory.id,
             ));
         for (const details of missing.filter(
-            d => !(includedRateUnknown && isDefaultTaxZone(channel, d.zone)),
+            d => !(includedRateUnknown && isDefaultTaxZone(defaultMarket, d.zone)),
         )) {
             findings.push(
                 toFinding(noApplicableTaxRate, StoreReadinessSeverity.ERROR, details, {
-                    channelId: channel.id,
+                    storeId: store.id,
                     zoneId: details.zone.id,
                     taxCategoryId: taxCategory.id,
                     dashboardUrl: '/tax-rates',
@@ -123,11 +127,11 @@ export async function checkTaxRates(
     return findings;
 }
 
-function isDefaultTaxZone(channel: Channel, zone: Zone): boolean {
-    return idsAreEqual(channel.defaultTaxZone?.id, zone.id);
+function isDefaultTaxZone(market: Market, zone: Zone): boolean {
+    return idsAreEqual(market.defaultTaxZoneId, zone.id);
 }
 
-/** The enabled countries the Channel ships to, by code. */
+/** The enabled countries the Store ships to, by code. */
 function shippingCountryCodes(shippingZones: Zone[]): string[] {
     const codes = shippingZones.flatMap(zone =>
         countryMembers(zone)
@@ -139,11 +143,11 @@ function shippingCountryCodes(shippingZones: Zone[]): string[] {
 
 /**
  * The tax zone and tax country of an order with no address yet, and of an order to each country the
- * Channel ships to, as the configured strategy picks them. The sample orders have an empty billing
+ * Store ships to, as the configured strategy picks them. The sample orders have an empty billing
  * address, so that a strategy which reads it works as on a real order.
  */
 export async function resolveTaxTargets(
-    { ctx, channel, allZones, shippingZones }: ChannelReadinessInput,
+    { ctx, allZones, shippingZones }: StoreReadinessInput,
     taxZoneStrategy: TaxZoneStrategy,
 ): Promise<TaxTarget[]> {
     const countryCodes: Array<string | undefined> = [undefined, ...shippingCountryCodes(shippingZones)];
@@ -152,7 +156,7 @@ export async function resolveTaxTargets(
         const order = countryCode
             ? new Order({ shippingAddress: { countryCode }, billingAddress: {}, lines: [] })
             : undefined;
-        // The Channel's default Market, which the context of the check is in
+        // The default Market of the Store, which the context of the check is in
         const market = ctx.requireMarket();
         const zone = await taxZoneStrategy.determineTaxZone(ctx, allZones, market, order);
         // With no tax zone, no rate applies to anything. The default-zones check reports that.
@@ -166,7 +170,7 @@ export async function resolveTaxTargets(
 
 /** The orders of one tax category that get no rate, grouped by their tax zone. */
 async function findMissingRates(
-    { ctx, channel }: ChannelReadinessInput,
+    { ctx, store }: StoreReadinessInput,
     taxRateService: TaxRateService,
     taxTargets: TaxTarget[],
     taxCategory: TaxCategory,
@@ -182,7 +186,7 @@ async function findMissingRates(
             continue;
         }
         const details = missing.get(zone.id) ?? {
-            channel,
+            store,
             zone,
             taxCategory,
             countryCodes: [],

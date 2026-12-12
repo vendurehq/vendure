@@ -6,8 +6,8 @@ import { getChannelAssignmentEntities } from '../entity/channel-assignment/chann
 import {
     isPureSellerChannelSql,
     SELLER_CHANNEL_TABLE,
-} from '../service/helpers/store-mirror/seller-channel-record';
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
+} from './seller-channel-record';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 
 import { MigrationSql } from './migration-sql';
 import { defaultChannelJoinTableName } from './plugin-entity-channels';
@@ -1101,7 +1101,7 @@ async function migratePluginEntities(
 /** The StoreLink subclass declared for a pool root, if any. */
 function findStoreLinkEntity(root: Type<any>): Type<any> | undefined {
     for (const [linkEntity, options] of getChannelAssignmentEntities()) {
-        if (options.scope === 'store' && options.storage === 'entity' && options.entity() === root) {
+        if (options.storage === 'entity' && options.entity() === root) {
             return linkEntity;
         }
     }

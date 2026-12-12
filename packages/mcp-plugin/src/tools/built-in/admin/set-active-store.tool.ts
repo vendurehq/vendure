@@ -73,11 +73,10 @@ export class SetActiveStoreTool implements McpToolHandler<SetActiveStoreInput> {
         // A local-trust call has no grant to store the scope on. The Developer MCP keeps the
         // token per session and sends it with each call, in the header this server reads.
         if (caller?.localTrust) {
-            const { salesChannelTokenKey, channelTokenKey } = this.configService.apiOptions;
             return {
                 store: serializedStore,
                 salesChannelToken: serializedStore.token,
-                salesChannelTokenHeader: salesChannelTokenKey ?? channelTokenKey,
+                salesChannelTokenHeader: this.configService.apiOptions.salesChannelTokenKey,
             };
         }
         // Update only channelId so a concurrent token refresh cannot overwrite rotated hashes.

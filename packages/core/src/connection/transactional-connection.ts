@@ -25,14 +25,13 @@ import {
     TRANSACTION_NO_RETRY_KEY,
 } from '../common/constants';
 import { EntityNotFoundError, ForbiddenError, InternalServerError } from '../common/error/errors';
-import { ChannelAware, Owned, SoftDeletable, StoreListed } from '../common/types/common-types';
+import { Owned, SoftDeletable } from '../common/types/common-types';
 import { EntityAccessControlStrategy } from '../config/auth/entity-access-control-strategy';
 import { ConfigService } from '../config/config.service';
 import { isStoreScopedCustomField } from '../config/custom-field/custom-field-types';
 import { VendureEntity } from '../entity/base/base.entity';
 import { getAssignmentScopeId } from '../entity/channel-assignment/assignment-scope-id';
 import {
-    getAssignmentScopeIdProperty,
     getChannelAssignmentEntities,
     LOADED_CHANNEL_ASSIGNMENT_PROPERTY,
     rowFilterSql,
@@ -44,10 +43,10 @@ import {
 } from '../entity/channel-assignment/channel-custom-fields';
 import {
     getStoreCatalogAssignment,
-    restrictToChannel,
+    restrictToStoreMembers,
 } from '../service/helpers/channel-assignment/store-catalog-membership';
 import { getReadPoolId, isPoolScoped, restrictToPool } from '../service/helpers/utils/pool-scope';
-import { getStoreScope, restrictToStore } from '../service/helpers/utils/store-scope';
+import { getStoreScope, restrictToStore, StoreScope } from '../service/helpers/utils/store-scope';
 import { joinTreeRelationsDynamically } from '../service/helpers/utils/tree-relations-qb-joiner';
 
 import { getDatabaseType } from './database-type';
@@ -545,16 +544,13 @@ export class TransactionalConnection {
     ): Promise<T> {
         let entity: T | undefined;
         // A Seller context may pass no Store (see getStoreIdOfRead()): the key alone scopes its read
-        const sellerScoped = readsSellerRowsOnly(ctx) && ('channelId' in options || 'storeId' in options);
-        const scoped =
-            sellerScoped || [options.owners, options.channelId, options.storeId].some(o => o != null);
-        if ([options.owners, options.channelId, options.storeId].filter(o => o != null).length > 1) {
-            throw new InternalServerError(
-                'getEntityOrThrow() takes only one of owners, channelId and storeId',
-            );
+        const sellerScoped = readsSellerRowsOnly(ctx) && 'storeId' in options;
+        const scoped = sellerScoped || [options.owners, options.storeId].some(o => o != null);
+        if ([options.owners, options.storeId].filter(o => o != null).length > 1) {
+            throw new InternalServerError('getEntityOrThrow() takes only one of owners and storeId');
         }
         if (sellerScoped && !options.owners) {
-            const { channelId, storeId, ...optionsWithoutScope } = options;
+            const { storeId, ...optionsWithoutScope } = options;
             entity = await this.findOneOfSeller(ctx, entityType, id, optionsWithoutScope);
         } else if (options.owners) {
             const { owners, ...optionsWithoutOwners } = options;
@@ -568,15 +564,6 @@ export class TransactionalConnection {
         } else if (options.storeId != null) {
             const { storeId, ...optionsWithoutStoreId } = options;
             entity = await this.findOneInStore(ctx, entityType, id, storeId, optionsWithoutStoreId);
-        } else if (options.channelId != null) {
-            const { channelId, ...optionsWithoutChannelId } = options;
-            entity = await this.findOneInChannel(
-                ctx,
-                entityType as Type<T & ChannelAware>,
-                id,
-                options.channelId,
-                optionsWithoutChannelId,
-            );
         } else {
             const optionsWithId = {
                 ...toTypeOrmFindOptions<T, GetEntityOrThrowOptions<T>>(options),
@@ -637,20 +624,10 @@ export class TransactionalConnection {
         if (readsSellerRowsOnly(ctx)) {
             return this.findOneOfSeller(ctx, entity, id, options);
         }
-        const inStoreId = scopeIdOf(storeId);
-        if (scope === 'storeAssignment') {
-            return await this.findOneInChannel<T & ChannelAware>(
-                ctx,
-                entity as Type<T & ChannelAware>,
-                id,
-                inStoreId,
-                options as VendureFindOneOptions<T & ChannelAware>,
-            );
-        }
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
         qb.andWhere('entity.id = :id', { id });
-        restrictToStore(qb, scope, 'entity', inStoreId);
+        restrictToScope(qb, entity, scope, scopeIdOf(storeId));
         return (await qb.getOne()) ?? undefined;
     }
 
@@ -671,18 +648,38 @@ export class TransactionalConnection {
         if (readsSellerRowsOnly(ctx)) {
             return this.findOfSeller(ctx, entity, options);
         }
-        const inStoreId = scopeIdOf(storeId);
-        if (scope === 'storeAssignment') {
-            return await this.findInChannel<T & ChannelAware>(
-                ctx,
-                entity as Type<T & ChannelAware>,
-                inStoreId,
-                options as VendureFindManyOptions<T & ChannelAware>,
-            );
+        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
+        this.setScopedQueryFindOptions(qb, entity, options);
+        restrictToScope(qb, entity, scope, scopeIdOf(storeId));
+        return await qb.getMany();
+    }
+
+    /**
+     * @description
+     * Like {@link TransactionalConnection}`.findInStore()`, limited to the entities with the given ids.
+     *
+     * @since 4.0.0
+     */
+    async findByIdsInStore<T extends VendureEntity>(
+        ctx: RequestContext,
+        entity: Type<T>,
+        ids: ID[],
+        storeId: ID | undefined,
+        options: VendureFindManyOptions<T> = {},
+    ): Promise<T[]> {
+        const scope = this.getStoreScopeOrThrow(entity);
+        // An empty IN list is not valid SQL
+        if (ids.length === 0) {
+            return [];
         }
         const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
         this.setScopedQueryFindOptions(qb, entity, options);
-        restrictToStore(qb, scope, 'entity', inStoreId);
+        qb.andWhere('entity.id IN (:...ids)', { ids });
+        if (readsSellerRowsOnly(ctx)) {
+            restrictToSellerRows(qb, ctx);
+        } else {
+            restrictToScope(qb, entity, scope, scopeIdOf(storeId));
+        }
         return await qb.getMany();
     }
 
@@ -757,104 +754,16 @@ export class TransactionalConnection {
         if (getStoreCatalogAssignment(entity)) {
             return 'storeAssignment';
         }
-        const scope = getStoreScope(this.rawConnection.getMetadata(entity));
+        // A ProductVariant is in the catalogs of the Stores which list it
+        const scope =
+            getStoreScope(this.rawConnection.getMetadata(entity)) ??
+            (getStoreCatalogAssignment(entity) ? 'storeAssignment' : undefined);
         if (!scope) {
             throw new InternalServerError(
                 `${entity.name} is not scoped to Stores: it is neither StoreAware nor a StoreRecord`,
             );
         }
         return scope;
-    }
-
-    /**
-     * @description
-     * Like the TypeOrm `Repository.findOne()` method, but limits the results to
-     * the given Channel.
-     *
-     * @deprecated Use `findOneInStore()` for an entity which is assigned to Stores, and
-     * `findOneOwnedBy()` for an {@link Owned} entity. Channel is being replaced by Store, Market and
-     * SalesChannel.
-     */
-    findOneInChannel<T extends StoreListed>(
-        ctx: RequestContext,
-        entity: Type<T>,
-        id: ID,
-        channelId: ID | undefined,
-        options: VendureFindOneOptions<T> = {},
-    ) {
-        if (readsSellerRowsOnly(ctx)) {
-            return this.findOneOfSeller(ctx, entity, id, options);
-        }
-        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setScopedQueryFindOptions(qb, entity, options);
-
-        qb.andWhere('entity.id = :id', { id });
-        restrictToChannel(qb, entity, 'entity', scopeIdOf(channelId));
-
-        return qb.getOne().then(result => {
-            return result ?? undefined;
-        });
-    }
-
-    /**
-     * @description
-     * Like the TypeOrm `Repository.find()` method, but limits the results to entities assigned to
-     * the given Channel. Relations are loaded with separate queries (`relationLoadStrategy:
-     * 'query'`), so a relation such as `channels` is loaded in full rather than limited to the
-     * Channel, and eager relations of different entities are not multiplied in one result set.
-     *
-     * @deprecated Use `findInStore()` for an entity which is assigned to Stores. Channel is being
-     * replaced by Store, Market and SalesChannel.
-     *
-     * @since 4.0.0
-     */
-    findInChannel<T extends StoreListed>(
-        ctx: RequestContext,
-        entity: Type<T>,
-        channelId: ID | undefined,
-        options: VendureFindManyOptions<T> = {},
-    ): Promise<T[]> {
-        if (readsSellerRowsOnly(ctx)) {
-            return this.findOfSeller(ctx, entity, options);
-        }
-        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setScopedQueryFindOptions(qb, entity, options);
-        restrictToChannel(qb, entity, 'entity', scopeIdOf(channelId));
-        return qb.getMany();
-    }
-
-    /**
-     * @description
-     * Like the TypeOrm `Repository.findByIds()` method, but limits the results to
-     * the given Channel.
-     *
-     * @deprecated Use `findInStore()` with an `id` condition for an entity which is assigned to
-     * Stores. Channel is being replaced by Store, Market and SalesChannel.
-     */
-    findByIdsInChannel<T extends ChannelAware | VendureEntity>(
-        ctx: RequestContext,
-        entity: Type<T>,
-        ids: ID[],
-        channelId: ID | undefined,
-        options: VendureFindManyOptions<T>,
-    ) {
-        // the syntax described in https://github.com/typeorm/typeorm/issues/1239#issuecomment-366955628
-        // breaks if the array is empty
-        if (ids.length === 0) {
-            return Promise.resolve([]);
-        }
-
-        const qb = this.getRepository(ctx, entity).createQueryBuilder('entity');
-        this.setScopedQueryFindOptions(qb, entity, options);
-
-        qb.andWhere('entity.id IN (:...ids)', { ids });
-        if (readsSellerRowsOnly(ctx)) {
-            restrictToSellerRows(qb, ctx);
-        } else {
-            restrictToChannel(qb, entity, 'entity', scopeIdOf(channelId));
-        }
-
-        return qb.getMany();
     }
 
     /**
@@ -905,7 +814,7 @@ export class TransactionalConnection {
     }
 
     /**
-     * The Store-scoped reads of a Seller context: the Seller's own rows, whatever Store or Channel
+     * The Store-scoped reads of a Seller context: the Seller's own rows, whatever Store
      * the caller names (see {@link restrictToSellerRows}).
      */
     private findOneOfSeller<T extends ObjectLiteral>(
@@ -933,7 +842,7 @@ export class TransactionalConnection {
     }
 
     /**
-     * Sets the find options of the `*InStore()`, `*InChannel()` and `*OwnedBy()` queries. Relations
+     * Sets the find options of the `*InStore()` and `*OwnedBy()` queries. Relations
      * of the 'collection' tree are joined separately, so that they are not joined twice, and the other
      * relations are loaded with separate queries (`relationLoadStrategy: 'query'`) for performance.
      */
@@ -1083,7 +992,7 @@ function wrapQueryBuilder<Entity extends ObjectLiteral>(
  * their `customFields` object. See `ChannelAssignmentService.applyChannelCustomFields()`.
  *
  * If the repository's entity has Store-scoped custom fields, its reads join the entity's
- * assignment row in that Store (for entities with Channel assignment rows, the Channel), so that
+ * assignment row in that Store, so that
  * only entities loaded as relations take a query, and `save()` writes the Store-scoped values
  * changed on the saved entities to that Store (see
  * `ChannelAssignmentService.persistChannelCustomFields()`). A context without a Store reads `null`,
@@ -1095,7 +1004,7 @@ function wrapWithChannelCustomFields<Entity extends ObjectLiteral>(
     storeScopedEntities: Set<unknown>,
 ): Repository<Entity> {
     const hasStoreScopedFields = storeScopedEntities.has(repo.metadata.target);
-    // Without a Store (or Channel) in the context, reads get null and a changed value throws on save()
+    // Without a Store in the context, reads get null and a changed value throws on save()
     const joinsAssignment =
         hasStoreScopedFields && getStoreScopedValuesRow(ctx, repo.metadata.target) !== undefined;
     return new Proxy(repo, {
@@ -1186,7 +1095,7 @@ function wrapQueryBuilderWithChannelCustomFields<Entity extends ObjectLiteral>(
 
 /**
  * If the main entity of the query has Store-scoped custom fields, joins its assignment row in the
- * Channel of `ctx`, unless the query already loads it (the ListQueryBuilder's
+ * Store of `ctx`, unless the query already loads it (the ListQueryBuilder's
  * `loadChannelAssignment` option).
  *
  * Queries with a lock or a GROUP BY are left as they are: Postgres rejects `FOR UPDATE` on the
@@ -1234,8 +1143,8 @@ function joinChannelAssignment(
 
 /**
  * The assignment entity whose row holds the Store-scoped custom field values of `target` in the
- * context, and the id of that row's Store (or Channel). `undefined` if `target` has no assignment
- * entity, or the context has no Store (or Channel) to read the values of.
+ * context, and the id of that row's Store. `undefined` if `target` has no assignment entity, or
+ * the context has no Store to read the values of.
  */
 function getStoreScopedValuesRow(ctx: RequestContext, target: unknown) {
     const assignment = Array.from(getChannelAssignmentEntities()).find(
@@ -1245,16 +1154,29 @@ function getStoreScopedValuesRow(ctx: RequestContext, target: unknown) {
         return undefined;
     }
     const [assignmentTarget, options] = assignment;
-    const scopeColumn = getAssignmentScopeIdProperty(options);
+    const scopeColumn = 'storeId';
     const scopeId = getAssignmentScopeId(ctx);
     return scopeId == null ? undefined : { assignmentTarget, options, scopeColumn, scopeId };
 }
 
 /**
- * A Store or Channel id, which a Seller context may leave out (see `getStoreIdOfRead()`): its reads
+ * A Store id, which a Seller context may leave out (see `getStoreIdOfRead()`): its reads
  * are limited to its Seller's rows before the id is read. Elsewhere it is passed on as before: a
- * context without a Channel id, such as one made by `RequestContext.empty()`, has none either.
+ * context without a Store id, such as one made by `RequestContext.empty()`, has none either.
  */
+function restrictToScope(
+    qb: SelectQueryBuilder<any>,
+    entity: Type<any>,
+    scope: StoreScope,
+    storeId: ID,
+): void {
+    if (scope === 'storeAssignment') {
+        restrictToStoreMembers(qb, entity, 'entity', storeId);
+    } else {
+        restrictToStore(qb, scope, 'entity', storeId);
+    }
+}
+
 function scopeIdOf(id: ID | undefined): ID {
     return id as ID;
 }

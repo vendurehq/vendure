@@ -299,7 +299,7 @@ export class StoreListingService {
     /**
      * @description
      * Assigns the StockLocations to each of the Stores, with
-     * `StockLocationService.assignStockLocationsToChannel()`.
+     * `StockLocationService.assignStockLocationsToStore()`.
      */
     async assignStockLocationsToStores(
         ctx: RequestContext,
@@ -308,11 +308,11 @@ export class StoreListingService {
         const stores = await this.getStores(ctx, input.storeIds, [Permission.UpdateStockLocation]);
         let result: StockLocation[] = [];
         for (const store of stores) {
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
-            result = await this.stockLocationService.assignStockLocationsToChannel(ctx, {
-                stockLocationIds: input.stockLocationIds,
-                channelId: store.id,
-            });
+            result = await this.stockLocationService.assignStockLocationsToStore(
+                ctx,
+                input.stockLocationIds,
+                store.id,
+            );
         }
         return result;
     }
@@ -320,7 +320,7 @@ export class StoreListingService {
     /**
      * @description
      * Removes the StockLocations from each of the Stores, with
-     * `StockLocationService.removeStockLocationsFromChannel()`.
+     * `StockLocationService.removeStockLocationsFromStore()`.
      */
     async removeStockLocationsFromStores(
         ctx: RequestContext,
@@ -329,11 +329,11 @@ export class StoreListingService {
         const stores = await this.getStores(ctx, input.storeIds, [Permission.DeleteStockLocation]);
         let result: StockLocation[] = [];
         for (const store of stores) {
-            // TODO(v4-channels P11-2): the Channel mutations take the Store's id, which is its Channel's while Channel exists.
-            result = await this.stockLocationService.removeStockLocationsFromChannel(ctx, {
-                stockLocationIds: input.stockLocationIds,
-                channelId: store.id,
-            });
+            result = await this.stockLocationService.removeStockLocationsFromStore(
+                ctx,
+                input.stockLocationIds,
+                store.id,
+            );
         }
         return result;
     }

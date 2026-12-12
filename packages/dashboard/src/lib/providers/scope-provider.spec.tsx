@@ -179,12 +179,13 @@ describe('ScopeProvider', () => {
     });
 
     // A scope with a Store is never global on the server, also for the default Store
-    it('chooses the global scope for a global admin with no saved scope', async () => {
+    // Orders, metrics, Promotions and payment methods are those of a Store
+    it('chooses the first Store for a global admin with no saved scope', async () => {
         asGlobalAdmin();
         await render();
-        await settleOnGlobal();
-        expect(storedScope()).toEqual({ kind: 'GLOBAL' });
-        expect(setActiveScope).toHaveBeenCalledWith({ kind: 'GLOBAL' });
+        await settleOn('1');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
+        expect(setActiveScope).toHaveBeenCalledWith({ kind: 'STORE', storeId: '1' });
     });
 
     it("keeps a global admin's saved Store", async () => {
@@ -228,14 +229,14 @@ describe('ScopeProvider', () => {
         expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
     });
 
-    it('falls back to the global scope when the saved Store of a global admin was deleted', async () => {
+    it('falls back to the first Store when the saved Store of a global admin was deleted', async () => {
         asGlobalAdmin();
         failingStores = { '9': { extensions: { code: 'ENTITY_NOT_FOUND' } } };
         localStorage.setItem(LS_KEY_ACTIVE_SCOPE, JSON.stringify({ kind: 'STORE', storeId: '9' }));
         settings = { activeScope: { kind: 'STORE', storeId: '9' } };
         await render();
-        await settleOnGlobal();
-        expect(storedScope()).toEqual({ kind: 'GLOBAL' });
+        await settleOn('1');
+        expect(storedScope()).toEqual({ kind: 'STORE', storeId: '1' });
     });
 
     it('reads the active Channel saved by a Dashboard before 4.0.0 as a Store scope', async () => {

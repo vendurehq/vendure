@@ -1,5 +1,4 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { EntityManager, In, IsNull } from 'typeorm';
@@ -197,45 +196,51 @@ export async function writeBaseLists(
 }
 
 /**
- * The global default lists take the `pricesIncludeTax` of the default Market of the default Store
- * (the Store of the default Channel), as each Store's base lists take their Markets', so that a
- * plain price entered in a global context keeps its meaning when the setting changes. Nothing is
- * done unless the default Store is one of the given Stores.
+ * Each global default list takes the `pricesIncludeTax` of the oldest Market which sells in its
+ * currency, as each Store's base lists take their Markets', so that a plain price entered in a
+ * global context keeps its meaning when the setting changes. Nothing is done unless a Market of
+ * one of the given Stores is the oldest in the currency of a global default list.
  */
 async function syncGlobalDefaultLists(manager: EntityManager, storeIds: ID[]): Promise<void> {
-    const defaultStore = await manager.getRepository(Store).findOne({
-        where: { id: In(storeIds), code: DEFAULT_CHANNEL_CODE },
-        select: { id: true, defaultMarketId: true },
-    });
-    const market =
-        defaultStore?.defaultMarketId != null
-            ? await manager.getRepository(Market).findOne({
-                  where: { id: defaultStore.defaultMarketId },
-                  select: { id: true, pricesIncludeTax: true },
-              })
-            : null;
-    if (!market) {
+    const lists = (
+        await manager.getRepository(PriceList).find({
+            where: { ownerStoreId: IsNull(), ownerSellerId: IsNull(), isBase: false },
+            select: { id: true, code: true, currencyCode: true, pricesIncludeTax: true },
+        })
+    ).filter(list => list.code === globalDefaultPriceListCode(list.currencyCode));
+    if (!lists.length) {
         return;
     }
-    const pricesIncludeTax = Boolean(market.pricesIncludeTax);
-    const lists = await manager.getRepository(PriceList).find({
-        where: { ownerStoreId: IsNull(), ownerSellerId: IsNull(), isBase: false },
-        select: { id: true, code: true, currencyCode: true, pricesIncludeTax: true },
+    const markets = await manager.getRepository(Market).find({
+        where: { currencyCode: In(unique(lists.map(list => list.currencyCode))) },
+        order: { createdAt: 'ASC', id: 'ASC' },
+        select: { id: true, storeId: true, currencyCode: true, pricesIncludeTax: true },
     });
-    const outdated = lists.filter(
-        list =>
-            list.code === globalDefaultPriceListCode(list.currencyCode) &&
-            Boolean(list.pricesIncludeTax) !== pricesIncludeTax,
-    );
-    if (outdated.length) {
-        await manager
-            .getRepository(PriceList)
-            .update({ id: In(outdated.map(l => l.id)) }, { pricesIncludeTax });
+    const outdated: Array<{ id: ID; pricesIncludeTax: boolean }> = [];
+    for (const list of lists) {
+        const oldest = markets.find(market => market.currencyCode === list.currencyCode);
+        if (
+            oldest &&
+            storeIds.some(id => idsAreEqual(id, oldest.storeId)) &&
+            Boolean(list.pricesIncludeTax) !== Boolean(oldest.pricesIncludeTax)
+        ) {
+            outdated.push({ id: list.id, pricesIncludeTax: Boolean(oldest.pricesIncludeTax) });
+        }
+    }
+    const idsOf = (pricesIncludeTax: boolean) =>
+        outdated.filter(l => l.pricesIncludeTax === pricesIncludeTax).map(l => l.id);
+    const withTax = idsOf(true);
+    const withoutTax = idsOf(false);
+    if (withTax.length) {
+        await manager.getRepository(PriceList).update({ id: In(withTax) }, { pricesIncludeTax: true });
+    }
+    if (withoutTax.length) {
+        await manager.getRepository(PriceList).update({ id: In(withoutTax) }, { pricesIncludeTax: false });
     }
 }
 
 /**
- * Moves a Store's base prices to its Channel's new default currency, which is the currency of the
+ * Moves a Store's base prices to its new default currency, which is the currency of the
  * Store's default Market: its base list in the old currency becomes the base list of the new one,
  * unless the Store already has a base list there, or another Market of the Store keeps the old
  * currency, and then both are kept. The list's code follows the currency if that code is free. The global default
@@ -346,8 +351,7 @@ export async function removeMarketsFromPriceLists(
 }
 
 /**
- * Deletes every PriceList which the Stores own, with their entries. A Store's lists go with the
- * Store, as a Channel's prices went with the Channel.
+ * Deletes every PriceList which the Stores own, with their entries.
  *
  * @internal
  */

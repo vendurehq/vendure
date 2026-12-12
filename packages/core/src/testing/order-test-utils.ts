@@ -9,14 +9,13 @@ import { StoredTaxLine } from '../common/tax-utils';
 import type { OrderTaxRounding } from '../config/tax/order-tax-rounding';
 import type { TaxOrigin } from '../config/tax/tax-zone-strategy';
 import { Surcharge } from '../entity';
-import { Channel } from '../entity/channel/channel.entity';
 import { Market } from '../entity/market/market.entity';
 import { OrderLine } from '../entity/order-line/order-line.entity';
 import { Order } from '../entity/order/order.entity';
 import { ProductVariant } from '../entity/product-variant/product-variant.entity';
 import { Country } from '../entity/region/country.entity';
 import type { ShippingMethod } from '../entity/shipping-method/shipping-method.entity';
-import { storeMirrorFromChannel } from '../entity/store/store-mirror-columns';
+import { Store } from '../entity/store/store.entity';
 import { TaxCategory } from '../entity/tax-category/tax-category.entity';
 import { TaxRate } from '../entity/tax-rate/tax-rate.entity';
 import { Zone } from '../entity/zone/zone.entity';
@@ -64,45 +63,60 @@ export function createOrderFromLines(simpleLines: SimpleLine[]): Order {
 }
 
 /**
- * The Store, Market and SalesChannel which mirror the Channel, built from its columns: the Market
- * has the Channel's id, currency and tax settings, with its Zones.
+ * The settings of the Store and default Market which {@link storeScopeOf} builds for a unit test.
  */
-export function mirrorScopeOf(channel: Channel): RequestContextScope {
-    return {
-        ...storeMirrorFromChannel(channel),
-        market: new Market({
-            id: channel.id,
-            storeId: channel.id,
-            code: channel.code,
-            currencyCode: channel.defaultCurrencyCode ?? CurrencyCode.USD,
-            defaultLanguageCode: channel.defaultLanguageCode,
-            availableLanguageCodes: channel.availableLanguageCodes,
-            pricesIncludeTax: channel.pricesIncludeTax,
-            taxCountryCode: channel.taxCountryCode ?? null,
-            defaultTaxZone: channel.defaultTaxZone,
-            defaultTaxZoneId: channel.defaultTaxZone?.id,
-            defaultShippingZone: channel.defaultShippingZone,
-            defaultShippingZoneId: channel.defaultShippingZone?.id,
-        }),
-    };
+export interface TestStoreOptions {
+    id: ID;
+    code?: string;
+    currencyCode?: CurrencyCode;
+    defaultLanguageCode?: LanguageCode;
+    availableLanguageCodes?: LanguageCode[];
+    pricesIncludeTax?: boolean;
+    taxCountryCode?: string | null;
+    defaultTaxZone?: Zone;
+    defaultShippingZone?: Zone;
+}
+
+/**
+ * A Store with its default Market, for a unit test's RequestContext. The Market has the id of the
+ * Store.
+ */
+export function storeScopeOf(options: TestStoreOptions): RequestContextScope {
+    const code = options.code ?? `store-${options.id}`;
+    const defaultLanguageCode = options.defaultLanguageCode ?? LanguageCode.en;
+    const market = new Market({
+        id: options.id,
+        storeId: options.id,
+        code,
+        currencyCode: options.currencyCode ?? CurrencyCode.USD,
+        defaultLanguageCode,
+        availableLanguageCodes: options.availableLanguageCodes ?? [defaultLanguageCode],
+        pricesIncludeTax: options.pricesIncludeTax ?? false,
+        taxCountryCode: options.taxCountryCode ?? null,
+        defaultTaxZone: options.defaultTaxZone,
+        defaultTaxZoneId: options.defaultTaxZone?.id,
+        defaultShippingZone: options.defaultShippingZone,
+        defaultShippingZoneId: options.defaultShippingZone?.id,
+    });
+    const store = new Store({
+        id: options.id,
+        code,
+        defaultLanguageCode,
+        defaultMarketId: options.id,
+        defaultMarket: market,
+    });
+    return { store, market };
 }
 
 export function createRequestContext(options: { pricesIncludeTax: boolean }): RequestContext {
-    const channel = new Channel({
-        id: 1,
-        defaultTaxZone: zoneDefault,
-        pricesIncludeTax: options.pricesIncludeTax,
-    });
-    const ctx = new RequestContext({
+    return new RequestContext({
         apiType: 'admin',
-        channel,
-        ...mirrorScopeOf(channel),
+        ...storeScopeOf({ id: 1, defaultTaxZone: zoneDefault, pricesIncludeTax: options.pricesIncludeTax }),
         authorizedAsOwnerOnly: false,
         languageCode: LanguageCode.en,
         isAuthorized: true,
         session: {} as any,
     });
-    return ctx;
 }
 
 export const taxCategoryStandard = new TaxCategory({

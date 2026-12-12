@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { scopeSellersDocument, scopeStoresDocument } from '@/vdb/graphql/scope.graphql.js';
 import { PagedListState, SCOPE_LIST_PAGE_SIZE, usePagedList } from '@/vdb/hooks/use-paged-list.js';
@@ -12,7 +12,7 @@ import { uiConfig } from 'virtual:vendure-ui-config';
  * @description
  * The Stores the administrator covers, one page at a time, filtered by code. The default Store
  * has no code to show, so it also matches when `defaultStoreLabel` (its label, such as
- * "Default channel") contains the search term.
+ * "Default store") contains the search term.
  *
  * The list doesn't depend on the active scope. A global admin reads it without scope headers, as a
  * refused scope would fail it. Any other admin reads it in the first Store they cover.
@@ -32,7 +32,7 @@ export function useScopeStoreList(
             const matchesDefault = !!term && !!defaultStoreLabel?.toLowerCase().includes(term.toLowerCase());
             const filter = term
                 ? matchesDefault
-                    ? { _or: [{ code: { contains: term } }, { code: { eq: DEFAULT_CHANNEL_CODE } }] }
+                    ? { _or: [{ code: { contains: term } }, { code: { eq: V3_DEFAULT_CHANNEL_CODE } }] }
                     : { code: { contains: term } }
                 : undefined;
             const result = await api.query(

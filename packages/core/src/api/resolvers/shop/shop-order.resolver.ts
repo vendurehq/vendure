@@ -49,10 +49,10 @@ import { Order } from '../../../entity/order/order.entity';
 import { Session } from '../../../entity/session/session.entity';
 import { ActiveOrderService, CountryService } from '../../../service';
 import { OrderState } from '../../../service/helpers/order-state-machine/order-state';
-import { ChannelService } from '../../../service/services/channel.service';
 import { CustomerService } from '../../../service/services/customer.service';
 import { OrderService } from '../../../service/services/order.service';
 import { SessionService } from '../../../service/services/session.service';
+import { StoreService } from '../../../service/services/store.service';
 import { RequestContext } from '../../common/request-context';
 import { Allow } from '../../decorators/allow.decorator';
 import { RelationPaths, Relations } from '../../decorators/relations.decorator';
@@ -71,7 +71,7 @@ export class ShopOrderResolver {
         private activeOrderService: ActiveOrderService,
         private configService: ConfigService,
         private connection: TransactionalConnection,
-        private channelService: ChannelService,
+        private storeService: StoreService,
     ) {}
 
     @Query()
@@ -406,7 +406,7 @@ export class ShopOrderResolver {
             true,
         );
         const market = ctx.store
-            ? (await this.channelService.getStoreMarkets(ctx, ctx.store.id)).find(
+            ? (await this.storeService.getStoreMarkets(ctx, ctx.store.id)).find(
                   m => m.code === args.marketCode,
               )
             : undefined;

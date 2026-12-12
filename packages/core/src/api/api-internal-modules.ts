@@ -18,7 +18,6 @@ import { AdministratorResolver } from './resolvers/admin/administrator.resolver'
 import { ApiKeyResolver } from './resolvers/admin/api-key.resolver';
 import { AssetResolver } from './resolvers/admin/asset.resolver';
 import { AuthResolver } from './resolvers/admin/auth.resolver';
-import { ChannelResolver } from './resolvers/admin/channel.resolver';
 import { CollectionResolver } from './resolvers/admin/collection.resolver';
 import { CountryResolver } from './resolvers/admin/country.resolver';
 import { CustomerGroupResolver } from './resolvers/admin/customer-group.resolver';
@@ -64,14 +63,9 @@ import {
     CollectionAdminEntityResolver,
     FacetAdminEntityResolver,
 } from './resolvers/entity/catalog-owner-admin-entity.resolver';
-import {
-    ChannelAdminEntityResolver,
-    ChannelEntityResolver,
-} from './resolvers/entity/channel-entity.resolver';
 import { CollectionEntityResolver } from './resolvers/entity/collection-entity.resolver';
 import { ConfigurableOperationEntityResolver } from './resolvers/entity/configurable-operation-entity.resolver';
 import { CountryEntityResolver } from './resolvers/entity/country-entity.resolver';
-import { CurrentUserEntityResolver } from './resolvers/entity/current-user-entity.resolver';
 import {
     CustomerAdminEntityResolver,
     CustomerEntityResolver,
@@ -156,7 +150,6 @@ const adminResolvers = [
     ApiKeyResolver,
     AssetResolver,
     AuthResolver,
-    ChannelResolver,
     CollectionResolver,
     CountryResolver,
     CustomerGroupResolver,
@@ -209,11 +202,9 @@ const shopResolvers = [
 
 export const entityResolvers = [
     AssetEntityResolver,
-    ChannelEntityResolver,
     CollectionEntityResolver,
     ConfigurableOperationEntityResolver,
     CountryEntityResolver,
-    CurrentUserEntityResolver,
     CustomerEntityResolver,
     CustomerGroupEntityResolver,
     FacetEntityResolver,
@@ -248,7 +239,6 @@ export const adminEntityResolvers = [
     ActiveScopeEntityResolver,
     SalesChannelAdminEntityResolver,
     ListingEntityResolver,
-    ChannelAdminEntityResolver,
     RoleAssignmentEntityResolver,
     RoleEntityResolver,
     UserAdminEntityResolver,

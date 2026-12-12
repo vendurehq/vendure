@@ -1,13 +1,12 @@
 import { ID } from '@vendure/common/lib/shared-types';
-import { EntityManager, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import { EntityManager } from 'typeorm';
 
 /**
- * The table in which the v3 data migration records the Channels it migrated to Sellers. It goes
- * with Channel.
+ * The table in which the v3 data migration records the Channels it migrated to Sellers.
+ * `dropLegacyChannelTables()` drops it with the v3 Channel tables.
  *
  * @internal
  */
-// TODO(v4-channels P11-2): drop the table together with Channel and the mirror.
 export const SELLER_CHANNEL_TABLE = 'v4_seller_channel';
 
 /**
@@ -97,31 +96,10 @@ async function hasSellerChannelTable(manager: EntityManager, table: string): Pro
  *
  * @internal
  */
-// TODO(v4-channels P11-2): goes with Channel, together with the table.
 export async function withoutPureSellerChannels<T extends { id: ID }>(
     manager: EntityManager,
     channels: T[],
 ): Promise<T[]> {
     const pureSellers = await findPureSellerChannelIds(manager);
     return pureSellers.size ? channels.filter(c => !pureSellers.has(String(c.id))) : channels;
-}
-
-/**
- * Leaves the Channels which the v3 data migration made pure Sellers out of a Channel query, as
- * {@link withoutPureSellerChannels} does for a list, so that a paginated list counts right.
- *
- * @internal
- */
-// TODO(v4-channels P11-2): goes with Channel, together with the table.
-export async function excludePureSellerChannels<T extends ObjectLiteral>(
-    qb: SelectQueryBuilder<T>,
-    manager: EntityManager,
-): Promise<SelectQueryBuilder<T>> {
-    const pureSellers = await findPureSellerChannelIds(manager);
-    if (pureSellers.size) {
-        qb.andWhere(`${qb.alias}.id NOT IN (:...pureSellerChannelIds)`, {
-            pureSellerChannelIds: [...pureSellers],
-        });
-    }
-    return qb;
 }

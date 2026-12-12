@@ -14,10 +14,9 @@ export interface DefaultSlugStrategyOptions {
     /**
      * @description
      * The scope within which Product and Collection slugs must be unique. Use `'global'` when a
-     * single storefront shows several channels' products, such as a marketplace built on the
-     * default channel.
+     * single storefront shows the products of several Stores.
      *
-     * @default 'channel'
+     * @default 'store'
      */
     uniqueness?: SlugUniquenessScope;
 }
@@ -39,7 +38,7 @@ export interface DefaultSlugStrategyOptions {
  * strategy.generate(ctx, { value: "100% Natural" }); // "100-natural"
  * ```
  *
- * Slugs are unique per channel by default. To make them unique across all channels:
+ * Slugs are unique per Store by default. To make them unique across all Stores:
  *
  * ```ts
  * entityOptions: {
@@ -54,7 +53,7 @@ export class DefaultSlugStrategy implements SlugStrategy {
     constructor(private readonly options: DefaultSlugStrategyOptions = {}) {}
 
     getUniquenessScope(): SlugUniquenessScope {
-        return this.options.uniqueness ?? 'channel';
+        return this.options.uniqueness ?? 'store';
     }
 
     generate(ctx: RequestContext, params: SlugGenerateParams): string {

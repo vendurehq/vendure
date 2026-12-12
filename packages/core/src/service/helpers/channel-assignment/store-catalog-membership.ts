@@ -9,6 +9,7 @@ import { Asset } from '../../../entity/asset/asset.entity';
 import {
     getChannelAssignmentEntities,
     getListedWhen,
+    getStoreAssignmentOf,
     RegisteredAssignmentEntityOptions,
     rowFilterSql,
 } from '../../../entity/channel-assignment/channel-assignment-registry';
@@ -110,7 +111,7 @@ export function getStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAs
 function findStoreCatalogAssignment(entityType: Type<any>): StoreCatalogAssignment | undefined {
     for (const [target, options] of getChannelAssignmentEntities()) {
         // Rows which only hold custom field values do not say which Stores list the entity
-        if (options.scope !== 'store' || options.valuesOnly || options.entity() !== entityType) {
+        if (options.valuesOnly || options.entity() !== entityType) {
             continue;
         }
         const ownerEntity = options.ownerVia ? options.ownerVia.entity() : entityType;
@@ -197,31 +198,42 @@ export function storeCatalogMemberCondition(
 }
 
 /**
- * Limits the query to the entities at `alias` which are in the Channel: for a Product, Collection
- * or ProductVariant, the members of the Store with the Channel's id; for an entity whose Store rows
- * only hold Store-scoped custom field values (see {@link getStoreValuesAssignment}), those the
- * Store reads by owner; for any other ChannelAware entity, those assigned to the Channel.
+ * Limits the query to the entities at `alias` which are in the Store: for a Product, Collection or
+ * ProductVariant, the members of the Store's catalog; for an entity whose Store rows only hold
+ * Store-scoped custom field values (see {@link getStoreValuesAssignment}), those the Store reads by
+ * owner; for any other entity with a Store assignment entity, those assigned to the Store.
  *
  * @internal
  */
-export function restrictToChannel(
+export function restrictToStoreMembers(
     qb: SelectQueryBuilder<any>,
     entityType: Type<any>,
     alias: string,
-    channelId: ID,
+    storeId: ID,
 ): void {
-    // TODO(v4-channels P11-2): a Store has the id of its Channel while Channel exists.
-    const member = storeCatalogCondition(qb, entityType, alias, channelId, 'member');
+    const member = storeCatalogCondition(qb, entityType, alias, storeId, 'member');
     if (member) {
         qb.andWhere(member);
         return;
     }
-    if (restrictToReadByOwner(qb, entityType, alias, channelId)) {
+    if (restrictToReadByOwner(qb, entityType, alias, storeId)) {
         return;
     }
-    const channelAlias = `${alias}__inChannel`;
-    qb.innerJoin(`${alias}.channels`, channelAlias, `${channelAlias}.id = :${channelAlias}Id`, {
-        [`${channelAlias}Id`]: channelId,
+    const assignment = getStoreAssignmentOf(entityType);
+    if (!assignment) {
+        throw new InternalServerError(`${entityType.name} has no Store assignment entity`);
+    }
+    const [target, options] = assignment;
+    const rowAlias = `${alias}__inStore${nextSuffix(qb)}`;
+    const subQuery = qb
+        .subQuery()
+        .select('1')
+        .from(target, rowAlias)
+        .where(`${rowAlias}.${options.entityProperty}Id = ${alias}.id`)
+        .andWhere(`${rowAlias}.storeId = :${rowAlias}Id${rowFilterSql(options, rowAlias)}`)
+        .getQuery();
+    qb.andWhere(`EXISTS ${subQuery}`, {
+        [`${rowAlias}Id`]: storeId,
     });
 }
 
@@ -234,7 +246,7 @@ let valuesAssignmentCacheRegistrySize = -1;
  * Returns the registered Store assignment entity of the entity, or of a class it extends, whose
  * rows only hold the values of its Store-scoped custom fields, such as that of an Asset, Facet,
  * FacetValue, ProductOptionGroup or ProductOption. Such an entity is read where its owner is (see
- * {@link restrictToChannel}). Undefined for any other entity.
+ * {@link restrictToStoreMembers}). Undefined for any other entity.
  *
  * @internal
  */
@@ -249,11 +261,7 @@ export function getStoreValuesAssignment(
     if (!valuesAssignmentCache.has(entityType)) {
         let found: RegisteredAssignmentEntityOptions | undefined;
         for (const options of registry.values()) {
-            if (
-                options.scope === 'store' &&
-                options.valuesOnly &&
-                extendsOrIs(entityType, options.entity())
-            ) {
+            if (options.valuesOnly && extendsOrIs(entityType, options.entity())) {
                 found = options;
                 break;
             }

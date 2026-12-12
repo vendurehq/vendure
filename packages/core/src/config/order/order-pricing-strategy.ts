@@ -163,7 +163,7 @@ export interface OrderPricingInput {
      */
     previous?: Readonly<OrderPricingPrevious>;
     /**
-     * The promotions that may apply, as loaded by core (active in the channel, without the ones
+     * The promotions that may apply, as loaded by core (active in the store, without the ones
      * that reached their usage limits).
      */
     promotions: Promotion[];
@@ -307,7 +307,7 @@ export interface SurchargePriceResult {
  * An order-level discount and the total of its shares over the lines. Zero or negative. Vendure
  * checks that the `DISTRIBUTED_ORDER_PROMOTION` adjustments of the lines add up to `amount`,
  * counting each in net, in gross, or in its line's price basis (where a share was converted from
- * the Channel's price basis to the line's). In the result of `priceCancellation`, `amount` is the
+ * the Store's price basis to the line's). In the result of `priceCancellation`, `amount` is the
  * discount left on the lines after the cancellation, without the shares of the cancelled units.
  */
 export interface OrderLevelDiscount {

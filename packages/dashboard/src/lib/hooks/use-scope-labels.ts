@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
 import { scopeSellersDocument, scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
 import { RoleScope } from '@/vdb/utils/role-grants.js';
@@ -82,7 +82,7 @@ export function useScopeLabels(scopes: readonly RoleScope[]) {
             if (!store) {
                 return t`Store ${scope.storeId}`;
             }
-            return store.code === DEFAULT_CHANNEL_CODE ? t`Default channel` : store.code;
+            return store.code === V3_DEFAULT_CHANNEL_CODE ? t`Default store` : store.code;
         },
         [stores, sellers, t],
     );

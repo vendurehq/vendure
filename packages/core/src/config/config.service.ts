@@ -44,8 +44,8 @@ export class ConfigService implements VendureConfig {
         return this.activeConfig.catalogOptions;
     }
 
-    get defaultChannelToken(): string | null {
-        return this.activeConfig.defaultChannelToken;
+    get defaultSalesChannelToken(): string | null {
+        return this.activeConfig.defaultSalesChannelToken;
     }
 
     get defaultLanguageCode(): LanguageCode {

@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 
 /**
  * @description
@@ -68,7 +68,7 @@ export function getTargetStatusForAction(action: StoreListingAction): StoreListi
  * Formats a Store code for display, substituting `defaultStoreLabel` for the default channel code.
  */
 export function formatStoreLabel(storeCode: string, defaultStoreLabel: string): string {
-    return storeCode === DEFAULT_CHANNEL_CODE ? defaultStoreLabel : storeCode;
+    return storeCode === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : storeCode;
 }
 
 /**

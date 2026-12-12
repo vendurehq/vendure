@@ -2,8 +2,6 @@ import { Args, Mutation, Query, Resolver } from '@nestjs/graphql';
 import {
     DeletionResponse,
     MutationAddOptionGroupToProductArgs,
-    MutationAssignProductsToChannelArgs,
-    MutationAssignProductVariantsToChannelArgs,
     MutationCreateProductArgs,
     MutationCreateProductVariantsArgs,
     MutationDeleteProductArgs,
@@ -11,8 +9,6 @@ import {
     MutationDeleteProductVariantArgs,
     MutationDeleteProductVariantsArgs,
     MutationRemoveOptionGroupFromProductArgs,
-    MutationRemoveProductsFromChannelArgs,
-    MutationRemoveProductVariantsFromChannelArgs,
     MutationUpdateProductArgs,
     MutationUpdateProductsArgs,
     MutationUpdateProductVariantArgs,
@@ -237,45 +233,5 @@ export class ProductResolver {
         @Args() args: MutationDeleteProductVariantsArgs,
     ): Promise<DeletionResponse[]> {
         return Promise.all(args.ids.map(id => this.productVariantService.softDelete(ctx, id)));
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
-    async assignProductsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignProductsToChannelArgs,
-    ): Promise<Array<Translated<Product>>> {
-        return this.productService.assignProductsToChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
-    async removeProductsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveProductsFromChannelArgs,
-    ): Promise<Array<Translated<Product>>> {
-        return this.productService.removeProductsFromChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
-    async assignProductVariantsToChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationAssignProductVariantsToChannelArgs,
-    ): Promise<Array<Translated<ProductVariant>>> {
-        return this.productVariantService.assignProductVariantsToChannel(ctx, args.input);
-    }
-
-    @Transaction()
-    @Mutation()
-    @Allow(Permission.UpdateCatalog, Permission.UpdateProduct)
-    async removeProductVariantsFromChannel(
-        @Ctx() ctx: RequestContext,
-        @Args() args: MutationRemoveProductVariantsFromChannelArgs,
-    ): Promise<Array<Translated<ProductVariant>>> {
-        return this.productVariantService.removeProductVariantsFromChannel(ctx, args.input);
     }
 }

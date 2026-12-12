@@ -10,7 +10,7 @@ const EU_COUNTRY_CODES = EU_VAT_RATES.map(r => r.countryCode);
 /**
  * EUR, prices include VAT. One `EU` zone with the 27 member states, and a standard and a reduced
  * rate for each member state, as the One-Stop Shop scheme needs. The seller's member state is the
- * channel's tax country, so its rates are the ones the entered prices include, and the zone needs no
+ * store's tax country, so its rates are the ones the entered prices include, and the zone needs no
  * rate of its own.
  */
 export const euPreset: Preset = {

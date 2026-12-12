@@ -26,7 +26,7 @@ export interface TrackInventoryInputs {
  * 3. `Store.trackInventory`
  *
  * `GlobalSettings.trackInventory` is no longer consulted from v4.0. Its value is copied to
- * every Channel, and so to its Store, by the v4 migration.
+ * every Store by the v4 migration.
  *
  * @docsCategory products & stock
  * @since 4.0.0

@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { UnpurchasableVariantError } from '../../common/error/errors';
-import { Channel } from '../../entity/channel/channel.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -19,7 +18,6 @@ describe('OrderService pricing reasons', () => {
     function createContext() {
         return new RequestContext({
             apiType: 'admin',
-            channel: new Channel({ id: 1, pricesIncludeTax: false }),
             store: new Store({ id: 1 }),
             authorizedAsOwnerOnly: false,
             languageCode: LanguageCode.en,
@@ -160,7 +158,6 @@ describe('OrderService DataLoader batching', () => {
     function createContext() {
         return new RequestContext({
             apiType: 'shop',
-            channel: new Channel({ id: 1, pricesIncludeTax: false }),
             store: new Store({ id: 1 }),
             authorizedAsOwnerOnly: false,
             languageCode: LanguageCode.en,
@@ -194,7 +191,7 @@ describe('OrderService DataLoader batching', () => {
             buyerIdentityService: { forCustomer: () => ({}) },
             buyerVisibilityService: { isVisible: vi.fn(async () => [1, 2, 3]) },
             connection: {
-                findByIdsInChannel: vi.fn(async () => variants),
+                findByIdsInStore: vi.fn(async () => variants),
                 getRepository: () => ({
                     find: vi.fn(async () => []),
                     update: updateSpy,

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { ImportInfo, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, ImportInfo, LanguageCode } from '@vendure/common/lib/generated-types';
 import { normalizeString } from '@vendure/common/lib/normalize-string';
 import { ID, Type } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
@@ -8,6 +8,7 @@ import { Stream } from 'stream';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { InternalServerError } from '../../../common/error/errors';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
     CustomFieldConfig,
@@ -18,13 +19,15 @@ import { Logger } from '../../../config/index';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { FacetValue } from '../../../entity/facet-value/facet-value.entity';
 import { Facet } from '../../../entity/facet/facet.entity';
+import { Market } from '../../../entity/market/market.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { Product } from '../../../entity/product/product.entity';
+import { Store } from '../../../entity/store/store.entity';
 import { TaxCategory } from '../../../entity/tax-category/tax-category.entity';
 import { RequestContextService } from '../../../service/helpers/request-context/request-context.service';
-import { ChannelService } from '../../../service/services/channel.service';
 import { FacetValueService } from '../../../service/services/facet-value.service';
 import { FacetService } from '../../../service/services/facet.service';
+import { StoreService } from '../../../service/services/store.service';
 import { TaxCategoryService } from '../../../service/services/tax-category.service';
 import { AssetImporter } from '../asset-importer/asset-importer';
 import {
@@ -87,7 +90,7 @@ export class Importer {
     constructor(
         private configService: ConfigService,
         private importParser: ImportParser,
-        private channelService: ChannelService,
+        private storeService: StoreService,
         private facetService: FacetService,
         private facetValueService: FacetValueService,
         private taxCategoryService: TaxCategoryService,
@@ -104,10 +107,13 @@ export class Importer {
      *
      * The `ctxOrLanguageCode` argument is used to specify the languageCode to be used when creating the Products.
      * With a languageCode, the import runs in a global context: it imports global Products, with
-     * their prices in the currency of the default Store. With several Stores, such an import
-     * cannot set stock, which is kept in the locations of a Store, so an import with a
-     * `stockOnHand` returns an error. Pass a RequestContext of a Store to import Products owned by that Store, with their
-     * stock. See {@link FastImporterService}.
+     * their prices in the currency of the only Store's default Market, or with several Stores of the
+     * oldest Market: a batch import has no client to ask, unlike the Admin API, which refuses a
+     * price without a currency for a global Product in a global context. With several Stores, such
+     * an import sets no stock, which is kept in the
+     * locations of a Store: the `stockOnHand` values are skipped with a warning. Pass a
+     * RequestContext of a Store to import Products owned by that Store, with their stock. See
+     * {@link FastImporterService}.
      */
     parseAndImport(
         input: string | Stream,
@@ -183,16 +189,35 @@ export class Importer {
             return ctxOrLanguageCode;
         } else {
             // A global context, so a shared import of global Products (see FastImporterService),
-            // with the prices in the currency of the default Store.
-            // TODO(v4-channels P11-2): the default Store's currency without the default Channel.
-            const { defaultCurrencyCode } = await this.channelService.getDefaultChannel();
+            // with the prices in the currency of getGlobalImportCurrencyCode(). Pass a RequestContext
+            // which says the currency to import prices in another one.
             return this.requestContextService.create({
                 apiType: 'admin',
                 isGlobal: true,
                 languageCode: ctxOrLanguageCode,
-                currencyCode: defaultCurrencyCode,
+                currencyCode: await this.getGlobalImportCurrencyCode(),
             });
         }
+    }
+
+    /**
+     * The currency of the prices of a global import: that of the default Market of the only Store,
+     * or with several Stores that of the oldest Market, whose `pricesIncludeTax` the global price
+     * lists also take.
+     */
+    private async getGlobalImportCurrencyCode(): Promise<CurrencyCode | undefined> {
+        const storeId = await this.storeService.getOnlyStoreId();
+        if (storeId == null) {
+            const oldest = await this.connection.rawConnection.getRepository(Market).findOne({
+                where: {},
+                order: { createdAt: 'ASC', id: 'ASC' },
+                select: { id: true, currencyCode: true },
+            });
+            return oldest?.currencyCode;
+        }
+        const store = await this.connection.rawConnection.getRepository(Store).findOneBy({ id: storeId });
+        const markets = await this.storeService.getStoreMarkets(undefined, storeId);
+        return (markets.find(m => idsAreEqual(m.id, store?.defaultMarketId)) ?? markets[0])?.currencyCode;
     }
 
     /**
@@ -231,6 +256,14 @@ export class Importer {
         let errors: string[] = [];
         let imported = 0;
         const languageCode = ctx.languageCode;
+        // Stock is kept in the locations of a Store, so a global context without one imports none
+        const importsStock = !ctx.isGlobal || !!ctx.store;
+        if (!importsStock && rows.some(row => row.variants.some(v => v.stockOnHand))) {
+            Logger.warn(
+                'The stockOnHand values are not imported: a global import with several Stores has no ' +
+                    'stock location. Import with a RequestContext of a Store to set its stock.',
+            );
+        }
         const taxCategories = await this.taxCategoryService.findAll(ctx);
         if (taxCategories.totalItems === 0) {
             Logger.error(
@@ -439,7 +472,7 @@ export class Importer {
                         existingVariant && !variant.taxCategory
                             ? undefined
                             : this.getMatchingTaxCategoryId(ctx, variant.taxCategory, taxCategories.items),
-                    stockOnHand: variant.stockOnHand,
+                    stockOnHand: importsStock ? variant.stockOnHand : undefined,
                     trackInventory: variant.trackInventory,
                     optionIds,
                     translations: variant.translations.map(translation => {

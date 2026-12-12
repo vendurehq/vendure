@@ -129,7 +129,8 @@ export class CurrencyConversionBuyerPriceLayer
         const result = await this.inner.calculateUnitPrice(ctx, productVariant, args);
         const from = this.options.sourceCurrencyCode;
         const to = productVariant.currencyCode;
-        if (result || productVariant.listPrice != null || to === from) {
+        // A context without a Market has no currency to convert to
+        if (result || productVariant.listPrice != null || to == null || to === from) {
             return result;
         }
         const sourceCtx = await this.getSourceContext(ctx, args.order);

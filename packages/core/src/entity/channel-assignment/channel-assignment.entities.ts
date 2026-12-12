@@ -8,36 +8,22 @@ import {
     CustomCollectionFields,
     CustomFacetFields,
     CustomFacetValueFields,
-    CustomOrderFields,
-    CustomPaymentMethodFields,
     CustomProductFields,
     CustomProductOptionFields,
     CustomProductOptionGroupFields,
-    CustomPromotionFields,
-    CustomShippingMethodFields,
     CustomStockLocationFields,
 } from '../custom-entity-fields';
 import { FacetValue } from '../facet-value/facet-value.entity';
 import { Facet } from '../facet/facet.entity';
-import { Order } from '../order/order.entity';
-import { PaymentMethod } from '../payment-method/payment-method.entity';
 import { ProductOptionGroup } from '../product-option-group/product-option-group.entity';
 import { ProductOption } from '../product-option/product-option.entity';
 import { Product } from '../product/product.entity';
-import { Promotion } from '../promotion/promotion.entity';
-import { ShippingMethod } from '../shipping-method/shipping-method.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 
-import {
-    ChannelAssignment,
-    ChannelAssignmentEntity,
-    StoreAssignment,
-    StoreAssignmentEntity,
-    StoreValuesAssignmentEntity,
-} from './channel-assignment';
+import { StoreAssignment, StoreAssignmentEntity, StoreValuesAssignmentEntity } from './channel-assignment';
 
 // One channel assignment entity per ChannelAware entity in core. Each owns the junction table of the
-// entity's `channels` relation, and is where per-channel columns of that entity are added.
+// entity's `channels` relation, and is where per-store columns of that entity are added.
 
 /**
  * @description
@@ -162,59 +148,6 @@ export class FacetValueStore extends StoreAssignment {
 
 /**
  * @description
- * The assignment of a {@link Order} to a Channel. See {@link ChannelAssignment}.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-@ChannelAssignmentEntity({
-    entity: () => Order,
-    entityProperty: 'order',
-    tableName: 'order_channels_channel',
-    channelOnUpdate: 'CASCADE',
-})
-export class OrderChannel extends ChannelAssignment {
-    orderId: ID;
-    order: Order;
-
-    /**
-     * @description
-     * The values of the Order's Store-scoped custom fields in the Store of this Channel. See
-     * {@link ChannelAssignment}.
-     *
-     * @since 4.0.0
-     */
-    customFields: Partial<CustomOrderFields>;
-}
-
-/**
- * @description
- * The assignment of a {@link PaymentMethod} to a Channel. See {@link ChannelAssignment}.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-@ChannelAssignmentEntity({
-    entity: () => PaymentMethod,
-    entityProperty: 'paymentMethod',
-    tableName: 'payment_method_channels_channel',
-})
-export class PaymentMethodChannel extends ChannelAssignment {
-    paymentMethodId: ID;
-    paymentMethod: PaymentMethod;
-
-    /**
-     * @description
-     * The values of the PaymentMethod's Store-scoped custom fields in the Store of this Channel. See
-     * {@link ChannelAssignment}.
-     *
-     * @since 4.0.0
-     */
-    customFields: Partial<CustomPaymentMethodFields>;
-}
-
-/**
- * @description
  * The assignment of a {@link Product} to a {@link Store}. See {@link StoreAssignment}.
  *
  * @docsCategory entities
@@ -306,58 +239,6 @@ export class ProductOptionGroupStore extends StoreAssignment {
      * @since 4.0.0
      */
     customFields: Partial<CustomProductOptionGroupFields>;
-}
-
-/**
- * @description
- * The assignment of a {@link Promotion} to a Channel. See {@link ChannelAssignment}.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-@ChannelAssignmentEntity({
-    entity: () => Promotion,
-    entityProperty: 'promotion',
-    tableName: 'promotion_channels_channel',
-})
-export class PromotionChannel extends ChannelAssignment {
-    promotionId: ID;
-    promotion: Promotion;
-
-    /**
-     * @description
-     * The values of the Promotion's Store-scoped custom fields in the Store of this Channel. See
-     * {@link ChannelAssignment}.
-     *
-     * @since 4.0.0
-     */
-    customFields: Partial<CustomPromotionFields>;
-}
-
-/**
- * @description
- * The assignment of a {@link ShippingMethod} to a Channel. See {@link ChannelAssignment}.
- *
- * @docsCategory entities
- * @since 4.0.0
- */
-@ChannelAssignmentEntity({
-    entity: () => ShippingMethod,
-    entityProperty: 'shippingMethod',
-    tableName: 'shipping_method_channels_channel',
-})
-export class ShippingMethodChannel extends ChannelAssignment {
-    shippingMethodId: ID;
-    shippingMethod: ShippingMethod;
-
-    /**
-     * @description
-     * The values of the ShippingMethod's Store-scoped custom fields in the Store of this Channel. See
-     * {@link ChannelAssignment}.
-     *
-     * @since 4.0.0
-     */
-    customFields: Partial<CustomShippingMethodFields>;
 }
 
 /**

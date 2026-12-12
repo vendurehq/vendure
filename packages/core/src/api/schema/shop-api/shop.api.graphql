@@ -1,6 +1,4 @@
 type Query {
-    "The active Channel"
-    activeChannel: Channel!
     "The active Store. Since 4.0.0"
     activeStore: Store!
     "The active Market. Since 4.0.0"
@@ -65,10 +63,10 @@ type Query {
     The unit price of a ProductVariant that the configured ProductVariantBuyerPriceStrategy
     calculates for the active Customer and the given quantity, for example for a product detail
     page. Unlike `ProductVariant.price` and `ProductVariant.priceWithTax`, which give the price of
-    the Channel, this is the price that the default cart pricing starts from. No Order is needed.
+    the shop's own offer, this is the price that the default cart pricing starts from. No Order is needed.
 
     It is `null` when the variant does not exist or is deleted, when the variant or its Product is
-    not available in the active Channel, or when the strategy gives no price for this buyer, for
+    not available in the active Store, or when the strategy gives no price for this buyer, for
     example for a price on request.
 
     When OrderLine custom fields are defined, the query also has a `customFields` argument, with
@@ -431,7 +429,7 @@ input AddItemInput {
 
 extend type ProductVariant {
     """
-    Whether the ProductVariant can be bought in the active Channel and, if not, why. It is the
+    Whether the ProductVariant can be bought in the active Store and, if not, why. It is the
     status of the shop's own offer, as for `price`. Since 4.0.0
     """
     purchasable: PurchasableStatus!

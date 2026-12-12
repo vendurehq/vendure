@@ -37,9 +37,8 @@ export enum SalesChannelAssortment {
  * default {@link Market}. A SalesChannel never owns data. A Store can have several SalesChannels,
  * each with its own token.
  *
- * Part of the v4 Channel redesign. While {@link Channel} still exists, the {@link ChannelService}
- * keeps one SalesChannel per Channel, with the Channel's token: its Store's default SalesChannel
- * (see {@link Store}). Further SalesChannels are created with the {@link SalesChannelService}.
+ * Each Store has a default SalesChannel (see {@link Store}). Further SalesChannels are created
+ * with the {@link SalesChannelService}.
  *
  * @docsCategory entities
  * @since 4.0.0

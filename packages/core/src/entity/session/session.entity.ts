@@ -3,7 +3,6 @@ import { Column, Entity, Index, ManyToOne, TableInheritance } from 'typeorm';
 
 import { HasCustomFields } from '../../config/custom-field/custom-field-types';
 import { VendureEntity } from '../base/base.entity';
-import { Channel } from '../channel/channel.entity';
 import { CustomSessionFields } from '../custom-entity-fields';
 import { EntityId } from '../entity-id.decorator';
 import { Market } from '../market/market.entity';
@@ -36,13 +35,6 @@ export abstract class Session extends VendureEntity implements HasCustomFields {
     @Index()
     @ManyToOne(type => Order)
     activeOrder: Order | null;
-
-    @EntityId({ nullable: true })
-    activeChannelId?: ID;
-
-    @Index()
-    @ManyToOne(type => Channel)
-    activeChannel: Channel | null;
 
     /**
      * @description

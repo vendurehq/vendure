@@ -15,7 +15,6 @@ export type {
     ChannelCustomFieldRelations,
     ChannelCustomFieldsOptions,
 } from './channel-assignment/channel-custom-fields';
-export * from './channel/channel.entity';
 export * from './collection/collection-asset.entity';
 export * from './collection/collection-translation.entity';
 export * from './collection/collection.entity';

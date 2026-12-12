@@ -1,7 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
     AssetListOptions,
-    AssignAssetsToChannelInput,
     CreateAssetInput,
     DeletionResponse,
     DeletionResult,
@@ -61,7 +60,6 @@ import {
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { getReadStoreId, getStoreScope } from '../helpers/utils/store-scope';
 
-import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
 import { TagService } from './tag.service';
 
@@ -106,7 +104,6 @@ export class AssetService {
         private listQueryBuilder: ListQueryBuilder,
         private eventBus: EventBus,
         private tagService: TagService,
-        private channelService: ChannelService,
         private roleService: RoleService,
         private customFieldRelationService: CustomFieldRelationService,
         private readonly translatableSaver: TranslatableSaver,
@@ -451,15 +448,8 @@ export class AssetService {
      * Deletes an Asset after performing checks to ensure that the Asset is not currently in use
      * by a Product, ProductVariant or Collection. Only the Asset's owner, or a global admin, may
      * delete it, and that deletes it in every Store.
-     *
-     * `deleteFromAllChannels` has no effect: an Asset is not assigned to Stores.
      */
-    async delete(
-        ctx: RequestContext,
-        ids: ID[],
-        force: boolean = false,
-        deleteFromAllChannels: boolean = false,
-    ): Promise<DeletionResponse> {
+    async delete(ctx: RequestContext, ids: ID[], force: boolean = false): Promise<DeletionResponse> {
         const assets = (await findReadableOwnedByIds(ctx, this.connection, Asset, ids)).filter(
             asset => asset.usage === AssetUsage.LIBRARY,
         );
@@ -494,44 +484,6 @@ export class AssetService {
             };
         }
         return this.deleteUnconditional(ctx, assets);
-    }
-
-    /**
-     * @description
-     * Copies the values of the Store-scoped custom fields of the library Assets to the Store of the
-     * specified Channel: they take the values of the active Store, or else of the default Store.
-     *
-     * @deprecated Since 4.0 the owner decides where an Asset is read; this only copies the
-     * Store-scoped custom field values.
-     */
-    async assignToChannel(
-        ctx: RequestContext,
-        input: AssignAssetsToChannelInput,
-    ): Promise<Array<Translated<Asset>>> {
-        const hasPermission = await this.roleService.userHasPermissionOn(
-            ctx,
-            { storeId: input.channelId },
-            Permission.UpdateCatalog,
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const assets = (await findReadableOwnedByIds(ctx, this.connection, Asset, input.assetIds)).filter(
-            asset => asset.usage === AssetUsage.LIBRARY,
-        );
-        await Promise.all(
-            assets.map(async asset => {
-                await this.channelService.assignToChannels(ctx, Asset, asset.id, [input.channelId]);
-                return await this.eventBus.publish(new AssetEvent(ctx, asset, 'updated', asset.id));
-            }),
-        );
-        const updatedAssets = await findReadableOwnedByIds(
-            ctx,
-            this.connection,
-            Asset,
-            assets.map(a => a.id),
-        );
-        return updatedAssets.map(asset => this.translator.translate(asset, ctx));
     }
 
     /**
@@ -599,7 +551,7 @@ export class AssetService {
     /**
      * @description
      * Unconditionally delete given assets.
-     * Does not remove assets from channels
+     * Does not remove assets from stores
      */
     private async deleteUnconditional(ctx: RequestContext, assets: Asset[]): Promise<DeletionResponse> {
         for (const asset of assets) {
@@ -698,9 +650,9 @@ export class AssetService {
     }
 
     /**
-     * Returns the positions for the Assets saved in the current Channel. Each saved Asset takes a
-     * position freed by a removed OrderableAsset of this Channel, in ascending order. This keeps the
-     * kept OrderableAssets of other Channels in their place relative to them. Any remaining Assets
+     * Returns the positions for the Assets saved in the current Store. Each saved Asset takes a
+     * position freed by a removed OrderableAsset of this Store, in ascending order. This keeps the
+     * kept OrderableAssets of other Stores in their place relative to them. Any remaining Assets
      * go after the highest existing position.
      */
     private getPositionsForChannelAssets(
@@ -714,8 +666,8 @@ export class AssetService {
     }
 
     /**
-     * Removes the OrderableAssets of the current Channel. Those of other Channels are not visible in
-     * the current Channel, so they are not part of the input and are kept. See #5629
+     * Removes the OrderableAssets of the current Store. Those of other Stores are not visible in
+     * the current Store, so they are not part of the input and are kept. See #5629
      */
     private async removeExistingOrderableAssets(
         ctx: RequestContext,

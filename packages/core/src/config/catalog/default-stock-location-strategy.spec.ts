@@ -5,11 +5,11 @@ import { RequestContext } from '../../api/common/request-context';
 import { InternalServerError } from '../../common/error/errors';
 import { Injector } from '../../common/injector';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
 import { ensureConfigLoaded } from '../config-helpers';
 
 import { DefaultStockLocationStrategy } from './default-stock-location-strategy';
@@ -62,10 +62,10 @@ describe('DefaultStockLocationStrategy', () => {
         await ensureConfigLoaded();
     });
 
-    function contextWithChannel(trackInventory: boolean, outOfStockThreshold = 0): RequestContext {
+    function contextWithStore(trackInventory: boolean, outOfStockThreshold = 0): RequestContext {
         return new RequestContext({
             apiType: 'shop',
-            channel: new Channel({ id: 1, trackInventory, outOfStockThreshold }),
+            store: new Store({ id: 1, trackInventory, outOfStockThreshold }),
             authorizedAsOwnerOnly: false,
             isAuthorized: true,
             session: {} as any,
@@ -75,7 +75,7 @@ describe('DefaultStockLocationStrategy', () => {
     beforeEach(() => {
         ctx = new RequestContext({
             apiType: 'shop',
-            channel: new Channel({ id: 1, trackInventory: true, outOfStockThreshold: 0 }),
+            store: new Store({ id: 1, trackInventory: true, outOfStockThreshold: 0 }),
             authorizedAsOwnerOnly: false,
             isAuthorized: true,
             session: {} as any,
@@ -89,22 +89,19 @@ describe('DefaultStockLocationStrategy', () => {
      * always runs first (it decides whether anything is tracked); the locked read returns the
      * same rows, so whether the lock was taken is visible only in the call counts, which is
      * exactly what the lock assertions are about. Whether inventory is tracked by default comes
-     * from the Channel of the RequestContext, as does the threshold of a variant which uses the
-     * Channel's, so `channelTrackInventory` and `channelOutOfStockThreshold` replace `ctx`.
+     * from the Store of the RequestContext, as does the threshold of a variant which uses the
+     * Store's, so `storeTrackInventory` and `storeOutOfStockThreshold` replace `ctx`.
      */
     function setUpAllocation(options: {
         trackInventory: GlobalFlag;
-        channelTrackInventory?: boolean;
+        storeTrackInventory?: boolean;
         useGlobalOutOfStockThreshold?: boolean;
         outOfStockThreshold?: number;
-        channelOutOfStockThreshold?: number;
+        storeOutOfStockThreshold?: number;
         stockLevels?: StockLevel[];
     }) {
-        if (options.channelTrackInventory !== undefined || options.channelOutOfStockThreshold !== undefined) {
-            ctx = contextWithChannel(
-                options.channelTrackInventory ?? true,
-                options.channelOutOfStockThreshold,
-            );
+        if (options.storeTrackInventory !== undefined || options.storeOutOfStockThreshold !== undefined) {
+            ctx = contextWithStore(options.storeTrackInventory ?? true, options.storeOutOfStockThreshold);
         }
         const rows = options.stockLevels ?? stockLevels(10, 0);
         const unlockedFind = vi.fn(() => Promise.resolve(rows));
@@ -178,12 +175,12 @@ describe('DefaultStockLocationStrategy', () => {
             expect(result).toEqual([{ location: stockLocation, quantity: 6, tracked: true }]);
         });
 
-        it("uses the Channel's outOfStockThreshold when the variant defers to it", async () => {
+        it("uses the Store's outOfStockThreshold when the variant defers to it", async () => {
             setUpAllocation({
                 trackInventory: GlobalFlag.TRUE,
                 useGlobalOutOfStockThreshold: true,
                 outOfStockThreshold: 0,
-                channelOutOfStockThreshold: 4,
+                storeOutOfStockThreshold: 4,
                 stockLevels: stockLevels(10, 0),
             });
 
@@ -283,10 +280,10 @@ describe('DefaultStockLocationStrategy', () => {
             expect(result).toEqual([{ location: stockLocation, quantity: 5, tracked: false }]);
         });
 
-        it("treats an INHERIT variant as untracked when the Channel's trackInventory is off", async () => {
+        it("treats an INHERIT variant as untracked when the Store's trackInventory is off", async () => {
             const { lockedRead } = setUpAllocation({
                 trackInventory: GlobalFlag.INHERIT,
-                channelTrackInventory: false,
+                storeTrackInventory: false,
                 stockLevels: stockLevels(0, 0),
             });
 
@@ -296,10 +293,10 @@ describe('DefaultStockLocationStrategy', () => {
             expect(result).toEqual([{ location: stockLocation, quantity: 5, tracked: false }]);
         });
 
-        it("treats an INHERIT variant as tracked when the Channel's trackInventory is on", async () => {
+        it("treats an INHERIT variant as tracked when the Store's trackInventory is on", async () => {
             const { lockedRead } = setUpAllocation({
                 trackInventory: GlobalFlag.INHERIT,
-                channelTrackInventory: true,
+                storeTrackInventory: true,
                 stockLevels: stockLevels(2, 0),
             });
 

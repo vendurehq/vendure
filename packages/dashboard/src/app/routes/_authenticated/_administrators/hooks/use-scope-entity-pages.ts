@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api } from '@/vdb/graphql/api.js';
 import { scopeSellersDocument, scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
 import { useLingui } from '@lingui/react/macro';
@@ -31,8 +31,6 @@ export interface UseScopeEntityPagesInput {
     ids: 'ALL' | string[];
     /** Filters the Stores by code (or the default Store by its label), or the Sellers by name. */
     search: string;
-    /** Leaves out the default Store, which a request treats as global while Channel exists. */
-    excludeDefaultStore?: boolean;
 }
 
 /**
@@ -40,15 +38,15 @@ export interface UseScopeEntityPagesInput {
  * listed and the list cannot be read (reading Sellers needs ReadSeller), they are still listed,
  * named by id.
  */
-export function useScopeEntityPages({ kind, ids, search, excludeDefaultStore }: UseScopeEntityPagesInput) {
+export function useScopeEntityPages({ kind, ids, search }: UseScopeEntityPagesInput) {
     const { t } = useLingui();
     const debouncedSearch = useDebounce(search, 250);
-    const defaultStoreLabel = t`Default channel`;
+    const defaultStoreLabel = t`Default store`;
     const pageAll = ids === 'ALL';
     const enabled = !!kind && (pageAll || ids.length > 0);
 
     const query = useInfiniteQuery({
-        queryKey: ['scopeOptions', kind, ids, debouncedSearch, !!excludeDefaultStore],
+        queryKey: ['scopeOptions', kind, ids, debouncedSearch],
         queryFn: async ({ pageParam }) => {
             const term = debouncedSearch.trim();
             const idFilter = pageAll ? {} : { id: { in: ids } };
@@ -72,9 +70,7 @@ export function useScopeEntityPages({ kind, ids, search, excludeDefaultStore }: 
                     sort: { code: 'ASC' },
                     filter: {
                         ...idFilter,
-                        ...storeSearchFilter(term, defaultStoreLabel, DEFAULT_CHANNEL_CODE, {
-                            excludeDefaultStore,
-                        }),
+                        ...storeSearchFilter(term, defaultStoreLabel, V3_DEFAULT_CHANNEL_CODE),
                     },
                 },
             });
@@ -82,7 +78,7 @@ export function useScopeEntityPages({ kind, ids, search, excludeDefaultStore }: 
                 totalItems: stores.totalItems,
                 items: stores.items.map(s => ({
                     scope: storeScope(s.id),
-                    label: s.code === DEFAULT_CHANNEL_CODE ? defaultStoreLabel : s.code,
+                    label: s.code === V3_DEFAULT_CHANNEL_CODE ? defaultStoreLabel : s.code,
                 })),
             };
         },

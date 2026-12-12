@@ -74,8 +74,6 @@ export interface SearchSqlDialect {
      * it compute the expression once. Postgres and SQLite do. MySQL and MariaDB have no such hint.
      */
     materializedCte?: boolean;
-    /** An extra condition on a Store's search which lets the database use its text index */
-    ownerCondition?(col: (name: string) => string, param: (value: unknown) => string, storeId: ID): string;
 }
 
 /**
@@ -186,11 +184,6 @@ export abstract class SqlSearchStrategy implements SearchStrategy {
             const match = this.dialect.term(term, si, param);
             where.push(match.condition);
             score = match.score;
-            const ownerCondition =
-                market && ctx.store && this.dialect.ownerCondition?.(si, param, ctx.store.id);
-            if (ownerCondition) {
-                where.push(ownerCondition);
-            }
         }
         const childExists = (entity: new () => any, column: string, ids: ID[]) =>
             `EXISTS (SELECT 1 FROM ${table(entity)} c WHERE c.${e('productId')} = ${si('productId')} ` +

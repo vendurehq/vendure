@@ -22,7 +22,6 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import type { TaxOrigin } from '../../config/tax/tax-zone-strategy';
 import { findTablesOwnedBy } from '../../connection/owner-metadata';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { Listing } from '../../entity/listing/listing.entity';
 import { Country } from '../../entity/region/country.entity';
 import { Role } from '../../entity/role/role.entity';
@@ -83,7 +82,7 @@ export class SellerService {
      * @description
      * Lists the Sellers the active user may see: every Seller for a user who holds one of the
      * `permissions` globally, and otherwise the Sellers they hold one for, and those of the
-     * Channels whose Store they hold one on. The totals and the pagination count only the
+     * Stores they hold one on. The totals and the pagination count only the
      * visible rows. A context with no active user is not restricted.
      *
      * @since 4.0.0
@@ -104,18 +103,6 @@ export class SellerService {
                             visibleSellerIds: visible.sellerIds,
                         });
                     }
-                    if (visible.storeIds.length) {
-                        // A Store has the id of its Channel, which names the Seller
-                        visibleQb.orWhere(
-                            `${qb.alias}.id IN ${qb
-                                .subQuery()
-                                .select('visibleChannel.sellerId')
-                                .from(Channel, 'visibleChannel')
-                                .where('visibleChannel.id IN (:...visibleStoreIds)')
-                                .getQuery()}`,
-                            { visibleStoreIds: visible.storeIds },
-                        );
-                    }
                 }),
             );
         }
@@ -128,8 +115,8 @@ export class SellerService {
      * Returns the Seller with the given id if visible in the current context.
      *
      * On the Admin API (or when `options.permissions` is specified), visibility follows the same
-     * scope rules as {@link findAllVisible}: global permission, permission on the Seller itself,
-     * or permission on a Store whose Channel names the Seller. Pass `{ includeListedStores: true }`
+     * scope rules as {@link findAllVisible}: global permission or permission on the Seller itself.
+     * Pass `{ includeListedStores: true }`
      * for entity field resolvers (such as `Listing.seller` and `Order.seller`) or Store-scoped
      * `taxOrigins` updates where a Store in which the Seller has a Listing may also read the Seller.
      */
@@ -206,8 +193,7 @@ export class SellerService {
 
     /**
      * Whether the Seller is within the active user's visible scopes for the given permissions.
-     * Matches `findAllVisible()`: global permission, permission on the Seller itself, or
-     * permission on a Store whose Channel names the Seller. When `includeListedStores` is true
+     * Matches `findAllVisible()`: global permission or permission on the Seller itself. When `includeListedStores` is true
      * (used by entity field resolvers such as `Listing.seller` and `Order.seller`, and for
      * Store-scoped `taxOrigins` updates), a Store where the Seller has a Listing also counts.
      */
@@ -224,18 +210,10 @@ export class SellerService {
         if (visible.sellerIds.some(id => idsAreEqual(id, sellerId))) {
             return true;
         }
-        if (visible.storeIds.length) {
-            const onChannel = await this.connection.getRepository(ctx, Channel).exists({
-                where: { id: In(visible.storeIds), sellerId },
+        if (includeListedStores && visible.storeIds.length) {
+            return this.connection.getRepository(ctx, Listing).exists({
+                where: { storeId: In(visible.storeIds), sellerId },
             });
-            if (onChannel) {
-                return true;
-            }
-            if (includeListedStores) {
-                return this.connection.getRepository(ctx, Listing).exists({
-                    where: { storeId: In(visible.storeIds), sellerId },
-                });
-            }
         }
         return false;
     }
@@ -244,7 +222,7 @@ export class SellerService {
      * Enforces scope editability upfront before updating a Seller:
      * - A Seller context may only edit its own Seller.
      * - Base fields (`name`, `countryCode`, `translations`, `customFields`) require `UpdateSeller`
-     *   globally, for that Seller, or on a Store whose Channel names that Seller.
+     *   globally or for that Seller.
      * - A `taxOrigins`-only update may also be performed by a Store admin of a Store where the
      *   Seller sells (has a Listing); `setTaxOrigins()` restricts each Market to that Store.
      */
@@ -291,22 +269,15 @@ export class SellerService {
                 }),
             };
         }
-        // Listing.seller uses RESTRICT and Channel.seller uses NO ACTION, so a Seller still
-        // referenced by either cannot be deleted. Query through the transaction manager (like
-        // findTablesOwnedBy) so any ctx-scoped access control cannot hide referencing rows.
-        const manager = this.connection.getRepository(ctx, Seller).manager;
-        const referencingTables: string[] = [];
-        for (const entity of [Listing, Channel]) {
-            const repository = manager.getRepository(entity);
-            if (await repository.exists({ where: { sellerId: id } })) {
-                referencingTables.push(repository.metadata.tableName);
-            }
-        }
-        if (referencingTables.length) {
+        // Listing.seller uses RESTRICT, so a Seller which still has Listings cannot be deleted.
+        // Query through the transaction manager (like findTablesOwnedBy) so any ctx-scoped access
+        // control cannot hide the Listings.
+        const listings = this.connection.getRepository(ctx, Seller).manager.getRepository(Listing);
+        if (await listings.exists({ where: { sellerId: id } })) {
             return {
                 result: DeletionResult.NOT_DELETED,
                 message: ctx.translate('message.cannot-delete-seller-with-references', {
-                    tables: referencingTables.join(', '),
+                    tables: listings.metadata.tableName,
                 }),
             };
         }

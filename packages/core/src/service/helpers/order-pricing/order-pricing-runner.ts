@@ -534,7 +534,7 @@ function requestPricingCache(ctx: RequestContext): Map<string, OrderPricingRunRe
  * A stable hash of everything a pricing run reads: the lines with their
  * prices, quotes, adjustments, charges, tax lines and custom fields; the shipping lines and surcharges with
  * theirs; coupon codes, addresses, customer, tax target and the Order's custom fields; the
- * channel, currency and price basis of the request; and the run's reason, options, changed lines,
+ * store, currency and price basis of the request; and the run's reason, options, changed lines,
  * shipping selection, candidate promotions and previous values.
  */
 export function orderPricingFingerprint(

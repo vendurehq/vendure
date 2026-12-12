@@ -5,7 +5,6 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RequestContextCacheService } from '../../cache/request-context-cache.service';
-import { Channel } from '../../entity/channel/channel.entity';
 import { OrderLine } from '../../entity/order-line/order-line.entity';
 import { Order } from '../../entity/order/order.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -17,12 +16,6 @@ describe('StockReservationService DataLoader batching', () => {
     function createCtx() {
         return new RequestContext({
             apiType: 'shop',
-            channel: new Channel({
-                id: 1,
-                defaultCurrencyCode: CurrencyCode.USD,
-                pricesIncludeTax: false,
-                outOfStockThreshold: 0,
-            }),
             store: new Store({ id: 1, outOfStockThreshold: 0 }),
             authorizedAsOwnerOnly: false,
             languageCode: LanguageCode.en,

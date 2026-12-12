@@ -12,16 +12,11 @@ import {
     CollectionStore,
     FacetStore,
     FacetValueStore,
-    OrderChannel,
-    PaymentMethodChannel,
     ProductOptionStore,
     ProductOptionGroupStore,
     ProductStore,
-    PromotionChannel,
-    ShippingMethodChannel,
     StockLocationStore,
 } from './channel-assignment/channel-assignment.entities';
-import { Channel } from './channel/channel.entity';
 import { CollectionAsset } from './collection/collection-asset.entity';
 import { CollectionTranslation } from './collection/collection-translation.entity';
 import { Collection } from './collection/collection.entity';
@@ -119,7 +114,6 @@ export const coreEntitiesMap = {
     AuthenticationMethod,
     Cancellation,
     CancellationLine,
-    Channel,
     Collection,
     CollectionAsset,
     CollectionTranslation,
@@ -168,13 +162,9 @@ export const coreEntitiesMap = {
     CollectionStore,
     FacetStore,
     FacetValueStore,
-    OrderChannel,
-    PaymentMethodChannel,
     ProductStore,
     ProductOptionStore,
     ProductOptionGroupStore,
-    PromotionChannel,
-    ShippingMethodChannel,
     StockLocationStore,
     ProductVariantTranslation,
     Promotion,

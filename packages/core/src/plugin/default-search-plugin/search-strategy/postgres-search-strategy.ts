@@ -48,8 +48,6 @@ export class PostgresSearchStrategy extends SqlSearchStrategy {
         boolOr: expression => `bool_or(${expression})`,
         jsonPairs: (id, count) => `json_agg(json_build_array(${id}, ${count}))`,
         nameOrder: expression => expression,
-        ownerCondition: (col, param, storeId: ID) =>
-            `COALESCE(${col('ownerStoreId')}, ${param(this.ownerSentinel)}) IN (${param(this.ownerSentinel)}, ${param(storeId)})`,
     };
 
     async init(injector: Injector) {

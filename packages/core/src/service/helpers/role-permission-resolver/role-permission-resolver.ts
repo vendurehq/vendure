@@ -12,7 +12,6 @@ import { permissionAppliesAt } from '../../../common/permission-scopes';
 import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
-    UserChannelPermissions,
     UserSellerPermissions,
     UserStorePermissions,
 } from '../../../config/session-cache/session-cache-strategy';
@@ -21,7 +20,7 @@ import { CustomerStore } from '../../../entity/customer-store/customer-store.ent
 import { Customer } from '../../../entity/customer/customer.entity';
 import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
 import { Store } from '../../../entity/store/store.entity';
-import { ChannelService } from '../../services/channel.service';
+import { StoreService } from '../../services/store.service';
 
 /**
  * @description
@@ -182,52 +181,14 @@ export class RolePermissionResolver {
     }
 
     /**
-     * @description
-     * Expands {@link ResolvedUserPermissions} into a plain per-Store array, for the deprecated
-     * `CurrentUser.channels` field: every Store the User holds permissions in, with the global
-     * permissions applied to all Stores. A User with global permissions is therefore listed on
-     * every Store, which reads every Store. Each entry has the id and code of the Store, and the
-     * token of its default SalesChannel. `CurrentUser.scopes` gives the same information without
-     * the expansion. The Seller entries are not listed.
-     */
-    async expandGlobalPermissions(
-        resolved: ResolvedUserPermissions,
-        ctx?: RequestContext,
-    ): Promise<UserChannelPermissions[]> {
-        const hasGlobal = resolved.globalPermissions.length > 0;
-        if (!hasGlobal && resolved.storePermissions.length === 0) {
-            return [];
-        }
-        const stores = await this.getRepository(ctx, Store).find({
-            ...(hasGlobal ? {} : { where: { id: In(resolved.storePermissions.map(e => e.storeId)) } }),
-            relations: { defaultSalesChannel: true },
-        });
-        const byStoreId = new Map(resolved.storePermissions.map(e => [String(e.storeId), e.permissions]));
-        return stores
-            .map(store => ({
-                id: store.id,
-                token: store.defaultSalesChannel?.token ?? '',
-                code: store.code,
-                permissions: unique([
-                    ...(byStoreId.get(String(store.id)) ?? []),
-                    ...resolved.globalPermissions,
-                ]),
-            }))
-            .sort((a, b) => (a.id < b.id ? -1 : 1));
-    }
-
-    /**
      * The Store of an installation which has exactly one, with its pool id, from the per-process
-     * caches of the ChannelService. It is resolved lazily: the ChannelService depends on the
+     * caches of the StoreService. It is resolved lazily: the StoreService depends on the
      * RoleService, which depends on this resolver.
      */
     private async getOnlyStore(ctx: RequestContext | undefined): Promise<Store | undefined> {
-        const channelService = this.moduleRef.get(ChannelService, { strict: false });
-        const onlyStoreId = await channelService.getOnlyStoreId(ctx);
-        // TODO(v4-channels P11-2): getStoreMirror() takes the Store id, which is its Channel's id
-        return onlyStoreId != null
-            ? (await channelService.getStoreMirror(ctx, onlyStoreId)).store
-            : undefined;
+        const storeService = this.moduleRef.get(StoreService, { strict: false });
+        const onlyStoreId = await storeService.getOnlyStoreId(ctx);
+        return onlyStoreId != null ? (await storeService.getStoreScope(ctx, onlyStoreId)).store : undefined;
     }
 
     private getRepository<T extends ObjectLiteral>(ctx: RequestContext | undefined, target: ObjectType<T>) {

@@ -198,7 +198,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
     let eventBus: import('../../event-bus/index').EventBus;
     let stockMovementService: import('../../service/index').StockMovementService;
     let stockLevelService: import('../../service/index').StockLevelService;
-    let channelService: import('../../service/services/channel.service').ChannelService;
     let requestContextService: import('../../service/helpers/request-context/request-context.service').RequestContextService;
     let historyService: import('../../service/index').HistoryService;
     let orderSplitter: import('../../service/index').OrderSplitter;
@@ -308,7 +307,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                 m => m.ProductVariantService,
             );
             const OrderService = await import('../../service/index.js').then(m => m.OrderService);
-            const ChannelService = await import('../../service/index.js').then(m => m.ChannelService);
             const RequestContextService = await import('../../service/index.js').then(
                 m => m.RequestContextService,
             );
@@ -318,7 +316,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
             eventBus = injector.get(EventBus);
             stockMovementService = injector.get(StockMovementService);
             stockLevelService = injector.get(StockLevelService);
-            channelService = injector.get(ChannelService);
             requestContextService = injector.get(RequestContextService);
             historyService = injector.get(HistoryService);
             orderSplitter = injector.get(OrderSplitter);
@@ -397,7 +394,6 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                     fromState === 'AddingItems'
                 ) {
                     const failingLines = await orderService.checkOrderLines(ctx, order);
-                    // TODO(v4-channels P6-6): provisional: no saleable stock fails the line check, giving OrderLinesNotPurchasableError, not the stock message.
                     // Without the stock requirement, a line with no saleable stock does not block
                     const blockingLines =
                         options.arrangingPaymentRequiresStock === false
@@ -441,8 +437,8 @@ export function configureDefaultOrderProcess(options: DefaultOrderProcessOptions
                         toState,
                         order,
                     );
-                    // Judged in the Order's Channel, not the Channel of whoever transitions it.
-                    // The lock is taken in the same Channel, so it covers exactly the variants
+                    // Judged in the Order's Store, not the Store of whoever transitions it.
+                    // The lock is taken in the same Store, so it covers exactly the variants
                     // the check below treats as tracked.
                     const stockCtx = await requestContextService.forOrder(ctx, order.id);
                     if (lockStockLevels) {

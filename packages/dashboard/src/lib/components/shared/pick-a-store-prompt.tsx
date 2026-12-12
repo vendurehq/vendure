@@ -5,7 +5,7 @@ import {
     DropdownMenuItem,
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
 import { ScopeStore } from '@/vdb/providers/scope-provider.js';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -43,7 +43,7 @@ export function PickAStorePrompt({ variant = 'inline', message }: Readonly<PickA
     const { stores, setScope } = useScope();
     const text = message ?? <Trans>Pick a Store to see prices</Trans>;
     const labelOf = (store: ScopeStore) =>
-        store.code === DEFAULT_CHANNEL_CODE ? t`Default channel` : store.code;
+        store.code === V3_DEFAULT_CHANNEL_CODE ? t`Default store` : store.code;
     const pick = (store: ScopeStore) => setScope({ kind: 'STORE', storeId: store.id });
     const loadMore = stores.hasNextPage ? (
         <Button

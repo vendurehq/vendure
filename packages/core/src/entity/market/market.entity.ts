@@ -19,10 +19,8 @@ import { Zone } from '../zone/zone.entity';
  * languages, the tax settings and the default tax and shipping {@link Zone}s of that region.
  * Selling into one region in two currencies takes two Markets.
  *
- * Part of the v4 Channel redesign. While {@link Channel} still exists, the {@link ChannelService}
- * keeps one Market per Channel with the Channel's default currency: the default Market of the
- * Channel's Store (see `Store.defaultMarket`). Further Markets of a Store are created with the
- * {@link MarketService}. Each request is in one Market of its Store, which the
+ * Each Store has a default Market (see `Store.defaultMarket`), and further Markets are created
+ * with the {@link MarketService}. Each request is in one Market of its Store, which the
  * {@link MarketResolutionStrategy} picks. Prices and taxes don't read the Market yet.
  *
  * @docsCategory entities

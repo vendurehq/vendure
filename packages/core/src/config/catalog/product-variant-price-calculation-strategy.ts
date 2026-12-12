@@ -45,7 +45,7 @@ export interface ProductVariantPriceCalculationArgs {
     /**
      * @description
      * Whether `inputPrice` includes tax: the `pricesIncludeTax` of the PriceList it comes from. When
-     * it is not passed, or the list has no setting, the setting of the active Channel applies.
+     * it is not passed, or the list has no setting, the setting of the active Store applies.
      *
      * @since 4.0.0
      */

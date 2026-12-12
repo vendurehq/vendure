@@ -3,7 +3,7 @@
 // of the v4 nightly identity scope helper, with pools in place of identity scopes.
 import { QueryRunner } from 'typeorm';
 
-import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
 
 import { qualifiedTableName } from './migration-sql';
 import { loadV3Channels, V3_DEFAULT_CHANNEL_CODE, V3Channel } from './v3-channels';

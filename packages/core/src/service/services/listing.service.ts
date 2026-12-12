@@ -41,8 +41,6 @@ import { resolveStoreOfInput } from '../helpers/utils/store-of-input';
  * The shop's own Listing of a variant is written through the variant's `enabledInChannel`, as
  * before, and not through this service.
  *
- * Part of the v4 Channel redesign: Store, Market and SalesChannel.
- *
  * @docsCategory services
  * @since 4.0.0
  */
@@ -174,7 +172,7 @@ export class ListingService {
      * `enabledInChannel` instead.
      *
      * Approving is refused when the variant's Product is not yet in the Store and one of its slugs
-     * is taken there (`error.slug-conflict-in-channel`).
+     * is taken there (`error.slug-conflict-in-store`).
      *
      * Approving is not refused when a Promotion of the Seller shares a coupon code with one of the
      * Store's: the store check warns of it (`store.channel.seller-coupon-code-clash`), and the

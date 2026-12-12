@@ -50,8 +50,8 @@ export type CatalogLinksLookup = (owner: CatalogLinkOwner, ownerId: ID) => Promi
 /**
  * @description
  * Finds the gates of the request's Market and SalesChannel. A context with neither, such as one
- * built by hand from a Channel, has no gates. Whether the Market and SalesChannel have lists is
- * read with `lookup`, such as `ChannelService.hasCatalogLinks()`, which caches it, or else from the
+ * built by hand from a Store, has no gates. Whether the Market and SalesChannel have lists is
+ * read with `lookup`, such as `StoreService.hasCatalogLinks()`, which caches it, or else from the
  * database.
  *
  * @internal

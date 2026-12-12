@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import { CurrencyCode, PriceListEntryType } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { CustomFieldsObject, ID } from '@vendure/common/lib/shared-types';
 import { In, IsNull, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
@@ -11,14 +10,13 @@ import { Market } from '../../../entity/market/market.entity';
 import { PriceListEntry } from '../../../entity/price-list/price-list-entry.entity';
 import { PriceList } from '../../../entity/price-list/price-list.entity';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
-import { Store } from '../../../entity/store/store.entity';
 import { EventBus } from '../../../event-bus/event-bus';
 import { PriceListEntryEvent } from '../../../event-bus/events/price-list-entry-event';
 import { CustomFieldRelationService } from '../custom-field-relation/custom-field-relation.service';
 import { canActForSeller } from '../seller-access/seller-access';
-import { newGlobalDefaultPriceList } from '../store-mirror/base-price-lists';
-import { isWriteConflict } from '../store-mirror/store-mirror';
+import { isWriteConflict } from '../utils/is-write-conflict';
 
+import { newGlobalDefaultPriceList } from './base-price-lists';
 import {
     GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX,
     globalDefaultPriceListCode,
@@ -57,7 +55,7 @@ export type PriceOwner = { storeId: ID | null; sellerId?: ID | null };
  * * In a Store, those are the Store's base lists, one per currency.
  * * In a global context, a global Product's prices are the global default lists, one per currency
  *   with the code `default-<currency>`. Each is created on its first write: public, priority 0, with
- *   no Markets, and with the `pricesIncludeTax` of the default Store's default Market. A Store's Product is priced
+ *   no Markets, and with the `pricesIncludeTax` of the oldest Market which sells in the currency. A Store's Product is priced
  *   in its owner Store's base lists, since global lists don't apply to it.
  *
  * Each write publishes a {@link PriceListEntryEvent}.
@@ -74,7 +72,8 @@ export class BasePriceService {
 
     /**
      * @description
-     * Sets the base price of the variant in a currency, by default the currency of the context. With
+     * Sets the base price of the variant in a currency, by default the currency of the context. A
+     * global context without a Store has none, and refuses a price without a currency. With
      * `storeId`, the price is set in that Store's base list, otherwise in the lists of the context.
      */
     async setPrice(
@@ -83,6 +82,9 @@ export class BasePriceService {
         input: { price: number; currencyCode?: CurrencyCode; customFields?: CustomFieldsObject },
         storeId?: ID,
     ): Promise<PriceListEntry> {
+        if (input.currencyCode == null && !ctx.currencyCode && ctx.isGlobal && !ctx.store) {
+            throw new UserInputError('error.global-price-needs-currency-code');
+        }
         const currencyCode = input.currencyCode ?? ctx.requireCurrencyCode();
         const owner = storeId != null ? { storeId } : await this.getPriceOwner(ctx, productVariantId);
         const list = await this.getWritableList(ctx, owner, currencyCode);
@@ -155,8 +157,15 @@ export class BasePriceService {
     /**
      * @description
      * The base prices of the variants in the lists of the context, in every currency, in one query.
+     * With `withGlobalDefaults`, a Store context also reads the global default lists for the
+     * variants of global Products, in the currencies for which the Store's base list has no price:
+     * the prices which the Store's catalog falls back to.
      */
-    async getPrices(ctx: RequestContext, productVariantIds: ID[]): Promise<Map<string, BasePrice[]>> {
+    async getPrices(
+        ctx: RequestContext,
+        productVariantIds: ID[],
+        options: { withGlobalDefaults?: boolean } = {},
+    ): Promise<Map<string, BasePrice[]>> {
         const result = new Map<string, BasePrice[]>(productVariantIds.map(id => [String(id), []]));
         if (!productVariantIds.length) {
             return result;
@@ -210,6 +219,21 @@ export class BasePriceService {
                     'list.ownerStoreId IS NULL AND list.isBase = :yes AND list.ownerSellerId = :sellerId',
                     { yes: true, sellerId: ctx.sellerId },
                 );
+            } else if (options.withGlobalDefaults) {
+                qb.innerJoin('entry.productVariant', 'variant')
+                    .innerJoin('variant.product', 'product')
+                    .andWhere(
+                        '((list.ownerSellerId IS NULL AND list.isBase = :yes AND list.ownerStoreId = :storeId) OR ' +
+                            '(product.ownerStoreId IS NULL AND product.ownerSellerId IS NULL AND ' +
+                            'list.ownerStoreId IS NULL AND list.ownerSellerId IS NULL AND list.isBase = :no AND ' +
+                            'list.code LIKE :defaultCode))',
+                        {
+                            yes: true,
+                            no: false,
+                            storeId: ctx.storeId,
+                            defaultCode: `${GLOBAL_DEFAULT_PRICE_LIST_CODE_PREFIX}%`,
+                        },
+                    );
             } else {
                 qb.andWhere(
                     'list.ownerSellerId IS NULL AND list.isBase = :yes AND list.ownerStoreId = :storeId',
@@ -229,7 +253,18 @@ export class BasePriceService {
                 ) {
                     continue;
                 }
-                result.get(String(entry.productVariantId))?.push({
+                const prices = result.get(String(entry.productVariantId));
+                const sameCurrency = options.withGlobalDefaults
+                    ? prices?.findIndex(p => p.currencyCode === entry.priceList.currencyCode)
+                    : undefined;
+                if (prices && sameCurrency != null && sameCurrency >= 0) {
+                    // The Store's own price wins over the global one
+                    if (entry.priceList.ownerStoreId == null) {
+                        continue;
+                    }
+                    prices.splice(sameCurrency, 1);
+                }
+                prices?.push({
                     productVariantId: entry.productVariantId,
                     currencyCode: entry.priceList.currencyCode,
                     price: entry.price as number,
@@ -324,27 +359,20 @@ export class BasePriceService {
     }
 
     /**
-     * The tax basis of a new global default list: the `pricesIncludeTax` of the default Market of
-     * the default Store, as for the other global default lists. `undefined` if no Market sells in
-     * the currency.
+     * The tax basis of a new global default list: the `pricesIncludeTax` of the oldest Market which
+     * sells in the currency, which on a fresh install is the default Market of the first Store.
+     * `undefined` if no Market sells in the currency.
      */
     private async globalListPricesIncludeTax(
         ctx: RequestContext,
         currencyCode: CurrencyCode,
     ): Promise<boolean | undefined> {
-        const inCurrency = await this.connection.getRepository(ctx, Market).findOne({
+        const oldest = await this.connection.getRepository(ctx, Market).findOne({
             where: { currencyCode },
-            order: { id: 'ASC' },
+            order: { createdAt: 'ASC', id: 'ASC' },
             select: { id: true, pricesIncludeTax: true },
         });
-        if (!inCurrency) {
-            return undefined;
-        }
-        const defaultStore = await this.connection.getRepository(ctx, Store).findOne({
-            where: { code: DEFAULT_CHANNEL_CODE },
-            relations: { defaultMarket: true },
-        });
-        return defaultStore?.defaultMarket?.pricesIncludeTax ?? inCurrency.pricesIncludeTax;
+        return oldest ? Boolean(oldest.pricesIncludeTax) : undefined;
     }
 
     /**

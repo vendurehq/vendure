@@ -317,7 +317,7 @@ function generateCustomFieldResolvers(
                     }
                     const eagerEntity = source[fieldDef.name];
                     // If the relation was loaded with the entity (eager, or joined by the query), reuse it and
-                    // translate it. The load applied no Channel, soft-deletion or `enabled` filter, so the
+                    // translate it. The load applied no Store, soft-deletion or `enabled` filter, so the
                     // value is first filtered to what the caller may see.
                     if (eagerEntity != null) {
                         try {

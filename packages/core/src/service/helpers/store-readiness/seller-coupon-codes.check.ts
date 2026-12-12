@@ -1,28 +1,28 @@
 import { COMMAND_EXIT_CODES, defineError } from '@vendure/common/lib/command';
 
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Listing, ListingStatus } from '../../../entity/listing/listing.entity';
 import { Promotion } from '../../../entity/promotion/promotion.entity';
 import { Seller } from '../../../entity/seller/seller.entity';
+import { Store } from '../../../entity/store/store.entity';
 
 import {
-    ChannelReadinessInput,
     StoreReadinessFinding,
+    StoreReadinessInput,
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
 
 export const sellerCouponCodeClash = defineError<{
-    channel: Channel;
+    store: Store;
     sellerName: string;
     couponCode: string;
 }>({
-    code: 'store.channel.seller-coupon-code-clash',
+    code: 'store.seller-coupon-code-clash',
     exit: COMMAND_EXIT_CODES.failed,
-    message: ({ channel, sellerName, couponCode }) =>
+    message: ({ store, sellerName, couponCode }) =>
         `The coupon code "${couponCode}" of a promotion of seller "${sellerName}" is also the coupon ` +
-        `code of a promotion of channel "${channel.code}". While the channel's promotion is ` +
+        `code of a promotion of store "${store.code}". While the store's promotion is ` +
         `enabled, a customer who enters the code gets it, not the seller's.`,
 });
 
@@ -34,7 +34,7 @@ export const sellerCouponCodeClash = defineError<{
  * of a soft-deleted Seller are left out.
  */
 export async function checkSellerCouponCodes(
-    { ctx, channel, storeId }: ChannelReadinessInput,
+    { ctx, store, storeId }: StoreReadinessInput,
     connection: TransactionalConnection,
 ): Promise<StoreReadinessFinding[]> {
     const qb = connection.getRepository(ctx, Promotion).createQueryBuilder('sellerPromotion');
@@ -70,8 +70,8 @@ export async function checkSellerCouponCodes(
         toFinding(
             sellerCouponCodeClash,
             StoreReadinessSeverity.WARNING,
-            { channel, sellerName, couponCode },
-            { channelId: channel.id, dashboardUrl: '/promotions' },
+            { store, sellerName, couponCode },
+            { storeId: store.id, dashboardUrl: '/promotions' },
         ),
     );
 }

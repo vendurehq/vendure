@@ -2,43 +2,37 @@ import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, EntityMetadata, In } from 'typeorm';
 
-import { InternalServerError } from '../../../common/error/errors';
-import { idsAreEqual } from '../../../common/utils';
-import { Logger } from '../../../config/logger/vendure-logger';
-import { escapeTablePath } from '../../../connection/escape-table-path';
-import { findTablesOwnedBy, findTablesWithStoreRecords } from '../../../connection/owner-metadata';
-import { CustomerPool } from '../../../entity/customer-pool/customer-pool.entity';
-import { Market } from '../../../entity/market/market.entity';
-import { Order } from '../../../entity/order/order.entity';
-import { PriceList } from '../../../entity/price-list/price-list.entity';
-import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
-import { SalesChannel } from '../../../entity/sales-channel/sales-channel.entity';
+import { InternalServerError } from '../common/error/errors';
+import { idsAreEqual } from '../common/utils';
+import { DEFAULT_CUSTOMER_POOL_CODE } from '../common/constants';
+import { Logger } from '../config/logger/vendure-logger';
+import { escapeTablePath } from '../connection/escape-table-path';
+import { findTablesOwnedBy, findTablesWithStoreRecords } from '../connection/owner-metadata';
+import { CustomerPool } from '../entity/customer-pool/customer-pool.entity';
+import { Market } from '../entity/market/market.entity';
+import { Order } from '../entity/order/order.entity';
+import { PriceList } from '../entity/price-list/price-list.entity';
+import { RoleAssignment } from '../entity/role-assignment/role-assignment.entity';
+import { SalesChannel } from '../entity/sales-channel/sales-channel.entity';
 import {
     MirroredChannel,
     mirroredColumns,
     MirrorEntityName,
     mirrorValues,
-} from '../../../entity/store/store-mirror-columns';
-import { Store } from '../../../entity/store/store.entity';
-import { escTable, qualifiedTableName } from '../../../migration-utils/migration-sql';
-import { loadMirroredChannels } from '../../../migration-utils/v3-channels';
-import { copyLegacyCatalogAssignmentsOfChannels } from '../../../migration-utils/v4_0_stores_catalog_rows';
+} from './store-mirror-columns';
+import { Store } from '../entity/store/store.entity';
+import { escTable, qualifiedTableName } from './migration-sql';
+import { loadMirroredChannels } from './v3-channels';
+import { copyLegacyCatalogAssignmentsOfChannels } from './v4_0_stores_catalog_rows';
 
 import {
     deletePriceListsOfStores,
     findBaseListDrift,
     removeMarketsFromPriceLists,
     writeBaseLists,
-} from './base-price-lists';
+} from '../service/helpers/price-list/base-price-lists';
 import { withoutPureSellerChannels } from './seller-channel-record';
-import { markMirrorRows } from './store-mirror-guard';
 
-/**
- * The code of the CustomerPool which every mirrored Store is on.
- *
- * @internal
- */
-export const DEFAULT_CUSTOMER_POOL_CODE = 'default';
 
 /**
  * The fields of the Channel inputs which a mirrored column takes its value from. An update of a
@@ -932,8 +926,6 @@ async function insertWithIds(
 ): Promise<void> {
     const metadata = manager.connection.getMetadata(entity);
     const columns = Object.keys(rows[0]);
-    // Lets these rows past the StoreMirrorInsertGuard, which rejects every other insert.
-    markMirrorRows(rows);
     await manager
         .createQueryBuilder()
         .insert()
@@ -957,24 +949,5 @@ async function advancePostgresSequence(manager: EntityManager, metadata: EntityM
         `SELECT setval(seq, GREATEST((SELECT MAX(${id}) FROM ${table}), COALESCE(pg_sequence_last_value(seq::regclass), 1)))
          FROM (SELECT pg_get_serial_sequence($1, $2) AS seq) s WHERE seq IS NOT NULL`,
         [table, primary.databaseName],
-    );
-}
-
-/**
- * The errors with which a database rejects a transaction which raced another one writing the same
- * rows: a unique violation (Postgres, MySQL and MariaDB, SQLite), a deadlock (Postgres, MySQL and
- * MariaDB), and MariaDB's "Record has changed since last read" under snapshot isolation.
- *
- * @internal
- */
-export function isWriteConflict(e: unknown): boolean {
-    const error = e as { message?: string; driverError?: unknown };
-    const driverError = (error?.driverError ?? error) as { code?: string; errno?: number };
-    return (
-        ['23505', '40P01', '40001', 'ER_DUP_ENTRY', 'ER_LOCK_DEADLOCK', 'ER_CHECKREAD'].includes(
-            driverError?.code ?? '',
-        ) ||
-        [1062, 1213, 1020].includes(driverError?.errno ?? 0) ||
-        /UNIQUE constraint failed|duplicate key/i.test(error?.message ?? '')
     );
 }

@@ -49,7 +49,7 @@ export interface StockLevelReadOptions {
      * locks (SQLite and SQL.js) fall back to an unlocked read.
      *
      * The lock covers every StockLevel row of the ProductVariant, whatever its
-     * {@link StockLocation} or Channel, because that is the set the figures are derived from.
+     * {@link StockLocation} or Store, because that is the set the figures are derived from.
      * Two checkouts of the same variant therefore wait for each other even when they draw on
      * different stock locations, which {@link MultiChannelStockLocationStrategy} otherwise
      * treats as independent.
@@ -278,7 +278,9 @@ export class StockLevelService {
     /**
      * @description
      * Returns the available stock (on hand and allocated) for the given {@link ProductVariant}. This is determined
-     * by the configured {@link StockLocationStrategy}.
+     * by the configured {@link StockLocationStrategy}, from the levels in the locations which serve
+     * the context (see `StockLocationService.getUsableStockLocationIds()`). A global context without
+     * a Store makes no sales, and counts the levels in every location.
      *
      * Pass `{ lockStockLevels: true }` when the caller is about to allocate stock based on the
      * returned figures. This takes a write lock on the underlying StockLevel rows which is held
@@ -304,24 +306,27 @@ export class StockLevelService {
             options?.productVariant?.trackInventory != null
                 ? options.productVariant
                 : await this.getVariantTrackingLoader(ctx).load(productVariantId);
-        const usableIds = await this.stockLocationService.getUsableStockLocationIds(
-            ctx,
-            options?.sellerId ?? null,
-        );
+        // A global context without a Store makes no sales: it counts the stock of every location
+        const usableIds =
+            ctx.isGlobal && !ctx.store && !ctx.isSellerContext
+                ? undefined
+                : await this.stockLocationService.getUsableStockLocationIds(ctx, options?.sellerId ?? null);
         return stockLocationStrategy.getAvailableStock(
             ctx,
             productVariantId,
-            stockLevels.filter(level => usableIds.some(id => idsAreEqual(id, level.stockLocationId))),
+            usableIds
+                ? stockLevels.filter(level => usableIds.some(id => idsAreEqual(id, level.stockLocationId)))
+                : stockLevels,
             productVariant,
         );
     }
 
     /**
      * @description
-     * Whether the ProductVariant can be sold without limit in the active Channel: at least one
+     * Whether the ProductVariant can be sold without limit in the active Store: at least one
      * StockLevel the StockLocationStrategy counts does not track inventory (or there is none and
-     * the variant/Channel does not track it). A strategy written before v4.0 does not report this,
-     * in which case the variant/Channel setting decides, as it did before StockLevel overrides.
+     * the variant/Store does not track it). A strategy written before v4.0 does not report this,
+     * in which case the variant/Store setting decides, as it did before StockLevel overrides.
      *
      * @since 4.0.0
      */
@@ -340,7 +345,7 @@ export class StockLevelService {
 
     /**
      * @description
-     * Whether inventory is tracked for the ProductVariant in the active Channel, at the given
+     * Whether inventory is tracked for the ProductVariant in the active Store, at the given
      * StockLevel when one is passed. Delegates to `StockLocationStrategy.isInventoryTracked` when
      * the configured strategy implements it, else uses {@link resolveTrackInventory}.
      *
@@ -364,7 +369,7 @@ export class StockLevelService {
 
     /**
      * @description
-     * Whether inventory is tracked at the given StockLevel in the active Channel. The
+     * Whether inventory is tracked at the given StockLevel in the active Store. The
      * ProductVariant's setting is read with the batching loader.
      *
      * @since 4.0.0
@@ -455,8 +460,8 @@ export class StockLevelService {
     }
 
     /**
-     * Held against the RequestContext which also supplies the channel filter below, so a single
-     * loader per ctx cannot mix channels. `cache: false` batches without memoizing, so a write
+     * Held against the RequestContext which also supplies the store filter below, so a single
+     * loader per ctx cannot mix stores. `cache: false` batches without memoizing, so a write
      * earlier in the request is not masked, for the same reason as `getStockLevelLoader`.
      */
     private getChannelStockLevelsLoader(ctx: RequestContext): DataLoader<ID, StockLevel[]> {
@@ -481,8 +486,18 @@ export class StockLevelService {
             // An IN (...) query gives no row order guarantee, so sort to keep the order of
             // `stockLevels` stable for API clients.
             .orderBy('stockLevel.stockLocationId', 'ASC');
-        // The levels in the locations which serve the Store
-        restrictToStoreStockLocations(qb, 'stockLocation', ctx.storeId);
+        if (ctx.isSellerContext && !ctx.store) {
+            // A Seller context without a Store sees the levels in the Seller's own locations
+            const sellerLocationIds = await this.stockLocationService.getUsableStockLocationIds(ctx);
+            if (!sellerLocationIds.length) {
+                return ids.map(() => []);
+            }
+            qb.andWhere('stockLocation.id IN (:...sellerLocationIds)', { sellerLocationIds });
+        } else if (ctx.store || !ctx.isGlobal) {
+            // The levels in the locations which serve the Store
+            restrictToStoreStockLocations(qb, 'stockLocation', ctx.storeId);
+        }
+        // A global context without a Store sees the levels in every location
         const stockLevels = await qb.getMany();
         return this.groupByVariantId(ids, stockLevels);
     }
@@ -660,8 +675,8 @@ export class StockLevelService {
 
     /**
      * @description
-     * The ids of the given ProductVariants which track inventory in the active Channel: at the
-     * variant/Channel level, or because one of their StockLevels overrides it to tracked. These
+     * The ids of the given ProductVariants which track inventory in the active Store: at the
+     * variant/Store level, or because one of their StockLevels overrides it to tracked. These
      * are the variants whose StockLevels need locking before a saleable stock check.
      *
      * @since 4.0.0
@@ -695,7 +710,7 @@ export class StockLevelService {
     /**
      * @description
      * Returns every {@link StockLevel} of the given {@link ProductVariant}, whatever its
-     * {@link StockLocation} or Channel, with a write lock (`SELECT ... FOR UPDATE`) held until
+     * {@link StockLocation} or Store, with a write lock (`SELECT ... FOR UPDATE`) held until
      * the surrounding transaction commits. Use it when the returned figures decide how much
      * stock to allocate and the allocation happens in the same transaction: a second
      * transaction for the same variant waits here until the first commits, then reads the

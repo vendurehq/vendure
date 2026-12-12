@@ -95,12 +95,10 @@ export function scopeToOwner(scope: RoleAssignmentScope): {
  * @description
  * The pair a deprecated input which names no scope makes for a Role: the `roleIds` inputs,
  * `assignRoleToAdministrator`, and the global Roles in the `roles` an external authentication
- * strategy returns. In a request to the default Channel the Role is assigned globally, as
- * `migrateRoleAssignmentData()` migrates the v3 grants on the default Channel by default: in v3 those
- * applied to everything the default Channel saw. In a request to any other Channel it is assigned
- * in that Channel's Store, as in v3, and in a Seller context for its Seller. The SuperAdmin Role is always assigned globally, the only scope
- * it may be assigned at, as it applied everywhere in v3. A Role owned by a Store can only be
- * assigned in that Store, so in the default Channel it needs the explicit `scope` input.
+ * strategy returns. In a global context the Role is assigned globally. In a request in a Store it is assigned
+ * in that Store, and in a Seller context for its Seller. The SuperAdmin Role is always assigned
+ * globally, the only scope it may be assigned at. A Role owned by a Store can only be assigned in
+ * that Store, so in a global context it needs the explicit `scope` input.
  *
  * @internal
  */

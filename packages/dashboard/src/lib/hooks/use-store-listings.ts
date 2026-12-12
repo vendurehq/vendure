@@ -1,4 +1,4 @@
-import { DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
+import { V3_DEFAULT_CHANNEL_CODE } from '@/vdb/constants.js';
 import { api, WITHOUT_SCOPE_HEADERS } from '@/vdb/graphql/api.js';
 import { ResultOf } from '@/vdb/graphql/graphql.js';
 import { setListingStatusDocument } from '@/vdb/graphql/listing.graphql.js';
@@ -605,7 +605,7 @@ export function useStorePickerOptions(
             const matchesDefault = !!term && defaultStoreLabel.toLowerCase().includes(term.toLowerCase());
             const filter = term
                 ? matchesDefault
-                    ? { _or: [{ code: { contains: term } }, { code: { eq: DEFAULT_CHANNEL_CODE } }] }
+                    ? { _or: [{ code: { contains: term } }, { code: { eq: V3_DEFAULT_CHANNEL_CODE } }] }
                     : { code: { contains: term } }
                 : undefined;
             const result = await api.query(

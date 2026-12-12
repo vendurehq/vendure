@@ -121,9 +121,9 @@ export class FulfillmentService {
 
     /**
      * @description
-     * Loads the FulfillmentLines of a Fulfillment by id with no Channel check. Fulfillment is not
-     * ChannelAware, so its only Channel boundary is the parent Order, and a caller must load that
-     * Order in the current Channel first.
+     * Loads the FulfillmentLines of a Fulfillment by id with no Store check. Fulfillment is not
+     * ChannelAware, so its only Store boundary is the parent Order, and a caller must load that
+     * Order in the current Store first.
      *
      * This is safe for the core callers, the `Fulfillment.lines` and `Fulfillment.summary` field
      * resolvers, because neither takes an id from the client: a Fulfillment is reachable only

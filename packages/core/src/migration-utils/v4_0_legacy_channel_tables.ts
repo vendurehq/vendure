@@ -1,7 +1,7 @@
 import { ID } from '@vendure/common/lib/shared-types';
 import { QueryRunner } from 'typeorm';
 
-import { SELLER_CHANNEL_TABLE } from '../service/helpers/store-mirror/seller-channel-record';
+import { SELLER_CHANNEL_TABLE } from './seller-channel-record';
 
 import { MigrationSql } from './migration-sql';
 import { findTableReferences, lastSegment } from './table-references';

@@ -2,7 +2,7 @@ import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types'
 import { ID } from '@vendure/common/lib/shared-types';
 import { EntityManager, QueryRunner } from 'typeorm';
 
-import type { MirroredChannel } from '../entity/store/store-mirror-columns';
+import type { MirroredChannel } from './store-mirror-columns';
 import { compareIdsForLockOrder } from '../service/helpers/utils/stock-lock-order';
 
 import { escTable, MigrationSql, qualifiedTableName } from './migration-sql';

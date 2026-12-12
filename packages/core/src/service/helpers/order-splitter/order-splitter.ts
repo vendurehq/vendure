@@ -11,7 +11,6 @@ import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import { OrderLinePriceResult } from '../../../config/order/order-pricing-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { OrderLineGroup } from '../../../entity/order-line-group/order-line-group.entity';
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
@@ -38,10 +37,7 @@ export class OrderSplitter {
             // No split is needed
             return [];
         }
-        // The seller Orders are in the Channels of the aggregate Order, which include its Store's.
-        // A Seller's admin reads them by their sellerId.
-        const aggregateChannels = await this.getChannelsOfOrder(ctx, order);
-
+        // A Seller's admin reads the seller Orders by their sellerId.
         order.type = OrderType.Aggregate;
         const sellerOrders: Order[] = [];
         for (const partialOrder of partialOrders) {
@@ -78,7 +74,6 @@ export class OrderSplitter {
                     active: false,
                     orderPlacedAt: new Date(),
                     customer: order.customer,
-                    channels: aggregateChannels,
                     state: partialOrder.state,
                     lines,
                     surcharges: [],
@@ -106,15 +101,6 @@ export class OrderSplitter {
         }
         await orderSellerStrategy.afterSellerOrdersCreated?.(ctx, order, sellerOrders);
         return sellerOrders;
-    }
-
-    private async getChannelsOfOrder(ctx: RequestContext, order: Order): Promise<Channel[]> {
-        const loaded = await this.connection.getRepository(ctx, Order).findOne({
-            where: { id: order.id },
-            relations: { channels: true },
-            loadEagerRelations: false,
-        });
-        return loaded?.channels ?? [];
     }
 
     /**

@@ -184,7 +184,7 @@ export class MultivendorService {
 
     /**
      * The Seller's own shipping method, which ships only the Seller's lines. A Seller's method is
-     * assigned to no Channel: it is offered wherever the Seller's lines are.
+     * owned by the Seller: it is offered wherever the Seller's lines are.
      */
     private async createSellerShippingMethod(ctx: RequestContext, shopName: string, sellerId: ID) {
         const { shippingEligibilityCheckers, shippingCalculators, fulfillmentHandlers } =
@@ -233,7 +233,7 @@ export class MultivendorService {
 
     /**
      * The Seller's own warehouse, from which its lines are allocated. A Seller's StockLocation is
-     * assigned to no Channel.
+     * owned by the Seller.
      */
     private async createSellerStockLocation(ctx: RequestContext, shopName: string, sellerId: ID) {
         await this.stockLocationService.create(ctx, {

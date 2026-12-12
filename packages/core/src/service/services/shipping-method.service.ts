@@ -1,12 +1,10 @@
 import { Injectable } from '@nestjs/common';
 import {
-    AssignShippingMethodsToChannelInput,
     ConfigurableOperationDefinition,
     CreateShippingMethodInput,
     DeletionResponse,
     DeletionResult,
     Permission,
-    RemoveShippingMethodsFromChannelInput,
     UpdateShippingMethodInput,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
@@ -37,10 +35,9 @@ import {
 } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { assignToOwnerChannel, changeOwner, findOwnedForAssignment } from '../helpers/utils/owner-assignment';
+import { changeOwner } from '../helpers/utils/owner-assignment';
 import { getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
 
-import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
 
 /**
@@ -57,7 +54,6 @@ export class ShippingMethodService {
         private configService: ConfigService,
         private roleService: RoleService,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
         private configArgService: ConfigArgService,
         private translatableSaver: TranslatableSaver,
         private customFieldRelationService: CustomFieldRelationService,
@@ -153,7 +149,6 @@ export class ShippingMethodService {
                 method.ownerSellerId = owner.ownerSellerId;
             },
         });
-        await assignToOwnerChannel(ctx, this.eventBus, shippingMethod, owner);
         const newShippingMethod = await this.connection
             .getRepository(ctx, ShippingMethod)
             .save(shippingMethod);
@@ -232,7 +227,6 @@ export class ShippingMethodService {
             ctx,
             {
                 connection: this.connection,
-                channelService: this.channelService,
                 ownerAccessChecker: this.ownerAccessChecker,
             },
             ShippingMethod,
@@ -269,60 +263,6 @@ export class ShippingMethodService {
         return {
             result: DeletionResult.DELETED,
         };
-    }
-
-    /**
-     * @description
-     * Checks the permission and that the ShippingMethods exist, and returns them. Writes nothing.
-     *
-     * @deprecated Since 4.0 the owner Store decides where a ShippingMethod applies; this has no effect.
-     */
-    async assignShippingMethodsToChannel(
-        ctx: RequestContext,
-        input: AssignShippingMethodsToChannelInput,
-    ): Promise<Array<Translated<ShippingMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdateShippingMethod, Permission.UpdateSettings],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const shippingMethods = await findOwnedForAssignment(
-            ctx,
-            this.connection,
-            ShippingMethod,
-            input.shippingMethodIds,
-        );
-        return shippingMethods.map(method => this.translator.translate(method, ctx));
-    }
-
-    /**
-     * @description
-     * Checks the permission and that the ShippingMethods exist, and returns them. Writes nothing.
-     *
-     * @deprecated Since 4.0 the owner Store decides where a ShippingMethod applies; this has no effect.
-     */
-    async removeShippingMethodsFromChannel(
-        ctx: RequestContext,
-        input: RemoveShippingMethodsFromChannelInput,
-    ): Promise<Array<Translated<ShippingMethod>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.DeleteShippingMethod, Permission.DeleteSettings],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const shippingMethods = await findOwnedForAssignment(
-            ctx,
-            this.connection,
-            ShippingMethod,
-            input.shippingMethodIds,
-        );
-        return shippingMethods.map(method => this.translator.translate(method, ctx));
     }
 
     private assertAvailableToSellersAllowed(ownerSellerId: ID | null | undefined, value?: boolean | null) {

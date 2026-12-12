@@ -63,7 +63,6 @@ describe('StockMovementService.adjustProductVariantStock', () => {
         return new StockMovementService(
             connection,
             {} as any,
-            {} as any,
             stockLevelService,
             eventBus,
             stockLocationService,

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 import {
-    AssignProductsToChannelInput,
     CreateProductInput,
     DeletionResponse,
     DeletionResult,
@@ -8,7 +7,6 @@ import {
     Permission,
     ProductFilterParameter,
     RemoveOptionGroupFromProductResult,
-    RemoveProductsFromChannelInput,
     StringOperators,
     UpdateProductInput,
 } from '@vendure/common/lib/generated-types';
@@ -28,7 +26,6 @@ import { assertFound, idsAreEqual } from '../../common/utils';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
-import { Channel } from '../../entity/channel/channel.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { ProductOptionGroup } from '../../entity/product-option-group/product-option-group.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
@@ -58,7 +55,6 @@ import {
 
 import { AssetService } from './asset.service';
 import { BuyerVisibilityService } from './buyer-visibility.service';
-import { ChannelService } from './channel.service';
 import { FacetValueService } from './facet-value.service';
 import { ProductOptionGroupService } from './product-option-group.service';
 import { ProductVariantService } from './product-variant.service';
@@ -73,11 +69,10 @@ import { RoleService } from './role.service';
 @Injectable()
 @Instrument()
 export class ProductService {
-    private readonly relations = ['featuredAsset', 'assets', 'channels', 'facetValues', 'facetValues.facet'];
+    private readonly relations = ['featuredAsset', 'assets', 'facetValues', 'facetValues.facet'];
 
     constructor(
         private connection: TransactionalConnection,
-        private channelService: ChannelService,
         private assetService: AssetService,
         private productVariantService: ProductVariantService,
         private facetValueService: FacetValueService,
@@ -242,29 +237,6 @@ export class ProductService {
         });
     }
 
-    /**
-     * @description
-     * Returns all Channels to which the Product is assigned: those of the Stores it is a member of.
-     * A global Product is a member of every Store whose `globalCatalog` is `ALL`, also without a row.
-     */
-    async getProductChannels(ctx: RequestContext, productId: ID): Promise<Channel[]> {
-        await this.connection.getEntityOrThrow(ctx, Product, productId, {
-            storeId: getCatalogStoreIdOfRead(ctx),
-        });
-        return (await this.getChannelsOfProducts(ctx, [productId])).get(String(productId)) ?? [];
-    }
-
-    /**
-     * @description
-     * Like `getProductChannels()`, for several Products at once, keyed by Product id. It does not
-     * check that the Products are in the active Store.
-     *
-     * @since 4.0.0
-     */
-    getChannelsOfProducts(ctx: RequestContext, productIds: ID[]): Promise<Map<string, Channel[]>> {
-        return this.channelAssignmentService.getChannelsOfMembers(ctx, Product, productIds);
-    }
-
     getFacetValuesForProduct(ctx: RequestContext, productId: ID): Promise<Array<Translated<FacetValue>>> {
         return this.connection
             .getRepository(ctx, Product)
@@ -313,21 +285,21 @@ export class ProductService {
             translationType: ProductTranslation,
             beforeSave: async p => {
                 Object.assign(p, owner);
-                if (heldInNoStore) {
-                    p.channels = [];
-                } else {
-                    // A Store-owned Product is listed in its own Store without a row
-                    await this.channelService.assignToCurrentChannel(p, ctx);
-                }
                 if (input.facetValueIds) {
                     p.facetValues = await this.facetValueService.findByIds(ctx, input.facetValueIds);
                 }
                 await this.assetService.updateFeaturedAsset(ctx, p, input);
             },
         });
+        if (!heldInNoStore && ctx.store) {
+            // The row in the Store of the context holds the Product's per-Store data, such as
+            // `enabledInChannel`. A Store-owned Product is listed in its own Store without a row.
+            await this.channelAssignmentService.insertRows(ctx, Product, product.id, [ctx.store.id]);
+        }
         await this.customFieldRelationService.updateRelations(ctx, Product, input, product);
         await this.assetService.updateEntityAssets(ctx, product, input);
-        if (!heldInNoStore) {
+        // A global context with several Stores has no Store to enable the Product in
+        if (!heldInNoStore && ctx.store) {
             await this.channelEnabledChecker.updateEnabledInChannel(
                 ctx,
                 Product,
@@ -404,9 +376,9 @@ export class ProductService {
         await this.connection.getRepository(ctx, Product).save(product, { reload: false });
         await this.eventBus.publish(new ProductEvent(ctx, product, 'deleted', productId));
 
-        // The Product's channel was already verified above, so cascade to every one of its
+        // The Product's store was already verified above, so cascade to every one of its
         // variants (passing `checkChannel: false`): a global product soft-delete must delete all
-        // its variants, including any that were individually removed from the active channel.
+        // its variants, including any that were individually removed from the active store.
         const variantResult = await this.productVariantService.softDelete(
             ctx,
             product.variants.map(v => v.id),
@@ -419,31 +391,6 @@ export class ProductService {
         return {
             result: DeletionResult.DELETED,
         };
-    }
-
-    /**
-     * @description
-     * Assigns a Product to the specified Channel, and optionally uses a `priceFactor` to set the base prices
-     * on the new Channel.
-     *
-     * Internally, this method will also call {@link ProductVariantService} `assignProductVariantsToChannel()` for
-     * each of the Product's variants, and will assign the Product's Assets to the Channel too.
-     */
-    async assignProductsToChannel(
-        ctx: RequestContext,
-        input: AssignProductsToChannelInput,
-    ): Promise<Array<Translated<Product>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdateCatalog, Permission.UpdateProduct],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        // TODO(v4-channels P11-2): goes with Channel. The Store of the target Channel has its id.
-        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
-        return this.addProductsToStore(ctx, input.productIds, store, input);
     }
 
     /**
@@ -481,7 +428,9 @@ export class ProductService {
             ids,
             store.id,
         );
-        await Promise.all(ids.map(id => this.channelService.assignToChannels(ctx, Product, id, [store.id])));
+        await Promise.all(
+            ids.map(id => this.channelAssignmentService.assignToStores(ctx, Product, id, [store.id])),
+        );
         // Assigning a Product which was removed from a Store that lists it without a row puts it back
         // on sale there (see ChannelAssignmentService.relistInStore). An explicit `enabledInChannel`
         // in the input is applied after it, and wins. Assigning variants does not touch the Product's row.
@@ -498,27 +447,6 @@ export class ProductService {
             ctx,
             productsWithVariants.map(p => p.id),
         );
-    }
-
-    async removeProductsFromChannel(
-        ctx: RequestContext,
-        input: RemoveProductsFromChannelInput,
-    ): Promise<Array<Translated<Product>>> {
-        const hasPermission = await this.roleService.userHasAnyPermissionsOn(
-            ctx,
-            { storeId: input.channelId },
-            [Permission.UpdateCatalog, Permission.UpdateProduct],
-        );
-        if (!hasPermission) {
-            throw new ForbiddenError();
-        }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
-        // TODO(v4-channels P11-2): goes with Channel. The Store of the target Channel has its id.
-        const store = await this.connection.getEntityOrThrow(ctx, Store, input.channelId);
-        return this.removeProductsFromStore(ctx, input.productIds, store);
     }
 
     /**
@@ -563,7 +491,7 @@ export class ProductService {
             store,
         );
         await Promise.all(
-            ids.map(id => this.channelService.removeFromChannels(ctx, Product, id, [store.id])),
+            ids.map(id => this.channelAssignmentService.removeFromStores(ctx, Product, id, [store.id])),
         );
         await this.publishProductStoreEvents(ctx, store, ids, await listingChanges());
         return this.findByIds(
