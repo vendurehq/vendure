@@ -1,0 +1,36 @@
+---
+title: "MigrateSessionActiveScope"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_session_active_scope.ts" sourceLine="42" packageName="@vendure/core" since="4.0.0" />
+
+Sets `session.activeStoreId`, `activeMarketId` and `activeSalesChannelId` from
+`session.activeChannelId`. The Store of a Channel has the Channel's id, and the Market and the
+SalesChannel are the Store's defaults. Run it after [migrateChannelsFromV3](/reference/typescript-api/migration/migrate-channels-from-v3#migratechannelsfromv3), which writes
+the Stores, and after the migration which adds the three columns.
+
+A session whose active Channel has no Store is left unchanged, and gets its scope on its next
+request. Idempotent: a session which already has an active Store is not changed.
+
+*Example*
+
+```ts
+import { migrateSessionActiveScope } from '@vendure/core';
+
+export class V4SessionScope1700000000000 implements MigrationInterface {
+    public async up(queryRunner: QueryRunner): Promise<any> {
+        // ...the generated statements which add the columns...
+        await migrateSessionActiveScope(queryRunner);
+    }
+}
+```
+
+```ts title="Signature"
+function migrateSessionActiveScope(queryRunner: QueryRunner): Promise<SessionActiveScopeMigrationResult>
+```
+Parameters
+
+### queryRunner
+
+<MemberInfo kind="parameter" type={`QueryRunner`} />
+

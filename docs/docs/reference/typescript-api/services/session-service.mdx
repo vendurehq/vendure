@@ -18,7 +18,7 @@ class SessionService implements EntitySubscriberInterface, OnModuleInit {
     serializeSession(session: AuthenticatedSession | AnonymousSession) => Promise<CachedSession>;
     setActiveOrder(ctx: RequestContext, serializedSession: T, order: Order) => Promise<CachedSession | T>;
     unsetActiveOrder(ctx: RequestContext, serializedSession: T) => Promise<CachedSession | T>;
-    setActiveChannel(serializedSession: CachedSession, channel: Channel) => Promise<CachedSession>;
+    setActiveScope(serializedSession: CachedSession, ctx: RequestContext) => Promise<CachedSession>;
     deleteSessionsByUser(ctx: RequestContext, user: User) => Promise<void>;
     deleteLoginSessionsByUser(ctx: RequestContext, userId: ID, options: { exceptSessionToken?: string } = {}) => Promise<void>;
     clearSessionCacheForUser(userId: ID) => Promise<void>;
@@ -105,11 +105,13 @@ no longer exists, in which case the input is returned as is.
 Clears the `activeOrder` on the given cached session object and updates the cache.
 
 Accepts the session of a deserialized [RequestContext](/reference/typescript-api/request/request-context#requestcontext) too, see `setActiveOrder`.
-### setActiveChannel
+### setActiveScope
 
-<MemberInfo kind="method" type={`(serializedSession: <a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>, channel: <a href='/reference/typescript-api/entities/channel#channel'>Channel</a>) => Promise<<a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>>`}   />
+<MemberInfo kind="method" type={`(serializedSession: <a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>>`}  since="4.0.0"  />
 
-Sets the `activeChannel` on the given cached session object and updates the cache.
+Sets the active Store, Market and SalesChannel of the session to those of the given
+context, and updates the cache. A context without one of them clears it on the session. The
+AuthGuard calls it when a request's Store differs from the session's active Store.
 ### deleteSessionsByUser
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, user: <a href='/reference/typescript-api/entities/user#user'>User</a>) => Promise<void>`}   />

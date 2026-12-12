@@ -9,7 +9,12 @@ import {
     type VariantComponent,
     type VariantComponentStrategy,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+    ErrorResultGuard,
+} from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 import path from 'path';
@@ -167,6 +172,8 @@ describe('Kits in multi-vendor orders', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several SalesChannels, a Shop API request names one: the default, unless a test names another
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

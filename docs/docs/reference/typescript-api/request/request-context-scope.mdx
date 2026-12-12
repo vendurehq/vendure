@@ -2,14 +2,11 @@
 title: "RequestContextScope"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="172" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/api/common/request-context.ts" sourceLine="174" packageName="@vendure/core" since="4.0.0" />
 
 The Store, Market and SalesChannel a [RequestContext](/reference/typescript-api/request/request-context#requestcontext) is scoped to. Each one is optional:
-a global context has none of them, and a Store admin context has no SalesChannel.
-
-Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, each Channel is mirrored
-into one Store, one Market and one SalesChannel with the Channel's own id, and a context's scope
-is the mirror of its Channel.
+a global context without a Store, and a Seller context without one, have none of them. A
+context with a Store has the Store's default Market and SalesChannel, unless it names others.
 
 ```ts title="Signature"
 interface RequestContextScope {

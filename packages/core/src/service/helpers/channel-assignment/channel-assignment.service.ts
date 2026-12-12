@@ -958,7 +958,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             // A global context without a Store reads no Store-scoped values, as entity reads do
             return undefined;
         }
-        const channelId = scopeId ?? requireAssignmentScopeId(ctx, entityType.name);
+        const channelId = scopeId ?? requireAssignmentScopeId(ctx);
         const relations = (options.relations ?? []).map(name => `customFields.${name}`);
         const unknownRelations = relations.filter(path => !meta.dataRelations.includes(path));
         if (unknownRelations.length) {
@@ -1251,7 +1251,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             const { type, fields, customFields, loaded, values } = changes;
             const meta = this.getMetadataOrThrow(type);
             // A context without a Store has no row to write to: an error, not a lost value
-            const channelId = requireAssignmentScopeId(ctx, type.name);
+            const channelId = requireAssignmentScopeId(ctx);
             const repo = this.connection.getRepository(ctx, meta.target);
             const row = await this.findOrInsertRowForValues(ctx, type, entity.id, channelId);
             if (!row) {
@@ -1293,7 +1293,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
                     ? this.getChangedStoreScopedValues(entity, entityType)
                     : undefined;
             if (changes) {
-                requireAssignmentScopeId(ctx, changes.type.name);
+                requireAssignmentScopeId(ctx);
             }
         }
     }

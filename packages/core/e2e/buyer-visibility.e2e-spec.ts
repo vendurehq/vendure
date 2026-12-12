@@ -154,6 +154,9 @@ describe('Buyer visibility', () => {
             customerCount: 2,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 2 } });
         [companyA, other] = customers.items.map(c => ({ id: c.id, email: c.emailAddress }));
         const { createCustomerGroup: groupA } = await adminClient.query(createCustomerGroupDocument, {

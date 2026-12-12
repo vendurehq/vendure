@@ -103,6 +103,11 @@ export class Importer {
      * the resulting Product & ProductVariants, as well as any associated Assets, Facets & FacetValues.
      *
      * The `ctxOrLanguageCode` argument is used to specify the languageCode to be used when creating the Products.
+     * With a languageCode, the import runs in a global context: it imports global Products, with
+     * their prices in the currency of the default Store. With several Stores, such an import
+     * cannot set stock, which is kept in the locations of a Store, so an import with a
+     * `stockOnHand` returns an error. Pass a RequestContext of a Store to import Products owned by that Store, with their
+     * stock. See {@link FastImporterService}.
      */
     parseAndImport(
         input: string | Stream,
@@ -177,16 +182,16 @@ export class Importer {
         if (ctxOrLanguageCode instanceof RequestContext) {
             return ctxOrLanguageCode;
         } else {
-            const channel = await this.channelService.getDefaultChannel();
-            const ctx = new RequestContext({
+            // A global context, so a shared import of global Products (see FastImporterService),
+            // with the prices in the currency of the default Store.
+            // TODO(v4-channels P11-2): the default Store's currency without the default Channel.
+            const { defaultCurrencyCode } = await this.channelService.getDefaultChannel();
+            return this.requestContextService.create({
                 apiType: 'admin',
-                isAuthorized: true,
-                authorizedAsOwnerOnly: false,
-                channel,
+                isGlobal: true,
                 languageCode: ctxOrLanguageCode,
+                currencyCode: defaultCurrencyCode,
             });
-            // With the full Store, Market and SalesChannel, in the language of the import
-            return this.requestContextService.forChannel(ctx, channel, { keepCurrencyAndLanguage: true });
         }
     }
 

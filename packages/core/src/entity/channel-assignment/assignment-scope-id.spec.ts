@@ -67,32 +67,22 @@ describe('assignment-scope-id', () => {
     describe('requireAssignmentScopeId()', () => {
         it('returns the Store id when ctx.store is set', () => {
             const ctx = storeCtx();
-            expect(requireAssignmentScopeId(ctx, 'Product')).toBe(2);
-            expect(requireAssignmentScopeId(ctx, 'Order')).toBe(2);
+            expect(requireAssignmentScopeId(ctx)).toBe(2);
         });
 
         it('throws error.request-context-global-without-store in a global context without a Store', () => {
             const ctx = globalWithoutStoreCtx();
-            expect(() => requireAssignmentScopeId(ctx, 'Product')).toThrow(
-                'error.request-context-global-without-store',
-            );
-            expect(() => requireAssignmentScopeId(ctx, 'Order')).toThrow(
-                'error.request-context-global-without-store',
-            );
+            expect(() => requireAssignmentScopeId(ctx)).toThrow('error.request-context-global-without-store');
         });
 
         it('throws error.request-context-seller-without-store in a Seller context without a Store', () => {
             const ctx = sellerWithoutStoreCtx();
-            expect(() => requireAssignmentScopeId(ctx, 'Order')).toThrow(
-                'error.request-context-seller-without-store',
-            );
+            expect(() => requireAssignmentScopeId(ctx)).toThrow('error.request-context-seller-without-store');
         });
 
         it('throws for RequestContext.empty()', () => {
             const ctx = RequestContext.empty();
-            expect(() => requireAssignmentScopeId(ctx, 'Order')).toThrow(
-                'The Store-scoped custom fields of Order are read and written for a Store, but the RequestContext has no Channel',
-            );
+            expect(() => requireAssignmentScopeId(ctx)).toThrow('error.request-context-global-without-store');
         });
     });
 });

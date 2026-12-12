@@ -94,6 +94,8 @@ describe('StockLocation owners and resolution', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several SalesChannels, a Shop API request names one: the default, unless a test names another
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { activeChannel, stockLocations } = await adminClient.query(gql`
             query {
                 activeChannel {
@@ -276,7 +278,10 @@ describe('StockLocation owners and resolution', () => {
             currencyCode: CurrencyCode.USD,
             stockLocationIds: [warehouseId],
         });
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const service = server.app.get(StockLocationService);
         const withMarket = (id: string | number) =>
             ({ storeId: ctx.storeId, store: ctx.store, market: { id } }) as any;
@@ -292,7 +297,10 @@ describe('StockLocation owners and resolution', () => {
 
     it("narrows the locations by the list of the SalesChannel too, within the Market's", async () => {
         const service = server.app.get(StockLocationService);
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const { markets } = await adminClient.query(gql`
             query {
                 markets {
@@ -340,7 +348,10 @@ describe('StockLocation owners and resolution', () => {
 
     it('allocates an order for collection from the collect-at location only', async () => {
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const connection = server.app.get(TransactionalConnection);
         const order = await connection.rawConnection
             .getRepository(Order)
@@ -353,7 +364,10 @@ describe('StockLocation owners and resolution', () => {
         expect(collected.map(l => l.location.id)).toEqual([warehouse]);
         await orderService.setCollectAtStockLocation(ctx, order.id, null);
         const delivered = await locations.getAllocationLocations(
-            await server.app.get(RequestContextService).create({ apiType: 'admin' }),
+            await server.app.get(RequestContextService).create({
+                apiType: 'admin',
+                channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+            }),
             order.lines[0],
             1,
         );
@@ -373,7 +387,10 @@ describe('StockLocation owners and resolution', () => {
             .remove(ctx.channelId);
         await connection.rawConnection.getRepository(StockLocation).update(popUp, { ownerStoreId: null });
         const afterRemoval = await locations.getAllocationLocations(
-            await server.app.get(RequestContextService).create({ apiType: 'admin' }),
+            await server.app.get(RequestContextService).create({
+                apiType: 'admin',
+                channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+            }),
             order.lines[0],
             1,
         );

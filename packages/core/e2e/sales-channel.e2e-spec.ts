@@ -356,7 +356,7 @@ describe('SalesChannels', () => {
             shopClient.setChannelToken(null);
             await expectRejects(
                 () => probe(),
-                `has several SalesChannels, so a Shop API request must name one by its token in the "${DEFAULT_SALES_CHANNEL_TOKEN_KEY}" header`,
+                `several SalesChannels, so a Shop API request must name one by its token in the "${DEFAULT_SALES_CHANNEL_TOKEN_KEY}" header`,
             );
         });
 

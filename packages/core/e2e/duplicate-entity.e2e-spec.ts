@@ -134,6 +134,8 @@ describe('Duplicating entities', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         // create a new role and Admin and sign in as that Admin
         const { createRole } = await adminClient.query(createRoleDocument, {

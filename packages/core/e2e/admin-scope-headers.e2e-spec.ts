@@ -604,11 +604,11 @@ describe('Admin API Store and Seller headers', () => {
 
         it('never treats a Store 1 admin as global, with or without headers', async () => {
             await loginAs('store-admin-1');
-            // No headers at all
+            // No headers at all: with several Stores, no Store, and so none of its permissions
             expect(await probe()).toMatchObject({
-                storeId: 'T_1',
+                storeId: null,
                 isGlobal: false,
-                canReadAsset: true,
+                canReadAsset: false,
             });
             // Explicit Store 1 header
             adminClient.setStoreHeader('T_1');
@@ -864,7 +864,8 @@ describe('Admin API Store and Seller headers', () => {
             ).createProduct.id;
             adminClient.setStoreHeader(undefined);
 
-            // Rows of the Seller Acme
+            // Rows of the Seller Acme, created in the default Store
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const acmeOwner = { kind: OwnerKind.SELLER, sellerId: m.acme.id };
             rows.sellerPromotionId = (
                 await adminClient.query(createPromotionForReadsDocument, {
@@ -892,6 +893,7 @@ describe('Admin API Store and Seller headers', () => {
                 input: { productVariantId: m.kettle.variantId, storeId: m.outlet.id, sellerId: m.acme.id },
             });
             rows.outletListingId = createListing.id;
+            adminClient.setChannelToken(null);
 
             // Orders: the Store's own, seller Orders of Acme in MegaMart and Outlet, and one of Bolt
             rows.storeOrderId = await createDraftOrderIn(m.megaMart.id);
@@ -1149,7 +1151,7 @@ describe('Admin API Store and Seller headers', () => {
 
             beforeAll(async () => {
                 await adminClient.asSuperAdmin();
-                adminClient.setChannelToken(null);
+                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 adminClient.setSellerHeader(undefined);
                 adminClient.setStoreHeader(undefined);
                 const { createFacet: globalFacet } = await adminClient.query(createFacetDocument, {
@@ -1170,6 +1172,7 @@ describe('Admin API Store and Seller headers', () => {
                 await adminClient.query(assignFacetsToChannelDocument, {
                     input: { facetIds: [facets.globalId], channelId: m.megaMart.id },
                 });
+                adminClient.setChannelToken(null);
                 adminClient.setStoreHeader(m.megaMart.id);
                 const { createFacet: storeFacet } = await adminClient.query(createFacetDocument, {
                     input: {
@@ -1292,7 +1295,7 @@ describe('Admin API Store and Seller headers', () => {
 
         it('a global admin outside a Seller context still reads every row', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(null);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { orders, listings } = await adminClient.query(sellerReadsDocument);
             const orderIds = orders.items.map((o: { id: string }) => o.id);
             expect(orderIds).toEqual(expect.arrayContaining([rows.storeOrderId, rows.otherSellerOrderId]));

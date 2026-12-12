@@ -159,6 +159,7 @@ export class ChannelService {
     private salesChannelTokenCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
     private salesChannelMissCache = new Map<string, CacheEntry<SalesChannelOfToken | undefined>>();
     private storeCountCache = new Map<string, CacheEntry<number>>();
+    private onlyStoreCache = new Map<string, CacheEntry<ID | undefined>>();
     private storeChannelCache = new Map<string, CacheEntry<Channel | undefined>>();
     private storeChannelMissCache = new Map<string, CacheEntry<Channel | undefined>>();
     private sellerCache = new Map<string, CacheEntry<Seller | undefined>>();
@@ -776,6 +777,23 @@ export class ChannelService {
         return this.cached(ctx, this.storeCountCache, 'count', repository =>
             repository.manager.getRepository(Store).count(),
         );
+    }
+
+    /**
+     * @description
+     * Returns the id of the only Store, or undefined when there are none or several. It is read
+     * for every context which names no Store (the single-Store rule, see
+     * {@link RequestContextService}), so it is cached per process like the Store count.
+     *
+     * @internal
+     */
+    async getOnlyStoreId(ctx?: RequestContext): Promise<ID | undefined> {
+        return this.cached(ctx, this.onlyStoreCache, 'only', async repository => {
+            const stores = await repository.manager
+                .getRepository(Store)
+                .find({ select: { id: true }, order: { id: 'ASC' }, take: 2 });
+            return stores.length === 1 ? stores[0].id : undefined;
+        });
     }
 
     /**
@@ -1633,7 +1651,10 @@ export class ChannelService {
 
         const deletedChannel = new Channel(channel);
         const orders = await this.deleteUnplacedOrders(ctx, id);
-        await this.connection.getRepository(ctx, Session).delete({ activeChannelId: id });
+        const sessions = this.connection.getRepository(ctx, Session);
+        await sessions.delete({ activeStoreId: id });
+        // TODO(v4-channels P11-2): goes with Session.activeChannel.
+        await sessions.delete({ activeChannelId: id });
         await this.roleAssignmentService.removeAllAssignmentsOnScope(ctx, { storeId: id });
         await this.roleService.deleteRolesOwnedByStore(ctx, id);
         await deleteStoreMirror(this.connection.getRepository(ctx, Channel).manager, id);
@@ -1893,6 +1914,7 @@ export class ChannelService {
         this.salesChannelTokenCache.clear();
         this.salesChannelMissCache.clear();
         this.storeCountCache.clear();
+        this.onlyStoreCache.clear();
         this.storeChannelCache.clear();
         this.storeChannelMissCache.clear();
         this.sellerCache.clear();

@@ -4,7 +4,7 @@ generated: true
 ---
 ## SessionCacheStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="292" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="318" packageName="@vendure/core" />
 
 This strategy defines how sessions get cached. Since most requests will need the Session
 object for permissions data, it can become a bottleneck to go to the database and do a multi-join
@@ -359,6 +359,9 @@ type CachedSession = {
     authenticationStrategy?: string;
     user?: CachedSessionUser;
     activeChannelId?: ID;
+    activeStoreId?: ID;
+    activeMarketId?: ID;
+    activeSalesChannelId?: ID;
     apiType?: ApiType;
     impersonatingAdministratorId?: ID;
     impersonationStoreId?: ID;
@@ -409,6 +412,22 @@ option.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
 
 
+### activeStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+The Store, Market and SalesChannel of the last request made with this session. See
+[Session](/reference/typescript-api/entities/session#session).
+### activeMarketId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+See `activeStoreId`.
+### activeSalesChannelId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}  since="4.0.0"  />
+
+See `activeStoreId`.
 ### apiType
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/request/api-type#apitype'>ApiType</a>`}  since="3.8.0"  />

@@ -37,6 +37,11 @@ Parses the contents of the [product import CSV file](/developer-guide/importing-
 the resulting Product & ProductVariants, as well as any associated Assets, Facets & FacetValues.
 
 The `ctxOrLanguageCode` argument is used to specify the languageCode to be used when creating the Products.
+With a languageCode, the import runs in a global context: it imports global Products, with
+their prices in the currency of the default Store. With several Stores, such an import
+cannot set stock, which is kept in the locations of a Store, so an import with a
+`stockOnHand` returns an error. Pass a RequestContext of a Store to import Products owned by that Store, with their
+stock. See [FastImporterService](/reference/typescript-api/import-export/fast-importer-service#fastimporterservice).
 ### importProducts
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, rows: <a href='/reference/typescript-api/import-export/import-parser#parsedproductwithvariants'>ParsedProductWithVariants</a>[], onProgress: OnProgressFn) => Promise<string[]>`}   />

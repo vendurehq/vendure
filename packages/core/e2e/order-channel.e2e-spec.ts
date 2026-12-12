@@ -50,6 +50,8 @@ describe('Channelaware orders', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several SalesChannels, a Shop API request names one: the default, unless a test names another
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         const { customers } = await adminClient.query(getCustomerListDocument, {
             options: { take: 1 },

@@ -291,6 +291,7 @@
         "core.store-has-no-default-sales-channel",
         "core.store-link-other-pool",
         "core.store-mirror-not-found",
+        "core.store-scope-not-found",
         "core.super-admin-role-not-found",
         "core.superadmin-must-have-superadmin-role",
         "core.target-customer-not-assigned-to-order-channels",
@@ -314,9 +315,12 @@
     "aliases": {
         "core.api-key-role-channel-not-assigned": "core.role-not-assignable-at-scope",
         "core.currency-not-available-in-channel": "core.currency-not-in-market",
+        "core.global-context-in-non-default-channel": "core.request-context-global-without-store",
         "core.no-buyer-price-for-product-variant": "core.variant-not-purchasable",
         "core.no-price-found-for-channel": "core.variant-not-purchasable",
+        "core.request-context-scope-mismatch": "core.store-scope-not-found",
         "core.role-not-assignable-on-channel": "core.role-not-assignable-at-scope",
+        "core.store-mirror-not-found": "core.store-scope-not-found",
         "core.target-customer-not-assigned-to-order-channels": "core.target-customer-not-in-order-pool"
     }
 }

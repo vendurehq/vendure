@@ -102,7 +102,10 @@ describe('StoreAware and StoreRecord entities', () => {
         connection = server.app.get(TransactionalConnection);
         storeAssignmentService = server.app.get(StoreAssignmentService);
         const requestContextService = server.app.get(RequestContextService);
-        defaultCtx = await requestContextService.create({ apiType: 'admin' });
+        defaultCtx = await requestContextService.create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         secondCtx = await requestContextService.create({
             apiType: 'admin',
             channelOrToken: SECOND_CHANNEL_TOKEN,
@@ -523,7 +526,9 @@ describe('StoreAware and StoreRecord entities', () => {
             const assetService = server.app.get(AssetService);
             expect(await assetService.getFeaturedAsset(secondCtx, defaultOnlyBrand)).toBeUndefined();
             expect((await assetService.getFeaturedAsset(defaultCtx, defaultOnlyBrand))?.id).toBe(1);
-            const shopCtx = await server.app.get(RequestContextService).create({ apiType: 'shop' });
+            const shopCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'shop', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
             // The default Channel's shop is the default Store's, so it does not see the second Store's
             expect(await assetService.getFeaturedAsset(shopCtx, secondOnlyBrand)).toBeUndefined();
         });

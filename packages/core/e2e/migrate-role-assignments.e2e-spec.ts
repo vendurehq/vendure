@@ -144,6 +144,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         // channel-b with an authenticated request there.
         const { customers } = await adminClient.query(getCustomerEmailsDocument);
         customerEmails = customers.items.map(c => c.emailAddress);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await shopClient.asUserWithCredentials(customerEmails[1], 'test');
         shopClient.setChannelToken(channelB.token);
         await shopClient.query(shopMeDocument);

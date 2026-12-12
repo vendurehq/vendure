@@ -153,6 +153,9 @@ describe('Promotion and ShippingMethod owners', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { activeScope } = await adminClient.query(gql`
             query {
                 activeScope {
