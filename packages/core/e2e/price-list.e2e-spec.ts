@@ -548,6 +548,29 @@ describe('PriceList', () => {
             expect(eurEntries.items).toEqual([]);
         });
 
+        it("moves a Store's base prices to the new currency of its default Market", async () => {
+            const storeId = await createStoreWithMarkets('relabel', 'relabel', [CurrencyCode.GBP]);
+            const [gbpBase] = await baseLists('relabel');
+            await adminClient.query(upsertPriceListEntriesDocument, {
+                priceListId: gbpBase.id,
+                entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 4200 }],
+            });
+
+            await asSuperAdminIn(null);
+            await adminClient.query(updateMarketDocument, {
+                input: { id: await defaultMarketIdOf(storeId), currencyCode: CurrencyCode.EUR },
+            });
+
+            const lists = await baseLists('relabel');
+            expect(lists.map(l => [l.id, l.code, l.currencyCode])).toEqual([[gbpBase.id, 'base-eur', 'EUR']]);
+            const { priceListEntries } = await adminClient.query(priceListEntriesDocument, {
+                priceListId: gbpBase.id,
+            });
+            expect(priceListEntries.items.map(e => e.price)).toEqual([4200]);
+            await asSuperAdminIn(null);
+            await adminClient.query(deleteStoreDocument, { id: storeId });
+        });
+
         it('deletes the lists of a Store with it', async () => {
             await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const storeId = await createStoreWithMarkets('to-delete', 'to-delete');
