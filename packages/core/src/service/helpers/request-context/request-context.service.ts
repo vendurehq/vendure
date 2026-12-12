@@ -158,7 +158,7 @@ export class RequestContextService {
          * A SalesChannel token, which names the SalesChannel and its Store.
          *
          * A Channel is deprecated: it names the Store with its id. The default Channel gives a
-         * global context with the default Channel's Store, as before v4.0. Pass a `store`.
+         * global context with the default Channel's Store, as before v4.0. Pass the store option instead.
          */
         channelOrToken?: Channel | string;
         languageCode?: LanguageCode;

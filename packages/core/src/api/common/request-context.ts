@@ -911,7 +911,7 @@ export class RequestContext {
             isGlobal?: boolean;
             /**
              * @description
-             * The Channel of the copy's Store, for code which still reads `ctx.channel`.
+             * The Channel of the copy's Store, for code which still reads the channel getter.
              *
              * @internal
              */
