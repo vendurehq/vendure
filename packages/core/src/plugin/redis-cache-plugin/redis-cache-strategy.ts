@@ -30,7 +30,8 @@ redis.call('PEXPIREAT', KEYS[1], string.format('%.0f', last[2]))
 `;
 
 // KEYS[1] is the cache entry; the remaining keys are its tags. ARGV[2] is the
-// new value and ARGV[3] its TTL in milliseconds. Update tags before publishing
+// new value, ARGV[3] its TTL in milliseconds and ARGV[4] the logical cache key.
+// Update tags before publishing
 // so a tag error cannot publish a value which clear() would fail to find.
 const WRITE_RESERVED_ITEM_SCRIPT = `
 redis.replicate_commands()
@@ -38,7 +39,7 @@ local time = redis.call('TIME')
 local now = time[1] * 1000 + math.floor(time[2] / 1000)
 local ttl = tonumber(ARGV[3])
 for i = 2, #KEYS do
-    redis.call('ZADD', KEYS[i], string.format('%.0f', now + ttl), KEYS[1])
+    redis.call('ZADD', KEYS[i], string.format('%.0f', now + ttl), ARGV[4])
     redis.call('ZREMRANGEBYSCORE', KEYS[i], '-inf', now)
     local last = redis.call('ZRANGE', KEYS[i], -1, -1, 'WITHSCORES')
     redis.call('PEXPIREAT', KEYS[i], string.format('%.0f', last[2]))
@@ -115,7 +116,8 @@ export class RedisCacheStrategy implements CacheStrategy {
             throw new Error('Cache TTL must be greater than 0 seconds');
         }
         const reservation = createCacheReservation();
-        const keys = [this.namespace(key), ...(options?.tags ?? []).map(tag => this.tagNamespace(tag))];
+        const namespacedKey = this.namespace(key);
+        const keys = [namespacedKey, ...(options?.tags ?? []).map(tag => this.tagNamespace(tag))];
         const prepared = await this.client.eval(
             PREPARE_WRITE_SCRIPT,
             keys.length,
@@ -123,6 +125,7 @@ export class RedisCacheStrategy implements CacheStrategy {
             CACHE_RESERVATION_PREFIX,
             reservation,
             CACHE_RESERVATION_TTL,
+            namespacedKey,
         );
         if (prepared !== 1) {
             return;
@@ -144,6 +147,7 @@ export class RedisCacheStrategy implements CacheStrategy {
                         reservation,
                         serialized,
                         ttl,
+                        namespacedKey,
                     )) === 1
                 );
             },

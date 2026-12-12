@@ -1,4 +1,4 @@
-import { CacheService, mergeConfig, RedisCachePlugin } from '@vendure/core';
+import { CacheService, mergeConfig, RedisCachePlugin, RedisCacheStrategy } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import { ChildProcess, fork } from 'node:child_process';
 import { once } from 'node:events';
@@ -238,6 +238,69 @@ describe('CacheService with RedisCachePlugin', async () => {
             await cacheService.invalidateTags([tag]);
             expect(await cacheService.get(key)).toBeUndefined();
         });
+
+        // #5859 - guarded and ordinary writes use the same logical tag members.
+        it.each(['reserved', 'published'])(
+            'invalidates a %s entry with an ioredis keyPrefix',
+            async state => {
+                const prefix = 'prefix-test:';
+                const namespace = `guarded-${state}`;
+                const key = 'guarded';
+                const ordinaryKey = 'ordinary';
+                const tag = 'shared-tag';
+                const logicalKey = `${namespace}:${key}`;
+                const logicalOrdinaryKey = `${namespace}:${ordinaryKey}`;
+                const tagKey = `${prefix}${namespace}:ztag:${tag}`;
+                const strategy = new RedisCacheStrategy({
+                    namespace,
+                    redisOptions: {
+                        host: redisHost,
+                        port: redisPort,
+                        keyPrefix: prefix,
+                    },
+                });
+
+                await strategy.init();
+                try {
+                    const reservation = await strategy.prepareWrite<string>(key, {
+                        tags: [tag],
+                        ttl: 60_000,
+                    });
+                    expect(reservation).toBeDefined();
+
+                    if (state === 'published') {
+                        expect(await reservation?.set('value')).toBe(true);
+                        expect(await strategy.get(key)).toBe('value');
+                    }
+
+                    await strategy.set(ordinaryKey, 'ordinary-value', {
+                        tags: [tag],
+                        ttl: 60_000,
+                    });
+
+                    expect((await redis.zrange(tagKey, 0, -1)).sort()).toEqual(
+                        [logicalKey, logicalOrdinaryKey].sort(),
+                    );
+
+                    expect(
+                        await redis.exists(`${prefix}${logicalKey}`, `${prefix}${logicalOrdinaryKey}`),
+                    ).toBe(2);
+
+                    await strategy.invalidateTags([tag]);
+
+                    expect(
+                        await redis.exists(
+                            `${prefix}${logicalKey}`,
+                            `${prefix}${logicalOrdinaryKey}`,
+                            tagKey,
+                        ),
+                    ).toBe(0);
+                } finally {
+                    await strategy.destroy();
+                    await redis.del(`${prefix}${logicalKey}`, `${prefix}${logicalOrdinaryKey}`, tagKey);
+                }
+            },
+        );
 
         // #5859 — use separate Node processes and the production strategy, not shared JS state.
         it.each(['delete', 'set'])(
