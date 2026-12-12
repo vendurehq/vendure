@@ -361,9 +361,9 @@ export class BasePriceService {
     /**
      * The tax basis of a new global default list: the `pricesIncludeTax` of the oldest Market which
      * sells in the currency, which on a fresh install is the default Market of the first Store.
-     * `undefined` if no Market sells in the currency. It is set when the list is created, and
-     * changes only by an update of the list, so that no edit or deletion of a Store or Market
-     * changes what the list's prices mean.
+     * `undefined` if no Market sells in the currency. It is set when the list is created. After
+     * that it follows a change of `pricesIncludeTax` on the only Market in the currency (see
+     * `followSoleMarketTaxBasis()`), and otherwise changes only by an update of the list.
      */
     private async globalListPricesIncludeTax(
         ctx: RequestContext,
