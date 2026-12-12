@@ -211,7 +211,8 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
     return { migrated, withoutMarket: [...withoutMarket.values()], sellerOrders, withoutStore };
 }
 
-async function countOrdersWithoutStore(queryRunner: QueryRunner): Promise<number> {
+/** @internal */
+export async function countOrdersWithoutStore(queryRunner: QueryRunner): Promise<number> {
     const sql = new MigrationSql(queryRunner);
     if (!(await sql.columns('order')).includes('storeId')) {
         return 0;
@@ -223,13 +224,12 @@ async function countOrdersWithoutStore(queryRunner: QueryRunner): Promise<number
 }
 
 /**
- * Makes `order.storeId` NOT NULL, as the Order entity declares it. Throws while an Order has no
- * Store: the v3 tables, from which {@link migrateOrdersToStores} reads the Store of an Order, must
- * not be dropped before.
+ * Throws while an Order has no Store: the v3 tables, from which {@link migrateOrdersToStores}
+ * reads the Store of an Order, must not be dropped before.
  *
  * @internal
  */
-export async function requireOrderStores(queryRunner: QueryRunner): Promise<void> {
+export async function assertEveryOrderHasStore(queryRunner: QueryRunner): Promise<void> {
     const withoutStore = await countOrdersWithoutStore(queryRunner);
     if (withoutStore) {
         throw new Error(
@@ -237,6 +237,16 @@ export async function requireOrderStores(queryRunner: QueryRunner): Promise<void
                 'it again: migrateOrdersToStores() reads the Store of an Order from the v3 tables it drops.',
         );
     }
+}
+
+/**
+ * Makes `order.storeId` NOT NULL, as the Order entity declares it. Throws while an Order has no
+ * Store, see {@link assertEveryOrderHasStore}.
+ *
+ * @internal
+ */
+export async function requireOrderStores(queryRunner: QueryRunner): Promise<void> {
+    await assertEveryOrderHasStore(queryRunner);
     const metadata = queryRunner.connection.getMetadata(Order);
     const column = metadata.findColumnWithPropertyName('storeId');
     const table = await queryRunner.getTable(metadata.tablePath);
@@ -301,10 +311,12 @@ export async function assertOrderStoresMigrated(
 
 /**
  * Runs `fn` with the `storeId` column of the Order entity declared nullable while the database
- * lacks it or has it nullable. The v4 schema migration must add it nullable to a v3 database,
- * {@link migrateOrdersToStores} fills it, and `removeLegacyChannelTables()` makes it NOT NULL, so
- * a migration generated in between must not change it. `fn` is told whether the column is added.
- * The metadata is restored afterwards.
+ * lacks it, or has it nullable and still has the v3 `order_channels_channel` table. The v4 schema
+ * migration must add it nullable to a v3 database, {@link migrateOrdersToStores} fills it, and
+ * `removeLegacyChannelTables()` makes it NOT NULL, so a migration generated in between must not
+ * change it. Once the v3 tables are gone, a nullable column is left to the generated migration,
+ * as {@link assertOrderStoresMigrated} refuses to start with it. `fn` is told whether the column
+ * is added. The metadata is restored afterwards.
  *
  * @internal
  */
@@ -321,6 +333,12 @@ export async function withPendingOrderStoreColumnNullable<T>(
         if (column && table) {
             const existing = table.findColumnByName(column.databaseName);
             state = !existing ? 'missing' : existing.isNullable ? 'nullable' : 'required';
+            if (
+                state === 'nullable' &&
+                !(await new MigrationSql(queryRunner).hasTable('order_channels_channel'))
+            ) {
+                state = 'required';
+            }
         }
     } finally {
         await queryRunner.release();

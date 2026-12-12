@@ -26,14 +26,20 @@ import {
     removeLegacyCustomerChannelTable,
 } from './v4_0_customer_store_links';
 import { EntityIdForeignKeyMigrationResult, prepareEntityIdForeignKeys } from './v4_0_entity_id_foreign_keys';
-import { dropLegacyChannelTables, LegacyChannelTableDropResult } from './v4_0_legacy_channel_tables';
+import {
+    assertChannelsMigrated,
+    dropLegacyChannelTables,
+    LegacyChannelTableDropResult,
+} from './v4_0_legacy_channel_tables';
 import {
     migrateOrderLineSellers,
     OrderLineSellersMigrationResult,
     prepareOrderLineSellers,
 } from './v4_0_order_line_sellers';
 import {
+    assertEveryOrderHasStore,
     countOrdersByChannel,
+    countOrdersWithoutStore,
     migrateOrdersToStores,
     OrderCountsByChannel,
     OrderStoresMigrationResult,
@@ -633,20 +639,21 @@ export async function migrateChannelsFromV3(
 /**
  * @description
  * The last part of the v4.0 data migration of Channels: drops the v3 tables which
- * {@link migrateChannelsFromV3} keeps for v3 servers. It runs {@link removeLegacyRoleData},
- * {@link removeLegacyCatalogAssignmentTables}, {@link removeLegacyProductVariantPriceTable}, then
- * {@link migrateCustomerStoreLinks} and {@link removeLegacyCustomerChannelTable}. Each helper first
- * applies or lists what v3 servers changed since the first step, see its guide. Then it runs
- * {@link migrateOrdersToStores} again, for the Orders which v3 servers created since, and makes
- * `order.storeId` NOT NULL. It refuses to go on while an Order has no Store. Then it drops
+ * {@link migrateChannelsFromV3} keeps for v3 servers. First it runs {@link migrateOrdersToStores}
+ * again, for the Orders which v3 servers created since. It refuses to go on before
+ * `migrateChannelsFromV3` has run, as its Seller detection reads the Seller of each Channel from
+ * `channel`; while a Channel which a v3 server created since has no Store; and while an Order has
+ * no Store. It checks these before it drops anything, as MySQL and MariaDB commit each drop on its
+ * own. Then it runs {@link removeLegacyRoleData}, {@link removeLegacyCatalogAssignmentTables},
+ * {@link removeLegacyProductVariantPriceTable}, {@link migrateCustomerStoreLinks} and
+ * {@link removeLegacyCustomerChannelTable}. Each helper first applies or lists what v3 servers
+ * changed since the first step, see its guide. Then it makes `order.storeId` NOT NULL, drops
  * `api_key_channels_channel`, and runs {@link migrateStockLocationsToStores} again, for the
  * StockLocation assignments which v3 servers made since.
  *
  * Last, it drops the other v3 `channels` join tables: those of the core entities, and those of the
  * plugin entities of `entities`, the mapping which `migrateChannelsFromV3` migrated. Then it drops
- * the `v4_seller_channel` record of the Seller detection and the `channel` table. It refuses to
- * drop any of them before `migrateChannelsFromV3` has run, because the Seller detection reads the
- * Seller of each Channel from `channel`. It keeps a table which an entity of the connection still
+ * the `v4_seller_channel` record of the Seller detection and the `channel` table. It keeps a table which an entity of the connection still
  * maps, and a plugin join table which `entities` does not name, as its rows may not have been
  * migrated. It keeps `channel` while another table refers to it. The result lists each kept
  * table, and it is logged as a warning: migrate or drop it, and call the helper again.
@@ -664,6 +671,23 @@ export async function removeLegacyChannelTables(
 ): Promise<LegacyChannelTablesRemovalResult> {
     const log = options.log ?? defaultLog;
     const pluginEntities = resolvePluginEntities(queryRunner, options.entities ?? {});
+    const sql = new MigrationSql(queryRunner);
+    // The refusals come before anything is dropped, as MySQL and MariaDB commit each drop on its
+    // own. The Orders which v3 servers created since get their Store while the v3 tables still
+    // say which one it is.
+    const channelTableExists = await sql.hasTable('channel');
+    if (channelTableExists) {
+        await assertChannelsMigrated(sql);
+    }
+    const orders = channelTableExists
+        ? await migrateOrdersToStores(queryRunner)
+        : {
+              migrated: 0,
+              withoutMarket: [],
+              sellerOrders: 0,
+              withoutStore: await countOrdersWithoutStore(queryRunner),
+          };
+    await assertEveryOrderHasStore(queryRunner);
     await removeLegacyRoleData(queryRunner);
     const catalogAssignments = await removeLegacyCatalogAssignmentTables(queryRunner, { log });
     const prices = await removeLegacyProductVariantPriceTable(queryRunner, { log });
@@ -674,11 +698,6 @@ export async function removeLegacyChannelTables(
             : { defaultChannelIsStorefront: options.defaultChannelIsStorefront },
     );
     const customerChannels = await removeLegacyCustomerChannelTable(queryRunner);
-    const sql = new MigrationSql(queryRunner);
-    // While the v3 tables still say which Store an Order belongs to
-    const orders = (await sql.hasTable('channel'))
-        ? await migrateOrdersToStores(queryRunner)
-        : { migrated: 0, withoutMarket: [], sellerOrders: 0, withoutStore: 0 };
     await requireOrderStores(queryRunner);
     const apiKeyChannelsDropped = await sql.hasTable('api_key_channels_channel');
     if (apiKeyChannelsDropped) {

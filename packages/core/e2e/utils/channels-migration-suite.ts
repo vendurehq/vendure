@@ -34,6 +34,7 @@ import {
     clearOrderScopes,
     makeOrderStoreNullable,
     readOrderScopes,
+    storeIdDeclaredNullableForGeneration,
     storeIdIsNullable,
 } from './order-stores-migration-suite';
 
@@ -135,6 +136,25 @@ export function channelsMigrationSuite(
                     queryRunner,
                     `WHERE ${queryRunner.connection.driver.escape('id')} = ${v3Order.id}`,
                 );
+                // A Channel which a v3 server created since has no Store: removeLegacyChannelTables()
+                // refuses before it drops anything, as MySQL and MariaDB would keep each drop
+                const esc = (name: string) => queryRunner.connection.driver.escape(name);
+                const channelColumns = (await new MigrationSql(queryRunner).columns('channel')).filter(
+                    column => column !== 'id',
+                );
+                const copied = channelColumns.map(column =>
+                    column === 'code' ? "'v3-late'" : column === 'token' ? "'v3-late-token'" : esc(column),
+                );
+                await queryRunner.query(
+                    `INSERT INTO ${esc('channel')} (${channelColumns.map(esc).join(', ')})
+                     SELECT ${copied.join(', ')} FROM ${esc('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+                );
+                await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
+                    'the Channel(s) "v3-late" have no Store',
+                );
+                expect(await queryRunner.hasTable('user_roles_role')).toBe(true);
+                expect(await queryRunner.hasTable('product_channels_channel')).toBe(true);
+                await queryRunner.query(`DELETE FROM ${esc('channel')} WHERE ${esc('code')} = 'v3-late'`);
                 const removal = await removeLegacyChannelTables(queryRunner, { log: silent });
                 migrated = true;
                 // It gives that Order its Store before it drops the v3 tables, then requires one
@@ -257,6 +277,8 @@ export function channelsMigrationSuite(
                 await expect(assertOrderStoresMigrated(queryRunner, silent)).rejects.toThrow(
                     'but the v3 tables from which migrateOrdersToStores() reads their Store are gone',
                 );
+                // and a migration generated now makes the column NOT NULL
+                expect(await storeIdDeclaredNullableForGeneration(queryRunner)).toBe(false);
                 // Nothing is left to drop on another run
                 expect(
                     await dropLegacyChannelTables(queryRunner, { log: silent, isMapped: () => false }),

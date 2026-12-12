@@ -58,8 +58,13 @@ export interface LegacyChannelTableDropOptions {
 const CHANNEL_TABLE = 'channel';
 const JOIN_TABLE_SUFFIX = '_channels_channel';
 
-/** The v3 join tables of the `channels` relations of the core entities, which the migration copies. */
-const CORE_JOIN_TABLES = [
+/**
+ * The v3 join tables of the `channels` relations of the core entities, which the migration copies.
+ * A spec checks that every such table which the core code names is listed.
+ *
+ * @internal
+ */
+export const CORE_JOIN_TABLES = [
     'api_key',
     'asset',
     'collection',
@@ -169,8 +174,10 @@ export async function dropLegacyChannelTables(
  * Refuses to drop `channel` before {@link migrateChannelsFromV3} has run: the Seller detection,
  * which records its result in `v4_seller_channel`, reads `channel.sellerId`, and every Channel
  * must have its Store, unless it became a pure Seller.
+ *
+ * @internal
  */
-async function assertChannelsMigrated(sql: MigrationSql): Promise<void> {
+export async function assertChannelsMigrated(sql: MigrationSql): Promise<void> {
     const { esc, tbl } = sql;
     if (!(await sql.hasTable('store')) || !(await sql.hasTable(SELLER_CHANNEL_TABLE))) {
         throw new Error(
