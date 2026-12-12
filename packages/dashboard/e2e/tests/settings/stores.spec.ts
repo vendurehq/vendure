@@ -203,7 +203,11 @@ test('should recover the active store after deleting the current one', async ({ 
     const storeCode = `e2e-active-del-${Date.now()}`;
     const fixtures = await ScopeFixtures.open(browser);
     try {
-        await fixtures.createStore(storeCode);
+        const deletedStoreId = await fixtures.createStore(storeCode);
+        // The UI deletes this Store, so it is cleaned up by its code below, if it is still there
+        fixtures.storeIds.splice(fixtures.storeIds.indexOf(deletedStoreId), 1);
+        // A second Store keeps several Stores after the delete, so the admin lands in the first Store
+        await fixtures.createStore(`e2e-active-other-${Date.now()}`);
         await withOwnSession(browser, async page => {
             await page.goto('/');
             const switcher = page.getByTestId('scope-switcher');
@@ -235,13 +239,10 @@ test('should recover the active store after deleting the current one', async ({ 
             await lp.expectSuccessToast();
 
             await expect(switcher).not.toContainText(storeCode, { timeout: 10_000 });
-            // A global admin falls back to the first Store, or to All Stores when only one Store is
-            // left, which depends on the Stores other tests have open
-            await expect(switcher).toContainText(/default-store|All Stores/, { timeout: 10_000 });
+            // A global admin of several Stores falls back to the first Store
+            await expect(switcher).toContainText('default-store', { timeout: 10_000 });
         });
     } finally {
-        // On the happy path the UI deleted the Store already
-        fixtures.storeIds.length = 0;
         await fixtures
             .gql(
                 `query ($code: String!) { stores(options: { filter: { code: { eq: $code } } }) { items { id } } }`,
