@@ -14,8 +14,7 @@ import { In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import { EntityNotFoundError, ErrorResultUnion, ForbiddenError, UserInputError } from '../../common';
-import { ProductOptionGroupInUseError } from '../../common/error/generated-graphql-admin-errors';
+import { EntityNotFoundError, ErrorResultUnion, ForbiddenError } from '../../common';
 import { Instrument } from '../../common/instrument-decorator';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
@@ -44,7 +43,6 @@ import {
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
 import { getCatalogStoreIdOfRead } from '../helpers/utils/owner-scope';
-import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
 
 import { BuyerVisibilityService } from './buyer-visibility.service';
 import { ChannelService } from './channel.service';
@@ -263,10 +261,8 @@ export class ProductOptionGroupService {
             input: groupInput,
             entityType: ProductOptionGroup,
             translationType: ProductOptionGroupTranslation,
-            beforeSave: async g => {
+            beforeSave: g => {
                 Object.assign(g, owner);
-                await this.channelService.assignToCurrentChannel(g, ctx);
-                assignToOwnerStoreChannel(g, owner.ownerStoreId);
             },
         });
         const groupWithRelations = await this.customFieldRelationService.updateRelations(
@@ -370,7 +366,12 @@ export class ProductOptionGroupService {
 
     /**
      * @description
-     * Assigns ProductOptionGroups to the specified Channel
+     * Copies the values of the Store-scoped custom fields of the ProductOptionGroups, and of their
+     * options, to the Store of the specified Channel: they take the values of the active Store, or
+     * else of the default Store.
+     *
+     * @deprecated Since 4.0 the owner decides where a ProductOptionGroup is read; this only copies
+     * the Store-scoped custom field values.
      */
     async assignProductOptionGroupsToChannel(
         ctx: RequestContext,
@@ -408,7 +409,12 @@ export class ProductOptionGroupService {
 
     /**
      * @description
-     * Removes ProductOptionGroups from the specified Channel
+     * Resets the values of the Store-scoped custom fields of the ProductOptionGroups, and of their
+     * options, in the Store of the specified Channel to the default values. Never returns a
+     * `ProductOptionGroupInUseError`.
+     *
+     * @deprecated Since 4.0 the owner decides where a ProductOptionGroup is read; this only resets
+     * the Store-scoped custom field values.
      */
     async removeProductOptionGroupsFromChannel(
         ctx: RequestContext,
@@ -424,70 +430,24 @@ export class ProductOptionGroupService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
         // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
         const groupsToRemove = await this.findReadableByIds(ctx, input.productOptionGroupIds);
 
         const results: Array<
             ErrorResultUnion<RemoveProductOptionGroupFromChannelResult, Translated<ProductOptionGroup>>
         > = [];
-
         for (const group of groupsToRemove) {
-            // Check if this group is in use by products in the target channel
-            const productCount = await this.connection
-                .getRepository(ctx, Product)
-                .createQueryBuilder('product')
-                .innerJoin('product.optionGroups', 'optionGroup', 'optionGroup.id = :groupId', {
-                    groupId: group.id,
-                })
-                .innerJoin('product.channels', 'channel', 'channel.id = :channelId', {
-                    channelId: input.channelId,
-                })
-                .where('product.deletedAt IS NULL')
-                .getCount();
-
-            const variantQb = this.connection
-                .getRepository(ctx, ProductVariant)
-                .createQueryBuilder('variant')
-                .leftJoin('variant.options', 'option')
-                .where('option.groupId = :groupId', { groupId: group.id })
-                .andWhere('variant.deletedAt IS NULL');
-            this.channelAssignmentService.restrictToChannel(
-                variantQb,
-                ProductVariant,
-                'variant',
+            await this.channelService.removeFromChannels(ctx, ProductOptionGroup, group.id, [
                 input.channelId,
+            ]);
+            await Promise.all(
+                group.options.map(option =>
+                    this.channelService.removeFromChannels(ctx, ProductOption, option.id, [input.channelId]),
+                ),
             );
-            const variantCount = await variantQb.getCount();
-
-            const isInUse = !!(productCount || variantCount);
-
-            if (!isInUse || input.force) {
-                await this.channelService.removeFromChannels(ctx, ProductOptionGroup, group.id, [
-                    input.channelId,
-                ]);
-                await Promise.all(
-                    group.options.map(option =>
-                        this.channelService.removeFromChannels(ctx, ProductOption, option.id, [
-                            input.channelId,
-                        ]),
-                    ),
-                );
-                const result = await this.findOne(ctx, group.id);
-                if (result) {
-                    results.push(result);
-                }
-            } else {
-                results.push(
-                    new ProductOptionGroupInUseError({
-                        optionGroupCode: group.code,
-                        productCount,
-                        variantCount,
-                    }),
-                );
+            const result = await this.findOne(ctx, group.id);
+            if (result) {
+                results.push(result);
             }
         }
 

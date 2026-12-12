@@ -19,12 +19,12 @@ import {
  * entity is assigned to the Channel, plus any data that belongs to the entity *in that Channel*.
  *
  * Every {@link ChannelAware} entity has a `channels` many-to-many relation. Its junction table
- * (e.g. `asset_channels_channel`) is owned by an assignment entity, so per-channel columns can be
+ * (e.g. `promotion_channels_channel`) is owned by an assignment entity, so per-channel columns can be
  * added to the junction table without a separate table. The `channels` relation stays as it is,
  * so all the ChannelAware machinery (`ChannelService.assignToChannels()`, `findOneInChannel()`,
  * the ListQueryBuilder `channelId` option) keeps working.
  *
- * The assignment entity is a channel assignment entity, such as `AssetChannel`, or a Store
+ * The assignment entity is a channel assignment entity, such as `PromotionChannel`, or a Store
  * assignment entity, such as `ProductStore` (see {@link StoreAssignment}).
  *
  * Subclasses are declared with the {@link ChannelAssignmentEntity} decorator, and the owning
@@ -94,13 +94,13 @@ export abstract class StoreAssignment {
  *
  * ```ts
  * \@ChannelAssignmentEntity({
- *     entity: () => Asset,
- *     entityProperty: 'asset',
- *     tableName: 'asset_channels_channel',
+ *     entity: () => Promotion,
+ *     entityProperty: 'promotion',
+ *     tableName: 'promotion_channels_channel',
  * })
- * export class AssetChannel extends ChannelAssignment {
- *     assetId: ID;
- *     asset: Asset;
+ * export class PromotionChannel extends ChannelAssignment {
+ *     promotionId: ID;
+ *     promotion: Promotion;
  * }
  * ```
  *
@@ -176,17 +176,39 @@ export function StoreAssignmentEntity(options: StoreAssignmentEntityOptions) {
  * @since 4.0.0
  */
 export type StoreAssignmentEntityOptions =
-    | (Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope' | 'storage' | 'tableName'> & {
+    | (Omit<
+          RegisteredAssignmentEntityOptions,
+          'channelOnUpdate' | 'scope' | 'storage' | 'tableName' | 'valuesOnly'
+      > & {
           storage?: 'junction';
           tableName: string;
       })
-    | (Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope' | 'storage' | 'tableName'> & {
+    | (Omit<
+          RegisteredAssignmentEntityOptions,
+          'channelOnUpdate' | 'scope' | 'storage' | 'tableName' | 'valuesOnly'
+      > & {
           storage: 'entity';
       });
 
+/**
+ * @description
+ * Declares a Store assignment entity, with a junction table, whose rows only hold the values of
+ * the entity's Store-scoped custom fields: its owner decides where the entity is read (see
+ * `RegisteredAssignmentEntityOptions.valuesOnly`).
+ *
+ * @internal
+ */
+export function StoreValuesAssignmentEntity(
+    options: Extract<StoreAssignmentEntityOptions, { tableName: string }>,
+) {
+    return (target: Type<StoreAssignment>) => {
+        declareAssignmentEntity(target, { ...options, valuesOnly: true }, 'store', () => Store);
+    };
+}
+
 function declareAssignmentEntity(
     target: Type<ChannelAssignment | StoreAssignment>,
-    options: ChannelAssignmentEntityOptions,
+    options: ChannelAssignmentEntityOptions & Omit<RegisteredAssignmentEntityOptions, 'tableName'>,
     scope: AssignmentScope,
     scopeEntity: () => Type<Channel | Store>,
 ) {

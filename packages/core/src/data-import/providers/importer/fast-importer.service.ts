@@ -192,7 +192,6 @@ export class FastImporterService {
      * Creates a ProductOptionGroup.
      */
     async createProductOptionGroup(input: CreateProductOptionGroupInput, ctx: RequestContext): Promise<ID> {
-        const optionChannelIds = await this.getOptionChannelIds(ctx);
         const group = await this.translatableSaver.create({
             ctx,
             input,
@@ -200,7 +199,6 @@ export class FastImporterService {
             translationType: ProductOptionGroupTranslation,
             beforeSave: g => {
                 Object.assign(g, getDefaultCreateOwner(ctx));
-                g.channels = optionChannelIds.map(id => ({ id }) as Channel);
             },
         });
         return group.id;
@@ -211,7 +209,6 @@ export class FastImporterService {
      * Creates a ProductOption.
      */
     async createProductOption(input: CreateProductOptionInput, ctx: RequestContext): Promise<ID> {
-        const optionChannelIds = await this.getOptionChannelIds(ctx);
         const option = await this.translatableSaver.create({
             ctx,
             input,
@@ -219,21 +216,9 @@ export class FastImporterService {
             translationType: ProductOptionTranslation,
             beforeSave: po => {
                 po.group = { id: input.productOptionGroupId } as any;
-                po.channels = optionChannelIds.map(id => ({ id }) as Channel);
             },
         });
         return option.id;
-    }
-
-    /**
-     * The Channels of a new ProductOptionGroup or ProductOption: the default Channel, and the import
-     * Store in a Store import, as `ChannelService.assignToCurrentChannel()` assigns them when they
-     * are created through the API. The rows do not decide who reads them.
-     */
-    private async getOptionChannelIds(ctx: RequestContext): Promise<ID[]> {
-        // TODO(v4-channels P11-2): these rows go with the Channel tables; then an import writes none.
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        return unique([defaultChannel.id, ...(ctx.store && writesStoreRows(ctx) ? [ctx.store.id] : [])]);
     }
 
     /**

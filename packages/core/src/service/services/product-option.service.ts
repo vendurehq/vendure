@@ -34,9 +34,6 @@ import {
     applyReadableOptionGroupFilter,
     isOptionGroupReadable,
 } from '../helpers/utils/option-group-readability';
-import { assignToOwnerStoreChannel } from '../helpers/utils/owner-store-channel';
-
-import { ChannelService } from './channel.service';
 
 /**
  * @description
@@ -54,7 +51,6 @@ export class ProductOptionService {
         private eventBus: EventBus,
         private translator: TranslatorService,
         private listQueryBuilder: ListQueryBuilder,
-        private channelService: ChannelService,
         private ownerAccessChecker: OwnerAccessChecker,
     ) {}
 
@@ -132,11 +128,8 @@ export class ProductOptionService {
             input,
             entityType: ProductOption,
             translationType: ProductOptionTranslation,
-            beforeSave: async po => {
+            beforeSave: po => {
                 po.group = productOptionGroup;
-                await this.channelService.assignToCurrentChannel(po, ctx);
-                // An option is used where its group is.
-                assignToOwnerStoreChannel(po, productOptionGroup.ownerStoreId);
             },
         });
         const optionWithRelations = await this.customFieldRelationService.updateRelations(

@@ -496,6 +496,14 @@ export class AssetService {
         return this.deleteUnconditional(ctx, assets);
     }
 
+    /**
+     * @description
+     * Copies the values of the Store-scoped custom fields of the library Assets to the Store of the
+     * specified Channel: they take the values of the active Store, or else of the default Store.
+     *
+     * @deprecated Since 4.0 the owner decides where an Asset is read; this only copies the
+     * Store-scoped custom field values.
+     */
     async assignToChannel(
         ctx: RequestContext,
         input: AssignAssetsToChannelInput,
@@ -508,24 +516,6 @@ export class AssetService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        return this.assignToChannelUnchecked(ctx, input);
-    }
-
-    /**
-     * @description
-     * Assigns the Assets to the Channel, as {@link AssetService.assignToChannel} does, but checks
-     * no permission. The caller must already have checked a permission in the target Channel that
-     * covers the Assets. `ProductService.assignProductsToChannel()` and
-     * `CollectionService.assignCollectionsToChannel()` use it for the Assets of the Products and
-     * Collections they assign, after checking the Product or Collection permission. Plugins use
-     * {@link AssetService.assignToChannel}.
-     *
-     * @internal
-     */
-    async assignToChannelUnchecked(
-        ctx: RequestContext,
-        input: AssignAssetsToChannelInput,
-    ): Promise<Array<Translated<Asset>>> {
         const assets = (await findReadableOwnedByIds(ctx, this.connection, Asset, input.assetIds)).filter(
             asset => asset.usage === AssetUsage.LIBRARY,
         );
@@ -642,7 +632,6 @@ export class AssetService {
         });
         if (usage === AssetUsage.LIBRARY) {
             Object.assign(asset, getDefaultCreateOwner(ctx));
-            await this.channelService.assignToCurrentChannel(asset, ctx);
         }
         const savedAsset = await this.connection.getRepository(ctx, Asset).save(asset);
 

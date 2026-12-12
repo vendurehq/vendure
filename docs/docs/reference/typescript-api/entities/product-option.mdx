@@ -26,8 +26,14 @@ class ProductOption extends VendureEntity implements Translatable, HasCustomFiel
     })
     productVariants: ProductVariant[];
     @ManyToMany(type => Channel, channel => channel.productOptions)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
+    // The rows of ProductOptionStore, which hold the Store-scoped custom field values: each Store has the id
+    // of the Channel it mirrors. They do not say where the ProductOption can be read.
+    @JoinTable({
+        name: 'product_option_store',
+        joinColumn: { name: 'productOptionId' },
+        inverseJoinColumn: { name: 'storeId' },
+        synchronize: false,
+    })
     channels: Channel[];
     @Column(type => CustomProductOptionFields)
     customFields: CustomProductOptionFields;

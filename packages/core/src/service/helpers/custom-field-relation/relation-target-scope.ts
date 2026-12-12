@@ -4,6 +4,8 @@ import { DataSource, SelectQueryBuilder } from 'typeorm';
 import { RequestContext } from '../../../api/common/request-context';
 import { applyOwnerFilter } from '../../../connection/owner-filter';
 import { EntityOwner } from '../../../connection/types';
+import { AssetUsage } from '../../../entity/asset/asset-usage';
+import { Asset } from '../../../entity/asset/asset.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
 import { ProductOption } from '../../../entity/product-option/product-option.entity';
@@ -55,6 +57,11 @@ export interface RelationTargetScope {
      */
     owned: boolean;
     /**
+     * The target is an Asset. Only the library Assets can be linked, and only those are returned:
+     * the system Assets, such as administrator avatars, belong to no catalog.
+     */
+    libraryAssets: boolean;
+    /**
      * The target is a ProductOptionGroup (`group`) or a ProductOption (`option`). Only the groups
      * which can be read in the context, and the options of those groups, can be linked, and only
      * those are returned (see `applyReadableOptionGroupFilter()`).
@@ -99,6 +106,7 @@ export function getRelationTargetScope(dataSource: DataSource, entity: Type<any>
                 !optionGroup &&
                 hasColumn('ownerStoreId') &&
                 hasColumn('ownerSellerId'),
+            libraryAssets: entity === Asset || entity.prototype instanceof Asset,
             optionGroup,
             customerVisibility: entity === Customer,
         };
@@ -119,14 +127,15 @@ export function isScopedRelationTarget(scope: RelationTargetScope): boolean {
         !!scope.storeScope ||
         scope.poolScoped ||
         scope.owned ||
+        scope.libraryAssets ||
         !!scope.optionGroup ||
         scope.customerVisibility
     );
 }
 
 /**
- * Limits a query of the target entity, at `alias`, to the `owned` entities and Customers the
- * context may read (see {@link RelationTargetScope}). With a `storeId`, the owned entities are
+ * Limits a query of the target entity, at `alias`, to the `owned` entities, library Assets and
+ * Customers the context may read (see {@link RelationTargetScope}). With a `storeId`, the owned entities are
  * the global ones and those of that Store. Not for a Seller context, which reads only its Seller's
  * own rows (see `restrictToSellerRows()`).
  */
@@ -143,6 +152,9 @@ export function restrictToReadableOwnersAndCustomers(
         if (owners) {
             applyOwnerFilter(qb, owners, alias);
         }
+    }
+    if (scope.libraryAssets) {
+        qb.andWhere(`${alias}.usage = :libraryAssetUsage`, { libraryAssetUsage: AssetUsage.LIBRARY });
     }
     restrictToReadableOptionGroups(ctx, qb, alias, scope);
     if (scope.customerVisibility) {

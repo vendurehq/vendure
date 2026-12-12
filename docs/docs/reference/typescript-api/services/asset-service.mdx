@@ -87,7 +87,8 @@ delete it, and that deletes it in every Store.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignAssetsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/asset#asset'>Asset</a>>>>`}   />
 
-
+Copies the values of the Store-scoped custom fields of the library Assets to the Store of the
+specified Channel: they take the values of the active Store, or else of the default Store.
 ### createFromFileStream
 
 <MemberInfo kind="method" type={`(stream: ReadStream, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<Translated<<a href='/reference/typescript-api/entities/asset#asset'>Asset</a>> | MimeTypeError>`}   />
