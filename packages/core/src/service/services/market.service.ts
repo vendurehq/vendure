@@ -34,7 +34,11 @@ import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { relabelBasePriceLists, removeMarketsFromPriceLists } from '../helpers/price-list/base-price-lists';
+import {
+    followSoleMarketTaxBasis,
+    relabelBasePriceLists,
+    removeMarketsFromPriceLists,
+} from '../helpers/price-list/base-price-lists';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     addCatalogLinks,
@@ -421,6 +425,16 @@ export class MarketService {
             }
         }
         await this.connection.getRepository(ctx, Market).save(updated, { reload: false });
+        if (
+            input.pricesIncludeTax != null &&
+            input.pricesIncludeTax !== Boolean(originalTaxSettings.pricesIncludeTax)
+        ) {
+            await followSoleMarketTaxBasis(this.connection.getRepository(ctx, Market).manager, {
+                id: market.id,
+                currencyCode: updated.currencyCode,
+                pricesIncludeTax: input.pricesIncludeTax,
+            });
+        }
         await this.customFieldRelationService.updateRelations(ctx, Market, input, market);
         await this.storeService.syncStoreWithMarkets(ctx, market.storeId);
         const result = await assertFound(this.findOne(ctx, market.id));

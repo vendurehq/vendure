@@ -195,6 +195,39 @@ export async function writeBaseLists(
 }
 
 /**
+ * Gives the global default list of the currency the `pricesIncludeTax` which was set on a Market,
+ * when that Market is the only one which sells in the currency, as a v3 Channel's prices followed
+ * the Channel. With several Markets in the currency, the list keeps its value: only an update of
+ * the list changes it then. Call it only for an explicit change of the Market's `pricesIncludeTax`,
+ * after the Market is saved.
+ *
+ * @internal
+ */
+export async function followSoleMarketTaxBasis(
+    manager: EntityManager,
+    market: { id: ID; currencyCode: CurrencyCode; pricesIncludeTax: boolean },
+): Promise<void> {
+    const markets = await manager.getRepository(Market).find({
+        where: { currencyCode: market.currencyCode },
+        select: { id: true },
+        take: 2,
+    });
+    if (markets.length !== 1 || !idsAreEqual(markets[0].id, market.id)) {
+        return;
+    }
+    await manager.getRepository(PriceList).update(
+        {
+            code: globalDefaultPriceListCode(market.currencyCode),
+            currencyCode: market.currencyCode,
+            ownerStoreId: IsNull(),
+            ownerSellerId: IsNull(),
+            isBase: false,
+        },
+        { pricesIncludeTax: market.pricesIncludeTax },
+    );
+}
+
+/**
  * Moves a Store's base prices to its new default currency, which is the currency of the
  * Store's default Market: its base list in the old currency becomes the base list of the new one,
  * unless the Store already has a base list there, or another Market of the Store keeps the old

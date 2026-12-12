@@ -1523,6 +1523,49 @@ describe('PriceList', () => {
             await adminClient.query(deleteStoreDocument, { id: netId });
         });
 
+        // As a v3 Channel's prices followed the Channel, while no other Market reads the list
+        it('follows a pricesIncludeTax change on the only Market in the currency, and not with several', async () => {
+            await asSuperAdminIn(null);
+            const createSekStore = async (code: string) =>
+                (
+                    await createStore(adminClient, {
+                        code,
+                        token: code,
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.SEK,
+                        pricesIncludeTax: false,
+                        defaultShippingZoneId: 'T_1',
+                        defaultTaxZoneId: 'T_1',
+                    })
+                ).storeId;
+            const soleId = await createSekStore('sek-sole');
+            await adminClient.query(updateVariantPricesDocument, {
+                input: [{ id: globalVariantId, prices: [{ currencyCode: CurrencyCode.SEK, price: 900 }] }],
+            });
+            const defaultSek = async () => {
+                await asSuperAdminIn(null);
+                const { priceLists } = await adminClient.query(priceListsDocument, {
+                    options: { filter: { code: { eq: 'default-sek' } } },
+                });
+                return priceLists.items[0];
+            };
+            expect((await defaultSek()).pricesIncludeTax).toBe(false);
+            const soleMarketId = await defaultMarketIdOf(soleId);
+            await adminClient.query(updateMarketDocument, {
+                input: { id: soleMarketId, pricesIncludeTax: true },
+            });
+            expect((await defaultSek()).pricesIncludeTax).toBe(true);
+
+            const otherId = await createSekStore('sek-other');
+            await adminClient.query(updateMarketDocument, {
+                input: { id: soleMarketId, pricesIncludeTax: false },
+            });
+            expect((await defaultSek()).pricesIncludeTax).toBe(true);
+            for (const id of [soleId, otherId]) {
+                await adminClient.query(deleteStoreDocument, { id });
+            }
+        });
+
         it('reads every owner in a global context', async () => {
             await asSuperAdminIn(null);
             const { priceLists } = await adminClient.query(priceListsDocument, {
