@@ -23,7 +23,7 @@ class StockLocationService {
     delete(ctx: RequestContext, input: DeleteStockLocationInput) => Promise<DeletionResponse>;
     assignStockLocationsToChannel(ctx: RequestContext, input: AssignStockLocationsToChannelInput) => Promise<StockLocation[]>;
     removeStockLocationsFromChannel(ctx: RequestContext, input: RemoveStockLocationsFromChannelInput) => Promise<StockLocation[]>;
-    defaultStockLocation(ctx: RequestContext) => Promise<StockLocation>;
+    defaultStockLocation(ctx: RequestContext) => Promise<StockLocation | undefined>;
     getAllocationLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) => ;
     getReleaseLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) => ;
     getSaleLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) => ;
@@ -131,13 +131,13 @@ Removes multiple StockLocations from the specified Channel. Requires the `Delete
 permission on the target channel. StockLocations cannot be removed from the default channel.
 ### defaultStockLocation
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a> | undefined>`}   />
 
 The StockLocation which a plain `stockOnHand` number is recorded against:
 
-- in a Seller context, the Seller's oldest location
+- in a Seller context, the Seller's oldest location. A Seller without one throws.
 - in a Store, the oldest location which serves it, one the Store owns first
-- in a Store which no location serves, the oldest location
+- in a Store which no location serves, the oldest location, or undefined when there is none
 
 A global context with several Stores names no Store, and throws, as `ctx.storeId` does.
 ### getAllocationLocations

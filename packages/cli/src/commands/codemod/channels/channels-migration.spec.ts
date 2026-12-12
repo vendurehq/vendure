@@ -122,6 +122,10 @@ function todo(text: string) {
     return `${FLAG_PREFIX} ${text}`;
 }
 
+const COPIED =
+    'Copies a RequestContext with its Channel: the copy is no longer global, and gets the Store of the Channel. ' +
+    'Use ctx.copy(), or RequestContextService.create() with the store or isGlobal: true.';
+
 beforeEach(() => {
     vi.mocked(log.warn).mockClear();
 });
@@ -326,27 +330,27 @@ const channel = ctx.channel ?? null;
         );
     });
 
-    it('leaves the channel copied into a new RequestContext', () => {
+    it('flags the channel copied into a new RequestContext', () => {
         const { text, flagged } = transform(`
 const copy = new RequestContext({ channel: ctx.channel, languageCode: ctx.languageCode });
 class Other { constructor(o: any) {} }
 const other = new Other({ channel: ctx.channel });
 `);
-        expect(flagged).toBe(1);
-        expect(text).toContain('const copy = new RequestContext({ channel: ctx.channel,');
+        expect(flagged).toBe(2);
+        expect(text).toContain(todo(COPIED) + '\nconst copy = new RequestContext({ channel: ctx.channel,');
         expect(text).toContain(
             todo('Uses the whole Channel: does this code need the Store, the Market or the SalesChannel?') +
                 '\nconst other',
         );
     });
 
-    it('leaves the channel copied into a RequestContext imported under another name', () => {
+    it('flags the channel copied into a RequestContext imported under another name', () => {
         const { text, flagged } = transform(`
 import { RequestContext as Ctx } from '@vendure/core';
 const copy = new Ctx({ channel: ctx.channel, languageCode: ctx.languageCode });
 `);
-        expect(flagged).toBe(0);
-        expect(text).toContain('const copy = new Ctx({ channel: ctx.channel,');
+        expect(flagged).toBe(1);
+        expect(text).toContain(todo(COPIED) + '\nconst copy = new Ctx({ channel: ctx.channel,');
     });
 
     it('flags returning or passing on the whole channel', () => {

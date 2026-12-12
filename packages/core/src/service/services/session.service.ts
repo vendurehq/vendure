@@ -412,7 +412,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             token: session.token,
             expires: session.expires,
             activeOrderId: session.activeOrderId,
-            activeChannelId: session.activeChannelId,
+            activeStoreId: session.activeStoreId ?? undefined,
+            activeMarketId: session.activeMarketId ?? undefined,
+            activeSalesChannelId: session.activeSalesChannelId ?? undefined,
         };
         if (this.isAuthenticatedSession(session)) {
             serializedSession.authenticationStrategy = session.authenticationStrategy;
@@ -541,15 +543,22 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
 
     /**
      * @description
-     * Sets the `activeChannel` on the given cached session object and updates the cache.
+     * Sets the active Store, Market and SalesChannel of the session to those of the given
+     * context, and updates the cache. A context without one of them clears it on the session. The
+     * AuthGuard calls it when a request's Store differs from the session's active Store.
+     *
+     * @since 4.0.0
      */
-    async setActiveChannel(serializedSession: CachedSession, channel: Channel): Promise<CachedSession> {
+    async setActiveScope(serializedSession: CachedSession, ctx: RequestContext): Promise<CachedSession> {
         const session = await this.connection.rawConnection.getRepository(Session).findOne({
             where: { id: serializedSession.id },
             relations: findOptionsArrayToObject<Session>(['user']),
         });
         if (session) {
-            session.activeChannel = channel;
+            // null, not undefined: save() leaves out a column whose value is undefined
+            session.activeStoreId = ctx.store?.id ?? null;
+            session.activeMarketId = ctx.market?.id ?? null;
+            session.activeSalesChannelId = ctx.salesChannel?.id ?? null;
             await this.connection.rawConnection.getRepository(Session).save(session, { reload: false });
             const updatedSerializedSession = await this.serializeSession(session);
             await this.withTimeout(this.sessionCacheStrategy.set(updatedSerializedSession));

@@ -3,7 +3,12 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import { DEFAULT_CHANNEL_TOKEN_KEY } from '@vendure/common/lib/shared-constants';
 import { EventBus, mergeConfig, StoreEvent } from '@vendure/core';
-import { createMarket, createStore, createTestEnvironment } from '@vendure/testing';
+import {
+    createMarket,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -262,6 +267,9 @@ describe('Store Admin API', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { zones } = await adminClient.query(getZonesDocument);
         zoneId = zones.items[0].id;
 
@@ -585,6 +593,7 @@ describe('Store Admin API', () => {
     });
 
     describe('activeScope', () => {
+        // TODO(v4-channels P11-2): global-default-store fallback; a global scope will have no Store
         it('is global, in the default Store, for a global admin with no header', async () => {
             const { activeScope } = await adminClient.query(activeScopeDocument);
             expect(activeScope).toMatchObject({

@@ -38,6 +38,7 @@ import {
     createStore,
     CreateStoreHelperInput,
     createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
@@ -61,6 +62,8 @@ const TOKEN_SECRET = 'shop-tools-secret-000000000000000000000';
 const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
 const SALES_CHANNEL_TOKEN_HEADER = 'vendure-sales-channel-token';
+// The carts of these tests are in the default Store, one of several, so an anonymous request names it
+const DEFAULT_SALES_CHANNEL = { headers: { [SALES_CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_CHANNEL_TOKEN } };
 
 /**
  * The fixture prices the shirt's Small, Medium and Large sizes at 500.00, 600.00 and 700.00 net,
@@ -803,6 +806,7 @@ describe('MCP built-in shop tools', () => {
                 baseUrl(),
                 'shop',
                 callTool('add_to_cart', { variantId, quantity: 1, sessionToken: session.token }, 1),
+                DEFAULT_SALES_CHANNEL,
             ),
             postMcp(
                 baseUrl(),
@@ -812,6 +816,7 @@ describe('MCP built-in shop tools', () => {
                     { variantId: secondVariantId, quantity: 1, sessionToken: session.token },
                     2,
                 ),
+                DEFAULT_SALES_CHANNEL,
             ),
         ]);
 
@@ -849,6 +854,7 @@ describe('MCP built-in shop tools', () => {
                         { variantId: String(id), sessionToken: session.token },
                         index + 1,
                     ),
+                    DEFAULT_SALES_CHANNEL,
                 ),
             ),
         );
@@ -886,6 +892,7 @@ describe('MCP built-in shop tools', () => {
             baseUrl(),
             'shop',
             callTool('add_to_cart', { variantId, quantity: 1, sessionToken }, 1),
+            DEFAULT_SALES_CHANNEL,
         );
         expect(added.body.result.isError).toBeUndefined();
         expect(added.body.result.structuredContent.order.currencyCode).toBe(second);
@@ -895,6 +902,7 @@ describe('MCP built-in shop tools', () => {
             baseUrl(),
             'shop',
             callTool('update_cart_line', { orderLineId, quantity: 3, sessionToken }, 2),
+            DEFAULT_SALES_CHANNEL,
         );
         expect(updated.body.result.isError).toBeUndefined();
         expect(updated.body.result.structuredContent.order.currencyCode).toBe(second);
@@ -918,6 +926,7 @@ describe('MCP built-in shop tools', () => {
             baseUrl(),
             'shop',
             callTool('plugin_add_to_cart', { variantId: String(variantId), sessionToken }, 1),
+            DEFAULT_SALES_CHANNEL,
         );
         expect(added.body.result.isError).toBeUndefined();
         expect(added.body.result.structuredContent.currencyCode).toBe(second);
@@ -964,7 +973,12 @@ describe('MCP built-in shop tools', () => {
         // A TTL of 0 makes every cart stale on every read.
         orderOptions.orderRecalculationStrategy = new TtlOrderRecalculationStrategy({ ttlMs: 0 });
         try {
-            const cart = await postMcp(baseUrl(), 'shop', callTool('get_cart', { sessionToken }, 1));
+            const cart = await postMcp(
+                baseUrl(),
+                'shop',
+                callTool('get_cart', { sessionToken }, 1),
+                DEFAULT_SALES_CHANNEL,
+            );
             expect(cart.body.result.isError).toBeUndefined();
             expect(cart.body.result.structuredContent.order.currencyCode).toBe(second);
         } finally {
@@ -1077,7 +1091,10 @@ describe('MCP built-in shop tools', () => {
         it('refuses activeMcpClientGrants for an anonymous caller instead of returning an empty list', async () => {
             const response = await fetch(`${baseUrl()}/shop-api`, {
                 method: 'POST',
-                headers: { 'content-type': 'application/json' },
+                headers: {
+                    'content-type': 'application/json',
+                    [SALES_CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_CHANNEL_TOKEN,
+                },
                 body: JSON.stringify({ query: 'query { activeMcpClientGrants { id } }' }),
             });
             const body = (await response.json()) as {

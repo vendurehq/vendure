@@ -22,8 +22,8 @@ import { Store } from '../../../entity/store/store.entity';
  * The Store, Market and SalesChannel follow the Channel: `setChannel()` takes the Channel's
  * mirror as its `scope`. Without one, the context keeps its own scope while the Channel is the
  * original one, and builds the scope from the columns of any other Channel, as the
- * RequestContext constructor does. Like `RequestContext.copy()`, the context is global for
- * another Channel only if that Channel is the default Channel.
+ * RequestContext constructor does. A global context stays global only while its Channel is the
+ * default Channel, and a context which is not global never becomes global.
  */
 export class MutableRequestContext extends RequestContext {
     constructor(options: ConstructorParameters<typeof RequestContext>[0]) {

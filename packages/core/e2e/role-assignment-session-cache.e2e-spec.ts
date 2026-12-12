@@ -343,9 +343,18 @@ describe('Role assignment changes reach live sessions with each session cache', 
                     laterStoreId,
                 );
                 // Creating a Channel clears the session cache. Put the entry cached before the
-                // Store existed back, so that the check below reads it. Its active Channel is the
-                // new one already, or the visit would re-serialize the session.
-                const reinstated = { ...cachedBefore, activeChannelId: laterStoreId };
+                // Store existed back, so that the check below reads it. Its active Store, Market
+                // and SalesChannel are the new Store's already, or the visit would re-serialize the
+                // session.
+                const laterScope = await server.app
+                    .get(ChannelService)
+                    .getStoreMirror(undefined, laterStoreId);
+                const reinstated: CachedSession = {
+                    ...cachedBefore,
+                    activeStoreId: laterScope.store?.id,
+                    activeMarketId: laterScope.market?.id,
+                    activeSalesChannelId: laterScope.salesChannel?.id,
+                };
                 await cache.set(reinstated);
 
                 victimClient.setChannelToken(laterStore.token);
@@ -369,6 +378,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                     options: { take: 1 },
                 });
                 const customer = customers.items[0];
+                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await shopClient.asUserWithCredentials(customer.emailAddress, PASSWORD);
                 shopClient.setChannelToken(B_TOKEN);
 

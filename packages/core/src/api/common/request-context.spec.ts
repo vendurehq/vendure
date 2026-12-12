@@ -137,11 +137,7 @@ describe('RequestContext', () => {
                 currencyCode: CurrencyCode.EUR,
             });
             const salesChannel = new SalesChannel({ id: '6', storeId: original.channelId, code: 'web' });
-            const withMarket = original.copy(original.channel, {
-                store: original.store,
-                market,
-                salesChannel,
-            });
+            const withMarket = original.copy({ store: original.store, market, salesChannel });
             expect(Object.keys(withMarket.serialize()).sort()).toEqual([
                 '_acceptedLanguageCodes',
                 '_apiType',
@@ -168,6 +164,9 @@ describe('RequestContext', () => {
                 token: '2d37187e9e8fc47807fe4f58ca',
                 activeOrderId: '123',
                 activeChannelId: '995859',
+                activeStoreId: '995859',
+                activeMarketId: '4',
+                activeSalesChannelId: '5',
                 authenticationStrategy: 'native',
                 refreshToken: 'not-a-cached-session-field',
                 user: {
@@ -184,8 +183,10 @@ describe('RequestContext', () => {
             const serialized = createRequestContext(undefined, session).serialize();
 
             expect(Object.keys(serialized._session).sort()).toEqual([
-                'activeChannelId',
+                'activeMarketId',
                 'activeOrderId',
+                'activeSalesChannelId',
+                'activeStoreId',
                 'authenticationStrategy',
                 'cacheExpiry',
                 'expires',
@@ -730,16 +731,16 @@ describe('RequestContext', () => {
             const ctx = sellerContext();
             const plain = ctx.copy();
             expect(plain.sellerId).toBe('77');
-            const sameChannel = ctx.copy(ctx.channel, {});
-            expect(sameChannel.sellerId).toBe('77');
-            expect(sameChannel.store).toBeUndefined();
-            expect(sameChannel.isGlobal).toBe(false);
-            const other = new Channel({
+            const noStore = ctx.copy({});
+            expect(noStore.sellerId).toBe('77');
+            expect(noStore.store).toBeUndefined();
+            expect(noStore.isGlobal).toBe(false);
+            const other = new Store({
                 id: OTHER_CHANNEL_ID,
                 code: 'other',
                 defaultLanguageCode: LanguageCode.de,
             });
-            const otherCopy = ctx.copy(other);
+            const otherCopy = ctx.copy({ store: other }, { isGlobal: true });
             expect(otherCopy.sellerId).toBe('77');
             expect(otherCopy.storeId).toBe(OTHER_CHANNEL_ID);
             expect(otherCopy.isGlobal).toBe(false);

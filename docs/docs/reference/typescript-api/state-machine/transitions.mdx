@@ -31,7 +31,7 @@ transitions is being merged with another (as in the case of defining a [OrderPro
 ```ts title="Signature"
 type Transitions<State extends string, Target extends string = State> = {
     [S in State]: {
-        to: readonly Target[];
+        to: Readonly<Target[]>;
         mergeStrategy?: 'merge' | 'replace';
     };
 }

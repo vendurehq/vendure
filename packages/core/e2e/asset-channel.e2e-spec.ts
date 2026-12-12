@@ -56,6 +56,8 @@ beforeAll(async () => {
         customerCount: 1,
     });
     await adminClient.asSuperAdmin();
+    // With several Stores, a request names its Store: the default one, unless a test names another
+    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     const store = await createStore(adminClient, {
         code: 'second-channel',
         token: SECOND_CHANNEL_TOKEN,

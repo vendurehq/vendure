@@ -81,9 +81,9 @@ export class AuthGuard implements CanActivate {
                 requestContext = await this.requestContextService.fromRequest(req, info, permissions);
             }
 
-            const updatedSession = await this.setActiveChannel(requestContext, session);
+            const updatedSession = await this.setActiveScope(requestContext, session);
             if (updatedSession) {
-                // The visit may just have assigned the customer to the active Channel, which
+                // The visit may just have linked the customer to the active Store, which
                 // changes their permissions, so the RequestContext is rebuilt from the
                 // freshly-serialized session rather than the stale one.
                 requestContext = await this.requestContextService.fromRequest(
@@ -166,31 +166,29 @@ export class AuthGuard implements CanActivate {
     }
 
     /**
-     * Sets the session's active Channel to the current request's Channel where they differ,
-     * linking the active customer to the Channel's Store first where appropriate. Returns the
-     * updated serialized session (whose user permissions reflect a fresh assignment), or
-     * undefined if no update was needed.
+     * Sets the session's active Store, Market and SalesChannel to those of the current request
+     * when the Store differs, linking the active customer to the Store first where appropriate.
+     * The Market is chosen per request, so a change of Market or SalesChannel alone does not
+     * write the session. Returns the updated serialized session (whose user permissions reflect a
+     * fresh link), or undefined if no update was needed.
      */
-    private async setActiveChannel(
+    private async setActiveScope(
         requestContext: RequestContext,
         session?: CachedSession,
     ): Promise<CachedSession | undefined> {
         if (!session) {
             return;
         }
-        // In case the session does not have an activeChannelId or the activeChannelId
-        // does not correspond to the current channel, the activeChannelId on the session is set
-        const activeChannelShouldBeSet =
-            // TODO(v4-channels P3-4): the Shop API session's active Channel becomes its SalesChannel; Admin API Store and Seller headers name the scope per request.
-            !session.activeChannelId || session.activeChannelId !== requestContext.channelId;
-        if (!activeChannelShouldBeSet) {
+        const { store } = requestContext;
+        const storeIsActive =
+            session.activeStoreId == null ? store == null : idsAreEqual(session.activeStoreId, store?.id);
+        if (storeIsActive) {
             return;
         }
         if (requestContext.activeUserId) {
             await this.customerStoreLinkService.tryLinkToActiveStore(requestContext);
         }
-        // TODO(v4-channels P5-2): a visit assigns the Customer to the Channel and stores it on the session; the Customer-Store link replaces both.
-        return this.sessionService.setActiveChannel(session, requestContext.channel);
+        return this.sessionService.setActiveScope(session, requestContext);
     }
 
     /**

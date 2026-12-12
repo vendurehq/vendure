@@ -29,7 +29,12 @@ import {
     VendureEntity,
 } from '@vendure/core';
 import { McpTool, McpToolMetadata } from '@vendure/mcp-sdk';
-import { createStore, createTestEnvironment, SimpleGraphQLClient } from '@vendure/testing';
+import {
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+    SimpleGraphQLClient,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import * as http from 'http';
 import { AddressInfo } from 'net';
@@ -284,6 +289,8 @@ describe('MCP built-in admin tools (direct mode)', () => {
         await server.init(testServerInit);
         await adminClient.asSuperAdmin();
         superAdminToken = adminClient.getAuthToken();
+        // The suite creates more Stores, so a Shop API request names its SalesChannel
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         connection = server.app.get(TransactionalConnection);
         const idStrategy = getIdStrategy(server.app.get(ConfigService));
@@ -388,6 +395,9 @@ describe('MCP built-in admin tools (direct mode)', () => {
             baseUrl: baseUrl(),
             issuer: getIssuer(),
             superAdminToken: consentToken,
+            // A limited administrator holds a role in the default Store only, which it names, as
+            // there are several Stores
+            salesChannelToken: consentToken === superAdminToken ? undefined : E2E_DEFAULT_CHANNEL_TOKEN,
         });
         return flow.access_token;
     }

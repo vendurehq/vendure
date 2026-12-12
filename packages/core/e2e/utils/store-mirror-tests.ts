@@ -175,7 +175,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         // The Store count cache was cleared when the Channel was created
         expect(await env.server.app.get(ChannelService).getStoreCount()).toBe(2);
 
-        // The deprecated fallback to the default Channel's Store
+        // TODO(v4-channels P11-2): global-default-store fallback; a global context will have no Store
         const fallback = await requestContextService.create({ apiType: 'admin' });
         expect(fallback.isGlobal).toBe(true);
         expect(String(fallback.storeId)).toBe(String(defaultChannel.id));
@@ -193,6 +193,7 @@ export function storeMirrorTests(env: { server: TestServer; adminClient: SimpleG
         expect(String(inStore.storeId)).toBe(String((await channelByCode('mirror-channel')).id));
     });
 
+    // TODO(v4-channels P11-2) global-default-store fallback: goes with the fallback
     it('the startup steps with several Stores do not use the deprecated fallback', async () => {
         const app = env.server.app;
         const requestContextService = app.get(RequestContextService);

@@ -101,7 +101,9 @@ describe('Customers linked to Stores', () => {
     /** Whether the Customer is linked to the Store of the Channel with the given token. */
     async function isLinked(customerId: string, token: string) {
         const channel = await server.app.get(ChannelService).getChannelFromToken(token);
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
         return server.app
             .get(CustomerStoreLinkService)
             .isLinked(ctx, customerId.replace('T_', ''), channel.id);
@@ -402,6 +404,7 @@ describe('Customers linked to Stores', () => {
     describe('Shop API', () => {
         it('links a Customer which signs in at another Store of its pool', async () => {
             expect(await isLinked(secondCustomer.id, SECOND_CHANNEL_TOKEN)).toBe(false);
+            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await shopClient.asUserWithCredentials(secondCustomer.emailAddress, 'test');
 
             // The link immediately grants Authenticated in the Store. The token is set after the

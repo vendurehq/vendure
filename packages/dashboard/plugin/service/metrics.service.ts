@@ -86,7 +86,8 @@ export class MetricsService {
         const hasSellerScope = ctx.seller?.id != null;
         const hasStoreScope = ctx.store?.id != null;
 
-        // Fail closed if a non-global context has neither a Seller nor a Store (e.g. RequestContext.empty())
+        // Fail closed if a non-global context has neither a Seller nor a Store (e.g. an administrator
+        // with only Store permissions whose request names no Store, when there are several Stores)
         if (!hasSellerScope && !hasStoreScope && !ctx.isGlobal) {
             return this.buildDateSeries(startDate, nrOfDays, new Map());
         }

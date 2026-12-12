@@ -146,6 +146,9 @@ describe('ProductVariant price loading', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await awaitRunningJobs(adminClient, 10_000, 1000);
 
         const secondStore = await createStore(adminClient, {
@@ -204,7 +207,10 @@ describe('ProductVariant price loading', () => {
     // Saving a priced variant must not change the prices of its other Stores
     it("saving a priced variant keeps the other Stores' prices", async () => {
         const connection = server.app.get(TransactionalConnection);
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const id = product.variants[0].id.replace('T_', '');
         const variant = await connection.getRepository(ctx, ProductVariant).findOneOrFail({
             where: { id },
@@ -266,7 +272,10 @@ describe('ProductVariant price loading', () => {
 
     // A Channel still has its own Store, so two Channels in one Store are set up by hand
     it('does not batch together two Channels which share a Store', async () => {
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'shop' });
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'shop',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const variantService = server.app.get(ProductVariantService);
         const batch = vi.spyOn(variantService as any, 'getVariantsByProductIds');
 

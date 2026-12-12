@@ -15,6 +15,7 @@ import {
     LanguageCode,
     mergeConfig,
     Product,
+    ProductStore,
     ProductOption,
     ProductOptionGroupService,
     ProductOptionService,
@@ -223,6 +224,24 @@ describe('Catalog in a global context without a Store', () => {
                 .rawConnection.getRepository(Product)
                 .findOneOrFail({ where: { translations: { slug: 'item-global-ctx-import' } } });
             expect([product.ownerStoreId, product.ownerSellerId]).toEqual([null, null]);
+        });
+
+        // An import given a language code runs in a global context, so it imports global Products.
+        // Like the import above, it sets no stock, which needs a Store.
+        it('imports global data when given a language code', async () => {
+            const result = await lastValueFrom(
+                server.app
+                    .get(Importer)
+                    .parseAndImport(importCsv('LANGUAGE-CODE-IMPORT', 'brand:acme', ''), LanguageCode.en),
+            );
+            expect(result.errors).toEqual([]);
+            expect(result.imported).toBe(1);
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const product = await connection
+                .getRepository(Product)
+                .findOneOrFail({ where: { translations: { slug: 'item-language-code-import' } } });
+            expect([product.ownerStoreId, product.ownerSellerId]).toEqual([null, null]);
+            expect(await connection.getRepository(ProductStore).countBy({ productId: product.id })).toBe(0);
         });
     });
 
