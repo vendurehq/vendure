@@ -1,10 +1,11 @@
 import { Type } from '@vendure/common/lib/shared-types';
 import { DataSource } from 'typeorm';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { RequestContext } from '../../../api/common/request-context';
 import { ensureConfigLoaded } from '../../../config/config-helpers';
 import { AutoIncrementIdStrategy } from '../../../config/entity/auto-increment-id-strategy';
+import { getChannelAssignmentEntities } from '../../../entity/channel-assignment/channel-assignment-registry';
 import { coreEntitiesMap } from '../../../entity/entities';
 import { ProductVariant } from '../../../entity/product-variant/product-variant.entity';
 import { Product } from '../../../entity/product/product.entity';
@@ -12,7 +13,11 @@ import { setEntityIdStrategy } from '../../../entity/set-entity-id-strategy';
 import { Store, StoreGlobalCatalog } from '../../../entity/store/store.entity';
 
 import { ChannelAssignmentService } from './channel-assignment.service';
-import { StoreCatalogCondition, storeCatalogCondition } from './store-catalog-membership';
+import {
+    getStoreValuesAssignment,
+    StoreCatalogCondition,
+    storeCatalogCondition,
+} from './store-catalog-membership';
 
 /**
  * A Store's condition, given the Store's `globalCatalog`, leaves out the read of the Store's row,
@@ -129,5 +134,32 @@ describe('storeCatalogCondition() with a known globalCatalog', () => {
         expect(conditionFor(ctxOf({}), 2)).not.toMatch(/globalCatalog/);
         expect(conditionFor(ctxOf(undefined), 2)).toMatch(/globalCatalog/);
         expect(conditionFor(ctxOf({}), 1)).toMatch(/globalCatalog/);
+    });
+});
+
+describe('getStoreValuesAssignment()', () => {
+    class LateEntity {}
+    class LateEntitySubclass extends LateEntity {}
+    class LateEntityStore {}
+
+    afterEach(() => {
+        getChannelAssignmentEntities().delete(LateEntityStore);
+    });
+
+    it('finds an assignment entity which is registered after its entity was looked up', () => {
+        expect(getStoreValuesAssignment(LateEntity)).toBeUndefined();
+        expect(getStoreValuesAssignment(LateEntitySubclass)).toBeUndefined();
+
+        const options = {
+            entity: () => LateEntity,
+            entityProperty: 'lateEntity',
+            tableName: 'late_entity_store',
+            scope: 'store' as const,
+            valuesOnly: true,
+        };
+        getChannelAssignmentEntities().set(LateEntityStore, options);
+
+        expect(getStoreValuesAssignment(LateEntity)).toBe(options);
+        expect(getStoreValuesAssignment(LateEntitySubclass)).toBe(options);
     });
 });
