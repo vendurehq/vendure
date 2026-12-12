@@ -51,21 +51,18 @@ import {
 } from './store-catalog-membership';
 
 /**
- * Describes how a ChannelAware entity's channel assignment rows are stored.
+ * Describes how the Store assignment rows of an entity are stored.
  */
 export interface ChannelAssignmentMetadata {
-    /** The assignment entity: a channel assignment entity, or a Store assignment entity such as `ProductStore` */
+    /** The Store assignment entity, such as `ProductStore` */
     target: Type<AnyAssignment>;
     /** The relation to the owning entity, e.g. `product` */
     entityProperty: string;
     /** The property holding the owning entity's id, e.g. `productId` */
     entityIdProperty: string;
-    /**
-     * The property holding the id of the row's Store (`channelId`), or of its Store (`storeId`)
-     * for a {@link StoreAssignment}.
-     */
-    scopeIdProperty: 'channelId' | 'storeId';
-    /** The ChannelAware entity, e.g. `Product` */
+    /** The property holding the id of the row's Store */
+    scopeIdProperty: 'storeId';
+    /** The entity the rows belong to, e.g. `Product` */
     entityType: Type<any>;
     /**
      * The top-level properties holding per-store data, e.g. `['enabled']`. Columns in an
@@ -104,7 +101,7 @@ export interface ChannelAssignmentMetadata {
 type AnyEntity = Type<any>;
 
 /**
- * A row of a channel assignment entity or of a Store assignment entity.
+ * A row of a Store assignment entity.
  */
 export type AnyAssignment = StoreAssignment;
 
@@ -116,14 +113,11 @@ export { LOADED_CHANNEL_ASSIGNMENT_PROPERTY };
 
 /**
  * @description
- * Reads and writes the channel assignment rows of {@link ChannelAware} entities: one row per
- * (entity, Store), holding the data which belongs to the entity in that Store. See
- * {@link ChannelAssignment}.
+ * Reads and writes the Store assignment rows of entities: one row per (entity, Store), holding the
+ * data which belongs to the entity in that Store. See {@link StoreAssignment}.
  *
- * This service is generic: it works for any ChannelAware entity which has a channel assignment
- * entity declared with {@link ChannelAssignmentEntity}, or a Store assignment entity declared with
- * {@link StoreAssignmentEntity}. A Store assignment row is keyed by its Store, so the `channelId` arguments below also name
- * the Store of those rows.
+ * This service is generic: it works for any entity which has a Store assignment entity declared
+ * with {@link StoreAssignmentEntity}. The `channelId` arguments below name the Store of the rows.
  *
  * Reads of single rows made in the same tick are batched into one query per entity type and
  * Store, so GraphQL field resolvers can read per-store data without N+1 queries. Results are
@@ -419,8 +413,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
      * @description
      * Limits the query to the entities at `alias` which are in the Store: for a Product,
      * ProductVariant or Collection, the members of the Store (see
-     * {@link ChannelAssignmentService.storeCatalogCondition}); for any other ChannelAware entity,
-     * those assigned to the Store.
+     * {@link ChannelAssignmentService.storeCatalogCondition}); for any other entity with a Store
+     * assignment entity, those assigned to the Store.
      *
      * @since 4.0.0
      */
@@ -543,9 +537,6 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         storeIds: ID[],
     ) {
         const meta = this.getMetadataOrThrow(entityType);
-        if (meta.scopeIdProperty !== 'storeId') {
-            return;
-        }
         const implicit = await this.getStoreIdsWithImplicitMembership(ctx, entityType, entityIds, storeIds);
         if (![...implicit.values()].some(ids => ids.length)) {
             return;
@@ -918,7 +909,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         });
         if (!source) {
             Logger.debug(
-                `${entityType.name} ${String(entityId)} has no assignment in Channel ${String(fromChannelId)} to copy from`,
+                `${entityType.name} ${String(entityId)} has no assignment in Store ${String(fromChannelId)} to copy from`,
             );
             return;
         }
@@ -1254,7 +1245,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         const result = new Map<string, Record<string, unknown>>();
         const fields = this.getStoreScopedFieldsByType().get(type);
         const meta = this.getMetadataOrThrow(type);
-        if (!entityIds.length || !fields || meta.scopeIdProperty !== 'storeId') {
+        if (!entityIds.length || !fields) {
             return result;
         }
         const defaults = this.getStoreScopedDefaults(type);
@@ -1707,8 +1698,8 @@ interface Batch {
 
 /**
  * @description
- * Finds the channel assignment entity of `entityType` among the registered
- * {@link ChannelAssignmentEntity} declarations, if it is part of the given entity metadata.
+ * Finds the Store assignment entity of `entityType` among the registered
+ * {@link StoreAssignmentEntity} declarations, if it is part of the given entity metadata.
  */
 export function findChannelAssignmentEntity(
     entityMetadatas: EntityMetadata[],

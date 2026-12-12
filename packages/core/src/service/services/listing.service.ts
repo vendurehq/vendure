@@ -175,7 +175,7 @@ export class ListingService {
      * is taken there (`error.slug-conflict-in-store`).
      *
      * Approving is not refused when a Promotion of the Seller shares a coupon code with one of the
-     * Store's: the store check warns of it (`store.channel.seller-coupon-code-clash`), and the
+     * Store's: the store check warns of it (`store.seller-coupon-code-clash`), and the
      * Store's enabled Promotion wins the code.
      */
     async setStatus(ctx: RequestContext, id: ID, status: ListingStatus): Promise<Listing> {

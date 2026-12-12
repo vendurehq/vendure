@@ -107,7 +107,7 @@ export class EntityDuplicatorService {
      * If the entity being duplicated is StoreAware or a Store record, then the source entity must be
      * in the active Store, except in a global admin context. A catalog entity which is read by owner,
      * such as a Facet, must be readable in the context. A Product or Collection must be in the
-     * catalog of the Store the context reads, and another ChannelAware entity in that Store. An
+     * catalog of the Store the context reads, and another entity with a Store assignment entity assigned to that Store. An
      * Order must be visible (see `assertOrderIsVisible()`), and a Promotion, ShippingMethod,
      * PaymentMethod or other Owned entity readable by owner. A Seller context reads its own rows
      * only. Without this check, a scoped Administrator could copy

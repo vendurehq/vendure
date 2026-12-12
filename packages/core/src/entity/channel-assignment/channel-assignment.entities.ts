@@ -22,8 +22,8 @@ import { StockLocation } from '../stock-location/stock-location.entity';
 
 import { StoreAssignment, StoreAssignmentEntity, StoreValuesAssignmentEntity } from './channel-assignment';
 
-// One channel assignment entity per ChannelAware entity in core. Each owns the junction table of the
-// entity's `channels` relation, and is where per-store columns of that entity are added.
+// One Store assignment entity per Store-scoped entity in core. Each maps the entity's table of Store
+// rows, and is where the Store-scoped columns of that entity are added.
 
 /**
  * @description
@@ -46,7 +46,7 @@ export class AssetStore extends StoreAssignment {
     /**
      * @description
      * The values of the Asset's Store-scoped custom fields in this Store. See
-     * {@link ChannelAssignment}.
+     * {@link StoreAssignment}.
      *
      * @since 4.0.0
      */
@@ -83,7 +83,7 @@ export class CollectionStore extends StoreAssignment {
     /**
      * @description
      * The values of the Collection's Store-scoped custom fields in this Store. See
-     * {@link ChannelAssignment}.
+     * {@link StoreAssignment}.
      *
      * @since 4.0.0
      */
@@ -111,7 +111,7 @@ export class FacetStore extends StoreAssignment {
     /**
      * @description
      * The values of the Facet's Store-scoped custom fields in this Store. See
-     * {@link ChannelAssignment}.
+     * {@link StoreAssignment}.
      *
      * @since 4.0.0
      */
@@ -139,7 +139,7 @@ export class FacetValueStore extends StoreAssignment {
     /**
      * @description
      * The values of the FacetValue's Store-scoped custom fields in this Store. See
-     * {@link ChannelAssignment}.
+     * {@link StoreAssignment}.
      *
      * @since 4.0.0
      */
@@ -176,7 +176,7 @@ export class ProductStore extends StoreAssignment {
     /**
      * @description
      * The values of the Product's Store-scoped custom fields in this Store. See
-     * {@link ChannelAssignment}.
+     * {@link StoreAssignment}.
      *
      * @since 4.0.0
      */
@@ -206,7 +206,7 @@ export class ProductOptionStore extends StoreAssignment {
     /**
      * @description
      * The values of the ProductOption's Store-scoped custom fields in this Store. See
-     * {@link ChannelAssignment}.
+     * {@link StoreAssignment}.
      *
      * @since 4.0.0
      */
@@ -234,7 +234,7 @@ export class ProductOptionGroupStore extends StoreAssignment {
     /**
      * @description
      * The values of the ProductOptionGroup's Store-scoped custom fields in this Store. See
-     * {@link ChannelAssignment}.
+     * {@link StoreAssignment}.
      *
      * @since 4.0.0
      */
@@ -273,7 +273,7 @@ export class StockLocationStore extends StoreAssignment {
     /**
      * @description
      * The values of the StockLocation's Store-scoped custom fields in this Store. See
-     * {@link ChannelAssignment}.
+     * {@link StoreAssignment}.
      *
      * @since 4.0.0
      */

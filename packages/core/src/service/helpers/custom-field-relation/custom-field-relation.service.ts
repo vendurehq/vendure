@@ -192,7 +192,7 @@ export class CustomFieldRelationService {
     /**
      * @description
      * Throws an {@link EntityNotFoundError} if any of the given ids does not belong to an entity
-     * of the type the relation custom field points at. If that type is ChannelAware, the entity
+     * of the type the relation custom field points at. If that type has a Store assignment entity, the entity
      * must also be assigned to the active Store, and if it is StoreAware or a Store record, it
      * must be in the active Store (except in a global admin context). `null` and `undefined` pass, since they clear or
      * leave alone the relation.
@@ -217,7 +217,7 @@ export class CustomFieldRelationService {
     }
 
     /**
-     * Loads the target entities with the given ids. A ChannelAware target is limited to the given
+     * Loads the target entities with the given ids. A target with a Store assignment entity is limited to the given
      * Store, by default the active one. A StoreAware target or a Store record is limited to the
      * given Store, or without one to the Store a read in the context sees (see
      * `getReadStoreId()`). A PoolScoped target is limited to the pool a read in the context sees

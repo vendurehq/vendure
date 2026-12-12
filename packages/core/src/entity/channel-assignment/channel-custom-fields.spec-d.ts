@@ -49,7 +49,7 @@ describe('Store-scoped custom fields of Facet (#490)', () => {
         expectTypeOf<FacetStore['customFields']>().toEqualTypeOf<Partial<CustomFacetFields>>();
     });
 
-    it('are typed per entity on every ChannelAware entity with an assignment entity', () => {
+    it('are typed per entity on every entity with a Store assignment entity', () => {
         expectTypeOf(stockLocation.getChannelCustomFields(ctx)).toEqualTypeOf<
             Promise<Partial<CustomStockLocationFields> | undefined>
         >();

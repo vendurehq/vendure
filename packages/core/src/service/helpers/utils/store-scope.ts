@@ -66,7 +66,7 @@ function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
  * a StoreAware entity, or belonging to it, for a Store record.
  *
  * Entities scoped by `storeAssignment` are limited by
- * `ChannelAssignmentService.restrictToStoreMembers()` instead: it also finds the members a Store
+ * `restrictToStoreMembers()` instead: it also finds the members a Store
  * has without a row, such as the global ones of an `ALL` Store.
  */
 export function restrictToStore<T extends ObjectLiteral>(

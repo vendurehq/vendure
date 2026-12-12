@@ -83,7 +83,7 @@ export function unregisterChannelCustomFieldsStore(value: ChannelCustomFieldsSto
 
 /**
  * @internal
- * The implementation of the `getChannelCustomFields()` method of ChannelAware entities.
+ * The implementation of the `getChannelCustomFields()` method of the entities with a Store assignment entity.
  */
 export async function readChannelCustomFields<Fields>(
     ctx: RequestContext,

@@ -30,7 +30,7 @@ class TestChannel {
     @PrimaryGeneratedColumn() id: number;
 }
 
-// A ChannelAware entity whose junction is not synchronized, with a matching assignment entity
+// An entity whose junction is not synchronized, with a matching assignment entity
 @Entity('thing')
 class Thing {
     @PrimaryGeneratedColumn() id: number;

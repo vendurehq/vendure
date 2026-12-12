@@ -3419,7 +3419,7 @@ export class OrderService implements OnApplicationBootstrap {
         // An empty `lines` array is a legitimate way to refund shipping or an arbitrary amount, but
         // it also means the PaymentOrderMismatchError check below has nothing to compare against.
         // The Store check is therefore the only thing which keeps the Payment (which is not
-        // ChannelAware) inside the caller's Store, and it must run before the PaymentMethodHandler
+        // Store-scoped) inside the caller's Store, and it must run before the PaymentMethodHandler
         // is asked to move any money.
         await assertOrderIsVisible(ctx, this.connection, payment.order.id, 'Payment', input.paymentId);
         if (orders && orders.length && !idsAreEqual(payment.order.id, orders[0].id)) {
