@@ -3,6 +3,7 @@ import { migrateOrdersToStores, TransactionalConnection, VendureConfig } from '@
 import {
     assertOrderStoresMigrated,
     requireOrderStores,
+    withPendingOrderStoreColumnNullable,
 } from '@vendure/core/dist/migration-utils/v4_0_order_stores';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -120,6 +121,8 @@ export function orderStoresMigrationSuite(fixtures: FixtureDefinition[], config:
             );
             await expect(requireOrderStores(queryRunner)).rejects.toThrow('1 Order(s) have no Store');
             expect(await storeIdIsNullable(queryRunner)).toBe(true);
+            // A migration generated now leaves the column nullable
+            expect(await storeIdDeclaredNullableForGeneration(queryRunner)).toBe(true);
             // While the v3 tables are there, as during a rolling deployment, a v4 server starts and warns
             const warnings: string[] = [];
             await assertOrderStoresMigrated(queryRunner, { warn: message => warnings.push(message) });
@@ -131,6 +134,20 @@ export function orderStoresMigrationSuite(fixtures: FixtureDefinition[], config:
             expect(await storeIdIsNullable(queryRunner)).toBe(false);
         });
     });
+}
+
+/**
+ * Whether a migration generated against the database would declare `order.storeId` nullable, as
+ * it does while the v3 tables are there.
+ */
+export async function storeIdDeclaredNullableForGeneration(
+    queryRunner: QueryRunner,
+): Promise<boolean | undefined> {
+    return withPendingOrderStoreColumnNullable(queryRunner.connection, () =>
+        Promise.resolve(
+            queryRunner.connection.getMetadata('Order').findColumnWithPropertyName('storeId')?.isNullable,
+        ),
+    );
 }
 
 /** Whether `order.storeId` is nullable, as it is until `removeLegacyChannelTables()`. */

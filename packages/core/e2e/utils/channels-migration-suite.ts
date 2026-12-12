@@ -34,6 +34,7 @@ import {
     clearOrderScopes,
     makeOrderStoreNullable,
     readOrderScopes,
+    storeIdDeclaredNullableForGeneration,
     storeIdIsNullable,
 } from './order-stores-migration-suite';
 
@@ -134,6 +135,48 @@ export function channelsMigrationSuite(
                 await clearOrderScopes(
                     queryRunner,
                     `WHERE ${queryRunner.connection.driver.escape('id')} = ${v3Order.id}`,
+                );
+                // A Channel which a v3 server created since has no Store: removeLegacyChannelTables()
+                // refuses before it drops anything, as MySQL and MariaDB would keep each drop
+                const esc = (name: string) => queryRunner.connection.driver.escape(name);
+                const channelColumns = (await new MigrationSql(queryRunner).columns('channel')).filter(
+                    column => column !== 'id',
+                );
+                const copied = channelColumns.map(column =>
+                    column === 'code' ? "'v3-late'" : column === 'token' ? "'v3-late-token'" : esc(column),
+                );
+                await queryRunner.query(
+                    `INSERT INTO ${esc('channel')} (${channelColumns.map(esc).join(', ')})
+                     SELECT ${copied.join(', ')} FROM ${esc('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+                );
+                await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
+                    'the Channel(s) "v3-late" have no Store',
+                );
+                expect(await queryRunner.hasTable('user_roles_role')).toBe(true);
+                expect(await queryRunner.hasTable('product_channels_channel')).toBe(true);
+                await queryRunner.query(`DELETE FROM ${esc('channel')} WHERE ${esc('code')} = 'v3-late'`);
+                // The same for an Order which migrateOrdersToStores() cannot give a Store: a seller
+                // Order whose aggregate Order, here itself, has none
+                const order = esc('order');
+                const byId = `WHERE ${esc('id')} = ${v3Order.id}`;
+                const [{ type, aggregateOrderId }]: Array<{
+                    type: string;
+                    aggregateOrderId: string | number | null;
+                }> = await queryRunner.query(
+                    `SELECT ${esc('type')} AS ${esc('type')}, ${esc('aggregateOrderId')} AS ${esc('aggregateOrderId')}
+                         FROM ${order} ${byId}`,
+                );
+                await queryRunner.query(
+                    `UPDATE ${order} SET ${esc('type')} = 'Seller', ${esc('aggregateOrderId')} = ${v3Order.id} ${byId}`,
+                );
+                await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
+                    '1 Order(s) have no Store',
+                );
+                expect(await queryRunner.hasTable('user_roles_role')).toBe(true);
+                expect(await queryRunner.hasTable('product_channels_channel')).toBe(true);
+                await queryRunner.query(
+                    `UPDATE ${order} SET ${esc('type')} = '${type}',
+                     ${esc('aggregateOrderId')} = ${aggregateOrderId == null ? 'NULL' : String(aggregateOrderId)} ${byId}`,
                 );
                 const removal = await removeLegacyChannelTables(queryRunner, { log: silent });
                 migrated = true;
@@ -257,6 +300,8 @@ export function channelsMigrationSuite(
                 await expect(assertOrderStoresMigrated(queryRunner, silent)).rejects.toThrow(
                     'but the v3 tables from which migrateOrdersToStores() reads their Store are gone',
                 );
+                // and a migration generated now makes the column NOT NULL
+                expect(await storeIdDeclaredNullableForGeneration(queryRunner)).toBe(false);
                 // Nothing is left to drop on another run
                 expect(
                     await dropLegacyChannelTables(queryRunner, { log: silent, isMapped: () => false }),
