@@ -70,6 +70,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
     private readonly sessionDurationInMs: number;
     private readonly sessionCacheTimeoutMs = 50;
     private readonly pendingSessionCacheInvalidations = new WeakMap<QueryRunner, Set<string>>();
+    private readonly pendingSessionCacheWrites = new WeakMap<QueryRunner, Set<string>>();
 
     constructor(
         private connection: TransactionalConnection,
@@ -150,20 +151,102 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
     /** @internal */
     async afterTransactionCommit(event: TransactionCommitEvent): Promise<void> {
         await this.invalidateSessionCacheAfterTransaction(event.queryRunner);
+        await this.writeSessionCacheAfterCommit(event.queryRunner);
     }
 
     /** @internal */
     async afterTransactionRollback(event: TransactionRollbackEvent): Promise<void> {
         await this.invalidateSessionCacheAfterTransaction(event.queryRunner);
+        this.takePendingAfterTransaction(this.pendingSessionCacheWrites, event.queryRunner);
     }
 
-    private async invalidateSessionCacheAfterTransaction(queryRunner: QueryRunner): Promise<void> {
-        // Savepoints do not finish the outer transaction. Keep its invalidations until it ends.
+    /**
+     * The QueryRunner of the transaction which the context is in, if any.
+     */
+    private getActiveQueryRunner(ctx: RequestContext): QueryRunner | undefined {
+        const queryRunner: QueryRunner | undefined = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner;
+        return queryRunner?.isTransactionActive ? queryRunner : undefined;
+    }
+
+    private deferUntilTransactionEnds(
+        pending: WeakMap<QueryRunner, Set<string>>,
+        ctx: RequestContext,
+        token: string,
+    ): boolean {
+        const queryRunner = this.getActiveQueryRunner(ctx);
+        if (!queryRunner) {
+            return false;
+        }
+        let tokens = pending.get(queryRunner);
+        if (!tokens) {
+            tokens = new Set();
+            pending.set(queryRunner, tokens);
+        }
+        tokens.add(token);
+        return true;
+    }
+
+    /**
+     * Removes and returns the tokens deferred on the QueryRunner once its outermost transaction has
+     * ended. The commit or rollback of a savepoint leaves the transaction active, and the tokens
+     * stay until it ends.
+     */
+    private takePendingAfterTransaction(
+        pending: WeakMap<QueryRunner, Set<string>>,
+        queryRunner: QueryRunner,
+    ): Set<string> | undefined {
         if (queryRunner.isTransactionActive) {
             return;
         }
-        const tokens = this.pendingSessionCacheInvalidations.get(queryRunner);
-        this.pendingSessionCacheInvalidations.delete(queryRunner);
+        const tokens = pending.get(queryRunner);
+        pending.delete(queryRunner);
+        return tokens;
+    }
+
+    /**
+     * A session created inside a transaction is cached once the outermost transaction has
+     * committed. serializeSession() reads the User's permissions outside the transaction, so an
+     * entry written before the commit would lack the Roles which the same transaction assigns,
+     * such as those of an Administrator created on a first external login.
+     *
+     * After the commit the session and its User's permissions are read again on the connection of
+     * the committed transaction, which is on the primary: a replica may not have the commit yet. A
+     * session whose row does not exist, because the transaction or a savepoint which created it
+     * rolled back, is not cached.
+     */
+    private deferSessionCacheWrite(ctx: RequestContext, token: string): boolean {
+        return this.deferUntilTransactionEnds(this.pendingSessionCacheWrites, ctx, token);
+    }
+
+    private async writeSessionCacheAfterCommit(queryRunner: QueryRunner): Promise<void> {
+        const tokens = this.takePendingAfterTransaction(this.pendingSessionCacheWrites, queryRunner);
+        if (!tokens?.size) {
+            return;
+        }
+        // The connection of the committed transaction is on the primary and sees the commit
+        // without waiting for another connection from the pool
+        const readCtx = RequestContext.empty();
+        (readCtx as any)[TRANSACTION_MANAGER_KEY] = queryRunner.manager;
+        for (const token of tokens) {
+            try {
+                const session = await queryRunner.manager
+                    .getRepository(AuthenticatedSession)
+                    .findOne({ where: { token, invalidated: false }, relations: { user: true } });
+                if (session) {
+                    await this.withTimeout(
+                        this.sessionCacheStrategy.set(await this.serializeSessionReading(session, readCtx)),
+                    );
+                }
+            } catch (error: unknown) {
+                // The database outcome is already final; the first request will cache the session.
+                const message = error instanceof Error ? error.message : String(error);
+                Logger.error(`Could not cache the new session after transaction: ${message}`);
+            }
+        }
+    }
+
+    private async invalidateSessionCacheAfterTransaction(queryRunner: QueryRunner): Promise<void> {
+        const tokens = this.takePendingAfterTransaction(this.pendingSessionCacheInvalidations, queryRunner);
         if (tokens) {
             for (const token of tokens) {
                 // Observe the deletion even if it rejects after the timeout. Its boolean result
@@ -190,19 +273,9 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
     }
 
     private deferSessionCacheInvalidation(ctx: RequestContext, token: string): boolean {
-        const queryRunner: QueryRunner | undefined = (ctx as any)[TRANSACTION_MANAGER_KEY]?.queryRunner;
-        if (!queryRunner?.isTransactionActive) {
-            return false;
-        }
         // Publishing here would expose uncommitted state which might be rolled back. On
         // either outcome, invalidate so the next request reloads the committed session.
-        let tokens = this.pendingSessionCacheInvalidations.get(queryRunner);
-        if (!tokens) {
-            tokens = new Set();
-            this.pendingSessionCacheInvalidations.set(queryRunner, tokens);
-        }
-        tokens.add(token);
-        return true;
+        return this.deferUntilTransactionEnds(this.pendingSessionCacheInvalidations, ctx, token);
     }
 
     private async clearSessionCacheOnDataChange(
@@ -289,9 +362,11 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
                 apiType: apiType ?? sessionApiType,
             }),
         );
-        await this.withTimeout(
-            this.sessionCacheStrategy.set(await this.serializeSession(authenticatedSession)),
-        );
+        if (!this.deferSessionCacheWrite(ctx, authenticatedSession.token)) {
+            await this.withTimeout(
+                this.sessionCacheStrategy.set(await this.serializeSession(authenticatedSession)),
+            );
+        }
         return authenticatedSession;
     }
 
@@ -401,6 +476,17 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      * {@link RoleAssignment}s via the {@link RolePermissionResolver}.
      */
     async serializeSession(session: AuthenticatedSession | AnonymousSession): Promise<CachedSession> {
+        return this.serializeSessionReading(session);
+    }
+
+    /**
+     * As serializeSession(), reading the User's permissions and Customer through the context's
+     * transaction manager if one is given, and otherwise through the raw connection.
+     */
+    private async serializeSessionReading(
+        session: AuthenticatedSession | AnonymousSession,
+        readCtx?: RequestContext,
+    ): Promise<CachedSession> {
         const { sessionCacheTTL } = this.configService.authOptions;
         const sessionCacheTTLSeconds =
             typeof sessionCacheTTL === 'string' ? ms(sessionCacheTTL as StringValue) / 1000 : sessionCacheTTL;
@@ -427,8 +513,11 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             }
             const { user } = session;
             const { globalPermissions, storePermissions, sellerPermissions } =
-                await this.rolePermissionResolver.resolvePermissions(user.id);
-            const customer = await this.connection.rawConnection.getRepository(Customer).findOne({
+                await this.rolePermissionResolver.resolvePermissions(user.id, readCtx);
+            const customerRepository = readCtx
+                ? this.connection.getRepository(readCtx, Customer)
+                : this.connection.rawConnection.getRepository(Customer);
+            const customer = await customerRepository.findOne({
                 where: { user: { id: user.id }, deletedAt: IsNull() },
                 select: { id: true, poolId: true },
             });
