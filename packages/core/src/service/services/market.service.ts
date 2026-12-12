@@ -34,7 +34,7 @@ import { MarketEvent } from '../../event-bus/events/market-event';
 import { MarketTaxSettingsEvent } from '../../event-bus/events/market-tax-settings-event';
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-builder';
-import { removeMarketsFromPriceLists } from '../helpers/price-list/base-price-lists';
+import { relabelBasePriceLists, removeMarketsFromPriceLists } from '../helpers/price-list/base-price-lists';
 import { TranslatorService } from '../helpers/translator/translator.service';
 import {
     addCatalogLinks,
@@ -376,7 +376,10 @@ export class MarketService {
     /**
      * @description
      * Updates a Market. `null` for a field which can't be empty, such as the code or currency,
-     * leaves it unchanged. A Market with Orders can't change its currency.
+     * leaves it unchanged. A Market with Orders can't change its currency. When a Store's default
+     * Market changes its currency, the Store's base list in the old currency becomes its base list
+     * in the new one, with its prices, unless another Market of the Store keeps the old currency or
+     * the Store has a base list in the new one already.
      */
     async update(ctx: RequestContext, rawInput: UpdateMarketInput): Promise<Market> {
         const input = withoutNulls(rawInput, requiredFields);
@@ -402,10 +405,20 @@ export class MarketService {
         await this.assertLanguagesAvailable(ctx, updated.availableLanguageCodes);
         await this.setZonesAndCountries(ctx, updated, input);
         if (input.currencyCode != null && input.currencyCode !== originalCurrencyCode) {
+            const manager = this.connection.getRepository(ctx, Market).manager;
             // A list in the old currency which names the Market must not widen to every Market
-            await removeMarketsFromPriceLists(this.connection.getRepository(ctx, Market).manager, {
+            await removeMarketsFromPriceLists(manager, {
                 currencyChanged: [{ marketId: market.id, currencyCode: input.currencyCode }],
             });
+            // The Store's base prices move to the new currency of its default Market. This reads
+            // the Market's old currency, so it runs before the Market is saved.
+            if (await this.isDefault(ctx, market)) {
+                await relabelBasePriceLists(manager, {
+                    storeId: market.storeId,
+                    oldCurrencyCode: originalCurrencyCode,
+                    newCurrencyCode: input.currencyCode,
+                });
+            }
         }
         await this.connection.getRepository(ctx, Market).save(updated, { reload: false });
         await this.customFieldRelationService.updateRelations(ctx, Market, input, market);
