@@ -64,11 +64,11 @@ export const e2eCustomFields: CustomFields = {
         },
         // #490 — a separate value per Store
         {
-            name: 'channelNote',
+            name: 'storeNote',
             type: 'string',
             nullable: true,
             scope: 'store',
-            label: [{ languageCode: LanguageCode.en, value: 'Channel Note' }],
+            label: [{ languageCode: LanguageCode.en, value: 'Store Note' }],
         },
         {
             name: 'additionalInfo',

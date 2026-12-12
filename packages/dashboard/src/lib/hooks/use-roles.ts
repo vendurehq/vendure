@@ -22,8 +22,8 @@ export const rolesDocument = graphql(`
 `);
 
 /**
- * Returns the Roles which the active user is permitted to read: the Roles owned by a Channel
- * on which the active user holds `ReadRole`, and the Roles they may grant somewhere. System
+ * Returns the Roles which the active user is permitted to read: the Roles owned by a Store
+ * in which the active user holds `ReadRole`, and the Roles they may grant somewhere. System
  * roles are always visible since they cannot be edited anyway. For actors holding neither
  * `ReadRole` nor `ReadAdministrator` the query is denied and this resolves to an empty list.
  */

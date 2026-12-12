@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { CHANNEL_COLORS_STORE_LIMIT, loadAllStoreOptions } from './channel-colors-dialog.js';
+import { STORE_COLORS_LIMIT, loadAllStoreOptions } from './store-colors-dialog.js';
 
 describe('loadAllStoreOptions', () => {
     it('omits take on the first page and paginates using the server page size', async () => {
@@ -21,7 +21,7 @@ describe('loadAllStoreOptions', () => {
         expect(fetchPage).toHaveBeenNthCalledWith(3, 4, 1);
     });
 
-    it('caps loaded options at CHANNEL_COLORS_STORE_LIMIT', async () => {
+    it('caps loaded options at STORE_COLORS_LIMIT', async () => {
         const pageSize = 400;
         const totalItems = 1500;
         const fetchPage = vi.fn(async (skip: number, take: number | undefined) => {
@@ -35,7 +35,7 @@ describe('loadAllStoreOptions', () => {
 
         const result = await loadAllStoreOptions(fetchPage);
 
-        expect(result).toHaveLength(CHANNEL_COLORS_STORE_LIMIT);
+        expect(result).toHaveLength(STORE_COLORS_LIMIT);
         expect(fetchPage).toHaveBeenNthCalledWith(1, 0, undefined);
         expect(fetchPage).toHaveBeenNthCalledWith(2, 400, 400);
         expect(fetchPage).toHaveBeenNthCalledWith(3, 800, 200);

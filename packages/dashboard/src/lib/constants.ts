@@ -19,7 +19,7 @@ export const DEFAULT_CHANNEL_CODE = '__default_channel__';
 export const SUPER_ADMIN_ROLE_CODE = '__super_admin_role__';
 /**
  * @deprecated The Customer role was removed in v4.0.0 — customer permissions are derived
- * from channel membership (`Authenticated` on every member Channel). This constant will
+ * from Store membership. This constant will
  * be removed in the next major version.
  */
 export const CUSTOMER_ROLE_CODE = '__customer_role__';

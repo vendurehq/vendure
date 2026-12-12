@@ -127,8 +127,8 @@ function GlobalSettingsPage() {
                             label={<Trans>Available languages</Trans>}
                             description={
                                 <Trans>
-                                    Sets the languages that are available for all channels. Individual
-                                    channels can then support a subset of these languages.
+                                    Sets the languages that are available for all Stores. Individual
+                                    Stores can then support a subset of these languages.
                                 </Trans>
                             }
                             render={({ field }) => (

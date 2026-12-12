@@ -1,5 +1,5 @@
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
 import { LanguageSelector } from '@/vdb/components/shared/language-selector.js';
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
 import { Button } from '@/vdb/components/ui/button.js';
 import {
     Dialog,
@@ -247,7 +247,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                         <Trans>Manage Languages</Trans>
                     </DialogTitle>
                     <DialogDescription>
-                        <Trans>Configure available languages for your store and channels</Trans>
+                        <Trans>Configure available languages for your Stores</Trans>
                     </DialogDescription>
                 </DialogHeader>
 
@@ -297,7 +297,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                     />
                                 </div>
                                 <p className="text-xs text-muted-foreground">
-                                    <Trans>These languages will be available for all channels to use</Trans>
+                                    <Trans>These languages will be available for all Stores to use</Trans>
                                 </p>
                             </div>
                         )}
@@ -312,7 +312,7 @@ export function ManageLanguagesDialog({ open, onClose }: ManageLanguagesDialogPr
                                 <div className="flex items-center gap-2 mb-3">
                                     <h3 className="text-style-card-title">
                                         <Trans>Market Languages</Trans> -{' '}
-                                        <ChannelCodeLabel code={displayMarket.code} />
+                                        <StoreCodeLabel code={displayMarket.code} />
                                     </h3>
                                     {!canReadMarket && <Lock className="h-4 w-4 text-muted-foreground" />}
                                 </div>

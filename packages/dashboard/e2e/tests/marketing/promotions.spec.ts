@@ -146,7 +146,7 @@ test.describe('Promotions CRUD', () => {
     });
 });
 
-// v4 Channel redesign (B4): picking products in promotions across Global ("All Stores") and Seller scopes
+// v4 Stores redesign (B4): picking products in promotions across Global ("All Stores") and Seller scopes
 test.describe('Promotion product picker across scopes', () => {
     test('picks a product variant in "All Stores" scope', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);

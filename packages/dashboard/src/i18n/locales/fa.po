@@ -286,8 +286,8 @@ msgid "Select {0}"
 msgstr "انتخاب {0}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel"
-msgstr ""
+#~ msgid "Inherit from channel"
+#~ msgstr ""
 
 #. placeholder {0}: selectedItems.length
 #: src/lib/components/data-input/relation-selector.tsx
@@ -1764,6 +1764,11 @@ msgstr "افزودن ابزارک"
 msgid "Custom"
 msgstr ""
 
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+#: src/app/routes/_authenticated/components/setup-checklist.tsx
+msgid "Edit Store"
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/assign-facet-values-dialog.tsx
 #~ msgid "Add or remove facet values for {0} {entityType}"
 #~ msgstr "افزودن یا حذف مقادیر ویژگی برای {0} {entityType}"
@@ -1869,6 +1874,10 @@ msgstr "مرتب‌سازی بر اساس {display}"
 #: src/app/routes/_authenticated/_option-groups/components/option-group-products-block.tsx
 msgid "No products found"
 msgstr "محصولی یافت نشد"
+
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "Configure available languages for your Stores"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/hooks/use-refund-order.ts
 msgid "Refund processed, but the order items were not cancelled"
@@ -2011,8 +2020,8 @@ msgid "Scope"
 msgstr "دامنه"
 
 #: src/lib/components/shared/custom-fields-form.tsx
-msgid "Applies to <0/> only. Each channel has its own value."
-msgstr ""
+#~ msgid "Applies to <0/> only. Each channel has its own value."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_listings/components/new-listing-dialog.tsx
 msgid "Offer a product variant in a Store. New listings start as pending until the Store approves them."
@@ -2061,6 +2070,10 @@ msgstr ""
 #: src/app/routes/_authenticated/_facets/components/facet-bulk-actions.tsx
 #~ msgid "facets"
 #~ msgstr "ویژگی‌ها"
+
+#: src/lib/components/shared/custom-fields-form.tsx
+msgid "Applies to <0/> only. Each Store has its own value."
+msgstr ""
 
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 msgid "Select Variants"
@@ -2317,6 +2330,10 @@ msgstr "روش‌های ارسال خود را با شبیه‌سازی یک س�
 msgid "No items selected"
 msgstr "هیچ موردی انتخاب نشده است"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store (Do not track)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_administrators/components/role-assignments-table.tsx
 #~ msgid "1 channel"
 #~ msgstr ""
@@ -2325,6 +2342,10 @@ msgstr "هیچ موردی انتخاب نشده است"
 #: src/lib/components/shared/asset/asset-gallery.tsx
 msgid ", {0} selected"
 msgstr "، {0} انتخاب شده"
+
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store (legacy)"
+msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-apply promotions"
@@ -2363,8 +2384,8 @@ msgid "Stock"
 msgstr "موجودی"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel (Track)"
-msgstr ""
+#~ msgid "Inherit from channel (Track)"
+#~ msgstr ""
 
 #: src/lib/framework/dashboard-widget/top-products-widget/index.tsx
 msgid "No sales for this period"
@@ -2414,6 +2435,10 @@ msgstr "آدرس حذف شد"
 msgid "{cancellableCount, plural, one {Cancel {cancellableCount} job} other {Cancel {cancellableCount} jobs}}"
 msgstr "{cancellableCount, plural, one {لغو {cancellableCount} کار} other {لغو {cancellableCount} کار}}"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store (Track)"
+msgstr ""
+
 #: src/lib/components/data-input/product-multi-selector-input.tsx
 #~ msgid "{buttonText}"
 #~ msgstr "{buttonText}"
@@ -2423,8 +2448,8 @@ msgid "Item added to order"
 msgstr "مورد به سفارش اضافه شد"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Inherit from channel (Do not track)"
-msgstr ""
+#~ msgid "Inherit from channel (Do not track)"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_assets/assets_.$id.tsx
 #: src/lib/components/shared/asset/asset-preview.tsx
@@ -2597,7 +2622,7 @@ msgstr "نتوانستیم این معیارها را بارگذاری کنیم"
 msgid "Display language"
 msgstr "زبان نمایش"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 2"
 msgstr ""
 
@@ -3712,8 +3737,8 @@ msgstr "دسته‌بندی"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
-msgid "fieldName.channels"
-msgstr "کانال‌ها"
+#~ msgid "fieldName.channels"
+#~ msgstr "کانال‌ها"
 
 #. js-lingui-explicit-id
 #: src/i18n/common-strings.ts
@@ -4123,8 +4148,8 @@ msgid "Tax summary"
 msgstr "خلاصه مالیات"
 
 #: src/app/routes/_authenticated/_global-settings/global-settings.tsx
-msgid "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
-msgstr "زبان‌هایی را که برای همه کانال‌ها موجود است تنظیم می‌کند. کانال‌های منفرد سپس می‌توانند زیرمجموعه‌ای از این زبان‌ها را پشتیبانی کنند."
+#~ msgid "Sets the languages that are available for all channels. Individual channels can then support a subset of these languages."
+#~ msgstr "زبان‌هایی را که برای همه کانال‌ها موجود است تنظیم می‌کند. کانال‌های منفرد سپس می‌توانند زیرمجموعه‌ای از این زبان‌ها را پشتیبانی کنند."
 
 #: src/app/routes/_authenticated/_facets/facets.tsx
 msgid "Create your first facet"
@@ -4407,9 +4432,9 @@ msgstr ""
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-code-label.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -4707,8 +4732,8 @@ msgid "after"
 msgstr "بعد از"
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "Channel"
-msgstr "کانال"
+#~ msgid "Channel"
+#~ msgstr "کانال"
 
 #: src/lib/components/data-display/identifier.tsx
 #: src/lib/components/shared/copyable-text.tsx
@@ -4762,6 +4787,10 @@ msgstr "گزینه‌های محصول"
 #: src/lib/components/shared/country-selector.tsx
 msgid "Select country"
 msgstr "انتخاب کشور"
+
+#: src/app/routes/_authenticated/_global-settings/global-settings.tsx
+msgid "Sets the languages that are available for all Stores. Individual Stores can then support a subset of these languages."
+msgstr ""
 
 #. placeholder {0}: collectionsToMove.length
 #: src/app/routes/_authenticated/_collections/components/move-collections-dialog.tsx
@@ -4998,6 +5027,10 @@ msgstr "مشتری وجود ندارد"
 msgid "Failed to remove countries from zone"
 msgstr "حذف کشورها از منطقه ناموفق بود"
 
+#: src/app/routes/_authenticated/_customers/customers_.$id.tsx
+msgid "This customer will belong to the default Store's customer pool. To create a customer for another storefront, switch to that Store first."
+msgstr ""
+
 #: src/app/routes/_authenticated/_promotions/components/promotion-bulk-actions.tsx
 #~ msgid "promotions"
 #~ msgstr "تبلیغات"
@@ -5073,8 +5106,8 @@ msgstr "بازنویسی"
 
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
 #: src/app/routes/_authenticated/components/setup-checklist.tsx
-msgid "Edit channel"
-msgstr "ویرایش کانال"
+#~ msgid "Edit channel"
+#~ msgstr "ویرایش کانال"
 
 #~ msgid "Notifications"
 #~ msgstr ""
@@ -5245,6 +5278,10 @@ msgstr "بازپرداخت با موفقیت پردازش شد"
 msgid "Select value"
 msgstr "انتخاب مقدار"
 
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Inherit from Store"
+msgstr ""
+
 #. placeholder {0}: action.label
 #. placeholder {0}: entry.type.replace(/_/g, ' ').toLowerCase()
 #: src/app/routes/_authenticated/_customers/components/customer-history/customer-history-utils.tsx
@@ -5321,6 +5358,10 @@ msgstr "ذخیره چیدمان"
 msgid "Password reset verified"
 msgstr "بازنشانی رمز عبور تایید شد"
 
+#: src/lib/components/layout/manage-languages-dialog.tsx
+msgid "These languages will be available for all Stores to use"
+msgstr ""
+
 #: src/app/routes/_authenticated/_option-groups/components/option-group-bulk-actions.tsx
 #~ msgid "option groups"
 #~ msgstr "گروه‌های گزینه"
@@ -5337,7 +5378,7 @@ msgstr "حذف نما ناموفق بود"
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "آیا مطمئن هستید که می‌خواهید از این صفحه خارج شوید؟ تمام تغییرات ذخیره نشده از بین می‌روند."
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 1"
 msgstr ""
 
@@ -5768,7 +5809,7 @@ msgstr "زبان‌های موجود"
 msgid "Expires"
 msgstr ""
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 3"
 msgstr ""
 
@@ -5884,6 +5925,10 @@ msgstr "یک کشور انتخاب کنید"
 #: src/lib/components/layout/market-picker.tsx
 #: src/lib/components/layout/market-picker.tsx
 msgid "Market"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Store default"
 msgstr ""
 
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
@@ -6531,6 +6576,7 @@ msgstr ""
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 #: src/app/routes/_authenticated/_sellers/components/seller-listings-block.tsx
+#: src/app/routes/_authenticated/_system/settings-store.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 msgid "Store"
@@ -7221,6 +7267,10 @@ msgstr ""
 msgid "Default"
 msgstr "پیش‌فرض"
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store"
+msgstr ""
+
 #: src/lib/components/data-table/data-table-views-tabs.tsx
 msgid "Manage my views"
 msgstr "مدیریت نماهای من"
@@ -7244,6 +7294,10 @@ msgstr "کد درون‌خطی"
 
 #: src/app/routes/_authenticated/_price-lists/hooks/use-price-list-detail.ts
 msgid "Failed to update the price list"
+msgstr ""
+
+#: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
+msgid "Store default ({storeOutOfStockThreshold})"
 msgstr ""
 
 #: src/app/routes/_authenticated/_assets/components/asset-tag-filter.tsx
@@ -7491,8 +7545,8 @@ msgstr ""
 #~ msgstr "به‌روزرسانی گروه گزینه‌های محصول ناموفق بود"
 
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
-msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
-msgstr "این مشتری به پایگاه مشتریان کانال پیش‌فرض تعلق خواهد داشت. برای ایجاد مشتری برای فروشگاه دیگر، ابتدا به آن کانال بروید."
+#~ msgid "This customer will belong to the default channel's customer base. To create a customer for another storefront, switch to that channel first."
+#~ msgstr "این مشتری به پایگاه مشتریان کانال پیش‌فرض تعلق خواهد داشت. برای ایجاد مشتری برای فروشگاه دیگر، ابتدا به آن کانال بروید."
 
 #: src/app/routes/_authenticated/_channels/channels.tsx
 #: src/lib/components/data-input/default-relation-input.tsx
@@ -7579,7 +7633,7 @@ msgstr "محصولات"
 msgid "Promotions"
 msgstr "تبلیغات"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Neutral"
 msgstr ""
 
@@ -7740,7 +7794,7 @@ msgstr "مشاهده فراداده پرداخت"
 msgid "Toggle all visible variants"
 msgstr "تغییر وضعیت همه گونه‌های نمایان"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 4"
 msgstr ""
 
@@ -8086,6 +8140,10 @@ msgstr "بازنشانی رمز عبور"
 msgid "Select"
 msgstr "انتخاب"
 
+#: src/lib/providers/auth.tsx
+msgid "You do not have access to any Store"
+msgstr ""
+
 #. placeholder {0}: payment.refunds.length
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 msgid "Refunds ({0})"
@@ -8187,8 +8245,8 @@ msgid "Choose a new password for your account"
 msgstr "یک رمز عبور جدید برای حساب خود انتخاب کنید"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Channel default ({channelOutOfStockThreshold})"
-msgstr ""
+#~ msgid "Channel default ({channelOutOfStockThreshold})"
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_stock-locations/stock-locations_.$id.tsx
 msgid "Failed to create stock location"
@@ -8608,8 +8666,8 @@ msgid "{entityIdsLength, plural, one {Successfully updated facet values for # va
 msgstr "{entityIdsLength, plural, one {مقادیر ویژگی برای # نوع با موفقیت به‌روزرسانی شد} other {مقادیر ویژگی برای # نوع با موفقیت به‌روزرسانی شد}}"
 
 #: src/app/routes/_authenticated/_product-variants/product-variants_.$id.tsx
-msgid "Channel default"
-msgstr ""
+#~ msgid "Channel default"
+#~ msgstr ""
 
 #: src/lib/components/data-table/data-table.tsx
 #: src/lib/providers/format-messages.ts
@@ -8908,6 +8966,10 @@ msgstr "یک تنظیم محلی انتخاب کنید"
 msgid "Search collections..."
 msgstr "جستجوی مجموعه‌ها..."
 
+#: src/lib/components/shared/store-colors-dialog.tsx
+msgid "Use a shared color marker to make Stores easier to recognize."
+msgstr ""
+
 #: src/app/routes/_authenticated/_products/components/add-option-group-dialog.tsx
 msgid "Add option group to product"
 msgstr "افزودن گروه گزینه به محصول"
@@ -8954,8 +9016,8 @@ msgstr "ایجاد نرخ مالیات ناموفق بود"
 #~ msgstr "من این کلید API را ذخیره کرده‌ام"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "Configure available languages for your store and channels"
-msgstr "پیکربندی زبان‌های موجود برای فروشگاه و کانال‌های شما"
+#~ msgid "Configure available languages for your store and channels"
+#~ msgstr "پیکربندی زبان‌های موجود برای فروشگاه و کانال‌های شما"
 
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
 msgid "({maxKits} refundable)"
@@ -8989,8 +9051,8 @@ msgid "Type and press Enter or comma to add..."
 msgstr "تایپ کنید و Enter یا کاما را برای افزودن فشار دهید..."
 
 #: src/app/routes/_authenticated/_system/settings-store.tsx
-msgid "User & Channel"
-msgstr ""
+#~ msgid "User & Channel"
+#~ msgstr ""
 
 #: src/lib/components/shared/history-timeline/history-note-editor.tsx
 msgid "Edit Note"
@@ -9435,8 +9497,8 @@ msgid "Create your first customer"
 msgstr "اولین مشتری خود را ایجاد کنید"
 
 #: src/lib/components/shared/channel-colors-dialog.tsx
-msgid "Use a shared color marker to make channels easier to recognize."
-msgstr ""
+#~ msgid "Use a shared color marker to make channels easier to recognize."
+#~ msgstr ""
 
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
 #: src/app/routes/_authenticated/_orders/components/refund-order-dialog.tsx
@@ -9699,9 +9761,8 @@ msgid "No actions available"
 msgstr "عملیاتی موجود نیست"
 
 #: src/lib/components/layout/scope-switcher.tsx
-#: src/lib/components/shared/channel-colors-dialog.tsx
-msgid "Customize channel colors"
-msgstr "سفارشی‌سازی رنگ‌های کانال‌ها"
+#~ msgid "Customize channel colors"
+#~ msgstr "سفارشی‌سازی رنگ‌های کانال‌ها"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -9795,7 +9856,7 @@ msgstr "سفارش فروشنده"
 msgid "New facet"
 msgstr "ویژگی جدید"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"
 msgstr ""
 
@@ -9960,6 +10021,10 @@ msgstr "فیلدهای سفارشی سفارش به‌روزرسانی شد"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
+msgstr ""
+
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "Store (legacy)"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
@@ -10579,8 +10644,8 @@ msgid "Combine with the condition before"
 msgstr ""
 
 #: src/lib/providers/auth.tsx
-msgid "You do not have access to any channel"
-msgstr ""
+#~ msgid "You do not have access to any channel"
+#~ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
@@ -10653,6 +10718,11 @@ msgstr "به‌روزرسانی مقدار ناموفق بود"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "ایجاد کلید API ناموفق بود"
+
+#: src/lib/components/layout/scope-switcher.tsx
+#: src/lib/components/shared/store-colors-dialog.tsx
+msgid "Customize Store colors"
+msgstr ""
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"
@@ -10781,8 +10851,8 @@ msgid "Successfully updated API key"
 msgstr "کلید API با موفقیت به‌روزرسانی شد"
 
 #: src/lib/components/layout/manage-languages-dialog.tsx
-msgid "These languages will be available for all channels to use"
-msgstr "این زبان‌ها برای استفاده همه کانال‌ها در دسترس خواهد بود"
+#~ msgid "These languages will be available for all channels to use"
+#~ msgstr "این زبان‌ها برای استفاده همه کانال‌ها در دسترس خواهد بود"
 
 #: src/app/routes/_authenticated/_sales-channels/sales-channels_.$id.tsx
 msgid "Shop API requests send it to name the sales channel. A random token is generated when it is left empty."

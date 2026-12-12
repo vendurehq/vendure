@@ -163,7 +163,7 @@ test.describe('Stock Locations', () => {
         await expect(listPage.getRows().filter({ hasText: sharedName })).toHaveCount(0);
     });
 
-    // v4 Channel redesign: bulk "Assign to Stores…" on stock locations
+    // v4 Stores redesign: bulk "Assign to Stores…" on stock locations
     test('should assign a stock location to the second Store', async ({ page }) => {
         const client = new VendureAdminClient(page);
         await client.login();

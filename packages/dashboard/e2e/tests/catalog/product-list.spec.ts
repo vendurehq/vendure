@@ -486,7 +486,7 @@ test.describe('Product List', () => {
     });
 });
 
-// v4 Channel redesign: bulk Store listing actions with paged Store picker dialog
+// v4 Stores redesign: bulk Store listing actions with paged Store picker dialog
 test.describe('bulk Store actions in the product list', () => {
     test('pauses a product in the second Store without pausing it in the default Store', async ({
         browser,
@@ -563,7 +563,7 @@ test.describe('bulk Store actions in the product list', () => {
     });
 });
 
-// v4 Channel redesign: the Owner column and filter, shown where the server lists every owner's rows
+// v4 Stores redesign: the Owner column and filter, shown where the server lists every owner's rows
 test.describe('owners in the product list', () => {
     test("shows each product's owner in the global scope and filters by owner", async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
@@ -572,7 +572,7 @@ test.describe('owners in the product list', () => {
         const productName = `E2E Store Product ${stamp}`;
         try {
             const storeId = await fixtures.createStore(storeCode);
-            await fixtures.createProduct(productName, { channelToken: storeCode });
+            await fixtures.createProduct(productName, { salesChannelToken: storeCode });
             // A separate administrator, so the scope picked here is not saved for the superadmin
             const email = await fixtures.createAdministratorWithRole(
                 `e2e-owner-list-${stamp}`,
@@ -613,7 +613,7 @@ test.describe('owners in the product list', () => {
                 const otherStoreId = await fixtures.createStore(`e2e-owner-other-${stamp}`);
                 const otherProductName = `E2E Other Store Product ${stamp}`;
                 await fixtures.createProduct(otherProductName, {
-                    channelToken: `e2e-owner-other-${stamp}`,
+                    salesChannelToken: `e2e-owner-other-${stamp}`,
                 });
                 await setDashboardScope(page, { kind: 'STORE', storeId: otherStoreId });
                 await lp.expectLoaded();

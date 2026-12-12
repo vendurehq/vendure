@@ -1065,7 +1065,7 @@ for (const productCount of [0, 1, 2]) {
     });
 }
 
-// v4 Channel redesign: the Product "Stores" block lists Stores and lets admins list, pause and resume
+// v4 Stores redesign: the Product "Stores" block lists Stores and lets admins list, pause and resume
 test.describe('Stores block on the product detail page', () => {
     test('lists both seeded Stores in All Stores scope and supports list, pause, resume and unlist', async ({
         browser,
@@ -1121,7 +1121,7 @@ test.describe('Stores block on the product detail page', () => {
     });
 });
 
-// v4 Channel redesign: only the owner, or a global admin, edits the base data of a Product
+// v4 Stores redesign: only the owner, or a global admin, edits the base data of a Product
 test.describe('read-only base data of a product', () => {
     test('shows the base data of a global product read-only to a Store admin', async ({ browser }) => {
         const fixtures = await ScopeFixtures.open(browser);
