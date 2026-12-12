@@ -30,7 +30,9 @@ import {
     RehearsalPlan,
     stableJson,
 } from '@vendure/testing';
+import fs from 'fs';
 import gql from 'graphql-tag';
+import { join as joinPath } from 'path';
 import { EntityManager, QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -147,19 +149,26 @@ export async function clearServerCaches(loaded: LoadedFixture) {
 /**
  * Takes the fixture's data back to v3 and runs the v4 data migration as a generated migration
  * does: `prepareChannelsMigration()`, the generated statements, `migrateChannelsFromV3()` and
- * `removeLegacyChannelTables()`.
+ * `removeLegacyChannelTables()`. Returns the {@link acceptedDifferences}, which read the v3
+ * Channels, so they are worked out before `removeLegacyChannelTables()` drops them.
  */
 export async function migrateFixtureFromV3(
     fixture: FixtureDefinition,
     loaded: LoadedFixture,
     queryRunner: QueryRunner,
-) {
+): Promise<AcceptedDifference[]> {
     await rewindChannelsToV3(queryRunner);
     await prepareChannelsMigration(queryRunner);
     await runGeneratedV4Statements(queryRunner);
     await migrateChannelsFromV3(queryRunner, { log: silent, poolForChannel: fixturePools(fixture) });
+    const accepted = await acceptedDifferences(
+        fixture,
+        queryRunner,
+        loaded.server.app.get(ConfigService).entityOptions.entityIdStrategy,
+    );
     await removeLegacyChannelTables(queryRunner, { log: silent });
     await clearServerCaches(loaded);
+    return accepted;
 }
 
 /**
@@ -171,6 +180,7 @@ export async function migrateFixtureFromV3(
  *   Seller: in v3 the default Channel had every product.
  * - A pure Seller's token opens the marketplace Store.
  * - The shop no longer sells a variant which only a Seller sold: its Seller's offer does.
+ * - A seller Order of an aggregate Order in another Store leaves the Seller's own Store.
  */
 export async function acceptedDifferences(
     fixture: FixtureDefinition,
@@ -185,7 +195,51 @@ export async function acceptedDifferences(
         acceptProductsLeavingStorefront(DEFAULT, await productsOfOtherStoresOfDefaultSeller(queryRunner)),
         acceptPureSellerTokens(await pureSellerChannelCodes(queryRunner)),
         acceptSellerOnlyVariants(await sellerOnlyVariantSellers(fixture, queryRunner, entityIdStrategy)),
+        acceptSellerOrdersLeavingSellerStore(),
     ];
+}
+
+/**
+ * Accepts that a Store's token no longer lists a seller Order whose aggregate Order belongs to
+ * another Store. In v3 the seller Order was assigned to its Seller's Channel. In v4 it belongs to
+ * the Store of its aggregate Order, where the customer bought, and a Store's context reads only
+ * the Orders of its Store. Only such seller Orders may drop out, and nothing may be added.
+ */
+export function acceptSellerOrdersLeavingSellerStore(): AcceptedDifference {
+    const leavesStore = (baseline: BehaviourSnapshot, token: string) => {
+        const tokenStore = baseline.storefronts?.[token]?.scope?.store ?? token;
+        return (code: string) => {
+            const destination = baseline.orderDestinations?.[token]?.[code];
+            return (
+                destination?.aggregateOrder != null &&
+                destination.aggregateStore != null &&
+                destination.aggregateStore !== tokenStore
+            );
+        };
+    };
+    return {
+        name: 'a seller Order of an aggregate Order in another Store leaves the Seller Store',
+        matches: ({ probe, path, before, after }, snapshots) => {
+            const token = path[probe === 'visibleOrders' ? 1 : 0];
+            if (
+                probe === 'visibleOrders' &&
+                path.length === 2 &&
+                Array.isArray(before) &&
+                Array.isArray(after)
+            ) {
+                const removed = (before as string[]).filter(code => !(after as string[]).includes(code));
+                return (
+                    (after as string[]).every(code => (before as string[]).includes(code)) &&
+                    removed.length > 0 &&
+                    removed.every(leavesStore(snapshots.before, token))
+                );
+            }
+            if (probe === 'orderDestinations' && path.length === 2 && after === undefined) {
+                return leavesStore(snapshots.before, token)(path[1]);
+            }
+            return false;
+        },
+    };
 }
 
 /**
@@ -281,7 +335,7 @@ async function productsOfOtherStoresOfDefaultSeller(queryRunner: QueryRunner): P
 }
 
 /**
- * The codes of the Channels which the migration converted to pure Sellers, which A2's Seller
+ * The codes of the Channels which the migration converted to pure Sellers, which the Seller
  * detection records in `v4_seller_channel`. None on a database without the table.
  */
 async function pureSellerChannelCodes(queryRunner: QueryRunner): Promise<string[]> {
@@ -302,8 +356,9 @@ async function pureSellerChannelCodes(queryRunner: QueryRunner): Promise<string[
  * Accepts that the token of a pure Seller opens the marketplace Store: its token is now a
  * SalesChannel of that Store, with an ONLY assortment of the Seller's variants. So with that
  * token, a storefront names the marketplace's Store and Market, and an Administrator lists the
- * marketplace's orders, exactly as with the marketplace's own token. Its products are not
- * accepted: they must be the Seller's products as before.
+ * Orders of the marketplace's Store. Only the marketplace's own token gives a global context, so
+ * the Orders of other Stores which it lists are not listed with the Seller's token. Its products
+ * are not accepted: they must be the Seller's products as before.
  */
 export function acceptPureSellerTokens(tokens: string[], marketplaceToken = DEFAULT): AcceptedDifference {
     const same = (a: unknown, b: unknown) => stableJson(a) === stableJson(b);
@@ -324,20 +379,36 @@ export function acceptPureSellerTokens(tokens: string[], marketplaceToken = DEFA
                     )
                 );
             }
+            const marketplaceStore = after.storefronts?.[marketplaceToken]?.scope?.store;
+            const marketplaceDestinations = after.orderDestinations?.[marketplaceToken] ?? {};
+            const inMarketplaceStore = (code: string) =>
+                marketplaceStore != null && marketplaceDestinations[code]?.store === marketplaceStore;
             if (probe === 'visibleOrders') {
                 const [actor, token] = path;
                 const views = after.visibleOrders?.[actor];
+                const marketplaceView = views?.[marketplaceToken];
                 return (
                     path.length === 2 &&
                     tokens.includes(token) &&
-                    same(views?.[token], views?.[marketplaceToken])
+                    same(
+                        views?.[token],
+                        Array.isArray(marketplaceView)
+                            ? marketplaceView.filter(inMarketplaceStore)
+                            : marketplaceView,
+                    )
                 );
             }
             if (probe === 'orderDestinations') {
-                const destinations = after.orderDestinations;
+                const [token, code] = path;
+                const destinations = after.orderDestinations?.[token];
+                const expected = Object.fromEntries(
+                    Object.entries(marketplaceDestinations).filter(([c]) => inMarketplaceStore(c)),
+                );
                 return (
-                    tokens.includes(path[0]) &&
-                    same(destinations?.[path[0]], destinations?.[marketplaceToken])
+                    tokens.includes(token) &&
+                    (path.length === 1
+                        ? same(destinations, expected)
+                        : path.length === 2 && same(destinations?.[code], expected[code]))
                 );
             }
             return false;
@@ -466,15 +537,51 @@ function snapshotAccepted(
     return result;
 }
 
+/** Set to capture the baselines again, from the fixtures in the v3 shape before the migration. */
+const UPDATE_BASELINES = !!process.env.REHEARSAL_UPDATE_BASELINE;
+const BASELINE_DIR = joinPath(__dirname, '__baselines__');
+
 /**
- * The full migration rehearsal. For each fixture it captures the four behaviour probes of
- * `@vendure/testing` (which orders each Administrator and API key sees, what a buyer pays, where
- * an export sends each order and which storefront each token opens), takes the data back to v3,
- * migrates it with `migrateChannelsFromV3()`, captures again and compares. Any difference fails,
- * but for those of {@link acceptedDifferences}.
+ * The "before" probes of the fixture, committed in `__baselines__/<fixture>.json`. They were not
+ * captured from a v3 server: v4 code captured them, under the Channel shim, from the fixture in
+ * the v3 shape before the migration, at the commit which added the baselines ("compare the
+ * migration rehearsal with a committed v3 baseline"). They stand for v3 behaviour as far as that
+ * code reproduced it. Order codes are fixed by the fixture loader, so they are the same on every
+ * run and database.
  *
- * The "before" side is v4 code reading data in the v3 shape under the Channel shim, not a v3
- * server.
+ * With `REHEARSAL_UPDATE_BASELINE=1` it captures the probes and writes the files again. That needs
+ * the Channel shim, which reads the data in the v3 shape, so it stops working once the shim is
+ * removed. Only do it when a fixture changes, and check every line of the diff by hand.
+ */
+async function v3Baseline(
+    fixture: FixtureDefinition,
+    loaded: LoadedFixture,
+    plan: RehearsalPlan,
+): Promise<BehaviourSnapshot> {
+    const file = joinPath(BASELINE_DIR, `${fixture.name}.json`);
+    if (UPDATE_BASELINES) {
+        const captured = await captureBehaviour(loaded, plan);
+        fs.mkdirSync(BASELINE_DIR, { recursive: true });
+        fs.writeFileSync(file, JSON.stringify(JSON.parse(stableJson(captured)), null, 4) + '\n');
+    }
+    if (!fs.existsSync(file)) {
+        throw new Error(
+            `The fixture ${fixture.name} has no rehearsal baseline: run the rehearsal with ` +
+                'REHEARSAL_UPDATE_BASELINE=1 to capture it',
+        );
+    }
+    return JSON.parse(fs.readFileSync(file, 'utf8')) as BehaviourSnapshot;
+}
+
+/**
+ * The full migration rehearsal. For each fixture it loads the data in the v3 shape, migrates it
+ * with `migrateChannelsFromV3()`, captures the four behaviour probes of `@vendure/testing` (which
+ * orders each Administrator and API key sees, what a buyer pays, where an export sends each order
+ * and which storefront each token opens) and compares them with the v3 baseline of the fixture.
+ * Any difference fails, but for those of {@link acceptedDifferences}.
+ *
+ * The "before" side is the committed baseline of the fixture (see {@link v3Baseline}), not a
+ * capture by the code under test, so that a change which alters both sides alike still fails.
  *
  * @param config the result of `testConfig()` of the calling spec file
  */
@@ -504,14 +611,9 @@ export function rehearsalSuite(fixtures: FixtureDefinition[], config: Required<V
             );
             queryRunner = loaded.server.app.get(TransactionalConnection).rawConnection.createQueryRunner();
             plan = fixturePlan(fixture, loaded);
-            before = await captureBehaviour(loaded, plan);
-            await migrateFixtureFromV3(fixture, loaded, queryRunner);
+            before = await v3Baseline(fixture, loaded, plan);
+            accepted = await migrateFixtureFromV3(fixture, loaded, queryRunner);
             after = await captureBehaviour(loaded, plan);
-            accepted = await acceptedDifferences(
-                fixture,
-                queryRunner,
-                loaded.server.app.get(ConfigService).entityOptions.entityIdStrategy,
-            );
         }, TEST_SETUP_TIMEOUT_MS);
 
         afterAll(async () => {
@@ -596,12 +698,12 @@ export function rehearsalSuite(fixtures: FixtureDefinition[], config: Required<V
                 try {
                     await clearServerCaches(loaded);
                     const broken = await captureBehaviour(loaded, { ...plan, probes: ['visibleOrders'] });
+                    // The other probes are those of the migration above, so that the accepted
+                    // differences, which read the scope and the Orders' Stores, have them
                     const { differences } = compareBehaviour(
-                        { visibleOrders: before.visibleOrders },
-                        broken,
-                        {
-                            accepted,
-                        },
+                        before,
+                        { ...after, visibleOrders: broken.visibleOrders },
+                        { accepted },
                     );
                     expect(differences.length).toBeGreaterThan(0);
                     expect(differences.filter(d => d.path[0] !== dropped.actor)).toEqual([]);

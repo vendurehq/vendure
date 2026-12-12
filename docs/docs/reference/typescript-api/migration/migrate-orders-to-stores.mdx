@@ -2,7 +2,7 @@
 title: "MigrateOrdersToStores"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_stores.ts" sourceLine="80" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/migration-utils/v4_0_order_stores.ts" sourceLine="92" packageName="@vendure/core" since="4.0.0" />
 
 Gives each v3 Order its Store, Market and SalesChannel. Run it after `migrateChannelsToStores()`.
 
@@ -16,6 +16,12 @@ Store has no Market in its currency keeps a `null` Market, and is listed in the 
 A seller Order, which v3 assigned to its seller's Channel, gets the Store, Market and
 SalesChannel of its aggregate Order, where the customer bought. The seller of its lines is
 recorded by `migrateOrderLineSellers()`, which may run before or after this helper.
+
+It leaves the `storeId` column nullable: the generated v4 migration adds it nullable to a v3
+database, as the Stores don't exist yet, and v3 servers, which may still run during a rolling
+deployment, create Orders without it. `removeLegacyChannelTables()` runs this helper again, for
+the Orders which v3 servers created since, and then makes the column NOT NULL, as the Order
+entity declares it.
 
 Orders which already have a Store and a Market are left alone, so it is safe to run again, for
 example after a rolling deployment in which v3 servers still created Orders, or after creating a

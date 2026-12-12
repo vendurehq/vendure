@@ -1,0 +1,363 @@
+{
+    "buyerPays": {
+        "alices-wares ann@example.com": {
+            "lines": {
+                "poster": "2400/2880"
+            },
+            "subTotal": "2400/2880"
+        },
+        "default ann@example.com": {
+            "lines": {
+                "mug": "500/600",
+                "poster": "2000/2400"
+            },
+            "subTotal": "2500/3000"
+        }
+    },
+    "orderDestinations": {
+        "alices-wares": {
+            "ORDER-01-Alice's Wares": {
+                "aggregateOrder": "ORDER-01",
+                "aggregateStore": "__default_channel__",
+                "lines": [
+                    "POSTER: Alice's Wares at 2000"
+                ],
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "seller": "Alice's Wares",
+                "store": "__default_channel__",
+                "type": "Seller"
+            },
+            "ORDER-02": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "POSTER: Alice's Wares at 2000"
+                ],
+                "market": "alices-wares",
+                "salesChannel": "alices-wares",
+                "seller": null,
+                "store": "alices-wares",
+                "type": "Aggregate"
+            },
+            "ORDER-02-Alice's Wares": {
+                "aggregateOrder": "ORDER-02",
+                "aggregateStore": "alices-wares",
+                "lines": [
+                    "POSTER: Alice's Wares at 2000"
+                ],
+                "market": "alices-wares",
+                "salesChannel": "alices-wares",
+                "seller": "Alice's Wares",
+                "store": "alices-wares",
+                "type": "Seller"
+            }
+        },
+        "bobs-parts": {
+            "ORDER-01-Bob's Parts": {
+                "aggregateOrder": "ORDER-01",
+                "aggregateStore": "__default_channel__",
+                "lines": [
+                    "MUG: Bob's Parts at 500"
+                ],
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "seller": "Bob's Parts",
+                "store": "__default_channel__",
+                "type": "Seller"
+            }
+        },
+        "default": {
+            "ORDER-01": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: Bob's Parts at 500",
+                    "POSTER: Alice's Wares at 2000"
+                ],
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "seller": null,
+                "store": "__default_channel__",
+                "type": "Aggregate"
+            },
+            "ORDER-01-Alice's Wares": {
+                "aggregateOrder": "ORDER-01",
+                "aggregateStore": "__default_channel__",
+                "lines": [
+                    "POSTER: Alice's Wares at 2000"
+                ],
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "seller": "Alice's Wares",
+                "store": "__default_channel__",
+                "type": "Seller"
+            },
+            "ORDER-01-Bob's Parts": {
+                "aggregateOrder": "ORDER-01",
+                "aggregateStore": "__default_channel__",
+                "lines": [
+                    "MUG: Bob's Parts at 500"
+                ],
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "seller": "Bob's Parts",
+                "store": "__default_channel__",
+                "type": "Seller"
+            },
+            "ORDER-02": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "POSTER: Alice's Wares at 2000"
+                ],
+                "market": "alices-wares",
+                "salesChannel": "alices-wares",
+                "seller": null,
+                "store": "alices-wares",
+                "type": "Aggregate"
+            },
+            "ORDER-02-Alice's Wares": {
+                "aggregateOrder": "ORDER-02",
+                "aggregateStore": "alices-wares",
+                "lines": [
+                    "POSTER: Alice's Wares at 2000"
+                ],
+                "market": "alices-wares",
+                "salesChannel": "alices-wares",
+                "seller": "Alice's Wares",
+                "store": "alices-wares",
+                "type": "Seller"
+            }
+        }
+    },
+    "storefronts": {
+        "alices-wares": {
+            "channel": "alices-wares",
+            "products": {
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2400,
+                            "priceWithTax": 2880,
+                            "sellerId": null
+                        },
+                        "price": 2400,
+                        "priceWithTax": 2880,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "alices-wares",
+                "salesChannel": "alices-wares",
+                "store": "alices-wares"
+            },
+            "totalItems": 1
+        },
+        "bobs-parts": {
+            "channel": "bobs-parts",
+            "products": {
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 500,
+                            "priceWithTax": 600,
+                            "sellerId": null
+                        },
+                        "price": 500,
+                        "priceWithTax": 600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1000,
+                            "priceWithTax": 1200,
+                            "sellerId": null
+                        },
+                        "price": 1000,
+                        "priceWithTax": 1200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1200,
+                            "priceWithTax": 1440,
+                            "sellerId": null
+                        },
+                        "price": 1200,
+                        "priceWithTax": 1440,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "bobs-parts",
+                "salesChannel": "bobs-parts",
+                "store": "bobs-parts"
+            },
+            "totalItems": 2
+        },
+        "default": {
+            "channel": "__default_channel__",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 4000,
+                            "priceWithTax": 4800,
+                            "sellerId": null
+                        },
+                        "price": 4000,
+                        "priceWithTax": 4800,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 500,
+                            "priceWithTax": 600,
+                            "sellerId": null
+                        },
+                        "price": 500,
+                        "priceWithTax": 600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2000,
+                            "priceWithTax": 2400,
+                            "sellerId": null
+                        },
+                        "price": 2000,
+                        "priceWithTax": 2400,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1000,
+                            "priceWithTax": 1200,
+                            "sellerId": null
+                        },
+                        "price": 1000,
+                        "priceWithTax": 1200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1200,
+                            "priceWithTax": 1440,
+                            "sellerId": null
+                        },
+                        "price": 1200,
+                        "priceWithTax": 1440,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "store": "__default_channel__"
+            },
+            "totalItems": 4
+        }
+    },
+    "visibleOrders": {
+        "admin:alice-support": {
+            "alices-wares": [
+                "ORDER-01-Alice's Wares",
+                "ORDER-02",
+                "ORDER-02-Alice's Wares"
+            ],
+            "bobs-parts": "forbidden",
+            "default": "forbidden"
+        },
+        "admin:operator": {
+            "alices-wares": "forbidden",
+            "bobs-parts": "forbidden",
+            "default": [
+                "ORDER-01",
+                "ORDER-01-Alice's Wares",
+                "ORDER-01-Bob's Parts",
+                "ORDER-02",
+                "ORDER-02-Alice's Wares"
+            ]
+        },
+        "apiKey:integration": {
+            "alices-wares": [
+                "ORDER-01-Alice's Wares",
+                "ORDER-02",
+                "ORDER-02-Alice's Wares"
+            ],
+            "bobs-parts": "forbidden",
+            "default": "forbidden"
+        },
+        "superadmin": {
+            "alices-wares": [
+                "ORDER-01-Alice's Wares",
+                "ORDER-02",
+                "ORDER-02-Alice's Wares"
+            ],
+            "bobs-parts": [
+                "ORDER-01-Bob's Parts"
+            ],
+            "default": [
+                "ORDER-01",
+                "ORDER-01-Alice's Wares",
+                "ORDER-01-Bob's Parts",
+                "ORDER-02",
+                "ORDER-02-Alice's Wares"
+            ]
+        }
+    }
+}

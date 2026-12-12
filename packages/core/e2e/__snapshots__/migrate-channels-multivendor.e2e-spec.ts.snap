@@ -279,6 +279,7 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "promotionAndShippingOwners",
     "settingsStoreScopes",
     "sellerChannels",
+    "sessionActiveScope",
     "pluginEntities",
   ],
 }

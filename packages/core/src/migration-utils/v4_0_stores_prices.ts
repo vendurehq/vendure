@@ -1,10 +1,8 @@
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { In, IsNull, QueryResult, QueryRunner, Table } from 'typeorm';
 
 import { Logger } from '../config/logger/vendure-logger';
-import { Channel } from '../entity/channel/channel.entity';
 import { PriceList } from '../entity/price-list/price-list.entity';
 import { Store } from '../entity/store/store.entity';
 import { globalDefaultPriceListCode } from '../service/helpers/price-list/global-default-price-list';
@@ -12,6 +10,7 @@ import { newGlobalDefaultPriceList, writeBaseLists } from '../service/helpers/st
 import { findPureSellerChannelIds } from '../service/helpers/store-mirror/seller-channel-record';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
+import { loadMirroredChannels, V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { runStartupDataMigration } from './v4_0_startup_migration';
 import { hasRows } from './v4_0_stores_catalog_rows';
 
@@ -423,30 +422,22 @@ async function assignPriceLists(
     if (!channelIds.length) {
         return { groups: [], skipped: [], unassigned: [], priceLists: 0 };
     }
-    // Only the columns read here, so that a column added by a later migration can't break the query
-    const channels = await manager.getRepository(Channel).find({
-        where: { id: In(channelIds) },
-        select: {
-            id: true,
-            code: true,
-            defaultCurrencyCode: true,
-            availableCurrencyCodes: true,
-            pricesIncludeTax: true,
-        },
-    });
+    // Raw SQL on the v3 table: Vendure v4 has no Channel entity
+    const channels = await loadMirroredChannels(manager, channelIds);
     const storeIds = new Set(
         (
             await manager.getRepository(Store).find({ where: { id: In(channelIds) }, select: { id: true } })
         ).map(store => String(store.id)),
     );
     const channelById = new Map(channels.map(channel => [String(channel.id), channel]));
-    const isDefault = (group: PriceGroup) => channelById.get(group.channelId)?.code === DEFAULT_CHANNEL_CODE;
+    const isDefault = (group: PriceGroup) =>
+        channelById.get(group.channelId)?.code === V3_DEFAULT_CHANNEL_CODE;
     const skipped = all.filter(group => !isDefault(group) && !storeIds.has(group.channelId));
     const groups = all.filter(group => isDefault(group) || storeIds.has(group.channelId));
 
     let priceLists = 0;
     if (options.create) {
-        const defaultChannel = channels.find(channel => channel.code === DEFAULT_CHANNEL_CODE);
+        const defaultChannel = channels.find(channel => channel.code === V3_DEFAULT_CHANNEL_CODE);
         if (defaultChannel) {
             priceLists += await createGlobalDefaultLists(
                 queryRunner,
@@ -457,7 +448,7 @@ async function assignPriceLists(
         // Each Store gets a base list for every currency of its Markets, and for every other
         // currency its Channel has a price in
         const storeChannels = channels.filter(
-            channel => channel.code !== DEFAULT_CHANNEL_CODE && storeIds.has(String(channel.id)),
+            channel => channel.code !== V3_DEFAULT_CHANNEL_CODE && storeIds.has(String(channel.id)),
         );
         const priceCurrencies = storeChannels.flatMap(channel =>
             groups

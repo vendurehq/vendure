@@ -6,7 +6,6 @@
 // refuse to start on a database which still holds unmigrated grants.
 import {
     CUSTOMER_ROLE_CODE,
-    DEFAULT_CHANNEL_CODE,
     ROLE_EDITOR_ROLE_CODE,
     ROLE_EDITOR_ROLE_DESCRIPTION,
     SUPER_ADMIN_ROLE_CODE,
@@ -19,6 +18,7 @@ import {
 } from '../service/helpers/store-mirror/seller-channel-record';
 
 import { escTable, getExplicitIdClauses, qualifiedTableName } from './migration-sql';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { narrowApiKeyRoleAssignments } from './v4_0_api_key_scope';
 
 // Imported from here by other helpers
@@ -597,7 +597,7 @@ async function loadMappingRules(
     const t = getTableNames(queryRunner);
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
     const channelRows: Array<{ id: string | number }> = await queryRunner.query(
-        `SELECT ${esc('id')} FROM ${escTable(queryRunner, t.channel)} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+        `SELECT ${esc('id')} FROM ${escTable(queryRunner, t.channel)} WHERE ${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'`,
     );
     // Role.permissions is a simple-array column: comma-joined permission names. A substring
     // match in SQL would also match a custom permission such as "SuperAdminLite".

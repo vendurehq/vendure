@@ -10,6 +10,7 @@ import { withChannelsMigrationHint } from '../migration-utils/channels-migration
 import { assertCustomerPoolsMigrated } from '../migration-utils/v4_0_customer_pools';
 import { assertGlobalStockSettingsMigrated } from '../migration-utils/v4_0_global_stock_settings';
 import { assertOrderPricingSnapshotComplete } from '../migration-utils/v4_0_order_pricing_upgrade';
+import { assertOrderStoresMigrated } from '../migration-utils/v4_0_order_stores';
 import {
     ensureRoleAssignmentDataMigrated,
     hasLegacyRoleTables,
@@ -65,6 +66,7 @@ export class InitializerService {
         await withChannelsMigrationHint(() => this.assertStockSettingsMigrated());
         await this.assertOrderPricingSnapshotComplete();
         await withChannelsMigrationHint(() => this.assertCustomerPoolsMigrated());
+        await withChannelsMigrationHint(() => this.assertOrderStoresMigrated());
         // IMPORTANT - why manually invoke these init methods rather than just relying on
         // Nest's "onModuleInit" lifecycle hook within each individual service class?
         // The reason is that the order of invocation matters. By explicitly invoking the
@@ -139,6 +141,19 @@ export class InitializerService {
         const queryRunner = this.connection.rawConnection.createQueryRunner();
         try {
             await assertCustomerPoolsMigrated(queryRunner);
+        } finally {
+            await queryRunner.release();
+        }
+    }
+
+    /**
+     * Refuses to start while `order.storeId` is missing, or nullable after the v3 tables are gone
+     * (see assertOrderStoresMigrated).
+     */
+    private async assertOrderStoresMigrated() {
+        const queryRunner = this.connection.rawConnection.createQueryRunner();
+        try {
+            await assertOrderStoresMigrated(queryRunner, { warn: message => Logger.warn(message) });
         } finally {
             await queryRunner.release();
         }

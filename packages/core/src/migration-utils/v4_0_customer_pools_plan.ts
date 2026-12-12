@@ -1,15 +1,12 @@
 // Works out where migrateCustomersToPools() puts each Customer and CustomerGroup, before anything
 // is written, so that a dry run and the checks see the whole picture. The split rules are those
 // of the v4 nightly identity scope helper, with pools in place of identity scopes.
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { QueryRunner } from 'typeorm';
 
-import { Channel } from '../entity/channel/channel.entity';
-import { Seller } from '../entity/seller/seller.entity';
-import { Zone } from '../entity/zone/zone.entity';
 import { DEFAULT_CUSTOMER_POOL_CODE } from '../service/helpers/store-mirror/store-mirror';
 
 import { qualifiedTableName } from './migration-sql';
+import { loadV3Channels, V3_DEFAULT_CHANNEL_CODE, V3Channel } from './v3-channels';
 import { Sql } from './v4_0_customer_pools_split';
 
 /** @internal */
@@ -91,10 +88,10 @@ export function addTo<K, V>(map: Map<K, V[]>, key: K, value: V) {
  */
 export async function loadChannelPools(
     queryRunner: QueryRunner,
-    poolForChannel: ((channel: Channel) => string | Promise<string>) | undefined,
+    poolForChannel: ((channel: V3Channel) => string | Promise<string>) | undefined,
     defaultChannelIsStorefront: boolean,
 ): Promise<ChannelPools> {
-    const channels = await loadChannelsForPoolMapping(queryRunner, poolForChannel != null);
+    const channels = await loadV3Channels(queryRunner, { withRelations: poolForChannel != null });
     const byChannel = new Map<string, string>();
     for (const channel of channels) {
         const pool = poolForChannel ? await poolForChannel(channel) : DEFAULT_CUSTOMER_POOL_CODE;
@@ -106,7 +103,7 @@ export async function loadChannelPools(
         }
         byChannel.set(String(channel.id), pool);
     }
-    const defaultChannel = channels.find(ch => ch.code === DEFAULT_CHANNEL_CODE);
+    const defaultChannel = channels.find(ch => ch.code === V3_DEFAULT_CHANNEL_CODE);
     const defaultChannelId = defaultChannel ? String(defaultChannel.id) : undefined;
     return {
         poolOf: (channelId: string): string => {
@@ -121,125 +118,6 @@ export async function loadChannelPools(
         fallbackPool: (defaultChannelId && byChannel.get(defaultChannelId)) || DEFAULT_CUSTOMER_POOL_CODE,
         defaultChannelIsStorefront,
     };
-}
-
-/**
- * Loads Channels for `loadChannelPools()`. Without `withRelations`, reads only `id` and `code` via
- * raw SQL. With `withRelations`, uses the TypeORM repository when the database already has the v4
- * `channel` and `seller_translation` schema, and falls back to raw SQL over the existing columns on
- * a pre-v4 database (so `dryRun: true` and `previewChannelsMigration()` work before the schema
- * migration runs).
- */
-async function loadChannelsForPoolMapping(
-    queryRunner: QueryRunner,
-    withRelations: boolean,
-): Promise<Channel[]> {
-    const sql = new Sql(queryRunner);
-    if (!withRelations) {
-        const channelRows: Array<{ id: any; code: string }> = await sql.query(
-            `SELECT ${sql.c('id')} AS ${sql.c('id')}, ${sql.c('code')} AS ${sql.c('code')} FROM ${sql.t('channel')}`,
-        );
-        return channelRows.map(row => Object.assign(new Channel(), row));
-    }
-    const channelTable = await queryRunner.getTable(qualifiedTableName(queryRunner, 'channel'));
-    const sellerTranslationExists = await queryRunner.hasTable(
-        qualifiedTableName(queryRunner, 'seller_translation'),
-    );
-    const channelMeta = queryRunner.connection.hasMetadata(Channel)
-        ? queryRunner.connection.getMetadata(Channel)
-        : undefined;
-    const hasAllChannelColumns =
-        channelMeta != null &&
-        channelTable != null &&
-        channelMeta.columns.every(col => channelTable.findColumnByName(col.databaseName) != null);
-    if (hasAllChannelColumns && sellerTranslationExists) {
-        return queryRunner.manager.getRepository(Channel).find({
-            relations: { defaultShippingZone: true, defaultTaxZone: true, seller: true },
-        });
-    }
-    // Pre-v4 database (or a connection without Channel entity metadata): read only existing columns.
-    const existingCols = (channelTable?.columns ?? []).map(c => c.name);
-    const rows: Array<Record<string, any>> = await sql.query(
-        existingCols.length
-            ? `SELECT ${existingCols.map(c => sql.c(c)).join(', ')} FROM ${sql.t('channel')}`
-            : `SELECT * FROM ${sql.t('channel')}`,
-    );
-    const sellerTable = await queryRunner.getTable(qualifiedTableName(queryRunner, 'seller'));
-    const sellerMap = new Map<string, Seller>();
-    if (sellerTable) {
-        const sellerCols = sellerTable.columns.map(c => c.name);
-        const sellerRows: Array<Record<string, any>> = await sql.query(
-            `SELECT ${sellerCols.map(c => sql.c(c)).join(', ')} FROM ${sql.t('seller')}`,
-        );
-        for (const s of sellerRows) {
-            sellerMap.set(String(s.id), Object.assign(new Seller(), s));
-        }
-    }
-    const zoneTable = await queryRunner.getTable(qualifiedTableName(queryRunner, 'zone'));
-    const zoneMap = new Map<string, Zone>();
-    if (zoneTable) {
-        const zoneCols = zoneTable.columns.map(c => c.name);
-        const zoneRows: Array<Record<string, any>> = await sql.query(
-            `SELECT ${zoneCols.map(c => sql.c(c)).join(', ')} FROM ${sql.t('zone')}`,
-        );
-        for (const z of zoneRows) {
-            zoneMap.set(String(z.id), Object.assign(new Zone(), z));
-        }
-    }
-    const customFieldCols = (channelMeta?.columns ?? []).filter(c =>
-        c.propertyPath.startsWith('customFields.'),
-    );
-    return rows.map(row => {
-        const channel = new Channel();
-        if (channelMeta) {
-            for (const col of channelMeta.columns) {
-                if (!(col.databaseName in row)) {
-                    continue;
-                }
-                let val = row[col.databaseName];
-                if (col.type === 'simple-array' && typeof val === 'string') {
-                    val = val ? val.split(',') : [];
-                }
-                if (!col.propertyPath.startsWith('customFields.')) {
-                    (channel as any)[col.propertyName] = val;
-                }
-            }
-            if (customFieldCols.length) {
-                const cf: Record<string, any> = {};
-                for (const col of customFieldCols) {
-                    if (col.databaseName in row) {
-                        cf[col.propertyName] = row[col.databaseName];
-                    }
-                }
-                (channel as any).customFields = cf;
-            }
-        } else {
-            Object.assign(channel, row);
-            for (const arrayProp of ['availableLanguageCodes', 'availableCurrencyCodes'] as const) {
-                const val = (channel as any)[arrayProp];
-                if (typeof val === 'string') {
-                    (channel as any)[arrayProp] = val ? val.split(',') : [];
-                }
-            }
-        }
-        if (row.sellerId != null) {
-            channel.sellerId = row.sellerId;
-            channel.seller = sellerMap.get(String(row.sellerId));
-        }
-        if (row.defaultTaxZoneId != null) {
-            const z = zoneMap.get(String(row.defaultTaxZoneId));
-            if (z) {
-                channel.defaultTaxZone = z;
-            }
-        }
-        if (row.defaultShippingZoneId != null) {
-            const z = zoneMap.get(String(row.defaultShippingZoneId));
-            if (z) {
-                channel.defaultShippingZone = z;
-            }
-        }
-        return channel;
-    });
 }
 
 /**

@@ -1,0 +1,774 @@
+{
+    "buyerPays": {
+        "branch-east ben@example.com": {
+            "lines": {
+                "lamp": "4600/5520"
+            },
+            "subTotal": "4600/5520"
+        },
+        "branch-east cara@example.com": {
+            "lines": {
+                "tshirt": "1150/1380"
+            },
+            "subTotal": "1150/1380"
+        },
+        "branch-north ann@example.com": {
+            "lines": {
+                "mug": "525/630",
+                "tshirt": "1050/1260"
+            },
+            "subTotal": "1575/1890"
+        },
+        "branch-south ann@example.com": {
+            "lines": {
+                "poster": "2200/2640"
+            },
+            "subTotal": "2200/2640"
+        },
+        "branch-south cara@example.com": {
+            "lines": {
+                "mug": "550/660"
+            },
+            "subTotal": "550/660"
+        },
+        "branch-west ben@example.com": {
+            "lines": {
+                "lamp": "4800/5760",
+                "mug": "600/720"
+            },
+            "subTotal": "5400/6480"
+        }
+    },
+    "orderDestinations": {
+        "branch-east": {
+            "ORDER-04": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "LAMP: shop at 4600"
+                ],
+                "market": "branch-east",
+                "salesChannel": "branch-east",
+                "seller": null,
+                "store": "branch-east",
+                "type": "Regular"
+            },
+            "ORDER-05": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "TSHIRT: shop at 1150"
+                ],
+                "market": "branch-east",
+                "salesChannel": "branch-east",
+                "seller": null,
+                "store": "branch-east",
+                "type": "Regular"
+            }
+        },
+        "branch-north": {
+            "ORDER-01": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: shop at 525",
+                    "TSHIRT: shop at 1050"
+                ],
+                "market": "branch-north",
+                "salesChannel": "branch-north",
+                "seller": null,
+                "store": "branch-north",
+                "type": "Regular"
+            }
+        },
+        "branch-south": {
+            "ORDER-02": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "POSTER: shop at 2200"
+                ],
+                "market": "branch-south",
+                "salesChannel": "branch-south",
+                "seller": null,
+                "store": "branch-south",
+                "type": "Regular"
+            },
+            "ORDER-03": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: shop at 550"
+                ],
+                "market": "branch-south",
+                "salesChannel": "branch-south",
+                "seller": null,
+                "store": "branch-south",
+                "type": "Regular"
+            }
+        },
+        "branch-west": {
+            "ORDER-06": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "LAMP: shop at 4800",
+                    "MUG: shop at 600"
+                ],
+                "market": "branch-west",
+                "salesChannel": "branch-west",
+                "seller": null,
+                "store": "branch-west",
+                "type": "Regular"
+            }
+        },
+        "default": {
+            "ORDER-01": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: shop at 525",
+                    "TSHIRT: shop at 1050"
+                ],
+                "market": "branch-north",
+                "salesChannel": "branch-north",
+                "seller": null,
+                "store": "branch-north",
+                "type": "Regular"
+            },
+            "ORDER-02": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "POSTER: shop at 2200"
+                ],
+                "market": "branch-south",
+                "salesChannel": "branch-south",
+                "seller": null,
+                "store": "branch-south",
+                "type": "Regular"
+            },
+            "ORDER-03": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "MUG: shop at 550"
+                ],
+                "market": "branch-south",
+                "salesChannel": "branch-south",
+                "seller": null,
+                "store": "branch-south",
+                "type": "Regular"
+            },
+            "ORDER-04": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "LAMP: shop at 4600"
+                ],
+                "market": "branch-east",
+                "salesChannel": "branch-east",
+                "seller": null,
+                "store": "branch-east",
+                "type": "Regular"
+            },
+            "ORDER-05": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "TSHIRT: shop at 1150"
+                ],
+                "market": "branch-east",
+                "salesChannel": "branch-east",
+                "seller": null,
+                "store": "branch-east",
+                "type": "Regular"
+            },
+            "ORDER-06": {
+                "aggregateOrder": null,
+                "aggregateStore": null,
+                "lines": [
+                    "LAMP: shop at 4800",
+                    "MUG: shop at 600"
+                ],
+                "market": "branch-west",
+                "salesChannel": "branch-west",
+                "seller": null,
+                "store": "branch-west",
+                "type": "Regular"
+            }
+        }
+    },
+    "storefronts": {
+        "branch-east": {
+            "channel": "branch-east",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 4600,
+                            "priceWithTax": 5520,
+                            "sellerId": null
+                        },
+                        "price": 4600,
+                        "priceWithTax": 5520,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 575,
+                            "priceWithTax": 690,
+                            "sellerId": null
+                        },
+                        "price": 575,
+                        "priceWithTax": 690,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2300,
+                            "priceWithTax": 2760,
+                            "sellerId": null
+                        },
+                        "price": 2300,
+                        "priceWithTax": 2760,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1150,
+                            "priceWithTax": 1380,
+                            "sellerId": null
+                        },
+                        "price": 1150,
+                        "priceWithTax": 1380,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1380,
+                            "priceWithTax": 1656,
+                            "sellerId": null
+                        },
+                        "price": 1380,
+                        "priceWithTax": 1656,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "branch-east",
+                "salesChannel": "branch-east",
+                "store": "branch-east"
+            },
+            "totalItems": 4
+        },
+        "branch-north": {
+            "channel": "branch-north",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 4200,
+                            "priceWithTax": 5040,
+                            "sellerId": null
+                        },
+                        "price": 4200,
+                        "priceWithTax": 5040,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 525,
+                            "priceWithTax": 630,
+                            "sellerId": null
+                        },
+                        "price": 525,
+                        "priceWithTax": 630,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2100,
+                            "priceWithTax": 2520,
+                            "sellerId": null
+                        },
+                        "price": 2100,
+                        "priceWithTax": 2520,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1050,
+                            "priceWithTax": 1260,
+                            "sellerId": null
+                        },
+                        "price": 1050,
+                        "priceWithTax": 1260,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1260,
+                            "priceWithTax": 1512,
+                            "sellerId": null
+                        },
+                        "price": 1260,
+                        "priceWithTax": 1512,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "branch-north",
+                "salesChannel": "branch-north",
+                "store": "branch-north"
+            },
+            "totalItems": 4
+        },
+        "branch-south": {
+            "channel": "branch-south",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 4400,
+                            "priceWithTax": 5280,
+                            "sellerId": null
+                        },
+                        "price": 4400,
+                        "priceWithTax": 5280,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 550,
+                            "priceWithTax": 660,
+                            "sellerId": null
+                        },
+                        "price": 550,
+                        "priceWithTax": 660,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2200,
+                            "priceWithTax": 2640,
+                            "sellerId": null
+                        },
+                        "price": 2200,
+                        "priceWithTax": 2640,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1100,
+                            "priceWithTax": 1320,
+                            "sellerId": null
+                        },
+                        "price": 1100,
+                        "priceWithTax": 1320,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1320,
+                            "priceWithTax": 1584,
+                            "sellerId": null
+                        },
+                        "price": 1320,
+                        "priceWithTax": 1584,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "branch-south",
+                "salesChannel": "branch-south",
+                "store": "branch-south"
+            },
+            "totalItems": 4
+        },
+        "branch-west": {
+            "channel": "branch-west",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 4800,
+                            "priceWithTax": 5760,
+                            "sellerId": null
+                        },
+                        "price": 4800,
+                        "priceWithTax": 5760,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 600,
+                            "priceWithTax": 720,
+                            "sellerId": null
+                        },
+                        "price": 600,
+                        "priceWithTax": 720,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2400,
+                            "priceWithTax": 2880,
+                            "sellerId": null
+                        },
+                        "price": 2400,
+                        "priceWithTax": 2880,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1200,
+                            "priceWithTax": 1440,
+                            "sellerId": null
+                        },
+                        "price": 1200,
+                        "priceWithTax": 1440,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1440,
+                            "priceWithTax": 1728,
+                            "sellerId": null
+                        },
+                        "price": 1440,
+                        "priceWithTax": 1728,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "branch-west",
+                "salesChannel": "branch-west",
+                "store": "branch-west"
+            },
+            "totalItems": 4
+        },
+        "default": {
+            "channel": "__default_channel__",
+            "products": {
+                "lamp": {
+                    "LAMP": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 4000,
+                            "priceWithTax": 4800,
+                            "sellerId": null
+                        },
+                        "price": 4000,
+                        "priceWithTax": 4800,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "mug": {
+                    "MUG": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 500,
+                            "priceWithTax": 600,
+                            "sellerId": null
+                        },
+                        "price": 500,
+                        "priceWithTax": 600,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "poster": {
+                    "POSTER": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 2000,
+                            "priceWithTax": 2400,
+                            "sellerId": null
+                        },
+                        "price": 2000,
+                        "priceWithTax": 2400,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                },
+                "tshirt": {
+                    "TSHIRT": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1000,
+                            "priceWithTax": 1200,
+                            "sellerId": null
+                        },
+                        "price": 1000,
+                        "priceWithTax": 1200,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    },
+                    "TSHIRT-L": {
+                        "currencyCode": "USD",
+                        "defaultOffer": {
+                            "price": 1200,
+                            "priceWithTax": 1440,
+                            "sellerId": null
+                        },
+                        "price": 1200,
+                        "priceWithTax": 1440,
+                        "purchasable": {
+                            "isPurchasable": true,
+                            "reason": null
+                        }
+                    }
+                }
+            },
+            "scope": {
+                "currencyCode": "USD",
+                "languageCode": "en",
+                "market": "__default_channel__",
+                "salesChannel": "__default_channel__",
+                "store": "__default_channel__"
+            },
+            "totalItems": 4
+        }
+    },
+    "visibleOrders": {
+        "admin:area-manager": {
+            "branch-east": "forbidden",
+            "branch-north": [
+                "ORDER-01"
+            ],
+            "branch-south": [
+                "ORDER-02",
+                "ORDER-03"
+            ],
+            "branch-west": "forbidden",
+            "default": "forbidden"
+        },
+        "admin:catalog-hq": {
+            "branch-east": "forbidden",
+            "branch-north": "forbidden",
+            "branch-south": "forbidden",
+            "branch-west": "forbidden",
+            "default": "forbidden"
+        },
+        "admin:east-staff": {
+            "branch-east": [
+                "ORDER-04",
+                "ORDER-05"
+            ],
+            "branch-north": "forbidden",
+            "branch-south": "forbidden",
+            "branch-west": "forbidden",
+            "default": "forbidden"
+        },
+        "admin:head-office": {
+            "branch-east": "forbidden",
+            "branch-north": "forbidden",
+            "branch-south": "forbidden",
+            "branch-west": "forbidden",
+            "default": [
+                "ORDER-01",
+                "ORDER-02",
+                "ORDER-03",
+                "ORDER-04",
+                "ORDER-05",
+                "ORDER-06"
+            ]
+        },
+        "admin:north-rider": {
+            "branch-east": "forbidden",
+            "branch-north": [
+                "ORDER-01"
+            ],
+            "branch-south": "forbidden",
+            "branch-west": "forbidden",
+            "default": "forbidden"
+        },
+        "admin:north-staff": {
+            "branch-east": "forbidden",
+            "branch-north": [
+                "ORDER-01"
+            ],
+            "branch-south": "forbidden",
+            "branch-west": "forbidden",
+            "default": "forbidden"
+        },
+        "admin:south-staff": {
+            "branch-east": "forbidden",
+            "branch-north": "forbidden",
+            "branch-south": [
+                "ORDER-02",
+                "ORDER-03"
+            ],
+            "branch-west": "forbidden",
+            "default": "forbidden"
+        },
+        "admin:west-staff": {
+            "branch-east": "forbidden",
+            "branch-north": "forbidden",
+            "branch-south": "forbidden",
+            "branch-west": [
+                "ORDER-06"
+            ],
+            "default": "forbidden"
+        },
+        "apiKey:pos-north": {
+            "branch-east": "forbidden",
+            "branch-north": [
+                "ORDER-01"
+            ],
+            "branch-south": "forbidden",
+            "branch-west": "forbidden",
+            "default": "forbidden"
+        },
+        "superadmin": {
+            "branch-east": [
+                "ORDER-04",
+                "ORDER-05"
+            ],
+            "branch-north": [
+                "ORDER-01"
+            ],
+            "branch-south": [
+                "ORDER-02",
+                "ORDER-03"
+            ],
+            "branch-west": [
+                "ORDER-06"
+            ],
+            "default": [
+                "ORDER-01",
+                "ORDER-02",
+                "ORDER-03",
+                "ORDER-04",
+                "ORDER-05",
+                "ORDER-06"
+            ]
+        }
+    }
+}

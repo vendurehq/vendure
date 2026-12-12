@@ -1,9 +1,9 @@
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { QueryRunner, Table, TableColumn } from 'typeorm';
 
 import { isMysqlDatabase, isPostgresDatabase } from '../connection/timezone-utils';
 
 import { getExplicitIdClauses, MigrationSql, qualifiedTableName } from './migration-sql';
+import { V3_DEFAULT_CHANNEL_CODE } from './v3-channels';
 import { StoreCatalogMigrationOptions, StoreCatalogMigrationResult } from './v4_0_stores_catalog';
 
 // The steps of migrateStoreCatalog() in v4_0_stores_catalog.ts: the owners of the catalog rows,
@@ -104,7 +104,7 @@ class CatalogSql extends MigrationSql {
         return `(${ownerAlias}.${e('ownerStoreId')} IS NOT NULL AND ${ownerAlias}.${e('ownerStoreId')} <> ${storeRef}
              AND EXISTS (SELECT 1 FROM ${this.tbl('channel')} dsc
                  INNER JOIN ${this.tbl('channel')} osc ON osc.${e('id')} = ${ownerAlias}.${e('ownerStoreId')}
-                 WHERE dsc.${e('id')} = ${storeRef} AND dsc.${e('code')} = '${DEFAULT_CHANNEL_CODE}'
+                 WHERE dsc.${e('id')} = ${storeRef} AND dsc.${e('code')} = '${V3_DEFAULT_CHANNEL_CODE}'
                  AND (osc.${e('sellerId')} = dsc.${e('sellerId')}
                      OR (osc.${e('sellerId')} IS NULL AND dsc.${e('sellerId')} IS NULL))))`;
     }
@@ -283,7 +283,7 @@ async function findDefaultStoreId(sql: CatalogSql): Promise<string> {
         `SELECT s.${e('id')} AS ${e('id')} FROM ${sql.tbl('store')} s
          INNER JOIN ${sql.tbl('channel')} c ON c.${e('id')} = s.${e('id')}
          WHERE c.${e('code')} = :code`,
-        { code: DEFAULT_CHANNEL_CODE },
+        { code: V3_DEFAULT_CHANNEL_CODE },
     );
     if (!rows.length) {
         throw new Error(
@@ -494,7 +494,7 @@ async function clearFacetValuesInCollectionFilters(sql: CatalogSql, defaultStore
                  INNER JOIN ${sql.tbl('channel')} d ON d.${e('code')} = :code
                  WHERE c.${e('sellerId')} = d.${e('sellerId')}
                      OR (c.${e('sellerId')} IS NULL AND d.${e('sellerId')} IS NULL)`,
-                { code: DEFAULT_CHANNEL_CODE },
+                { code: V3_DEFAULT_CHANNEL_CODE },
             )
         ).map(row => String(row.id)),
     );
