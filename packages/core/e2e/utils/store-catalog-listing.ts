@@ -48,6 +48,7 @@ export const updateMarketDocument = graphql(`
     mutation CatalogListingUpdateMarket($input: UpdateMarketInput!) {
         updateMarket(input: $input) {
             id
+            defaultLanguageCode
         }
     }
 `);

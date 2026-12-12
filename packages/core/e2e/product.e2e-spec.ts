@@ -1869,7 +1869,7 @@ describe('Product resolver', () => {
                     const { updateMarket } = await updateDefaultMarket(adminClient, 'T_1', {
                         defaultLanguageCode: LanguageCode.de,
                     });
-                    expect(updateMarket.id).toBeDefined();
+                    expect(updateMarket.defaultLanguageCode).toBe(LanguageCode.de);
 
                     // Fetch the product in en, it should still return 1 variant
                     const { product: product2 } = await getProductWithVariantsInLanguage(
