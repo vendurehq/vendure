@@ -1,9 +1,6 @@
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     buildChannelsMigrationReport,
-    Channel,
-    ChannelService,
     ID,
     idsAreEqual,
     migrateChannelsFromV3,
@@ -12,8 +9,10 @@ import {
     previewRoleAssignmentMigration,
     removeLegacyChannelTables,
     StockLocation,
+    StoreService,
     TransactionalConnection,
 } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -21,6 +20,7 @@ import { chooseStockLocationOwner } from '../src/migration-utils/v4_0_stock_loca
 
 import { LoadedFixture, loadFixture, summarizeChannels } from './fixtures/v3-channels';
 import { multiBranch } from './fixtures/v3-channels/multi-branch';
+import { V3ChannelEntity } from './fixtures/v3-channels/v3-channel-tables';
 import { countMigratedRows, rewindChannelsToV3, runGeneratedV4Statements } from './utils/channels-v3';
 
 const silent = { info: () => undefined, warn: () => undefined };
@@ -47,10 +47,10 @@ describe('migrateChannelsFromV3() with multi-branch quick-commerce archetype', (
     it('chooseStockLocationOwner() assigns each branch StockLocation to its branch, not head office', async () => {
         const manager = queryRunner.manager;
         const defaultChannel = await manager
-            .getRepository(Channel)
-            .findOneOrFail({ where: { code: DEFAULT_CHANNEL_CODE } });
+            .getRepository(V3ChannelEntity)
+            .findOneOrFail({ where: { code: V3_DEFAULT_CHANNEL_CODE } });
         const locations = await manager.getRepository(StockLocation).find({ order: { name: 'ASC' } });
-        const channels = await manager.getRepository(Channel).find();
+        const channels = await manager.getRepository(V3ChannelEntity).find();
         // The v3 assignments, which the rewind put back in the v3 table
         const esc = (name: string) => queryRunner.connection.driver.escape(name);
         const rows: Array<{ stockLocationId: ID; channelId: ID }> = await queryRunner.query(
@@ -164,7 +164,7 @@ describe('migrateChannelsFromV3() with multi-branch quick-commerce archetype', (
             await runGeneratedV4Statements(queryRunner);
             const result = await migrateChannelsFromV3(queryRunner, { log: silent });
             const removal = await removeLegacyChannelTables(queryRunner, { log: silent });
-            loaded.server.app.get(ChannelService).clearStoreCaches();
+            loaded.server.app.get(StoreService).clearStoreCaches();
 
             expect(removal.catalogAssignments.notApplied).toEqual([]);
             expect(removal.prices.notApplied).toEqual([]);

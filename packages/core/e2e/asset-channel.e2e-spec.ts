@@ -96,8 +96,10 @@ afterAll(async () => {
     await server.destroy();
 });
 
-describe('ChannelAware Assets', () => {
-    it('Create asset in default channel', async () => {
+describe('Store-owned Assets', () => {
+    it('Create a global asset', async () => {
+        // A request without a SalesChannel token creates a global Asset, which no Store owns
+        adminClient.setSalesChannelToken(null);
         const filesToUpload = [path.join(__dirname, 'fixtures/assets/pps2.jpg')];
         const { createAssets } = await adminClient.fileUploadMutation({
             mutation: createAssetsDocument,
@@ -110,6 +112,7 @@ describe('ChannelAware Assets', () => {
         expect(createAssets.length).toBe(1);
         createdAssetId = createAssets[0].id;
         expect(createdAssetId).toBeDefined();
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     });
 
     it('Get asset from default channel', async () => {
@@ -172,13 +175,12 @@ describe('ChannelAware Assets', () => {
     });
 
     it(
-        'Delete asset from all channels with insufficient permission',
+        'Delete asset with insufficient permission',
         assertThrowsWithMessage(async () => {
             await adminClient.asAnonymousUser();
             await adminClient.query(deleteAssetDocument, {
                 input: {
                     assetId: createdAssetId,
-                    deleteFromAllChannels: true,
                 },
             });
         }, 'You are not currently authorized to perform this action'),
@@ -214,9 +216,13 @@ describe('ChannelAware Assets', () => {
         });
         const assetId = createAssets[0].id;
 
+        const { asset: ownAsset } = await adminClient.query(getAssetDocument, { id: assetId });
+        expect(ownAsset?.id).toBe(assetId);
+
+        // The default Store does not own the Asset and cannot read it
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { asset } = await adminClient.query(getAssetDocument, { id: assetId });
-        expect(asset?.id).toBe(assetId);
+        expect(asset).toBeNull();
 
         await asChannel2Admin();
         const { deleteAsset } = await adminClient.query(deleteAssetDocument, {
@@ -316,7 +322,9 @@ describe('Product related assets', () => {
         let sharedAssetId: string;
         let productCount = 0;
 
+        // Creates global Assets: a request without a SalesChannel token has no owning Store
         async function createAssets(count: number): Promise<string[]> {
+            adminClient.setSalesChannelToken(null);
             const { createAssets: assets } = await adminClient.fileUploadMutation({
                 mutation: createAssetsDocument,
                 filePaths: Array.from({ length: count }, () =>
@@ -326,6 +334,7 @@ describe('Product related assets', () => {
                     input: filePaths.map(() => ({ file: null })),
                 }),
             });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             return assets.map((asset: { id: string }) => asset.id);
         }
 

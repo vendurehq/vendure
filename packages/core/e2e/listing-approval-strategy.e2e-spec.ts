@@ -11,7 +11,7 @@ import {
     mergeConfig,
     RequestContext,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
@@ -88,6 +88,8 @@ describe('ListingApprovalStrategy', () => {
             .subscribe(event => events.push(event));
         await adminClient.asSuperAdmin();
         m = await setUpMarketplace(adminClient);
+        // Sellers, Roles and Listings are made in a global context
+        adminClient.setSalesChannelToken(null);
         trustedSellerId = (
             await adminClient.query(createSellerDocument, { input: { name: 'Trusted Tools' } })
         ).createSeller.id;
@@ -117,7 +119,7 @@ describe('ListingApprovalStrategy', () => {
 
     afterEach(async () => {
         adminClient.setSellerHeader(undefined);
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         await adminClient.asSuperAdmin();
     });
 
@@ -152,7 +154,7 @@ describe('ListingApprovalStrategy', () => {
 
     it("approves a trusted Seller's own Listing, which its admin could not approve by hand", async () => {
         await adminClient.asUserWithCredentials('trusted-admin@test.com', 'test');
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         const { createListing } = await adminClient.query(createListingDocument, {
             input: {
                 productVariantId: m.kettle.variantId,
@@ -165,7 +167,7 @@ describe('ListingApprovalStrategy', () => {
 
     // A Listing which the strategy creates APPROVED still fails the slug check of an approval by hand
     it("refuses a trusted Seller's Listing whose Product slug is taken in the Store", async () => {
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         adminClient.setSellerHeader(trustedSellerId);
         const { createProduct } = await adminClient.query(createProductDocument, {
             input: {
@@ -187,7 +189,7 @@ describe('ListingApprovalStrategy', () => {
         const variantId = createProductVariants[0]?.id;
         // MegaMart then takes the slug for a Product of its own
         adminClient.setSellerHeader(undefined);
-        adminClient.setChannelToken(m.megaMart.token);
+        adminClient.setSalesChannelToken(m.megaMart.token);
         const { createProduct: storeProduct } = await adminClient.query(createProductDocument, {
             input: {
                 translations: [
@@ -196,20 +198,20 @@ describe('ListingApprovalStrategy', () => {
             },
         });
         expect(storeProduct.slug).toBe('teapot');
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         adminClient.setSellerHeader(trustedSellerId);
         await expect(
             adminClient.query(createListingDocument, {
                 input: { productVariantId: variantId, storeId: m.megaMart.id, sellerId: trustedSellerId },
             }),
-        ).rejects.toThrow('The target channel already uses these slugs: teapot');
+        ).rejects.toThrow('The target Store already uses these slugs: teapot');
         const { listings } = await adminClient.query(sellerListingsDocument, {});
         expect(listings.items.map(l => l.storeId).sort()).toEqual([m.megaMart.id, m.outlet.id].sort());
     });
 
     it("leaves another Seller's Listing PENDING, and its admin can't approve it without ApproveListing", async () => {
         await adminClient.asUserWithCredentials('acme-admin@test.com', 'test');
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         const { listings } = await adminClient.query(sellerListingsDocument, {});
         const pending = listings.items.filter(l => l.status === ListingStatus.PENDING);
         expect(pending.map(l => l.storeId)).toEqual([m.outlet.id]);

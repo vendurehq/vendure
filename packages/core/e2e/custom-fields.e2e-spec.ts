@@ -17,7 +17,12 @@ import {
     TaxCategory,
     TransactionalConnection,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createMarket,
+    createTestEnvironment,
+    ErrorResultGuard,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import { fail } from 'node:assert';
 import path from 'node:path';
@@ -26,6 +31,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import { graphql, ResultOf } from './graphql/graphql-admin';
 import { graphql as graphqlShop, ResultOf as ResultOfShop } from './graphql/graphql-shop';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { currencyMarketCode } from './utils/currency-market';
 import { fixPostgresTimezone } from './utils/fix-pg-timezone';
 
 fixPostgresTimezone();
@@ -1280,25 +1286,14 @@ describe('Custom fields', () => {
 
     // https://github.com/vendurehq/vendure/issues/3909
     it('persists custom fields when creating a new ProductVariantPrice', async () => {
-        // First, add EUR to the channel's available currencies
-        await adminClient.query(
-            graphql(`
-                mutation UpdateChannel($input: UpdateChannelInput!) {
-                    updateChannel(input: $input) {
-                        ... on Channel {
-                            id
-                            availableCurrencyCodes
-                        }
-                    }
-                }
-            `),
-            {
-                input: {
-                    id: 'T_1',
-                    availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR],
-                },
-            },
-        );
+        // First, add a Market in EUR to the default Store
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: currencyMarketCode(CurrencyCode.EUR),
+            currencyCode: CurrencyCode.EUR,
+            defaultTaxZoneId: 'T_2',
+            defaultShippingZoneId: 'T_2',
+        });
 
         // Now create a new price in EUR with custom fields
         const { updateProductVariants } = await adminClient.query(

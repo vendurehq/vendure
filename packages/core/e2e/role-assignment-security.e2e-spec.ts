@@ -22,7 +22,7 @@ import {
 import {
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import fs from 'fs';
@@ -197,8 +197,10 @@ describe('RoleAssignment security matrix', () => {
     const superClient = new SimpleGraphQLClient(config, adminApiUrl);
 
     type Pair = { roleId: string; scope: Scope };
+    // The token of a request in a global context: no Store, no SalesChannel
+    const GLOBAL_CONTEXT = null;
     const A = 'T_1';
-    const A_TOKEN = E2E_DEFAULT_CHANNEL_TOKEN;
+    const A_TOKEN = E2E_DEFAULT_SALES_CHANNEL_TOKEN;
     let B: string;
     let B_TOKEN: string;
 
@@ -213,15 +215,19 @@ describe('RoleAssignment security matrix', () => {
 
     const PASSWORD = 'test';
 
-    async function loginAdmin(client: SimpleGraphQLClient, actor: string, channelToken = A_TOKEN) {
+    async function loginAdmin(
+        client: SimpleGraphQLClient,
+        actor: string,
+        channelToken: string | null = A_TOKEN,
+    ) {
         await client.asUserWithCredentials(admins[actor].email, PASSWORD);
         client.setSalesChannelToken(channelToken);
     }
-    async function asSuper(channelToken = A_TOKEN) {
+    async function asSuper(channelToken: string | null = null) {
         await adminClient.asSuperAdmin();
         adminClient.setSalesChannelToken(channelToken);
     }
-    async function as(actor: string, channelToken = A_TOKEN) {
+    async function as(actor: string, channelToken: string | null = A_TOKEN) {
         await loginAdmin(adminClient, actor, channelToken);
     }
 
@@ -771,8 +777,7 @@ describe('RoleAssignment security matrix', () => {
 
     // ------------------------------------------------------------------------------------
     describe('3. role edit ordering', () => {
-        // Channel A is the default Channel, whose context is global, so R4, created there, is a
-        // global Role. Its Role CRUD gate is global: roleEditorG holds RoleEditor globally, and
+        // R4 is created in a global context, so it is a global Role. Its Role CRUD gate is global: roleEditorG holds RoleEditor globally, and
         // catalog permissions in Store A only. roleEditorA holds RoleEditor in Store A only.
         // Creating a global Role needs its permissions globally, so R4 starts with none but
         // Authenticated, and the widening steps below test the ceiling.
@@ -788,13 +793,13 @@ describe('RoleAssignment security matrix', () => {
         });
 
         it('roleEditorG creates R4, adminA assigns it, roleEditorG widens it', async () => {
-            await as('roleEditorG');
+            await as('roleEditorG', GLOBAL_CONTEXT);
             r4 = await createRole('R4', []);
             const { role } = await superClient.query(roleOwnerDocument, { id: r4.id });
             expect(role?.owner.kind).toBe('GLOBAL');
             await as('adminA');
             await grant(admins.lowA.userId, [{ roleId: r4.id, scope: storeScope(A) }]);
-            await as('roleEditorG');
+            await as('roleEditorG', GLOBAL_CONTEXT);
             const r = await attempt(() =>
                 adminClient.query(updateRoleDocument, {
                     input: { id: r4.id, permissions: [Permission.ReadCatalog, Permission.DeleteCatalog] },
@@ -806,7 +811,7 @@ describe('RoleAssignment security matrix', () => {
         it('R4 assigned in B, roleEditorG widens it with a permission held in Store A only', async () => {
             await asSuper();
             await grant(admins.adminB.userId, [{ roleId: r4.id, scope: storeScope(B) }]);
-            await as('roleEditorG');
+            await as('roleEditorG', GLOBAL_CONTEXT);
             // roleEditorG holds UpdateCatalog in Store A but not globally, nor in Store B, where
             // R4 is now held too
             const r = await attempt(() =>
@@ -830,7 +835,7 @@ describe('RoleAssignment security matrix', () => {
         });
 
         it('R4 assigned in B, roleEditorG edits it', async () => {
-            await as('roleEditorG');
+            await as('roleEditorG', GLOBAL_CONTEXT);
             const r = await attempt(() =>
                 adminClient.query(updateRoleDocument, { input: { id: r4.id, description: 'edited' } }),
             );

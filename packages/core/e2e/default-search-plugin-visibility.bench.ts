@@ -101,7 +101,7 @@ describe.skipIf(!run)('Default search plugin: buyer visibility on Postgres', () 
         await awaitRunningJobs(adminClient);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'shop' });
         if (!ctx.market || !ctx.store) {
-            throw new Error('The default Channel has no Market');
+            throw new Error('The default Store has no Market');
         }
         const connection = server.app.get(TransactionalConnection).rawConnection;
         e = name => connection.driver.escape(name);

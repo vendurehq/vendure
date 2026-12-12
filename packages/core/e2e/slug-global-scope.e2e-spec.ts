@@ -2,7 +2,7 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import { DefaultSlugStrategy, mergeConfig } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -93,8 +93,8 @@ describe('Slug uniqueness: global', () => {
     });
 
     it('listing in another Store never conflicts', async () => {
+        // The Store which owns the product lists it in another Store
         const p = await newProduct(C_TOKEN, 'global-two');
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { setProductsStoreListing } = await adminClient.query(listProducts, {
             input: { storeIds: [bStoreId], productIds: [p.id], status: StoreListingStatus.LISTED },
         });

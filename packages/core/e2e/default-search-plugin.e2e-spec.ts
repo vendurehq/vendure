@@ -50,6 +50,7 @@ import {
     getRunningJobsDocument,
     updateAssetDocument,
     updateCollectionDocument,
+    updateGlobalSettingsDocument,
     updateProductDocument,
     updateProductVariantsDocument,
     updateTaxRateDocument,
@@ -138,7 +139,7 @@ const getDefaultMarketDocument = graphqlAdmin(`
 `);
 
 // The code of the Store which a new install starts with
-const DEFAULT_STORE_CODE = '__default_channel__';
+const DEFAULT_STORE_CODE = 'default-store';
 
 type SearchInput = VariablesOf<typeof searchProductsAdminDocument>['input'];
 
@@ -1067,8 +1068,8 @@ describe('Default search plugin', () => {
         });
     });
 
-    // A reindex job enqueued in the default Store has a global context, which still gets the
-    // full Store, Market and SalesChannel rows rather than only their serialized columns
+    // A reindex job enqueued in the default Store gets the full Store, Market and SalesChannel
+    // rows rather than only their serialized columns
     describe('reindex job from the default Store', () => {
         it('runs with the full rows of the default Store', async () => {
             await awaitRunningJobs(adminClient);
@@ -1099,7 +1100,7 @@ describe('Default search plugin', () => {
 
             expect(seen.length).toBeGreaterThan(0);
             expect(seen[0]).toEqual({
-                isGlobal: true,
+                isGlobal: false,
                 storeCode: DEFAULT_STORE_CODE,
                 poolCode: 'default',
                 salesChannelToken: E2E_DEFAULT_CHANNEL_TOKEN,
@@ -1925,6 +1926,10 @@ describe('Default search plugin', () => {
             let secondStore: { id: string; token: string };
 
             beforeAll(async () => {
+                // A Store can only offer languages which the GlobalSettings make available
+                await adminClient.query(updateGlobalSettingsDocument, {
+                    input: { availableLanguages: [LanguageCode.en, LanguageCode.de, LanguageCode.zh] },
+                });
                 const { storeId, token } = await createStore(adminClient, {
                     code: 'second-store',
                     token: SECOND_STORE_TOKEN,

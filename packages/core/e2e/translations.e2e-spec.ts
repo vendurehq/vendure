@@ -384,7 +384,21 @@ describe('Translation', () => {
         });
 
         describe('with a default Store whose language differs from the config', () => {
+            const updateStoreLanguageDocument = gql`
+                mutation UpdateStoreLanguage($input: UpdateStoreInput!) {
+                    updateStore(input: $input) {
+                        ... on Store {
+                            id
+                        }
+                    }
+                }
+            `;
+
             beforeAll(async () => {
+                // The language of the Store, which the Store's default Market also takes
+                await adminClient.query(updateStoreLanguageDocument, {
+                    input: { id: 'T_1', defaultLanguageCode: LanguageCode.de },
+                });
                 await updateDefaultMarket(adminClient, 'T_1', {
                     defaultLanguageCode: LanguageCode.de,
                     availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.fr],
@@ -392,20 +406,38 @@ describe('Translation', () => {
             });
 
             afterAll(async () => {
+                await adminClient.query(updateStoreLanguageDocument, {
+                    input: { id: 'T_1', defaultLanguageCode: LanguageCode.en },
+                });
                 await updateDefaultMarket(adminClient, 'T_1', { defaultLanguageCode: LanguageCode.en });
             });
 
             it("a global context with the default Store uses that Store's language", async () => {
+                // With two Stores, a request names the default Store in the Store header
+                adminClient.setStoreHeader('T_1');
                 const { facet } = await adminClient.query(
                     getFacetWithValuesDocument,
                     { id: facetId },
                     { languageCode: LanguageCode.fr },
                 );
 
+                adminClient.setStoreHeader(undefined);
                 expect(facet?.name).toBe('Farbe');
             });
 
             it("a global context without a Store uses the config's default language", async () => {
+                // A Facet of the default Store is not global, so this test creates a global one.
+                adminClient.setSalesChannelToken(null);
+                await adminClient.query(createFacetDocument, {
+                    input: {
+                        code: 'language-fallback',
+                        isPrivate: false,
+                        translations: [
+                            { languageCode: LanguageCode.en, name: 'Colour' },
+                            { languageCode: LanguageCode.de, name: 'Farbe' },
+                        ],
+                    },
+                });
                 // There are two Stores, so an explicitly global context has none.
                 const ctx = await server.app.get(RequestContextService).create({
                     apiType: 'admin',

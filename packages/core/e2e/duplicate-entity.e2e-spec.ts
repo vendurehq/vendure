@@ -22,7 +22,7 @@ import {
     createErrorResultGuard,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
@@ -135,7 +135,7 @@ describe('Duplicating entities', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         // create a new role and Admin and sign in as that Admin
         const { createRole } = await adminClient.query(createRoleDocument, {
@@ -497,7 +497,7 @@ describe('Duplicating entities', () => {
                 expect(variant!.price).toBe(originalFirstVariant.price);
             });
 
-            it('variant prices are duplicated on a channel specific basis', async () => {
+            it('variant prices are duplicated on a Store specific basis', async () => {
                 const { storeId } = await createStore(adminClient, {
                     code: 'second-channel',
                     token: 'second-channel',
@@ -515,7 +515,7 @@ describe('Duplicating entities', () => {
                 });
                 const productVariant = product!.variants[0];
 
-                adminClient.setChannelToken('second-channel');
+                adminClient.setSalesChannelToken('second-channel');
 
                 await adminClient.query(updateProductVariantsDocument, {
                     input: [
@@ -526,7 +526,7 @@ describe('Duplicating entities', () => {
                     ],
                 });
 
-                adminClient.setChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken('e2e-default-channel');
 
                 const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
                     input: {
@@ -558,7 +558,7 @@ describe('Duplicating entities', () => {
 
                 expect(productVariantChannelNull!.price).toEqual(productVariant.price);
 
-                adminClient.setChannelToken('second-channel');
+                adminClient.setSalesChannelToken('second-channel');
 
                 const { duplicateEntity: duplicateEntitySecondChannel } = await adminClient.query(
                     duplicateEntityDocument,
@@ -688,7 +688,7 @@ describe('Duplicating entities', () => {
                 await adminClient.asSuperAdmin();
                 // The parent must be visible in the active Channel. An earlier test leaves the
                 // second Channel active, where T_2 is not assigned.
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
                 const { createCollection } = await adminClient.query(createCollectionDocument, {
                     input: {
@@ -793,7 +793,7 @@ describe('Duplicating entities', () => {
             beforeAll(() => {
                 // The Facet used here belongs to the default channel, and an earlier test in this
                 // file leaves the client pointing at "second-channel", so switch back explicitly.
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             it('duplicate facet', async () => {
@@ -970,18 +970,18 @@ describe('Duplicating entities', () => {
     // GHSA-f94w-2928-x43p: the EntityDuplicatorService guards ChannelAware source entities even
     // when the duplicator itself does not scope its lookup. The custom duplicator defined at the
     // top of this file deliberately loads the Collection without a channel filter.
-    describe('service-level channel guard', () => {
+    describe('service-level Store guard', () => {
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
             // "second-channel" is created by the Product duplicator tests above.
-            adminClient.setChannelToken('second-channel');
+            adminClient.setSalesChannelToken('second-channel');
         });
 
         afterAll(() => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
-        it('an unscoped duplicator cannot read a Collection from another channel', async () => {
+        it('an unscoped duplicator cannot read a Collection from another Store', async () => {
             const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
                 input: {
                     entityName: 'Collection',

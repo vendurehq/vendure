@@ -19,7 +19,6 @@ import { FragmentOf } from './graphql/graphql-admin';
 import {
     createPromotionDocument,
     createShippingMethodDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
@@ -28,6 +27,7 @@ import {
     setShippingMethodDocument,
     testOrderFragment,
 } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 
 // OSS-1824: Vendure adds up the totals during a pricing run itself. With taxRounding 'rate-group'
 // the tax is rounded once per rate group, for the totals that promotions see as well as for the
@@ -88,7 +88,7 @@ describe("taxOptions.taxRounding: 'rate-group'", () => {
     });
 
     it('keeps the gross price of a tax-inclusive shipping line, and moves its net', async () => {
-        await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: true } });
+        await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
         const { createShippingMethod } = await adminClient.query(createShippingMethodDocument, {
             input: {
                 code: 'gross-345',

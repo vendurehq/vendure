@@ -79,10 +79,10 @@ test.describe('Dashboard shell sidebar', () => {
             await withOwnSession(browser, async page => {
                 const storeId = await fixtures.createStore(`e2e-sidebar-scope-${Date.now()}`);
                 await page.goto('/');
-                // The default scope of a global admin is All Stores
+                // The default scope of a global admin is the first Store
                 await expect
                     .poll(() => page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE))
-                    .toContain('"kind":"GLOBAL"');
+                    .toContain('"kind":"STORE"');
 
                 // Saved as a switch saves it: for the headers, and in the user settings, which win
                 await page.evaluate(
@@ -218,7 +218,7 @@ test.describe('Scope switcher', () => {
 
             // The default Store has no code to show, so its label is searched too
             await search(page).fill('Default');
-            await expect(page.getByRole('menuitem', { name: 'Default channel' })).toBeVisible();
+            await expect(page.getByRole('menuitem', { name: 'default-store' })).toBeVisible();
             await page.keyboard.press('Escape');
         });
     });
@@ -257,17 +257,17 @@ test.describe('Scope switcher', () => {
         });
     });
 
-    // A scope with a Store is never global on the server, so a global admin with no saved scope
-    // opens in All Stores
-    test('opens in All Stores for a global admin with no saved scope', async ({ browser }) => {
+    // Orders, metrics, Promotions and payment and shipping methods belong to a Store, so a global
+    // admin with no saved scope opens in the first Store
+    test('opens in the first Store for a global admin with no saved scope', async ({ browser }) => {
         await withOwnSession(
             browser,
             async page => {
                 await page.goto('/products');
-                await expect(switcher(page)).toContainText('All Stores');
+                await expect(switcher(page)).toContainText('default-store');
                 await expect
                     .poll(() => page.evaluate(key => localStorage.getItem(key), LS_KEY_ACTIVE_SCOPE))
-                    .toBe(JSON.stringify({ kind: 'GLOBAL' }));
+                    .toContain('"kind":"STORE"');
                 await saveScreenshot(page, 'default-scope-global-admin');
             },
             asAdmin(globalAdminName),

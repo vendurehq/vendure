@@ -57,7 +57,6 @@ import {
     getStockMovementDocument,
     modifyOrderDocument,
     settlePaymentDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
@@ -77,6 +76,7 @@ import {
     updatedOrderFragment,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+import { updateStoreDocument } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 type VariantWithStockFragment = FragmentOf<typeof variantWithStockFragment>;
@@ -219,9 +219,7 @@ describe('Stock control', () => {
         await adminClient.asSuperAdmin();
 
         // #2908: the default for INHERIT is Channel.trackInventory, not GlobalSettings.
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', trackInventory: false },
-        });
+        await adminClient.query(updateStoreDocument, { input: { id: 'T_1', trackInventory: false } });
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -633,7 +631,7 @@ describe('Stock control', () => {
         let order: TestOrderWithPaymentsFragment;
 
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
+            await adminClient.query(updateStoreDocument, {
                 input: { id: 'T_1', trackInventory: true, outOfStockThreshold: -5 },
             });
 

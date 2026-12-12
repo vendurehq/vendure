@@ -1,6 +1,5 @@
 import { ListingStatus, OwnerKind, PriceListEntryType } from '@vendure/common/lib/generated-types';
 import {
-    Channel,
     ID,
     PriceList,
     ProductVariant,
@@ -11,7 +10,7 @@ import {
     StockLocationService,
     TransactionalConnection,
 } from '@vendure/core';
-import { SimpleGraphQLClient, TestServer } from '@vendure/testing';
+import { E2E_DEFAULT_SALES_CHANNEL_TOKEN, SimpleGraphQLClient, TestServer } from '@vendure/testing';
 import { In } from 'typeorm';
 
 import {
@@ -21,7 +20,7 @@ import {
     upsertEntriesDocument,
 } from './marketplace-fixture';
 
-/** The default Channel's Store, in which the multivendor tests sell */
+/** The default Store, in which the multivendor tests sell */
 const DEFAULT_STORE_ID = 'T_1';
 
 const toNumericId = (id: string) => Number(id.replace('T_', ''));
@@ -30,23 +29,27 @@ const toNumericId = (id: string) => Number(id.replace('T_', ''));
  * Puts variants on sale as offers of a Seller, as the multivendor plugin sets up a Seller: an
  * approved Listing of each variant in a Store, stock in the Seller's own StockLocation, which serves
  * the Seller's lines, and the shop's price in the Seller's base list, which prices the Seller's
- * offer. The Seller is given by its id, or as the Seller of a seller Channel (as v3 had them).
+ * offer. The Seller is given by its id.
  * Returns the id of the Seller, which the customer passes as the `sellerId` of `addItemToOrder`.
  *
- * The admin client must be a SuperAdmin in the default Channel.
+ * The admin client must be a SuperAdmin in the default Store.
  */
 export async function listSellerOffers(
     server: TestServer,
     adminClient: SimpleGraphQLClient,
-    options: { seller: { sellerId: string } | { sellerChannelId: string } } & {
+    options: { seller: { sellerId: string } } & {
         variantIds: string[];
         stockOnHand?: number;
         storeId?: string;
     },
 ): Promise<string> {
     const { variantIds, stockOnHand = 100, storeId = DEFAULT_STORE_ID } = options;
-    const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-    const sellerEntityId = await findSellerId(server, ctx, options.seller);
+    // In the default Store, whose prices the Seller's base list copies: with several Stores a
+    // context which names no Store has none, and so no currency
+    const ctx = await server.app
+        .get(RequestContextService)
+        .create({ apiType: 'admin', salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN });
+    const sellerEntityId = toNumericId(options.seller.sellerId);
     const stockLocationService = server.app.get(StockLocationService);
     // The Seller's own location, which the multivendor plugin creates, or a new one
     const existing = await stockLocationService.getSellerStockLocationIds(ctx, sellerEntityId);
@@ -67,24 +70,6 @@ export async function listSellerOffers(
         });
     }
     return sellerId;
-}
-
-async function findSellerId(
-    server: TestServer,
-    ctx: RequestContext,
-    seller: { sellerId: string } | { sellerChannelId: string },
-): Promise<ID> {
-    if ('sellerId' in seller) {
-        return toNumericId(seller.sellerId);
-    }
-    const channel = await server.app
-        .get(TransactionalConnection)
-        .getRepository(ctx, Channel)
-        .findOneOrFail({ where: { id: toNumericId(seller.sellerChannelId) } });
-    if (channel.sellerId == null) {
-        throw new Error(`The Channel ${seller.sellerChannelId} has no Seller`);
-    }
-    return channel.sellerId;
 }
 
 async function createSellerStockLocation(

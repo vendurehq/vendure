@@ -17,7 +17,7 @@ import {
     createErrorResultGuard,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
@@ -144,8 +144,8 @@ describe('ShippingMethod resolver', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -682,7 +682,7 @@ describe('ShippingMethod resolver', () => {
                 expect(orderAfter!.total).toBe(orderAfter!.subTotal);
                 expect(orderAfter!.totalWithTax).toBe(orderAfter!.subTotalWithTax);
             } finally {
-                shopClient.setSalesChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         });
 
@@ -714,7 +714,7 @@ describe('ShippingMethod resolver', () => {
                 expect(after!.shipping).toBe(500);
                 expect(after!.totalWithTax).toBe(before!.totalWithTax);
             } finally {
-                shopClient.setSalesChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         });
 
@@ -736,7 +736,7 @@ describe('ShippingMethod resolver', () => {
                         },
                     },
                 });
-                adminClient.setSalesChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
                 shopClient.setSalesChannelToken(STORE_TOKEN);
                 await shopClient.asAnonymousUser();
@@ -776,8 +776,8 @@ describe('ShippingMethod resolver', () => {
                 expect(order!.shippingLines[0].shippingMethod?.id).toBe(shippingMethodId);
                 expect(order!.shippingLines[0].shippingMethod?.name).toBe('Channel Test Method');
             } finally {
-                shopClient.setSalesChannelToken('e2e-default-channel');
-                adminClient.setSalesChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         });
 
@@ -799,7 +799,7 @@ describe('ShippingMethod resolver', () => {
                             handler: { code: slowPaymentMethod.code, arguments: [] },
                         },
                     });
-                    adminClient.setSalesChannelToken('e2e-default-channel');
+                    adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
                     shopClient.setSalesChannelToken(STORE_TOKEN);
                     await shopClient.asAnonymousUser();
@@ -835,8 +835,8 @@ describe('ShippingMethod resolver', () => {
                     expect(order!.shippingLines).toHaveLength(1);
                     expect(order!.shipping).toBe(500);
                 } finally {
-                    shopClient.setSalesChannelToken('e2e-default-channel');
-                    adminClient.setSalesChannelToken('e2e-default-channel');
+                    shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                    adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 }
             },
         );
@@ -951,8 +951,8 @@ describe('ShippingMethod resolver', () => {
                     expect(order!.total).toBe(order!.subTotal);
                 }
             } finally {
-                shopClient.setSalesChannelToken('e2e-default-channel');
-                adminClient.setSalesChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 // Restore the owner for later tests.
                 await moveShippingMethod(secondMethodId, secondStoreId);
             }
@@ -982,8 +982,8 @@ describe('ShippingMethod resolver', () => {
                 expect(usdAfter!.shippingLines).toHaveLength(1);
                 expect(usdAfter!.shipping).toBe(500);
             } finally {
-                shopClient.setSalesChannelToken('e2e-default-channel');
-                adminClient.setSalesChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         });
 
@@ -1010,7 +1010,7 @@ describe('ShippingMethod resolver', () => {
                         ],
                     },
                 });
-                adminClient.setSalesChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
                 shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 await shopClient.asAnonymousUser();
@@ -1033,8 +1033,8 @@ describe('ShippingMethod resolver', () => {
                 expect(after!.subTotal).toBe(discountedSubTotal);
                 expect(after!.total).toBe(after!.subTotal);
             } finally {
-                shopClient.setSalesChannelToken('e2e-default-channel');
-                adminClient.setSalesChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         });
 
@@ -1052,18 +1052,22 @@ describe('ShippingMethod resolver', () => {
                 expect(activeOrder!.shippingLines[0].shippingMethod?.id).toBe(rollbackMethodId);
                 expect(activeOrder!.shipping).toBe(500);
             } finally {
-                shopClient.setSalesChannelToken('e2e-default-channel');
-                adminClient.setSalesChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         });
     });
 
-    /** Gives the ShippingMethod a new owner Store, as the global admin of the default Store. */
+    /** Gives the ShippingMethod a new owner Store, as a global admin: no Store reads the method of another. */
     async function moveShippingMethod(id: string, storeId: string) {
-        adminClient.setSalesChannelToken('e2e-default-channel');
-        await adminClient.query(updateShippingMethodDocument, {
-            input: { id, owner: { kind: OwnerKind.STORE, storeId }, translations: [] },
-        });
+        adminClient.setSalesChannelToken(null);
+        try {
+            await adminClient.query(updateShippingMethodDocument, {
+                input: { id, owner: { kind: OwnerKind.STORE, storeId }, translations: [] },
+            });
+        } finally {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        }
     }
 });
 

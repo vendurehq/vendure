@@ -350,7 +350,15 @@ async function createVariantEditorVariant(
             createProductVariants(input: $input) { id }
         }`,
         {
-            input: [{ productId, translations: [{ languageCode: 'en', name }], sku, optionIds, price: 1000 }],
+            input: [
+                {
+                    productId,
+                    translations: [{ languageCode: 'en', name }],
+                    sku,
+                    optionIds,
+                    prices: [{ currencyCode: 'USD', price: 1000 }],
+                },
+            ],
         },
     );
     return (createProductVariants as Array<{ id: string }>)[0].id;
@@ -566,14 +574,14 @@ test.describe('Manage variants inline editing', () => {
                             translations: [{ languageCode: 'en', name: `${productName} Small` }],
                             sku: `e2e-gen-small-${unique}`,
                             optionIds: [smallOption.id],
-                            price: 1000,
+                            prices: [{ currencyCode: 'USD', price: 1000 }],
                         },
                         {
                             productId,
                             translations: [{ languageCode: 'en', name: `${productName} Large` }],
                             sku: `e2e-gen-large-${unique}`,
                             optionIds: [largeOption.id],
-                            price: 1000,
+                            prices: [{ currencyCode: 'USD', price: 1000 }],
                         },
                     ],
                 },
@@ -1089,7 +1097,7 @@ test.describe('Stores block on the product detail page', () => {
                 const block = page.getByTestId('product-stores-block');
                 await expect(block).toBeVisible();
 
-                const defaultRow = block.getByTestId('store-listing-row-__default_channel__');
+                const defaultRow = block.getByTestId('store-listing-row-default-store');
                 const secondRow = block.getByTestId(`store-listing-row-${storeCode}`);
                 await expect(defaultRow).toBeVisible();
                 await expect(secondRow).toBeVisible();

@@ -1,5 +1,7 @@
 import { QueryRunner, Table } from 'typeorm';
 
+import { writeV3OrderChannelRows } from '../fixtures/v3-channels/v3-channel-tables';
+
 import { rewindOrderLineSellersToV3 } from './order-line-sellers-v3';
 import { moveEntriesToV3Table } from './prices-v3';
 import { createLegacyTables } from './role-assignments-v3';
@@ -20,7 +22,8 @@ import { rewindStoreCatalogToV3 } from './store-catalog-migration-suite';
  */
 export async function rewindChannelsToV3(queryRunner: QueryRunner): Promise<void> {
     const esc = (name: string) => queryRunner.connection.driver.escape(name);
-    // Reads the Stores of the Orders, so it goes before anything else changes them
+    // These read the Stores of the Orders, so they go before anything else changes them
+    await writeV3OrderChannelRows(queryRunner.connection);
     await rewindOrderLineSellersToV3(queryRunner);
     // Builds customer_channels_channel from the links, before they are deleted below
     await createLegacyTables(queryRunner);

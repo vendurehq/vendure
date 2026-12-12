@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     applyPreset,
     Country,
+    CustomerPool,
     dummyPaymentHandler,
     isSeedError,
     listPresets,
@@ -23,7 +24,6 @@ import {
     ShippingMethodService,
     StockLocation,
     Store,
-    StoreService,
     TaxCategory,
     TaxCategoryService,
     TaxRate,
@@ -33,7 +33,7 @@ import {
     Zone,
     ZoneService,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -54,7 +54,6 @@ import {
     getActiveOrderWithPriceDataDocument,
     setShippingAddressDocument,
 } from './graphql/shop-definitions';
-import { DEFAULT_STORE_CODE } from './utils/currency-market';
 
 const EMPTY_DATABASE = {
     initialData: {
@@ -68,6 +67,9 @@ const EMPTY_DATABASE = {
     },
     customerCount: 0,
 };
+
+/** The code of the Store which Vendure creates on a new install. */
+const DEFAULT_STORE_CODE = 'default-store';
 
 describe('Base-data presets', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
@@ -114,7 +116,6 @@ describe('Base-data presets', () => {
         return server.app.get(RequestContextService).create({
             apiType: 'admin',
             user: user!,
-            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
         });
     }
 
@@ -369,7 +370,7 @@ describe('Base-data presets', () => {
                 async () => {
                     const result = await applyPreset(server.app, 'eu', { country: 'DE' });
                     expect(result.created.taxRates).toBe(2 * 27);
-                    expect(result.channel.taxCountryCode).toBe('DE');
+                    expect(result.market.taxCountryCode).toBe('DE');
                     const market = await defaultMarket();
                     expect(market.currencyCode).toBe('EUR');
                     expect(market.pricesIncludeTax).toBe(true);
@@ -472,16 +473,13 @@ describe('Base-data presets', () => {
             ['zones', ctx => server.app.get(ZoneService).create(ctx, { name: 'Existing' })],
             [
                 'stores',
-                ctx =>
-                    server.app.get(StoreService).create(ctx, {
-                        code: 'second',
-                        token: 'second',
-                        defaultLanguageCode: LanguageCode.en,
-                        currencyCode: CurrencyCode.USD,
-                        pricesIncludeTax: false,
-                        defaultTaxZoneId: undefined,
-                        defaultShippingZoneId: undefined,
-                    } as any),
+                async () => {
+                    // Written directly: StoreService.create() needs the Zones, which this case has none of
+                    const pool = await repo(CustomerPool).findOneOrFail({ where: {} });
+                    await repo(Store).save(
+                        new Store({ code: 'second', poolId: pool.id, defaultLanguageCode: LanguageCode.en }),
+                    );
+                },
             ],
         ];
 
@@ -505,7 +503,7 @@ describe('Base-data presets', () => {
                     shippingMethods: 0,
                     paymentMethods: 0,
                     products: 0,
-                    channels: field === 'stores' ? 2 : 1,
+                    stores: field === 'stores' ? 2 : 1,
                     ...(field === 'stores' ? {} : { [field]: 1 }),
                 });
                 expect(await repo(Country).count()).toBe(0);

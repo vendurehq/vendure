@@ -91,6 +91,8 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // enabledInChannel is a per-Store flag: Admin API writes of it name the default Store
+        adminClient.setStoreHeader('T_1');
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
         shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 1 } });
@@ -271,7 +273,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
             expect(prices.map(p => p?.productVariantId ?? null)).toEqual([null, 'T_3']);
         });
 
-        it('gives null when the variant is disabled in the Channel', async () => {
+        it('gives null when the variant is disabled in the Store', async () => {
             await adminClient.query(updateProductVariantsDocument, {
                 input: [{ id: 'T_1', enabledInChannel: false }],
             });
@@ -281,7 +283,7 @@ describe('The buyerPrice and buyerPrices queries with the default ProductVariant
             expect(prices.map(p => p?.productVariantId ?? null)).toEqual([null, 'T_5']);
         });
 
-        it('gives null when the Product is disabled in the Channel', async () => {
+        it('gives null when the Product is disabled in the Store', async () => {
             await adminClient.query(updateProductDocument, { input: { id: 'T_2', enabledInChannel: false } });
 
             const prices = await getBuyerPrices(['T_5', 'T_3']);

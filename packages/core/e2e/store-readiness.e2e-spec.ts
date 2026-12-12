@@ -32,7 +32,7 @@ interface Finding {
     code: string;
     severity: 'ERROR' | 'WARNING';
     message: string;
-    channelId: string | null;
+    storeId: string | null;
     zoneId: string | null;
     countryCode: string | null;
     taxCategoryId: string | null;
@@ -62,14 +62,14 @@ const DELETE_MARKET = gql`
 `;
 
 const STORE_READINESS = gql`
-    query StoreReadiness($channelIds: [ID!]) {
-        storeReadiness(channelIds: $channelIds) {
+    query StoreReadiness($storeIds: [ID!]) {
+        storeReadiness(storeIds: $storeIds) {
             ready
             findings {
                 code
                 severity
                 message
-                channelId
+                storeId
                 zoneId
                 countryCode
                 taxCategoryId
@@ -104,8 +104,8 @@ describe('storeReadiness', () => {
         await server.destroy();
     });
 
-    async function check(channelIds?: string[]): Promise<Report> {
-        const result = await adminClient.query(STORE_READINESS, { channelIds });
+    async function check(storeIds?: string[]): Promise<Report> {
+        const result = await adminClient.query(STORE_READINESS, { storeIds });
         return result.storeReadiness;
     }
 
@@ -116,7 +116,7 @@ describe('storeReadiness', () => {
     it('reports a store without a payment method as not ready, with a fix', async () => {
         const report = await check();
         expect(report.ready).toBe(false);
-        const finding = report.findings.find(f => f.code === 'store.channel.no-payment-method');
+        const finding = report.findings.find(f => f.code === 'store.no-payment-method');
         const { activeScope } = await adminClient.query(gql`
             query {
                 activeScope {
@@ -130,7 +130,7 @@ describe('storeReadiness', () => {
         expect(finding).toMatchObject({
             severity: 'ERROR',
             dashboardUrl: '/payment-methods',
-            channelId: activeStore.id,
+            storeId: activeStore.id,
         });
         expect(finding?.fixes.map(fix => fix.path[0])).toEqual([
             'admin_list_payment_options',
@@ -361,19 +361,18 @@ describe('storeReadiness', () => {
             const [finding] = forCategory;
             expect(finding).toMatchObject({
                 severity: 'ERROR',
-                channelId: activeStoreId,
+                storeId: activeStoreId,
                 zoneId: defaultTaxZone.id,
                 dashboardUrl: '/tax-rates',
             });
             expect(finding.message).toContain('"Inclusive test"');
             expect(finding.message).toContain('orders with no address yet');
             expect(finding.message).toContain('are taxed at 0%');
-            // Setting a tax country comes first, then the zone rate
-            expect(finding.fixes.map(f => f.path[0])).toEqual([
-                'admin_update_channel',
-                'admin_create_tax_rate',
-            ]);
-            const fixInput = finding.fixes[1].input.input;
+            // The Market's tax country is set with updateMarket, which the message names, so the
+            // only fix is the zone rate
+            expect(finding.message).toContain('updateMarket');
+            expect(finding.fixes.map(f => f.path[0])).toEqual(['admin_create_tax_rate']);
+            const fixInput = finding.fixes[0].input.input;
             expect(`T_${String(fixInput.target.zoneId)}`).toBe(defaultTaxZone.id);
             expect(`T_${String(fixInput.taxCategoryId)}`).toBe(createTaxCategory.id);
 
@@ -509,10 +508,10 @@ describe('storeReadiness', () => {
         });
         try {
             const report = await check();
-            const findings = report.findings.filter(f => f.code === 'store.channel.missing-prices');
+            const findings = report.findings.filter(f => f.code === 'store.market.missing-prices');
             // The EUR Market lacks EUR prices. The USD Market sells in USD only, so it lacks none.
             expect(findings).toHaveLength(1);
-            expect(findings[0]).toMatchObject({ severity: 'ERROR', channelId: activeStore.id });
+            expect(findings[0]).toMatchObject({ severity: 'ERROR', storeId: activeStore.id });
             expect(findings[0].message).toContain('EUR');
             expect(findings[0].message).toContain(`in EUR in market "${eurMarket.code}",`);
         } finally {
@@ -521,7 +520,7 @@ describe('storeReadiness', () => {
     });
 
     it('reports the listed variants with no price in a market', async () => {
-        expect(codes(await check())).not.toContain('store.channel.missing-prices');
+        expect(codes(await check())).not.toContain('store.market.missing-prices');
         const { createProduct } = await adminClient.query(gql`
             mutation {
                 createProduct(
@@ -555,7 +554,7 @@ describe('storeReadiness', () => {
         );
         try {
             const report = await check();
-            const finding = report.findings.find(f => f.code === 'store.channel.missing-prices');
+            const finding = report.findings.find(f => f.code === 'store.market.missing-prices');
             const market = await server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(Market)
@@ -598,7 +597,7 @@ describe('storeReadiness', () => {
             { input: { productVariantId: 'T_1', storeId: 'T_1', sellerId: createSeller.id } },
         );
         const sellerFindings = async () =>
-            (await check()).findings.filter(f => f.code === 'store.channel.seller-listings-missing-prices');
+            (await check()).findings.filter(f => f.code === 'store.seller-listings-missing-prices');
         // A pending Listing is not an offer yet
         expect(await sellerFindings()).toEqual([]);
 
@@ -614,11 +613,11 @@ describe('storeReadiness', () => {
         );
         const [finding, ...others] = await sellerFindings();
         expect(others).toEqual([]);
-        expect(finding).toMatchObject({ severity: 'WARNING', channelId: 'T_1' });
+        expect(finding).toMatchObject({ severity: 'WARNING', storeId: 'T_1' });
         expect(finding.message).toContain('"Listing Seller"');
         expect(finding.message).toContain('USD');
         // The shop's own prices are complete, so the store is not held back by the Seller
-        expect(codes(await check())).not.toContain('store.channel.missing-prices');
+        expect(codes(await check())).not.toContain('store.market.missing-prices');
 
         const { createPriceList } = await adminClient.query(
             gql`
@@ -692,7 +691,7 @@ describe('storeReadiness', () => {
     });
 
     it('warns about the variants whose price rises with quantity', async () => {
-        const code = 'store.channel.price-rises-with-quantity';
+        const code = 'store.price-rises-with-quantity';
         expect(codes(await check())).not.toContain(code);
         const { activeScope } = await adminClient.query(gql`
             query {
@@ -828,7 +827,7 @@ describe('storeReadiness', () => {
         });
         expect(sellerPromotion.createPromotion.id).toBeDefined();
         const clashes = async () =>
-            (await check()).findings.filter(f => f.code === 'store.channel.seller-coupon-code-clash');
+            (await check()).findings.filter(f => f.code === 'store.seller-coupon-code-clash');
         expect(await clashes()).toEqual([]);
 
         const { createListing } = await adminClient.query(
@@ -858,7 +857,7 @@ describe('storeReadiness', () => {
             expect(others).toEqual([]);
             expect(finding).toMatchObject({
                 severity: 'WARNING',
-                channelId: 'T_1',
+                storeId: 'T_1',
                 dashboardUrl: '/promotions',
             });
             expect(finding.message).toContain('"shared10"');
@@ -949,7 +948,7 @@ describe('storeReadiness', () => {
         expect(codes(restored)).not.toContain('store.shipping.no-eligible-method');
     });
 
-    it('checks only the channels asked for, and refuses an unknown one', async () => {
+    it('checks only the Stores asked for, and refuses an unknown one', async () => {
         const { zones } = await adminClient.query(gql`
             query {
                 zones(options: { take: 1 }) {
@@ -969,15 +968,15 @@ describe('storeReadiness', () => {
             defaultShippingZoneId: zones.items[0].id,
         });
         const report = await check([storeId]);
-        const channelIds = new Set(report.findings.filter(f => f.channelId != null).map(f => f.channelId));
+        const storeIds = new Set(report.findings.filter(f => f.storeId != null).map(f => f.storeId));
         // The new channel has no payment method, so it has findings, and only it is checked.
-        expect([...channelIds]).toEqual([storeId]);
-        expect(codes(report)).toContain('store.channel.no-payment-method');
+        expect([...storeIds]).toEqual([storeId]);
+        expect(codes(report)).toContain('store.no-payment-method');
 
-        await expect(check(['T_99999'])).rejects.toThrow(/No Channel with the id "99999"/);
+        await expect(check(['T_99999'])).rejects.toThrow(/No Store with the id "99999"/);
     });
 
-    it('shows a channel administrator only their channel, and not the superadmin password', async () => {
+    it('shows a Store administrator only their Store, and not the superadmin password', async () => {
         const { stores } = await adminClient.query(gql`
             query {
                 stores {
@@ -1028,13 +1027,13 @@ describe('storeReadiness', () => {
         adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
         try {
             const report = await check();
-            const channelIds = new Set(
-                report.findings.filter(f => f.channelId != null).map(f => f.channelId),
+            const storeIds = new Set(
+                report.findings.filter(f => f.storeId != null).map(f => f.storeId),
             );
-            expect([...channelIds]).toEqual([second.id]);
+            expect([...storeIds]).toEqual([second.id]);
             expect(codes(report)).not.toContain('store.auth.default-superadmin-password');
             // The fixes of a finding about the active channel need no switch.
-            const payment = report.findings.find(f => f.code === 'store.channel.no-payment-method');
+            const payment = report.findings.find(f => f.code === 'store.no-payment-method');
             expect(payment?.fixes[0].path).toEqual(['admin_list_payment_options']);
 
             await expect(check([defaultStore.id])).rejects.toThrow(/not currently authorized/);
@@ -1044,17 +1043,28 @@ describe('storeReadiness', () => {
         }
     });
 
-    it("starts the fixes for another channel's finding by switching to it", async () => {
+    it("starts the fixes for another Store's finding by switching to it", async () => {
+        const { stores } = await adminClient.query(gql`
+            query {
+                stores {
+                    items {
+                        id
+                        code
+                    }
+                }
+            }
+        `);
+        const second = stores.items.find((c: { code: string }) => c.code === 'second');
         const report = await check();
         const payment = report.findings.find(
-            f => f.code === 'store.channel.no-payment-method' && f.channelId !== null,
+            f => f.code === 'store.no-payment-method' && f.storeId !== null,
         );
         expect(payment?.fixes.map(fix => fix.path[0])).toEqual([
-            'admin_set_active_channel',
+            'admin_set_active_store',
             'admin_list_payment_options',
             'admin_create_payment_method',
         ]);
-        expect(payment?.fixes[0].input).toEqual({ channelToken: SECOND_STORE_TOKEN });
+        expect(payment?.fixes[0].input).toEqual({ id: second.id });
     });
 
     it('reports the gaps of each further Market of a Store', async () => {
@@ -1106,6 +1116,8 @@ describe('storeReadiness', () => {
         await adminClient.query(ASSIGN_STOCK_LOCATIONS, {
             input: { stockLocationIds: [createStockLocation.id], storeIds: [storeId] },
         });
+        // A Market is created in a global context, for a Store other than the default one
+        adminClient.setSalesChannelToken(null);
         await adminClient.query(
             gql`
                 mutation ($input: CreateMarketInput!) {
@@ -1125,11 +1137,13 @@ describe('storeReadiness', () => {
                 },
             },
         );
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const marketFindings = async () =>
             (await check([storeId])).findings.filter(f => f.code.startsWith('store.market.'));
 
         expect((await marketFindings()).map(f => [f.code, f.severity])).toEqual([
             ['store.market.no-default-tax-zone', 'ERROR'],
+            ['store.market.no-default-shipping-zone', 'ERROR'],
             ['store.market.no-tax-country', 'WARNING'],
         ]);
 
@@ -1142,7 +1156,7 @@ describe('storeReadiness', () => {
             .rawConnection.getRepository(StockLocationStore)
             .delete({ stockLocationId: decode(createStockLocation.id), storeId: decode(storeId) });
         const stock = (await marketFindings()).find(f => f.code === 'store.market.no-stock-location');
-        expect(stock).toMatchObject({ severity: 'ERROR', channelId: storeId });
+        expect(stock).toMatchObject({ severity: 'ERROR', storeId: storeId });
         expect(stock?.message).toContain('Market "incomplete"');
     });
 

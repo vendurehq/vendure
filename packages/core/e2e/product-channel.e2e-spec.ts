@@ -15,7 +15,7 @@ import {
     createErrorResultGuard,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import { fail } from 'assert';
 import gql from 'graphql-tag';
@@ -78,8 +78,19 @@ describe('Store-aware Products and ProductVariants', () => {
         });
     }
 
+    // A Store context reads its own Store only, so the Stores of a Product are read globally
+    async function readStoreIds(id: string) {
+        const token = adminClient.getSalesChannelToken();
+        adminClient.setSalesChannelToken(null);
+        try {
+            return (await adminClient.query(productStoreIdsDocument, { id })).product;
+        } finally {
+            adminClient.setSalesChannelToken(token);
+        }
+    }
+
     async function getStoreIds(id: string) {
-        const { product } = await adminClient.query(productStoreIdsDocument, { id });
+        const product = await readStoreIds(id);
         return {
             product: product?.storeIds.sort(),
             variants: product?.variants.map(v => v.storeIds.sort()),
@@ -124,7 +135,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: 'T_1',
@@ -135,7 +146,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
         // https://github.com/vendurehq/vendure/issues/4614
         it('lists a Product without variants in a Store', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             // Create a product with no variants
             const { createProduct } = await adminClient.query(createProductDocument, {
@@ -159,7 +170,7 @@ describe('Store-aware Products and ProductVariants', () => {
             expect(before).toBeNull();
 
             // List the variant-less product in the second Store
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await setProductsListing([createProduct.id], secondStoreId, StoreListingStatus.LISTED);
             expect((await getStoreIds(createProduct.id)).product).toContain(secondStoreId);
 
@@ -175,7 +186,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
         // https://github.com/vendurehq/vendure/issues/2716
         it('querying an Order with a variant that was since unlisted from the Store', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await setProductsListing([product1.id], secondStoreId, StoreListingStatus.LISTED);
 
             // Create an order in the second Store with the variant just listed
@@ -237,7 +248,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: 'T_2',
@@ -247,7 +258,7 @@ describe('Store-aware Products and ProductVariants', () => {
         });
 
         it('lists a ProductVariant in a Store, and with it the Product', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await setVariantsListing([product1.variants[0].id], thirdStoreId, StoreListingStatus.LISTED);
 
             adminClient.setSalesChannelToken(THIRD_STORE_TOKEN);
@@ -259,7 +270,7 @@ describe('Store-aware Products and ProductVariants', () => {
             // Third Store is configured to include taxes in price, and has the currency EUR
             expect(product.variants.map(v => v.currencyCode)).toEqual(['EUR']);
 
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const stores = await getStoreIds(product1.id);
             expect(stores.product).toContain(thirdStoreId);
             expect(stores.variants?.[0]).toContain(thirdStoreId);
@@ -267,7 +278,7 @@ describe('Store-aware Products and ProductVariants', () => {
         });
 
         it('unlists a ProductVariant but not the Product from a Store', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await setVariantsListing([product1.variants[1].id], thirdStoreId, StoreListingStatus.LISTED);
             await setVariantsListing([product1.variants[1].id], thirdStoreId, StoreListingStatus.NOT_LISTED);
 
@@ -278,7 +289,7 @@ describe('Store-aware Products and ProductVariants', () => {
         });
 
         it('unlists the last ProductVariant, and the Product leaves the Store', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await setVariantsListing([product1.variants[0].id], thirdStoreId, StoreListingStatus.NOT_LISTED);
 
             const stores = await getStoreIds(product1.id);
@@ -327,14 +338,27 @@ describe('Store-aware Products and ProductVariants', () => {
                 variants: [[secondStoreId]],
             });
 
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-
+            // The default Store does not list the Product of another Store, so it cannot read it,
+            // and a global context sees that only the sub-Store lists it
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: createProduct.id,
             });
-            productGuard.assertSuccess(product);
-            expect(product.variants.map(v => v.id)).toEqual([createdVariant.id]);
-            // from the default Store, the Product is also listed there
+            expect(product).toBeNull();
+            expect(await getStoreIds(createdProduct.id)).toEqual({
+                product: [secondStoreId],
+                variants: [[secondStoreId]],
+            });
+
+            // Once its owner lists it in the default Store, the default Store reads the Product and its variant
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
+            await setProductsListing([createProduct.id], DEFAULT_STORE_ID, StoreListingStatus.LISTED);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { product: listed } = await adminClient.query(getProductWithVariantsDocument, {
+                id: createProduct.id,
+            });
+            productGuard.assertSuccess(listed);
+            expect(listed.variants.map(v => v.id)).toEqual([createdVariant.id]);
             expect(await getStoreIds(createdProduct.id)).toEqual({
                 product: [DEFAULT_STORE_ID, secondStoreId],
                 variants: [[DEFAULT_STORE_ID, secondStoreId]],
@@ -351,9 +375,10 @@ describe('Store-aware Products and ProductVariants', () => {
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
-            // Create an asset in the default Store to attach to the new variant
+            // Create a global asset, which every Store reads, to attach to the new variant
+            adminClient.setSalesChannelToken(null);
             const { createAssets } = await adminClient.fileUploadMutation({
                 mutation: createAssetsDocument,
                 filePaths: [path.join(__dirname, 'fixtures/assets/pps2.jpg')],
@@ -362,6 +387,7 @@ describe('Store-aware Products and ProductVariants', () => {
                 }),
             });
             assetId = createAssets[0].id;
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             // Create a product in the default Store, owned by it: an administrator with
             // a role in that Store only may add variants to it, while a global product's base
@@ -433,7 +459,7 @@ describe('Store-aware Products and ProductVariants', () => {
         });
 
         it('new variant is automatically listed in the same Stores as the product', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             // Create a new option after the product was listed in the Store
             const { createProductOption } = await adminClient.query(createProductOptionDocument, {
@@ -462,7 +488,7 @@ describe('Store-aware Products and ProductVariants', () => {
             productVariantGuard.assertSuccess(newVariant);
 
             // From the default Store, the new variant should be in both Stores
-            const { product } = await adminClient.query(productStoreIdsDocument, { id: testProduct.id });
+            const product = await readStoreIds(testProduct.id);
             const variantStoreIds = product?.variants.find(v => v.id === newVariant.id)?.storeIds;
             expect(variantStoreIds).toEqual(expect.arrayContaining([DEFAULT_STORE_ID, thirdStoreId]));
         });
@@ -558,7 +584,7 @@ describe('Store-aware Products and ProductVariants', () => {
         // edit the Product needs no rights in those Stores to add one
         it('lists a new variant in the other Stores of the Product without rights there', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             // Create a new option so we have a valid optionId for the variant
             const { createProductOption } = await adminClient.query(createProductOptionDocument, {
@@ -589,7 +615,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
             // The user lacks UpdateCatalog in the third Store, where the product is also listed
             await adminClient.asUserWithCredentials('limited-admin@test.com', 'test');
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
                 input: [
                     {
@@ -615,7 +641,7 @@ describe('Store-aware Products and ProductVariants', () => {
         afterAll(async () => {
             // Reset to super admin for subsequent test suites
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 
@@ -693,7 +719,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             // A product — and therefore its variant — that lives only in the default Store.
             const { createProduct } = await adminClient.query(createProductDocument, {
@@ -722,7 +748,9 @@ describe('Store-aware Products and ProductVariants', () => {
             productVariantGuard.assertSuccess(variant);
             defaultOnlyVariantId = variant.id;
 
-            // An administrator scoped to the second Store with delete permissions.
+            // An administrator scoped to the second Store with delete permissions, set up globally
+            // because a role assignment in another Store needs a global context.
+            adminClient.setSalesChannelToken(null);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
                     description: 'second store deleter',
@@ -739,11 +767,12 @@ describe('Store-aware Products and ProductVariants', () => {
                     roleAssignments: [{ roleId: createRole.id, scope: storeScope(secondStoreId) }],
                 },
             });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         afterAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         it(
@@ -763,7 +792,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
         it('the variant still exists after the cross-Store delete attempt', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { productVariants } = await adminClient.query(getProductVariantListDocument, {
                 options: { filter: { id: { eq: defaultOnlyVariantId } } },
             });
@@ -772,7 +801,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
         it('the variant can still be deleted from its own (default) Store', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { deleteProductVariant } = await adminClient.query(deleteProductVariantDocument, {
                 id: defaultOnlyVariantId,
             });
@@ -784,7 +813,9 @@ describe('Store-aware Products and ProductVariants', () => {
         // that were individually unlisted from the deleting admin's Store.
         it('a Store-scoped product delete still cascades to a variant unlisted from that Store', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // The second Store owns the Product, its option group and its variants, so that its admin may
+            // delete them.
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
 
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
@@ -856,7 +887,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
             // Both variants — including the one unlisted from the second Store — were soft-deleted by the cascade.
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             const { productVariants } = await adminClient.query(getProductVariantListDocument, {
                 options: { filter: { id: { in: [stayingVariantId, removedVariantId] } } },
             });
@@ -867,7 +898,7 @@ describe('Store-aware Products and ProductVariants', () => {
             'deleting an unknown variant id throws rather than reporting DELETED',
             assertThrowsWithMessage(async () => {
                 await adminClient.asSuperAdmin();
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await adminClient.query(deleteProductVariantDocument, { id: 'T_999999' });
             }, 'No ProductVariant with the id "999999" could be found'),
         );
@@ -880,7 +911,7 @@ describe('Store-aware Products and ProductVariants', () => {
             'deleteProductVariants discards the whole batch when one id is not in the active Store',
             async () => {
                 await adminClient.asSuperAdmin();
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
                 // A variant which lives only in the default Store, plus one listed in the second Store as well.
                 const { createProduct } = await adminClient.query(createProductDocument, {
@@ -948,7 +979,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
                 // The batch was rejected in full: the variant the admin *could* have deleted survives.
                 await adminClient.asSuperAdmin();
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const { productVariants } = await adminClient.query(getProductVariantListDocument, {
                     options: { filter: { id: { in: [sharedId, defaultOnlyId] } } },
                 });
@@ -964,7 +995,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
@@ -1035,7 +1066,7 @@ describe('Store-aware Products and ProductVariants', () => {
             expect(product.optionGroups.map(g => g.id)).toEqual([optionGroupId]);
             expect(product.variants.map(v => v.sku)).toEqual(['SDO-L']);
             expect(product.variants[0].options.map(o => o.code)).toEqual(['sdo-large']);
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 
@@ -1050,7 +1081,7 @@ describe('Store-aware Products and ProductVariants', () => {
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
@@ -1107,7 +1138,7 @@ describe('Store-aware Products and ProductVariants', () => {
         });
 
         afterAll(() => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         it('resolves the option group in the variant list of the target Store', async () => {
@@ -1122,7 +1153,7 @@ describe('Store-aware Products and ProductVariants', () => {
         });
 
         it('skips a soft-deleted option and group referenced by an active variant', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             // Soft-delete the blue option: it stays referenced by the soft-deleted blue variant.
             await adminClient.query(deleteProductVariantDocument, { id: blueVariantId });
             const { deleteProductOption } = await adminClient.query(deleteProductOptionDocument, {

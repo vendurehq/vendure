@@ -992,6 +992,8 @@ describe('Customer resolver', () => {
         it('is refused for a Customer in another customer pool', async () => {
             // verifyCustomerAccount loads the Customer from the active pool, so an administrator
             // on a Store with its own pool must not be able to reach it by id.
+            // A customer pool and a Store of another pool are created in a global context
+            adminClient.setSalesChannelToken(null);
             const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
                 input: { code: 'verify-scope-pool' },
             });

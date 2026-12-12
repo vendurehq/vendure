@@ -18,11 +18,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { assertGlobalStockSettingsMigrated } from '../src/migration-utils/v4_0_global_stock_settings';
 import { migrateTrackInventoryToChannels } from '../src/migration-utils/v4_0_track_inventory';
 
+import { withV3ChannelTables, writeV3DefaultChannel } from './fixtures/v3-channels/v3-channel-tables';
+
 describe('v4.0 trackInventory migration helpers', () => {
     // Runs with a table prefix, so the helpers must honour `entityPrefix`.
     const PREFIX = 'vdr_';
     const { server } = createTestEnvironment(
-        mergeConfig(testConfig(), { dbConnectionOptions: { entityPrefix: PREFIX } as any }),
+        withV3ChannelTables(
+            mergeConfig(testConfig(), { dbConnectionOptions: { entityPrefix: PREFIX } as any }),
+        ),
     );
     const table = (name: string) => PREFIX + name;
     let rawConnection: DataSource;
@@ -39,6 +43,8 @@ describe('v4.0 trackInventory migration helpers', () => {
             customerCount: 1,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-stock-control-multi.csv'),
         });
+        // The v3 `channel` table, with the default Channel of the first Store
+        await writeV3DefaultChannel(server);
         rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);

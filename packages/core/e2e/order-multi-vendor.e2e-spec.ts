@@ -13,7 +13,7 @@ import {
 import {
     createErrorResultGuard,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
@@ -159,7 +159,7 @@ describe('Multi-vendor orders', () => {
         });
         await adminClient.asSuperAdmin();
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

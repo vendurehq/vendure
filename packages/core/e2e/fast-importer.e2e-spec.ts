@@ -18,13 +18,29 @@ import {
     StockLocation,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { initialData } from '../mock-data/data-sources/initial-data';
 
+import { graphql } from './graphql/graphql-admin';
 import { getProductWithVariantsDocument } from './graphql/shared-definitions';
+
+// The Store has no price for the global variant, so the variant has no currency in it and this
+// document does not select it
+const getGlobalProductDocument = graphql(`
+    query GetGlobalImportedProduct($id: ID!) {
+        product(id: $id) {
+            id
+            variants {
+                id
+                sku
+                stockOnHand
+            }
+        }
+    }
+`);
 
 describe('FastImporterService resolver', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
@@ -55,9 +71,7 @@ describe('FastImporterService resolver', () => {
         const createProductInput: CreateProductInput = {
             translations: [productTranslation],
         };
-        const ctx = await server.app
-            .get(RequestContextService)
-            .create({ apiType: 'admin', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
+        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin', store: 1 });
         const productId = await fastImporterService.createProduct(createProductInput, ctx);
 
         const { product } = await adminClient.query(getProductWithVariantsDocument, {
@@ -70,19 +84,18 @@ describe('FastImporterService resolver', () => {
     // A global context imports global data, which no Store lists, also when there are several Stores
     it('imports global data in a global context when there are several Stores', async () => {
         await createStore(adminClient, {
-            code: 'second-channel',
-            token: 'second-channel',
+            code: 'second-store',
+            token: 'second-store',
             defaultLanguageCode: LanguageCode.en,
             currencyCode: CurrencyCode.USD,
             pricesIncludeTax: false,
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
         });
-        // The default Channel's context is global. It has the default Store, whose default stock
-        // location the import uses.
+        // A global context with the default Store, whose default stock location the import uses.
         const ctx = await server.app
             .get(RequestContextService)
-            .create({ apiType: 'admin', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
+            .create({ apiType: 'admin', store: 1, isGlobal: true });
         expect(ctx.isGlobal).toBe(true);
         const productId = await fastImporterService.createProduct(
             {
@@ -109,7 +122,8 @@ describe('FastImporterService resolver', () => {
             ctx,
         );
 
-        const { product } = await adminClient.query(getProductWithVariantsDocument, {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const { product } = await adminClient.query(getGlobalProductDocument, {
             id: productId as string,
         });
         expect(product?.variants.map(v => ({ sku: v.sku, stockOnHand: v.stockOnHand }))).toEqual([
@@ -146,7 +160,7 @@ describe('FastImporterService resolver', () => {
         );
         const ctx = await server.app.get(RequestContextService).create({
             apiType: 'admin',
-            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+            store: 1,
             seller,
         });
         expect(ctx.isSellerContext).toBe(true);

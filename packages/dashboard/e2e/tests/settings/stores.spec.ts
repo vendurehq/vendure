@@ -4,7 +4,7 @@ import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { withOwnSession } from '../../utils/own-session.js';
-import { ScopeFixtures } from '../../utils/scope-fixtures.js';
+import { ScopeFixtures, startInAllStores } from '../../utils/scope-fixtures.js';
 import { saveScreenshot } from '../../utils/screenshot.js';
 
 // Stores replace the old Channel pages (phase 10, P10-2). A new Store gets its default Market and
@@ -18,6 +18,8 @@ const detailPage = (page: Page) =>
 
 test.describe('Stores', () => {
     test.describe.configure({ mode: 'serial' });
+    // Every Store is listed, and can be created, in All Stores
+    test.beforeEach(async ({ page }) => startInAllStores(page));
 
     createCrudTestSuite({
         entityName: 'store',
@@ -43,6 +45,8 @@ test.describe('Stores', () => {
 
 test.describe('Store settings', () => {
     test.describe.configure({ mode: 'serial' });
+    // Every Store is listed, and can be created, in All Stores
+    test.beforeEach(async ({ page }) => startInAllStores(page));
 
     const storeCode = `e2e-store-settings-${Date.now()}`;
     let fixtures: ScopeFixtures;
@@ -69,8 +73,8 @@ test.describe('Store settings', () => {
         const lp = listPage(page);
         await lp.goto();
         await lp.expectLoaded();
-        // The default Store's code is shown as "Default channel"
-        await expect(lp.getRows().filter({ hasText: 'Default channel' }).first()).toBeVisible();
+        // The default Store's code is shown as it is, "default-store"
+        await expect(lp.getRows().filter({ hasText: 'default-store' }).first()).toBeVisible();
         await lp.search(storeCode);
         await expect(lp.getRows().filter({ hasText: storeCode })).toHaveCount(1);
         await saveScreenshot(page, 'a4-stores-list');
@@ -231,8 +235,8 @@ test('should recover the active store after deleting the current one', async ({ 
             await lp.expectSuccessToast();
 
             await expect(switcher).not.toContainText(storeCode, { timeout: 10_000 });
-            // A global admin falls back to All Stores
-            await expect(switcher).toContainText('All Stores', { timeout: 10_000 });
+            // A global admin falls back to the first Store
+            await expect(switcher).toContainText('default-store', { timeout: 10_000 });
         });
     } finally {
         // On the happy path the UI deleted the Store already

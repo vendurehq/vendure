@@ -7,8 +7,14 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
-import { Asset, mergeConfig, RequestContextService, TransactionalConnection } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    Asset,
+    AssetService,
+    mergeConfig,
+    RequestContextService,
+    TransactionalConnection,
+} from '@vendure/core';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { QueryRunner } from 'typeorm';
@@ -53,16 +59,6 @@ const CREATE_FACET = gql`
     }
 `;
 
-const REMOVE_FACETS = gql`
-    mutation RemoveFacets($input: RemoveFacetsFromChannelInput!) {
-        removeFacetsFromChannel(input: $input) {
-            ... on Facet {
-                id
-            }
-        }
-    }
-`;
-
 // The tables which TypeORM named after the Channel table, as it named those of every Channel table
 const LEGACY_TABLE = 'facet_channels_channel';
 const LEGACY_ASSETS_TABLE = 'facet_channels_channel_custom_fields_store_assets_asset';
@@ -93,7 +89,7 @@ describe('Store-scoped custom field values of catalog entities', () => {
     const numeric = (id: string) => Number(id.replace(/^T_/, ''));
 
     async function facetIn(token: string, id = FACET_ID) {
-        adminClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
         const { facet } = await adminClient.query(GET_FACET, { id });
         return facet.customFields;
     }
@@ -144,7 +140,7 @@ describe('Store-scoped custom field values of catalog entities', () => {
         });
 
         it("the first write in a Store inserts the Store's row, and no other Store's", async () => {
-            adminClient.setChannelToken(STORE_B_TOKEN);
+            adminClient.setSalesChannelToken(STORE_B_TOKEN);
             await adminClient.query(UPDATE_FACET, {
                 input: { id: FACET_ID, customFields: { storeNote: 'b', storeAssetsIds: ['T_1'] } },
             });
@@ -154,49 +150,11 @@ describe('Store-scoped custom field values of catalog entities', () => {
                 storeAssets: [{ id: 'T_1' }],
             });
             expect(await storeRows()).toEqual([{ storeId: numeric(storeBId), note: 'b' }]);
-            expect(await facetIn(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual({
+            expect(await facetIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual({
                 storeNote: null,
                 storePriority: 5,
                 storeAssets: [],
             });
-        });
-
-        it('removing the row resets the values, and the Facet is still read in the Store', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(REMOVE_FACETS, {
-                input: { facetIds: [FACET_ID], channelId: storeBId, force: true },
-            });
-            expect(await storeRows()).toEqual([]);
-            expect(await facetIn(STORE_B_TOKEN)).toEqual({
-                storeNote: null,
-                storePriority: 5,
-                storeAssets: [],
-            });
-        });
-    });
-
-    describe('removeFacetsFromChannel()', () => {
-        it('resets the values of a Facet without FacetValues', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { createFacet } = await adminClient.query(CREATE_FACET, {
-                input: {
-                    code: 'no-values',
-                    isPrivate: false,
-                    translations: [{ languageCode: LanguageCode.en, name: 'No values' }],
-                },
-            });
-            adminClient.setChannelToken(STORE_B_TOKEN);
-            await adminClient.query(UPDATE_FACET, {
-                input: { id: createFacet.id, customFields: { storeNote: 'b' } },
-            });
-            expect((await facetIn(STORE_B_TOKEN, createFacet.id)).storeNote).toBe('b');
-
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { removeFacetsFromChannel } = await adminClient.query(REMOVE_FACETS, {
-                input: { facetIds: [createFacet.id], channelId: storeBId },
-            });
-            expect(removeFacetsFromChannel).toEqual([{ id: createFacet.id }]);
-            expect((await facetIn(STORE_B_TOKEN, createFacet.id)).storeNote).toBeNull();
         });
     });
 
@@ -217,7 +175,7 @@ describe('Store-scoped custom field values of catalog entities', () => {
         });
 
         it('cannot be linked by a relation custom field in a Store', async () => {
-            adminClient.setChannelToken(STORE_B_TOKEN);
+            adminClient.setSalesChannelToken(STORE_B_TOKEN);
             await expect(
                 adminClient.query(UPDATE_FACET, {
                     input: { id: FACET_ID, customFields: { storeAssetsIds: [SYSTEM_ASSET_ID] } },
@@ -228,11 +186,9 @@ describe('Store-scoped custom field values of catalog entities', () => {
         it('is not found in a Store', async () => {
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'admin', channelOrToken: STORE_B_TOKEN });
-            const found = await server.app
-                .get(TransactionalConnection)
-                .findByIdsInChannel(ctx, Asset, [numeric(SYSTEM_ASSET_ID)], numeric(storeBId), {});
-            expect(found).toEqual([]);
+                .create({ apiType: 'admin', salesChannelToken: STORE_B_TOKEN });
+            const found = await server.app.get(AssetService).findOne(ctx, numeric(SYSTEM_ASSET_ID));
+            expect(found).toBeUndefined();
         });
     });
 
@@ -240,6 +196,10 @@ describe('Store-scoped custom field values of catalog entities', () => {
         const noStoreChannelId = 999;
 
         beforeAll(async () => {
+            // Only the Channel rows are copied, so the row which the first tests wrote goes
+            await queryRunner.query(
+                `DELETE FROM ${esc('facet_store')} WHERE ${esc('storeId')} = ${numeric(storeBId)}`,
+            );
             // The tables of a 4.0 pre-release: the values are columns of the Facet's Channel rows, and the list relation
             // field has a table which references them
             await queryRunner.query(
@@ -281,7 +241,7 @@ describe('Store-scoped custom field values of catalog entities', () => {
                 storePriority: 7,
                 storeAssets: [{ id: 'T_2' }],
             });
-            expect(await facetIn(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual({
+            expect(await facetIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual({
                 storeNote: null,
                 storePriority: 5,
                 storeAssets: [],
@@ -289,7 +249,7 @@ describe('Store-scoped custom field values of catalog entities', () => {
         });
 
         it('keeps the values which the new server wrote when it runs again', async () => {
-            adminClient.setChannelToken(STORE_B_TOKEN);
+            adminClient.setSalesChannelToken(STORE_B_TOKEN);
             await adminClient.query(UPDATE_FACET, {
                 input: { id: FACET_ID, customFields: { storeNote: 'from v4', storeAssetsIds: [] } },
             });

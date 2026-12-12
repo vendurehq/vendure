@@ -61,7 +61,7 @@ describe('route-scoped beforeListen middleware (#5028)', () => {
                 }
             }
         `);
-        expect(activeStore.code).toBe('__default_channel__');
+        expect(activeStore.code).toBe('default-store');
     });
 
     it('parses JSON bodies on the route-scoped admin API', async () => {

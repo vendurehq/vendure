@@ -10,6 +10,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createMarket,
     createTestEnvironment,
     ErrorResultGuard,
     SimpleGraphQLClient,
@@ -36,9 +37,7 @@ import { graphql, ResultOf } from './graphql/graphql-shop';
 import {
     addManualPaymentDocument,
     adminTransitionToStateDocument,
-    attemptLoginDocument,
     getCustomerListDocument,
-    updateChannelDocument,
 } from './graphql/shared-definitions';
 import { setOrderMarketDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -46,6 +45,30 @@ import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 // The generated shop types declare no fields for OrderLineCustomFieldsInput.
 const customFieldsInput = (input: Record<string, unknown>) => input as never;
+
+// A Market has one currency: a second currency is a second Market of the Store.
+const deleteMarketDocument = adminGraphql(`
+    mutation DeleteMarketForBuyerPrice($id: ID!) {
+        deleteMarket(id: $id) {
+            result
+        }
+    }
+`);
+
+const attemptLoginDocument = graphql(`
+    mutation AttemptLoginForBuyerPrice($username: String!, $password: String!) {
+        login(username: $username, password: $password) {
+            ... on CurrentUser {
+                id
+                identifier
+            }
+            ... on ErrorResult {
+                errorCode
+                message
+            }
+        }
+    }
+`);
 
 const GUEST_EMAIL_ADDRESS = 'guest-with-fixed-price@example.com';
 
@@ -775,8 +798,12 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
 
         it('is not kept after a currency change, so the Market change fails', async () => {
             const before = await getLinePrices();
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+            const gbpMarket = await createMarket(adminClient, {
+                storeId: 'T_1',
+                code: currencyMarketCode(CurrencyCode.GBP),
+                currencyCode: CurrencyCode.GBP,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
             });
             try {
                 // The current price is in the old currency
@@ -787,9 +814,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
                     expect.objectContaining({ errorCode: 'ORDER_LINES_NOT_PURCHASABLE_ERROR' }),
                 );
             } finally {
-                await adminClient.query(updateChannelDocument, {
-                    input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
-                });
+                await adminClient.query(deleteMarketDocument, { id: gbpMarket.id });
             }
 
             expect(await getLinePrices()).toEqual(before);
@@ -975,8 +1000,12 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
         });
 
         it('fails for a line that has no price after a currency change', async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+            const gbpMarket = await createMarket(adminClient, {
+                storeId: 'T_1',
+                code: currencyMarketCode(CurrencyCode.GBP),
+                currencyCode: CurrencyCode.GBP,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
             });
             try {
                 // The current price of the line is in the currency of the order
@@ -996,9 +1025,7 @@ describe('The buyerPrice and buyerPrices queries with a custom ProductVariantBuy
                     expect.objectContaining({ errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR' }),
                 );
             } finally {
-                await adminClient.query(updateChannelDocument, {
-                    input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
-                });
+                await adminClient.query(deleteMarketDocument, { id: gbpMarket.id });
             }
         });
     });

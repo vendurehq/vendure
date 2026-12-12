@@ -364,7 +364,8 @@ describe('Stock location', () => {
             let marketId: string;
 
             beforeAll(async () => {
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                // A Market of another Store is created in a global context
+                adminClient.setSalesChannelToken(null);
                 const { createMarket } = await adminClient.query(createMarketDocument, {
                     input: {
                         storeId: secondChannelId,
@@ -379,8 +380,9 @@ describe('Stock location', () => {
             });
 
             afterAll(async () => {
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(null);
                 await adminClient.query(deleteMarketDocument, { id: marketId });
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             });
 
             it('cannot remove the stock location from the channel', async () => {

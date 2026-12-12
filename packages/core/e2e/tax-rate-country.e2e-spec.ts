@@ -18,7 +18,6 @@ import {
     getTaxRatesListDocument,
     getZonesDocument,
     removeMembersFromZoneDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
     updateTaxRateDocument,
 } from './graphql/shared-definitions';
@@ -27,6 +26,7 @@ import {
     getActiveOrderWithPriceDataDocument,
     setShippingAddressDocument,
 } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 
 // EU One-Stop Shop: one country rate per member state and a single 'eu' shipping zone, with the
 // AddressBasedTaxZoneStrategy the tax guide recommends.
@@ -76,9 +76,7 @@ describe('Country tax rates', () => {
             input: { name: 'eu', memberIds: [countryIds.DE, countryIds.FR, countryIds.IT] },
         });
         euZoneId = createZone.id;
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', defaultTaxZoneId: euZoneId },
-        });
+        await updateDefaultMarket(adminClient, 'T_1', { defaultTaxZoneId: euZoneId });
         await adminClient.query(createTaxRateDocument, {
             input: {
                 name: 'EU fallback',
@@ -136,7 +134,7 @@ describe('Country tax rates', () => {
         expect(await taxRateFor('US')).toBe(20);
     });
 
-    it('a country outside every zone gets the channel default zone rate', async () => {
+    it('a country outside every zone gets the tax zone rate of the default Market', async () => {
         expect(await taxRateFor('CH')).toBe(22);
     });
 
@@ -171,7 +169,7 @@ describe('Country tax rates', () => {
     // as gross where that rate applies, and elsewhere the net is taken out at it. A country rate counts
     // as another rate, so country rates give the same prices as one Zone per country (the v3 way).
     // The entered price is 120.00.
-    describe('Channel.pricesIncludeTax = true', () => {
+    describe('Market.pricesIncludeTax = true', () => {
         let atId: string;
         let europeZoneId: string;
 
@@ -202,8 +200,9 @@ describe('Country tax rates', () => {
         }
 
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', pricesIncludeTax: true, defaultTaxZoneId: euZoneId },
+            await updateDefaultMarket(adminClient, 'T_1', {
+                pricesIncludeTax: true,
+                defaultTaxZoneId: euZoneId,
             });
             await adminClient.query(updateProductVariantsDocument, {
                 input: [{ id: variantId, price: 12000 }],
@@ -308,9 +307,7 @@ describe('Country tax rates', () => {
                     },
                 });
             }
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', defaultTaxZoneId: zoneIds.AT },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { defaultTaxZoneId: zoneIds.AT });
             // DE is not the default Zone, so its net is taken out at AT's 20% and DE's 19% added: 119.00,
             // the same as with country rates and an eu zone rate.
             expect(await pricesForAtDeUs()).toEqual({

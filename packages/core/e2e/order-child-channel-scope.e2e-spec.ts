@@ -188,7 +188,8 @@ describe('Order child entity Store scoping', () => {
         adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await copyShippingMethodsToStore(adminClient, channelBId);
 
-        // An administrator whose only role is scoped to Store B.
+        // An administrator whose only role is scoped to Store B, which owns the Role.
+        adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
                 code: 'channel-b-orders',
@@ -215,6 +216,7 @@ describe('Order child entity Store scoping', () => {
             },
         });
 
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 2 } });
 
         // Store A order: settled payment, one fulfillment, one settled refund and one note.

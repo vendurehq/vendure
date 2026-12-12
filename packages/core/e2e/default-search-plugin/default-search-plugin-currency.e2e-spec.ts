@@ -2,19 +2,15 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { DefaultJobQueuePlugin, DefaultSearchPlugin, mergeConfig } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createMarket, createTestEnvironment } from '@vendure/testing';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { reindexDocument } from '../graphql/admin-definitions';
 import { graphql } from '../graphql/graphql-shop';
-import {
-    getProductVariantListDocument,
-    updateChannelDocument,
-    updateProductVariantsDocument,
-} from '../graphql/shared-definitions';
+import { getProductVariantListDocument, updateProductVariantsDocument } from '../graphql/shared-definitions';
 import { awaitRunningJobs } from '../utils/await-running-jobs';
-import { inCurrencyMarket } from '../utils/currency-market';
+import { currencyMarketCode, inCurrencyMarket } from '../utils/currency-market';
 
 const searchProductsByCurrencyDocument = graphql(`
     query SearchProductsByCurrency($input: SearchInput!) {
@@ -53,11 +49,13 @@ describe('Default search plugin currency indexing', () => {
         });
         await adminClient.asSuperAdmin();
 
-        await adminClient.query(updateChannelDocument, {
-            input: {
-                id: 'T_1',
-                availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR],
-            },
+        // A Market has one currency, so the second currency is a second Market of the default Store
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: currencyMarketCode(CurrencyCode.EUR),
+            currencyCode: CurrencyCode.EUR,
+            defaultTaxZoneId: 'T_2',
+            defaultShippingZoneId: 'T_2',
         });
         const { productVariants } = await adminClient.query(getProductVariantListDocument, {
             options: { filter: { sku: { eq: 'BA40' } } },

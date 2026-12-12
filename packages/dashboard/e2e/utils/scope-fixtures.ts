@@ -77,14 +77,12 @@ export class ScopeFixtures {
         );
         this.storeIds.push(createStore.id);
         // A new Store has no StockLocation: its stock is kept in the default one
-        const { stockLocations } = await this.gql(
-            `query { stockLocations(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
-        );
+        const stockLocationId = await this.firstStockLocationId();
         await this.gql(
             `mutation ($input: StockLocationsToStoresInput!) {
                 assignStockLocationsToStores(input: $input) { id }
             }`,
-            { input: { stockLocationIds: [stockLocations.items[0].id], storeIds: [createStore.id] } },
+            { input: { stockLocationIds: [stockLocationId], storeIds: [createStore.id] } },
         );
         return createStore.id;
     }
@@ -183,6 +181,14 @@ export class ScopeFixtures {
             options.salesChannelToken,
         );
         this.products.push({ id: createProduct.id, salesChannelToken: options.salesChannelToken });
+        const stockOnHand = options.stockOnHand ?? 100;
+        // A global context has no Store, so no currency and no default stock location: name them
+        const stockAndPrice = options.salesChannelToken
+            ? { price: 1000, stockOnHand }
+            : {
+                  prices: [{ currencyCode: 'USD', price: 1000 }],
+                  stockLevels: [{ stockLocationId: await this.firstStockLocationId(), stockOnHand }],
+              };
         const { createProductVariants } = await this.gql(
             `mutation ($input: [CreateProductVariantInput!]!) { createProductVariants(input: $input) { id } }`,
             {
@@ -190,8 +196,7 @@ export class ScopeFixtures {
                     {
                         productId: createProduct.id,
                         sku: `${slug}-sku`,
-                        price: 1000,
-                        stockOnHand: options.stockOnHand ?? 100,
+                        ...stockAndPrice,
                         trackInventory: options.trackInventory ? 'TRUE' : 'INHERIT',
                         translations: [{ languageCode: 'en', name }],
                     },
@@ -200,6 +205,13 @@ export class ScopeFixtures {
             options.salesChannelToken,
         );
         return { productId: createProduct.id, variantId: createProductVariants[0].id };
+    }
+
+    private async firstStockLocationId(): Promise<string> {
+        const { stockLocations } = await this.gql(
+            `query { stockLocations(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        return stockLocations.items[0].id;
     }
 
     /**

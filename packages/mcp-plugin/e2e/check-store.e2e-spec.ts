@@ -61,7 +61,7 @@ describe('check_store MCP tool', () => {
         };
         // The fixture store has no payment method.
         expect(report.ready).toBe(false);
-        const finding = report.findings.find(f => f.code === 'store.channel.no-payment-method');
+        const finding = report.findings.find(f => f.code === 'store.no-payment-method');
         expect(finding).toBeDefined();
         for (const f of report.findings) {
             expect(f.code).toMatch(/^store(\.[a-z0-9-]+)+$/);

@@ -1025,6 +1025,8 @@ describe('Buyer visibility', () => {
         });
 
         it('needs ReadCustomer to check a buyer', async () => {
+            // A Role assigned globally is created in a global context
+            adminClient.setSalesChannelToken(null);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'catalog-reader', description: '', permissions: [Permission.ReadCatalog] },
             });
@@ -1037,6 +1039,7 @@ describe('Buyer visibility', () => {
                     roleAssignments: [{ roleId: createRole.id, scope: globalScope }],
                 },
             });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asUserWithCredentials('catalog@test.com', 'test');
             try {
                 await expect(
@@ -1060,7 +1063,7 @@ describe('Buyer visibility', () => {
             expect(modifyOrder).toEqual({ reason: 'NOT_VISIBLE_TO_BUYER' });
         });
 
-        it("checks the catalogs of the draft order's Store, from another Store", async () => {
+        it("checks the catalogs of the draft order's Store, not those of the default Store", async () => {
             const { storeId } = await createStore(adminClient, {
                 code: 'store-b',
                 token: 'store-b-token',
@@ -1082,13 +1085,14 @@ describe('Buyer visibility', () => {
             const { createDraftOrder } = await adminClient.query(createDraftDocument);
             const orderId = createDraftOrder.id;
             await adminClient.query(draftCustomerDocument, { orderId, customerId: companyA.id });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // The draft order belongs to Store B, so the lines are added in Store B
 
             // T_2 is in the Company A catalog of the default Store, but not of Store B
             const hidden = await adminClient.query(draftItemDocument, { orderId, id: 'T_2' });
             expect(hidden.addItemToDraftOrder).toMatchObject({ reason: 'NOT_VISIBLE_TO_BUYER' });
             const visible = await adminClient.query(draftItemDocument, { orderId, id: 'T_1' });
             expect(visible.addItemToDraftOrder).toEqual({ __typename: 'Order' });
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         it('does not add a hidden variant in the Shop API or to a draft order', async () => {

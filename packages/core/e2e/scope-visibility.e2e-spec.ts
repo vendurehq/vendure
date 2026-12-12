@@ -15,7 +15,7 @@ import {
     TransactionalConnection,
     User,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -40,7 +40,7 @@ describe('Scope visibility', () => {
     const sellerAdmin = { emailAddress: 'visibility-seller@test.com', ...credentials };
     const mixedAdmin = { emailAddress: 'visibility-mixed@test.com', ...credentials };
 
-    async function createTestStore(code: string, sellerId?: string) {
+    async function createTestStore(code: string) {
         const { storeId, token } = await createStore(adminClient, {
             code,
             token: `${code}-token`,
@@ -49,7 +49,6 @@ describe('Scope visibility', () => {
             pricesIncludeTax: true,
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
-            sellerId,
         });
         return { id: storeId, token };
     }
@@ -65,8 +64,8 @@ describe('Scope visibility', () => {
             .id;
         sellerTwo = (await adminClient.query(CREATE_SELLER, { input: { name: 'Seller two' } })).createSeller
             .id;
-        storeA = await createTestStore('visibility-a', sellerOne);
-        storeB = await createTestStore('visibility-b', sellerTwo);
+        storeA = await createTestStore('visibility-a');
+        storeB = await createTestStore('visibility-b');
         storeC = await createTestStore('visibility-c');
 
         const readerPermissions = [Permission.ReadSeller, Permission.ReadOrder, Permission.ReadAdministrator];
@@ -117,18 +116,18 @@ describe('Scope visibility', () => {
     }
 
     it('a global Administrator sees every Store and Seller', async () => {
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await adminClient.asSuperAdmin();
 
         const { codes } = await codesOfStores();
         expect(codes).toEqual(
-            expect.arrayContaining(['__default_channel__', 'visibility-a', 'visibility-b', 'visibility-c']),
+            expect.arrayContaining(['default-store', 'visibility-a', 'visibility-b', 'visibility-c']),
         );
         const { sellers } = await adminClient.query(SELLERS);
         expect(sellers.items.map(s => s.id)).toEqual(expect.arrayContaining([sellerOne, sellerTwo]));
     });
 
-    it('a Store Administrator sees their Store and its Seller only', async () => {
+    it('a Store Administrator sees their Store, and no Seller, as a Store has no Seller of its own', async () => {
         adminClient.setSalesChannelToken(storeA.token);
         await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
 
@@ -138,11 +137,13 @@ describe('Scope visibility', () => {
         expect(ownStore?.code).toBe('visibility-a');
         const { store: otherStore } = await adminClient.query(STORE_BY_ID, { id: storeB.id });
         expect(otherStore).toBeNull();
+        // A Seller is linked to a Store only through its Listings, so a Store Administrator holds
+        // ReadSeller for no Seller
         const { sellers } = await adminClient.query(SELLERS);
-        expect(sellers.items.map(s => s.id)).toEqual([sellerOne]);
-        expect(sellers.totalItems).toBe(1);
+        expect(sellers.items).toEqual([]);
+        expect(sellers.totalItems).toBe(0);
         const { seller: ownSeller } = await adminClient.query(SELLER_BY_ID, { id: sellerOne });
-        expect(ownSeller?.id).toBe(sellerOne);
+        expect(ownSeller).toBeNull();
         const { seller: otherSeller } = await adminClient.query(SELLER_BY_ID, { id: sellerTwo });
         expect(otherSeller).toBeNull();
     });
@@ -186,7 +187,8 @@ describe('Scope visibility', () => {
             .findCovered(ctx, undefined, { permissions: [Permission.ReadSeller] });
         expect(sellerStores.items.map(store => store.code)).toEqual(['visibility-b']);
         const { sellers } = await adminClient.query(SELLERS);
-        expect(sellers.items.map(s => s.id)).toEqual([sellerTwo]);
+        // A Seller is not linked to the Store, so ReadSeller in Store B shows no Seller
+        expect(sellers.items).toEqual([]);
         const { seller: forbiddenSeller } = await adminClient.query(SELLER_BY_ID, { id: sellerOne });
         expect(forbiddenSeller).toBeNull();
         // The switcher lists every Store where the Administrator holds any permission, which a
@@ -251,18 +253,15 @@ describe('Scope visibility', () => {
             }),
         );
 
-        // Store A admin can update Store A's Seller, but cannot overwrite Store B's Seller
+        // A Store Administrator cannot change a Seller: its base fields need UpdateSeller globally
+        // or for the Seller
         adminClient.setSalesChannelToken(storeA.token);
         await adminClient.asUserWithCredentials('seller-updater-a@test.com', 'test');
-        const { updateSeller: updatedOwn } = await adminClient.query(UPDATE_SELLER, {
-            input: { id: sellerOne, name: 'Seller one renamed' },
-        });
-        expect(updatedOwn.name).toBe('Seller one renamed');
-        await expect(
-            adminClient.query(UPDATE_SELLER, {
-                input: { id: sellerTwo, name: 'Hijacked by Store A' },
-            }),
-        ).rejects.toThrow('You are not currently authorized to perform this action');
+        for (const id of [sellerOne, sellerTwo]) {
+            await expect(
+                adminClient.query(UPDATE_SELLER, { input: { id, name: 'Hijacked by Store A' } }),
+            ).rejects.toThrow('You are not currently authorized to perform this action');
+        }
 
         // Seller One admin cannot overwrite Seller Two
         adminClient.setSalesChannelToken(null);
@@ -273,7 +272,13 @@ describe('Scope visibility', () => {
             }),
         ).rejects.toThrow('You are not currently authorized to perform this action');
 
-        // Verify Seller Two is untouched and restore Seller One's name
+        // Seller One admin can update Seller One
+        const { updateSeller: updatedOwn } = await adminClient.query(UPDATE_SELLER, {
+            input: { id: sellerOne, name: 'Seller one renamed' },
+        });
+        expect(updatedOwn.name).toBe('Seller one renamed');
+
+        // Verify both Sellers are as they should be, and restore Seller One's name
         await asSuperAdmin(async () => {
             const { seller } = await adminClient.query(SELLER_BY_ID, { id: sellerTwo });
             expect(seller?.name).toBe('Seller two');
@@ -281,8 +286,9 @@ describe('Scope visibility', () => {
         });
     });
 
+    // A SuperAdmin request in a global context, where Roles are global and may be assigned in any Store
     async function asSuperAdmin<T>(fn: () => Promise<T>): Promise<T> {
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         await adminClient.asSuperAdmin();
         return fn();
     }
@@ -362,7 +368,7 @@ describe('Scope visibility', () => {
 
     describe('the session cache', () => {
         it('is not cleared when a Store is created, but is when one is updated', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
             const strategy = server.app.get(ConfigService).authOptions.sessionCacheStrategy;
             const clear = vi.spyOn(strategy, 'clear');

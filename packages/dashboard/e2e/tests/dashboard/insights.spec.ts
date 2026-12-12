@@ -165,7 +165,7 @@ test.describe('Setup checklist', () => {
                     findings: [
                         taxFinding,
                         passwordFinding,
-                        finding('store.channel.no-payment-method', 'ERROR', 'No payment method'),
+                        finding('store.no-payment-method', 'ERROR', 'No payment method'),
                     ],
                 },
             },

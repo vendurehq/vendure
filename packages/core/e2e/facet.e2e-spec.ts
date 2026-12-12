@@ -12,13 +12,13 @@ import {
     CreatedStore,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { facetWithValuesFragment } from './graphql/fragments-admin';
-import { FragmentOf, ResultOf } from './graphql/graphql-admin';
+import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     createFacetDocument,
     createFacetValueDocument,
@@ -45,6 +45,42 @@ import { listProductsInStores } from './utils/store-catalog-listing';
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
+// The price fields are left out: a global context has no Store, so it can't read them.
+const getProductFacetValuesDocument = graphql(`
+    query GetProductFacetValues($id: ID) {
+        product(id: $id) {
+            id
+            facetValues {
+                id
+                code
+            }
+            variants {
+                id
+                facetValues {
+                    id
+                    code
+                }
+            }
+        }
+    }
+`);
+
+const updateProductFacetValuesDocument = graphql(`
+    mutation UpdateProductFacetValues($input: UpdateProductInput!) {
+        updateProduct(input: $input) {
+            id
+        }
+    }
+`);
+
+const updateVariantFacetValuesDocument = graphql(`
+    mutation UpdateVariantFacetValues($input: [UpdateProductVariantInput!]!) {
+        updateProductVariants(input: $input) {
+            id
+        }
+    }
+`);
+
 describe('Facet resolver', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
 
@@ -59,8 +95,8 @@ describe('Facet resolver', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -227,7 +263,9 @@ describe('Facet resolver', () => {
     });
 
     it('facets', async () => {
-        const result = await adminClient.query(getFacetListDocument);
+        const result = await adminClient.query(getFacetListDocument, {
+            options: { sort: { id: 'ASC' } },
+        });
 
         const { items } = result.facets;
         expect(items.length).toBe(2);
@@ -505,7 +543,7 @@ describe('Facet resolver', () => {
         });
     });
 
-    describe('channels', () => {
+    describe('Stores', () => {
         const SECOND_CHANNEL_TOKEN = 'second_channel_token';
         let secondStore: CreatedStore;
         let createdFacet: ResultOf<typeof createFacetDocument>['createFacet'];
@@ -523,10 +561,10 @@ describe('Facet resolver', () => {
 
             await listProductsInStores(adminClient, ['T_1'], [secondStore.storeId]);
 
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         });
 
-        it('create Facet in channel', async () => {
+        it('create Facet in Store', async () => {
             const { createFacet } = await adminClient.query(createFacetDocument, {
                 input: {
                     isPrivate: false,
@@ -551,26 +589,26 @@ describe('Facet resolver', () => {
         });
 
         // A Store reads the global Facets and its own. All but the Store's Facet are global.
-        it('facets list in channel', async () => {
+        it('facets list in Store', async () => {
             const result = await adminClient.query(getFacetListDocument);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const all = await adminClient.query(getFacetListDocument);
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
 
             const codes = result.facets.items.map(i => i.code).sort();
             expect(codes).toContain('channel-facet');
             expect(codes).toEqual(all.facets.items.map(i => i.code).sort());
         });
 
-        it('Product.facetValues in channel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(updateProductDocument, {
+        it('Product.facetValues in Store', async () => {
+            adminClient.setSalesChannelToken(null);
+            await adminClient.query(updateProductFacetValuesDocument, {
                 input: {
                     id: 'T_1',
                     facetValueIds: [brandFacet.values[0].id, ...createdFacet.values.map(v => v.id)],
                 },
             });
-            await adminClient.query(updateProductVariantsDocument, {
+            await adminClient.query(updateVariantFacetValuesDocument, {
                 input: [
                     {
                         id: 'T_1',
@@ -579,8 +617,8 @@ describe('Facet resolver', () => {
                 ],
             });
 
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { product } = await adminClient.query(getProductWithVariantsDocument, {
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+            const { product } = await adminClient.query(getProductFacetValuesDocument, {
                 id: 'T_1',
             });
 
@@ -589,8 +627,8 @@ describe('Facet resolver', () => {
             );
         });
 
-        it('ProductVariant.facetValues in channel', async () => {
-            const { product } = await adminClient.query(getProductWithVariantsDocument, {
+        it('ProductVariant.facetValues in Store', async () => {
+            const { product } = await adminClient.query(getProductFacetValuesDocument, {
                 id: 'T_1',
             });
 
@@ -600,32 +638,32 @@ describe('Facet resolver', () => {
         });
 
         // The Store reads the global value too, so it replaces it
-        it('updating Product facetValuesIds in channel replaces the values the Store reads', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            await adminClient.query(updateProductDocument, {
+        it('updating Product facetValuesIds in Store replaces the values the Store reads', async () => {
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+            await adminClient.query(updateProductFacetValuesDocument, {
                 input: {
                     id: 'T_1',
                     facetValueIds: [createdFacet.values[0].id],
                 },
             });
 
-            const { product: productC2 } = await adminClient.query(getProductWithVariantsDocument, {
+            const { product: productC2 } = await adminClient.query(getProductFacetValuesDocument, {
                 id: 'T_1',
             });
 
             expect(productC2?.facetValues.map(fv => fv.code)).toEqual([createdFacet.values[0].code]);
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { product: productCD } = await adminClient.query(getProductWithVariantsDocument, {
+            adminClient.setSalesChannelToken(null);
+            const { product: productCD } = await adminClient.query(getProductFacetValuesDocument, {
                 id: 'T_1',
             });
 
             expect(productCD?.facetValues.map(fv => fv.code)).toEqual([createdFacet.values[0].code]);
         });
 
-        it('updating ProductVariant facetValuesIds in channel replaces the values the Store reads', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            await adminClient.query(updateProductVariantsDocument, {
+        it('updating ProductVariant facetValuesIds in Store replaces the values the Store reads', async () => {
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+            await adminClient.query(updateVariantFacetValuesDocument, {
                 input: [
                     {
                         id: 'T_1',
@@ -634,7 +672,7 @@ describe('Facet resolver', () => {
                 ],
             });
 
-            const { product: productC2 } = await adminClient.query(getProductWithVariantsDocument, {
+            const { product: productC2 } = await adminClient.query(getProductFacetValuesDocument, {
                 id: 'T_1',
             });
 
@@ -642,8 +680,8 @@ describe('Facet resolver', () => {
                 createdFacet.values[0].code,
             ]);
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { product: productCD } = await adminClient.query(getProductWithVariantsDocument, {
+            adminClient.setSalesChannelToken(null);
+            const { product: productCD } = await adminClient.query(getProductFacetValuesDocument, {
                 id: 'T_1',
             });
 
@@ -654,7 +692,7 @@ describe('Facet resolver', () => {
 
         // A Store reads the global Facets, and can add its own values to them
         it('creates a FacetValue of the Store in a global Facet', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             const { createFacetValues } = await adminClient.query(createFacetValuesDocument, {
                 input: [
                     {
@@ -717,14 +755,14 @@ describe('Facet resolver', () => {
         });
     });
 
-    describe('cross-channel update protection', () => {
+    describe('cross-store update protection', () => {
         const CHANNEL_A_TOKEN = 'facet-cross-channel-a';
         const CHANNEL_B_TOKEN = 'facet-cross-channel-b';
         let facetId: string;
         let valueId: string;
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             for (const [code, token] of [
                 ['facet-cross-a', CHANNEL_A_TOKEN],
                 ['facet-cross-b', CHANNEL_B_TOKEN],
@@ -739,7 +777,7 @@ describe('Facet resolver', () => {
                     defaultTaxZoneId: 'T_1',
                 });
             }
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             const { createFacet } = await adminClient.query(createFacetDocument, {
                 input: {
                     isPrivate: false,
@@ -758,12 +796,12 @@ describe('Facet resolver', () => {
         });
 
         afterAll(() => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
-        it('cannot update a FacetValue belonging to another channel', async () => {
+        it('cannot update a FacetValue belonging to another Store', async () => {
             // channel-b does not contain this value, so the update must be rejected.
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             await expect(
                 adminClient.query(updateFacetValueDocument, {
                     input: {
@@ -773,14 +811,14 @@ describe('Facet resolver', () => {
                 }),
             ).rejects.toThrow(/No FacetValue with the id .* could be found/);
 
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             const { facet } = await adminClient.query(getFacetWithValuesDocument, { id: facetId });
             const value = facet?.values.find(v => v.id === valueId);
             expect(value?.name).toBe('Original Value');
         });
 
-        it('cannot update a Facet belonging to another channel', async () => {
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+        it('cannot update a Facet belonging to another Store', async () => {
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             await expect(
                 adminClient.query(updateFacetDocument, {
                     input: {
@@ -790,20 +828,20 @@ describe('Facet resolver', () => {
                 }),
             ).rejects.toThrow(/No Facet with the id .* could be found/);
 
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             const { facet } = await adminClient.query(getFacetWithValuesDocument, { id: facetId });
             expect(facet?.name).toBe('Cross Channel Facet');
         });
 
-        it('cannot delete a FacetValue belonging to another channel', async () => {
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+        it('cannot delete a FacetValue belonging to another Store', async () => {
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             await expect(
                 adminClient.query(deleteFacetValuesDocument, {
                     ids: [valueId],
                 }),
             ).rejects.toThrow(/No FacetValue with the id .* could be found/);
 
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
             const { facet } = await adminClient.query(getFacetWithValuesDocument, { id: facetId });
             const value = facet?.values.find(v => v.id === valueId);
             expect(value?.name).toBe('Original Value');
@@ -939,7 +977,7 @@ describe('Facet translation language fallback', () => {
             defaultTaxZoneId: 'T_1',
         });
 
-        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
 
         // Create a facet with EN and DE translations, but no FR translation
         await adminClient.query(createFacetDocument, {
@@ -962,7 +1000,7 @@ describe('Facet translation language fallback', () => {
             },
         });
 
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -976,7 +1014,7 @@ describe('Facet translation language fallback', () => {
 
             const ctx = await requestContextService.create({
                 apiType: 'admin',
-                channelOrToken: SECOND_CHANNEL_TOKEN,
+                salesChannelToken: SECOND_CHANNEL_TOKEN,
                 languageCode: LanguageCode.de,
             });
 
@@ -986,14 +1024,14 @@ describe('Facet translation language fallback', () => {
             expect(facet!.name).toBe('Marke (DE)');
         });
 
-        it('falls back to channel defaultLanguageCode when requested language has no translation', async () => {
+        it('falls back to Store defaultLanguageCode when requested language has no translation', async () => {
             const facetService = server.app.get(FacetService);
             const requestContextService = server.app.get(RequestContextService);
 
             // Context: French requested, but channel default is German
             const ctx = await requestContextService.create({
                 apiType: 'admin',
-                channelOrToken: SECOND_CHANNEL_TOKEN,
+                salesChannelToken: SECOND_CHANNEL_TOKEN,
                 languageCode: LanguageCode.fr,
             });
 
@@ -1012,7 +1050,7 @@ describe('Facet translation language fallback', () => {
 
             const ctx = await requestContextService.create({
                 apiType: 'admin',
-                channelOrToken: SECOND_CHANNEL_TOKEN,
+                salesChannelToken: SECOND_CHANNEL_TOKEN,
                 languageCode: LanguageCode.de,
             });
 
@@ -1024,14 +1062,14 @@ describe('Facet translation language fallback', () => {
             expect(acme!.name).toBe('Acme (DE)');
         });
 
-        it('falls back to channel defaultLanguageCode when requested language has no translation', async () => {
+        it('falls back to Store defaultLanguageCode when requested language has no translation', async () => {
             const facetValueService = server.app.get(FacetValueService);
             const requestContextService = server.app.get(RequestContextService);
 
             // Context: French requested, but channel default is German
             const ctx = await requestContextService.create({
                 apiType: 'admin',
-                channelOrToken: SECOND_CHANNEL_TOKEN,
+                salesChannelToken: SECOND_CHANNEL_TOKEN,
                 languageCode: LanguageCode.fr,
             });
 

@@ -1,7 +1,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -36,7 +36,7 @@ describe('ProductOption resolver', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -507,13 +507,13 @@ describe('ProductOption resolver', () => {
     });
 
     describe('stores', () => {
-        const SECOND_CHANNEL_TOKEN = 'second_channel_token';
-        let channelGroup: ResultOf<typeof productOptionGroupFragment>;
+        const SECOND_STORE_TOKEN = 'second_store_token';
+        let storeGroup: ResultOf<typeof productOptionGroupFragment>;
 
         beforeAll(async () => {
             await createStore(adminClient, {
-                code: 'second-channel',
-                token: SECOND_CHANNEL_TOKEN,
+                code: 'second-store',
+                token: SECOND_STORE_TOKEN,
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.USD,
                 pricesIncludeTax: true,
@@ -521,11 +521,12 @@ describe('ProductOption resolver', () => {
                 defaultTaxZoneId: 'T_1',
             });
 
-            // Create a group in the default channel
+            // A group created in a global context belongs to no Store
+            adminClient.setSalesChannelToken(null);
             const { createProductOptionGroup } = await adminClient.query(createProductOptionGroupDocument, {
                 input: {
-                    code: 'channel-test-group',
-                    translations: [{ languageCode: LanguageCode.en, name: 'Channel Test' }],
+                    code: 'store-test-group',
+                    translations: [{ languageCode: LanguageCode.en, name: 'Store Test' }],
                     options: [
                         {
                             code: 'ch-opt-1',
@@ -534,31 +535,32 @@ describe('ProductOption resolver', () => {
                     ],
                 },
             });
-            channelGroup = createProductOptionGroup;
+            storeGroup = createProductOptionGroup;
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         // A global option group is read by every Store
         it('option group created in the default Store is visible in the second Store', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
-                id: channelGroup.id,
+                id: storeGroup.id,
             });
-            expect(productOptionGroup?.code).toBe('channel-test-group');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            expect(productOptionGroup?.code).toBe('store-test-group');
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 
-    describe('cross-channel update protection', () => {
-        const CHANNEL_A_TOKEN = 'opt-cross-channel-a';
-        const CHANNEL_B_TOKEN = 'opt-cross-channel-b';
+    describe('cross-Store update protection', () => {
+        const STORE_A_TOKEN = 'opt-cross-store-a';
+        const STORE_B_TOKEN = 'opt-cross-store-b';
         let targetGroupId: string;
         let targetOptionId: string;
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             for (const [code, token] of [
-                ['opt-cross-a', CHANNEL_A_TOKEN],
-                ['opt-cross-b', CHANNEL_B_TOKEN],
+                ['opt-cross-a', STORE_A_TOKEN],
+                ['opt-cross-b', STORE_B_TOKEN],
             ]) {
                 await createStore(adminClient, {
                     code,
@@ -570,15 +572,15 @@ describe('ProductOption resolver', () => {
                     defaultTaxZoneId: 'T_1',
                 });
             }
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             const { createProductOptionGroup } = await adminClient.query(createProductOptionGroupDocument, {
                 input: {
-                    code: 'cross-channel-group',
-                    translations: [{ languageCode: LanguageCode.en, name: 'Cross Channel Group' }],
+                    code: 'cross-store-group',
+                    translations: [{ languageCode: LanguageCode.en, name: 'Cross Store Group' }],
                     options: [
                         {
-                            code: 'cross-channel-opt',
-                            translations: [{ languageCode: LanguageCode.en, name: 'Cross Channel Option' }],
+                            code: 'cross-store-opt',
+                            translations: [{ languageCode: LanguageCode.en, name: 'Cross Store Option' }],
                         },
                     ],
                 },
@@ -588,11 +590,11 @@ describe('ProductOption resolver', () => {
         });
 
         afterAll(() => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
-        it('cannot update a ProductOptionGroup belonging to another channel', async () => {
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+        it('cannot update a ProductOptionGroup belonging to another Store', async () => {
+            adminClient.setSalesChannelToken(STORE_B_TOKEN);
             await expect(
                 adminClient.query(updateProductOptionGroupLocalDocument, {
                     input: {
@@ -602,15 +604,15 @@ describe('ProductOption resolver', () => {
                 }),
             ).rejects.toThrow(/No ProductOptionGroup with the id .* could be found/);
 
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
                 id: targetGroupId,
             });
-            expect(productOptionGroup?.name).toBe('Cross Channel Group');
+            expect(productOptionGroup?.name).toBe('Cross Store Group');
         });
 
-        it('cannot update a ProductOption belonging to another channel', async () => {
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+        it('cannot update a ProductOption belonging to another Store', async () => {
+            adminClient.setSalesChannelToken(STORE_B_TOKEN);
             await expect(
                 adminClient.query(updateProductOptionDocument, {
                     input: {
@@ -620,17 +622,17 @@ describe('ProductOption resolver', () => {
                 }),
             ).rejects.toThrow(/No ProductOption with the id .* could be found/);
 
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
                 id: targetGroupId,
             });
             const option = productOptionGroup?.options.find((o: any) => o.id === targetOptionId);
-            expect(option?.name).toBe('Cross Channel Option');
+            expect(option?.name).toBe('Cross Store Option');
         });
 
-        // GHSA-gg28-cx38-jxxr — createProductOption must not link to a group from another channel
-        it('cannot create a ProductOption in a ProductOptionGroup belonging to another channel', async () => {
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+        // GHSA-gg28-cx38-jxxr — createProductOption must not link to a group from another Store
+        it('cannot create a ProductOption in a ProductOptionGroup belonging to another Store', async () => {
+            adminClient.setSalesChannelToken(STORE_B_TOKEN);
             await expect(
                 adminClient.query(createProductOptionDocument, {
                     input: {
@@ -641,27 +643,27 @@ describe('ProductOption resolver', () => {
                 }),
             ).rejects.toThrow(/No ProductOptionGroup with the id .* could be found/);
 
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
                 id: targetGroupId,
             });
-            expect(productOptionGroup?.options.map((o: any) => o.code)).toEqual(['cross-channel-opt']);
+            expect(productOptionGroup?.options.map((o: any) => o.code)).toEqual(['cross-store-opt']);
         });
 
-        it('cannot delete a ProductOption belonging to another channel', async () => {
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+        it('cannot delete a ProductOption belonging to another Store', async () => {
+            adminClient.setSalesChannelToken(STORE_B_TOKEN);
             await expect(
                 adminClient.query(deleteProductOptionDocument, {
                     id: targetOptionId,
                 }),
             ).rejects.toThrow(/No ProductOption with the id .* could be found/);
 
-            adminClient.setChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
                 id: targetGroupId,
             });
             const option = productOptionGroup?.options.find((o: any) => o.id === targetOptionId);
-            expect(option?.name).toBe('Cross Channel Option');
+            expect(option?.name).toBe('Cross Store Option');
         });
     });
 });

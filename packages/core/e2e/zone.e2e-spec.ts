@@ -40,7 +40,7 @@ function expectUsedAsMarketDefault(response: { result: string; message?: string 
     expect(response.message).toMatch(
         /^The selected Zone cannot be deleted as it (is )?used as a default in the following (Markets|Channels): /,
     );
-    expect(response.message).toContain('__default_channel__');
+    expect(response.message).toContain('default-store');
 }
 
 const updateMarketZonesDocument = graphql(`

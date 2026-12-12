@@ -28,7 +28,7 @@ import {
     createErrorResultGuard,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
@@ -156,8 +156,8 @@ describe('AuthenticationStrategy', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -488,11 +488,13 @@ describe('AuthenticationStrategy', () => {
             await adminClient.asSuperAdmin();
             storeAId = await createTestStore(STORE_A_TOKEN);
             storeBId = await createTestStore(STORE_B_TOKEN);
+            // A Role created in a global request is global
+            adminClient.setSalesChannelToken(null);
             await createRole('ext-global-role');
             // A Role created in a Store's request is owned by that Store
-            adminClient.setChannelToken(STORE_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             await createRole('ext-store-a-role');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         afterAll(async () => {
@@ -860,7 +862,7 @@ describe('AuthenticationStrategy', () => {
             expect(updateCustomer.errorCode).toBe(ErrorCode.EMAIL_ADDRESS_CONFLICT_ERROR);
         });
 
-        describe('in several Channels', () => {
+        describe('in several Stores', () => {
             const SECOND_CHANNEL_TOKEN = 'email-case-second-channel';
             const THIRD_CHANNEL_TOKEN = 'email-case-third-channel';
             const storeIdsByToken = new Map<string, string>();
@@ -881,16 +883,16 @@ describe('AuthenticationStrategy', () => {
             });
 
             afterAll(() => {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             async function createCustomerInChannel(channelToken: string, emailAddress: string) {
-                adminClient.setChannelToken(channelToken);
+                adminClient.setSalesChannelToken(channelToken);
                 const { createCustomer } = await adminClient.query(createCustomerDocument, {
                     input: { firstName: 'Channel', lastName: 'Case', emailAddress: `temp.${emailAddress}` },
                 });
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 customerGuard.assertSuccess(createCustomer);
                 await setStoredEmailAddress(createCustomer, emailAddress);
                 return createCustomer;
@@ -902,20 +904,20 @@ describe('AuthenticationStrategy', () => {
             ) {
                 // Log out first, so that the logout request does not assign the previous User to the Channel
                 await shopClient.asAnonymousUser();
-                shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 const { authenticate } = await shopClient.query(authenticateDocument, {
                     input: { [strategy]: { email: emailAddress } },
                 });
                 // The Customer is assigned to the Channel on the first request of the new session
                 await shopClient.query(getActiveCustomerDocument);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 currentUserGuard.assertSuccess(authenticate);
                 return authenticate;
             }
 
             /** The Customers with the email address which are linked to the Channel's Store. */
             async function getCustomerIdsInChannel(channelToken: string, emailAddress: string) {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 const customers = await getCustomersByEmail(emailAddress);
                 const storeId = storeIdsByToken.get(channelToken)!;
                 const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
@@ -929,9 +931,9 @@ describe('AuthenticationStrategy', () => {
                 return linked;
             }
 
-            it('links a Customer of another Channel and assigns it to the current Channel', async () => {
+            it('links a Customer of another Store and assigns it to the current Store', async () => {
                 const customer = await createCustomerInChannel(
-                    E2E_DEFAULT_CHANNEL_TOKEN,
+                    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                     'Other.Channel@test-domain.com',
                 );
 
@@ -943,7 +945,7 @@ describe('AuthenticationStrategy', () => {
                 ).toEqual([customer.id]);
             });
 
-            it('keeps the other Channels of a linked Customer', async () => {
+            it('keeps the other Stores of a linked Customer', async () => {
                 const customer = await createCustomerInChannel(
                     THIRD_CHANNEL_TOKEN,
                     'Third.Channel@test-domain.com',
@@ -999,7 +1001,7 @@ describe('AuthenticationStrategy', () => {
                 expect(withHistory?.history.items.filter(i => i.data.strategy === strategy)).toHaveLength(1);
             });
 
-            it('lets an unverified external login sign in to another Channel', async () => {
+            it('lets an unverified external login sign in to another Store', async () => {
                 const input = {
                     test_sso_strategy_shop_channel_scoped: {
                         email: 'unverified.channel@test-domain.com',
@@ -1016,18 +1018,21 @@ describe('AuthenticationStrategy', () => {
                 // createCustomerAndUser() again for the identity which is linked already
                 // Log out first, so that the logout request does not assign the previous User to the Channel
                 await shopClient.asAnonymousUser();
-                shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 const { authenticate: second } = await shopClient.query(authenticateDocument, {
                     input: authInput(input),
                 });
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 currentUserGuard.assertSuccess(second);
 
                 expect(second.id).toBe(first.id);
             });
 
-            it('prefers a Customer of the current Channel', async () => {
-                await createCustomerInChannel(E2E_DEFAULT_CHANNEL_TOKEN, 'Current.Channel@test-domain.com');
+            it('prefers a Customer of the current Store', async () => {
+                await createCustomerInChannel(
+                    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+                    'Current.Channel@test-domain.com',
+                );
                 const inSecondChannel = await createCustomerInChannel(
                     SECOND_CHANNEL_TOKEN,
                     'current.channel@test-domain.com',

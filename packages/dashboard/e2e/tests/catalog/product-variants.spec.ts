@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { closePopup } from '../../utils/base-ui-popups.js';
@@ -483,7 +484,7 @@ test.describe('force-remove an in-use option group (#4703)', () => {
                     {
                         productId,
                         sku: 'E2E-FORCE-SM',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [optionId],
                         translations: [{ languageCode: 'en', name: 'E2E Force Remove Product Small' }],
                     },
@@ -614,7 +615,7 @@ test.describe('variants that share a combination after a forced option group rem
                 input: colour.options.map((option: { id: string; code: string }) => ({
                     productId,
                     sku: `E2E-SHARED-${option.code}`,
-                    price: 1000,
+                    prices: [{ currencyCode: 'USD', price: 1000 }],
                     optionIds: [
                         size.options.find((o: { code: string }) => o.code === 'e2e-shared-small').id,
                         option.id,
@@ -867,6 +868,12 @@ test.describe('variant detail option & stock editing (PRD)', () => {
             { productId, optionGroupId },
         );
 
+        // The Product is global, so its stock is given per location: each variant gets a row in
+        // the stock table
+        const { stockLocations } = await client.gql(
+            `query { stockLocations(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        const stockLevels = [{ stockLocationId: stockLocations.items[0].id, stockOnHand: 0 }];
         const variants = await client.gql(
             `mutation ($input: [CreateProductVariantInput!]!) {
                 createProductVariants(input: $input) { id name }
@@ -876,7 +883,8 @@ test.describe('variant detail option & stock editing (PRD)', () => {
                     {
                         productId,
                         sku: 'E2E-VO-SM',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
+                        stockLevels,
                         optionIds: [optionByName.Small],
                         // Distinct own threshold with Store inheritance ON, to prove the input
                         // shows the Store's value while the switch is on and the variant's own
@@ -889,7 +897,8 @@ test.describe('variant detail option & stock editing (PRD)', () => {
                     {
                         productId,
                         sku: 'E2E-VO-MD',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
+                        stockLevels,
                         optionIds: [optionByName.Medium],
                         translations: [{ languageCode: 'en', name: 'E2E Variant Options Product Medium' }],
                     },
@@ -1163,7 +1172,7 @@ test.describe('variant with no option groups', () => {
                     {
                         productId,
                         sku: 'E2E-NOG-1',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [],
                         translations: [{ languageCode: 'en', name: 'E2E No Option Groups Variant' }],
                     },
@@ -1252,7 +1261,7 @@ test.describe('variant update sends only changed fields (OSS-567)', () => {
                     {
                         productId,
                         sku: `OSS567-SEED-${Date.now()}`,
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [],
                         facetValueIds: [facetValueId],
                         translations: [{ languageCode: 'en', name: 'OSS567 Variant' }],
@@ -1420,14 +1429,14 @@ test.describe('two options in a group share a display name', () => {
                     {
                         productId,
                         sku: 'E2E-DUPNAME-A',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [optionIdByCode['e2e-dupname-a'], optionIdByCode['e2e-dupname-red']],
                         translations: [{ languageCode: 'en', name: 'E2E Duplicate Option Name A' }],
                     },
                     {
                         productId,
                         sku: 'E2E-DUPNAME-B',
-                        price: 1000,
+                        prices: [{ currencyCode: 'USD', price: 1000 }],
                         optionIds: [optionIdByCode['e2e-dupname-b'], optionIdByCode['e2e-dupname-red']],
                         translations: [{ languageCode: 'en', name: 'E2E Duplicate Option Name B' }],
                     },
@@ -1616,7 +1625,7 @@ test.describe('purchasable status of variants', () => {
                     lp.getRows().filter({ hasText: name }).getByTestId('purchasable-status'),
                 ).toHaveCount(0);
                 await prompt.click();
-                const defaultStore = page.getByRole('menuitem', { name: 'Default channel' });
+                const defaultStore = page.getByRole('menuitem', { name: 'default-store' });
                 await expect(defaultStore).toBeVisible();
                 await saveScreenshot(page, 'b2a-pick-a-store-prompt');
                 await defaultStore.click();
@@ -1753,7 +1762,8 @@ test.describe('purchasable status of variants', () => {
                 trackInventory: true,
             });
 
-            // Wait for DefaultSearchPlugin to index both variants with their purchasable status
+            // Wait for DefaultSearchPlugin to index both variants with their purchasable status, which
+            // is per Store
             await expect
                 .poll(
                     async () => {
@@ -1768,6 +1778,8 @@ test.describe('purchasable status of variants', () => {
                                         take: 50,
                                     },
                                 },
+
+                                DEFAULT_STORE_SALES_CHANNEL_TOKEN,
                             ),
                             fixtures.gql(
                                 `query ($input: SearchInput!) { search(input: $input) { items { productVariantId } } }`,
@@ -1779,6 +1791,8 @@ test.describe('purchasable status of variants', () => {
                                         take: 50,
                                     },
                                 },
+
+                                DEFAULT_STORE_SALES_CHANNEL_TOKEN,
                             ),
                         ]);
                         const yesIds = yesRes.search.items.map(

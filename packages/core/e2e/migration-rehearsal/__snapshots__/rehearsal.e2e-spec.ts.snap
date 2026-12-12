@@ -2,14 +2,22 @@
 
 exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'b2b_segments' > behaves the same after migrateChannelsFromV3() 1`] = `
 [
+  "global widening of the default Channel administrators: visibleOrders admin:sales / default: 3 order(s) -> 0 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:sales / education: "forbidden" -> 1 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:sales / trade: "forbidden" -> 1 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:sales / wholesale: "forbidden" -> 1 order(s)",
+  "the default Channel's token no longer lists the Orders of other Stores: visibleOrders superadmin / default: 3 order(s) -> 0 order(s)",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["LAMP: shop at 2800","MUG: shop at 350"],"market":"wholesale","salesChannel":"wholesale","seller":null,"store":"wholesale","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["POSTER: shop at 1600"],"market":"trade","salesChannel":"trade","seller":null,"store":"trade","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["TSHIRT: shop at 900"],"market":"education","salesChannel":"education","seller":null,"store":"education","type":"Regular"} -> undefined",
 ]
 `;
 
 exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'regions' > behaves the same after migrateChannelsFromV3() 1`] = `
 [
+  "the default Channel's token no longer lists the Orders of other Stores: visibleOrders superadmin / default: 2 order(s) -> 0 order(s)",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["LAMP: shop at 8000"],"market":"ch","salesChannel":"ch","seller":null,"store":"ch","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["MUG: shop at 500"],"market":"de","salesChannel":"de","seller":null,"store":"de","type":"Regular"} -> undefined",
   "products owned by another Store leave the default Store: storefronts default / products / lamp: {"LAMP":{"currencyCode":"USD","defaultOffer":{"price":4000,"priceWithTax":4800,"sellerId":null},"price":4000,"priceWithTax":4800,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
   "products owned by another Store leave the default Store: storefronts default / totalItems: 4 -> 3",
 ]
@@ -20,7 +28,11 @@ exports[`migration rehearsal: the v3 fixtures behave the same after migrateChann
 exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'tenants' > behaves the same after migrateChannelsFromV3() 1`] = `
 [
   "global widening of the default Channel administrators: visibleOrders admin:platform / acme: "forbidden" -> 1 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:platform / default: 2 order(s) -> 0 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:platform / globex: "forbidden" -> 1 order(s)",
+  "the default Channel's token no longer lists the Orders of other Stores: visibleOrders superadmin / default: 2 order(s) -> 0 order(s)",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["LAMP: shop at 6000"],"market":"globex","salesChannel":"globex","seller":null,"store":"globex","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["MUG: shop at 500"],"market":"acme","salesChannel":"acme","seller":null,"store":"acme","type":"Regular"} -> undefined",
   "products owned by another Store leave the default Store: storefronts default / products / lamp: {"LAMP":{"currencyCode":"USD","defaultOffer":{"price":4000,"priceWithTax":4800,"sellerId":null},"price":4000,"priceWithTax":4800,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
   "products owned by another Store leave the default Store: storefronts default / products / mug: {"MUG":{"currencyCode":"USD","defaultOffer":{"price":500,"priceWithTax":600,"sellerId":null},"price":500,"priceWithTax":600,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
   "products owned by another Store leave the default Store: storefronts default / products / poster: {"POSTER":{"currencyCode":"USD","defaultOffer":{"price":2000,"priceWithTax":2400,"sellerId":null},"price":2000,"priceWithTax":2400,"purchasable":{"isPurchasable":true,"reason":null}}} -> undefined",
@@ -29,4 +41,10 @@ exports[`migration rehearsal: the v3 fixtures behave the same after migrateChann
 ]
 `;
 
-exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'touchpoints' > behaves the same after migrateChannelsFromV3() 1`] = `[]`;
+exports[`migration rehearsal: the v3 fixtures behave the same after migrateChannelsFromV3() > 'touchpoints' > behaves the same after migrateChannelsFromV3() 1`] = `
+[
+  "the default Channel's token no longer lists the Orders of other Stores: visibleOrders superadmin / default: 2 order(s) -> 0 order(s)",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["MUG: shop at 500"],"market":"web","salesChannel":"web","seller":null,"store":"web","type":"Regular"} -> undefined",
+  "the default Channel's token no longer lists the Orders of other Stores: orderDestinations default / <order>: {"aggregateOrder":null,"aggregateStore":null,"lines":["TSHIRT: shop at 1000"],"market":"app","salesChannel":"app","seller":null,"store":"app","type":"Regular"} -> undefined",
+]
+`;

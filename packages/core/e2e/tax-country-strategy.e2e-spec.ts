@@ -5,10 +5,10 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { LanguageCode } from '@vendure/common/lib/generated-types';
 import {
     ChangedPriceHandlingStrategy,
-    Channel,
     Customer,
     defaultTaxCountryCode,
     Injector,
+    Market,
     mergeConfig,
     Order,
     OrderLine,
@@ -31,7 +31,6 @@ import {
     getCustomerListDocument,
     getProductsWithVariantPricesDocument,
     removeCustomersFromGroupDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
     updateTaxRateDocument,
 } from './graphql/shared-definitions';
@@ -42,6 +41,7 @@ import {
     setBillingAddressDocument,
     setShippingAddressDocument,
 } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 
 const B2B_GROUP = 'B2B';
 const B2B_ZONE = 'b2b';
@@ -57,18 +57,18 @@ class TestTaxZoneStrategy implements TaxZoneStrategy {
         this.connection = injector.get(TransactionalConnection);
     }
 
-    async determineTaxZone(ctx: RequestContext, zones: Zone[], channel: Channel, order?: Order) {
+    async determineTaxZone(ctx: RequestContext, zones: Zone[], market: Market, order?: Order): Promise<Zone> {
         if (await this.isBusinessCustomer(ctx, order)) {
             return zones.find(zone => zone.name === B2B_ZONE)!;
         }
-        return channel.defaultTaxZone;
+        return market.defaultTaxZone!;
     }
 
-    async determineTaxCountryCode(ctx: RequestContext, channel: Channel, activeTaxZone: Zone, order?: Order) {
+    async determineTaxCountryCode(ctx: RequestContext, market: Market, activeTaxZone: Zone, order?: Order) {
         if (await this.isBusinessCustomer(ctx, order)) {
             return undefined;
         }
-        return order?.billingAddress?.countryCode || defaultTaxCountryCode(channel, activeTaxZone, order);
+        return order?.billingAddress?.countryCode || defaultTaxCountryCode(market, activeTaxZone, order);
     }
 
     private async isBusinessCustomer(ctx: RequestContext, order?: Order): Promise<boolean> {
@@ -170,9 +170,7 @@ describe('TaxZoneStrategy.determineTaxCountryCode()', () => {
         const { createZone: b2bZone } = await adminClient.query(createZoneDocument, {
             input: { name: B2B_ZONE, memberIds: [] },
         });
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', defaultTaxZoneId: euZone.id },
-        });
+        await updateDefaultMarket(adminClient, 'T_1', { defaultTaxZoneId: euZone.id });
         for (const input of [
             // 22% so that a missing DE country rate shows. The tax-inclusive tests set it to 19%.
             { name: 'eu', zoneId: euZone.id, value: 22 },
@@ -244,14 +242,14 @@ describe('TaxZoneStrategy.determineTaxCountryCode()', () => {
 
     describe('reverse charge, prices include tax', () => {
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: true } });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
             // The entered prices include 19%, the eu zone rate and the DE country rate.
             await adminClient.query(updateTaxRateDocument, { input: { id: euRateId, value: 19 } });
             await updateVariantPrices(11900);
         });
 
         afterAll(async () => {
-            await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: false } });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: false });
         });
 
         it('a consumer keeps the entered gross price', async () => {

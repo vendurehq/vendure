@@ -1,9 +1,7 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
-    Channel,
     Customer,
     CustomerGroup,
     CustomerPool,
@@ -14,13 +12,14 @@ import {
     Store,
     V3Channel,
 } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
     assertCustomerPoolsMigrated,
     assertNoCustomersWithoutPoolToSynchronize,
     runCustomerPoolsMigration,
 } from '@vendure/core/dist/migration-utils/v4_0_customer_pools';
 import { SplitStopPoint } from '@vendure/core/dist/migration-utils/v4_0_customer_pools_split';
-import { E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { QueryRunner, Table } from 'typeorm';
@@ -36,7 +35,8 @@ import {
     v3ChannelFixtures,
 } from './fixtures/v3-channels';
 import { CustomerPoolsMigrationRunner, signInMatrix } from './fixtures/v3-channels/customer-pools-migration';
-import { attemptLoginDocument } from './graphql/shared-definitions';
+import { fixtureLoginDocument } from './fixtures/v3-channels/fixture-definitions';
+import { V3ChannelEntity } from './fixtures/v3-channels/v3-channel-tables';
 import {
     addItemToOrderDocument,
     getActiveCustomerDocument,
@@ -132,7 +132,13 @@ describe('migrateCustomersToPools', () => {
                     customFields: {
                         Customer: [
                             // A list relation custom field, stored in a join table
-                            { name: 'favouriteChannels', type: 'relation', entity: Channel, list: true },
+                            {
+                                name: 'favouriteChannels',
+                                type: 'relation',
+                                entity: V3ChannelEntity,
+                                graphQLType: 'V3FixtureChannel',
+                                list: true,
+                            },
                             // Stored on the Customer's membership row of each Channel
                             { name: 'loyaltyTier', type: 'string', scope: 'store' },
                             // JSON columns, which the copy must keep as they are
@@ -174,7 +180,7 @@ describe('migrateCustomersToPools', () => {
             };
             // One pool per Channel
             const poolForChannel = (channel: V3Channel) =>
-                channel.code === DEFAULT_CHANNEL_CODE ? 'default' : channel.code;
+                channel.code === V3_DEFAULT_CHANNEL_CODE ? 'default' : channel.code;
             let loaded: LoadedFixture;
             let runner: CustomerPoolsMigrationRunner;
             let dryRun: CustomerPoolsMigrationResult;
@@ -220,12 +226,12 @@ describe('migrateCustomersToPools', () => {
                 const ann = await customer('ann@example.com');
                 // Eve shops on the default Channel and on "web"
                 for (const code of [DEFAULT, 'web']) {
-                    shopClient.setChannelToken(loaded.channels[code].token);
+                    shopClient.setSalesChannelToken(loaded.channels[code].token);
                     await shopClient.asUserWithCredentials('eve@example.com', 'test');
                     await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
                 }
                 // A pending password reset of Ann
-                shopClient.setChannelToken(loaded.channels.web.token);
+                shopClient.setSalesChannelToken(loaded.channels.web.token);
                 await shopClient.asAnonymousUser();
                 await shopClient.query(requestPasswordResetDocument, { identifier: 'ann@example.com' });
                 // An address and custom field values of Ann
@@ -243,7 +249,7 @@ describe('migrateCustomersToPools', () => {
                     `,
                     { id: ann.id },
                 );
-                await updateAnn(E2E_DEFAULT_CHANNEL_TOKEN, {
+                await updateAnn(E2E_DEFAULT_SALES_CHANNEL_TOKEN, {
                     favouriteChannelsIds: [loaded.channels.web.id, loaded.channels.app.id],
                     loyaltyTier: 'tier-default',
                     profile,
@@ -314,7 +320,7 @@ describe('migrateCustomersToPools', () => {
             }
 
             async function updateAnn(token: string, customFields: Record<string, unknown>) {
-                loaded.adminClient.setChannelToken(token);
+                loaded.adminClient.setSalesChannelToken(token);
                 await loaded.adminClient.query(
                     gql`
                         mutation ($id: ID!, $customFields: UpdateCustomerCustomFieldsInput) {
@@ -327,7 +333,7 @@ describe('migrateCustomersToPools', () => {
                     `,
                     { id: (await customer('ann@example.com')).id, customFields },
                 );
-                loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                loaded.adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
 
             async function customer(emailAddress: string) {
@@ -361,9 +367,9 @@ describe('migrateCustomersToPools', () => {
 
             async function login(code: string, emailAddress: string) {
                 const { shopClient } = loaded;
-                shopClient.setChannelToken(loaded.channels[code].token);
+                shopClient.setSalesChannelToken(loaded.channels[code].token);
                 await shopClient.asAnonymousUser();
-                const { login: loginResult } = await shopClient.query(attemptLoginDocument, {
+                const { login: loginResult } = await shopClient.query(fixtureLoginDocument, {
                     username: emailAddress,
                     password: 'test',
                 });
@@ -596,7 +602,7 @@ describe('migrateCustomersToPools', () => {
 
             it('a session is anonymous on a Channel of another pool', async () => {
                 await login('web', 'ann@example.com');
-                loaded.shopClient.setChannelToken(loaded.channels.app.token);
+                loaded.shopClient.setSalesChannelToken(loaded.channels.app.token);
                 const { activeCustomer } = await loaded.shopClient.query(getActiveCustomerDocument);
                 expect(activeCustomer).toBeNull();
             });
@@ -634,7 +640,7 @@ describe('migrateCustomersToPools', () => {
 
             it('copies list relation custom fields, and keeps the Store-scoped values of each Channel', async () => {
                 const annOn = async (code: string) => {
-                    loaded.adminClient.setChannelToken(loaded.channels[code].token);
+                    loaded.adminClient.setSalesChannelToken(loaded.channels[code].token);
                     const { customers } = await loaded.adminClient.query(gql`
                         query {
                             customers(options: { filter: { emailAddress: { eq: "ann@example.com" } } }) {
@@ -656,10 +662,12 @@ describe('migrateCustomersToPools', () => {
                             }
                         }
                     `);
-                    loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                    loaded.adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                     return customers.items.map((c: any) => ({
                         tier: c.customFields.loyaltyTier,
-                        favourites: c.customFields.favouriteChannels.map((ch: Channel) => ch.code).sort(),
+                        favourites: c.customFields.favouriteChannels
+                            .map((ch: { code: string }) => ch.code)
+                            .sort(),
                         profile: c.customFields.profile,
                         badges: c.customFields.badges,
                     }));

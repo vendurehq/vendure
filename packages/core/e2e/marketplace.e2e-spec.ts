@@ -47,7 +47,7 @@ import {
     User,
     Zone,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import { MultivendorSellerStrategy } from 'dev-server/example-plugins/multivendor-plugin/config/mv-order-seller-strategy';
 import { multivendorShippingEligibilityChecker } from 'dev-server/example-plugins/multivendor-plugin/config/mv-shipping-eligibility-checker';
 import { MULTIVENDOR_PLUGIN_OPTIONS } from 'dev-server/example-plugins/multivendor-plugin/constants';
@@ -66,7 +66,6 @@ import {
     createTaxRateDocument,
     deleteShippingMethodDocument,
     getCountryListDocument,
-    updateProductDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
@@ -127,16 +126,43 @@ const listingCustomFieldsDocument = gql`
     }
 `;
 
+const storeDefaultSalesChannelDocument = graphql(`
+    query MarketplaceStoreDefaultSalesChannel($id: ID!) {
+        store(id: $id) {
+            id
+            defaultSalesChannel {
+                id
+            }
+        }
+    }
+`);
+
 const createOwnedProductDocument = graphql(`
     mutation MarketplaceCreateOwnedProduct($input: CreateProductInput!) {
         createProduct(input: $input) {
             id
-            enabledInChannel
             owner {
                 kind
                 storeId
                 sellerId
             }
+        }
+    }
+`);
+
+// A global context has no currency, so the shared ProductVariant fragment cannot be read there
+const createLeanProductVariantsDocument = graphql(`
+    mutation MarketplaceCreateLeanProductVariants($input: [CreateProductVariantInput!]!) {
+        createProductVariants(input: $input) {
+            id
+        }
+    }
+`);
+
+const updateLeanProductDocument = graphql(`
+    mutation MarketplaceUpdateLeanProduct($input: UpdateProductInput!) {
+        updateProduct(input: $input) {
+            id
         }
     }
 `);
@@ -718,8 +744,19 @@ describe('Marketplace', () => {
         shopClient.setSalesChannelToken(token);
     }
 
+    async function defaultSalesChannelIdOf(storeId: string) {
+        const { store } = await adminClient.query(storeDefaultSalesChannelDocument, { id: storeId });
+        return store!.defaultSalesChannel.id;
+    }
+
+    /** Admin API requests in a global context, and Shop API requests to the default SalesChannel. */
+    function asGlobal() {
+        adminClient.setSalesChannelToken(null);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+    }
+
     async function asStoreAdmin(email: string, permissions: Permission[], storeId: string) {
-        asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+        asGlobal();
         await adminClient.asSuperAdmin();
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: { code: `role-${email}`, description: email, permissions },
@@ -818,7 +855,7 @@ describe('Marketplace', () => {
         });
 
         it('a seller in two Stores is approved in one and pending in the other', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: m.kettle.variantId, storeId: m.outlet.id, sellerId: m.acme.id },
             });
@@ -850,7 +887,7 @@ describe('Marketplace', () => {
         });
 
         it('approving needs ApproveListing in the Listing Store', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const outletListing = requireItem(
                 (await listingsOf(m.acme.id)).find(l => l.storeId === m.outlet.id),
             );
@@ -919,7 +956,7 @@ describe('Marketplace', () => {
         });
 
         it('a Listing is unique per variant, Store and Seller, also with no Seller', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await expectThrows(
                 () =>
                     adminClient.query(createListingDocument, {
@@ -944,7 +981,7 @@ describe('Marketplace', () => {
         });
 
         it("a Seller can't list another Seller's Product", async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { createProduct } = await adminClient.query(createOwnedProductDocument, {
                 input: {
                     owner: { kind: OwnerKind.SELLER, sellerId: m.bolt.id },
@@ -958,7 +995,7 @@ describe('Marketplace', () => {
                     ],
                 },
             });
-            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+            const { createProductVariants } = await adminClient.query(createLeanProductVariantsDocument, {
                 input: [
                     {
                         productId: createProduct.id,
@@ -981,7 +1018,7 @@ describe('Marketplace', () => {
         });
 
         it('a Listing has its own custom fields, apart from the Store values of the variant', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: {
                     productVariantId: m.kettle.variantId,
@@ -994,7 +1031,7 @@ describe('Marketplace', () => {
             await adminClient.query(updateProductVariantsDocument, {
                 input: [{ id: m.kettle.variantId, customFields: { storeNote: 'aisle 4' } }],
             });
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { listing } = await adminClient.query<{ listing: { customFields: unknown } | null }>(
                 listingCustomFieldsDocument,
                 { id: createListing.id },
@@ -1034,7 +1071,7 @@ describe('Marketplace', () => {
         }
 
         it('a global admin creates a Product owned by a Seller, which the shop does not sell', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             const { createProduct } = await adminClient.query(createOwnedProductDocument, {
                 input: {
@@ -1054,16 +1091,21 @@ describe('Marketplace', () => {
                 storeId: null,
                 sellerId: m.acme.id,
             });
-            expect(createProduct.enabledInChannel).toBe(false);
-            await expectThrows(
-                () =>
-                    adminClient.query(updateProductEnabledDocument, {
-                        input: { id: createProduct.id, enabledInChannel: true },
-                    }),
-                'A Product owned by a Seller is sold only through its Seller',
-            );
+            // Until it has an approved Listing, the default Store cannot even see the Product, so it cannot enable it
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            try {
+                await expectThrows(
+                    () =>
+                        adminClient.query(updateProductEnabledDocument, {
+                            input: { id: createProduct.id, enabledInChannel: true },
+                        }),
+                    'No Product with the id',
+                );
+            } finally {
+                adminClient.setSalesChannelToken(null);
+            }
             // Its base price is written to the Seller's base list in the currency
-            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+            const { createProductVariants } = await adminClient.query(createLeanProductVariantsDocument, {
                 input: [
                     {
                         productId: createProduct.id,
@@ -1089,7 +1131,7 @@ describe('Marketplace', () => {
         });
 
         it("a Seller's Product is not assigned to a Store, so the shop gets no price or Listing there", async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             await expectThrows(
                 () =>
@@ -1100,7 +1142,7 @@ describe('Marketplace', () => {
                             status: StoreListingStatus.LISTED,
                         },
                     }),
-                'A Seller-owned entity cannot be assigned to a Channel',
+                'A Seller-owned entity cannot be added to a Store',
             );
             await expectThrows(
                 () =>
@@ -1111,7 +1153,7 @@ describe('Marketplace', () => {
                             status: StoreListingStatus.LISTED,
                         },
                     }),
-                'A Seller-owned entity cannot be assigned to a Channel',
+                'A Seller-owned entity cannot be added to a Store',
             );
             expect(await shopRowsInMegaMart(toaster.variantId)).toEqual({ listings: 0, prices: 0 });
         });
@@ -1126,7 +1168,7 @@ describe('Marketplace', () => {
             const variantId = numericId(toaster.variantId);
             const storeCtx = await requestContextService.create({
                 apiType: 'admin',
-                channelOrToken: m.megaMart.token,
+                salesChannelToken: m.megaMart.token,
                 user: superAdmin,
             });
             await expect(basePriceService.setPrice(storeCtx, variantId, { price: 100 })).rejects.toThrow(
@@ -1145,7 +1187,7 @@ describe('Marketplace', () => {
         });
 
         it('a Seller sells its own Product in a Store through its approved Listing alone', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: toaster.variantId, storeId: m.megaMart.id, sellerId: m.acme.id },
@@ -1172,7 +1214,7 @@ describe('Marketplace', () => {
             });
             expect(pendingProduct).toBeNull();
 
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.query(setListingStatusDocument, {
                 id: createListing.id,
                 status: ListingStatus.APPROVED,
@@ -1199,7 +1241,7 @@ describe('Marketplace', () => {
         });
 
         it("approving a Listing checks the Product's slugs in the Store, and a Seller offer needs the Seller's price", async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             const { createProduct } = await adminClient.query(createOwnedProductDocument, {
                 input: {
@@ -1214,7 +1256,7 @@ describe('Marketplace', () => {
                     ],
                 },
             });
-            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+            const { createProductVariants } = await adminClient.query(createLeanProductVariantsDocument, {
                 input: [
                     {
                         productId: createProduct.id,
@@ -1234,7 +1276,7 @@ describe('Marketplace', () => {
                     ],
                 },
             });
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { createListing } = await adminClient.query(createListingDocument, {
                 input: { productVariantId: variantId, storeId: m.megaMart.id, sellerId: m.acme.id },
             });
@@ -1244,10 +1286,10 @@ describe('Marketplace', () => {
                         id: createListing.id,
                         status: ListingStatus.APPROVED,
                     }),
-                'The target channel already uses these slugs: acme-lamp',
+                'The target Store already uses these slugs: acme-lamp',
             );
 
-            await adminClient.query(updateProductDocument, {
+            await adminClient.query(updateLeanProductDocument, {
                 input: {
                     id: createProduct.id,
                     translations: [{ languageCode: LanguageCode.en, name: 'Acme Lamp', slug: 'acme-lamp-2' }],
@@ -1276,7 +1318,7 @@ describe('Marketplace', () => {
             });
             expect(unpricedProduct).toEqual(expect.objectContaining({ id: createProduct.id, variants: [] }));
 
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.query(upsertEntriesDocument, {
                 priceListId: m.acme.baseListId,
                 entries: [{ productVariantId: variantId, type: PriceListEntryType.FIXED_PRICE, price: 3900 }],
@@ -1286,7 +1328,7 @@ describe('Marketplace', () => {
         });
 
         it('a Seller has no base list in a currency until it creates one', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { createProduct } = await adminClient.query(createOwnedProductDocument, {
                 input: {
                     owner: { kind: OwnerKind.SELLER, sellerId: m.acme.id },
@@ -1338,7 +1380,7 @@ describe('Marketplace', () => {
         });
 
         it('a ProductOptionGroup and a StockLocation can be owned by a Seller', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { createProductOptionGroup } = await adminClient.query(createOptionGroupDocument, {
                 input: {
                     code: 'acme-colour',
@@ -1394,7 +1436,7 @@ describe('Marketplace', () => {
                     }),
                 'No StockLocation with the id',
             );
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             const { stockLocation: unchanged } = await adminClient.query(stockLocationDocument, {
                 id: m.acme.stockLocationId,
@@ -1405,7 +1447,7 @@ describe('Marketplace', () => {
         it('a Seller offer is served by its own locations, and the shop offer by the Store', async () => {
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'admin', channelOrToken: m.megaMart.token });
+                .create({ apiType: 'admin', salesChannelToken: m.megaMart.token });
             const stockLocationService = server.app.get(StockLocationService);
             const offer = (sellerId: string | null) =>
                 stockLocationService.getOfferStockLocationIds(ctx, {
@@ -1427,7 +1469,7 @@ describe('Marketplace', () => {
 
     describe('Seller price lists', () => {
         it('a Seller has one base list per currency, and only a Seller marks one', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await expectThrows(
                 () =>
                     adminClient.query(createPriceListDocument, {
@@ -1459,7 +1501,7 @@ describe('Marketplace', () => {
         });
 
         it("a Seller list can't price another Seller's Product", async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { createProduct } = await adminClient.query(createOwnedProductDocument, {
                 input: {
                     owner: { kind: OwnerKind.SELLER, sellerId: m.bolt.id },
@@ -1473,7 +1515,7 @@ describe('Marketplace', () => {
                     ],
                 },
             });
-            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+            const { createProductVariants } = await adminClient.query(createLeanProductVariantsDocument, {
                 input: [
                     {
                         productId: createProduct.id,
@@ -1499,7 +1541,7 @@ describe('Marketplace', () => {
         });
 
         it('a Seller reaches the SalesChannels and customers of the Stores it sells in', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const sellerList = (code: string, sellerId: string, type: string, targetId: string) =>
                 adminClient.query(createPriceListDocument, {
                     input: {
@@ -1510,9 +1552,8 @@ describe('Marketplace', () => {
                         targets: [{ type, targetId }],
                     },
                 });
-            // MegaMart's default SalesChannel has the id of its Channel
-            const megaMartSalesChannel = m.megaMart.id;
-            const outletSalesChannel = m.outlet.id;
+            const megaMartSalesChannel = await defaultSalesChannelIdOf(m.megaMart.id);
+            const outletSalesChannel = await defaultSalesChannelIdOf(m.outlet.id);
             const created = await sellerList('acme-pos', m.acme.id, 'salesChannel', megaMartSalesChannel);
             expect(created.createPriceList.owner).toEqual({ kind: OwnerKind.SELLER, sellerId: m.acme.id });
             // Bolt is not approved in the Outlet
@@ -1524,7 +1565,7 @@ describe('Marketplace', () => {
             const { createCustomer } = await adminClient.query(createCustomerDocument, {
                 input: { firstName: 'Mega', lastName: 'Buyer', emailAddress: 'buyer@megamart.test' },
             });
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const customerId = (createCustomer as { id: string }).id;
             await sellerList('acme-buyer', m.acme.id, 'customer', customerId);
             // The default Store's customer is not in a Store Acme sells in
@@ -1556,7 +1597,7 @@ describe('Marketplace', () => {
         }
 
         beforeAll(async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             await setStock(m.kettle.variantId, m.acme.stockLocationId, 10);
             await setStock(m.kettle.variantId, m.bolt.stockLocationId, 10);
@@ -1619,7 +1660,7 @@ describe('Marketplace', () => {
         // RFC section 7, "A buyer with a contract on a marketplace": the operator sells a drill at
         // 100, a partner Seller at 95, and the partner gives a buyer a contract price of 80
         it('a buyer with a contract with a Seller gets the contract price of that Seller', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             const { createProduct } = await adminClient.query(createOwnedProductDocument, {
                 input: {
@@ -1628,6 +1669,8 @@ describe('Marketplace', () => {
                     ],
                 },
             });
+            // The variants' prices and currency are read in a Store
+            asStore(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
                 input: [
                     {
@@ -1639,6 +1682,7 @@ describe('Marketplace', () => {
             });
             const drillId = requireItem(createProductVariants[0]).id;
             drill = { productId: createProduct.id, variantId: drillId };
+            asGlobal();
             await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     productIds: [createProduct.id],
@@ -1651,7 +1695,7 @@ describe('Marketplace', () => {
                 input: [{ id: drillId, price: 10000 }],
             });
             // The partner is Acme: its base price is 95, with stock
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.query(upsertEntriesDocument, {
                 priceListId: m.acme.baseListId,
                 entries: [{ productVariantId: drillId, type: PriceListEntryType.FIXED_PRICE, price: 9500 }],
@@ -1671,7 +1715,7 @@ describe('Marketplace', () => {
                 password: 'test',
             });
             const customerId = (createCustomer as { id: string }).id;
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { createPriceList } = await adminClient.query(createPriceListDocument, {
                 input: {
                     owner: { kind: OwnerKind.SELLER, sellerId: m.acme.id },
@@ -1726,7 +1770,7 @@ describe('Marketplace', () => {
         it('the buy box of a buyer compares buyer prices, also when they reverse the catalog order', async () => {
             // Bolt offers the drill at 90: cheaper than Acme's 95 in the catalog, dearer than the
             // buyer's contract price of 80 with Acme
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             await adminClient.query(upsertEntriesDocument, {
                 priceListId: m.bolt.baseListId,
@@ -1803,7 +1847,7 @@ describe('Marketplace', () => {
         async function lineVariantPrices(token: string, id: string) {
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'shop', channelOrToken: token });
+                .create({ apiType: 'shop', salesChannelToken: token });
             const order = requireItem(await server.app.get(OrderService).findOne(ctx, numericId(id)));
             return order.lines.map(line => line.productVariant.priceWithTax);
         }
@@ -1814,7 +1858,7 @@ describe('Marketplace', () => {
             // MegaMart's own warehouse, for the shop's offer
             const megaMartCtx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'admin', channelOrToken: m.megaMart.token });
+                .create({ apiType: 'admin', salesChannelToken: m.megaMart.token });
             const megaMartLocation = await server.app
                 .get(StockLocationService)
                 .create(megaMartCtx, { name: 'MegaMart warehouse' });
@@ -1864,7 +1908,7 @@ describe('Marketplace', () => {
         });
 
         it('a Seller with no Listing of the variant in the Store does not sell it', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { createSeller } = await adminClient.query(createSellerDocument, {
                 input: { name: 'Unlisted' },
             });
@@ -1886,7 +1930,7 @@ describe('Marketplace', () => {
         it("a Seller's line is allocated from the Seller's own warehouse", async () => {
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'shop', channelOrToken: m.megaMart.token });
+                .create({ apiType: 'shop', salesChannelToken: m.megaMart.token });
             const lines = await server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(OrderLine)
@@ -1905,7 +1949,7 @@ describe('Marketplace', () => {
         it("the split gives each Seller an Order in MegaMart's Store, and keeps the shop's line on the aggregate", async () => {
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'shop', channelOrToken: m.megaMart.token });
+                .create({ apiType: 'shop', salesChannelToken: m.megaMart.token });
             const order = requireItem(await server.app.get(OrderService).findOne(ctx, numericId(orderId)));
             const sellerOrders = await server.app.get(OrderSplitter).createSellerOrders(ctx, order);
 
@@ -1931,7 +1975,7 @@ describe('Marketplace', () => {
 
         it('a Seller sells a variant that the Store does not carry itself, at its own price', async () => {
             // The Outlet does not sell the kettle; Acme's Listing there was left PENDING above
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const outletListing = requireItem(
                 (await listingsOf(m.acme.id)).find(l => l.storeId === m.outlet.id),
             );
@@ -1997,7 +2041,7 @@ describe('Marketplace', () => {
 
         beforeAll(async () => {
             // Country rates for the kettle's tax category: Austria 13% and the United Kingdom 7%
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             const { productVariant } = await adminClient.query(variantTaxCategoryDocument, {
                 id: m.kettle.variantId,
@@ -2024,7 +2068,7 @@ describe('Marketplace', () => {
 
         afterAll(async () => {
             // Acme's lines are taxed at the Store's rates again in the suites below
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             await adminClient.query(updateSellerTaxOriginDocument, {
                 input: {
@@ -2039,7 +2083,7 @@ describe('Marketplace', () => {
         });
 
         it('a Seller has a country, and a tax origin per Market that overrides it there', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { updateSeller } = await adminClient.query(updateSellerTaxOriginDocument, {
                 input: {
                     id: m.acme.id,
@@ -2077,7 +2121,7 @@ describe('Marketplace', () => {
         });
 
         it('removing the override taxes the line from the Seller country again', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             const { updateSeller } = await adminClient.query(updateSellerTaxOriginDocument, {
                 input: { id: m.acme.id, taxOrigins: [{ marketId: m.outlet.id, countryCode: null }] },
             });
@@ -2090,7 +2134,7 @@ describe('Marketplace', () => {
         });
 
         it('a country code must be the code of a Country, and a Market is given once', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await expectThrows(
                 () =>
                     adminClient.query(updateSellerTaxOriginDocument, {
@@ -2116,7 +2160,7 @@ describe('Marketplace', () => {
         });
 
         it("a Store admin sets and reads the tax origins of its own Store's Markets only", async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             await adminClient.query(updateSellerTaxOriginDocument, {
                 input: { id: m.acme.id, taxOrigins: [{ marketId: m.outlet.id, countryCode: 'GB' }] },
@@ -2152,7 +2196,7 @@ describe('Marketplace', () => {
                 'You are not currently authorized to perform this action',
             );
 
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             const { seller } = await adminClient.query(sellerTaxOriginDocument, { id: m.acme.id });
             expect(requireItem(seller).taxOrigins).toEqual([
@@ -2162,7 +2206,7 @@ describe('Marketplace', () => {
         });
 
         it('does not let a Store 1 admin approve or pause a Listing in another Store', async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             const pendingListings = await listingsOf(m.acme.id);
             const megaMartListing = requireItem(pendingListings.find(l => l.storeId === m.megaMart.id));
@@ -2172,7 +2216,8 @@ describe('Marketplace', () => {
                 [Permission.ReadProduct, Permission.ApproveListing, Permission.UpdateListing],
                 'T_1',
             );
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            // The administrator acts in their own Store, where the Listing of another Store is not found
+            asStore(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await expectThrows(
                 () =>
                     adminClient.query(setListingStatusDocument, {
@@ -2181,7 +2226,7 @@ describe('Marketplace', () => {
                     }),
                 `No Listing with the id "${numericId(megaMartListing.id)}" could be found`,
             );
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             const after = (await listingsOf(m.acme.id)).find(l => l.id === megaMartListing.id);
             expect(after?.status).toBe(megaMartListing.status);
@@ -2201,7 +2246,7 @@ describe('Marketplace', () => {
         }
 
         async function setAcmeCountry(countryCode: string | null) {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             await adminClient.query(updateSellerTaxOriginDocument, {
                 input: {
@@ -2315,7 +2360,7 @@ describe('Marketplace', () => {
                     { code: 'megamart-origin-rate', priceWithTax: 1200 },
                 ]);
             } finally {
-                asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+                asGlobal();
                 await adminClient.query(deleteShippingMethodDocument, { id: acmeMethod.id });
                 asStore(m.megaMart.token);
                 await adminClient.query(deleteShippingMethodDocument, { id: storeMethod.id });
@@ -2327,7 +2372,7 @@ describe('Marketplace', () => {
         let megaMartMethodId: string;
 
         beforeAll(async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             // Acme's own method, created by a global admin with Acme as its owner
             await adminClient.query(createShippingMethodDocument, {
@@ -2463,7 +2508,7 @@ describe('Marketplace', () => {
         const promotionIds: string[] = [];
 
         beforeAll(async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             // Acme's "€10 off over €50", created by a global admin with Acme as its owner
             const { createPromotion } = await adminClient.query(createPromotionDocument, {
@@ -2480,7 +2525,7 @@ describe('Marketplace', () => {
         });
 
         afterAll(async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             for (const id of promotionIds) {
                 await adminClient.query(deletePromotionDocument, { id });
@@ -2579,7 +2624,7 @@ describe('Marketplace', () => {
             const { activeOrder } = await shopClient.query(shopOrderDiscountsDocument);
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'shop', channelOrToken: m.megaMart.token });
+                .create({ apiType: 'shop', salesChannelToken: m.megaMart.token });
             const order = requireItem(
                 await server.app.get(OrderService).findOne(ctx, numericId(requireItem(activeOrder).id)),
             );
@@ -2608,7 +2653,7 @@ describe('Marketplace', () => {
         }
 
         beforeAll(async () => {
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
         });
 
@@ -2711,7 +2756,7 @@ describe('Marketplace', () => {
             orderOptions.orderSellerStrategy = sellerStrategy;
 
             // Each Seller's own method, with the plugin's checker, as the plugin creates them
-            asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+            asGlobal();
             await adminClient.asSuperAdmin();
             for (const [code, seller] of [
                 ['acme-mv-shipping', m.acme],
@@ -2818,7 +2863,7 @@ describe('Marketplace', () => {
         it("splits the Order into a seller Order per Seller in MegaMart's Store, with the Seller's method", async () => {
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'shop', channelOrToken: m.megaMart.token });
+                .create({ apiType: 'shop', salesChannelToken: m.megaMart.token });
             const order = requireItem(await server.app.get(OrderService).findOne(ctx, numericId(orderId)));
             const created = await server.app.get(OrderSplitter).createSellerOrders(ctx, order);
             const sellerOrders = await server.app

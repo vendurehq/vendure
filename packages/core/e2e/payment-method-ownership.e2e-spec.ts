@@ -4,7 +4,6 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
-    Channel,
     DefaultOrderPlacedStrategy,
     mergeConfig,
     migratePaymentMethodOwners,
@@ -18,10 +17,11 @@ import {
     createMarket,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
+import { QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addItemToOrderDocument } from './graphql/shop-definitions';
@@ -138,6 +138,62 @@ function methodInput(code: string, account: string) {
     };
 }
 
+const V3_ASSIGNMENT_TABLE = 'payment_method_channels_channel';
+
+/**
+ * Creates the tables of a v3 database which migratePaymentMethodOwners() reads: the `channel` table,
+ * which the v4 schema no longer has, and the join table of a PaymentMethod's `channels` relation.
+ * A Channel has the id of its Store.
+ */
+async function createV3Tables(
+    queryRunner: QueryRunner,
+    channels: Array<[id: number, code: string]>,
+    assignments: Array<[paymentMethodId: number, channelId: number]>,
+) {
+    await queryRunner.createTable(
+        new Table({
+            name: 'channel',
+            columns: [
+                { name: 'id', type: 'int', isPrimary: true },
+                { name: 'code', type: 'varchar', length: '255' },
+                // The migration orders a method's Channels by createdAt
+                { name: 'createdAt', type: 'timestamp', default: 'CURRENT_TIMESTAMP' },
+            ],
+        }),
+    );
+    await queryRunner.createTable(
+        new Table({
+            name: V3_ASSIGNMENT_TABLE,
+            columns: [
+                { name: 'paymentMethodId', type: 'int', isPrimary: true },
+                { name: 'channelId', type: 'int', isPrimary: true },
+            ],
+        }),
+    );
+    for (const [id, code] of channels) {
+        await queryRunner.query(`INSERT INTO channel (id, code) VALUES (${id}, '${code}')`);
+    }
+    for (const [paymentMethodId, channelId] of assignments) {
+        await queryRunner.query(
+            `INSERT INTO ${V3_ASSIGNMENT_TABLE} VALUES (${paymentMethodId}, ${channelId})`,
+        );
+    }
+}
+
+async function dropV3Tables(queryRunner: QueryRunner) {
+    await queryRunner.dropTable(V3_ASSIGNMENT_TABLE, true);
+    await queryRunner.dropTable('channel', true);
+}
+
+/** The ids of the Channels which the PaymentMethod is assigned to, in the v3 join table. */
+async function v3ChannelIdsOf(queryRunner: QueryRunner, paymentMethodId: unknown): Promise<string[]> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const rows: Array<{ channelId: number }> = await queryRunner.query(
+        `SELECT ${esc('channelId')} FROM ${V3_ASSIGNMENT_TABLE} WHERE ${esc('paymentMethodId')} = ${Number(paymentMethodId)}`,
+    );
+    return rows.map(row => `T_${row.channelId}`).sort();
+}
+
 describe('PaymentMethod owners and Market restriction', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
@@ -199,7 +255,7 @@ describe('PaymentMethod owners and Market restriction', () => {
                 translations: [{ languageCode: LanguageCode.en, name: 'Store B shipping' }],
             },
         });
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -219,7 +275,7 @@ describe('PaymentMethod owners and Market restriction', () => {
         });
         expect(createPaymentMethod.owner.storeId).toBe(storeBId);
 
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { createPaymentMethod: own } = await adminClient.query(CREATE_METHOD, {
             input: methodInput('shared', 'default'),
         });
@@ -227,7 +283,7 @@ describe('PaymentMethod owners and Market restriction', () => {
         expect(own.owner.storeId).toBe(defaultStoreId);
 
         expect(await methodCodes(STORE_B_TOKEN)).toEqual(['b-only']);
-        expect(await methodCodes(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual(['shared']);
+        expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
         adminClient.setSalesChannelToken(STORE_B_TOKEN);
         const { paymentMethods } = await adminClient.query(METHODS);
         expect(paymentMethods.items.map((m: any) => m.code)).toEqual(['b-only']);
@@ -244,7 +300,7 @@ describe('PaymentMethod owners and Market restriction', () => {
     });
 
     it('offers a restricted method in its Markets only', async () => {
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const de = await createMarket(adminClient, {
             storeId: defaultStoreId,
             code: 'de',
@@ -261,9 +317,9 @@ describe('PaymentMethod owners and Market restriction', () => {
         expect(updatePaymentMethod.markets).toEqual([{ code: 'de' }]);
 
         shopClient.setMarketCode('de');
-        expect(await methodCodes(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual(['shared']);
+        expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual(['shared']);
         shopClient.setMarketCode('at');
-        expect(await methodCodes(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([]);
+        expect(await methodCodes(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toEqual([]);
         shopClient.setMarketCode(null);
 
         const { deleteMarket } = await adminClient.query(DELETE_MARKET, { id: de.id });
@@ -275,37 +331,40 @@ describe('PaymentMethod owners and Market restriction', () => {
     it('copies a shared v3 method per Store, and each storefront pays with its own', async () => {
         // Back to the v3 state: no owner, assigned to both Channels
         const connection = server.app.get(TransactionalConnection);
-        await connection.rawConnection
-            .createQueryBuilder()
-            .relation(PaymentMethod, 'channels')
-            .of(Number(sharedId.replace('T_', '')))
-            .add(Number(storeBId.replace('T_', '')));
-        await connection.rawConnection
-            .getRepository(PaymentMethod)
-            .createQueryBuilder()
-            .update()
-            .set({ ownerStoreId: null })
-            .execute();
-        const queryRunner = connection.rawConnection.createQueryRunner();
         const repository = connection.rawConnection.getRepository(PaymentMethod);
-        const result = await migratePaymentMethodOwners(queryRunner);
-        expect(result.copies.map(c => c.code)).toEqual(['shared']);
-        expect(await migratePaymentMethodOwners(queryRunner)).toEqual({ migrated: 0, copies: [] });
-        await queryRunner.release();
-
-        const [{ originalId, copyId }] = result.copies;
-        const [original, copy] = await Promise.all(
-            [originalId, copyId].map(id =>
-                repository.findOneOrFail({ where: { id }, relations: { channels: true } }),
-            ),
+        await repository.createQueryBuilder().update().set({ ownerStoreId: null }).execute();
+        const queryRunner = connection.rawConnection.createQueryRunner();
+        const numeric = (id: string) => Number(id.replace('T_', ''));
+        await createV3Tables(
+            queryRunner,
+            [
+                [numeric(defaultStoreId), '__default_channel__'],
+                [numeric(storeBId), 'payment-b'],
+            ],
+            [
+                [numeric(sharedId), numeric(defaultStoreId)],
+                [numeric(sharedId), numeric(storeBId)],
+            ],
         );
-        const names = (method: PaymentMethod) => method.translations.map(t => [t.languageCode, t.name]);
-        expect(names(copy)).toEqual(names(original));
-        expect(copy.customFields).toEqual(original.customFields);
-        const channelIds = (method: PaymentMethod) => method.channels.map(c => `T_${String(c.id)}`).sort();
-        // Store B's assignment moved to the copy, and both keep the default Channel's
-        expect(channelIds(original)).toEqual([defaultStoreId]);
-        expect(channelIds(copy)).toEqual([defaultStoreId, storeBId].sort());
+        try {
+            const result = await migratePaymentMethodOwners(queryRunner);
+            expect(result.copies.map(c => c.code)).toEqual(['shared']);
+            expect(await migratePaymentMethodOwners(queryRunner)).toEqual({ migrated: 0, copies: [] });
+
+            const [{ originalId, copyId }] = result.copies;
+            const [original, copy] = await Promise.all(
+                [originalId, copyId].map(id => repository.findOneOrFail({ where: { id } })),
+            );
+            const names = (method: PaymentMethod) => method.translations.map(t => [t.languageCode, t.name]);
+            expect(names(copy)).toEqual(names(original));
+            expect(copy.customFields).toEqual(original.customFields);
+            // Store B's assignment moved to the copy, and both keep the default Channel's
+            expect(await v3ChannelIdsOf(queryRunner, original.id)).toEqual([defaultStoreId]);
+            expect(await v3ChannelIdsOf(queryRunner, copy.id)).toEqual([defaultStoreId, storeBId].sort());
+        } finally {
+            await dropV3Tables(queryRunner);
+            await queryRunner.release();
+        }
 
         adminClient.setSalesChannelToken(STORE_B_TOKEN);
         const { paymentMethods } = await adminClient.query(METHODS);
@@ -320,7 +379,7 @@ describe('PaymentMethod owners and Market restriction', () => {
         });
 
         for (const [token, account, customer] of [
-            [E2E_DEFAULT_CHANNEL_TOKEN, 'default', 0],
+            [E2E_DEFAULT_SALES_CHANNEL_TOKEN, 'default', 0],
             [STORE_B_TOKEN, 'b', 1],
         ] as const) {
             shopClient.setSalesChannelToken(token);
@@ -358,71 +417,69 @@ describe('PaymentMethod owners and Market restriction', () => {
                 code: 'no-channel',
                 enabled: true,
                 handler: { code: accountHandler.code, args: [{ name: 'account', value: 'x' }] },
-                channels: [],
                 translations: [],
             }),
         );
         const queryRunner = connection.rawConnection.createQueryRunner();
-        const result = await migratePaymentMethodOwners(queryRunner);
-        await queryRunner.release();
-
-        expect(result).toEqual({ migrated: 1, copies: [] });
-        const migrated = await repository.findOneOrFail({
-            where: { id: orphan.id },
-            relations: { channels: true },
-        });
+        try {
+            await createV3Tables(
+                queryRunner,
+                [[Number(defaultStoreId.replace('T_', '')), '__default_channel__']],
+                [],
+            );
+            const result = await migratePaymentMethodOwners(queryRunner);
+            expect(result).toEqual({ migrated: 1, copies: [] });
+            expect(await v3ChannelIdsOf(queryRunner, orphan.id)).toEqual([]);
+        } finally {
+            await dropV3Tables(queryRunner);
+            await queryRunner.release();
+        }
+        const migrated = await repository.findOneOrFail({ where: { id: orphan.id } });
         expect(`T_${String(migrated.ownerStoreId)}`).toBe(defaultStoreId);
-        expect(migrated.channels).toEqual([]);
         await repository.remove(migrated);
     });
 
     it('gives no copy to a Channel without a Store, which keeps its assignment', async () => {
         const connection = server.app.get(TransactionalConnection).rawConnection;
-        // Saved through the repository, the Channel gets no Store, Market or SalesChannel
-        const storeless = await connection.getRepository(Channel).save(
-            new Channel({
-                code: 'storeless',
-                token: 'storeless',
-                defaultLanguageCode: LanguageCode.en,
-                availableLanguageCodes: [LanguageCode.en],
-                defaultCurrencyCode: CurrencyCode.USD,
-                availableCurrencyCodes: [CurrencyCode.USD],
-                pricesIncludeTax: false,
-            }),
-        );
         const repository = connection.getRepository(PaymentMethod);
         const method = await repository.save(
             new PaymentMethod({
                 code: 'storeless-method',
                 enabled: true,
                 handler: { code: accountHandler.code, args: [{ name: 'account', value: 'x' }] },
-                channels: [storeless],
                 translations: [],
             }),
         );
         const queryRunner = connection.createQueryRunner();
+        const storelessChannelId = 9999;
         try {
+            // A Channel with no row in the Store table
+            await createV3Tables(
+                queryRunner,
+                [
+                    [Number(defaultStoreId.replace('T_', '')), '__default_channel__'],
+                    [storelessChannelId, 'storeless'],
+                ],
+                [[Number(method.id), storelessChannelId]],
+            );
             expect(await migratePaymentMethodOwners(queryRunner)).toEqual({ migrated: 1, copies: [] });
+            expect(await v3ChannelIdsOf(queryRunner, method.id)).toEqual([`T_${storelessChannelId}`]);
         } finally {
+            await dropV3Tables(queryRunner);
             await queryRunner.release();
         }
-        const migrated = await repository.findOneOrFail({
-            where: { id: method.id },
-            relations: { channels: true },
-        });
+        const migrated = await repository.findOneOrFail({ where: { id: method.id } });
         expect(`T_${String(migrated.ownerStoreId)}`).toBe(defaultStoreId);
-        expect(migrated.channels.map(c => c.id)).toEqual([storeless.id]);
         await repository.remove(migrated);
-        await connection.getRepository(Channel).delete(storeless.id);
     });
 
     it('refunds with the method of the Order Store, not one with the same code', async () => {
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         const connection = server.app.get(TransactionalConnection);
         const payments = await connection.rawConnection
             .getRepository(Payment)
             .find({ relations: { order: { lines: true } }, order: { id: 'DESC' } });
-        // The last payment was made in Store B. The global admin refunds it from the default Channel.
+        // The last payment was made in Store B. The global admin refunds it.
         const payment = payments[0];
         await adminClient.query(
             gql`

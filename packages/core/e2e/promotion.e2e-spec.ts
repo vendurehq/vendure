@@ -419,7 +419,8 @@ describe('Promotion resolver', () => {
             const RESTRICTED_ADMIN_PASSWORD = 'test';
 
             beforeAll(async () => {
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                // A role for another Store is assigned in a global context
+                adminClient.setSalesChannelToken(null);
                 await adminClient.asSuperAdmin();
 
                 const { createRole } = await adminClient.query(createRoleDocument, {

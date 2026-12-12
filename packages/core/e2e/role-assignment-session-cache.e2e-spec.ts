@@ -18,7 +18,7 @@ import {
 import {
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import path from 'path';
@@ -174,7 +174,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
 
             async function loginVictim() {
                 await victimClient.asUserWithCredentials(victim.email, PASSWORD);
-                victimClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                victimClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
 
             beforeAll(async () => {
@@ -272,7 +272,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
             it('a removal is effective on the next request of an API-key session', async () => {
                 const keyClient = new SimpleGraphQLClient(config, adminApiUrl);
                 (keyClient as any).headers[DEFAULT_APIKEY_HEADER_KEY] = apiKey.key;
-                keyClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                keyClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await listProducts(keyClient);
 
                 await revoke(apiKey.userId, catalogRoleId);
@@ -283,9 +283,9 @@ describe('Role assignment changes reach live sessions with each session cache', 
 
             it('a removal is effective after a channel switch mid-session', async () => {
                 await loginVictim();
-                victimClient.setChannelToken(B_TOKEN);
+                victimClient.setSalesChannelToken(B_TOKEN);
                 await listProducts(victimClient).catch(() => undefined);
-                victimClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                victimClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
                 await revoke(victim.userId, catalogRoleId);
                 await expect(listProducts(victimClient)).rejects.toThrow(FORBIDDEN);
@@ -360,7 +360,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 // session.
                 const laterCtx = await server.app
                     .get(RequestContextService)
-                    .create({ apiType: 'admin', channelOrToken: laterStore.token });
+                    .create({ apiType: 'admin', salesChannelToken: laterStore.token });
                 const reinstated: CachedSession = {
                     ...cachedBefore,
                     activeStoreId: laterCtx.store?.id,
@@ -369,7 +369,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 };
                 await cache.set(reinstated);
 
-                victimClient.setChannelToken(laterStore.token);
+                victimClient.setSalesChannelToken(laterStore.token);
                 const { administrators } = await victimClient.query(getAdministratorsDocument, {});
                 // Only the victim: the SuperAdmin's assignment is not one the victim could grant
                 expect(administrators.totalItems).toBe(1);
@@ -378,7 +378,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 expect(after.user).toEqual(cachedBefore.user);
                 expect(after.cacheExpiry).toBe(cachedBefore.cacheExpiry);
 
-                victimClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                victimClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await revoke(victim.userId, adminReaderRoleId, globalScope);
             });
 
@@ -390,9 +390,9 @@ describe('Role assignment changes reach live sessions with each session cache', 
                     options: { take: 1 },
                 });
                 const customer = customers.items[0];
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
                 await shopClient.asUserWithCredentials(customer.emailAddress, PASSWORD);
-                shopClient.setChannelToken(B_TOKEN);
+                shopClient.setSalesChannelToken(B_TOKEN);
 
                 const { me } = await shopClient.query(MeDocument);
                 expect(me?.scopes.stores.map(s => s.storeId)).toContain(B_STORE_ID);
@@ -423,7 +423,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                     }
                 }
                 expect(denied).toBe(true);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
         });
     }

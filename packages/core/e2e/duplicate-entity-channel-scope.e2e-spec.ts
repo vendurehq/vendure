@@ -24,7 +24,7 @@ import {
     createErrorResultGuard,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
@@ -101,7 +101,7 @@ const unscopedOrderDuplicator = new EntityDuplicator({
 const SELLER_ADMIN_IDENTIFIER = 'seller@test.com';
 const DEFAULT_STORE_ADMIN_IDENTIFIER = 'default-store-orders@test.com';
 
-describe('duplicateEntity channel scope', () => {
+describe('duplicateEntity Store scope', () => {
     const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             entityOptions: {
@@ -131,7 +131,7 @@ describe('duplicateEntity channel scope', () => {
      */
     async function asChannelBAdmin() {
         await adminClient.asUserWithCredentials(CHANNEL_B_ADMIN_IDENTIFIER, CHANNEL_B_ADMIN_PASSWORD);
-        adminClient.setChannelToken(CHANNEL_B_TOKEN);
+        adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
     }
 
     beforeAll(async () => {
@@ -152,6 +152,8 @@ describe('duplicateEntity channel scope', () => {
             defaultTaxZoneId: 'T_1',
         });
         channelBId = storeId;
+        // With two Stores, a request names its Store: the default one for the entities below
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         // A Facet which the Store of channel A owns, so that channel B cannot read it
         const { createFacet } = await adminClient.query(createFacetDocument, {
@@ -225,6 +227,8 @@ describe('duplicateEntity channel scope', () => {
         promotionGuard.assertSuccess(createPromotion);
         channelAPromotionId = createPromotion.id;
 
+        // Roles and Administrators are global
+        adminClient.setSalesChannelToken(null);
         // An administrator who may only create catalog entities in channel B.
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
@@ -264,6 +268,7 @@ describe('duplicateEntity channel scope', () => {
                 roleAssignments: [{ roleId: createRole.id, scope: sellerScope(sellerId) }],
             },
         });
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -272,7 +277,7 @@ describe('duplicateEntity channel scope', () => {
 
     // GHSA-f94w-2928-x43p: each built-in duplicator loaded the source entity without a
     // channel filter, so a channel B admin could copy a channel A entity into channel B.
-    describe('cannot duplicate an entity from another channel', () => {
+    describe('cannot duplicate an entity from another Store', () => {
         it('Product', async () => {
             await asChannelBAdmin();
 
@@ -345,9 +350,9 @@ describe('duplicateEntity channel scope', () => {
             expect(duplicateEntity.duplicationError).toBe(ENTITY_NOT_FOUND_ERROR);
         });
 
-        it('no copies were created in channel B', async () => {
+        it('no copies were created in Store B', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
 
             const { products } = await adminClient.query(getProductListDocument, {});
             const { collections } = await adminClient.query(getCollectionsDocument);
@@ -360,16 +365,16 @@ describe('duplicateEntity channel scope', () => {
             expect(facets.items.map(f => f.name)).toEqual(['category']);
             expect(promotions.items).toEqual([]);
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 
-    describe('duplication inside the caller channel still works', () => {
+    describe('duplication inside the caller Store still works', () => {
         let duplicatedProductId: string;
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await adminClient.query(setProductsStoreListingDocument, {
                 input: {
                     storeIds: [channelBId],
@@ -379,7 +384,7 @@ describe('duplicateEntity channel scope', () => {
             });
         });
 
-        it('duplicates a Product which is assigned to the active channel', async () => {
+        it('duplicates a Product which is assigned to the active Store', async () => {
             await asChannelBAdmin();
 
             const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
@@ -399,7 +404,7 @@ describe('duplicateEntity channel scope', () => {
 
         it('the duplicated Product keeps its variants', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
 
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: duplicatedProductId,
@@ -408,19 +413,19 @@ describe('duplicateEntity channel scope', () => {
             expect(product?.name).toBe('Laptop (copy)');
             expect(product?.variants.length).toBe(4);
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 
     // A Product can be assigned to a channel while some of its variants are not, so the
     // variant fetch has to be scoped to the active channel as well as to the Product.
-    describe('variants which are not in the caller channel are not copied', () => {
+    describe('variants which are not in the caller Store are not copied', () => {
         let removedVariantSku: string;
         let duplicatedProductId: string;
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: SHARED_PRODUCT_ID,
@@ -437,7 +442,7 @@ describe('duplicateEntity channel scope', () => {
             });
         });
 
-        it('duplicates only the variants assigned to the active channel', async () => {
+        it('duplicates only the variants assigned to the active Store', async () => {
             await asChannelBAdmin();
 
             const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
@@ -457,7 +462,7 @@ describe('duplicateEntity channel scope', () => {
 
         it('the copy has one variant fewer and omits the removed SKU', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
 
             const { product } = await adminClient.query(getProductWithVariantsDocument, {
                 id: duplicatedProductId,
@@ -466,7 +471,7 @@ describe('duplicateEntity channel scope', () => {
             expect(product?.variants.length).toBe(3);
             expect(product?.variants.map(v => v.sku)).not.toContain(`${removedVariantSku}-copy`);
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 
@@ -479,7 +484,7 @@ describe('duplicateEntity channel scope', () => {
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             // A value of the global Facet which the Store of channel A owns
             const { createFacetValues } = await adminClient.query(createFacetValuesDocument, {
@@ -517,16 +522,16 @@ describe('duplicateEntity channel scope', () => {
             duplicatedFacetId = duplicateEntity.newEntityId;
         });
 
-        it('the copy has one value fewer and omits the channel A only code', async () => {
+        it('the copy has one value fewer and omits the Store A only code', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
 
             const { facet } = await adminClient.query(getFacetWithValuesDocument, { id: duplicatedFacetId });
 
             expect(facet?.values.length).toBe(globalValueCount - 1);
             expect(facet?.values.map(v => v.code)).not.toContain(`${CHANNEL_A_ONLY_VALUE_CODE}-copy`);
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 
@@ -534,7 +539,7 @@ describe('duplicateEntity channel scope', () => {
     // Store's Promotion, even with a duplicator which does not scope its own lookup
     it("a Seller's administrator cannot duplicate a Store's Promotion", async () => {
         await adminClient.asUserWithCredentials(SELLER_ADMIN_IDENTIFIER, CHANNEL_B_ADMIN_PASSWORD);
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         adminClient.setSellerHeader(sellerId);
         try {
             const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
@@ -550,41 +555,15 @@ describe('duplicateEntity channel scope', () => {
         } finally {
             adminClient.setSellerHeader(undefined);
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         }
     });
 
-    // A Promotion is scoped by its owner, so a Channel row of another Store, as the deprecated
-    // assign mutation wrote one, does not let that Store copy it
-    it('a Store B administrator cannot duplicate a default Store Promotion which has a Store B Channel row', async () => {
-        await server.app
-            .get(TransactionalConnection)
-            .rawConnection.createQueryBuilder()
-            .relation(Promotion, 'channels')
-            .of(channelAPromotionId.replace(/^T_/, ''))
-            .add(channelBId.replace(/^T_/, ''));
-        await asChannelBAdmin();
-        try {
-            const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
-                input: {
-                    entityName: 'Promotion',
-                    entityId: channelAPromotionId,
-                    duplicatorInput: { code: unscopedPromotionDuplicator.code, arguments: [] },
-                },
-            });
-            duplicateEntityGuard.assertErrorResult(duplicateEntity);
-            expect(duplicateEntity.duplicationError).toBe(ENTITY_NOT_FOUND_ERROR);
-        } finally {
-            await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        }
-    });
-
-    // Every Order also has a row for the default Channel, so an Order is scoped by its Store
+    // An Order is scoped by its Store
     it('a default Store administrator cannot duplicate a Store B Order', async () => {
         const storeBCtx = await server.app
             .get(RequestContextService)
-            .create({ apiType: 'admin', channelOrToken: CHANNEL_B_TOKEN });
+            .create({ apiType: 'admin', salesChannelToken: CHANNEL_B_TOKEN });
         const storeBOrder = await server.app.get(OrderService).create(storeBCtx);
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
@@ -603,7 +582,7 @@ describe('duplicateEntity channel scope', () => {
             },
         });
         await adminClient.asUserWithCredentials(DEFAULT_STORE_ADMIN_IDENTIFIER, CHANNEL_B_ADMIN_PASSWORD);
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         try {
             const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
                 input: {

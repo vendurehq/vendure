@@ -9,7 +9,7 @@ import {
     RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment } from '@vendure/testing';
+import { E2E_DEFAULT_SALES_CHANNEL_TOKEN, createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -1483,9 +1483,13 @@ describe('MCP admin API', () => {
 
         /** The three planted rows, keyed by tool name. */
         async function actorRows() {
-            const result = await adminGraphQL(superAdminToken, MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY, {
-                options: { take: 100, filter: { toolName: { in: ACTOR_TOOL_NAMES } } },
-            });
+            // The rows are in the default Store, so the request names it
+            const result = await adminGraphQL(
+                superAdminToken,
+                MCP_TOOL_CALL_LOGS_WITH_BODIES_QUERY,
+                { options: { take: 100, filter: { toolName: { in: ACTOR_TOOL_NAMES } } } },
+                E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+            );
             expect(result.errors).toBeUndefined();
             const items = result.data.mcpToolCallLogs.items as Array<{
                 toolName: string;

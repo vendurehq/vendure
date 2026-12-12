@@ -25,7 +25,7 @@ import {
     createMarket,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import { parse } from 'graphql';
 import { createRequire } from 'module';
@@ -279,6 +279,8 @@ describe('PriceList', () => {
         token: string,
         currencies: CurrencyCode[] = [CurrencyCode.USD],
     ) {
+        // Stores and Markets are created in a global context
+        await asSuperAdminIn(null);
         const { storeId } = await createStore(adminClient, {
             code,
             token,
@@ -304,11 +306,12 @@ describe('PriceList', () => {
 
     /** The id of the Store's default Market: another Market of a Store may have taken the Store's id. */
     async function defaultMarketIdOf(storeId: string) {
+        await asSuperAdminIn(null);
         const { markets } = await adminClient.query(storeMarketsDocument, { storeId });
         return markets.items.find(m => m.isDefault)!.id;
     }
 
-    async function asSuperAdminIn(token: string) {
+    async function asSuperAdminIn(token: string | null) {
         await adminClient.asSuperAdmin();
         adminClient.setSalesChannelToken(token);
     }
@@ -387,7 +390,7 @@ describe('PriceList', () => {
             throw new Error('Could not create the Customer');
         }
         storeACustomerId = createCustomer.id;
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { createCustomerGroup } = await adminClient.query(createCustomerGroupDocument, {
             input: { name: 'Wholesale' },
         });
@@ -508,7 +511,7 @@ describe('PriceList', () => {
         });
 
         it('keeps base-<old> entries when a Market in another currency is added', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await createStoreWithMarkets('keep-old-currency', 'keep-old-currency', [CurrencyCode.GBP]);
             await asSuperAdminIn('keep-old-currency');
             const [gbpBaseBefore] = await baseLists('keep-old-currency');
@@ -546,13 +549,13 @@ describe('PriceList', () => {
         });
 
         it('deletes the lists of a Store with it', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const storeId = await createStoreWithMarkets('to-delete', 'to-delete');
             await asSuperAdminIn('to-delete');
             await adminClient.query(createPriceListDocument, {
                 input: { name: 'Sale', code: 'sale', currencyCode: CurrencyCode.USD, priority: 5 },
             });
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: storeId });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
             const remaining = await server.app
@@ -566,7 +569,7 @@ describe('PriceList', () => {
         // A list which names no Markets applies in every Market of its currency, so losing its last
         // Market must not widen it.
         it('removes the Markets of a deleted Store from other lists, and disables a list left with none', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const goneId = await createStoreWithMarkets('market-gone', 'market-gone');
             const goneMarketId = await defaultMarketIdOf(goneId);
             const createGlobal = async (code: string, marketIds: string[]) =>
@@ -597,7 +600,7 @@ describe('PriceList', () => {
         });
 
         it("removes a Market from the lists of its old currency when the Market's currency changes", async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const storeId = await createStoreWithMarkets('market-moves', 'market-moves');
             const marketId = await defaultMarketIdOf(storeId);
             const { createPriceList } = await adminClient.query(createPriceListDocument, {
@@ -865,7 +868,7 @@ describe('PriceList', () => {
                 expect(tiers!.priceListEntries.items.map(e => e.price)).toEqual([850]);
 
                 // A global context reads every list, so also Store A's discount on a global variant
-                await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+                await asSuperAdminIn(null);
                 const { productVariant: global } = await adminClient.query(variantPriceListEntriesDocument, {
                     id: globalVariantId,
                 });
@@ -893,10 +896,11 @@ describe('PriceList', () => {
                             e.priceList?.owner?.kind === 'GLOBAL' || e.priceList?.owner?.storeId === storeBId,
                     ),
                 ).toBe(true);
-                await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+                await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             });
 
             it('rejects invalid entries', async () => {
+                await asSuperAdminIn(STORE_A_TOKEN);
                 for (const [entries, message] of [
                     [
                         [{ productVariantId: storeAVariantId, type: 'FIXED_PRICE' }],
@@ -1032,7 +1036,7 @@ describe('PriceList', () => {
             });
             bulkListId = createPriceList.id;
 
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const resA = await adminClient.query<any>(createTagDocument as any, {
                 input: { value: 'erp-tag-a' },
             });
@@ -1260,7 +1264,7 @@ describe('PriceList', () => {
         let globalListId: string;
 
         it('creates a global list in a global context, which must set pricesIncludeTax', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(null);
             await assertThrowsWithMessage(
                 () =>
                     adminClient.query(createPriceListDocument, {
@@ -1283,7 +1287,7 @@ describe('PriceList', () => {
 
         // The global default lists are found by their code, so other global lists can't take it
         it('reserves the codes of the global default lists', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(null);
             await assertThrowsWithMessage(
                 () =>
                     adminClient.query(createPriceListDocument, {
@@ -1307,7 +1311,7 @@ describe('PriceList', () => {
 
         // A renamed global default list would be created again on the next global price write
         it('keeps the code of a global default list and blocks deleting, disabling, validity dates, and Markets', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(null);
             const storeAMarketId = await defaultMarketIdOf(storeAId);
             const { priceLists } = await adminClient.query(priceListsDocument, {
                 options: { filter: { code: { eq: 'default-usd' } } },
@@ -1432,7 +1436,7 @@ describe('PriceList', () => {
         });
 
         it('lets a global admin create a list for a Store', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(null);
             const { createPriceList } = await adminClient.query(createPriceListDocument, {
                 input: {
                     owner: { kind: 'STORE' as any, storeId: storeAId },
@@ -1445,6 +1449,7 @@ describe('PriceList', () => {
         });
 
         it('reads every owner in a global context', async () => {
+            await asSuperAdminIn(null);
             const { priceLists } = await adminClient.query(priceListsDocument, {
                 options: { filter: { code: { eq: 'summer' } } },
             });
@@ -1455,7 +1460,7 @@ describe('PriceList', () => {
 
     describe('validity', () => {
         it('publishes an event when the validity of a list starts and ends', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(null);
             const events: PriceListValidityEvent[] = [];
             const subscription = server.app
                 .get(EventBus)
@@ -1531,7 +1536,7 @@ describe('PriceList', () => {
         });
 
         it('rejects a CustomerGroup belonging to another CustomerPool', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(null);
             const { createCustomerPool } = await adminClient.query(createCustomerPoolDocument, {
                 input: { code: 'isolated-pool' },
             });
@@ -1587,7 +1592,7 @@ describe('PriceList', () => {
         });
 
         it('gives the keys which a buyer matches', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+            await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const customerId = storeACustomerId.replace('T_', '');
             await adminClient.query(addCustomersToGroupDocument, {
                 groupId: customerGroupId,
@@ -1595,7 +1600,7 @@ describe('PriceList', () => {
             });
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'shop', channelOrToken: STORE_A_TOKEN });
+                .create({ apiType: 'shop', salesChannelToken: STORE_A_TOKEN });
             const buyer = server.app.get(BuyerIdentityService).forCustomer(ctx, Number(customerId));
 
             const keys = await server.app.get(BuyerTargetService).getTargetKeys(ctx, buyer);

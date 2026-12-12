@@ -20,7 +20,7 @@ import {
 import {
     createStore as createStoreHelper,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -30,7 +30,6 @@ import {
     createAdministratorDocument,
     createCollectionDocument,
     createProductDocument,
-    createProductVariantsDocument,
     createRoleDocument,
     deleteProductVariantDocument,
 } from './graphql/shared-definitions';
@@ -174,6 +173,15 @@ const setGlobalCatalogDocument = graphql(`
     }
 `);
 
+// The shared document reads the currency, which a Seller or global context has none of
+const createVariantsWithoutCurrencyDocument = graphql(`
+    mutation StoreListingCreateVariantsWithoutCurrency($input: [CreateProductVariantInput!]!) {
+        createProductVariants(input: $input) {
+            id
+        }
+    }
+`);
+
 const FORBIDDEN = 'You are not currently authorized to perform this action';
 
 describe('Store listing API', () => {
@@ -241,7 +249,7 @@ describe('Store listing API', () => {
                 permissions: [Permission.ReadCatalog, Permission.UpdateCatalog],
             },
         });
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await adminClient.query(createAdministratorDocument, {
             input: {
                 ...storeAdmin,
@@ -251,6 +259,8 @@ describe('Store listing API', () => {
             },
         });
         marketplace = await setUpMarketplace(adminClient);
+        // The tests read in a global context unless they name a Store
+        adminClient.setSalesChannelToken(null);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -314,7 +324,7 @@ describe('Store listing API', () => {
                 expect(productStoreListings.totalItems).toBe(1);
                 expect(productStoreListings.items.map(i => i.storeCode)).toEqual(['listing-all']);
             } finally {
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(null);
             }
         });
 
@@ -349,6 +359,8 @@ describe('Store listing API', () => {
 
         beforeAll(async () => {
             const { acme, megaMart, outlet } = marketplace;
+            // The Seller's own Product is created in a Seller context
+            adminClient.setSellerHeader(acme.id);
             const { createProduct } = await adminClient.query(createProductDocument, {
                 input: {
                     owner: { kind: OwnerKind.SELLER, sellerId: acme.id },
@@ -363,7 +375,7 @@ describe('Store listing API', () => {
                 },
             });
             sellerProductId = createProduct.id;
-            const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
+            const { createProductVariants } = await adminClient.query(createVariantsWithoutCurrencyDocument, {
                 input: [
                     {
                         productId: sellerProductId,
@@ -374,6 +386,7 @@ describe('Store listing API', () => {
             });
             const productVariantId = createProductVariants[0].id;
             sellerVariantId = productVariantId;
+            adminClient.setSellerHeader(undefined);
             for (const store of [megaMart, outlet]) {
                 const { createListing } = await adminClient.query(createListingDocument, {
                     input: { productVariantId, storeId: store.id, sellerId: acme.id },
@@ -390,7 +403,7 @@ describe('Store listing API', () => {
         afterAll(() => {
             adminClient.setSellerHeader(undefined);
             adminClient.setStoreHeader(undefined);
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
         });
 
         it("reads the Stores of the Seller's Listings without a Store, in any status", async () => {
@@ -466,7 +479,7 @@ describe('Store listing API', () => {
             const { acme, bolt } = marketplace;
             adminClient.setSellerHeader(undefined);
             adminClient.setStoreHeader(undefined);
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
 
             const { createProduct: storeProduct } = await adminClient.query(createProductDocument, {
                 input: {
@@ -482,7 +495,7 @@ describe('Store listing API', () => {
                 },
             });
             const { createProductVariants: storeVariants } = await adminClient.query(
-                createProductVariantsDocument,
+                createVariantsWithoutCurrencyDocument,
                 {
                     input: [
                         {
@@ -574,7 +587,7 @@ describe('Store listing API', () => {
             } finally {
                 adminClient.setSellerHeader(undefined);
                 adminClient.setStoreHeader(undefined);
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(null);
                 await adminClient.asSuperAdmin();
             }
         });
@@ -583,7 +596,7 @@ describe('Store listing API', () => {
             const { acme } = marketplace;
             adminClient.setSellerHeader(undefined);
             adminClient.setStoreHeader(undefined);
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
 
             // Approve Acme's own Listing in selectedStore so RequestContextService allows setStoreHeader(selectedStoreId)
             const ownListingRow = await repository(Listing).findOneByOrFail({
@@ -610,7 +623,7 @@ describe('Store listing API', () => {
                 },
             });
             const { createProductVariants: storeVariants } = await adminClient.query(
-                createProductVariantsDocument,
+                createVariantsWithoutCurrencyDocument,
                 {
                     input: [
                         {
@@ -639,7 +652,7 @@ describe('Store listing API', () => {
                 },
             });
             const { createProductVariants: globalVariants } = await adminClient.query(
-                createProductVariantsDocument,
+                createVariantsWithoutCurrencyDocument,
                 {
                     input: [
                         {
@@ -733,7 +746,7 @@ describe('Store listing API', () => {
             } finally {
                 adminClient.setSellerHeader(undefined);
                 adminClient.setStoreHeader(undefined);
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(null);
                 await adminClient.asSuperAdmin();
             }
         });
@@ -957,7 +970,7 @@ describe('Store listing API', () => {
             const seenIn = async (token: string) => {
                 adminClient.setSalesChannelToken(token);
                 const { stockLocations } = await adminClient.query(stockLocationsDocument);
-                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(null);
                 return stockLocations.items.some(l => l.id === 'T_1');
             };
             expect(await seenIn('listing-selected')).toBe(false);
@@ -993,7 +1006,7 @@ describe('Store listing API', () => {
         });
 
         afterAll(async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             await adminClient.asSuperAdmin();
         });
 
@@ -1108,7 +1121,7 @@ describe('Store listing API', () => {
                     permissions: [Permission.ReadProduct, Permission.UpdateProduct],
                 },
             });
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             await adminClient.query(createAdministratorDocument, {
                 input: {
                     ...productEditor,
@@ -1129,7 +1142,7 @@ describe('Store listing API', () => {
         });
 
         afterAll(async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             await adminClient.asSuperAdmin();
         });
 

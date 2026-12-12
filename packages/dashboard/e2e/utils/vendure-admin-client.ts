@@ -7,7 +7,14 @@ const ADMIN_API = `http://localhost:${VENDURE_PORT}/admin-api`;
 /** Thin wrapper around Playwright's request API with Vendure bearer-token auth. */
 export class VendureAdminClient {
     private authToken: string | null = null;
-    constructor(private page: Page) {}
+    /**
+     * @param options.salesChannelToken - the default of the `salesChannelToken` of `gql()`: a
+     * client of a test about Store data, such as Orders, names the default Store
+     */
+    constructor(
+        private page: Page,
+        private options: { salesChannelToken?: string } = {},
+    ) {}
 
     async login(username = 'superadmin', password = 'superadmin') {
         const response = await this.page.request.post(ADMIN_API, {
@@ -43,7 +50,9 @@ export class VendureAdminClient {
         const response = await this.page.request.post(ADMIN_API, {
             headers: {
                 Authorization: `Bearer ${this.authToken}`,
-                ...(salesChannelToken ? { 'vendure-token': salesChannelToken } : {}),
+                ...((salesChannelToken ?? this.options.salesChannelToken)
+                    ? { 'vendure-token': salesChannelToken ?? this.options.salesChannelToken }
+                    : {}),
                 ...headers,
             },
             data: { query, variables },

@@ -143,7 +143,7 @@ describe('ApiKey resolver', () => {
         // (1/4): Successfully read
 
         const readOk01 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
-        expect(readOk01?.data?.activeScope?.store?.code).toBe('__default_channel__');
+        expect(readOk01?.data?.activeScope?.store?.code).toBe('default-store');
 
         // (2/4): Fail to read due to rotation of key
 
@@ -156,7 +156,7 @@ describe('ApiKey resolver', () => {
 
         fetchConfig.headers[String(config.authOptions.apiKeyHeaderKey)] = rotate.rotateApiKey.apiKey;
         const readOk02 = (await fetch(adminApiUrl(), fetchConfig).then(res => res.json())) as _fetchResponse;
-        expect(readOk02?.data?.activeScope?.store?.code).toBe('__default_channel__');
+        expect(readOk02?.data?.activeScope?.store?.code).toBe('default-store');
 
         // (4/4): Fail to read due to deletion
 

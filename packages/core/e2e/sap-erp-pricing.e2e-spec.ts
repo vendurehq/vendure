@@ -1449,7 +1449,7 @@ describe('SAP-style ERP pricing', () => {
             expect(gifts(order).map((l: any) => l.quantity)).toEqual([ORDER_LINE_ITEMS_LIMIT]);
         });
 
-        it("limits a draft order's free goods by the stock of the order's channel", async () => {
+        it("limits a draft order's free goods by the stock of the order's Store", async () => {
             const { storeId } = await createStore(adminClient, {
                 code: 'sap-channel-b',
                 token: 'sap-channel-b-token',
@@ -1463,18 +1463,19 @@ describe('SAP-style ERP pricing', () => {
             await adminClient.query(LIST_PRODUCTS, {
                 input: { storeIds: [storeId], productIds: [NUT, GIFT], status: 'LISTED' },
             });
-            // The default Channel tracks GIFT and has 1 in stock; channel B doesn't track it.
+            // The default Store tracks GIFT and has 1 in stock; Store B doesn't track it.
             await adminClient.query(UPDATE_VARIANTS, {
                 input: [{ id: GIFT, trackInventory: 'INHERIT', stockOnHand: 1, outOfStockThreshold: 0 }],
             });
             sap.erp.configure({ freeGoods: 'exclusive', freeGoodsRule: rule });
             adminClient.setChannelToken('sap-channel-b-token');
             const { createDraftOrder } = await adminClient.query(CREATE_DRAFT);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // The draft Order belongs to the Store, so the Store's token adds the line
             const { addItemToDraftOrder } = await adminClient.query(ADD_TO_DRAFT, {
                 orderId: createDraftOrder.id,
                 input: { productVariantId: NUT, quantity: 30 },
             });
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             expect(gifts(addItemToDraftOrder).map((l: any) => l.quantity)).toEqual([3]);
         });
 

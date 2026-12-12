@@ -15,7 +15,7 @@ import {
     StoreLinkService,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { IsNull, QueryRunner, Table } from 'typeorm';
@@ -26,12 +26,9 @@ import {
     BuyerAccountStore,
     PoolScopedEntityTestPlugin,
 } from './fixtures/test-plugins/pool-scoped-entity-test-plugin';
-import {
-    createAdministratorDocument,
-    createRoleDocument,
-    updateChannelDocument,
-} from './graphql/shared-definitions';
+import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import { storeScope } from './utils/role-scope';
+import { updateStoreDocument } from './utils/store-catalog-listing';
 
 const buyerAccountNames = gql`
     query BuyerAccountNames {
@@ -89,7 +86,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
     async function createAdmin(
         credentials: { emailAddress: string; password: string },
         extra: Permission[],
-        channelId: number,
+        storeId: number,
     ) {
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
@@ -104,28 +101,43 @@ describe('Pool-scoped plugin entities with Store links', () => {
                 lastName: 'Admin',
                 emailAddress: credentials.emailAddress,
                 password: credentials.password,
-                roleAssignments: [{ roleId: createRole.id, scope: storeScope(`T_${channelId}`) }],
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope(`T_${storeId}`) }],
             },
         });
     }
 
     async function namesSeenBy(
         credentials: { emailAddress: string; password: string } | 'superadmin',
-        token: string,
+        token: string | null,
     ): Promise<string[]> {
-        adminClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
         if (credentials === 'superadmin') {
             await adminClient.asSuperAdmin();
         } else {
             await adminClient.asUserWithCredentials(credentials.emailAddress, credentials.password);
         }
         const { buyerAccountNames: names } = await adminClient.query(buyerAccountNames);
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         await adminClient.asSuperAdmin();
         return names;
     }
 
+    /**
+     * Creates the tables of a v3 database which the migration helper reads: the join table of the
+     * entity's `channels` relation, and the `channel` table, which the v4 schema no longer has. The
+     * default Channel has the id of the default Store.
+     */
     async function createJoinTable(queryRunner: QueryRunner, rows: Array<Array<ID | number>>) {
+        await queryRunner.createTable(
+            new Table({
+                name: 'channel',
+                columns: [
+                    { name: 'id', type: 'int', isPrimary: true },
+                    { name: 'code', type: 'varchar', length: '255' },
+                ],
+            }),
+        );
+        await queryRunner.query(`INSERT INTO channel VALUES (1, '__default_channel__')`);
         await queryRunner.createTable(
             new Table({
                 name: JOIN_TABLE,
@@ -140,6 +152,11 @@ describe('Pool-scoped plugin entities with Store links', () => {
                 `INSERT INTO ${JOIN_TABLE} VALUES (${Number(accountId)}, ${Number(channelId)})`,
             );
         }
+    }
+
+    async function dropJoinTable(queryRunner: QueryRunner) {
+        await queryRunner.dropTable(JOIN_TABLE, true);
+        await queryRunner.dropTable('channel', true);
     }
 
     async function setPoolIdNullable(queryRunner: QueryRunner, tableName: string, isNullable: boolean) {
@@ -231,11 +248,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
     });
 
     it('shows every pool in a global context', async () => {
-        expect(await namesSeenBy('superadmin', E2E_DEFAULT_CHANNEL_TOKEN)).toEqual([
-            'elsewhere',
-            'shared',
-            'unlinked',
-        ]);
+        expect(await namesSeenBy('superadmin', null)).toEqual(['elsewhere', 'shared', 'unlinked']);
     });
 
     it('unlinks a root from a Store', async () => {
@@ -249,8 +262,8 @@ describe('Pool-scoped plugin entities with Store links', () => {
     it('does not move a Store which links accounts of its pool to another pool', async () => {
         // The shared account is still linked to the second Store
         await expect(
-            adminClient.query(updateChannelDocument, {
-                input: { id: `T_${secondStoreId}`, customerPoolId: `T_${otherPoolId}` },
+            adminClient.query(updateStoreDocument, {
+                input: { id: `T_${secondStoreId}`, poolId: `T_${otherPoolId}` },
             }),
         ).rejects.toThrow(
             'the Store still references accounts of its current CustomerPool in: buyer_account_store',
@@ -307,7 +320,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
             const again = await migratePoolScopedEntity(queryRunner, BuyerAccount, options);
             expect(again.linked).toBe(0);
         } finally {
-            await queryRunner.dropTable(JOIN_TABLE, true);
+            await dropJoinTable(queryRunner);
             await queryRunner.release();
         }
         const accounts = connection().getRepository(BuyerAccount);
@@ -337,7 +350,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
             // Restores the column also when the test fails before the helper gave the row its pool
             await queryRunner.manager.update(BuyerAccount, { poolId: IsNull() }, { poolId: defaultPoolId });
             await setPoolIdNullable(queryRunner, tableName, false);
-            await queryRunner.dropTable(JOIN_TABLE, true);
+            await dropJoinTable(queryRunner);
             await queryRunner.release();
         }
         const accounts = connection().getRepository(BuyerAccount);
@@ -389,7 +402,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
             await salesChannels.update(secondStoreId, { storeId: secondStoreId });
             await salesChannels.update(firstStoreId, { storeId: firstStoreId });
             await queryRunner.dropTable('v4_seller_channel', true);
-            await queryRunner.dropTable(JOIN_TABLE, true);
+            await dropJoinTable(queryRunner);
             await queryRunner.release();
         }
         const accounts = connection().getRepository(BuyerAccount);
@@ -417,7 +430,7 @@ describe('Pool-scoped plugin entities with Store links', () => {
                 conflicts: [{ id: String(storeless.id), poolIds: [] }],
             });
         } finally {
-            await queryRunner.dropTable(JOIN_TABLE, true);
+            await dropJoinTable(queryRunner);
             await queryRunner.release();
         }
     });

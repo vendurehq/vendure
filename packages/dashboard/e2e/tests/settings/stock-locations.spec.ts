@@ -1,5 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
+import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { createCrudTestSuite } from '../../utils/crud-test-factory.js';
 import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
@@ -16,6 +17,11 @@ const CREATE_STOCK_LOCATION = `mutation ($input: CreateStockLocationInput!) {
 async function createLocation(client: VendureAdminClient, name: string): Promise<string> {
     const data = await client.gql(CREATE_STOCK_LOCATION, { input: { name } });
     return data.createStockLocation.id as string;
+}
+
+/** A client in the default Store, in which a location created without an owner is created. */
+function defaultStoreClient(page: Page) {
+    return new VendureAdminClient(page, { salesChannelToken: DEFAULT_STORE_SALES_CHANNEL_TOKEN });
 }
 
 /** Sets `stockOnHand` for the first product variant at the given location, and returns its id. */
@@ -95,7 +101,7 @@ test.describe('Stock Locations', () => {
     // and no success toast appears.
     test('should bulk-delete a stock location via the transfer/discard dialog', async ({ page }) => {
         // Seed a throwaway location via the API so the test is self-contained.
-        const client = new VendureAdminClient(page);
+        const client = defaultStoreClient(page);
         await client.login();
         await createLocation(client, DELETE_TARGET_NAME);
 
@@ -117,7 +123,7 @@ test.describe('Stock Locations', () => {
     // exercises `transferToLocationId === undefined`, so a wrong id (or the `__discard__` sentinel
     // leaking through) would go unnoticed. Here the stock must actually land in the target location.
     test('should transfer remaining stock to the chosen location on delete', async ({ page }) => {
-        const client = new VendureAdminClient(page);
+        const client = defaultStoreClient(page);
         await client.login();
         const sourceName = `E2E Transfer Source ${RUN_ID}`;
         const targetName = `E2E Transfer Target ${RUN_ID}`;
@@ -143,7 +149,7 @@ test.describe('Stock Locations', () => {
     // #4641 — the mutation input is built by mapping over the whole selection, so a multi-row
     // delete is the case an off-by-one or a single-item assumption would break.
     test('should bulk-delete multiple stock locations at once', async ({ page }) => {
-        const client = new VendureAdminClient(page);
+        const client = defaultStoreClient(page);
         await client.login();
         const sharedName = `E2E Multi Delete ${RUN_ID}`;
         await createLocation(client, `${sharedName} A`);
@@ -165,7 +171,7 @@ test.describe('Stock Locations', () => {
 
     // v4 Stores redesign: bulk "Assign to Stores…" on stock locations
     test('should assign a stock location to the second Store', async ({ page }) => {
-        const client = new VendureAdminClient(page);
+        const client = defaultStoreClient(page);
         await client.login();
         const storeCode = `e2e-loc-store-${RUN_ID}`;
         const store = await client.createStore(storeCode);

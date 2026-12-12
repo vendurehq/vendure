@@ -23,7 +23,7 @@ import {
     CreatedStore,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import path from 'path';
 import { Subscription } from 'rxjs';
@@ -161,8 +161,8 @@ describe('RoleAssignment', () => {
         await server.destroy();
     });
 
-    async function asSuperAdminOnDefaultStore() {
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    async function asGlobalSuperAdmin() {
+        adminClient.setSalesChannelToken(null);
         await adminClient.asSuperAdmin();
     }
 
@@ -177,8 +177,8 @@ describe('RoleAssignment', () => {
     it('a Store assignment grants permissions only in its Store', async () => {
         await adminClient.asUserWithCredentials(storeAdmin.emailAddress, 'test');
         // asUserWithCredentials switches to the user's single Store, so the
-        // default-Store token must be set after logging in
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        // global scope must be set after logging in
+        adminClient.setSalesChannelToken(null);
 
         await assertThrowsWithMessage(async () => {
             await adminClient.query(createRoleDocument, {
@@ -209,7 +209,7 @@ describe('RoleAssignment', () => {
     // User.roles is derived from the assignment rows: each Role once, however many scopes it
     // is assigned at.
     it('User.roles of an administrator lists each assigned Role once', async () => {
-        await asSuperAdminOnDefaultStore();
+        await asGlobalSuperAdmin();
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
             input: {
                 firstName: 'Derived',
@@ -239,7 +239,7 @@ describe('RoleAssignment', () => {
     // Administrator stores exactly the given assignments and nothing else.
     describe('RoleEditor is an explicit grant', () => {
         beforeAll(async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
         });
 
         it('createAdministrator stores exactly the given assignments', async () => {
@@ -267,10 +267,10 @@ describe('RoleAssignment', () => {
             expect(assignments).toEqual([]);
         });
 
-        // The deprecated inputs always mean the request's Store, as in v3, also in the default
-        // Store. A global assignment needs the explicit scope input.
-        // As migrateRoleAssignmentData() moves the v3 grants on the default Store by default
-        it('the deprecated roleIds input grants the given Roles globally in the default Store', async () => {
+        // The deprecated inputs mean the request's Store, as in v3. Without a Store they assign
+        // globally, as migrateRoleAssignmentData() moves the v3 grants on the default Store. A
+        // global assignment in a Store request needs the explicit scope input.
+        it('the deprecated roleIds input grants the given Roles globally without a Store', async () => {
             const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
                 input: {
                     firstName: 'Role',
@@ -296,7 +296,7 @@ describe('RoleAssignment', () => {
                     roleIds: [adminManagerRole.id],
                 },
             });
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
 
             const assignments = await getUserRoleAssignments(createAdministrator.id);
             expect(assignments).toEqual([
@@ -310,7 +310,7 @@ describe('RoleAssignment', () => {
     // revocation takes effect on the User's next request.
     describe('assign and remove', () => {
         beforeAll(async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
         });
 
         // The active user's resolved permissions are cached for the request. A change to the
@@ -372,7 +372,7 @@ describe('RoleAssignment', () => {
         });
 
         it('assignRolesToUser grants RoleEditor back', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: storeAdmin.user.id,
@@ -395,7 +395,7 @@ describe('RoleAssignment', () => {
         });
 
         it('assigning a pair the user already holds is a no-op', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: storeAdmin.user.id,
@@ -518,7 +518,7 @@ describe('RoleAssignment', () => {
             ]);
 
             // restore RoleEditor for the suites below
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: storeAdmin.user.id,
@@ -535,7 +535,7 @@ describe('RoleAssignment', () => {
         let secondSuperAdmin: FragmentOf<typeof administratorFragment>;
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
         });
 
         it('granting SuperAdmin globally stores one global row', async () => {
@@ -582,9 +582,9 @@ describe('RoleAssignment', () => {
         // a session opened before the Store existed can act in it. secondSuperAdmin creates
         // the Store within that session.
         it('a Store created after the grant is administrable with no new row', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             await adminClient.asUserWithCredentials(secondSuperAdmin.emailAddress, 'test');
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const createdStore = await createStore(adminClient, {
                 code: 'post-grant-store',
                 token: 'post-grant-store-token',
@@ -608,7 +608,7 @@ describe('RoleAssignment', () => {
         // A non-SuperAdmin global Role covers later Stores the same way. RoleEditor supplies
         // CreateRole, which the probe needs.
         it('a global non-SuperAdmin Role covers a Store created after the grant', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
                 input: {
                     firstName: 'Global',
@@ -637,11 +637,11 @@ describe('RoleAssignment', () => {
                 input: { code: 'created-by-global-editor', description: '', permissions: [] },
             });
             expect(createRole.code).toBe('created-by-global-editor');
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
         });
 
         it('granting SuperAdmin again globally changes nothing', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
@@ -690,7 +690,7 @@ describe('RoleAssignment', () => {
         });
 
         it('removing SuperAdmin globally removes the row', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const { removeRolesFromUser } = await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
@@ -716,7 +716,7 @@ describe('RoleAssignment', () => {
             });
 
             await adminClient.asUserWithCredentials(secondSuperAdmin.emailAddress, 'test');
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const { removeRolesFromUser } = await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
@@ -732,7 +732,7 @@ describe('RoleAssignment', () => {
                 });
             }, 'You are not currently authorized to perform this action')();
 
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
@@ -751,7 +751,7 @@ describe('RoleAssignment', () => {
                 },
             });
             await adminClient.asUserWithCredentials(secondSuperAdmin.emailAddress, 'test');
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
 
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(removeRolesFromUserDocument, {
@@ -773,7 +773,7 @@ describe('RoleAssignment', () => {
                 await adminClient.query(deleteAdministratorDocument, { id: secondSuperAdmin.id });
             }, 'An Administrator cannot delete themselves')();
 
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
@@ -818,7 +818,7 @@ describe('RoleAssignment', () => {
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'second-store-role', description: '', permissions: [] },
             });
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const roleAssignmentService = server.app.get(RoleAssignmentService);
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             const userId = secondSuperAdmin.user.id.replace('T_', '');
@@ -863,7 +863,7 @@ describe('RoleAssignment', () => {
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: activeAdministrator.id, roleIds: [] },
             });
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
 
             const { me } = await adminClient.query(meScopesDocument);
             const { stores } = await adminClient.query(storesDocument);
@@ -959,7 +959,7 @@ describe('RoleAssignment', () => {
                 },
             });
             await adminClient.asUserWithCredentials(secondSuperAdmin.emailAddress, 'test');
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const { deleteAdministrator } = await adminClient.query(deleteAdministratorDocument, {
                 id: superAdmin.id,
             });
@@ -967,7 +967,7 @@ describe('RoleAssignment', () => {
 
             await server.app.get(AdministratorService).initAdministrators();
 
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             expect(await getUserRoleAssignments(superAdmin.id)).toEqual([
                 { roleCode: SUPER_ADMIN_ROLE_CODE, scope: globalScope },
             ]);
@@ -994,7 +994,7 @@ describe('RoleAssignment', () => {
         let sellerSubject: FragmentOf<typeof administratorFragment>;
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const { createSeller } = await adminClient.query(createSellerDocument, {
                 input: { name: 'Assignment Seller' },
             });
@@ -1044,7 +1044,7 @@ describe('RoleAssignment', () => {
                     input: { code: 'seller-subject-role', description: '', permissions: [] },
                 });
             }, 'You are not currently authorized to perform this action')();
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
         });
 
         it(
@@ -1102,7 +1102,7 @@ describe('RoleAssignment', () => {
         let subject: FragmentOf<typeof administratorFragment>;
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             // A Role whose permission list none of the actors holds anywhere
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'order-reader', description: '', permissions: [Permission.ReadOrder] },
@@ -1175,7 +1175,7 @@ describe('RoleAssignment', () => {
         });
 
         it('the SuperAdmin sees every assignment', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const assignments = await getUserRoleAssignments(subject.id);
 
             expect(assignments.sort(byRoleCodeAndScope)).toEqual(
@@ -1232,7 +1232,7 @@ describe('RoleAssignment', () => {
                 `No Administrator with the id "${subject.id.replace('T_', '')}" could be found`,
             )();
 
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const assignments = await getUserRoleAssignments(subject.id);
             expect(assignments).toHaveLength(2);
         });
@@ -1244,7 +1244,7 @@ describe('RoleAssignment', () => {
         // alone. An accepted assign is then a no-op and the matrix stays put. The SuperAdmin
         // Role can only be assigned globally, so it has no Store pairs.
         it('a pair is visible to an actor iff the actor may assign it', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const roleIds = [adminManagerRole.id, roleEditorRoleId, hiddenRole.id, superAdminRoleId];
             const scopes: Scope[] = [
                 globalScope,
@@ -1272,7 +1272,10 @@ describe('RoleAssignment', () => {
 
             const actors = [
                 { emailAddress: storeAdmin.emailAddress, storeToken: secondStore.token },
-                { emailAddress: defaultStoreManager.emailAddress, storeToken: E2E_DEFAULT_CHANNEL_TOKEN },
+                {
+                    emailAddress: defaultStoreManager.emailAddress,
+                    storeToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
+                },
                 { emailAddress: globalManager.emailAddress, storeToken: secondStore.token },
             ];
             const outcomes: Array<{ actor: string; pair: string; visible: boolean; accepted: boolean }> = [];
@@ -1321,7 +1324,7 @@ describe('RoleAssignment', () => {
                     .sort(),
             ).toEqual(scopes.map(scope => `${adminManagerRole.id}|${scopeLabel(scope)}`).sort());
             expect(outcomes.some(o => !o.accepted)).toBe(true);
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
         });
     });
 
@@ -1347,7 +1350,7 @@ describe('RoleAssignment', () => {
         }
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const { createCustomer } = await adminClient.query(createCustomerDocument, {
                 input: { firstName: 'Target', lastName: 'Customer', emailAddress: 'target@customer.test' },
                 password: 'test',
@@ -1357,7 +1360,7 @@ describe('RoleAssignment', () => {
             }
             customerUserId = createCustomer.user.id;
             defaultStoreKeyUserId = await createApiKeyUser(
-                E2E_DEFAULT_CHANNEL_TOKEN,
+                E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                 DEFAULT_STORE_ID,
                 'Default Store key',
             );
@@ -1369,7 +1372,7 @@ describe('RoleAssignment', () => {
         });
 
         it('a Customer User cannot be granted a Role', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(assignRolesToUserDocument, {
                     input: {
@@ -1466,7 +1469,7 @@ describe('RoleAssignment', () => {
         });
 
         it('an API-key User on the active Store can be granted a Role with UpdateApiKey', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: defaultStoreKeyUserId,
@@ -1523,7 +1526,7 @@ describe('RoleAssignment', () => {
             a.roleId.localeCompare(b.roleId) || scopeLabel(a.scope).localeCompare(scopeLabel(b.scope));
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             subscription = server.app
                 .get(EventBus)
                 .filter<VendureEvent>(
@@ -1603,7 +1606,7 @@ describe('RoleAssignment', () => {
             );
         });
 
-        it('createAdministrator with the deprecated roleIds input in the default Store emits a global RoleAssignmentEvent', async () => {
+        it('createAdministrator with the deprecated roleIds input without a Store emits a global RoleAssignmentEvent', async () => {
             const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
                 input: {
                     firstName: 'Legacy',
@@ -1718,7 +1721,7 @@ describe('RoleAssignment', () => {
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: eventAdmin.id, roleIds: [roleB.id] },
             });
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
 
             const events = await collectEvents();
             expect(kindsOf(events)).toEqual([
@@ -1746,15 +1749,15 @@ describe('RoleAssignment', () => {
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: eventAdmin.id, roleIds: [roleB.id] },
             });
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
 
             const events = await collectEvents();
             expect(kindsOf(events)).toEqual(['AdministratorEvent:updated']);
         });
 
-        // In the default Store, roleIds replaces the global assignments, as the v3 grants on
+        // Without a Store, roleIds replaces the global assignments, as the v3 grants on
         // the default Store are migrated to global assignments by default
-        it('the deprecated roleIds input in the default Store replaces the global assignments only', async () => {
+        it('the deprecated roleIds input without a Store replaces the global assignments only', async () => {
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: eventAdmin.id, roleIds: [roleB.id] },
             });
@@ -1883,7 +1886,7 @@ describe('RoleAssignment', () => {
             const { createRole: storeRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'event-store-role', description: '', permissions: [] },
             });
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: legacyAdmin.user.id,
@@ -1969,7 +1972,7 @@ describe('RoleAssignment', () => {
 
     describe('deprecated assignRoleToAdministrator and updateAdministrator(roleIds) scope checks', () => {
         it('requires UpdateAdministrator at the target scope for assignRoleToAdministrator and updateAdministrator(roleIds)', async () => {
-            await asSuperAdminOnDefaultStore();
+            await asGlobalSuperAdmin();
             const { createRole: catalogRole } = await adminClient.query(createRoleDocument, {
                 input: {
                     code: 'scope-check-catalog-role',

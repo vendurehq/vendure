@@ -9,7 +9,7 @@ import {
     Permission,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -137,7 +137,7 @@ describe('Zone and TaxRate owners', () => {
     let storeARateId: string;
     let categoryId: string;
 
-    async function asSuperAdminIn(token: string) {
+    async function asSuperAdminIn(token: string | null) {
         await adminClient.asSuperAdmin();
         adminClient.setSalesChannelToken(token);
     }
@@ -202,7 +202,7 @@ describe('Zone and TaxRate owners', () => {
                 roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeIds[0]) }],
             },
         });
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { taxRates } = await adminClient.query(
             graphql(`
                 query TaxOwnerSeedRates {
@@ -249,7 +249,8 @@ describe('Zone and TaxRate owners', () => {
     });
 
     it('refuses a global rate on a Store-owned Zone', async () => {
-        await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        // A global context, which sees the Store's Zone
+        await asSuperAdminIn(null);
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(createTaxRateDocument, {
@@ -260,7 +261,7 @@ describe('Zone and TaxRate owners', () => {
     });
 
     it('reports a Store-owned Zone without a country once', async () => {
-        await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { storeReadiness } = await adminClient.query(
             graphql(`
                 query TaxOwnerReadiness {
@@ -278,7 +279,8 @@ describe('Zone and TaxRate owners', () => {
     });
 
     it('takes only global Zones, or those of the Store, as default zones', async () => {
-        await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        // A global context, which sees the Store's Zone and Markets
+        await asSuperAdminIn(null);
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(updateMarketZonesDocument, {
@@ -331,7 +333,7 @@ describe('Zone and TaxRate owners', () => {
     });
 
     it('applies a global TaxRate change in two Stores', async () => {
-        await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        await asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await adminClient.query(updateTaxRateDocument, { input: { id: globalRateId, value: 30 } });
         expect(await effectiveRate(STORE_A_TOKEN)).toBe(30);
         expect(await effectiveRate(STORE_B_TOKEN)).toBe(30);
@@ -354,7 +356,7 @@ describe('Zone and TaxRate owners', () => {
     });
 
     it('lets a Store admin create a rate which applies in its Store only', async () => {
-        const defaultStoreRate = await effectiveRate(E2E_DEFAULT_CHANNEL_TOKEN);
+        const defaultStoreRate = await effectiveRate(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await asStoreAAdmin();
         const { createTaxRate } = await adminClient.query(createTaxRateDocument, {
             input: { name: 'Store A rate', enabled: true, value: 5, categoryId, zoneId: 'T_1' },
@@ -363,7 +365,7 @@ describe('Zone and TaxRate owners', () => {
         expect(createTaxRate.owner).toEqual({ kind: 'STORE', storeId: storeIds[0] });
         expect(await effectiveRate(STORE_A_TOKEN)).toBe(5);
         expect(await effectiveRate(STORE_B_TOKEN)).toBe(30);
-        expect(await effectiveRate(E2E_DEFAULT_CHANNEL_TOKEN)).toBe(defaultStoreRate);
+        expect(await effectiveRate(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toBe(defaultStoreRate);
     });
 
     it("hides a Store's zone and rate from another Store", async () => {
@@ -379,7 +381,8 @@ describe('Zone and TaxRate owners', () => {
             'No TaxRate with the id',
         )();
 
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        // A global context reads every Store's rates
+        adminClient.setSalesChannelToken(null);
         const { taxRates: all } = await adminClient.query(zonesDocument);
         expect(all.items.map(r => r.id)).toContain(storeARateId);
     });
