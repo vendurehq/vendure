@@ -262,8 +262,9 @@ type Mutation {
     Asset: '/reference/graphql-api/admin/object-types#asset',
     AssignAssetsToChannelInput: '/reference/graphql-api/admin/input-types#assignassetstochannelinput',
   }}
+  deprecated="Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values."
 >
-{`"""Assign assets to channel"""
+{`"""Copies the Store-scoped custom field values of Assets to the specified Channel's Store. Since 4.0 the owner decides where an Asset is read."""
 type Mutation {
   assignAssetsToChannel(input: AssignAssetsToChannelInput!): [Asset!]!
 }`}
@@ -298,8 +299,9 @@ type Mutation {
     Facet: '/reference/graphql-api/admin/object-types#facet',
     AssignFacetsToChannelInput: '/reference/graphql-api/admin/input-types#assignfacetstochannelinput',
   }}
+  deprecated="Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values."
 >
-{`"""Assigns Facets to the specified Channel"""
+{`"""Copies the Store-scoped custom field values of Facets and their values to the specified Channel's Store. Since 4.0 the owner decides where a Facet is read."""
 type Mutation {
   assignFacetsToChannel(input: AssignFacetsToChannelInput!): [Facet!]!
 }`}
@@ -316,9 +318,9 @@ type Mutation {
     PaymentMethod: '/reference/graphql-api/admin/object-types#paymentmethod',
     AssignPaymentMethodsToChannelInput: '/reference/graphql-api/admin/input-types#assignpaymentmethodstochannelinput',
   }}
-  deprecated="A PaymentMethod is owned by one Store, and only that Store offers it"
+  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
 >
-{`"""Assigns PaymentMethods to the specified Channel"""
+{`"""Assigns PaymentMethods to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
 type Mutation {
   assignPaymentMethodsToChannel(input: AssignPaymentMethodsToChannelInput!): [PaymentMethod!]!
 }`}
@@ -335,8 +337,9 @@ type Mutation {
     ProductOptionGroup: '/reference/graphql-api/admin/object-types#productoptiongroup',
     AssignProductOptionGroupsToChannelInput: '/reference/graphql-api/admin/input-types#assignproductoptiongroupstochannelinput',
   }}
+  deprecated="Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values."
 >
-{`"""Assigns ProductOptionGroups to the specified Channel"""
+{`"""Copies the Store-scoped custom field values of ProductOptionGroups and their options to the specified Channel's Store. Since 4.0 the owner decides where a ProductOptionGroup is read."""
 type Mutation {
   assignProductOptionGroupsToChannel(input: AssignProductOptionGroupsToChannelInput!): [ProductOptionGroup!]!
 }`}
@@ -389,8 +392,9 @@ type Mutation {
     Promotion: '/reference/graphql-api/admin/object-types#promotion',
     AssignPromotionsToChannelInput: '/reference/graphql-api/admin/input-types#assignpromotionstochannelinput',
   }}
+  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
 >
-{`"""Assigns Promotions to the specified Channel"""
+{`"""Assigns Promotions to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
 type Mutation {
   assignPromotionsToChannel(input: AssignPromotionsToChannelInput!): [Promotion!]!
 }`}
@@ -449,8 +453,9 @@ type Mutation {
     ShippingMethod: '/reference/graphql-api/admin/object-types#shippingmethod',
     AssignShippingMethodsToChannelInput: '/reference/graphql-api/admin/input-types#assignshippingmethodstochannelinput',
   }}
+  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
 >
-{`"""Assigns ShippingMethods to the specified Channel"""
+{`"""Assigns ShippingMethods to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
 type Mutation {
   assignShippingMethodsToChannel(input: AssignShippingMethodsToChannelInput!): [ShippingMethod!]!
 }`}
@@ -2519,8 +2524,9 @@ type Mutation {
     RemoveFacetFromChannelResult: '/reference/graphql-api/admin/object-types#removefacetfromchannelresult',
     RemoveFacetsFromChannelInput: '/reference/graphql-api/admin/input-types#removefacetsfromchannelinput',
   }}
+  deprecated="Since 4.0 the owner decides where it is read; this only resets the Store-scoped custom field values."
 >
-{`"""Removes Facets from the specified Channel"""
+{`"""Resets the Store-scoped custom field values of Facets and their values in the specified Channel's Store. Since 4.0 the owner decides where a Facet is read."""
 type Mutation {
   removeFacetsFromChannel(input: RemoveFacetsFromChannelInput!): [RemoveFacetFromChannelResult!]!
 }`}
@@ -2615,9 +2621,9 @@ type Mutation {
     PaymentMethod: '/reference/graphql-api/admin/object-types#paymentmethod',
     RemovePaymentMethodsFromChannelInput: '/reference/graphql-api/admin/input-types#removepaymentmethodsfromchannelinput',
   }}
-  deprecated="A PaymentMethod is owned by one Store, and only that Store offers it"
+  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
 >
-{`"""Removes PaymentMethods from the specified Channel"""
+{`"""Removes PaymentMethods from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
 type Mutation {
   removePaymentMethodsFromChannel(input: RemovePaymentMethodsFromChannelInput!): [PaymentMethod!]!
 }`}
@@ -2634,8 +2640,9 @@ type Mutation {
     RemoveProductOptionGroupFromChannelResult: '/reference/graphql-api/admin/object-types#removeproductoptiongroupfromchannelresult',
     RemoveProductOptionGroupsFromChannelInput: '/reference/graphql-api/admin/input-types#removeproductoptiongroupsfromchannelinput',
   }}
+  deprecated="Since 4.0 the owner decides where it is read; this only resets the Store-scoped custom field values."
 >
-{`"""Removes ProductOptionGroups from the specified Channel"""
+{`"""Resets the Store-scoped custom field values of ProductOptionGroups and their options in the specified Channel's Store. Since 4.0 the owner decides where a ProductOptionGroup is read."""
 type Mutation {
   removeProductOptionGroupsFromChannel(input: RemoveProductOptionGroupsFromChannelInput!): [RemoveProductOptionGroupFromChannelResult!]!
 }`}
@@ -2688,8 +2695,9 @@ type Mutation {
     Promotion: '/reference/graphql-api/admin/object-types#promotion',
     RemovePromotionsFromChannelInput: '/reference/graphql-api/admin/input-types#removepromotionsfromchannelinput',
   }}
+  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
 >
-{`"""Removes Promotions from the specified Channel"""
+{`"""Removes Promotions from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
 type Mutation {
   removePromotionsFromChannel(input: RemovePromotionsFromChannelInput!): [Promotion!]!
 }`}
@@ -2746,8 +2754,9 @@ type Mutation {
     ShippingMethod: '/reference/graphql-api/admin/object-types#shippingmethod',
     RemoveShippingMethodsFromChannelInput: '/reference/graphql-api/admin/input-types#removeshippingmethodsfromchannelinput',
   }}
+  deprecated="Since 4.0 the owner Store decides where it applies; this has no effect."
 >
-{`"""Removes ShippingMethods from the specified Channel"""
+{`"""Removes ShippingMethods from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."""
 type Mutation {
   removeShippingMethodsFromChannel(input: RemoveShippingMethodsFromChannelInput!): [ShippingMethod!]!
 }`}
