@@ -1,7 +1,13 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
-import { mergeConfig, StockLevel, TransactionalConnection } from '@vendure/core';
+import {
+    mergeConfig,
+    ProductVariant,
+    StockLevel,
+    StockLocation,
+    TransactionalConnection,
+} from '@vendure/core';
 import {
     createErrorResultGuard,
     createStore,
@@ -33,6 +39,7 @@ import {
     localUpdatedOrderFragment,
     testOrderFragment,
 } from './graphql/shop-definitions';
+import { createSellerDocument } from './utils/marketplace-fixture';
 import { listProductsInStores } from './utils/store-catalog-listing';
 import {
     assignStockLocationsToStores,
@@ -52,6 +59,14 @@ const deleteMarketDocument = graphql(`
     mutation DeleteMarketWithStockLocations($id: ID!) {
         deleteMarket(id: $id) {
             result
+        }
+    }
+`);
+
+const createVariantIdDocument = graphql(`
+    mutation StockLocationCreateVariantId($input: [CreateProductVariantInput!]!) {
+        createProductVariants(input: $input) {
+            id
         }
     }
 `);
@@ -616,62 +631,107 @@ describe('Stock location', () => {
     // A new Store has no StockLocation until one is created in it or assigned to it. The Dashboard
     // sends a stockOnHand of 0 with every new variant, so that records nothing there, while stock
     // which could not be recorded is refused.
-    describe('a Store which no StockLocation serves', () => {
-        const NO_LOCATION_TOKEN = 'no-location-store-token';
-        let productId: string;
+    describe('stock without a StockLocation', () => {
+        /** The recorded StockLevels of the variant with the SKU, read from the database by its own ids. */
+        const stockLevelsOfSku = async (sku: string) => {
+            const connection = server.app.get(TransactionalConnection).rawConnection;
+            const variant = await connection.getRepository(ProductVariant).findOneByOrFail({ sku });
+            const levels = await connection
+                .getRepository(StockLevel)
+                .findBy({ productVariantId: variant.id });
+            return levels.map(({ stockLocationId, stockOnHand }) => ({ stockLocationId, stockOnHand }));
+        };
 
-        const createVariant = (sku: string, stockOnHand: number) =>
-            adminClient.query(createProductVariantsDocument, {
+        const createProduct = async (name: string, slug: string) => {
+            const { createProduct: product } = await adminClient.query(createProductDocument, {
+                input: {
+                    translations: [{ languageCode: LanguageCode.en, name, slug, description: '' }],
+                },
+            });
+            return product.id;
+        };
+
+        // Only the id: a Seller context without a Store reads no price or currency
+        const createVariant = (productId: string, sku: string, stockOnHand: number) =>
+            adminClient.query(createVariantIdDocument, {
                 input: [
                     {
                         productId,
                         sku,
                         optionIds: [],
-                        price: 1000,
                         stockOnHand,
                         translations: [{ languageCode: LanguageCode.en, name: sku }],
                     },
                 ],
             });
 
-        beforeAll(async () => {
-            await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await createStore(adminClient, { code: 'no-location-store', token: NO_LOCATION_TOKEN });
-            adminClient.setSalesChannelToken(NO_LOCATION_TOKEN);
-            const { createProduct } = await adminClient.query(createProductDocument, {
-                input: {
-                    translations: [
-                        {
-                            languageCode: LanguageCode.en,
-                            name: 'No Location Product',
-                            slug: 'no-location-product',
-                            description: '',
-                        },
-                    ],
-                },
-            });
-            productId = createProduct.id;
-        });
-
         afterAll(() => {
+            adminClient.setSellerHeader(undefined);
             adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
-        it('creates a variant with a stockOnHand of 0, and records no stock', async () => {
-            const { createProductVariants } = await createVariant('NO-LOCATION-0', 0);
-            const variantId = createProductVariants[0]!.id;
-            const stockLevels = await server.app
-                .get(TransactionalConnection)
-                .rawConnection.getRepository(StockLevel)
-                .countBy({ productVariantId: variantId.replace('T_', '') });
-            expect(stockLevels).toBe(0);
+        describe('in a Store which no StockLocation serves', () => {
+            const NO_LOCATION_TOKEN = 'no-location-store-token';
+            let productId: string;
+
+            beforeAll(async () => {
+                await adminClient.asSuperAdmin();
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await createStore(adminClient, { code: 'no-location-store', token: NO_LOCATION_TOKEN });
+                adminClient.setSalesChannelToken(NO_LOCATION_TOKEN);
+                productId = await createProduct('No Location Product', 'no-location-product');
+            });
+
+            it('creates a variant with a stockOnHand of 0, and records no stock', async () => {
+                await createVariant(productId, 'NO-LOCATION-0', 0);
+                expect(await stockLevelsOfSku('NO-LOCATION-0')).toEqual([]);
+            });
+
+            it('refuses a stockOnHand which it cannot record, naming the Store', async () => {
+                await expect(createVariant(productId, 'NO-LOCATION-5', 5)).rejects.toThrow(
+                    'No StockLocation serves the Store "no-location-store"',
+                );
+            });
+
+            it('records the stock once a StockLocation serves the Store', async () => {
+                await adminClient.query(testCreateStockLocationDocument, {
+                    input: { name: 'No Location Store warehouse' },
+                });
+                const location = await server.app
+                    .get(TransactionalConnection)
+                    .rawConnection.getRepository(StockLocation)
+                    .findOneByOrFail({ name: 'No Location Store warehouse' });
+                await createVariant(productId, 'NO-LOCATION-LATER-5', 5);
+                expect(await stockLevelsOfSku('NO-LOCATION-LATER-5')).toEqual([
+                    { stockLocationId: location.id, stockOnHand: 5 },
+                ]);
+            });
         });
 
-        it('refuses a stockOnHand which it cannot record, naming the Store', async () => {
-            await expect(createVariant('NO-LOCATION-5', 5)).rejects.toThrow(
-                'No StockLocation serves the Store "no-location-store"',
-            );
+        describe('in the context of a Seller which has no StockLocation', () => {
+            let productId: string;
+
+            beforeAll(async () => {
+                await adminClient.asSuperAdmin();
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                const { createSeller } = await adminClient.query(createSellerDocument, {
+                    input: { name: 'No Location Seller' },
+                });
+                adminClient.setChannelToken(null);
+                adminClient.setSellerHeader(createSeller.id);
+                productId = await createProduct('No Location Seller Product', 'no-location-seller-product');
+            });
+
+            it('creates a variant with a stockOnHand of 0, and records no stock', async () => {
+                await createVariant(productId, 'NO-LOCATION-SELLER-0', 0);
+                expect(await stockLevelsOfSku('NO-LOCATION-SELLER-0')).toEqual([]);
+            });
+
+            it('refuses a stockOnHand which it cannot record', async () => {
+                await expect(createVariant(productId, 'NO-LOCATION-SELLER-5', 5)).rejects.toThrow(
+                    'The Seller has no StockLocation',
+                );
+            });
         });
     });
 });

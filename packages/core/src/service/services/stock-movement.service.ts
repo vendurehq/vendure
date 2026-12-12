@@ -126,16 +126,16 @@ export class StockMovementService {
             if (typeof stockOnHandNumberOrInput === 'number') {
                 const defaultStockLocation = await this.stockLocationService.defaultStockLocation(txCtx);
                 if (!defaultStockLocation) {
-                    // Nothing to record: a client such as the Dashboard sends 0 for a new variant,
-                    // also in a Store which has no StockLocation yet
+                    // Nothing to record: a client such as the Dashboard sends 0 for a new variant, also
+                    // in a Store which no StockLocation serves yet, or for a Seller which has none
                     if (stockOnHandNumberOrInput === 0) {
                         return [];
                     }
-                    throw txCtx.isSellerContext
-                        ? new UserInputError('error.seller-has-no-stock-location')
-                        : new UserInputError('error.no-stock-location', {
-                              store: txCtx.store?.code ?? String(txCtx.storeId),
-                          });
+                    if (txCtx.isSellerContext) {
+                        throw new UserInputError('error.seller-has-no-stock-location');
+                    }
+                    // Outside a Seller context, defaultStockLocation() has required a Store
+                    throw new UserInputError('error.no-stock-location', { store: String(txCtx.store?.code) });
                 }
                 stockOnHandInputs = [
                     { stockLocationId: defaultStockLocation.id, stockOnHand: stockOnHandNumberOrInput },
