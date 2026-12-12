@@ -38,7 +38,7 @@ Creates a new Fulfillment for the given Orders and OrderItems, using the specifi
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/order-line-reference#fulfillmentline'>FulfillmentLine</a>[]>`}   />
 
 Loads the FulfillmentLines of a Fulfillment by id with no Store check. Fulfillment is not
-ChannelAware, so its only Store boundary is the parent Order, and a caller must load that
+Store-scoped, so its only Store boundary is the parent Order, and a caller must load that
 Order in the current Store first.
 
 This is safe for the core callers, the `Fulfillment.lines` and `Fulfillment.summary` field

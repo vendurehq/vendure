@@ -4701,6 +4701,7 @@ type ProductStoreListing {
   type="type"
   typeName="ProductVariant"
   typeLinks={{
+    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     Boolean: '/reference/graphql-api/admin/object-types#boolean',
     GlobalFlag: '/reference/graphql-api/admin/enums#globalflag',
     Int: '/reference/graphql-api/admin/object-types#int',
@@ -4720,7 +4721,6 @@ type ProductStoreListing {
     String: '/reference/graphql-api/admin/object-types#string',
     Asset: '/reference/graphql-api/admin/object-types#asset',
     Money: '/reference/graphql-api/admin/object-types#money',
-    CurrencyCode: '/reference/graphql-api/admin/enums#currencycode',
     Offer: '/reference/graphql-api/admin/object-types#offer',
     TaxRate: '/reference/graphql-api/admin/object-types#taxrate',
     TaxCategory: '/reference/graphql-api/admin/object-types#taxcategory',
@@ -4731,6 +4731,11 @@ type ProductStoreListing {
   }}
 >
 {`type ProductVariant {
+  """
+  The currency of \`price\` and \`priceWithTax\`: that of the active Market. It is null in a context
+  without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
+  """
+  currencyCode: CurrencyCode
   enabled: Boolean!
   """
   Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
@@ -4805,11 +4810,6 @@ type ProductStoreListing {
   ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: Money
-  """
-  The currency of \`price\` and \`priceWithTax\`: that of the active Market. It is null in a context
-  without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
-  """
-  currencyCode: CurrencyCode
   """
   The catalog price in the active Store, with tax. It is null when the ProductVariant has no
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.

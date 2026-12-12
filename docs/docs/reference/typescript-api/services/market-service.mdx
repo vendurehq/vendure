@@ -112,7 +112,10 @@ context's Store. Its code must be unused in the Store.
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, rawInput: UpdateMarketInput) => Promise<<a href='/reference/typescript-api/entities/market#market'>Market</a>>`}   />
 
 Updates a Market. `null` for a field which can't be empty, such as the code or currency,
-leaves it unchanged. A Market with Orders can't change its currency.
+leaves it unchanged. A Market with Orders can't change its currency. When a Store's default
+Market changes its currency, the Store's base list in the old currency becomes its base list
+in the new one, with its prices, unless another Market of the Store keeps the old currency or
+the Store has a base list in the new one already.
 ### delete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />

@@ -3920,8 +3920,8 @@ input PriceRangeInput {
   typeName="ProductVariantFilterParameter"
   typeLinks={{
     IDOperators: '/reference/graphql-api/admin/input-types#idoperators',
-    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     StringOperators: '/reference/graphql-api/admin/input-types#stringoperators',
+    BooleanOperators: '/reference/graphql-api/admin/input-types#booleanoperators',
     NumberOperators: '/reference/graphql-api/admin/input-types#numberoperators',
     DateOperators: '/reference/graphql-api/admin/input-types#dateoperators',
     ProductVariantFilterParameter: '/reference/graphql-api/admin/input-types#productvariantfilterparameter',
@@ -3933,6 +3933,11 @@ input PriceRangeInput {
   ownerStoreId: IDOperators
   """Filters by the Seller which owns the variant's Product. Since 4.0.0"""
   ownerSellerId: IDOperators
+  """
+  The currency of \`price\` and \`priceWithTax\`: that of the active Market. It is null in a context
+  without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
+  """
+  currencyCode: StringOperators
   enabled: BooleanOperators
   """
   Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
@@ -3977,11 +3982,6 @@ input PriceRangeInput {
   ProductVariant at another price. The Sellers' offers are in \`offers\` and \`defaultOffer\`.
   """
   price: NumberOperators
-  """
-  The currency of \`price\` and \`priceWithTax\`: that of the active Market. It is null in a context
-  without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
-  """
-  currencyCode: StringOperators
   """
   The catalog price in the active Store, with tax. It is null when the ProductVariant has no
   price. Since 4.0.0 it is nullable. It is the shop's own offer, as for \`price\`.
