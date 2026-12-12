@@ -69,6 +69,7 @@ import {
     setUpMarketplace,
 } from './utils/marketplace-fixture';
 import { sellerScope } from './utils/role-scope';
+import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 const getShippingMethodIdsDocument = graphql(`
@@ -76,6 +77,9 @@ const getShippingMethodIdsDocument = graphql(`
         shippingMethods {
             items {
                 id
+                owner {
+                    storeId
+                }
             }
         }
     }
@@ -84,14 +88,6 @@ const getShippingMethodIdsDocument = graphql(`
 const createPaymentMethodDocument = graphql(`
     mutation SellerScopeCreatePaymentMethod($input: CreatePaymentMethodInput!) {
         createPaymentMethod(input: $input) {
-            id
-        }
-    }
-`);
-
-const assignShippingMethodsToChannelDocument = graphql(`
-    mutation SellerScopeAssignShippingMethodsToChannel($input: AssignShippingMethodsToChannelInput!) {
-        assignShippingMethodsToChannel(input: $input) {
             id
         }
     }
@@ -331,13 +327,11 @@ describe('Order child entity seller scoping', () => {
         });
 
         // Create payment methods and assign shipping methods in both MegaMart and Outlet
-        const { shippingMethods } = await adminClient.query(getShippingMethodIdsDocument);
-        const shippingMethodIds = shippingMethods.items.map(s => s.id);
+        const defaultStoreId = (await adminClient.query(getShippingMethodIdsDocument)).shippingMethods
+            .items[0].owner?.storeId;
         for (const store of [m.megaMart, m.outlet]) {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignShippingMethodsToChannelDocument, {
-                input: { channelId: store.id, shippingMethodIds },
-            });
+            await copyShippingMethodsToStore(adminClient, store.id, defaultStoreId);
             adminClient.setChannelToken(store.token);
             await adminClient.query(createPaymentMethodDocument, {
                 input: {

@@ -10,6 +10,8 @@ import { EntityId } from '../entity-id.decorator';
 import { Market } from '../market/market.entity';
 import { SalesChannel } from '../sales-channel/sales-channel.entity';
 
+import { STORE_STOCK_DEFAULTS } from './store-stock-defaults';
+
 /**
  * @description
  * Which globally owned products and collections a {@link Store} sells.
@@ -94,7 +96,7 @@ export class Store extends VendureEntity implements HasCustomFields {
      * Whether inventory is tracked for the Store's ProductVariants and StockLevels whose
      * `trackInventory` is `INHERIT`.
      */
-    @Column({ default: true })
+    @Column({ default: STORE_STOCK_DEFAULTS.trackInventory })
     trackInventory: boolean;
 
     /**
@@ -102,7 +104,7 @@ export class Store extends VendureEntity implements HasCustomFields {
      * The stock level below which a ProductVariant with `useGlobalOutOfStockThreshold` may not be
      * sold in the Store. A negative value allows backorders.
      */
-    @Column({ default: 0 })
+    @Column({ default: STORE_STOCK_DEFAULTS.outOfStockThreshold })
     outOfStockThreshold: number;
 
     /**

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { Channel } from '../../../entity/channel/channel.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { RequestContext } from '../../common/request-context';
 
@@ -8,8 +7,8 @@ import { OrderAdminEntityResolver } from './order-entity.resolver';
 
 describe('OrderAdminEntityResolver', () => {
     const order = new Order({ id: 1 });
-    const ownSellerOrder = new Order({ id: 2, sellerId: 10, channels: [new Channel({ id: 2 })] });
-    const otherSellerOrder = new Order({ id: 3, sellerId: 11, channels: [new Channel({ id: 3 })] });
+    const ownSellerOrder = new Order({ id: 2, sellerId: 10, storeId: 2 });
+    const otherSellerOrder = new Order({ id: 3, sellerId: 11, storeId: 3 });
 
     function resolverWith(sellerOrders: Order[]) {
         const orderService = { getSellerOrders: vi.fn().mockResolvedValue(sellerOrders) };

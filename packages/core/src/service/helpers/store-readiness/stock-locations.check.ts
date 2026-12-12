@@ -51,7 +51,6 @@ export async function checkStockLocations(
     return [{ ...finding, fixes: inChannel(input, finding.fixes) }];
 }
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_market tool.
 export const noMarketStockLocation = defineError<{ channel: Channel; market: Market }>({
     code: 'store.market.no-stock-location',
     exit: COMMAND_EXIT_CODES.failed,
@@ -97,7 +96,6 @@ export async function checkMarketStockLocations(
         );
 }
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_sales_channel tool.
 export const noSalesChannelStockLocation = defineError<{
     channel: Channel;
     salesChannel: SalesChannel;

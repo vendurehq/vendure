@@ -1,6 +1,6 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, OwnerKind, Permission } from '@vendure/common/lib/generated-types';
 import {
     defaultShippingCalculator,
     defaultShippingEligibilityChecker,
@@ -369,6 +369,8 @@ describe('assign-to-channel source Channel scoping', () => {
                 translations: [
                     { languageCode: LanguageCode.en, name: 'Victim Shipping Method', description: '' },
                 ],
+                // A ShippingMethod is read in the Store which owns it
+                owner: { kind: OwnerKind.STORE, storeId: victimChannelId },
             },
         });
         victimShippingMethodId = createShippingMethod.id;

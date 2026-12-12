@@ -21,6 +21,7 @@ import {
     ProductVariant,
     RequestContextService,
     Seller,
+    StockLocation,
     TransactionalConnection,
     User,
 } from '@vendure/core';
@@ -835,6 +836,14 @@ describe('Import resolver', () => {
         // none, since a Seller owns no Facets
         it('a Seller import writes Seller-owned rows and no Store rows', async () => {
             const seller = await repository(Seller).save(new Seller({ name: 'CSV import seller' }));
+            // The Seller's stock is recorded in a location which it owns
+            await repository(StockLocation).save(
+                new StockLocation({
+                    name: 'CSV import seller warehouse',
+                    description: '',
+                    ownerSellerId: seller.id,
+                }),
+            );
             await repository(PriceList).save(
                 new PriceList({
                     name: 'CSV import seller USD',

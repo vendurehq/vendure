@@ -21,7 +21,7 @@ class PromotionService {
     assignPromotionsToChannel(ctx: RequestContext, input: AssignPromotionsToChannelInput) => Promise<Promotion[]>;
     removePromotionsFromChannel(ctx: RequestContext, input: RemovePromotionsFromChannelInput) => ;
     validateCouponCode(ctx: RequestContext, couponCode: string, customerId?: ID, excludeOrderId?: ID) => Promise<JustErrorResults<ApplyCouponCodeResult> | Promotion>;
-    getActivePromotionsInChannel(ctx: RequestContext) => ;
+    getActivePromotionsInStore(ctx: RequestContext) => ;
     getActivePromotionsForOrder(ctx: RequestContext, order: Order) => Promise<Promotion[]>;
     getActivePromotionsOnOrder(ctx: RequestContext, orderId: ID) => Promise<Promotion[]>;
     runPromotionSideEffects(ctx: RequestContext, order: Order, promotionsPre: Promotion[]) => ;
@@ -80,12 +80,12 @@ class PromotionService {
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignPromotionsToChannelInput) => Promise<<a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a>[]>`}   />
 
-
+Writes the Channel rows of the Promotions.
 ### removePromotionsFromChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: RemovePromotionsFromChannelInput) => `}   />
 
-
+Removes the Channel rows of the Promotions.
 ### validateCouponCode
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, couponCode: string, customerId?: <a href='/reference/typescript-api/common/id#id'>ID</a>, excludeOrderId?: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<JustErrorResults<ApplyCouponCodeResult> | <a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a>>`}   />
@@ -97,11 +97,11 @@ coupon code, this method will enforce that limit against the specified Customer.
 
 Since 4.0.0, the code is looked up among the coupon codes of the context's Store: those of its
 own Promotions, and of the Promotions of the Sellers with an approved Listing in it.
-### getActivePromotionsInChannel
+### getActivePromotionsInStore
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}  since="4.0.0"  />
 
-
+The enabled Promotions which the context's Store owns, sorted by their `priorityScore`.
 ### getActivePromotionsForOrder
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, order: <a href='/reference/typescript-api/entities/order#order'>Order</a>) => Promise<<a href='/reference/typescript-api/entities/promotion#promotion'>Promotion</a>[]>`}  since="4.0.0"  />

@@ -12,7 +12,7 @@ describe('FeaturesCollector', () => {
 
     beforeEach(() => {
         mockRepositories = {
-            Channel: { count: vi.fn().mockResolvedValue(1) },
+            Store: { count: vi.fn().mockResolvedValue(1) },
             Seller: { count: vi.fn().mockResolvedValue(1) },
             StockLocation: { count: vi.fn().mockResolvedValue(1) },
             ApiKey: { count: vi.fn().mockResolvedValue(0) },
@@ -36,18 +36,18 @@ describe('FeaturesCollector', () => {
         collector = new FeaturesCollector(mockConnection as any);
     });
 
-    describe('multiChannel', () => {
-        it('returns false when Channel count is 1', async () => {
+    describe('multiStore', () => {
+        it('returns false when Store count is 1', async () => {
             const result = await collector.collect(baseConfig);
-            expect(result.multiChannel).toBe(false);
+            expect(result.multiStore).toBe(false);
         });
 
-        it('returns true when Channel count is > 1', async () => {
-            mockRepositories.Channel.count.mockResolvedValue(3);
+        it('returns true when Store count is > 1', async () => {
+            mockRepositories.Store.count.mockResolvedValue(3);
 
             const result = await collector.collect(baseConfig);
 
-            expect(result.multiChannel).toBe(true);
+            expect(result.multiStore).toBe(true);
         });
 
         it('returns undefined when DB is not initialized', async () => {
@@ -55,7 +55,7 @@ describe('FeaturesCollector', () => {
 
             const result = await collector.collect(baseConfig);
 
-            expect(result.multiChannel).toBeUndefined();
+            expect(result.multiStore).toBeUndefined();
         });
     });
 
@@ -212,7 +212,7 @@ describe('FeaturesCollector', () => {
 
             const result = await collector.collect(baseConfig);
 
-            expect(result.multiChannel).toBeUndefined();
+            expect(result.multiStore).toBeUndefined();
             expect(result.multiVendor).toBeUndefined();
             expect(result.multiStockLocation).toBeUndefined();
             expect(result.apiKeysEnabled).toBeUndefined();
@@ -230,11 +230,11 @@ describe('FeaturesCollector', () => {
 
     describe('independence', () => {
         it('one DB query failing does not affect other fields', async () => {
-            mockRepositories.Channel.count.mockRejectedValue(new Error('Channel query failed'));
+            mockRepositories.Store.count.mockRejectedValue(new Error('Store query failed'));
 
             const result = await collector.collect(baseConfig);
 
-            expect(result.multiChannel).toBeUndefined();
+            expect(result.multiStore).toBeUndefined();
             // Other DB-dependent fields should still resolve
             expect(result.multiStockLocation).toBe(false);
             expect(result.apiKeysEnabled).toBe(false);
@@ -274,7 +274,7 @@ describe('FeaturesCollector', () => {
 
             const result = await collector.collect(baseConfig);
 
-            expect(result.multiChannel).toBeUndefined();
+            expect(result.multiStore).toBeUndefined();
             expect(result.multiVendor).toBeUndefined();
             expect(result.multiStockLocation).toBeUndefined();
             expect(result.apiKeysEnabled).toBeUndefined();
@@ -287,7 +287,7 @@ describe('FeaturesCollector', () => {
 
             const result = await collector.collect(baseConfig);
 
-            expect(result.multiChannel).toBeUndefined();
+            expect(result.multiStore).toBeUndefined();
             expect(result.multiVendor).toBeUndefined();
             expect(result.multiStockLocation).toBeUndefined();
             expect(result.apiKeysEnabled).toBeUndefined();
@@ -302,7 +302,7 @@ describe('FeaturesCollector', () => {
 
             const result = await collector.collect(baseConfig);
 
-            expect(result.multiChannel).toBeUndefined();
+            expect(result.multiStore).toBeUndefined();
             expect(result.multiVendor).toBe(false);
             expect(result.multiStockLocation).toBeUndefined();
             expect(result.apiKeysEnabled).toBeUndefined();
@@ -317,7 +317,7 @@ describe('FeaturesCollector', () => {
 
             const result = await collector.collect(baseConfig);
 
-            expect(result.multiChannel).toBeUndefined();
+            expect(result.multiStore).toBeUndefined();
             expect(result.multiStockLocation).toBeUndefined();
             expect(result.apiKeysEnabled).toBeUndefined();
         });
@@ -331,12 +331,12 @@ describe('FeaturesCollector', () => {
             expect(result.multiVendor).toBe(false);
         });
 
-        it('Channel count is exactly 0 — boundary', async () => {
-            mockRepositories.Channel.count.mockResolvedValue(0);
+        it('Store count is exactly 0 — boundary', async () => {
+            mockRepositories.Store.count.mockResolvedValue(0);
 
             const result = await collector.collect(baseConfig);
 
-            expect(result.multiChannel).toBe(false);
+            expect(result.multiStore).toBe(false);
         });
 
         it('StockLocation count is exactly 0 — boundary', async () => {

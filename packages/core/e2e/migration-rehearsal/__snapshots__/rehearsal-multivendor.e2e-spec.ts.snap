@@ -2,9 +2,11 @@
 
 exports[`migration rehearsal: the multivendor fixture behaves the same after migrateChannelsFromV3() > 'multivendor' > behaves the same after migrateChannelsFromV3() 1`] = `
 [
-  "global widening of the default Channel administrators: visibleOrders admin:operator / alices-wares: "forbidden" -> 3 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:operator / alices-wares: "forbidden" -> 2 order(s)",
   "global widening of the default Channel administrators: visibleOrders admin:operator / bobs-parts: "forbidden" -> 5 order(s)",
-  "a pure Seller's token opens the marketplace Store: visibleOrders superadmin / bobs-parts: 1 order(s) -> 5 order(s)",
+  "global widening of the default Channel administrators: visibleOrders admin:operator / default: 3 order(s) -> 5 order(s)",
+  "a pure Seller's token opens the marketplace Store: visibleOrders superadmin / bobs-parts: 0 order(s) -> 5 order(s)",
+  "a pure Seller's token opens the marketplace Store: orderDestinations bobs-parts / <order>: undefined -> {"aggregateOrder":"<order>","aggregateStore":"__default_channel__","lines":["MUG: Bob's Parts at 500"],"market":"__default_channel__","salesChannel":"__default_channel__","seller":"Bob's Parts","store":"__default_channel__","type":"Seller"}",
   "a pure Seller's token opens the marketplace Store: orderDestinations bobs-parts / <order>: undefined -> {"aggregateOrder":"<order>","aggregateStore":"__default_channel__","lines":["POSTER: Alice's Wares at 2000"],"market":"__default_channel__","salesChannel":"__default_channel__","seller":"Alice's Wares","store":"__default_channel__","type":"Seller"}",
   "a pure Seller's token opens the marketplace Store: orderDestinations bobs-parts / <order>: undefined -> {"aggregateOrder":"<order>","aggregateStore":"alices-wares","lines":["POSTER: Alice's Wares at 2000"],"market":"alices-wares","salesChannel":"alices-wares","seller":"Alice's Wares","store":"alices-wares","type":"Seller"}",
   "a pure Seller's token opens the marketplace Store: orderDestinations bobs-parts / <order>: undefined -> {"aggregateOrder":null,"aggregateStore":null,"lines":["MUG: Bob's Parts at 500","POSTER: Alice's Wares at 2000"],"market":"__default_channel__","salesChannel":"__default_channel__","seller":null,"store":"__default_channel__","type":"Aggregate"}",

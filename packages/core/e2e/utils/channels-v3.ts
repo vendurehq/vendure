@@ -1,4 +1,4 @@
-import { QueryRunner } from 'typeorm';
+import { QueryRunner, Table } from 'typeorm';
 
 import { rewindOrderLineSellersToV3 } from './order-line-sellers-v3';
 import { moveEntriesToV3Table } from './prices-v3';
@@ -9,7 +9,8 @@ import { rewindStoreCatalogToV3 } from './store-catalog-migration-suite';
  * Puts the data of a fixture, which v4 code built, back in the shape of a v3 database whose
  * schema is not yet migrated: the role grants, Customer memberships and API key Channels in the
  * v3 join tables, the catalog assignments in the v3 Channel tables, the prices in
- * `product_variant_price`, and `order_line.sellerChannelId` with Orders that have no Store.
+ * `product_variant_price`, `order_line.sellerChannelId` with Orders that have no Store, and the
+ * StockLocation assignments in `stock_location_channels_channel`.
  *
  * Each part is the rewind of the spec of its helper. Last, the Store, Market and SalesChannel
  * mirror and the Stores' PriceLists are deleted (see {@link deleteStoreMirrorRows}), so that the
@@ -35,7 +36,47 @@ export async function rewindChannelsToV3(queryRunner: QueryRunner): Promise<void
     await queryRunner.query(`DELETE FROM ${esc('customer_store')}`);
     await rewindStoreCatalogToV3(queryRunner);
     await moveEntriesToV3Table(queryRunner.connection);
+    await rewindStockLocationStoresToV3(queryRunner);
     await deleteStoreMirrorRows(queryRunner);
+}
+
+/**
+ * Moves the StockLocation assignments from `stock_location_store` back to the v3
+ * `stock_location_channels_channel` table, which the migration report and
+ * `migrateStockLocationsToStores()` read. The Store of a Channel has the Channel's id.
+ */
+async function rewindStockLocationStoresToV3(queryRunner: QueryRunner): Promise<void> {
+    const esc = (name: string) => queryRunner.connection.driver.escape(name);
+    const legacyTable = 'stock_location_channels_channel';
+    if (!(await queryRunner.hasTable(legacyTable))) {
+        const idType = (await queryRunner.getTable('stock_location'))?.findColumnByName('id')?.type;
+        if (!idType) {
+            throw new Error('Could not inspect the id column of the stock_location table');
+        }
+        await queryRunner.createTable(
+            new Table({
+                name: legacyTable,
+                columns: [
+                    { name: 'stockLocationId', type: idType, isPrimary: true },
+                    { name: 'channelId', type: idType, isPrimary: true },
+                ],
+                foreignKeys: ['stock_location', 'channel'].map(table => ({
+                    columnNames: [table === 'channel' ? 'channelId' : 'stockLocationId'],
+                    referencedTableName: table,
+                    referencedColumnNames: ['id'],
+                    onDelete: 'CASCADE',
+                })),
+            }),
+        );
+    }
+    await queryRunner.query(
+        `INSERT INTO ${esc(legacyTable)} (${esc('stockLocationId')}, ${esc('channelId')})
+         SELECT s.${esc('stockLocationId')}, s.${esc('storeId')} FROM ${esc('stock_location_store')} s
+         WHERE NOT EXISTS (SELECT 1 FROM ${esc(legacyTable)} l
+             WHERE l.${esc('stockLocationId')} = s.${esc('stockLocationId')}
+             AND l.${esc('channelId')} = s.${esc('storeId')})`,
+    );
+    await queryRunner.query(`DELETE FROM ${esc('stock_location_store')}`);
 }
 
 const MIRROR_TABLES = ['store', 'market', 'sales_channel'];

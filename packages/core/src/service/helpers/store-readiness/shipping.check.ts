@@ -81,7 +81,7 @@ export async function checkShipping(
     const variant = await findSampleVariant(
         ctx,
         services.connection,
-        channel.id,
+        input.storeId,
         channel.defaultCurrencyCode,
     );
     // Both gaps are reported together, so fixing one does not reveal the other.

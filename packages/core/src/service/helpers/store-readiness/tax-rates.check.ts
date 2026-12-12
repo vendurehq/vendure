@@ -20,7 +20,7 @@ import {
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
-import { findChannelTaxCategoryIds } from './variant-queries';
+import { findStoreTaxCategoryIds } from './variant-queries';
 
 interface NoRateDetails {
     channel: Channel;
@@ -87,7 +87,7 @@ export async function checkTaxRates(
     },
 ): Promise<StoreReadinessFinding[]> {
     const { ctx, channel } = input;
-    const categoryIds = await findChannelTaxCategoryIds(ctx, services.connection, channel.id);
+    const categoryIds = await findStoreTaxCategoryIds(ctx, services.connection, input.storeId);
     if (categoryIds.length === 0) {
         return [];
     }

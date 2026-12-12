@@ -2,9 +2,8 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, DeletionResult, LanguageCode, OwnerKind } from '@vendure/common/lib/generated-types';
 import {
-    ChangeChannelEvent,
     manualFulfillmentHandler as coreManualFulfillmentHandler,
     defaultShippingCalculator,
     defaultShippingEligibilityChecker,
@@ -12,7 +11,7 @@ import {
     FulfillmentHandler,
     PaymentMethodHandler,
     ShippingCalculator,
-    ShippingMethod,
+    ShippingMethodEvent,
 } from '@vendure/core';
 import {
     createErrorResultGuard,
@@ -107,6 +106,9 @@ const shippingMethodGuard: ErrorResultGuard<
 const activeShippingMethodsGuard: ErrorResultGuard<
     NonNullable<Array<ResultOf<typeof getActiveShippingMethodsDocument>['activeShippingMethods']>>
 > = createErrorResultGuard(input => input.length > 0);
+
+/** The id of the Store of the default Channel, which has the same id. */
+const DEFAULT_STORE_ID = 'T_1';
 
 describe('ShippingMethod resolver', () => {
     const { server, adminClient, shopClient } = createTestEnvironment({
@@ -606,15 +608,17 @@ describe('ShippingMethod resolver', () => {
     });
 
     // https://github.com/vendure-ecommerce/vendure/issues/4492
-    describe('shipping line removal on channel unassign', () => {
-        let channelId: string;
+    // A ShippingMethod is used in the Store which owns it, so a new owner takes it out of the carts
+    // of the previous one.
+    describe('shipping line removal on owner change', () => {
+        const STORE_TOKEN = 'shipping-test-channel-token';
+        let storeId: string;
         let shippingMethodId: string;
 
         beforeAll(async () => {
-            // Create a new channel
-            ({ storeId: channelId } = await createStore(adminClient, {
+            ({ storeId } = await createStore(adminClient, {
                 code: 'shipping-test-channel',
-                token: 'shipping-test-channel-token',
+                token: STORE_TOKEN,
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.USD,
                 pricesIncludeTax: false,
@@ -622,7 +626,6 @@ describe('ShippingMethod resolver', () => {
                 defaultTaxZoneId: 'T_1',
             }));
 
-            // Create a shipping method and assign it to the new channel
             const { createShippingMethod } = await adminClient.query(createShippingMethodDocument, {
                 input: {
                     code: 'channel-test-method',
@@ -642,30 +645,22 @@ describe('ShippingMethod resolver', () => {
                     translations: [
                         { languageCode: LanguageCode.en, name: 'Channel Test Method', description: '' },
                     ],
+                    owner: { kind: OwnerKind.STORE, storeId },
                 },
             });
             shippingMethodId = createShippingMethod.id;
 
-            await adminClient.query(assignShippingMethodsToChannelDocument, {
-                input: {
-                    channelId,
-                    shippingMethodIds: [shippingMethodId],
-                },
-            });
-
-            // Assign product variant to the new channel
             await adminClient.query(assignProductVariantToChannelDocument, {
                 input: {
-                    channelId,
+                    channelId: storeId,
                     productVariantIds: ['T_1'],
                 },
             });
         });
 
-        it('recalculates active orders when shipping method is unassigned from channel', async () => {
-            shopClient.setChannelToken('shipping-test-channel-token');
+        it('recalculates active orders when the shipping method moves to another Store', async () => {
+            shopClient.setChannelToken(STORE_TOKEN);
             try {
-                // Create an active order in the new channel with the shipping method
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, {
                     productVariantId: 'T_1',
@@ -673,22 +668,14 @@ describe('ShippingMethod resolver', () => {
                 });
                 await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
 
-                // Verify shipping line is present and totals include shipping
                 const { activeOrder: orderBefore } = await shopClient.query(getActiveOrderDocument);
                 expect(orderBefore!.shippingLines).toHaveLength(1);
                 expect(orderBefore!.shippingLines[0].shippingMethod?.id).toBe(shippingMethodId);
                 expect(orderBefore!.shipping).toBe(500);
                 expect(orderBefore!.total).toBe(Number(orderBefore!.subTotal) + 500);
 
-                // Remove the shipping method from the channel
-                await adminClient.query(removeShippingMethodsFromChannelDocument, {
-                    input: {
-                        channelId,
-                        shippingMethodIds: [shippingMethodId],
-                    },
-                });
+                await moveShippingMethod(shippingMethodId, DEFAULT_STORE_ID);
 
-                // Verify the shipping line has been removed and totals recalculated
                 const { activeOrder: orderAfter } = await shopClient.query(getActiveOrderDocument);
                 expect(orderAfter!.shippingLines).toHaveLength(0);
                 expect(orderAfter!.shipping).toBe(0);
@@ -701,11 +688,9 @@ describe('ShippingMethod resolver', () => {
         });
 
         // OSS-1828: the price of an Order in ArrangingPayment is frozen
-        it('leaves an order in ArrangingPayment alone when its shipping method is unassigned', async () => {
-            await adminClient.query(assignShippingMethodsToChannelDocument, {
-                input: { channelId, shippingMethodIds: [shippingMethodId] },
-            });
-            shopClient.setChannelToken('shipping-test-channel-token');
+        it('leaves an order in ArrangingPayment alone when its shipping method moves', async () => {
+            await moveShippingMethod(shippingMethodId, storeId);
+            shopClient.setChannelToken(STORE_TOKEN);
             try {
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
@@ -722,9 +707,7 @@ describe('ShippingMethod resolver', () => {
                 expect((transitionOrderToState as { state: string }).state).toBe('ArrangingPayment');
                 const { activeOrder: before } = await shopClient.query(getActiveOrderDocument);
 
-                await adminClient.query(removeShippingMethodsFromChannelDocument, {
-                    input: { channelId, shippingMethodIds: [shippingMethodId] },
-                });
+                await moveShippingMethod(shippingMethodId, DEFAULT_STORE_ID);
 
                 const { activeOrder: after } = await shopClient.query(getActiveOrderDocument);
                 expect(after!.state).toBe('ArrangingPayment');
@@ -736,18 +719,11 @@ describe('ShippingMethod resolver', () => {
             }
         });
 
-        it('historical orders still resolve shipping method after unassignment', async () => {
+        it('historical orders still resolve the shipping method after it moves', async () => {
             try {
-                // Re-assign the shipping method to the channel so we can create a completed order
-                await adminClient.query(assignShippingMethodsToChannelDocument, {
-                    input: {
-                        channelId,
-                        shippingMethodIds: [shippingMethodId],
-                    },
-                });
+                await moveShippingMethod(shippingMethodId, storeId);
 
-                // Create a payment method in the test channel
-                adminClient.setChannelToken('shipping-test-channel-token');
+                adminClient.setChannelToken(STORE_TOKEN);
                 await adminClient.query(createPaymentMethodForShippingTestDocument, {
                     input: {
                         code: testSuccessfulPaymentMethod.code,
@@ -763,8 +739,7 @@ describe('ShippingMethod resolver', () => {
                 });
                 adminClient.setChannelToken('e2e-default-channel');
 
-                // Create and complete an order
-                shopClient.setChannelToken('shipping-test-channel-token');
+                shopClient.setChannelToken(STORE_TOKEN);
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, {
                     productVariantId: 'T_1',
@@ -792,16 +767,9 @@ describe('ShippingMethod resolver', () => {
                     },
                 });
 
-                // Remove the shipping method from the channel again
-                await adminClient.query(removeShippingMethodsFromChannelDocument, {
-                    input: {
-                        channelId,
-                        shippingMethodIds: [shippingMethodId],
-                    },
-                });
+                await moveShippingMethod(shippingMethodId, DEFAULT_STORE_ID);
 
-                // Verify the historical order still resolves the shipping method
-                adminClient.setChannelToken('shipping-test-channel-token');
+                adminClient.setChannelToken(STORE_TOKEN);
                 const { order } = await adminClient.query(getOrderDocument, {
                     id: (completedOrder as { id: string }).id,
                 });
@@ -814,18 +782,16 @@ describe('ShippingMethod resolver', () => {
             }
         });
 
-        // #4152 — an Order which is paid while the unassignment waits for its lock is no longer a
+        // #4152 — an Order which is paid while the owner change waits for its lock is no longer a
         // cart, so its shipping line and totals must be left alone. Skipped on sql.js: row locks are a
         // no-op there and requests share one connection, so this race is not prevented on SQLite.
         const itOnRealDb = process.env.DB && process.env.DB !== 'sqljs' ? it : it.skip;
         itOnRealDb(
-            'does not reprice an order which was paid while the unassignment waited for it',
+            'does not reprice an order which was paid while the owner change waited for it',
             async () => {
                 try {
-                    await adminClient.query(assignShippingMethodsToChannelDocument, {
-                        input: { channelId, shippingMethodIds: [shippingMethodId] },
-                    });
-                    adminClient.setChannelToken('shipping-test-channel-token');
+                    await moveShippingMethod(shippingMethodId, storeId);
+                    adminClient.setChannelToken(STORE_TOKEN);
                     await adminClient.query(createPaymentMethodForShippingTestDocument, {
                         input: {
                             code: slowPaymentMethod.code,
@@ -836,7 +802,7 @@ describe('ShippingMethod resolver', () => {
                     });
                     adminClient.setChannelToken('e2e-default-channel');
 
-                    shopClient.setChannelToken('shipping-test-channel-token');
+                    shopClient.setChannelToken(STORE_TOKEN);
                     await shopClient.asAnonymousUser();
                     await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
                     await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
@@ -858,14 +824,12 @@ describe('ShippingMethod resolver', () => {
                         }),
                         // Starts while the payment holds the Order, which is still active until it commits.
                         new Promise(resolve => setTimeout(resolve, 300)).then(() =>
-                            adminClient.query(removeShippingMethodsFromChannelDocument, {
-                                input: { channelId, shippingMethodIds: [shippingMethodId] },
-                            }),
+                            moveShippingMethod(shippingMethodId, DEFAULT_STORE_ID),
                         ),
                     ]);
                     expect((paidOrder as { state: string }).state).toBe('PaymentSettled');
 
-                    adminClient.setChannelToken('shipping-test-channel-token');
+                    adminClient.setChannelToken(STORE_TOKEN);
                     const { order } = await adminClient.query(getOrderDocument, {
                         id: (paidOrder as { id: string }).id,
                     });
@@ -880,16 +844,17 @@ describe('ShippingMethod resolver', () => {
     });
 
     // https://github.com/vendure-ecommerce/vendure/issues/4494
-    describe('shipping line removal - additional scenarios', () => {
+    describe('shipping line removal on owner change - additional scenarios', () => {
         const ROLLBACK_METHOD_CODE = 'rollback-test-method';
         const GBP_CHANNEL_TOKEN = 'gbp-shipping-channel-token';
         const SECOND_CHANNEL_TOKEN = 'second-shipping-channel-token';
-        let gbpChannelId: string;
-        let secondChannelId: string;
-        let multiChannelMethodId: string;
+        let gbpStoreId: string;
+        let secondStoreId: string;
+        let gbpMethodId: string;
+        let secondMethodId: string;
         let rollbackMethodId: string;
 
-        function shippingMethodInput(code: string, name: string, rate = '500') {
+        function shippingMethodInput(code: string, name: string, storeId: string, rate = '500') {
             return {
                 code,
                 fulfillmentHandler: manualFulfillmentHandler.code,
@@ -906,11 +871,19 @@ describe('ShippingMethod resolver', () => {
                     ],
                 },
                 translations: [{ languageCode: LanguageCode.en, name, description: '' }],
+                owner: { kind: OwnerKind.STORE, storeId },
             };
         }
 
+        async function createMethod(code: string, name: string, storeId: string) {
+            const { createShippingMethod } = await adminClient.query(createShippingMethodDocument, {
+                input: shippingMethodInput(code, name, storeId),
+            });
+            return createShippingMethod.id;
+        }
+
         beforeAll(async () => {
-            ({ storeId: gbpChannelId } = await createStore(adminClient, {
+            ({ storeId: gbpStoreId } = await createStore(adminClient, {
                 code: 'gbp-shipping-channel',
                 token: GBP_CHANNEL_TOKEN,
                 defaultLanguageCode: LanguageCode.en,
@@ -920,7 +893,7 @@ describe('ShippingMethod resolver', () => {
                 defaultTaxZoneId: 'T_1',
             }));
 
-            ({ storeId: secondChannelId } = await createStore(adminClient, {
+            ({ storeId: secondStoreId } = await createStore(adminClient, {
                 code: 'second-shipping-channel',
                 token: SECOND_CHANNEL_TOKEN,
                 defaultLanguageCode: LanguageCode.en,
@@ -930,40 +903,25 @@ describe('ShippingMethod resolver', () => {
                 defaultTaxZoneId: 'T_1',
             }));
 
-            const { createShippingMethod: multiMethod } = await adminClient.query(
-                createShippingMethodDocument,
-                { input: shippingMethodInput('multi-channel-method', 'Multi Channel Method') },
-            );
-            multiChannelMethodId = multiMethod.id;
-
-            const { createShippingMethod: rollbackMethod } = await adminClient.query(
-                createShippingMethodDocument,
-                { input: shippingMethodInput(ROLLBACK_METHOD_CODE, 'Rollback Method') },
-            );
-            rollbackMethodId = rollbackMethod.id;
-
-            for (const channelId of [gbpChannelId, secondChannelId]) {
-                await adminClient.query(assignShippingMethodsToChannelDocument, {
-                    input: { channelId, shippingMethodIds: [multiChannelMethodId] },
-                });
+            gbpMethodId = await createMethod('gbp-method', 'GBP Method', gbpStoreId);
+            secondMethodId = await createMethod('second-method', 'Second Method', secondStoreId);
+            rollbackMethodId = await createMethod(ROLLBACK_METHOD_CODE, 'Rollback Method', secondStoreId);
+            for (const channelId of [gbpStoreId, secondStoreId]) {
                 await adminClient.query(assignProductVariantToChannelDocument, {
                     input: { channelId, productVariantIds: ['T_1'] },
                 });
             }
-            await adminClient.query(assignShippingMethodsToChannelDocument, {
-                input: { channelId: secondChannelId, shippingMethodIds: [rollbackMethodId] },
-            });
 
             // Simulate a mid-removal failure to prove the transaction rolls back.
             const eventBus = server.app.get(EventBus);
             eventBus.registerBlockingEventHandler({
                 id: 'e2e-4494-rollback-shipping-method-throw',
-                event: ChangeChannelEvent,
+                event: ShippingMethodEvent,
                 handler: async event => {
                     if (
-                        event.entityType === ShippingMethod &&
-                        event.type === 'removed' &&
-                        (event.entity as ShippingMethod).code === ROLLBACK_METHOD_CODE
+                        event.type === 'updated' &&
+                        event.previousOwner &&
+                        event.entity.code === ROLLBACK_METHOD_CODE
                     ) {
                         throw new Error('Simulated failure during shipping method removal');
                     }
@@ -980,17 +938,15 @@ describe('ShippingMethod resolver', () => {
             return activeOrder!;
         }
 
-        it('recalculates every affected active order in a channel, not just the first', async () => {
+        it('recalculates every affected active order in a Store, not just the first', async () => {
             try {
-                const orderA = await createActiveOrder(SECOND_CHANNEL_TOKEN, multiChannelMethodId);
-                const orderB = await createActiveOrder(SECOND_CHANNEL_TOKEN, multiChannelMethodId);
+                const orderA = await createActiveOrder(SECOND_CHANNEL_TOKEN, secondMethodId);
+                const orderB = await createActiveOrder(SECOND_CHANNEL_TOKEN, secondMethodId);
                 expect(orderA.id).not.toBe(orderB.id);
                 expect(orderA.shipping).toBe(500);
                 expect(orderB.shipping).toBe(500);
 
-                await adminClient.query(removeShippingMethodsFromChannelDocument, {
-                    input: { channelId: secondChannelId, shippingMethodIds: [multiChannelMethodId] },
-                });
+                await moveShippingMethod(secondMethodId, DEFAULT_STORE_ID);
 
                 adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
                 for (const orderId of [orderA.id, orderB.id]) {
@@ -1002,26 +958,22 @@ describe('ShippingMethod resolver', () => {
             } finally {
                 shopClient.setChannelToken('e2e-default-channel');
                 adminClient.setChannelToken('e2e-default-channel');
-                // Restore the assignment for later tests.
-                await adminClient.query(assignShippingMethodsToChannelDocument, {
-                    input: { channelId: secondChannelId, shippingMethodIds: [multiChannelMethodId] },
-                });
+                // Restore the owner for later tests.
+                await moveShippingMethod(secondMethodId, secondStoreId);
             }
         });
 
-        it('only recalculates the channel it was unassigned from, preserving currency', async () => {
+        it('only recalculates the orders of the moved method, preserving currency', async () => {
             try {
-                const gbpOrder = await createActiveOrder(GBP_CHANNEL_TOKEN, multiChannelMethodId);
-                const usdOrder = await createActiveOrder(SECOND_CHANNEL_TOKEN, multiChannelMethodId);
+                const gbpOrder = await createActiveOrder(GBP_CHANNEL_TOKEN, gbpMethodId);
+                const usdOrder = await createActiveOrder(SECOND_CHANNEL_TOKEN, secondMethodId);
                 expect(gbpOrder.currencyCode).toBe(CurrencyCode.GBP);
                 expect(gbpOrder.shipping).toBe(500);
                 expect(usdOrder.shipping).toBe(500);
 
-                // Unassign from the GBP channel while the admin acts from the default
-                // (USD) channel: recalculation must still use the order's GBP currency.
-                await adminClient.query(removeShippingMethodsFromChannelDocument, {
-                    input: { channelId: gbpChannelId, shippingMethodIds: [multiChannelMethodId] },
-                });
+                // Move the method of the GBP Store while the admin acts from the default
+                // (USD) Store: recalculation must still use the order's GBP currency.
+                await moveShippingMethod(gbpMethodId, DEFAULT_STORE_ID);
 
                 adminClient.setChannelToken(GBP_CHANNEL_TOKEN);
                 const { order: gbpAfter } = await adminClient.query(getOrderDocument, { id: gbpOrder.id });
@@ -1040,19 +992,12 @@ describe('ShippingMethod resolver', () => {
             }
         });
 
-        it('recalculates promotion-adjusted totals after unassignment', async () => {
+        it('recalculates promotion-adjusted totals after the method moves', async () => {
             const couponCode = 'SHIPPING-4494';
             try {
-                const { createShippingMethod: method } = await adminClient.query(
-                    createShippingMethodDocument,
-                    { input: shippingMethodInput('promo-method', 'Promo Method') },
-                );
-                const methodId = method.id;
-                await adminClient.query(assignShippingMethodsToChannelDocument, {
-                    input: { channelId: secondChannelId, shippingMethodIds: [methodId] },
-                });
+                const methodId = await createMethod('promo-method', 'Promo Method', secondStoreId);
 
-                // The promotion is only active in the channel it is created in.
+                // The promotion is only active in the Store it is created in.
                 adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
                 await adminClient.query(createPromotionDocument, {
                     input: {
@@ -1083,9 +1028,7 @@ describe('ShippingMethod resolver', () => {
                 expect(before!.discounts.length).toBeGreaterThan(0);
                 const discountedSubTotal = before!.subTotal;
 
-                await adminClient.query(removeShippingMethodsFromChannelDocument, {
-                    input: { channelId: secondChannelId, shippingMethodIds: [methodId] },
-                });
+                await moveShippingMethod(methodId, DEFAULT_STORE_ID);
 
                 shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
                 const { activeOrder: after } = await shopClient.query(getActiveOrderDocument);
@@ -1100,16 +1043,12 @@ describe('ShippingMethod resolver', () => {
             }
         });
 
-        it('rolls back the unassignment when the removal handler fails', async () => {
+        it('rolls back the owner change when the removal handler fails', async () => {
             try {
                 const order = await createActiveOrder(SECOND_CHANNEL_TOKEN, rollbackMethodId);
                 expect(order.shippingLines).toHaveLength(1);
 
-                await expect(
-                    adminClient.query(removeShippingMethodsFromChannelDocument, {
-                        input: { channelId: secondChannelId, shippingMethodIds: [rollbackMethodId] },
-                    }),
-                ).rejects.toThrow();
+                await expect(moveShippingMethod(rollbackMethodId, DEFAULT_STORE_ID)).rejects.toThrow();
 
                 // The rolled-back transaction must leave the order untouched.
                 shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
@@ -1123,6 +1062,14 @@ describe('ShippingMethod resolver', () => {
             }
         });
     });
+
+    /** Gives the ShippingMethod a new owner Store, as the global admin of the default Store. */
+    async function moveShippingMethod(id: string, storeId: string) {
+        adminClient.setChannelToken('e2e-default-channel');
+        await adminClient.query(updateShippingMethodDocument, {
+            input: { id, owner: { kind: OwnerKind.STORE, storeId }, translations: [] },
+        });
+    }
 });
 
 const getShippingMethodDocument = graphql(
@@ -1194,29 +1141,11 @@ export const testEligibleShippingMethodsDocument = graphql(`
     }
 `);
 
-const assignShippingMethodsToChannelDocument = graphql(`
-    mutation AssignShippingMethodsToChannel($input: AssignShippingMethodsToChannelInput!) {
-        assignShippingMethodsToChannel(input: $input) {
-            id
-            name
-        }
-    }
-`);
-
 const createPaymentMethodForShippingTestDocument = graphql(`
     mutation CreatePaymentMethodForShippingTest($input: CreatePaymentMethodInput!) {
         createPaymentMethod(input: $input) {
             id
             code
-            name
-        }
-    }
-`);
-
-const removeShippingMethodsFromChannelDocument = graphql(`
-    mutation RemoveShippingMethodsFromChannel($input: RemoveShippingMethodsFromChannelInput!) {
-        removeShippingMethodsFromChannel(input: $input) {
-            id
             name
         }
     }

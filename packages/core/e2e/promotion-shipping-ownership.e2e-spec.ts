@@ -295,18 +295,20 @@ describe('Promotion and ShippingMethod owners', () => {
         `);
         await adminClient.asUserWithCredentials('bee@test.com', 'test');
         asSuperAdminIn(STORE_B_TOKEN);
-        const forbidden = 'You are not currently authorized to perform this action';
+        // The assignments give Store B no access: it reads the rows of its own Store only
+        const promotionNotFound = 'No Promotion with the id';
         await expect(
             adminClient.query(UPDATE_PROMOTION, { input: { id: defaultPromotionId, enabled: false } }),
-        ).rejects.toThrow(forbidden);
+        ).rejects.toThrow(promotionNotFound);
         await expect(adminClient.query(DELETE_PROMOTION, { id: defaultPromotionId })).rejects.toThrow(
-            forbidden,
+            promotionNotFound,
         );
         await expect(
             adminClient.query(UPDATE_METHOD, {
                 input: { id: defaultMethodId, code: 'taken', translations: [] },
             }),
-        ).rejects.toThrow(forbidden);
+        ).rejects.toThrow('No ShippingMethod with the id');
+        const forbidden = 'You are not currently authorized to perform this action';
         // Nor give a row of its own to another Store
         const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
             input: promotionInput('mine'),
@@ -425,7 +427,9 @@ describe('Promotion and ShippingMethod owners', () => {
         await setV3(Promotion, onlyB, [bId]);
         await setV3(Promotion, orphan, []);
         await setV3(Promotion, shared, [defaultId, bId]);
-        await setV3(ShippingMethod, methodId, [defaultId, bId]);
+        // A cart uses a ShippingMethod of its own Store only, so Store B owns the method while
+        // its cart picks it, and the method takes its v3 shape after that
+        await connection.getRepository(ShippingMethod).update(methodId, { ownerStoreId: bId });
 
         shopClient.setChannelToken(STORE_B_TOKEN);
         await shopClient.asAnonymousUser();
@@ -456,6 +460,7 @@ describe('Promotion and ShippingMethod owners', () => {
             return orders.flatMap(o => o.shippingLines.map(l => String(l.shippingMethodId)));
         };
         expect(await cartMethodIds()).toEqual([methodId]);
+        await setV3(ShippingMethod, methodId, [defaultId, bId]);
 
         const queryRunner = connection.createQueryRunner();
         const result = await migratePromotionAndShippingOwners(queryRunner);

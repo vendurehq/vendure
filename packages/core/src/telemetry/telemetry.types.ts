@@ -64,17 +64,17 @@ export interface TelemetryEntityMetrics {
     };
     /** Order lifecycle breakdown (range-bucketed counts) */
     orders?: TelemetryOrderMetrics;
-    /** Internationalization breadth derived from the Channel table */
+    /** Internationalization breadth derived from the Market table */
     i18n?: TelemetryI18nMetrics;
 }
 
 /**
- * Internationalization breadth derived from the Channel table.
+ * Internationalization breadth derived from the Market table.
  */
 export interface TelemetryI18nMetrics {
-    /** Distinct language codes across all channels */
+    /** Distinct language codes across all Markets */
     languages?: number;
-    /** Distinct currency codes across all channels */
+    /** Distinct currency codes across all Markets */
     currencies?: number;
 }
 
@@ -117,7 +117,9 @@ export interface TelemetryConfig {
     authenticationMethods?: string[];
 
     // Scale indicators (range-bucketed entity counts)
-    channelCount?: RangeBucket;
+    storeCount?: RangeBucket;
+    marketCount?: RangeBucket;
+    salesChannelCount?: RangeBucket;
     paymentMethodCount?: RangeBucket;
     shippingMethodCount?: RangeBucket;
 
@@ -169,8 +171,8 @@ export interface TelemetryConfig {
  * an installation is actively using.
  */
 export interface TelemetryFeatures {
-    /** More than one Channel configured */
-    multiChannel?: boolean;
+    /** More than one Store configured */
+    multiStore?: boolean;
     /** Using multi-vendor/marketplace features (Sellers > 1 or custom OrderSellerStrategy) */
     multiVendor?: boolean;
     /** More than one StockLocation configured */
@@ -181,7 +183,7 @@ export interface TelemetryFeatures {
     customFieldsInUse?: boolean;
     /** Scheduled tasks configured beyond defaults */
     scheduledTasks?: boolean;
-    /** More than one distinct currency configured across channels */
+    /** More than one distinct currency configured across Markets */
     multiCurrency?: boolean;
 }
 

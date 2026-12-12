@@ -1,0 +1,50 @@
+---
+title: "StockLocationStore"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.entities.ts" sourceLine="360" packageName="@vendure/core" since="4.0.0" />
+
+The assignment of a [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) to a [Store](/reference/typescript-api/entities/store#store), where the location serves the
+shop's own lines (RFC 6.8). A location also serves the Store which owns it, without a row. See
+[StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment).
+
+```ts title="Signature"
+class StockLocationStore extends StoreAssignment {
+    stockLocationId: ID;
+    stockLocation: StockLocation;
+    @Column({ default: true })
+    enabled: boolean;
+    customFields: Partial<CustomStockLocationFields>;
+}
+```
+* Extends: [`StoreAssignment`](/reference/typescript-api/entities/store-assignment#storeassignment)
+
+
+
+<div className="members-wrapper">
+
+### stockLocationId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### stockLocation
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>`}   />
+
+
+### enabled
+
+<MemberInfo kind="property" type={`boolean`} default={`true`}  since="4.0.0"  />
+
+Whether the StockLocation serves the Store. Vendure writes `true`: a location stops serving
+a Store when its row is removed.
+### customFields
+
+<MemberInfo kind="property" type={`Partial<CustomStockLocationFields>`}  since="4.0.0"  />
+
+The values of the StockLocation's Store-scoped custom fields in this Store. See
+[ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment).
+
+
+</div>

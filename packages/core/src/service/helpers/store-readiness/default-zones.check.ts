@@ -48,7 +48,6 @@ export const noDefaultShippingZone = defineError<DefaultZoneDetails>({
     fix: details => setZoneFix('defaultShippingZoneId', details),
 });
 
-// TODO(v4-channels P11-2): add a fix entry once there is an update_market tool.
 export const noMarketDefaultTaxZone = defineError<{ channel: Channel; market: Market }>({
     code: 'store.market.no-default-tax-zone',
     exit: COMMAND_EXIT_CODES.failed,

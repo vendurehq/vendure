@@ -69,6 +69,10 @@ import {
 import { migrateSettingsStoreScopes, SettingsStoreScopesMigrationResult } from './v4_0_settings_store_scopes';
 import { migrateStockLocationOwners, StockLocationOwnersMigrationResult } from './v4_0_stock_location_owners';
 import {
+    migrateStockLocationsToStores,
+    StockLocationStoresMigrationResult,
+} from './v4_0_stock_location_stores';
+import {
     CatalogAssignmentsMigrationResult,
     LegacyCatalogAssignmentRemovalResult,
     migrateCatalogAssignmentsToStores,
@@ -309,6 +313,7 @@ export interface ChannelsMigrationStepResults {
     orderLineSellers: OrderLineSellersMigrationResult;
     ordersToStores: OrderStoresMigrationResult;
     prices: ProductVariantPricesMigrationResult;
+    stockLocationStores: StockLocationStoresMigrationResult;
     stockLocationOwners: StockLocationOwnersMigrationResult;
     paymentMethodOwners: PaymentMethodOwnersMigrationResult;
     promotionAndShippingOwners: PromotionAndShippingOwnersMigrationResult;
@@ -369,6 +374,10 @@ export interface LegacyChannelTablesRemovalResult {
     customerChannels: LegacyCustomerChannelTableRemovalResult;
     /** Whether the v3 `api_key_channels_channel` table was dropped. */
     apiKeyChannelsDropped: boolean;
+    /** The StockLocation assignments which v3 servers made since the first step, copied before the drop. */
+    stockLocationStores: StockLocationStoresMigrationResult;
+    /** Whether the v3 `stock_location_channels_channel` table was dropped. */
+    stockLocationChannelsDropped: boolean;
 }
 
 type Log = Required<ChannelsMigrationOptions>['log'];
@@ -433,6 +442,8 @@ function channelsMigrationSteps(
         orderLineSellers: () => migrateOrderLineSellers(queryRunner),
         ordersToStores: () => migrateOrdersToStores(queryRunner),
         prices: () => migrateProductVariantPricesToPriceLists(queryRunner, { log }),
+        // Before the owners, which read the assignments through the StockLocation's relation
+        stockLocationStores: () => migrateStockLocationsToStores(queryRunner),
         stockLocationOwners: () => migrateStockLocationOwners(queryRunner),
         paymentMethodOwners: () => migratePaymentMethodOwners(queryRunner),
         promotionAndShippingOwners: () => migratePromotionAndShippingOwners(queryRunner),
@@ -499,7 +510,8 @@ export async function prepareChannelsMigration(
  * 5. `migrateCatalogAssignmentsToStores` and `migrateStoreCatalog`
  * 6. `migrateOrderLineSellers` and `migrateOrdersToStores`
  * 7. `migrateProductVariantPricesToPriceLists`
- * 8. `migrateStockLocationOwners`, `migratePaymentMethodOwners` and `migratePromotionAndShippingOwners`
+ * 8. `migrateStockLocationsToStores`, `migrateStockLocationOwners`, `migratePaymentMethodOwners` and
+ *    `migratePromotionAndShippingOwners`
  * 9. the plugin entities of the `entities` mapping
  *
  * It keeps the v3 tables, so that v3 servers keep working during a rolling deployment. Drop them
@@ -605,8 +617,9 @@ export async function migrateChannelsFromV3(
  * {@link migrateChannelsFromV3} keeps for v3 servers. It runs {@link removeLegacyRoleData},
  * {@link removeLegacyCatalogAssignmentTables}, {@link removeLegacyProductVariantPriceTable}, then
  * {@link migrateCustomerStoreLinks} and {@link removeLegacyCustomerChannelTable}, and drops
- * `api_key_channels_channel`. Each helper first applies or lists what v3 servers changed since the
- * first step, see its guide.
+ * `api_key_channels_channel`. It runs {@link migrateStockLocationsToStores} again and drops
+ * `stock_location_channels_channel`. Each helper first applies or lists what v3 servers changed
+ * since the first step, see its guide.
  *
  * Call it once no v3 server or worker is running: after `migrateChannelsFromV3` in the same
  * migration, or from a later migration for a rolling deployment.
@@ -635,7 +648,30 @@ export async function removeLegacyChannelTables(
     if (apiKeyChannelsDropped) {
         await queryRunner.dropTable(sql.qualified('api_key_channels_channel'));
     }
-    return { catalogAssignments, prices, customerStoreLinks, customerChannels, apiKeyChannelsDropped };
+    const stockLocationStores = await migrateStockLocationsToStores(queryRunner);
+    if (stockLocationStores.notInLegacyTable.length) {
+        log.warn(
+            `Kept ${stockLocationStores.notInLegacyTable.length} StockLocation assignment(s) which the v3 ` +
+                'table does not hold. Each was either made on a v4 server or removed on a v3 server after ' +
+                'the upgrade. Remove the ones a v3 server removed:\n' +
+                stockLocationStores.notInLegacyTable
+                    .map(a => `  StockLocation ${a.stockLocationId} in Store ${a.storeId}`)
+                    .join('\n'),
+        );
+    }
+    const stockLocationChannelsDropped = await sql.hasTable('stock_location_channels_channel');
+    if (stockLocationChannelsDropped) {
+        await queryRunner.dropTable(sql.qualified('stock_location_channels_channel'));
+    }
+    return {
+        catalogAssignments,
+        prices,
+        customerStoreLinks,
+        customerChannels,
+        apiKeyChannelsDropped,
+        stockLocationStores,
+        stockLocationChannelsDropped,
+    };
 }
 
 /**

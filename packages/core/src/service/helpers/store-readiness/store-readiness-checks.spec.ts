@@ -37,11 +37,10 @@ import { checkTaxRateOverlaps } from './tax-rate-overlaps.check';
 import * as taxRatesModule from './tax-rates.check';
 import { checkTaxRates } from './tax-rates.check';
 
-// variantsInChannel() and countIndexedVariants() limit the variant queries to the Store with SQL subqueries, which the query
+// variantsInStore() and countIndexedVariants() limit the variant queries to the Store with SQL subqueries, which the query
 // builder stand-ins below do not build. The e2e tests cover that condition.
 vi.mock('../channel-assignment/store-catalog-membership', async importOriginal => ({
     ...(await importOriginal<typeof import('../channel-assignment/store-catalog-membership')>()),
-    restrictToChannel: vi.fn(),
     variantOfferedInStoreCondition: vi.fn(() => '1 = 1'),
 }));
 
@@ -78,6 +77,7 @@ function input(overrides: Partial<ChannelReadinessInput> = {}): ChannelReadiness
         callerStoreId: 1,
         newContext: () => Promise.resolve(freshCtx),
         channel: channel(),
+        storeId: 1,
         allZones: zones,
         shippingZones: zones,
         markets: [],

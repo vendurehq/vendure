@@ -22,17 +22,20 @@ type Mutation {
     "Update an existing PaymentMethod"
     updatePaymentMethod(input: UpdatePaymentMethodInput!): PaymentMethod!
     "Delete a PaymentMethod"
-    deletePaymentMethod(id: ID!, force: Boolean): DeletionResponse!
+    deletePaymentMethod(id: ID!, force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")): DeletionResponse!
     "Delete multiple PaymentMethods"
-    deletePaymentMethods(ids: [ID!]!, force: Boolean): [DeletionResponse!]!
+    deletePaymentMethods(
+        ids: [ID!]!
+        force: Boolean @deprecated(reason: "Since 4.0 a PaymentMethod has one owner, so nothing else uses it; this has no effect.")
+    ): [DeletionResponse!]!
 
-    "Assigns PaymentMethods to the specified Channel"
+    "Assigns PaymentMethods to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."
     assignPaymentMethodsToChannel(input: AssignPaymentMethodsToChannelInput!): [PaymentMethod!]!
-        @deprecated(reason: "A PaymentMethod is owned by one Store, and only that Store offers it")
+        @deprecated(reason: "Since 4.0 the owner Store decides where it applies; this has no effect.")
 
-    "Removes PaymentMethods from the specified Channel"
+    "Removes PaymentMethods from the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect."
     removePaymentMethodsFromChannel(input: RemovePaymentMethodsFromChannelInput!): [PaymentMethod!]!
-        @deprecated(reason: "A PaymentMethod is owned by one Store, and only that Store offers it")
+        @deprecated(reason: "Since 4.0 the owner Store decides where it applies; this has no effect.")
 }
 
 type PaymentMethodList implements PaginatedList {

@@ -9,6 +9,7 @@ import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { In } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
+import { UserInputError } from '../../common/error/errors';
 import { Instrument } from '../../common/instrument-decorator';
 import { idsAreEqual } from '../../common/utils';
 import { LocationWithQuantity } from '../../config/catalog/stock-location-strategy';
@@ -121,6 +122,9 @@ export class StockMovementService {
             let stockOnHandInputs: StockLevelInput[];
             if (typeof stockOnHandNumberOrInput === 'number') {
                 const defaultStockLocation = await this.stockLocationService.defaultStockLocation(txCtx);
+                if (!defaultStockLocation) {
+                    throw new UserInputError('error.no-stock-location');
+                }
                 stockOnHandInputs = [
                     { stockLocationId: defaultStockLocation.id, stockOnHand: stockOnHandNumberOrInput },
                 ];

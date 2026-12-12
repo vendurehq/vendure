@@ -416,8 +416,7 @@ describe('PaymentMethod resolver', () => {
             ]);
         });
 
-        // A Channel's eligible methods are only its own. Each method keeps all its Channels, which an
-        // eligibility checker may read (e.g. multi-vendor).
+        // A Store's eligible methods are only those it owns.
         it('eligible payment and shipping methods are only those of the channel', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             await adminClient.query(createShippingMethodDocument, {
@@ -452,24 +451,19 @@ describe('PaymentMethod resolver', () => {
             expect(eligiblePayment.map(m => m.code)).toEqual(['channel-2-method']);
             const activeShipping = await shippingMethodService.getActiveShippingMethods(secondCtx);
             expect(activeShipping.map(m => m.code)).toEqual(['channel-2-shipping']);
-            // A ShippingMethod is assigned to its owner Store's Channel only
-            expect(activeShipping[0].channels.map(c => c.code)).toEqual(['second-channel']);
 
             const thirdCtx = await ctxFor(THIRD_CHANNEL_TOKEN);
             expect(await paymentMethodService.getEligiblePaymentMethods(thirdCtx, new Order({}))).toEqual([]);
             expect(await shippingMethodService.getActiveShippingMethods(thirdCtx)).toEqual([]);
 
-            // What an eligibility checker of the payment method gets: all of its Channels.
+            // A PaymentMethod is assigned to the Channel of its owner Store only
             const [paymentMethod] = await server.app
                 .get(TransactionalConnection)
                 .findInChannel(secondCtx, PaymentMethod, secondCtx.channelId, {
                     where: { code: 'channel-2-method' },
                     relations: ['channels'],
                 });
-            expect(paymentMethod.channels.map(c => c.code).sort()).toEqual([
-                '__default_channel__',
-                'second-channel',
-            ]);
+            expect(paymentMethod.channels.map(c => c.code)).toEqual(['second-channel']);
         });
 
         it('delete from channel', async () => {
@@ -493,7 +487,8 @@ describe('PaymentMethod resolver', () => {
             expect(checkDefault.totalItems).toBe(3);
         });
 
-        it('delete from default channel', async () => {
+        // The method's owner Store decides where it is used, so `force` has no effect
+        it('delete from default channel deletes a method of another Store', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { createPaymentMethod } = await adminClient.query(createPaymentMethodDocument, {
                 input: {
@@ -514,27 +509,14 @@ describe('PaymentMethod resolver', () => {
             });
 
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { deletePaymentMethod: delete1 } = await adminClient.query(deletePaymentMethodDocument, {
+            const { deletePaymentMethod } = await adminClient.query(deletePaymentMethodDocument, {
                 id: createPaymentMethod.id,
             });
 
-            expect(delete1.result).toBe(DeletionResult.NOT_DELETED);
-            expect(delete1.message).toBe(
-                'The selected PaymentMethod is assigned to the following Channels: second-channel. Set "force: true" to delete from all Channels.',
-            );
+            expect(deletePaymentMethod.result).toBe(DeletionResult.DELETED);
 
-            const { paymentMethods: check1 } = await adminClient.query(getPaymentMethodListDocument);
-            expect(check1.totalItems).toBe(4);
-
-            const { deletePaymentMethod: delete2 } = await adminClient.query(deletePaymentMethodDocument, {
-                id: createPaymentMethod.id,
-                force: true,
-            });
-
-            expect(delete2.result).toBe(DeletionResult.DELETED);
-
-            const { paymentMethods: check2 } = await adminClient.query(getPaymentMethodListDocument);
-            expect(check2.totalItems).toBe(3);
+            const { paymentMethods } = await adminClient.query(getPaymentMethodListDocument);
+            expect(paymentMethods.totalItems).toBe(3);
         });
     });
 

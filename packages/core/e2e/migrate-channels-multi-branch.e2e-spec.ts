@@ -4,6 +4,8 @@ import {
     buildChannelsMigrationReport,
     Channel,
     ChannelService,
+    ID,
+    idsAreEqual,
     migrateChannelsFromV3,
     prepareChannelsMigration,
     previewChannelsMigration,
@@ -47,14 +49,21 @@ describe('migrateChannelsFromV3() with multi-branch quick-commerce archetype', (
         const defaultChannel = await manager
             .getRepository(Channel)
             .findOneOrFail({ where: { code: DEFAULT_CHANNEL_CODE } });
-        const locations = await manager.getRepository(StockLocation).find({
-            relations: { channels: true },
-            order: { name: 'ASC' },
-        });
+        const locations = await manager.getRepository(StockLocation).find({ order: { name: 'ASC' } });
+        const channels = await manager.getRepository(Channel).find();
+        // The v3 assignments, which the rewind put back in the v3 table
+        const esc = (name: string) => queryRunner.connection.driver.escape(name);
+        const rows: Array<{ stockLocationId: ID; channelId: ID }> = await queryRunner.query(
+            `SELECT ${esc('stockLocationId')}, ${esc('channelId')} FROM ${esc('stock_location_channels_channel')}`,
+        );
         const chosen = locations.map(location => {
-            const ordered = [...location.channels].sort(
-                (a, b) => a.createdAt.getTime() - b.createdAt.getTime(),
-            );
+            const ordered = channels
+                .filter(c =>
+                    rows.some(
+                        r => idsAreEqual(r.stockLocationId, location.id) && idsAreEqual(r.channelId, c.id),
+                    ),
+                )
+                .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime());
             const { owner, shared } = chooseStockLocationOwner(ordered, defaultChannel);
             return { name: location.name, ownerCode: owner.code, shared };
         });

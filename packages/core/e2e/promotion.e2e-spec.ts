@@ -399,15 +399,15 @@ describe('Promotion resolver', () => {
 
             expect(assignPromotionsToChannel).toEqual([{ id: promotion.id, name: promotion.name }]);
 
+            // A Promotion is read in its owner's Store only, so the assignment does not list it
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { promotion: result } = await adminClient.query(getPromotionDocument, {
                 id: promotion.id,
             });
-            expect(result?.id).toBe(promotion.id);
+            expect(result).toBeNull();
 
             const { promotions } = await adminClient.query(getPromotionListDocument);
-            expect(promotions.totalItems).toBe(1);
-            expect(promotions.items.map(pick(['id']))).toEqual([{ id: promotion.id }]);
+            expect(promotions.totalItems).toBe(0);
         });
 
         it('removePromotionsFromChannel', async () => {

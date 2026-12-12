@@ -16,7 +16,6 @@ import { OrderLineGroup } from '../../../entity/order-line-group/order-line-grou
 import { OrderLine } from '../../../entity/order-line/order-line.entity';
 import { Order } from '../../../entity/order/order.entity';
 import { ShippingLine } from '../../../entity/shipping-line/shipping-line.entity';
-import { ChannelService } from '../../services/channel.service';
 import { OrderService } from '../../services/order.service';
 import { readStoredLinePriceResult } from '../order-pricing/order-cancellation';
 
@@ -25,7 +24,6 @@ export class OrderSplitter {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
-        private channelService: ChannelService,
         private orderService: OrderService,
     ) {}
 
@@ -40,7 +38,8 @@ export class OrderSplitter {
             // No split is needed
             return [];
         }
-        // The seller Orders are in the Channels of the aggregate Order, which include its Store's
+        // The seller Orders are in the Channels of the aggregate Order, which include its Store's.
+        // A Seller's admin reads them by their sellerId.
         const aggregateChannels = await this.getChannelsOfOrder(ctx, order);
 
         order.type = OrderType.Aggregate;
@@ -79,11 +78,7 @@ export class OrderSplitter {
                     active: false,
                     orderPlacedAt: new Date(),
                     customer: order.customer,
-                    channels: await this.getSellerOrderChannels(
-                        ctx,
-                        aggregateChannels,
-                        partialOrder.sellerId,
-                    ),
+                    channels: aggregateChannels,
                     state: partialOrder.state,
                     lines,
                     surcharges: [],
@@ -119,33 +114,7 @@ export class OrderSplitter {
             relations: { channels: true },
             loadEagerRelations: false,
         });
-        return loaded?.channels ?? [await this.channelService.getDefaultChannel(ctx)];
-    }
-
-    /**
-     * The Channels of a seller Order: those of its aggregate Order, and the Channels of its Seller.
-     */
-    private async getSellerOrderChannels(
-        ctx: RequestContext,
-        aggregateChannels: Channel[],
-        sellerId: ID,
-    ): Promise<Channel[]> {
-        // A Seller context reads the seller Order by its sellerId. Joining it to the Seller's Channels
-        // is for the Store admins of those Channels, as the multivendor example plugin makes its
-        // seller admins.
-        // TODO(v4-channels P6-7): drop the Seller's Channels once multivendor seller admins are Seller-scoped
-        const sellerChannels = await this.connection.getRepository(ctx, Channel).find({
-            where: { sellerId },
-            select: { id: true },
-            loadEagerRelations: false,
-        });
-        const channels = [...aggregateChannels];
-        for (const channel of sellerChannels) {
-            if (!channels.some(c => idsAreEqual(c.id, channel.id))) {
-                channels.push(channel);
-            }
-        }
-        return channels;
+        return loaded?.channels ?? [];
     }
 
     /**

@@ -65,10 +65,10 @@ const UPDATE_OPTION_REF = gql`
     }
 `;
 
-const importCsv = (sku: string, facet: string) =>
+const importCsv = (sku: string, facet: string, stockOnHand: number | '' = 5) =>
     [
         'name,slug,description,assets,facets,optionGroups,optionValues,sku,price,taxCategory,stockOnHand,trackInventory,variantAssets,variantFacets',
-        `Item ${sku},item-${sku},,,${facet},,,${sku},10.00,standard,5,false,,`,
+        `Item ${sku},item-${sku},,,${facet},,,${sku},10.00,standard,${stockOnHand},false,,`,
     ].join('\n');
 
 // Creates and reads in a global context without a Store, as a job or a script makes it with
@@ -207,10 +207,17 @@ describe('Catalog in a global context without a Store', () => {
             const result = await lastValueFrom(
                 server.app
                     .get(Importer)
-                    .parseAndImport(importCsv('GLOBAL-CTX-IMPORT', 'brand:acme'), importCtx),
+                    .parseAndImport(importCsv('GLOBAL-CTX-IMPORT', 'brand:acme', ''), importCtx),
             );
             expect(result.errors).toEqual([]);
             expect(result.imported).toBe(1);
+            // Stock needs a location of a Store, which a global context without a Store does not name
+            const withStock = await lastValueFrom(
+                server.app
+                    .get(Importer)
+                    .parseAndImport(importCsv('GLOBAL-CTX-STOCK', 'brand:acme'), importCtx),
+            );
+            expect(withStock.errors.join()).toContain('error.request-context-global-without-store');
             const product = await server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(Product)

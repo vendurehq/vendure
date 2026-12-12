@@ -12,7 +12,7 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { ID, PaginatedList } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
-import { In, IsNull } from 'typeorm';
+import { FindOptionsWhere, In, IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
@@ -25,6 +25,7 @@ import { ConfigService } from '../../config/config.service';
 import { Logger } from '../../config/logger/vendure-logger';
 import { PaymentMethodEligibilityChecker } from '../../config/payment/payment-method-eligibility-checker';
 import { PaymentMethodHandler } from '../../config/payment/payment-method-handler';
+import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Channel } from '../../entity/channel/channel.entity';
 import { Market } from '../../entity/market/market.entity';
@@ -40,13 +41,8 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OwnerAccessChecker } from '../helpers/owner-access-checker/owner-access-checker';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import {
-    getReadableOwners,
-    getStoreIdOfChannel,
-    getStoreIdOfRead,
-    isReadableOwned,
-    isVisibleInStore,
-} from '../helpers/utils/owner-scope';
+import { assignToOwnerChannel } from '../helpers/utils/owner-assignment';
+import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
@@ -83,7 +79,6 @@ export class PaymentMethodService {
             .build(PaymentMethod, options, {
                 ctx,
                 relations: unique([...relations, 'markets']),
-                channelId: getStoreIdOfRead(ctx),
                 owners: getReadableOwners(ctx),
             })
             .getManyAndCount()
@@ -102,8 +97,10 @@ export class PaymentMethodService {
         relations: RelationPaths<PaymentMethod> = [],
     ): Promise<PaymentMethod | undefined> {
         return this.connection
-            .findOneInChannel(ctx, PaymentMethod, paymentMethodId, getStoreIdOfRead(ctx), {
-                relations: unique([...relations, 'markets']),
+            .getRepository(ctx, PaymentMethod)
+            .findOne({
+                where: { id: paymentMethodId },
+                relations: findOptionsArrayToObject<PaymentMethod>(unique([...relations, 'markets'])),
             })
             .then(paymentMethod => {
                 if (paymentMethod && isReadableOwned(ctx, paymentMethod)) {
@@ -146,9 +143,9 @@ export class PaymentMethodService {
     }
 
     async create(ctx: RequestContext, input: CreatePaymentMethodInput): Promise<PaymentMethod> {
-        // A PaymentMethod is always owned by a Store: the default Channel's in a context without one
-        const storeId =
-            ctx.store?.id ?? getStoreIdOfChannel((await this.channelService.getDefaultChannel(ctx)).id);
+        // A PaymentMethod is always owned by a Store: the context's, which throws in a global
+        // context without one (several Stores)
+        const storeId = ctx.storeId;
         const savedPaymentMethod = await this.translatableSaver.create({
             ctx,
             input,
@@ -167,7 +164,10 @@ export class PaymentMethodService {
                 if (input.marketIds) {
                     pm.markets = await this.getMarketsOfStore(ctx, input.marketIds, storeId);
                 }
-                await this.channelService.assignToCurrentChannel(pm, ctx);
+                await assignToOwnerChannel(ctx, this.eventBus, pm, {
+                    ownerStoreId: storeId,
+                    ownerSellerId: null,
+                });
             },
         });
         await this.customFieldRelationService.updateRelations(ctx, PaymentMethod, input, savedPaymentMethod);
@@ -176,11 +176,11 @@ export class PaymentMethodService {
     }
 
     async update(ctx: RequestContext, input: UpdatePaymentMethodInput): Promise<PaymentMethod> {
-        // Ensure the entity belongs to the active channel before updating. The loaded entity also
+        // Ensure the entity is readable in the context before updating. The loaded entity also
         // provides the previously-stored (encrypted) handler/checker values, which are needed to
         // preserve `secret` args that were not re-entered by the caller.
         const existing = await this.connection.getEntityOrThrow(ctx, PaymentMethod, input.id, {
-            channelId: getStoreIdOfRead(ctx),
+            owners: getReadableOwners(ctx),
         });
         await this.ownerAccessChecker.getEditableOrThrow(ctx, existing, [
             Permission.UpdateSettings,
@@ -237,38 +237,24 @@ export class PaymentMethodService {
         return paymentMethod;
     }
 
+    /**
+     * @description
+     * Deletes the PaymentMethod. Since 4.0.0, a PaymentMethod belongs to the Store which owns it,
+     * so no other Store uses it, and `force` has no effect.
+     */
     async delete(
         ctx: RequestContext,
         paymentMethodId: ID,
         force: boolean = false,
     ): Promise<DeletionResponse> {
         const paymentMethod = await this.connection.getEntityOrThrow(ctx, PaymentMethod, paymentMethodId, {
-            relations: ['channels'],
-            channelId: getStoreIdOfRead(ctx),
+            owners: getReadableOwners(ctx),
         });
         // A method without an owner, like a global one, needs a global administrator
         await this.ownerAccessChecker.getEditableOrThrow(ctx, paymentMethod, [
             Permission.DeleteSettings,
             Permission.DeletePaymentMethod,
         ]);
-        const { deletes, otherChannels } = await this.getDeleteEffect(ctx, paymentMethod);
-        if (!deletes) {
-            const storeId = ctx.store?.id;
-            if (storeId != null) {
-                paymentMethod.channels = paymentMethod.channels.filter(c => !idsAreEqual(c.id, storeId));
-            }
-            await this.connection.getRepository(ctx, PaymentMethod).save(paymentMethod);
-            await this.eventBus.publish(
-                new PaymentMethodEvent(ctx, paymentMethod, 'deleted', paymentMethodId),
-            );
-            return { result: DeletionResult.DELETED };
-        }
-        if (otherChannels.length && !force) {
-            const message = ctx.translate('message.payment-method-used-in-channels', {
-                channelCodes: otherChannels.map(c => c.code).join(', '),
-            });
-            return { result: DeletionResult.NOT_DELETED, message };
-        }
         try {
             const deletedPaymentMethod = new PaymentMethod(paymentMethod);
             await this.connection.getRepository(ctx, PaymentMethod).remove(paymentMethod);
@@ -279,40 +265,6 @@ export class PaymentMethodService {
         } catch (e: any) {
             return { result: DeletionResult.NOT_DELETED, message: e.message || String(e) };
         }
-    }
-
-    /**
-     * What {@link PaymentMethodService.delete} does with the method in this context: whether it
-     * deletes it or only removes it from the current Channel, and the Channels other than its own
-     * which also use it, so that deleting it needs `force`. The MCP plugin's delete tool calls
-     * it too, so a change to it is a change there.
-     *
-     * @internal
-     */
-    async getDeleteEffect(
-        ctx: RequestContext,
-        paymentMethod: PaymentMethod,
-    ): Promise<{ deletes: boolean; otherChannels: Channel[] }> {
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        const { ownerStoreId, channels = [] } = paymentMethod;
-        const otherChannels = channels.filter(
-            channel =>
-                !idsAreEqual(channel.id, defaultChannel.id) &&
-                // Deleting in the owner's own Channel needs no force for that Channel
-                !(
-                    ownerStoreId != null &&
-                    ctx.store != null &&
-                    idsAreEqual(channel.id, ctx.store.id) &&
-                    idsAreEqual(getStoreIdOfChannel(channel.id), ownerStoreId)
-                ),
-        );
-        // A method without an owner has not been migrated yet. Deleting it outside the default
-        // Channel only removes it from the current Channel.
-        const deletes =
-            ownerStoreId != null ||
-            ctx.isGlobal ||
-            (ctx.store != null && idsAreEqual(ctx.store.id, defaultChannel.id));
-        return { deletes, otherChannels };
     }
 
     /**
@@ -341,6 +293,12 @@ export class PaymentMethodService {
         }
     }
 
+    /**
+     * @description
+     * Writes the Channel rows of the PaymentMethods.
+     *
+     * @deprecated Since 4.0 the owner Store decides where a PaymentMethod applies, so the rows have no effect.
+     */
     async assignPaymentMethodsToChannel(
         ctx: RequestContext,
         input: AssignPaymentMethodsToChannelInput,
@@ -353,30 +311,22 @@ export class PaymentMethodService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const paymentMethods = await this.connection.findByIdsInChannel(
-            ctx,
-            PaymentMethod,
-            input.paymentMethodIds,
-            getStoreIdOfRead(ctx),
-            {},
-        );
+        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
+        const paymentMethods = await this.findReadableByIds(ctx, input.paymentMethodIds);
         for (const paymentMethod of paymentMethods) {
             await this.channelService.assignToChannels(ctx, PaymentMethod, paymentMethod.id, [
                 input.channelId,
             ]);
         }
-        return this.connection
-            .findByIdsInChannel(
-                ctx,
-                PaymentMethod,
-                paymentMethods.map(method => method.id),
-                getStoreIdOfRead(ctx),
-                {},
-            )
-            .then(methods => methods.map(method => this.translator.translate(method, ctx)));
+        return paymentMethods.map(method => this.translator.translate(method, ctx));
     }
 
+    /**
+     * @description
+     * Removes the Channel rows of the PaymentMethods.
+     *
+     * @deprecated Since 4.0 the owner Store decides where a PaymentMethod applies, so the rows have no effect.
+     */
     async removePaymentMethodsFromChannel(
         ctx: RequestContext,
         input: RemovePaymentMethodsFromChannelInput,
@@ -393,28 +343,14 @@ export class PaymentMethodService {
         if (idsAreEqual(input.channelId, defaultChannel.id)) {
             throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
         }
-        // Source entities must be visible in the active Channel (GHSA-422x-jq57-j238).
-        const paymentMethods = await this.connection.findByIdsInChannel(
-            ctx,
-            PaymentMethod,
-            input.paymentMethodIds,
-            getStoreIdOfRead(ctx),
-            {},
-        );
+        // Source entities must be readable in the context (GHSA-422x-jq57-j238).
+        const paymentMethods = await this.findReadableByIds(ctx, input.paymentMethodIds);
         for (const paymentMethod of paymentMethods) {
             await this.channelService.removeFromChannels(ctx, PaymentMethod, paymentMethod.id, [
                 input.channelId,
             ]);
         }
-        return this.connection
-            .findByIdsInChannel(
-                ctx,
-                PaymentMethod,
-                paymentMethods.map(method => method.id),
-                getStoreIdOfRead(ctx),
-                {},
-            )
-            .then(methods => methods.map(method => this.translator.translate(method, ctx)));
+        return paymentMethods.map(method => this.translator.translate(method, ctx));
     }
 
     getPaymentMethodEligibilityCheckers(ctx: RequestContext): ConfigurableOperationDefinition[] {
@@ -428,16 +364,10 @@ export class PaymentMethodService {
     }
 
     async getEligiblePaymentMethods(ctx: RequestContext, order: Order): Promise<PaymentMethodQuote[]> {
-        // `channels` is loaded in full: an eligibility checker may read it, e.g. in a multi-vendor setup.
-        const paymentMethods = await this.connection.findInChannel(
-            ctx,
-            PaymentMethod,
-            getStoreIdOfRead(ctx),
-            {
-                where: { enabled: true },
-                relations: { channels: true, markets: true },
-            },
-        );
+        const paymentMethods = await this.connection.getRepository(ctx, PaymentMethod).find({
+            where: this.enabledInStoreWhere(ctx),
+            relations: { markets: true },
+        });
         const results: PaymentMethodQuote[] = [];
         const paymentMethodsInChannel = this.offeredInContext(ctx, paymentMethods, order).map(p =>
             this.translator.translate(p, ctx),
@@ -485,25 +415,20 @@ export class PaymentMethodService {
         handler: PaymentMethodHandler;
         checker: PaymentMethodEligibilityChecker | null;
     }> {
-        const orderStoreId = order && (await this.findStoreIdOfOrder(ctx, order));
-        const storeId = orderStoreId ?? ctx.store?.id;
-        const candidates = await this.connection
-            .getRepository(ctx, PaymentMethod)
-            .createQueryBuilder('method')
-            .leftJoin('method.channels', 'channel')
-            .leftJoinAndSelect('method.markets', 'market')
-            .where('method.code = :code', { code: method })
-            // A Store has the id of its Channel
-            .andWhere('channel.id = :channelId', { channelId: orderStoreId ?? ctx.storeId })
-            .andWhere('method.enabled IS true')
-            .orderBy('method.id')
-            .getMany();
+        const storeId = order?.storeId ?? ctx.storeId;
+        const candidates = await this.connection.getRepository(ctx, PaymentMethod).find({
+            where: [
+                { code: method, enabled: true, ownerStoreId: storeId },
+                { code: method, enabled: true, ownerStoreId: IsNull(), ownerSellerId: IsNull() },
+            ],
+            relations: { markets: true },
+            order: { id: 'ASC' },
+        });
         // The method of the Order's Store, else one without an owner. Never another Store's method,
         // which has that Store's handler arguments.
         const paymentMethod =
-            candidates.find(
-                c => storeId != null && c.ownerStoreId != null && idsAreEqual(c.ownerStoreId, storeId),
-            ) ?? candidates.find(c => c.ownerStoreId == null && c.ownerSellerId == null);
+            candidates.find(c => c.ownerStoreId != null) ??
+            candidates.find(c => c.ownerStoreId == null && c.ownerSellerId == null);
         if (!paymentMethod) {
             throw new UserInputError('error.payment-method-not-found', { method });
         }
@@ -526,12 +451,10 @@ export class PaymentMethodService {
      */
     async getEnabledStorePaymentMethods(ctx: RequestContext): Promise<PaymentMethod[]> {
         const paymentMethods = await this.connection.getRepository(ctx, PaymentMethod).find({
-            where: { enabled: true, channels: { id: ctx.storeId } },
-            relations: { channels: true, customFields: true, markets: true },
+            where: this.enabledInStoreWhere(ctx),
+            relations: { customFields: true, markets: true },
         });
-        return paymentMethods
-            .filter(method => isVisibleInStore(method, ctx.store?.id))
-            .map(p => this.translator.translate(p, ctx));
+        return paymentMethods.map(p => this.translator.translate(p, ctx));
     }
 
     /**
@@ -549,34 +472,22 @@ export class PaymentMethodService {
     }
 
     /**
-     * The Store an Order was placed in, which it records. A seller Order records the Store of its
-     * aggregate Order. An Order of a v3 database which `migrateOrdersToStores()` has not reached is
-     * in its one Channel besides the default, leaving out the Channels of the Sellers of its lines.
+     * The enabled methods of the context's Store: its own, and those without an owner which
+     * `migratePaymentMethodOwners()` has not migrated yet.
      */
-    private async findStoreIdOfOrder(ctx: RequestContext, order: Order): Promise<ID | undefined> {
-        if (order.storeId != null) {
-            return order.storeId;
-        }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        const loaded = await this.connection.getRepository(ctx, Order).findOne({
-            where: { id: order.id },
-            relations: { channels: true },
-        });
-        const lines = await this.connection.getRepository(ctx, OrderLine).find({
-            where: { order: { id: order.id } },
-            select: { id: true, sellerId: true },
-            loadEagerRelations: false,
-        });
-        const storeChannels = (loaded?.channels ?? []).filter(
-            channel =>
-                !idsAreEqual(channel.id, defaultChannel.id) &&
-                !lines.some(line => idsAreEqual(line.sellerId, channel.sellerId)),
-        );
-        if (storeChannels.length > 1) {
-            return;
-        }
-        // An Order in no other Channel was placed in the default one
-        return getStoreIdOfChannel(storeChannels[0]?.id ?? defaultChannel.id);
+    private enabledInStoreWhere(ctx: RequestContext): Array<FindOptionsWhere<PaymentMethod>> {
+        return [
+            { enabled: true, ownerStoreId: ctx.storeId },
+            { enabled: true, ownerStoreId: IsNull(), ownerSellerId: IsNull() },
+        ];
+    }
+
+    /** The PaymentMethods with the ids which the context reads. */
+    private async findReadableByIds(ctx: RequestContext, ids: ID[]): Promise<PaymentMethod[]> {
+        const methods = await this.connection
+            .getRepository(ctx, PaymentMethod)
+            .find({ where: { id: In(unique(ids)) } });
+        return methods.filter(method => isReadableOwned(ctx, method));
     }
 
     private async getMarketsOfStore(ctx: RequestContext, marketIds: ID[], storeId: ID): Promise<Market[]> {
