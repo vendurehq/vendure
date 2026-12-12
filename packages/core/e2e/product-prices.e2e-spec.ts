@@ -439,8 +439,8 @@ describe('Product prices', () => {
                 });
                 return product?.variants.find(v => v.id === globalVariant.id)?.price;
             };
-            const globalPrice = await priceIn('usd-all-store');
-            expect(globalPrice).toBeGreaterThan(0);
+            // The imported global price of the first variant
+            expect(await priceIn('usd-all-store')).toBe(129900);
 
             // The default Store has Orders, so another Store changes its currency
             adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
@@ -455,7 +455,7 @@ describe('Product prices', () => {
             adminClient.setSalesChannelToken(null);
             await updateDefaultMarket(adminClient, switching.storeId, { currencyCode: CurrencyCode.EUR });
 
-            expect(await priceIn('usd-all-store')).toBe(globalPrice);
+            expect(await priceIn('usd-all-store')).toBe(129900);
             expect(await pricesIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN)).toContainEqual({
                 currencyCode: CurrencyCode.USD,
                 price: 1200,
