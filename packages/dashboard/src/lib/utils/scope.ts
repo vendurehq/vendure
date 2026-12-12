@@ -266,7 +266,9 @@ export function chooseLoginScope(
         coverage,
         firstStoreId: coverage.storeIds[0],
         firstSellerId: coverage.sellerIds[0],
-        severalStores: coverage.storeIds.length > 1,
+        // Only a global administrator's choice depends on the number of Stores, and without a saved
+        // scope they returned above: the ScopeProvider chooses once the Stores are loaded
+        severalStores: true,
     });
 }
 
