@@ -6,7 +6,7 @@ import { CustomFacetFields, CustomStockLocationFields } from '../custom-entity-f
 import { Facet } from '../facet/facet.entity';
 import { StockLocation } from '../stock-location/stock-location.entity';
 
-import { FacetChannel } from './channel-assignment.entities';
+import { FacetStore } from './channel-assignment.entities';
 
 // Augmentations apply to the whole type-check program, so a type which no other code constructs is
 // augmented, with optional fields.
@@ -46,7 +46,7 @@ describe('Store-scoped custom fields of Facet (#490)', () => {
     });
 
     it('are typed on the assignment row', () => {
-        expectTypeOf<FacetChannel['customFields']>().toEqualTypeOf<Partial<CustomFacetFields>>();
+        expectTypeOf<FacetStore['customFields']>().toEqualTypeOf<Partial<CustomFacetFields>>();
     });
 
     it('are typed per entity on every ChannelAware entity with an assignment entity', () => {

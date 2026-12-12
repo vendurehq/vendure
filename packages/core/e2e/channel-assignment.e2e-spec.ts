@@ -386,6 +386,12 @@ describe('Channel assignment entities', () => {
             };
             expect(await listPlain(defaultChannelId)).toEqual({ names: ['p1', 'p2'], totalItems: 2 });
             expect(await listPlain(channelBId)).toEqual({ names: ['p2'], totalItems: 1 });
+
+            // An entity without an assignment entity can still be removed from a Channel
+            await server.app
+                .get(ChannelService)
+                .removeFromChannels(ctx, TestPlainChannelThing, plain[1].id, [channelBId]);
+            expect(await listPlain(channelBId)).toEqual({ names: [], totalItems: 0 });
             await dataSource().getRepository(TestPlainChannelThing).remove(plain);
         });
     });

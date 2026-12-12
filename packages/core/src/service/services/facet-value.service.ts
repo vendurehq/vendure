@@ -42,8 +42,6 @@ import { findOneReadableOwned, findReadableOwnedByIds } from '../helpers/utils/o
 import { getDefaultCreateOwner, getReadableOwners, isReadableOwned } from '../helpers/utils/owner-scope';
 import { translateDeep } from '../helpers/utils/translate-entity';
 
-import { ChannelService } from './channel.service';
-
 /**
  * @description
  * Contains methods relating to {@link FacetValue} entities.
@@ -58,7 +56,6 @@ export class FacetValueService {
         private translatableSaver: TranslatableSaver,
         private configService: ConfigService,
         private customFieldRelationService: CustomFieldRelationService,
-        private channelService: ChannelService,
         private eventBus: EventBus,
         private translator: TranslatorService,
         private listQueryBuilder: ListQueryBuilder,
@@ -260,21 +257,12 @@ export class FacetValueService {
             input,
             entityType: FacetValue,
             translationType: FacetValueTranslation,
-            beforeSave: async fv => {
+            beforeSave: fv => {
                 fv.facet = facet;
                 // A Store may add its own values to a global Facet
                 Object.assign(fv, owner);
-                await this.channelService.assignToCurrentChannel(fv, ctx);
             },
         });
-        if (ctx.isGlobal && facetValue.ownerStoreId != null) {
-            // A value created in a global context under a Store's Facet gets that Store's row, which
-            // holds its Store-scoped custom field values there.
-            // TODO(v4-channels P11-2): the Store's Channel has the Store's id while Channel exists; drop this with the Channel tables.
-            await this.channelService.assignToChannels(ctx, FacetValue, facetValue.id, [
-                facetValue.ownerStoreId,
-            ]);
-        }
         const facetValueWithRelations = await this.customFieldRelationService.updateRelations(
             ctx,
             FacetValue,
@@ -382,11 +370,11 @@ export class FacetValueService {
             .andWhere('variant.deletedAt IS NULL');
 
         if (channelId) {
+            // The Products and variants of the Store. Its rows of the FacetValues only hold their
+            // Store-scoped custom field values, so they do not narrow the count.
             consumingProductsQb
                 .leftJoin('product.channels', 'product_channel')
-                .leftJoin('facetValues.channels', 'channel')
                 .andWhere('product_channel.id = :channelId')
-                .andWhere('channel.id = :channelId')
                 .setParameter('channelId', channelId);
             this.channelAssignmentService.restrictToChannel(
                 consumingVariantsQb,
@@ -394,10 +382,6 @@ export class FacetValueService {
                 'variant',
                 channelId,
             );
-            consumingVariantsQb
-                .leftJoin('facetValues.channels', 'channel')
-                .andWhere('channel.id = :channelId')
-                .setParameter('channelId', channelId);
         }
 
         return {

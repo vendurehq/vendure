@@ -1,0 +1,42 @@
+---
+title: "AssetStore"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.entities.ts" sourceLine="51" packageName="@vendure/core" since="4.0.0" />
+
+The values of the Store-scoped custom fields of a [Asset](/reference/typescript-api/entities/asset#asset) in a [Store](/reference/typescript-api/entities/store#store): one row
+for each Store in which a value was written. A Store without a row reads the default values. The
+rows do not say where the Asset can be read: its owner decides that. See [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment).
+
+```ts title="Signature"
+class AssetStore extends StoreAssignment {
+    assetId: ID;
+    asset: Asset;
+    customFields: Partial<CustomAssetFields>;
+}
+```
+* Extends: [`StoreAssignment`](/reference/typescript-api/entities/store-assignment#storeassignment)
+
+
+
+<div className="members-wrapper">
+
+### assetId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### asset
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/asset#asset'>Asset</a>`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`Partial<CustomAssetFields>`}  since="4.0.0"  />
+
+The values of the Asset's Store-scoped custom fields in this Store. See
+[ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment).
+
+
+</div>

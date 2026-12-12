@@ -59,6 +59,7 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from '../../graphql/shop-definitions';
+import { rewindStoreValueTablesToV3 } from '../../utils/catalog-assignments-v3';
 import { storeScope } from '../../utils/role-scope';
 import { listSellerOffers } from '../../utils/seller-offers';
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
@@ -116,7 +117,14 @@ export async function loadFixture(
     });
     try {
         await assignCatalogToDefaultStore(env.server.app.get(TransactionalConnection));
-        return { ...env, ...(await buildFixture(fixture, env)) };
+        const built = await buildFixture(fixture, env);
+        const queryRunner = env.server.app.get(TransactionalConnection).rawConnection.createQueryRunner();
+        try {
+            await rewindStoreValueTablesToV3(queryRunner);
+        } finally {
+            await queryRunner.release();
+        }
+        return { ...env, ...built };
     } catch (e) {
         await env.server.destroy();
         throw e;

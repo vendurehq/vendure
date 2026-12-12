@@ -67,7 +67,8 @@ export class ProductOptionGroupAdminEntityResolver {
         const channels =
             optionGroup.channels ||
             (await this.productOptionGroupService.getOptionGroupChannels(ctx, optionGroup.id));
-        // TODO(v4-channels P11-2): the option group channel table stays as a filter next to the owner until Channel goes.
+        // The Channels whose Stores hold Store-scoped custom field values of the group. A Store context
+        // sees its own Channel only.
         return channels.filter(channel =>
             ctx.isGlobal ? true : ctx.store != null && idsAreEqual(channel.id, ctx.store.id),
         );

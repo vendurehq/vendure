@@ -1249,9 +1249,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             expect(productOptionGroups.items.map(g => g.id)).not.toContain(createProductOptionGroup.id);
         });
 
-        // Skipped until per-Store custom field values exist for global option groups and options:
-        // a Store admin cannot yet set a Store-scoped custom field value on a global one.
-        it.skip('a Store admin may set the Store-scoped custom fields of a global option group and option', async () => {
+        // The values live in the Store's own value rows: the first write inserts the row
+        it('a Store admin may set the Store-scoped custom fields of a global option group and option', async () => {
             await asStoreAdmin();
             const { updateProductOptionGroup } = await adminClient.query(
                 updateOptionGroupCustomFieldsDocument,

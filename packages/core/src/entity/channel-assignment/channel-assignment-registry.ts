@@ -67,6 +67,15 @@ export interface RegisteredAssignmentEntityOptions extends Omit<ChannelAssignmen
      */
     listedWhen?: { property: string; listed: unknown; offSale: unknown };
     /**
+     * The rows only hold the values of the entity's Store-scoped custom fields: they say nothing about
+     * where the entity is read, as its owner decides that. A Store without a row reads the default
+     * values, and the first write of a value inserts the row. Only for core entities, which declare
+     * their assignment entities with `StoreValuesAssignmentEntity()`: a plugin entity is StoreAware.
+     *
+     * @internal
+     */
+    valuesOnly?: boolean;
+    /**
      * For an entity which has no owner columns of its own, such as ProductVariant: the owned entity
      * whose owner it follows, and the property holding that entity's id, e.g. `productId`.
      */

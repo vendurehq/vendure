@@ -2,7 +2,7 @@
 title: "FacetService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/facet.service.ts" sourceLine="57" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/facet.service.ts" sourceLine="50" packageName="@vendure/core" />
 
 Contains methods relating to [Facet](/reference/typescript-api/entities/facet#facet) entities.
 
@@ -62,12 +62,15 @@ Returns the Facet which contains the given FacetValue id.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignFacetsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/facet#facet'>Facet</a>>>>`}   />
 
-Assigns Facets to the specified Channel
+Copies the values of the Store-scoped custom fields of the Facets, and of their values which
+the Store reads, to the Store of the specified Channel: they take the values of the active
+Store, or else of the default Store.
 ### removeFacetsFromChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: RemoveFacetsFromChannelInput) => Promise<Array<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveFacetFromChannelResult, <a href='/reference/typescript-api/entities/facet#facet'>Facet</a>>>>`}   />
 
-Remove Facets from the specified Channel
+Resets the values of the Store-scoped custom fields of the Facets, and of all their values, in
+the Store of the specified Channel to the default values. Never returns a `FacetInUseError`.
 
 
 </div>

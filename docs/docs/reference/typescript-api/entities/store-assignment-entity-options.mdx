@@ -8,11 +8,17 @@ The options of [StoreAssignmentEntity](/reference/typescript-api/entities/store-
 `tableName`; an assignment entity with `storage: 'entity'` names its table with its own `@Entity()`.
 
 ```ts title="Signature"
-type StoreAssignmentEntityOptions = | (Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope' | 'storage' | 'tableName'> & {
+type StoreAssignmentEntityOptions = | (Omit<
+          RegisteredAssignmentEntityOptions,
+          'channelOnUpdate' | 'scope' | 'storage' | 'tableName' | 'valuesOnly'
+      > & {
           storage?: 'junction';
           tableName: string;
       })
-    | (Omit<RegisteredAssignmentEntityOptions, 'channelOnUpdate' | 'scope' | 'storage' | 'tableName'> & {
+    | (Omit<
+          RegisteredAssignmentEntityOptions,
+          'channelOnUpdate' | 'scope' | 'storage' | 'tableName' | 'valuesOnly'
+      > & {
           storage: 'entity';
       })
 ```

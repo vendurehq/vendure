@@ -47,8 +47,6 @@ import {
     StockLocation,
     TaxCategory,
 } from '../../entity';
-import { AssetUsage } from '../../entity/asset/asset-usage';
-import { Asset } from '../../entity/asset/asset.entity';
 import { FacetValue } from '../../entity/facet-value/facet-value.entity';
 import { Listing, ListingStatus } from '../../entity/listing/listing.entity';
 import { Market } from '../../entity/market/market.entity';
@@ -59,7 +57,6 @@ import { ProductTranslation } from '../../entity/product/product-translation.ent
 import { Product } from '../../entity/product/product.entity';
 import { Store } from '../../entity/store/store.entity';
 import { EventBus } from '../../event-bus/event-bus';
-import { AssetEvent } from '../../event-bus/events/asset-event';
 import { ListingEvent, ListingStatusChange } from '../../event-bus/events/listing-event';
 import { ProductVariantEvent } from '../../event-bus/events/product-variant-event';
 import { ChannelAssignmentService } from '../helpers/channel-assignment/channel-assignment.service';
@@ -74,7 +71,7 @@ import { RequestContextService } from '../helpers/request-context/request-contex
 import { SlugValidator } from '../helpers/slug-validator/slug-validator';
 import { TranslatableSaver } from '../helpers/translatable-saver/translatable-saver';
 import { TranslatorService } from '../helpers/translator/translator.service';
-import { findInCatalogOfRead, findReadableOwnedByIds } from '../helpers/utils/owner-assignment';
+import { findInCatalogOfRead } from '../helpers/utils/owner-assignment';
 import {
     getFacetValuesHiddenFromContext,
     getCatalogStoreIdOfRead,
@@ -1780,26 +1777,6 @@ export class ProductVariantService {
     }
 
     /**
-     * Gives the variant's library Assets a Channel row in the Store, as `AssetService.assignToChannel()`
-     * does, without checking the user's permission in that Store. The caller has already checked it.
-     * The row holds the Asset's Store-scoped custom field values in the Store. The Asset's owner
-     * decides where it can be read.
-     */
-    // TODO(v4-channels P11-2): the Asset's Channel rows go with the Channel tables.
-    private async assignAssetsToStoreUnchecked(ctx: RequestContext, assetIds: ID[], storeId: ID) {
-        if (!assetIds.length) {
-            return;
-        }
-        const assets = (await findReadableOwnedByIds(ctx, this.connection, Asset, assetIds)).filter(
-            asset => asset.usage === AssetUsage.LIBRARY,
-        );
-        for (const asset of assets) {
-            await this.channelService.assignToChannels(ctx, Asset, asset.id, [storeId]);
-            await this.eventBus.publish(new AssetEvent(ctx, asset, 'updated', asset.id));
-        }
-    }
-
-    /**
      * Adds the variants to the Store, as {@link ProductVariantService.addVariantsToStore} does,
      * without checking that they are not a Seller's. The caller has already checked that the user
      * may do it.
@@ -1825,8 +1802,6 @@ export class ProductVariantService {
             store.id,
         );
         const assignedVariantIds: ID[] = [];
-        const optionIds: ID[] = [];
-        const optionGroupIds: ID[] = [];
         const statusChanges = await this.trackListingStatus(ctx, variants, store);
         await this.productPriceApplicator.preloadChannelPrices(ctx, variants);
         const targetStoreId = store.id;
@@ -1863,18 +1838,6 @@ export class ProductVariantService {
                     );
                 }
             }
-            const assetIds = variant.assets?.map(a => a.assetId) || [];
-            await this.assignAssetsToStoreUnchecked(ctx, assetIds, targetStoreId);
-            // An active variant can still reference a soft-deleted option or group.
-            // assignToChannels throws on those, so they are skipped.
-            for (const option of variant.options ?? []) {
-                if (!option.deletedAt) {
-                    optionIds.push(option.id);
-                }
-                if (!option.group?.deletedAt) {
-                    optionGroupIds.push(option.groupId);
-                }
-            }
             assignedVariantIds.push(variant.id);
         }
         // Assigning a variant which was removed from a Store that lists it without a row puts it back
@@ -1889,18 +1852,6 @@ export class ProductVariantService {
             input,
             targetStoreId,
         );
-        // Also give the variants' options and their groups a Channel row in the Store, as
-        // ProductService.addProductsToStore() does: it holds their Store-scoped custom field values
-        // there. Variants of one product share options, so the ids are de-duplicated.
-        // TODO(v4-channels P11-2): these rows go with the Channel tables.
-        await Promise.all([
-            ...unique(optionGroupIds).map(id =>
-                this.channelService.assignToChannels(ctx, ProductOptionGroup, id, [targetStoreId]),
-            ),
-            ...unique(optionIds).map(id =>
-                this.channelService.assignToChannels(ctx, ProductOption, id, [targetStoreId]),
-            ),
-        ]);
         // Seed a StockLevel for each of the target Store's stock locations so that its inventory is
         // usable immediately; otherwise the Store-filtered `stockLevels` field resolves to `[]` in
         // the Store until stock is first adjusted there.

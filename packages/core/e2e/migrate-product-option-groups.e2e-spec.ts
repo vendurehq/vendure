@@ -11,6 +11,7 @@ import { migrateProductOptionGroupData } from '../src/migration-utils/v3_6_share
 import {
     restoreCatalogAssignmentsFromV3Tables,
     rewindCatalogAssignmentsToV3Tables,
+    rewindStoreValueTablesToV3,
 } from './utils/catalog-assignments-v3';
 
 // TODO: Remove this test file (and the migration helper it tests) once v3.6 has been stable
@@ -72,6 +73,10 @@ describe('migrateProductOptionGroupData()', () => {
             `INSERT INTO ${esc('product_store')} (${esc('productId')}, ${esc('storeId')})
              SELECT ${esc('id')}, ${defaultChannelId} FROM ${esc('product')}`,
         );
+
+        // The v3 Channel tables of option groups and options, which v4 has no entity for: here every
+        // group and option is in the default Channel
+        await rewindStoreValueTablesToV3(queryRunner);
 
         // Assign the product to the second channel
         const products: Array<{ id: number }> = await queryRunner.query(

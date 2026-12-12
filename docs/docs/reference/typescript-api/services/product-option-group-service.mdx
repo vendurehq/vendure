@@ -2,7 +2,7 @@
 title: "ProductOptionGroupService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/product-option-group.service.ts" sourceLine="60" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/product-option-group.service.ts" sourceLine="58" packageName="@vendure/core" />
 
 Contains methods relating to [ProductOptionGroup](/reference/typescript-api/entities/product-option-group#productoptiongroup) entities.
 
@@ -81,12 +81,16 @@ will fail unless `force` is set to `true`.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignProductOptionGroupsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a>>>>`}   />
 
-Assigns ProductOptionGroups to the specified Channel
+Copies the values of the Store-scoped custom fields of the ProductOptionGroups, and of their
+options, to the Store of the specified Channel: they take the values of the active Store, or
+else of the default Store.
 ### removeProductOptionGroupsFromChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: RemoveProductOptionGroupsFromChannelInput) => Promise<         Array<<a href='/reference/typescript-api/errors/error-result-union#errorresultunion'>ErrorResultUnion</a><RemoveProductOptionGroupFromChannelResult, Translated<<a href='/reference/typescript-api/entities/product-option-group#productoptiongroup'>ProductOptionGroup</a>>>>     >`}   />
 
-Removes ProductOptionGroups from the specified Channel
+Resets the values of the Store-scoped custom fields of the ProductOptionGroups, and of their
+options, in the Store of the specified Channel to the default values. Never returns a
+`ProductOptionGroupInUseError`.
 
 
 </div>

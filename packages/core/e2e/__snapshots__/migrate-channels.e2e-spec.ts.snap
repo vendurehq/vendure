@@ -6,9 +6,6 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > has the expected data in eac
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -21,9 +18,6 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > has the expected data in eac
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled USD",
@@ -75,9 +69,6 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > has the expected data in eac
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [
       "Plants",
     ],
@@ -94,9 +85,6 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > has the expected data in eac
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled USD",
@@ -132,7 +120,6 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > has the expected data in eac
     ],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [],
     "collections": [],
     "currencies": [
       "USD",
@@ -148,7 +135,6 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > has the expected data in eac
     "facets": [
       "category",
     ],
-    "optionGroups": [],
     "orders": [
       "Regular PaymentSettled USD",
     ],
@@ -193,9 +179,6 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > has the expected data in eac
     "apiKeys": [
       "integration",
     ],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [
       "Plants",
     ],
@@ -212,9 +195,6 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > has the expected data in eac
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled USD",
@@ -367,6 +347,7 @@ exports[`migrateChannelsFromV3() > 'b2b_segments' > migrates the v3 data as the 
     "apiKeys",
     "catalogAssignments",
     "storeCatalog",
+    "storeCustomFieldValues",
     "orderLineSellers",
     "ordersToStores",
     "prices",
@@ -517,9 +498,6 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
     ],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [
       "Plants",
     ],
@@ -534,9 +512,6 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [],
     "paymentMethods": [],
@@ -574,9 +549,6 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
     "apiKeys": [
       "integration",
     ],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [
       "featured",
     ],
@@ -594,9 +566,6 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled CHF",
@@ -648,9 +617,6 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
     ],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [
       "Plants",
     ],
@@ -667,9 +633,6 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled EUR",
@@ -708,9 +671,6 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -723,9 +683,6 @@ exports[`migrateChannelsFromV3() > 'regions' > has the expected data in each Sto
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled CHF",
@@ -888,6 +845,7 @@ exports[`migrateChannelsFromV3() > 'regions' > migrates the v3 data as the previ
     "apiKeys",
     "catalogAssignments",
     "storeCatalog",
+    "storeCustomFieldValues",
     "orderLineSellers",
     "ordersToStores",
     "prices",
@@ -1015,9 +973,6 @@ exports[`migrateChannelsFromV3() > 'single_shop' > has the expected data in each
     "apiKeys": [
       "integration",
     ],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -1030,9 +985,6 @@ exports[`migrateChannelsFromV3() > 'single_shop' > has the expected data in each
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled USD",
@@ -1120,6 +1072,7 @@ exports[`migrateChannelsFromV3() > 'single_shop' > migrates the v3 data as the p
     "apiKeys",
     "catalogAssignments",
     "storeCatalog",
+    "storeCustomFieldValues",
     "orderLineSellers",
     "ordersToStores",
     "prices",
@@ -1181,9 +1134,6 @@ exports[`migrateChannelsFromV3() > 'tenants' > has the expected data in each Sto
     "apiKeys": [
       "integration",
     ],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -1198,9 +1148,6 @@ exports[`migrateChannelsFromV3() > 'tenants' > has the expected data in each Sto
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled USD",
@@ -1237,9 +1184,6 @@ exports[`migrateChannelsFromV3() > 'tenants' > has the expected data in each Sto
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -1252,9 +1196,6 @@ exports[`migrateChannelsFromV3() > 'tenants' > has the expected data in each Sto
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled USD",
@@ -1306,7 +1247,6 @@ exports[`migrateChannelsFromV3() > 'tenants' > has the expected data in each Sto
     ],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [],
     "collections": [],
     "currencies": [
       "USD",
@@ -1322,7 +1262,6 @@ exports[`migrateChannelsFromV3() > 'tenants' > has the expected data in each Sto
     "facets": [
       "category",
     ],
-    "optionGroups": [],
     "orders": [
       "Regular PaymentSettled USD",
     ],
@@ -1450,6 +1389,7 @@ exports[`migrateChannelsFromV3() > 'tenants' > migrates the v3 data as the previ
     "apiKeys",
     "catalogAssignments",
     "storeCatalog",
+    "storeCustomFieldValues",
     "orderLineSellers",
     "ordersToStores",
     "prices",
@@ -1582,9 +1522,6 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > has the expected data in each
     "apiKeys": [
       "integration",
     ],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [
       "featured",
     ],
@@ -1601,9 +1538,6 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > has the expected data in each
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled USD",
@@ -1651,9 +1585,6 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > has the expected data in each
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -1666,9 +1597,6 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > has the expected data in each
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled USD",
@@ -1719,9 +1647,6 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > has the expected data in each
     ],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [
       "featured",
     ],
@@ -1738,9 +1663,6 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > has the expected data in each
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Regular PaymentSettled USD",
@@ -1878,6 +1800,7 @@ exports[`migrateChannelsFromV3() > 'touchpoints' > migrates the v3 data as the p
     "apiKeys",
     "catalogAssignments",
     "storeCatalog",
+    "storeCustomFieldValues",
     "orderLineSellers",
     "ordersToStores",
     "prices",

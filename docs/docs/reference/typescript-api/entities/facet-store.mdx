@@ -1,0 +1,42 @@
+---
+title: "FacetStore"
+generated: true
+---
+<GenerationInfo sourceFile="packages/core/src/entity/channel-assignment/channel-assignment.entities.ts" sourceLine="116" packageName="@vendure/core" since="4.0.0" />
+
+The values of the Store-scoped custom fields of a [Facet](/reference/typescript-api/entities/facet#facet) in a [Store](/reference/typescript-api/entities/store#store): one row
+for each Store in which a value was written. A Store without a row reads the default values. The
+rows do not say where the Facet can be read: its owner decides that. See [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment).
+
+```ts title="Signature"
+class FacetStore extends StoreAssignment {
+    facetId: ID;
+    facet: Facet;
+    customFields: Partial<CustomFacetFields>;
+}
+```
+* Extends: [`StoreAssignment`](/reference/typescript-api/entities/store-assignment#storeassignment)
+
+
+
+<div className="members-wrapper">
+
+### facetId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
+
+
+### facet
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/facet#facet'>Facet</a>`}   />
+
+
+### customFields
+
+<MemberInfo kind="property" type={`Partial<CustomFacetFields>`}  since="4.0.0"  />
+
+The values of the Facet's Store-scoped custom fields in this Store. See
+[ChannelAssignment](/reference/typescript-api/entities/channel-assignment#channelassignment).
+
+
+</div>

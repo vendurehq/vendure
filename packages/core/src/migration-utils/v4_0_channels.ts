@@ -81,6 +81,12 @@ import {
     StockLocationStoresMigrationResult,
 } from './v4_0_stock_location_stores';
 import {
+    LegacyStoreCustomFieldValueTablesRemovalResult,
+    migrateStoreCustomFieldValues,
+    removeLegacyStoreCustomFieldValueTables,
+    StoreCustomFieldValuesMigrationResult,
+} from './v4_0_store_custom_field_values';
+import {
     CatalogAssignmentsMigrationResult,
     LegacyCatalogAssignmentRemovalResult,
     migrateCatalogAssignmentsToStores,
@@ -318,6 +324,7 @@ export interface ChannelsMigrationStepResults {
     apiKeys: NarrowApiKeyRoleAssignmentsResult;
     catalogAssignments: CatalogAssignmentsMigrationResult;
     storeCatalog: StoreCatalogMigrationResult;
+    storeCustomFieldValues: StoreCustomFieldValuesMigrationResult;
     orderLineSellers: OrderLineSellersMigrationResult;
     ordersToStores: OrderStoresMigrationResult;
     prices: ProductVariantPricesMigrationResult;
@@ -387,6 +394,7 @@ export interface LegacyChannelTablesRemovalResult {
      * helper refuses to go on while an Order has no Store.
      */
     orders: OrderStoresMigrationResult;
+    storeCustomFieldValues: LegacyStoreCustomFieldValueTablesRemovalResult;
     /** Whether the v3 `api_key_channels_channel` table was dropped. */
     apiKeyChannelsDropped: boolean;
     /** The StockLocation assignments which v3 servers made since the first step, copied before the drop. */
@@ -459,6 +467,8 @@ function channelsMigrationSteps(
                 : undefined,
         catalogAssignments: () => migrateCatalogAssignmentsToStores(queryRunner, { log }),
         storeCatalog: () => migrateStoreCatalog(queryRunner, { log, allStores: options.allStores }),
+        // Before sellerChannels, which deletes the rows of the Stores it removes
+        storeCustomFieldValues: () => migrateStoreCustomFieldValues(queryRunner),
         orderLineSellers: () => migrateOrderLineSellers(queryRunner),
         ordersToStores: () => migrateOrdersToStores(queryRunner),
         prices: () => migrateProductVariantPricesToPriceLists(queryRunner, { log }),
@@ -647,7 +657,9 @@ export async function migrateChannelsFromV3(
  * own. Then it runs {@link removeLegacyRoleData}, {@link removeLegacyCatalogAssignmentTables},
  * {@link removeLegacyProductVariantPriceTable}, {@link migrateCustomerStoreLinks} and
  * {@link removeLegacyCustomerChannelTable}. Each helper first applies or lists what v3 servers
- * changed since the first step, see its guide. Then it makes `order.storeId` NOT NULL, drops
+ * changed since the first step, see its guide. It copies the Store-scoped custom field values of a
+ * database created by a 4.0 pre-release and drops the Channel tables of Facets, FacetValues,
+ * Assets, ProductOptionGroups and ProductOptions. Then it makes `order.storeId` NOT NULL, drops
  * `api_key_channels_channel`, and runs {@link migrateStockLocationsToStores} again, for the
  * StockLocation assignments which v3 servers made since.
  *
@@ -695,6 +707,8 @@ export async function removeLegacyChannelTables(
             : { defaultChannelIsStorefront: options.defaultChannelIsStorefront },
     );
     const customerChannels = await removeLegacyCustomerChannelTable(queryRunner);
+    // After the refusals above, as it drops tables
+    const storeCustomFieldValues = await removeLegacyStoreCustomFieldValueTables(queryRunner);
     await requireOrderStores(queryRunner);
     const apiKeyChannelsDropped = await sql.hasTable('api_key_channels_channel');
     if (apiKeyChannelsDropped) {
@@ -722,6 +736,7 @@ export async function removeLegacyChannelTables(
         customerStoreLinks,
         customerChannels,
         orders,
+        storeCustomFieldValues,
         apiKeyChannelsDropped,
         stockLocationStores,
         stockLocationChannelsDropped: channelTables.dropped.includes('stock_location_channels_channel'),

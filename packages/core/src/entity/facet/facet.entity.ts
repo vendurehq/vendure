@@ -88,7 +88,13 @@ export class Facet extends VendureEntity implements Translatable, HasCustomField
     }
 
     @ManyToMany(type => Channel, channel => channel.facets)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
+    // The rows of FacetStore, which hold the Store-scoped custom field values: each Store has the id
+    // of the Channel it mirrors. They do not say where the Facet can be read.
+    @JoinTable({
+        name: 'facet_store',
+        joinColumn: { name: 'facetId' },
+        inverseJoinColumn: { name: 'storeId' },
+        synchronize: false,
+    })
     channels: Channel[];
 }

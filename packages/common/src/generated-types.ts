@@ -3595,18 +3595,27 @@ export type Mutation = {
   adjustDraftOrderLineGroup: UpdateOrderItemsResult;
   /** Applies the given coupon code to the draft Order */
   applyCouponCodeToDraftOrder: ApplyCouponCodeResult;
-  /** Assign assets to channel */
+  /**
+   * Copies the Store-scoped custom field values of Assets to the specified Channel's Store. Since 4.0 the owner decides where an Asset is read.
+   * @deprecated Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values.
+   */
   assignAssetsToChannel: Array<Asset>;
   /** Assigns Collections to the specified Channel */
   assignCollectionsToChannel: Array<Collection>;
-  /** Assigns Facets to the specified Channel */
+  /**
+   * Copies the Store-scoped custom field values of Facets and their values to the specified Channel's Store. Since 4.0 the owner decides where a Facet is read.
+   * @deprecated Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values.
+   */
   assignFacetsToChannel: Array<Facet>;
   /**
    * Assigns PaymentMethods to the specified Channel. Since 4.0 the owner Store decides where it applies; this has no effect.
    * @deprecated Since 4.0 the owner Store decides where it applies; this has no effect.
    */
   assignPaymentMethodsToChannel: Array<PaymentMethod>;
-  /** Assigns ProductOptionGroups to the specified Channel */
+  /**
+   * Copies the Store-scoped custom field values of ProductOptionGroups and their options to the specified Channel's Store. Since 4.0 the owner decides where a ProductOptionGroup is read.
+   * @deprecated Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values.
+   */
   assignProductOptionGroupsToChannel: Array<ProductOptionGroup>;
   /** Assigns ProductVariants to the specified Channel */
   assignProductVariantsToChannel: Array<ProductVariant>;
@@ -3885,7 +3894,10 @@ export type Mutation = {
   removeCustomersFromGroup: CustomerGroup;
   /** Remove an OrderLine from the draft Order. A line of a kit removes the whole OrderLineGroup. */
   removeDraftOrderLine: RemoveOrderItemsResult;
-  /** Removes Facets from the specified Channel */
+  /**
+   * Resets the Store-scoped custom field values of Facets and their values in the specified Channel's Store. Since 4.0 the owner decides where a Facet is read.
+   * @deprecated Since 4.0 the owner decides where it is read; this only resets the Store-scoped custom field values.
+   */
   removeFacetsFromChannel: Array<RemoveFacetFromChannelResult>;
   /** Remove Products and ProductVariants from the assortment list of a SalesChannel. Since 4.0.0 */
   removeFromSalesChannelAssortment: SalesChannel;
@@ -3905,7 +3917,10 @@ export type Mutation = {
    * @deprecated Since 4.0 the owner Store decides where it applies; this has no effect.
    */
   removePaymentMethodsFromChannel: Array<PaymentMethod>;
-  /** Removes ProductOptionGroups from the specified Channel */
+  /**
+   * Resets the Store-scoped custom field values of ProductOptionGroups and their options in the specified Channel's Store. Since 4.0 the owner decides where a ProductOptionGroup is read.
+   * @deprecated Since 4.0 the owner decides where it is read; this only resets the Store-scoped custom field values.
+   */
   removeProductOptionGroupsFromChannel: Array<RemoveProductOptionGroupFromChannelResult>;
   /** Removes ProductVariants from the specified Channel */
   removeProductVariantsFromChannel: Array<ProductVariant>;
@@ -6812,6 +6827,10 @@ export type ProductOptionGroupFilterParameter = {
   _or?: InputMaybe<Array<ProductOptionGroupFilterParameter>>;
   code?: InputMaybe<StringOperators>;
   createdAt?: InputMaybe<DateOperators>;
+  /**
+   * The Channels whose Stores hold Store-scoped custom field values of the group. Since 4.0 the owner decides where it is read.
+   * @deprecated Since 4.0 the owner decides where it is read; this only lists the Channels whose Stores hold Store-scoped custom field values.
+   */
   id?: InputMaybe<IdOperators>;
   languageCode?: InputMaybe<StringOperators>;
   name?: InputMaybe<StringOperators>;
@@ -8391,6 +8410,7 @@ export type RemoveShippingMethodsFromChannelInput = {
   channelId: Scalars['ID']['input'];
   shippingMethodIds: Array<Scalars['ID']['input']>;
 };
+  /** @deprecated Since 4.0 the Store-scoped custom field values are reset whether or not it is in use; this has no effect. */
 
 export type RemoveStockLocationsFromChannelInput = {
   channelId: Scalars['ID']['input'];
@@ -8407,6 +8427,7 @@ export type Return = Node & StockMovement & {
   customFields?: Maybe<Scalars['JSON']['output']>;
   id: Scalars['ID']['output'];
   productVariant: ProductVariant;
+  /** @deprecated Since 4.0 the Store-scoped custom field values are reset whether or not it is in use; this has no effect. */
   quantity: Scalars['Int']['output'];
   type: StockMovementType;
   updatedAt: Scalars['DateTime']['output'];

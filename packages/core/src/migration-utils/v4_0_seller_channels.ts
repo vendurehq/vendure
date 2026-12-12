@@ -134,7 +134,18 @@ export interface SellerChannelConversionResult {
 const CATALOG_TABLES = ['product', 'facet', 'facet_value', 'asset', 'product_option_group'];
 
 /** Tables whose rows of a pure Seller's Store are removed with it */
-const STORE_ROW_TABLES = ['listing', 'product_store', 'collection_store', 'customer_store'];
+const STORE_ROW_TABLES = [
+    'listing',
+    'product_store',
+    'collection_store',
+    'customer_store',
+    // The Store-scoped custom field values of catalog entities, which only the Store reads
+    'facet_store',
+    'facet_value_store',
+    'asset_store',
+    'product_option_group_store',
+    'product_option_store',
+];
 
 /**
  * @description

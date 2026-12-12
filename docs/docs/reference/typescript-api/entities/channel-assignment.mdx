@@ -8,12 +8,12 @@ The base class of a channel assignment entity: one row per (entity, Channel), re
 entity is assigned to the Channel, plus any data that belongs to the entity *in that Channel*.
 
 Every [ChannelAware](/reference/typescript-api/entities/interfaces#channelaware) entity has a `channels` many-to-many relation. Its junction table
-(e.g. `asset_channels_channel`) is owned by an assignment entity, so per-channel columns can be
+(e.g. `promotion_channels_channel`) is owned by an assignment entity, so per-channel columns can be
 added to the junction table without a separate table. The `channels` relation stays as it is,
 so all the ChannelAware machinery (`ChannelService.assignToChannels()`, `findOneInChannel()`,
 the ListQueryBuilder `channelId` option) keeps working.
 
-The assignment entity is a channel assignment entity, such as `AssetChannel`, or a Store
+The assignment entity is a channel assignment entity, such as `PromotionChannel`, or a Store
 assignment entity, such as `ProductStore` (see [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment)).
 
 Subclasses are declared with the [ChannelAssignmentEntity](/reference/typescript-api/entities/channel-assignment-entity#channelassignmententity) decorator, and the owning

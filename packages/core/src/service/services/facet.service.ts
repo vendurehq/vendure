@@ -15,14 +15,7 @@ import { IsNull } from 'typeorm';
 
 import { RequestContext } from '../../api/common/request-context';
 import { RelationPaths } from '../../api/decorators/relations.decorator';
-import {
-    EntityNotFoundError,
-    ErrorResultUnion,
-    FacetInUseError,
-    ForbiddenError,
-    Instrument,
-    UserInputError,
-} from '../../common';
+import { EntityNotFoundError, ErrorResultUnion, ForbiddenError, Instrument } from '../../common';
 import { getFallbackLanguageCodes } from '../../common/language-fallback';
 import { ListQueryOptions } from '../../common/types/common-types';
 import { Translated } from '../../common/types/locale-types';
@@ -78,7 +71,7 @@ export class FacetService {
     ): Promise<PaginatedList<Translated<Facet>>> {
         return this.listQueryBuilder
             .build(Facet, options, {
-                relations: relations ?? ['values', 'values.facet', 'channels'],
+                relations: relations ?? ['values', 'values.facet'],
                 ctx,
                 owners: getReadableOwners(ctx),
             })
@@ -98,7 +91,7 @@ export class FacetService {
         relations?: RelationPaths<Facet>,
     ): Promise<Translated<Facet> | undefined> {
         return this.findOneReadable(ctx, facetId, {
-            relations: relations ?? ['values', 'values.facet', 'channels'],
+            relations: relations ?? ['values', 'values.facet'],
         }).then(facet => (facet && this.translateWithReadableValues(ctx, facet)) ?? undefined);
     }
 
@@ -199,7 +192,6 @@ export class FacetService {
             beforeSave: async f => {
                 Object.assign(f, owner);
                 f.code = await this.ensureUniqueCode(ctx, f.code, f);
-                await this.channelService.assignToCurrentChannel(f, ctx);
             },
         });
         const facetWithRelations = await this.customFieldRelationService.updateRelations(
@@ -314,7 +306,12 @@ export class FacetService {
 
     /**
      * @description
-     * Assigns Facets to the specified Channel
+     * Copies the values of the Store-scoped custom fields of the Facets, and of their values which
+     * the Store reads, to the Store of the specified Channel: they take the values of the active
+     * Store, or else of the default Store.
+     *
+     * @deprecated Since 4.0 the owner decides where a Facet is read; this only copies the
+     * Store-scoped custom field values.
      */
     async assignFacetsToChannel(
         ctx: RequestContext,
@@ -357,7 +354,11 @@ export class FacetService {
 
     /**
      * @description
-     * Remove Facets from the specified Channel
+     * Resets the values of the Store-scoped custom fields of the Facets, and of all their values, in
+     * the Store of the specified Channel to the default values. Never returns a `FacetInUseError`.
+     *
+     * @deprecated Since 4.0 the owner decides where a Facet is read; this only resets the
+     * Store-scoped custom field values.
      */
     async removeFacetsFromChannel(
         ctx: RequestContext,
@@ -371,53 +372,23 @@ export class FacetService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const facetsToRemove = await findReadableOwnedByIds(ctx, this.connection, Facet, input.facetIds, {
             relations: { values: true },
         });
-
-        // Every value of a removed Facet leaves the Channel, whoever owns it: a value whose Facet is
-        // not in the Channel would be an orphan there. The in-use check counts them all.
         const results: Array<ErrorResultUnion<RemoveFacetFromChannelResult, Facet>> = [];
-
         for (const facet of facetsToRemove) {
-            let productCount = 0;
-            let variantCount = 0;
-            if (facet.values.length) {
-                const counts = await this.facetValueService.checkFacetValueUsage(
-                    ctx,
-                    facet.values.map(fv => fv.id),
-                    input.channelId,
-                );
-                productCount = counts.productCount;
-                variantCount = counts.variantCount;
-
-                const isInUse = !!(productCount || variantCount);
-                const both = !!(productCount && variantCount) ? 'both' : 'single';
-                const i18nVars = { products: productCount, variants: variantCount, both };
-                let result: Translated<Facet> | undefined;
-
-                if (!isInUse || input.force) {
-                    await this.channelService.removeFromChannels(ctx, Facet, facet.id, [input.channelId]);
-                    await Promise.all(
-                        facet.values.map(fv =>
-                            this.channelService.removeFromChannels(ctx, FacetValue, fv.id, [input.channelId]),
-                        ),
-                    );
-                    result = await this.findOne(ctx, facet.id);
-                    if (result) {
-                        results.push(result);
-                    }
-                } else {
-                    results.push(new FacetInUseError({ facetCode: facet.code, productCount, variantCount }));
-                }
+            await this.channelService.removeFromChannels(ctx, Facet, facet.id, [input.channelId]);
+            await Promise.all(
+                facet.values.map(fv =>
+                    this.channelService.removeFromChannels(ctx, FacetValue, fv.id, [input.channelId]),
+                ),
+            );
+            const result = await this.findOne(ctx, facet.id);
+            if (result) {
+                results.push(result);
             }
         }
-
         return results;
     }
 }

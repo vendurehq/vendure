@@ -216,6 +216,11 @@ export function channelsMigrationSuite(
                     'collection_channels_channel',
                     'product_variant_channels_channel',
                     'product_variant_price',
+                    'facet_channels_channel',
+                    'facet_value_channels_channel',
+                    'asset_channels_channel',
+                    'product_option_group_channels_channel',
+                    'product_option_channels_channel',
                 ]) {
                     expect(await queryRunner.hasTable(table), table).toBe(false);
                 }

@@ -341,7 +341,7 @@ describe('Store-scoped custom fields (#490)', () => {
             expect.arrayContaining(['customFieldsChannelnote', 'customFieldsChannelfeaturedassetid']),
         );
         // Entities without Store-scoped fields get no customFields columns on their row
-        expect(columns('FacetChannel').some(c => c.startsWith('customFields'))).toBe(false);
+        expect(columns('FacetStore').some(c => c.startsWith('customFields'))).toBe(false);
     });
 
     it('exposes the scope in the custom field config', async () => {
