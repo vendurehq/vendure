@@ -13,7 +13,6 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "apiKeys": [
       "integration",
     ],
-    "assets": [],
     "collections": [],
     "currencies": [
       "USD",
@@ -29,7 +28,6 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "facets": [
       "category",
     ],
-    "optionGroups": [],
     "orders": [
       "Aggregate PaymentSettled USD",
       "Seller PaymentSettled USD",
@@ -65,9 +63,6 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -80,9 +75,6 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Seller PaymentSettled USD",
@@ -108,9 +100,6 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "admins": [],
     "apiKeyAssignments": [],
     "apiKeys": [],
-    "assets": [
-      "derick-david-409858-unsplash.jpg",
-    ],
     "collections": [],
     "currencies": [
       "USD",
@@ -123,9 +112,6 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     ],
     "facets": [
       "category",
-    ],
-    "optionGroups": [
-      "tshirt-size",
     ],
     "orders": [
       "Aggregate PaymentSettled USD",
@@ -270,6 +256,7 @@ exports[`migrateChannelsFromV3() with the multivendor fixture > 'multivendor' > 
     "apiKeys",
     "catalogAssignments",
     "storeCatalog",
+    "storeCustomFieldValues",
     "orderLineSellers",
     "ordersToStores",
     "prices",

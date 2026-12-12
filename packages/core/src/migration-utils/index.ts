@@ -161,6 +161,12 @@ export {
     removeLegacyCatalogAssignmentTables,
 } from './v4_0_stores_catalog';
 export {
+    LegacyStoreCustomFieldValueTablesRemovalResult,
+    StoreCustomFieldValuesEntity,
+    StoreCustomFieldValuesMigrationResult,
+    StoreCustomFieldValuesTableResult,
+} from './v4_0_store_custom_field_values';
+export {
     ChannelsToStoresMigrationOptions,
     ChannelsToStoresMigrationResult,
     DeletedStoreMirrorOrphan,

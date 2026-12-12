@@ -14,8 +14,9 @@ type Mutation {
     deleteAsset(input: DeleteAssetInput!): DeletionResponse!
     "Delete multiple Assets"
     deleteAssets(input: DeleteAssetsInput!): DeletionResponse!
-    "Assign assets to channel"
+    "Copies the Store-scoped custom field values of Assets to the specified Channel's Store. Since 4.0 the owner decides where an Asset is read."
     assignAssetsToChannel(input: AssignAssetsToChannelInput!): [Asset!]!
+        @deprecated(reason: "Since 4.0 the owner decides where it is read; this only copies the Store-scoped custom field values.")
 }
 
 type MimeTypeError implements ErrorResult {

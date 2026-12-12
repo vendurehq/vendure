@@ -1,5 +1,7 @@
 type ProductOptionGroup implements Node {
+    "The Channels whose Stores hold Store-scoped custom field values of the group. Since 4.0 the owner decides where it is read."
     channels: [Channel!]!
+        @deprecated(reason: "Since 4.0 the owner decides where it is read; this only lists the Channels whose Stores hold Store-scoped custom field values.")
     """
     The owner of the ProductOptionGroup, who may edit it and its options. Since 4.0.0
     """

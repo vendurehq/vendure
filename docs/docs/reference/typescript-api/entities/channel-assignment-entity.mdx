@@ -10,13 +10,13 @@ junction table TypeORM creates for the entity's `channels` many-to-many relation
 
 ```ts
 @ChannelAssignmentEntity({
-    entity: () => Asset,
-    entityProperty: 'asset',
-    tableName: 'asset_channels_channel',
+    entity: () => Promotion,
+    entityProperty: 'promotion',
+    tableName: 'promotion_channels_channel',
 })
-export class AssetChannel extends ChannelAssignment {
-    assetId: ID;
-    asset: Asset;
+export class PromotionChannel extends ChannelAssignment {
+    promotionId: ID;
+    promotion: Promotion;
 }
 ```
 

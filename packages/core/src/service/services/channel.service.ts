@@ -412,6 +412,11 @@ export class ChannelService {
         entityId: ID,
         channelIds: ID[],
     ): Promise<ID[]> {
+        // Rows which hold only values say nothing about where the entity is read: removing one
+        // deletes it, and the Store reads the default values again
+        if (this.channelAssignmentService.getMetadata(entityType)?.valuesOnly) {
+            return [];
+        }
         const storeIds = await this.channelAssignmentService.getStoreIdsWithImplicitMembership(
             ctx,
             entityType,

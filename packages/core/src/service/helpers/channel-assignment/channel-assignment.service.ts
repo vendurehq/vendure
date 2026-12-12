@@ -96,6 +96,11 @@ export interface ChannelAssignmentMetadata {
      * the value which takes the entity off sale.
      */
     listedWhen: { property: string; listed: unknown; offSale: unknown };
+    /**
+     * The rows only hold Store-scoped custom field values: a Store without a row reads the defaults,
+     * and the first write inserts the row. See `RegisteredAssignmentEntityOptions.valuesOnly`.
+     */
+    valuesOnly: boolean;
 }
 
 type AnyEntity = Type<any>;
@@ -640,7 +645,16 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         if (row) {
             return row;
         }
-        await this.insertMissingRowsOfImplicitMembers(ctx, entityType, [entityId], [scopeId]);
+        if (meta.valuesOnly) {
+            // A Store which reads the entity holds its values: they start as the defaults
+            if (!(await this.getIdsReadByOwnerInStore(ctx, entityType, [entityId], scopeId)).length) {
+                return;
+            }
+            await this.insertRows(ctx, entityType, entityId, [scopeId]);
+            await this.writeStoreScopedDefaults(ctx, entityType, entityId, [scopeId]);
+        } else {
+            await this.insertMissingRowsOfImplicitMembers(ctx, entityType, [entityId], [scopeId]);
+        }
         return (await findRow()) ?? undefined;
     }
 
@@ -1140,10 +1154,35 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     }
 
     /**
+     * The ids of the given entities, whose rows only hold values (`valuesOnly`), which the Store
+     * reads by owner (see `restrictToChannel()`).
+     */
+    private async getIdsReadByOwnerInStore(
+        ctx: RequestContext,
+        type: AnyEntity,
+        entityIds: ID[],
+        storeId: ID,
+    ): Promise<ID[]> {
+        if (!entityIds.length) {
+            return [];
+        }
+        const qb = this.connection
+            .getRepository(ctx, type)
+            .createQueryBuilder('readable')
+            .select('readable.id', 'readableId')
+            .where('readable.id IN (:...readableIds)', { readableIds: entityIds });
+        restrictToChannel(qb, type, 'readable', storeId);
+        // Raw rows: loading the entities would load their Store-scoped values, which call this again
+        const rows: Array<{ readableId: ID }> = await qb.getRawMany();
+        return rows.map(row => row.readableId);
+    }
+
+    /**
      * The Store-scoped custom field values of the given entities which are in the Store without a
-     * row there, as global entities are in a Store whose `globalCatalog` is `ALL`: each field's
-     * `defaultValue`, `null` without one, and `[]` for a list relation. They are what the row
-     * written on the first write starts with. Entities which are not in the Store are left out.
+     * row there, as global entities are in a Store whose `globalCatalog` is `ALL`, and as every
+     * entity whose rows only hold values (`valuesOnly`) is: each field's `defaultValue`, `null`
+     * without one, and `[]` for a list relation. They are what the row written on the first write
+     * starts with. Entities which are not in the Store are left out.
      */
     private async getValuesOfMembersWithoutRow(
         ctx: RequestContext,
@@ -1153,7 +1192,8 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
     ): Promise<Map<string, Record<string, unknown>>> {
         const result = new Map<string, Record<string, unknown>>();
         const fields = this.getStoreScopedFieldsByType().get(type);
-        if (!entityIds.length || !fields || this.getMetadataOrThrow(type).scopeIdProperty !== 'storeId') {
+        const meta = this.getMetadataOrThrow(type);
+        if (!entityIds.length || !fields || meta.scopeIdProperty !== 'storeId') {
             return result;
         }
         const defaults = this.getStoreScopedDefaults(type);
@@ -1164,7 +1204,15 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
         for (const name of fields.listRelations) {
             values[name] = [];
         }
-        const implicit = await this.getStoreIdsWithImplicitMembership(ctx, type, entityIds, [scopeId]);
+        // Every Store which reads an entity whose rows only hold values has its values
+        const implicit = meta.valuesOnly
+            ? new Map(
+                  (await this.getIdsReadByOwnerInStore(ctx, type, entityIds, scopeId)).map(id => [
+                      String(id),
+                      [scopeId],
+                  ]),
+              )
+            : await this.getStoreIdsWithImplicitMembership(ctx, type, entityIds, [scopeId]);
         for (const [id, storeIds] of implicit) {
             if (storeIds.length) {
                 // Each entity gets its own copy, so that changing a list or struct value changes
@@ -1489,6 +1537,7 @@ export class ChannelAssignmentService implements OnApplicationBootstrap, OnAppli
             storage: options.storage ?? 'junction',
             rowFilter,
             listedWhen: getListedWhen(options),
+            valuesOnly: options.valuesOnly === true,
         };
     }
 

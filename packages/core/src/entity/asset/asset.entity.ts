@@ -80,8 +80,14 @@ export class Asset
     tags: Tag[];
 
     @ManyToMany(type => Channel)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
+    // The rows of AssetStore, which hold the Store-scoped custom field values: each Store has the id
+    // of the Channel it mirrors. They do not say where the Asset can be read.
+    @JoinTable({
+        name: 'asset_store',
+        joinColumn: { name: 'assetId' },
+        inverseJoinColumn: { name: 'storeId' },
+        synchronize: false,
+    })
     channels: Channel[];
 
     @OneToMany(type => Collection, collection => collection.featuredAsset)

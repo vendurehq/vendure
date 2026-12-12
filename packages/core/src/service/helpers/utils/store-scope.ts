@@ -50,8 +50,12 @@ function computeStoreScope(metadata: EntityMetadata): StoreScope | undefined {
             r =>
                 r.propertyName === 'channels' && r.isManyToMany && r.inverseEntityMetadata.target === Channel,
         ) &&
+        // Rows which only hold custom field values do not say which Stores the entity is in
         Array.from(getChannelAssignmentEntities().values()).some(
-            options => options.scope === 'store' && inheritanceTree.includes(options.entity()),
+            options =>
+                options.scope === 'store' &&
+                !options.valuesOnly &&
+                inheritanceTree.includes(options.entity()),
         )
     ) {
         return 'storeAssignment';

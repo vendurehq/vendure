@@ -63,8 +63,14 @@ export class ProductOptionGroup
     products: Product[];
 
     @ManyToMany(type => Channel, channel => channel.productOptionGroups)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
+    // The rows of ProductOptionGroupStore, which hold the Store-scoped custom field values: each Store has the id
+    // of the Channel it mirrors. They do not say where the ProductOptionGroup can be read.
+    @JoinTable({
+        name: 'product_option_group_store',
+        joinColumn: { name: 'productOptionGroupId' },
+        inverseJoinColumn: { name: 'storeId' },
+        synchronize: false,
+    })
     channels: Channel[];
 
     @Column(type => CustomProductOptionGroupFields)

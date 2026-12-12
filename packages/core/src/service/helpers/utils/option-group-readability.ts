@@ -1,11 +1,9 @@
-import { Brackets, ObjectLiteral, SelectQueryBuilder } from 'typeorm';
+import { ObjectLiteral, SelectQueryBuilder } from 'typeorm';
 
 import { RequestContext } from '../../../api/common/request-context';
-import { buildOwnerCondition } from '../../../connection/owner-filter';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ProductOptionGroup } from '../../../entity/product-option-group/product-option-group.entity';
-import { Product } from '../../../entity/product/product.entity';
-import { storeCatalogConditionOrThrow } from '../channel-assignment/store-catalog-membership';
+import { readableOptionGroupCondition } from '../channel-assignment/store-catalog-membership';
 
 import { getReadableOwners } from './owner-scope';
 
@@ -17,7 +15,8 @@ import { getReadableOwners } from './owner-scope';
  * group's owner. A Seller context reads its own groups only, whatever Store it names.
  *
  * `groupAlias` is the alias of the ProductOptionGroup in the query. Lists and single lookups use
- * this one condition, so that a list never leaves out a group which can be fetched by id.
+ * this one condition, so that a list never leaves out a group which can be fetched by id. It is
+ * `readableOptionGroupCondition()`, which a read in a Store's Channel uses too.
  *
  * @internal
  */
@@ -31,28 +30,8 @@ export function applyReadableOptionGroupFilter<T extends ObjectLiteral>(
     if (!owners) {
         return qb;
     }
-    const { condition, parameters } = buildOwnerCondition(groupAlias, owners);
-    const storeId = ctx.store?.id;
-    if (storeId == null || ctx.isSellerContext) {
-        return qb.andWhere(new Brackets(where => where.where(condition, parameters)));
-    }
-    const productAlias = `${groupAlias}_rp`;
-    const productGroupAlias = `${groupAlias}_rpg`;
-    const productsQb = qb
-        .subQuery()
-        .select(`${productGroupAlias}.id`)
-        .from(Product, productAlias)
-        .innerJoin(`${productAlias}.optionGroups`, productGroupAlias);
-    productsQb.andWhere(storeCatalogConditionOrThrow(productsQb, Product, productAlias, storeId, 'member'));
-    if (!options.includeSoftDeletedProducts) {
-        productsQb.andWhere(`${productAlias}.deletedAt IS NULL`);
-    }
-    const groupsOfReadableProducts = productsQb.getQuery();
-    return qb.andWhere(
-        new Brackets(where =>
-            where.where(condition, parameters).orWhere(`${groupAlias}.id IN ${groupsOfReadableProducts}`),
-        ),
-    );
+    const storeId = ctx.isSellerContext ? undefined : ctx.store?.id;
+    return qb.andWhere(readableOptionGroupCondition(qb, groupAlias, owners, storeId, options));
 }
 
 /**

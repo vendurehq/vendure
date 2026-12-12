@@ -73,8 +73,14 @@ export class FacetValue extends VendureEntity implements Translatable, HasCustom
     }
 
     @ManyToMany(type => Channel, channel => channel.facetValues)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
+    // The rows of FacetValueStore, which hold the Store-scoped custom field values: each Store has the id
+    // of the Channel it mirrors. They do not say where the FacetValue can be read.
+    @JoinTable({
+        name: 'facet_value_store',
+        joinColumn: { name: 'facetValueId' },
+        inverseJoinColumn: { name: 'storeId' },
+        synchronize: false,
+    })
     channels: Channel[];
 
     // Declared explicitly: TypeORM 1.1.1+ defaults an undeclared inverse junction FK rule to CASCADE (#5594).

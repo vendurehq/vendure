@@ -33,6 +33,7 @@ import {
     ChannelAssignmentEntity,
     StoreAssignment,
     StoreAssignmentEntity,
+    StoreValuesAssignmentEntity,
 } from './channel-assignment';
 
 // One channel assignment entity per ChannelAware entity in core. Each owns the junction table of the
@@ -40,24 +41,25 @@ import {
 
 /**
  * @description
- * The assignment of a {@link Asset} to a Channel. See {@link ChannelAssignment}.
+ * The values of the Store-scoped custom fields of a {@link Asset} in a {@link Store}: one row
+ * for each Store in which a value was written. A Store without a row reads the default values. The
+ * rows do not say where the Asset can be read: its owner decides that. See {@link StoreAssignment}.
  *
  * @docsCategory entities
  * @since 4.0.0
  */
-@ChannelAssignmentEntity({
+@StoreValuesAssignmentEntity({
     entity: () => Asset,
     entityProperty: 'asset',
-    tableName: 'asset_channels_channel',
-    channelOnUpdate: 'CASCADE',
+    tableName: 'asset_store',
 })
-export class AssetChannel extends ChannelAssignment {
+export class AssetStore extends StoreAssignment {
     assetId: ID;
     asset: Asset;
 
     /**
      * @description
-     * The values of the Asset's Store-scoped custom fields in the Store of this Channel. See
+     * The values of the Asset's Store-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -104,23 +106,25 @@ export class CollectionStore extends StoreAssignment {
 
 /**
  * @description
- * The assignment of a {@link Facet} to a Channel. See {@link ChannelAssignment}.
+ * The values of the Store-scoped custom fields of a {@link Facet} in a {@link Store}: one row
+ * for each Store in which a value was written. A Store without a row reads the default values. The
+ * rows do not say where the Facet can be read: its owner decides that. See {@link StoreAssignment}.
  *
  * @docsCategory entities
  * @since 4.0.0
  */
-@ChannelAssignmentEntity({
+@StoreValuesAssignmentEntity({
     entity: () => Facet,
     entityProperty: 'facet',
-    tableName: 'facet_channels_channel',
+    tableName: 'facet_store',
 })
-export class FacetChannel extends ChannelAssignment {
+export class FacetStore extends StoreAssignment {
     facetId: ID;
     facet: Facet;
 
     /**
      * @description
-     * The values of the Facet's Store-scoped custom fields in the Store of this Channel. See
+     * The values of the Facet's Store-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -130,23 +134,25 @@ export class FacetChannel extends ChannelAssignment {
 
 /**
  * @description
- * The assignment of a {@link FacetValue} to a Channel. See {@link ChannelAssignment}.
+ * The values of the Store-scoped custom fields of a {@link FacetValue} in a {@link Store}: one row
+ * for each Store in which a value was written. A Store without a row reads the default values. The
+ * rows do not say where the FacetValue can be read: its owner decides that. See {@link StoreAssignment}.
  *
  * @docsCategory entities
  * @since 4.0.0
  */
-@ChannelAssignmentEntity({
+@StoreValuesAssignmentEntity({
     entity: () => FacetValue,
     entityProperty: 'facetValue',
-    tableName: 'facet_value_channels_channel',
+    tableName: 'facet_value_store',
 })
-export class FacetValueChannel extends ChannelAssignment {
+export class FacetValueStore extends StoreAssignment {
     facetValueId: ID;
     facetValue: FacetValue;
 
     /**
      * @description
-     * The values of the FacetValue's Store-scoped custom fields in the Store of this Channel. See
+     * The values of the FacetValue's Store-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -246,23 +252,27 @@ export class ProductStore extends StoreAssignment {
 
 /**
  * @description
- * The assignment of a {@link ProductOption} to a Channel. See {@link ChannelAssignment}.
+ * The values of the Store-scoped custom fields of a {@link ProductOption} in a {@link Store}: one row
+ * for each Store in which a value was written. A Store without a row reads the default values. The
+ * rows do not say where the ProductOption can be read: its owner decides that. See {@link StoreAssignment}.
  *
  * @docsCategory entities
  * @since 4.0.0
  */
-@ChannelAssignmentEntity({
+@StoreValuesAssignmentEntity({
     entity: () => ProductOption,
     entityProperty: 'productOption',
-    tableName: 'product_option_channels_channel',
+    tableName: 'product_option_store',
+    // An option is read where its group is
+    ownerVia: { entity: () => ProductOptionGroup, idProperty: 'groupId' },
 })
-export class ProductOptionChannel extends ChannelAssignment {
+export class ProductOptionStore extends StoreAssignment {
     productOptionId: ID;
     productOption: ProductOption;
 
     /**
      * @description
-     * The values of the ProductOption's Store-scoped custom fields in the Store of this Channel. See
+     * The values of the ProductOption's Store-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0
@@ -272,23 +282,25 @@ export class ProductOptionChannel extends ChannelAssignment {
 
 /**
  * @description
- * The assignment of a {@link ProductOptionGroup} to a Channel. See {@link ChannelAssignment}.
+ * The values of the Store-scoped custom fields of a {@link ProductOptionGroup} in a {@link Store}: one row
+ * for each Store in which a value was written. A Store without a row reads the default values. The
+ * rows do not say where the ProductOptionGroup can be read: its owner decides that. See {@link StoreAssignment}.
  *
  * @docsCategory entities
  * @since 4.0.0
  */
-@ChannelAssignmentEntity({
+@StoreValuesAssignmentEntity({
     entity: () => ProductOptionGroup,
     entityProperty: 'productOptionGroup',
-    tableName: 'product_option_group_channels_channel',
+    tableName: 'product_option_group_store',
 })
-export class ProductOptionGroupChannel extends ChannelAssignment {
+export class ProductOptionGroupStore extends StoreAssignment {
     productOptionGroupId: ID;
     productOptionGroup: ProductOptionGroup;
 
     /**
      * @description
-     * The values of the ProductOptionGroup's Store-scoped custom fields in the Store of this Channel. See
+     * The values of the ProductOptionGroup's Store-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0

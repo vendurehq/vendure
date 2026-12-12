@@ -323,15 +323,6 @@ describe('migrateAssetTranslationData()', () => {
             const inserted: Array<{ id: number }> = await queryRunner.query(
                 `SELECT ${esc('id')} FROM ${esc('asset')} WHERE ${esc('source')} = 'test-source'`,
             );
-            // Assign the asset to the default channel
-            const defaultChannel: Array<{ id: number }> = await queryRunner.query(
-                `SELECT ${esc('id')} FROM ${esc('channel')} WHERE ${esc('code')} = '__default_channel__'`,
-            );
-            await queryRunner.query(
-                `INSERT INTO ${esc('asset_channels_channel')} (${esc('assetId')}, ${esc('channelId')})
-                 VALUES (${inserted[0].id}, ${defaultChannel[0].id})`,
-            );
-
             await migrateAssetTranslationData(queryRunner);
 
             const translation: Array<{ name: string }> = await queryRunner.query(
@@ -343,9 +334,6 @@ describe('migrateAssetTranslationData()', () => {
             // Clean up the test asset
             const subquery =
                 `SELECT ${esc('id')} FROM ${esc('asset')}` + ` WHERE ${esc('source')} = 'test-source'`;
-            await queryRunner.query(
-                `DELETE FROM ${esc('asset_channels_channel')}` + ` WHERE ${esc('assetId')} IN (${subquery})`,
-            );
             await queryRunner.query(
                 `DELETE FROM ${esc('asset_translation')}` + ` WHERE ${esc('baseId')} IN (${subquery})`,
             );
