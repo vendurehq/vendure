@@ -59,11 +59,6 @@ type ProductVariant implements Node {
     """
     price: Money
     """
-    The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
-    without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
-    """
-    currencyCode: CurrencyCode
-    """
     The catalog price in the active Store, with tax. It is null when the ProductVariant has no
     price. Since 4.0.0 it is nullable. It is the shop's own offer, as for `price`.
     """
