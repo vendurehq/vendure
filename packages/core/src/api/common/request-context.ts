@@ -31,6 +31,7 @@ import { Market } from '../../entity/market/market.entity';
 import { SalesChannel } from '../../entity/sales-channel/sales-channel.entity';
 import { Seller } from '../../entity/seller/seller.entity';
 import { Store } from '../../entity/store/store.entity';
+import { V3_DEFAULT_CHANNEL_CODE } from '../../migration-utils/v3-channels';
 
 import { ApiType } from './get-api-type';
 import { getRequestId, getRequestIdOfRequest } from './request-id';
@@ -79,9 +80,6 @@ export type SerializedV3Channel = {
     defaultLanguageCode?: LanguageCode;
     defaultCurrencyCode?: CurrencyCode;
 };
-
-/** The code of the default Channel of a v3 installation, whose contexts saw everything. */
-const V3_DEFAULT_CHANNEL_CODE = '__default_channel__';
 
 /**
  * The columns of the Store, Market and SalesChannel which a serialized {@link RequestContext}
