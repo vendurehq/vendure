@@ -275,7 +275,9 @@ export function GenerateVariantsPanel({
                     <Button
                         type="button"
                         onClick={handleCreateVariants}
-                        disabled={createVariantsMutation.isPending || enabledCount === 0 || pricing.isLoading}
+                        disabled={
+                            createVariantsMutation.isPending || enabledCount === 0 || !pricing.canCreate
+                        }
                     >
                         <Save className="mr-2 h-4 w-4" />
                         {createVariantsMutation.isPending && <Trans>Creating...</Trans>}

@@ -385,7 +385,7 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                         disabled={
                             createProductVariantMutation.isPending ||
                             !!duplicateVariantError ||
-                            pricing.isLoading
+                            !pricing.canCreate
                         }
                     >
                         <Trans>Create variant</Trans>

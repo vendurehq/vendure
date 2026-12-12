@@ -32,9 +32,12 @@ describe('useVariantPricing()', () => {
         act(() => root.unmount());
     });
 
-    async function render(scope: object, query: { data?: unknown; isPending: boolean }) {
+    async function render(
+        scope: object,
+        query: { data?: unknown; isPending: boolean; error?: Error | null },
+    ) {
         useScopeMock.mockReturnValue({ isGlobal: false, isLoading: false, ...scope });
-        useQueryMock.mockReturnValue(query);
+        useQueryMock.mockReturnValue({ error: null, ...query });
         function Probe() {
             result = useVariantPricing();
             return null;
@@ -44,23 +47,39 @@ describe('useVariantPricing()', () => {
         });
     }
 
-    it('is loading while the scope is loading', async () => {
+    it('cannot create while the scope is loading', async () => {
         await render({ isLoading: true }, { isPending: true });
-        expect(result?.isLoading).toBe(true);
+        expect(result?.canCreate).toBe(false);
     });
 
-    it('is loading while the currencies to pick from are loading', async () => {
+    it('cannot create while the currencies to pick from are loading', async () => {
         await render({ isGlobal: true }, { isPending: true });
-        expect(result).toMatchObject({ isLoading: true, picksCurrency: true, currencyCode: undefined });
+        expect(result).toMatchObject({ canCreate: false, picksCurrency: true, currencyCode: undefined });
     });
 
-    it('is loaded once the currencies are loaded, and picks the first', async () => {
+    it('can create once the currencies are loaded, and picks the first', async () => {
         await render({ isGlobal: true }, { data: markets, isPending: false });
-        expect(result).toMatchObject({ isLoading: false, picksCurrency: true, currencyCode: 'EUR' });
+        expect(result).toMatchObject({ canCreate: true, picksCurrency: true, currencyCode: 'EUR' });
+    });
+
+    it('cannot create when the currencies could not be loaded, and returns the error', async () => {
+        const error = new Error('Network error');
+        await render({ isGlobal: true }, { isPending: false, error });
+        expect(result).toMatchObject({ canCreate: false, currencyCode: undefined, error });
+    });
+
+    it('cannot create when there is no currency to pick', async () => {
+        await render({ isGlobal: true }, { data: { markets: { items: [] } }, isPending: false });
+        expect(result).toMatchObject({ canCreate: false, currencyCode: undefined, error: null });
     });
 
     it("does not wait for the currencies in a scope with a Market, and uses the Market's currency", async () => {
-        await render({ market: { currencyCode: 'GBP' } }, { isPending: true });
-        expect(result).toMatchObject({ isLoading: false, picksCurrency: false, currencyCode: 'GBP' });
+        await render({ market: { currencyCode: 'GBP' } }, { isPending: true, error: new Error('unused') });
+        expect(result).toMatchObject({
+            canCreate: true,
+            picksCurrency: false,
+            currencyCode: 'GBP',
+            error: null,
+        });
     });
 });
