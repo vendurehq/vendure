@@ -187,8 +187,8 @@ export async function seedBaseData(
         paymentMethods++;
     }
 
-    // The core bootstrap creates a default stock location when there is none, so it normally
-    // exists already. It is reused rather than duplicated.
+    // The core bootstrap creates a default stock location for the first Store, so it normally
+    // exists already, and is reused. A Store which no location serves gets one.
     let stockLocations = 0;
     const existingStockLocation = await services.stockLocationService.defaultStockLocation(ctx);
     if (!existingStockLocation) {

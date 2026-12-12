@@ -171,31 +171,41 @@ export async function dropLegacyChannelTables(
 }
 
 /**
- * Refuses to drop `channel` before {@link migrateChannelsFromV3} has run: the Seller detection,
- * which records its result in `v4_seller_channel`, reads `channel.sellerId`, and every Channel
- * must have its Store, unless it became a pure Seller.
+ * Refuses to drop `channel` before {@link migrateChannelsFromV3} has run: every Channel must have
+ * its Store, unless it became a pure Seller, which the Seller detection records in
+ * `v4_seller_channel`. A database without that table, such as one migrated before the table
+ * existed, passes when every Channel has a Store.
  *
  * @internal
  */
 export async function assertChannelsMigrated(sql: MigrationSql): Promise<void> {
     const { esc, tbl } = sql;
-    if (!(await sql.hasTable('store')) || !(await sql.hasTable(SELLER_CHANNEL_TABLE))) {
+    if (!(await sql.hasTable('store'))) {
         throw new Error(
             'removeLegacyChannelTables: the Channels have not been migrated. Call migrateChannelsFromV3() ' +
                 'first: its Seller detection reads the Seller of each Channel from the channel table.',
         );
     }
+    const hasSellerChannels = await sql.hasTable(SELLER_CHANNEL_TABLE);
+    const notPureSeller = hasSellerChannels
+        ? `AND NOT EXISTS (SELECT 1 FROM ${tbl(SELLER_CHANNEL_TABLE)} r
+             WHERE r.${esc('channelId')} = c.${esc('id')} AND r.${esc('kind')} = 'seller')`
+        : '';
     const withoutStore = await sql.rows<{ id: ID; code: string }>(
         `SELECT c.${esc('id')} AS ${esc('id')}, c.${esc('code')} AS ${esc('code')} FROM ${tbl(CHANNEL_TABLE)} c
          WHERE NOT EXISTS (SELECT 1 FROM ${tbl('store')} s WHERE s.${esc('id')} = c.${esc('id')})
-         AND NOT EXISTS (SELECT 1 FROM ${tbl(SELLER_CHANNEL_TABLE)} r
-             WHERE r.${esc('channelId')} = c.${esc('id')} AND r.${esc('kind')} = 'seller')`,
+         ${notPureSeller}`,
     );
     if (withoutStore.length) {
+        const channels = withoutStore.map(c => `"${c.code}"`).join(', ');
         throw new Error(
-            `removeLegacyChannelTables: the Channel(s) ${withoutStore.map(c => `"${c.code}"`).join(', ')} ` +
-                'have no Store. A v3 server may have created them after the migration: call ' +
-                'migrateChannelsFromV3() again, with verify: false, before removing the v3 tables.',
+            hasSellerChannels
+                ? `removeLegacyChannelTables: the Channel(s) ${channels} have no Store. A v3 server may ` +
+                      'have created them after the migration: call migrateChannelsFromV3() again, with ' +
+                      'verify: false, before removing the v3 tables.'
+                : `removeLegacyChannelTables: the Channel(s) ${channels} have no Store, and the Seller ` +
+                      'detection has not recorded which Channels became Sellers: call ' +
+                      'migrateChannelsFromV3() again before removing the v3 tables.',
         );
     }
 }

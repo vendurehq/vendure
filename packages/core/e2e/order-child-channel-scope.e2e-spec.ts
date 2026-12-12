@@ -601,4 +601,85 @@ describe('Order child entity Store scoping', () => {
             expect(deleteCustomerNote.result).toBe(DeletionResult.DELETED);
         });
     });
+
+    // Every Order also has a row for the default Channel, so a check on the Order's Channels let an
+    // administrator of the default Store act on the Fulfillments of every Store. The reverse case,
+    // a Store B administrator and a default Store Fulfillment, is in the first describe block.
+    describe('a default Store administrator cannot act on Store B fulfillments', () => {
+        const defaultStoreAdmin = { emailAddress: 'default-store-admin@test.com', password: 'test-password' };
+        let fulfillmentBId: string;
+
+        beforeAll(async () => {
+            // A Store B order of its own, settled, with a Pending Fulfillment
+            await adminClient.asSuperAdmin();
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 1 } });
+            await shopClient.asUserWithCredentials(customers.items[0].emailAddress, 'test');
+            shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            await proceedToArrangingPayment(shopClient);
+            const placed = await addPaymentToOrder(shopClient, spiedPaymentMethod);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+            paymentGuard.assertSuccess(
+                (await adminClient.query(settlePaymentDocument, { id: placed.payments![0].id }))
+                    .settlePayment,
+            );
+            const { order: orderB } = await adminClient.query(getOrderDocument, { id: placed.id });
+            const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
+                input: {
+                    lines: [{ orderLineId: orderB!.lines[0].id, quantity: 1 }],
+                    handler: {
+                        code: manualFulfillmentHandler.code,
+                        arguments: [{ name: 'method', value: 'Test' }],
+                    },
+                },
+            });
+            fulfillmentGuard.assertSuccess(addFulfillmentToOrder);
+            fulfillmentBId = addFulfillmentToOrder.id;
+
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'default-store-orders',
+                    description: 'Manage orders in the default Store',
+                    permissions: [Permission.ReadOrder, Permission.UpdateOrder],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    emailAddress: defaultStoreAdmin.emailAddress,
+                    firstName: 'Dee',
+                    lastName: 'Fault',
+                    password: defaultStoreAdmin.password,
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope('T_1') }],
+                },
+            });
+            await adminClient.asUserWithCredentials(
+                defaultStoreAdmin.emailAddress,
+                defaultStoreAdmin.password,
+            );
+        });
+
+        it(
+            'transitionFulfillmentToState',
+            assertThrowsWithMessage(async () => {
+                await adminClient.query(transitFulfillmentDocument, {
+                    id: fulfillmentBId,
+                    state: 'Shipped',
+                });
+            }, 'No Fulfillment with the id'),
+        );
+
+        it('leaves the Store B fulfillment untouched, and the Store B administrator can ship it', async () => {
+            await adminClient.asUserWithCredentials(channelBAdmin.emailAddress, channelBAdmin.password);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+            const { transitionFulfillmentToState } = await adminClient.query(transitFulfillmentDocument, {
+                id: fulfillmentBId,
+                state: 'Shipped',
+            });
+            fulfillmentGuard.assertSuccess(transitionFulfillmentToState);
+            // Shipped from Pending, so the refused transition above changed nothing
+            expect(transitionFulfillmentToState.state).toBe('Shipped');
+        });
+    });
 });

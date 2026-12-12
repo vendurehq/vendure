@@ -16,6 +16,7 @@ import {
 } from '../graphql/shared-definitions';
 
 import { setProductsStoreListingDocument } from './store-catalog-listing';
+import { assignStockLocationsToStores } from './store-stock-locations';
 
 /**
  * The marketplace of the RFC's worked example "Marketplace with the shop's own stock" (section 7):
@@ -113,6 +114,8 @@ export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promis
     adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     const megaMart = await createMarketplaceStore(adminClient, 'megamart');
     const outlet = await createMarketplaceStore(adminClient, 'outlet');
+    // A new Store has no StockLocation: the shop's stock in MegaMart is kept in the default one
+    await assignStockLocationsToStores(adminClient, ['T_1'], [megaMart.id]);
 
     const { createProduct } = await adminClient.query(createProductDocument, {
         input: {

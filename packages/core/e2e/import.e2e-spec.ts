@@ -39,6 +39,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import { deleteProductVariantDocument, duplicateEntityDocument } from './graphql/shared-definitions';
+import { assignStockLocationsToStores } from './utils/store-stock-locations';
 
 describe('Import resolver', () => {
     const baseConfig = testConfig();
@@ -361,7 +362,7 @@ describe('Import resolver', () => {
         const defaultPaperVariantFacetValueIds = idsByName(defaultPaper.variants[0].facetValues);
 
         // Create a new channel
-        await createStore(adminClient, {
+        const secondStore = await createStore(adminClient, {
             code: 'second-channel',
             token: SECOND_CHANNEL_TOKEN,
             defaultLanguageCode: LanguageCode.en,
@@ -370,6 +371,8 @@ describe('Import resolver', () => {
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
         });
+        // A new Store has no StockLocation, so it uses the default one for the imported stock
+        await assignStockLocationsToStores(adminClient, ['T_1'], [secondStore.storeId]);
 
         try {
             // Switch to the new channel
@@ -591,6 +594,8 @@ describe('Import resolver', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
+            // A new Store has no StockLocation, so it uses the default one for the imported stock
+            await assignStockLocationsToStores(adminClient, ['T_1'], [createdStore.storeId]);
             storeAId = createdStore.storeId;
             await adminClient.query(setGlobalCatalogDocument, {
                 id: storeAId,
@@ -1050,6 +1055,7 @@ describe('Import resolver', () => {
                 defaultTaxZoneId: 'T_1',
             });
             const eurStoreId = numericId(createdStore.storeId);
+            await assignStockLocationsToStores(adminClient, ['T_1'], [createdStore.storeId]);
             expect((await importCsv('product-import-store-values.csv', 'import-store-eur')).errors).toEqual(
                 [],
             );

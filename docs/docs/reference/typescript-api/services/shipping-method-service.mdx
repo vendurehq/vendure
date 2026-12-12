@@ -54,12 +54,12 @@ class ShippingMethodService {
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignShippingMethodsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>>>>`}   />
 
-Writes the Channel rows of the ShippingMethods.
+Checks the permission and that the ShippingMethods exist, and returns them. Writes nothing.
 ### removeShippingMethodsFromChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: RemoveShippingMethodsFromChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/shipping-method#shippingmethod'>ShippingMethod</a>>>>`}   />
 
-Removes the Channel rows of the ShippingMethods.
+Checks the permission and that the ShippingMethods exist, and returns them. Writes nothing.
 ### getShippingEligibilityCheckers
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => ConfigurableOperationDefinition[]`}   />

@@ -1746,11 +1746,9 @@ export class ChannelService {
         const customerCount = await this.connection
             .getRepository(ctx, CustomerStore)
             .count({ where: { storeId: channelId } });
-        // An Order belongs to the Store by its storeId or Market, or, until those are set, its Channels
-        const orderCount = await this.ordersOfStore(ctx, channelId)
-            .leftJoin('order.channels', 'channel')
-            .orWhere('channel.id = :storeId')
-            .getCount();
+        // An Order belongs to the Store by its storeId or Market. Its Channel rows decide nothing:
+        // every Order also has a row for the default Channel.
+        const orderCount = await this.ordersOfStore(ctx, channelId).getCount();
         if (customerCount || orderCount) {
             throw new UserInputError('error.customer-pool-change-with-data', { customerCount, orderCount });
         }

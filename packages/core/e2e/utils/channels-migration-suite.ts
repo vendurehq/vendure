@@ -169,6 +169,57 @@ export function channelsMigrationSuite(
                 await queryRunner.query(
                     `UPDATE ${order} SET ${esc('type')} = 'Seller', ${esc('aggregateOrderId')} = ${v3Order.id} ${byId}`,
                 );
+                // A database migrated before the Seller detection recorded its result has no
+                // v4_seller_channel table. The Channel check then passes only when every Channel has a
+                // Store, and names each one which has none.
+                const storeColumns = await new MigrationSql(queryRunner).columns('store');
+                const [{ defaultStoreId }]: Array<{ defaultStoreId: string | number }> =
+                    await queryRunner.query(
+                        `SELECT MIN(${esc('id')}) AS ${esc('defaultStoreId')} FROM ${esc('store')}`,
+                    );
+                // The Seller Channels of the fixture which have no Store
+                const storelessChannelIds = (
+                    (await queryRunner.query(
+                        `SELECT c.${esc('id')} AS ${esc('id')} FROM ${esc('channel')} c
+                         WHERE NOT EXISTS (SELECT 1 FROM ${esc('store')} s WHERE s.${esc('id')} = c.${esc('id')})`,
+                    )) as Array<{ id: string | number }>
+                ).map(row => String(row.id));
+                await queryRunner.renameTable('v4_seller_channel', 'v4_seller_channel_aside');
+                try {
+                    // Every Channel has a Store: the check reaches the Order
+                    for (const channelId of storelessChannelIds) {
+                        const values = storeColumns.map(column =>
+                            column === 'id'
+                                ? channelId
+                                : column === 'code'
+                                  ? `'without-seller-record-${channelId}'`
+                                  : esc(column),
+                        );
+                        await queryRunner.query(
+                            `INSERT INTO ${esc('store')} (${storeColumns.map(esc).join(', ')})
+                             SELECT ${values.join(', ')} FROM ${esc('store')} WHERE ${esc('id')} = ${defaultStoreId}`,
+                        );
+                    }
+                    await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
+                        '1 Order(s) have no Store',
+                    );
+                    // A Channel without a Store, which the Seller detection did not see, is the only one named
+                    await queryRunner.query(
+                        `INSERT INTO ${esc('channel')} (${channelColumns.map(esc).join(', ')})
+                         SELECT ${copied.join(', ')} FROM ${esc('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+                    );
+                    await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
+                        'the Channel(s) "v3-late" have no Store, and the Seller detection has not recorded',
+                    );
+                    await queryRunner.query(`DELETE FROM ${esc('channel')} WHERE ${esc('code')} = 'v3-late'`);
+                } finally {
+                    if (storelessChannelIds.length) {
+                        await queryRunner.query(
+                            `DELETE FROM ${esc('store')} WHERE ${esc('id')} IN (${storelessChannelIds.join(', ')})`,
+                        );
+                    }
+                    await queryRunner.renameTable('v4_seller_channel_aside', 'v4_seller_channel');
+                }
                 await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
                     '1 Order(s) have no Store',
                 );

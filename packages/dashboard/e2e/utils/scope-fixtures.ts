@@ -47,6 +47,7 @@ export class ScopeFixtures {
 
     /**
      * Creates a Store whose code and default SalesChannel token are both `code`, with the given Store settings.
+     * The default StockLocation serves it.
      */
     async createStore(
         code: string,
@@ -75,6 +76,16 @@ export class ScopeFixtures {
             },
         );
         this.storeIds.push(createStore.id);
+        // A new Store has no StockLocation: its stock is kept in the default one
+        const { stockLocations } = await this.gql(
+            `query { stockLocations(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
+        );
+        await this.gql(
+            `mutation ($input: StockLocationsToStoresInput!) {
+                assignStockLocationsToStores(input: $input) { id }
+            }`,
+            { input: { stockLocationIds: [stockLocations.items[0].id], storeIds: [createStore.id] } },
+        );
         return createStore.id;
     }
 

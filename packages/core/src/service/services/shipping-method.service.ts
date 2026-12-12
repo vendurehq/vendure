@@ -273,9 +273,9 @@ export class ShippingMethodService {
 
     /**
      * @description
-     * Writes the Channel rows of the ShippingMethods.
+     * Checks the permission and that the ShippingMethods exist, and returns them. Writes nothing.
      *
-     * @deprecated Since 4.0 the owner Store decides where a ShippingMethod applies, so the rows have no effect.
+     * @deprecated Since 4.0 the owner Store decides where a ShippingMethod applies; this has no effect.
      */
     async assignShippingMethodsToChannel(
         ctx: RequestContext,
@@ -295,19 +295,14 @@ export class ShippingMethodService {
             ShippingMethod,
             input.shippingMethodIds,
         );
-        for (const shippingMethod of shippingMethods) {
-            await this.channelService.assignToChannels(ctx, ShippingMethod, shippingMethod.id, [
-                input.channelId,
-            ]);
-        }
         return shippingMethods.map(method => this.translator.translate(method, ctx));
     }
 
     /**
      * @description
-     * Removes the Channel rows of the ShippingMethods.
+     * Checks the permission and that the ShippingMethods exist, and returns them. Writes nothing.
      *
-     * @deprecated Since 4.0 the owner Store decides where a ShippingMethod applies, so the rows have no effect.
+     * @deprecated Since 4.0 the owner Store decides where a ShippingMethod applies; this has no effect.
      */
     async removeShippingMethodsFromChannel(
         ctx: RequestContext,
@@ -321,21 +316,12 @@ export class ShippingMethodService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
         const shippingMethods = await findOwnedForAssignment(
             ctx,
             this.connection,
             ShippingMethod,
             input.shippingMethodIds,
         );
-        for (const shippingMethod of shippingMethods) {
-            await this.channelService.removeFromChannels(ctx, ShippingMethod, shippingMethod.id, [
-                input.channelId,
-            ]);
-        }
         return shippingMethods.map(method => this.translator.translate(method, ctx));
     }
 

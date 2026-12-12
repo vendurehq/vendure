@@ -13,8 +13,11 @@ import {
     LanguageCode,
     mergeConfig,
     minimumOrderAmount,
+    Order,
+    OrderService,
     Permission,
     Promotion,
+    RequestContextService,
     TransactionalConnection,
 } from '@vendure/core';
 import {
@@ -83,13 +86,30 @@ const unscopedPromotionDuplicator = new EntityDuplicator({
     },
 });
 
+/** Like {@link unscopedPromotionDuplicator}, for an Order. */
+const unscopedOrderDuplicator = new EntityDuplicator({
+    code: 'unscoped-order-duplicator',
+    description: [{ languageCode: LanguageCode.en, value: 'Copies an Order without scoping' }],
+    requiresPermission: [Permission.CreateOrder],
+    forEntities: ['Order'],
+    args: {},
+    async duplicate({ ctx, id }) {
+        return unscopedConnection.getRepository(ctx, Order).findOneByOrFail({ id });
+    },
+});
+
 const SELLER_ADMIN_IDENTIFIER = 'seller@test.com';
+const DEFAULT_STORE_ADMIN_IDENTIFIER = 'default-store-orders@test.com';
 
 describe('duplicateEntity channel scope', () => {
     const { server, adminClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             entityOptions: {
-                entityDuplicators: [...defaultEntityDuplicators, unscopedPromotionDuplicator],
+                entityDuplicators: [
+                    ...defaultEntityDuplicators,
+                    unscopedPromotionDuplicator,
+                    unscopedOrderDuplicator,
+                ],
             },
         }),
     );
@@ -531,6 +551,71 @@ describe('duplicateEntity channel scope', () => {
             adminClient.setSellerHeader(undefined);
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        }
+    });
+
+    // A Promotion is scoped by its owner, so a Channel row of another Store, as the deprecated
+    // assign mutation wrote one, does not let that Store copy it
+    it('a Store B administrator cannot duplicate a default Store Promotion which has a Store B Channel row', async () => {
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.createQueryBuilder()
+            .relation(Promotion, 'channels')
+            .of(channelAPromotionId.replace(/^T_/, ''))
+            .add(channelBId.replace(/^T_/, ''));
+        await asChannelBAdmin();
+        try {
+            const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
+                input: {
+                    entityName: 'Promotion',
+                    entityId: channelAPromotionId,
+                    duplicatorInput: { code: unscopedPromotionDuplicator.code, arguments: [] },
+                },
+            });
+            duplicateEntityGuard.assertErrorResult(duplicateEntity);
+            expect(duplicateEntity.duplicationError).toBe(ENTITY_NOT_FOUND_ERROR);
+        } finally {
+            await adminClient.asSuperAdmin();
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        }
+    });
+
+    // Every Order also has a row for the default Channel, so an Order is scoped by its Store
+    it('a default Store administrator cannot duplicate a Store B Order', async () => {
+        const storeBCtx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', channelOrToken: CHANNEL_B_TOKEN });
+        const storeBOrder = await server.app.get(OrderService).create(storeBCtx);
+        const { createRole } = await adminClient.query(createRoleDocument, {
+            input: {
+                code: 'default-store-orders',
+                description: 'Orders in the default Store',
+                permissions: [Permission.ReadOrder, Permission.CreateOrder, Permission.UpdateOrder],
+            },
+        });
+        await adminClient.query(createAdministratorDocument, {
+            input: {
+                firstName: 'Default',
+                lastName: 'Orders',
+                emailAddress: DEFAULT_STORE_ADMIN_IDENTIFIER,
+                password: CHANNEL_B_ADMIN_PASSWORD,
+                roleAssignments: [{ roleId: createRole.id, scope: storeScope('T_1') }],
+            },
+        });
+        await adminClient.asUserWithCredentials(DEFAULT_STORE_ADMIN_IDENTIFIER, CHANNEL_B_ADMIN_PASSWORD);
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        try {
+            const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
+                input: {
+                    entityName: 'Order',
+                    entityId: `T_${storeBOrder.id}`,
+                    duplicatorInput: { code: unscopedOrderDuplicator.code, arguments: [] },
+                },
+            });
+            duplicateEntityGuard.assertErrorResult(duplicateEntity);
+            expect(duplicateEntity.duplicationError).toBe(ENTITY_NOT_FOUND_ERROR);
+        } finally {
+            await adminClient.asSuperAdmin();
         }
     });
 });
