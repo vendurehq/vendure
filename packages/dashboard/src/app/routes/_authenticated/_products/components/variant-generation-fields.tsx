@@ -78,10 +78,10 @@ type PriceCurrencyCode = NonNullable<
  * stock there. With a single Store, the server gives the global scope that Store.
  */
 export function useVariantPricing() {
-    const { isGlobal, market, store } = useScope();
+    const { isGlobal, market, store, isLoading: scopeLoading } = useScope();
     const scopeCurrencyCode = market?.currencyCode ?? store?.defaultMarket?.currencyCode;
     const picksCurrency = !scopeCurrencyCode;
-    const { data } = useQuery({
+    const { data, isPending } = useQuery({
         queryKey: ['variantPriceCurrencies'],
         queryFn: () => api.query(variantPriceCurrenciesDocument, { options: { take: MARKET_PAGE_SIZE } }),
         enabled: picksCurrency,
@@ -94,6 +94,8 @@ export function useVariantPricing() {
         currencyCodes,
         picksCurrency,
         setCurrencyCode,
+        // Until the scope and the currencies are loaded, a variant would be created without a price
+        isLoading: scopeLoading || (picksCurrency && isPending),
         // A global context with several Stores has no Store, so no default StockLocation
         sendsStock: !isGlobal || !!store,
     };

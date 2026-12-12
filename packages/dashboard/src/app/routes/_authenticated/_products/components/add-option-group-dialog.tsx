@@ -93,7 +93,8 @@ export function AddOptionGroupDialog({
         mode: 'onChange',
     });
 
-    const { data: productOwnerData } = useQuery({
+    // The option group is created with the Product's owner, so it can't be created before that is loaded
+    const { data: productOwnerData, isPending: ownerLoading } = useQuery({
         queryKey: ['productOwnerForOptionGroup', productId],
         queryFn: () => api.query(productOwnerDocument, { id: productId }),
         enabled: open,
@@ -226,6 +227,7 @@ export function AddOptionGroupDialog({
                                 onClick={handleCreateNew}
                                 disabled={
                                     !form.formState.isValid ||
+                                    ownerLoading ||
                                     createOptionGroupMutation.isPending ||
                                     addOptionGroupToProductMutation.isPending
                                 }
