@@ -382,7 +382,11 @@ function AddProductVariantForm({ productId, onCreated }: { productId: string; on
                     {duplicateVariantError && <FieldError>{duplicateVariantError}</FieldError>}
                     <Button
                         type="submit"
-                        disabled={createProductVariantMutation.isPending || !!duplicateVariantError}
+                        disabled={
+                            createProductVariantMutation.isPending ||
+                            !!duplicateVariantError ||
+                            pricing.isLoading
+                        }
                     >
                         <Trans>Create variant</Trans>
                     </Button>
