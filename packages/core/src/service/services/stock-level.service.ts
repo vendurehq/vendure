@@ -26,6 +26,7 @@ import { TransactionalConnection } from '../../connection/transactional-connecti
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { compareIdsForLockOrder } from '../helpers/utils/stock-lock-order';
+import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 
 import { GlobalSettingsService } from './global-settings.service';
 import { StockLocationService } from './stock-location.service';
@@ -470,19 +471,19 @@ export class StockLevelService {
     }
 
     private async batchLoadChannelStockLevels(ctx: RequestContext, ids: ID[]): Promise<StockLevel[][]> {
-        const stockLevels = await this.connection
+        const qb = this.connection
             .getRepository(ctx, StockLevel)
             .createQueryBuilder('stockLevel')
-            .leftJoinAndSelect('stockLevel.stockLocation', 'stockLocation')
-            .leftJoin('stockLocation.channels', 'channel')
+            .innerJoinAndSelect('stockLevel.stockLocation', 'stockLocation')
             .where('stockLevel.productVariantId IN (:...productVariantIds)', {
                 productVariantIds: this.uniqueIds(ids),
             })
-            .andWhere('channel.id = :channelId', { channelId: ctx.storeId })
             // An IN (...) query gives no row order guarantee, so sort to keep the order of
             // `stockLevels` stable for API clients.
-            .orderBy('stockLevel.stockLocationId', 'ASC')
-            .getMany();
+            .orderBy('stockLevel.stockLocationId', 'ASC');
+        // The levels in the locations which serve the Store
+        restrictToStoreStockLocations(qb, 'stockLocation', ctx.storeId);
+        const stockLevels = await qb.getMany();
         return this.groupByVariantId(ids, stockLevels);
     }
 

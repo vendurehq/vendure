@@ -51,6 +51,9 @@ The `stockOnHand` of the input is absolute, but the write which applies it is a 
 surrounding transaction commits. Two concurrent adjustments of the same ProductVariant
 therefore serialize, and the stored value is the one the later of the two asked for.
 
+A plain number is recorded in the location which `StockLocationService.defaultStockLocation()`
+returns. Without one, 0 records nothing, and any other number throws.
+
 When adjusting more than one ProductVariant in a transaction, call
 `StockLevelService.lockStockLevelsForVariants` for the whole set first, with
 `{ includeUntrackedVariants: true }`, so the locks are taken in the shared order.

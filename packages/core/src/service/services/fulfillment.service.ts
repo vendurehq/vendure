@@ -14,10 +14,8 @@ import {
     InvalidFulfillmentHandlerError,
 } from '../../common/error/generated-graphql-admin-errors';
 import { Instrument } from '../../common/instrument-decorator';
-import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
-import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';
@@ -29,7 +27,7 @@ import { FulfillmentStateTransitionEvent } from '../../event-bus/events/fulfillm
 import { CustomFieldRelationService } from '../helpers/custom-field-relation/custom-field-relation.service';
 import { FulfillmentState } from '../helpers/fulfillment-state-machine/fulfillment-state';
 import { FulfillmentStateMachine } from '../helpers/fulfillment-state-machine/fulfillment-state-machine';
-import { getSellerVisibleOrderIds } from '../helpers/utils/order-utils';
+import { getVisibleOrderIds } from '../helpers/utils/order-utils';
 /**
  * @description
  * Contains methods relating to {@link Fulfillment} entities.
@@ -190,29 +188,18 @@ export class FulfillmentService {
                       .getRepository(txCtx, Order)
                       .createQueryBuilder('order')
                       .leftJoinAndSelect('order.lines', 'line')
-                      .leftJoinAndSelect('order.channels', 'orderChannel')
                       .where('line.id IN (:...lineIds)', { lineIds: orderLinesIds })
                       .getMany()
                 : [];
-            // Fulfillment is not ChannelAware, so the owning Orders are its only Channel and Seller
-            // boundary. A transition creates stock movements, so without this check a Store- or
-            // Seller-scoped administrator can change another Store's or Seller's stock levels. An
-            // empty `orders` array is rejected before either scope check runs, so a Fulfillment
-            // with no owning Order never slips through. The Channel path reuses the Channels
-            // already joined above (no extra query); the Seller path runs a single scoped id check
-            // via `getSellerVisibleOrderIds()`.
-            let ownedByActiveScope: boolean;
-            if (orders.length === 0) {
-                ownedByActiveScope = false;
-            } else if (readsSellerRowsOnly(txCtx)) {
-                const orderIds = unique(orders.map(order => order.id));
-                const visibleOrderIds = await getSellerVisibleOrderIds(txCtx, this.connection, orderIds);
-                ownedByActiveScope = visibleOrderIds.size === orderIds.length;
-            } else {
-                ownedByActiveScope = orders.every(order =>
-                    order.channels.some(channel => idsAreEqual(channel.id, txCtx.storeId)),
-                );
-            }
+            // Fulfillment has no scope of its own, so the owning Orders are its only Store and
+            // Seller boundary. A transition creates stock movements, so without this check a Store-
+            // or Seller-scoped administrator could change another Store's or Seller's stock levels.
+            // Every owning Order must be visible (see `restrictToVisibleOrders()`), and a
+            // Fulfillment with no owning Order is refused.
+            const orderIds = unique(orders.map(order => order.id));
+            const ownedByActiveScope =
+                orderIds.length > 0 &&
+                (await getVisibleOrderIds(txCtx, this.connection, orderIds)).size === orderIds.length;
             if (!ownedByActiveScope) {
                 throw new EntityNotFoundError('Fulfillment', fulfillmentId);
             }

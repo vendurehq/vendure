@@ -188,7 +188,7 @@ export class AuthGuard implements CanActivate {
         if (requestContext.activeUserId) {
             await this.customerStoreLinkService.tryLinkToActiveStore(requestContext);
         }
-        return this.sessionService.setActiveScope(session, requestContext);
+        return this.sessionService.setActiveScope(requestContext, session);
     }
 
     /**

@@ -5,9 +5,17 @@ import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/gene
 import {
     Customer,
     mergeConfig,
+    Order,
+    OrderService,
+    PaymentMethod,
     PriceList,
     Product,
     ProductVariant,
+    Promotion,
+    RequestContextService,
+    ShippingMethod,
+    StockLocation,
+    StockLocationStore,
     TransactionalConnection,
 } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
@@ -15,6 +23,7 @@ import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import { storeScope } from './utils/role-scope';
 
@@ -27,6 +36,7 @@ const SECOND_CHANNEL_TOKEN = 'relation-channels-second';
 describe('Relation custom fields and Channels', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
+            paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
             customFields: {
                 Product: [
                     { name: 'featured', type: 'relation', entity: Product },
@@ -37,6 +47,14 @@ describe('Relation custom fields and Channels', () => {
                     // An Owned entity which has no Channels
                     { name: 'priceList', type: 'relation', entity: PriceList, public: false },
                     { name: 'buyer', type: 'relation', entity: Customer, public: false },
+                    // Scoped by the Store of the Order, not by its Channel rows
+                    { name: 'order', type: 'relation', entity: Order, public: false },
+                    // Scoped by owner, not by their Channel rows
+                    { name: 'promotion', type: 'relation', entity: Promotion, public: false },
+                    { name: 'shippingMethod', type: 'relation', entity: ShippingMethod, public: false },
+                    { name: 'paymentMethod', type: 'relation', entity: PaymentMethod, public: false },
+                    // The locations which serve the Store: owned, or assigned and enabled
+                    { name: 'stockLocation', type: 'relation', entity: StockLocation, public: false },
                 ],
             },
         }),
@@ -361,6 +379,198 @@ describe('Relation custom fields and Channels', () => {
             expect(cf.priceList).toBeNull();
         });
 
+        // Promotions, ShippingMethods and PaymentMethods are scoped by owner, as a PriceList is
+        describe.each([
+            {
+                field: 'promotion',
+                entityName: 'Promotion',
+                create: (code: string) =>
+                    adminClient
+                        .query(
+                            gql`
+                                mutation ($input: CreatePromotionInput!) {
+                                    createPromotion(input: $input) {
+                                        ... on Promotion {
+                                            id
+                                        }
+                                        ... on ErrorResult {
+                                            message
+                                        }
+                                    }
+                                }
+                            `,
+                            {
+                                input: {
+                                    enabled: true,
+                                    couponCode: code,
+                                    conditions: [],
+                                    actions: [
+                                        {
+                                            code: 'order_percentage_discount',
+                                            arguments: [{ name: 'discount', value: '10' }],
+                                        },
+                                    ],
+                                    translations: [{ languageCode: LanguageCode.en, name: code }],
+                                },
+                            },
+                        )
+                        .then(result => {
+                            if (!result.createPromotion.id) {
+                                throw new Error(result.createPromotion.message);
+                            }
+                            return result.createPromotion.id as string;
+                        }),
+            },
+            {
+                field: 'shippingMethod',
+                entityName: 'ShippingMethod',
+                create: (code: string) =>
+                    adminClient
+                        .query(
+                            gql`
+                                mutation ($input: CreateShippingMethodInput!) {
+                                    createShippingMethod(input: $input) {
+                                        id
+                                    }
+                                }
+                            `,
+                            {
+                                input: {
+                                    code,
+                                    fulfillmentHandler: 'manual-fulfillment',
+                                    checker: {
+                                        code: 'default-shipping-eligibility-checker',
+                                        arguments: [{ name: 'orderMinimum', value: '0' }],
+                                    },
+                                    calculator: {
+                                        code: 'default-shipping-calculator',
+                                        arguments: [
+                                            { name: 'rate', value: '500' },
+                                            { name: 'includesTax', value: 'auto' },
+                                            { name: 'taxRate', value: '0' },
+                                        ],
+                                    },
+                                    translations: [
+                                        { languageCode: LanguageCode.en, name: code, description: '' },
+                                    ],
+                                },
+                            },
+                        )
+                        .then(result => result.createShippingMethod.id as string),
+            },
+            {
+                field: 'paymentMethod',
+                entityName: 'PaymentMethod',
+                create: (code: string) =>
+                    adminClient
+                        .query(
+                            gql`
+                                mutation ($input: CreatePaymentMethodInput!) {
+                                    createPaymentMethod(input: $input) {
+                                        id
+                                    }
+                                }
+                            `,
+                            {
+                                input: {
+                                    code,
+                                    enabled: true,
+                                    handler: { code: testSuccessfulPaymentMethod.code, arguments: [] },
+                                    translations: [{ languageCode: LanguageCode.en, name: code }],
+                                },
+                            },
+                        )
+                        .then(result => result.createPaymentMethod.id as string),
+            },
+        ])('$entityName', ({ field, entityName, create }) => {
+            let secondId: string;
+            let thirdId: string;
+
+            const getField = async () => {
+                const { product } = await inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
+                    adminClient.query(
+                        gql`
+                            query ($id: ID!) {
+                                product(id: $id) {
+                                    customFields {
+                                        ${field} {
+                                            id
+                                        }
+                                    }
+                                }
+                            }
+                        `,
+                        { id: secondChannelProductId },
+                    ),
+                );
+                return product.customFields[field];
+            };
+
+            beforeAll(async () => {
+                secondId = await inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
+                    create(`relation-second-${field}`),
+                );
+                thirdId = await inChannel(adminClient, 'relation-channels-third', () =>
+                    create(`relation-third-${field}`),
+                );
+            });
+
+            it('links only one of the Store', async () => {
+                await expect(
+                    inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
+                        updateProduct({
+                            id: secondChannelProductId,
+                            customFields: { [`${field}Id`]: thirdId },
+                        }),
+                    ),
+                ).rejects.toThrow(new RegExp(`No ${entityName} with the id`));
+                await inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
+                    updateProduct({ id: secondChannelProductId, customFields: { [`${field}Id`]: secondId } }),
+                );
+                expect(await getField()).toEqual({ id: secondId });
+            });
+
+            it('does not return one of another Store', async () => {
+                // A global context may link any owner's
+                await updateProduct({
+                    id: secondChannelProductId,
+                    customFields: { [`${field}Id`]: thirdId },
+                });
+                expect(await getField()).toBeNull();
+            });
+        });
+
+        it('links a StockLocation of another Store only while its assignment is enabled', async () => {
+            const { createStockLocation } = await inChannel(adminClient, 'relation-channels-third', () =>
+                adminClient.query(gql`
+                    mutation {
+                        createStockLocation(input: { name: "Third warehouse" }) {
+                            id
+                        }
+                    }
+                `),
+            );
+            const locationId: string = createStockLocation.id;
+            const assignments = server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(StockLocationStore);
+            const row = {
+                stockLocationId: locationId.replace('T_', ''),
+                storeId: secondStoreId.replace('T_', ''),
+            };
+            await assignments.insert({ ...row, enabled: false });
+            const link = () =>
+                inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
+                    updateProduct({
+                        id: secondChannelProductId,
+                        customFields: { stockLocationId: locationId },
+                    }),
+                );
+            await expect(link()).rejects.toThrow(/No StockLocation with the id/);
+            await assignments.update(row, { enabled: true });
+            await link();
+        });
+
         it('does not let a Store administrator see or link a Customer who is not linked to the Store', async () => {
             // The Customer of the CSV fixture is linked to the default Store only
             await updateProduct({ id: secondChannelProductId, customFields: { buyerId: 'T_1' } });
@@ -380,6 +590,109 @@ describe('Relation custom fields and Channels', () => {
             } finally {
                 await adminClient.asSuperAdmin();
             }
+        });
+    });
+
+    // Every Order also has a row for the default Channel, so a relation scoped by the Order's
+    // Channels let the default Store link and read the Orders of every Store
+    describe('Orders', () => {
+        const defaultStoreAdmin = { emailAddress: 'relation-default-admin@test.com', password: 'test' };
+        let defaultOrderId: string;
+        let secondOrderId: string;
+        let defaultStoreProductId: string;
+
+        const getOrderField = async (id: string) => {
+            const { product } = await adminClient.query(
+                gql`
+                    query ($id: ID!) {
+                        product(id: $id) {
+                            customFields {
+                                order {
+                                    id
+                                }
+                            }
+                        }
+                    }
+                `,
+                { id },
+            );
+            return product.customFields.order;
+        };
+
+        async function createOrder(token: string): Promise<string> {
+            const ctx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', channelOrToken: token });
+            const order = await server.app.get(OrderService).create(ctx);
+            return `T_${order.id}`;
+        }
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            defaultOrderId = await createOrder(E2E_DEFAULT_CHANNEL_TOKEN);
+            secondOrderId = await createOrder(SECOND_CHANNEL_TOKEN);
+            const { createRole } = await adminClient.query(createRoleDocument, {
+                input: {
+                    code: 'relation-default-orders',
+                    description: '',
+                    permissions: [
+                        Permission.CreateCatalog,
+                        Permission.ReadCatalog,
+                        Permission.UpdateCatalog,
+                        Permission.ReadOrder,
+                    ],
+                },
+            });
+            await adminClient.query(createAdministratorDocument, {
+                input: {
+                    firstName: 'Default',
+                    lastName: 'Admin',
+                    ...defaultStoreAdmin,
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope('T_1') }],
+                },
+            });
+            await adminClient.asUserWithCredentials(
+                defaultStoreAdmin.emailAddress,
+                defaultStoreAdmin.password,
+            );
+            // The CSV products are global, so the administrator relates its own Store's Product
+            const { createProduct } = await adminClient.query(gql`
+                mutation {
+                    createProduct(
+                        input: {
+                            translations: [
+                                { languageCode: en, name: "Default", slug: "default-own", description: "" }
+                            ]
+                        }
+                    ) {
+                        id
+                    }
+                }
+            `);
+            defaultStoreProductId = createProduct.id;
+        });
+
+        afterAll(async () => {
+            await adminClient.asSuperAdmin();
+        });
+
+        it('does not let a default Store administrator link an Order of another Store', async () => {
+            await expect(
+                updateProduct({ id: defaultStoreProductId, customFields: { orderId: secondOrderId } }),
+            ).rejects.toThrow(/No Order with the id/);
+            await updateProduct({ id: defaultStoreProductId, customFields: { orderId: defaultOrderId } });
+            expect(await getOrderField(defaultStoreProductId)).toEqual({ id: defaultOrderId });
+        });
+
+        it('does not return an Order of another Store to a default Store administrator', async () => {
+            // Stored directly, as data written before relations were checked against the Store
+            await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(Product)
+                .update(defaultStoreProductId.replace('T_', ''), {
+                    customFields: { orderId: Number(secondOrderId.replace('T_', '')) },
+                });
+            expect(await getOrderField(defaultStoreProductId)).toBeNull();
         });
     });
 });

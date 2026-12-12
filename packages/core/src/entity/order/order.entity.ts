@@ -90,7 +90,7 @@ export class Order extends VendureEntity implements ChannelAware, HasCustomField
      * of the context. A seller Order belongs to the seller's Store.
      *
      * The v4 migration adds the column nullable to a v3 database, before the Stores exist.
-     * `migrateOrdersToStores()` fills it and then makes it NOT NULL.
+     * `migrateOrdersToStores()` fills it, and `removeLegacyChannelTables()` makes it NOT NULL.
      *
      * @since 4.0.0
      */

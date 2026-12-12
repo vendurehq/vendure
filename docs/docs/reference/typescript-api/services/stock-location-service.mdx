@@ -2,7 +2,7 @@
 title: "StockLocationService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="57" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="58" packageName="@vendure/core" />
 
 Contains methods relating to [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) entities.
 
@@ -135,9 +135,9 @@ permission on the target channel. StockLocations cannot be removed from the defa
 
 The StockLocation which a plain `stockOnHand` number is recorded against:
 
-- in a Seller context, the Seller's oldest location. A Seller without one throws.
+- in a Seller context, the Seller's oldest location, or undefined when it has none
 - in a Store, the oldest location which serves it, one the Store owns first
-- in a Store which no location serves, the oldest location, or undefined when there is none
+- in a Store which no location serves, undefined. Another Store's location is never used.
 
 A global context with several Stores names no Store, and throws, as `ctx.storeId` does.
 ### getAllocationLocations

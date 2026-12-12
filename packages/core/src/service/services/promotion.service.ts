@@ -299,9 +299,9 @@ export class PromotionService {
 
     /**
      * @description
-     * Writes the Channel rows of the Promotions.
+     * Checks the permission and that the Promotions exist, and returns them. Writes nothing.
      *
-     * @deprecated Since 4.0 the owner Store decides where a Promotion applies, so the rows have no effect.
+     * @deprecated Since 4.0 the owner Store decides where a Promotion applies; this has no effect.
      */
     async assignPromotionsToChannel(
         ctx: RequestContext,
@@ -316,19 +316,14 @@ export class PromotionService {
             throw new ForbiddenError();
         }
         const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
-        for (const promotion of promotions) {
-            // The owner Store decides where the Promotion applies and which coupon codes it
-            // clashes with; the row has no effect.
-            await this.channelService.assignToChannels(ctx, Promotion, promotion.id, [input.channelId]);
-        }
         return promotions.map(p => this.translator.translate(p, ctx));
     }
 
     /**
      * @description
-     * Removes the Channel rows of the Promotions.
+     * Checks the permission and that the Promotions exist, and returns them. Writes nothing.
      *
-     * @deprecated Since 4.0 the owner Store decides where a Promotion applies, so the rows have no effect.
+     * @deprecated Since 4.0 the owner Store decides where a Promotion applies; this has no effect.
      */
     async removePromotionsFromChannel(ctx: RequestContext, input: RemovePromotionsFromChannelInput) {
         const hasPermission = await this.roleService.userHasAnyPermissionsOn(
@@ -339,14 +334,7 @@ export class PromotionService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
         const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
-        for (const promotion of promotions) {
-            await this.channelService.removeFromChannels(ctx, Promotion, promotion.id, [input.channelId]);
-        }
         return promotions.map(p => this.translator.translate(p, ctx));
     }
 
