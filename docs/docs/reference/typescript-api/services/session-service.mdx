@@ -18,7 +18,7 @@ class SessionService implements EntitySubscriberInterface, OnModuleInit {
     serializeSession(session: AuthenticatedSession | AnonymousSession) => Promise<CachedSession>;
     setActiveOrder(ctx: RequestContext, serializedSession: T, order: Order) => Promise<CachedSession | T>;
     unsetActiveOrder(ctx: RequestContext, serializedSession: T) => Promise<CachedSession | T>;
-    setActiveScope(serializedSession: CachedSession, ctx: RequestContext) => Promise<CachedSession>;
+    setActiveScope(ctx: RequestContext, serializedSession: CachedSession) => Promise<CachedSession>;
     deleteSessionsByUser(ctx: RequestContext, user: User) => Promise<void>;
     deleteLoginSessionsByUser(ctx: RequestContext, userId: ID, options: { exceptSessionToken?: string } = {}) => Promise<void>;
     clearSessionCacheForUser(userId: ID) => Promise<void>;
@@ -107,7 +107,7 @@ Clears the `activeOrder` on the given cached session object and updates the cach
 Accepts the session of a deserialized [RequestContext](/reference/typescript-api/request/request-context#requestcontext) too, see `setActiveOrder`.
 ### setActiveScope
 
-<MemberInfo kind="method" type={`(serializedSession: <a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>, ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>>`}  since="4.0.0"  />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, serializedSession: <a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>) => Promise<<a href='/reference/typescript-api/auth/session-cache-strategy#cachedsession'>CachedSession</a>>`}  since="4.0.0"  />
 
 Sets the active Store, Market and SalesChannel of the session to those of the given
 context, and updates the cache. A context without one of them clears it on the session. The

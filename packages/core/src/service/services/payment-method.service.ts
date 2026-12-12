@@ -295,9 +295,9 @@ export class PaymentMethodService {
 
     /**
      * @description
-     * Writes the Channel rows of the PaymentMethods.
+     * Checks the permission and that the PaymentMethods exist, and returns them. Writes nothing.
      *
-     * @deprecated Since 4.0 the owner Store decides where a PaymentMethod applies, so the rows have no effect.
+     * @deprecated Since 4.0 the owner Store decides where a PaymentMethod applies; this has no effect.
      */
     async assignPaymentMethodsToChannel(
         ctx: RequestContext,
@@ -313,19 +313,15 @@ export class PaymentMethodService {
         }
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const paymentMethods = await this.findReadableByIds(ctx, input.paymentMethodIds);
-        for (const paymentMethod of paymentMethods) {
-            await this.channelService.assignToChannels(ctx, PaymentMethod, paymentMethod.id, [
-                input.channelId,
-            ]);
-        }
+        // A no-op: the owner Store decides where it applies, so no Channel row is written
         return paymentMethods.map(method => this.translator.translate(method, ctx));
     }
 
     /**
      * @description
-     * Removes the Channel rows of the PaymentMethods.
+     * Checks the permission and that the PaymentMethods exist, and returns them. Writes nothing.
      *
-     * @deprecated Since 4.0 the owner Store decides where a PaymentMethod applies, so the rows have no effect.
+     * @deprecated Since 4.0 the owner Store decides where a PaymentMethod applies; this has no effect.
      */
     async removePaymentMethodsFromChannel(
         ctx: RequestContext,
@@ -339,17 +335,9 @@ export class PaymentMethodService {
         if (!hasPermission) {
             throw new ForbiddenError();
         }
-        const defaultChannel = await this.channelService.getDefaultChannel(ctx);
-        if (idsAreEqual(input.channelId, defaultChannel.id)) {
-            throw new UserInputError('error.items-cannot-be-removed-from-default-channel');
-        }
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const paymentMethods = await this.findReadableByIds(ctx, input.paymentMethodIds);
-        for (const paymentMethod of paymentMethods) {
-            await this.channelService.removeFromChannels(ctx, PaymentMethod, paymentMethod.id, [
-                input.channelId,
-            ]);
-        }
+        // A no-op: the owner Store decides where it applies, so no Channel row is written
         return paymentMethods.map(method => this.translator.translate(method, ctx));
     }
 

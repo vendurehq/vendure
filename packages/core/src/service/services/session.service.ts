@@ -549,7 +549,7 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      *
      * @since 4.0.0
      */
-    async setActiveScope(serializedSession: CachedSession, ctx: RequestContext): Promise<CachedSession> {
+    async setActiveScope(ctx: RequestContext, serializedSession: CachedSession): Promise<CachedSession> {
         const session = await this.connection.rawConnection.getRepository(Session).findOne({
             where: { id: serializedSession.id },
             relations: findOptionsArrayToObject<Session>(['user']),

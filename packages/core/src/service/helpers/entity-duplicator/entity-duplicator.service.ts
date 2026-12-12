@@ -11,13 +11,16 @@ import { EntityNotFoundError } from '../../../common/error/errors';
 import { DuplicateEntityError } from '../../../common/error/generated-graphql-admin-errors';
 import { ConfigService } from '../../../config/config.service';
 import { Logger } from '../../../config/logger/vendure-logger';
+import { applyOwnerFilter } from '../../../connection/owner-filter';
 import { readsSellerRowsOnly, restrictToSellerRows } from '../../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
 import { ConfigArgService } from '../config-arg/config-arg.service';
+import { getRelationTargetScope } from '../custom-field-relation/relation-target-scope';
 import { isCatalogEntityReadable, isCatalogEntityReadByOwner } from '../utils/catalog-read-by-owner';
 import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
-import { getCatalogStoreIdOfRead } from '../utils/owner-scope';
+import { assertOrderIsVisible } from '../utils/order-utils';
+import { getCatalogStoreIdOfRead, getReadableOwners } from '../utils/owner-scope';
 import { getReadStoreId, getStoreScope } from '../utils/store-scope';
 
 /**
@@ -104,8 +107,10 @@ export class EntityDuplicatorService {
      * If the entity being duplicated is StoreAware or a Store record, then the source entity must be
      * in the active Store, except in a global admin context. A catalog entity which is read by owner,
      * such as a Facet, must be readable in the context. A Product or Collection must be in the
-     * catalog of the Store the context reads, and another ChannelAware entity in that Store; a
-     * Seller context reads its own rows only. Without this check, a scoped Administrator could copy
+     * catalog of the Store the context reads, and another ChannelAware entity in that Store. An
+     * Order must be visible (see `assertOrderIsVisible()`), and a Promotion, ShippingMethod,
+     * PaymentMethod or other Owned entity readable by owner. A Seller context reads its own rows
+     * only. Without this check, a scoped Administrator could copy
      * an entity they have no access to. The built-in duplicators also scope their own lookups, but
      * a custom duplicator cannot be relied on to do so.
      */
@@ -126,7 +131,13 @@ export class EntityDuplicatorService {
             }
             return;
         }
-        if (!isChannelAwareMetadata(metadata)) {
+        // The same scope as a relation custom field of the type has
+        const scope = getRelationTargetScope(this.connection.rawConnection, entityType);
+        if (scope.order) {
+            await assertOrderIsVisible(ctx, this.connection, id, entityName, id);
+            return;
+        }
+        if (!scope.owned && !isChannelAwareMetadata(metadata)) {
             return;
         }
         const qb = this.connection
@@ -138,6 +149,14 @@ export class EntityDuplicatorService {
             if (!restrictToSellerRows(qb, ctx, 'entity')) {
                 throw new EntityNotFoundError(entityName, id);
             }
+        } else if (scope.owned) {
+            // The global entities and those of the Store the context reads; every owner in a global
+            // context without a Store
+            const owners = getReadableOwners(ctx);
+            if (!owners) {
+                return;
+            }
+            applyOwnerFilter(qb, owners, 'entity');
         } else {
             // A global context without a Store reads every Store's entities
             const storeId = getCatalogStoreIdOfRead(ctx);

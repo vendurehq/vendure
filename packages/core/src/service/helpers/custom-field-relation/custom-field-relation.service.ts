@@ -20,6 +20,7 @@ import { TransactionalConnection } from '../../../connection/transactional-conne
 import { VendureEntity } from '../../../entity/base/base.entity';
 import { requireAssignmentScopeId } from '../../../entity/channel-assignment/assignment-scope-id';
 import { ChannelAssignmentService } from '../channel-assignment/channel-assignment.service';
+import { restrictOrdersToReadStore } from '../utils/order-utils';
 import { getCatalogStoreIdOfRead } from '../utils/owner-scope';
 import { getReadPoolId, restrictToPool } from '../utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../utils/store-scope';
@@ -253,6 +254,13 @@ export class CustomFieldRelationService {
             const storeId = channelId ?? getCatalogStoreIdOfRead(ctx);
             if (storeId != null) {
                 this.channelAssignmentService.restrictToChannel(qb, field.entity, 'target', storeId);
+            }
+        } else if (scope.order) {
+            // Each Channel has a Store with the same id, so the Channel's id is its Store's id
+            if (channelId != null) {
+                restrictToStore(qb, 'storeRecord', 'target', channelId);
+            } else {
+                restrictOrdersToReadStore(qb, ctx, 'target');
             }
         } else if (scope.storeScope) {
             // Each Channel has a Store with the same id, so the Channel's id is its Store's id

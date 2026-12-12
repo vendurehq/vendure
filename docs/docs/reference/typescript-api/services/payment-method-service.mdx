@@ -74,12 +74,12 @@ so no other Store uses it, and `force` has no effect.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignPaymentMethodsToChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/payment-method#paymentmethod'>PaymentMethod</a>>>>`}   />
 
-Writes the Channel rows of the PaymentMethods.
+Checks the permission and that the PaymentMethods exist, and returns them. Writes nothing.
 ### removePaymentMethodsFromChannel
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: RemovePaymentMethodsFromChannelInput) => Promise<Array<Translated<<a href='/reference/typescript-api/entities/payment-method#paymentmethod'>PaymentMethod</a>>>>`}   />
 
-Removes the Channel rows of the PaymentMethods.
+Checks the permission and that the PaymentMethods exist, and returns them. Writes nothing.
 ### getPaymentMethodEligibilityCheckers
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => ConfigurableOperationDefinition[]`}   />

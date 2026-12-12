@@ -27,6 +27,7 @@ import {
 } from '../../service/helpers/custom-field-relation/relation-target-scope';
 import { ProductPriceApplicator } from '../../service/helpers/product-price-applicator/product-price-applicator';
 import { TranslatorService } from '../../service/helpers/translator/translator.service';
+import { restrictOrdersToReadStore } from '../../service/helpers/utils/order-utils';
 import { getCatalogStoreIdOfRead } from '../../service/helpers/utils/owner-scope';
 import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
@@ -238,8 +239,8 @@ export class CustomFieldRelationResolverService {
 
     /**
      * Limits the related entities to those the caller may see: entities assigned to the active
-     * Store if the target is ChannelAware (any Store in a global admin context), entities in the
-     * active Store if it is StoreAware or a
+     * Store if the target is ChannelAware (any Store in a global admin context), the Orders a read
+     * in the context sees if it is an Order, entities in the active Store if it is StoreAware or a
      * Store record (except in a global admin context), the global entities and those of the
      * Store if it is Owned, Customers the administrator may see, entities in the pool the
      * context reads if it is PoolScoped, and in the Shop API, entities which are not
@@ -280,6 +281,8 @@ export class CustomFieldRelationResolverService {
             if (storeId != null) {
                 this.channelAssignmentService.restrictToChannel(qb, fieldDef.entity, qb.alias, storeId);
             }
+        } else if (scope.order) {
+            restrictOrdersToReadStore(qb, ctx, qb.alias);
         } else if (scope.storeScope) {
             const storeId = getReadStoreId(ctx);
             if (storeId != null) {

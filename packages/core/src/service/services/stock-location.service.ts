@@ -44,6 +44,7 @@ import { RequestContextService } from '../helpers/request-context/request-contex
 import { patchEntity } from '../helpers/utils/patch-entity';
 import { isInStockLocationList } from '../helpers/utils/stock-location-list';
 import { getReadStoreId } from '../helpers/utils/store-scope';
+import { restrictToStoreStockLocations } from '../helpers/utils/store-stock-locations';
 
 import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
@@ -181,18 +182,7 @@ export class StockLocationService {
      */
     private storeLocationsQuery(ctx: RequestContext, storeId: ID) {
         const qb = this.connection.getRepository(ctx, StockLocation).createQueryBuilder('stockLocation');
-        const assigned = qb
-            .subQuery()
-            .select('1')
-            .from(StockLocationStore, 'assignment')
-            .where('assignment.stockLocationId = stockLocation.id')
-            .andWhere('assignment.storeId = :storeId')
-            .andWhere('assignment.enabled = :enabled')
-            .getQuery();
-        return qb.where(`(stockLocation.ownerStoreId = :storeId OR EXISTS ${assigned})`, {
-            storeId,
-            enabled: true,
-        });
+        return restrictToStoreStockLocations(qb, 'stockLocation', storeId);
     }
 
     /**
@@ -591,7 +581,7 @@ export class StockLocationService {
      *
      * - in a Seller context, the Seller's oldest location. A Seller without one throws.
      * - in a Store, the oldest location which serves it, one the Store owns first
-     * - in a Store which no location serves, the oldest location, or undefined when there is none
+     * - in a Store which no location serves, undefined. Another Store's location is never used.
      *
      * A global context with several Stores names no Store, and throws, as `ctx.storeId` does.
      */
@@ -611,17 +601,12 @@ export class StockLocationService {
         // One which the Store owns first: it may not edit the stock of the others. The shop of the
         // Store uses it, so e.g. a numeric `stockOnHand` given on variant create is recorded there.
         const storeStockLocation = await this.storeLocationsQuery(ctx, storeId)
-            .orderBy('CASE WHEN stockLocation.ownerStoreId = :storeId THEN 0 ELSE 1 END', 'ASC')
+            .orderBy('CASE WHEN stockLocation.ownerStoreId = :ownStoreId THEN 0 ELSE 1 END', 'ASC')
+            .setParameter('ownStoreId', storeId)
             .addOrderBy('stockLocation.createdAt', 'ASC')
             .addOrderBy('stockLocation.id', 'ASC')
             .getOne();
-        if (storeStockLocation) {
-            return storeStockLocation;
-        }
-        return this.connection
-            .getRepository(ctx, StockLocation)
-            .find({ order: oldestFirst, take: 1 })
-            .then(items => items[0]);
+        return storeStockLocation ?? undefined;
     }
 
     /**

@@ -153,10 +153,35 @@ function isOrderPartiallyFulfilled(order: Order) {
  * applying {@link restrictToSellerRows} (matching `order.sellerId = ctx.sellerId`, and
  * `order.storeId` when the context names a Store).
  */
-export async function getSellerVisibleOrderIds(
+export function getSellerVisibleOrderIds(
     ctx: RequestContext,
     connection: TransactionalConnection,
     orderIds: ID[],
+): Promise<Set<string>> {
+    return selectOrderIds(ctx, connection, orderIds, qb => restrictToSellerRows(qb, ctx));
+}
+
+/**
+ * @description
+ * Returns the stringified ids of the subset of `orderIds` which a read in the context sees (see
+ * {@link restrictToVisibleOrders}): the Seller's own in a Seller context, otherwise those of the
+ * context's Store, or of every Store in a global context outside the Shop API.
+ *
+ * @since 4.0.0
+ */
+export function getVisibleOrderIds(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    orderIds: ID[],
+): Promise<Set<string>> {
+    return selectOrderIds(ctx, connection, orderIds, qb => restrictToVisibleOrders(qb, ctx));
+}
+
+async function selectOrderIds(
+    ctx: RequestContext,
+    connection: TransactionalConnection,
+    orderIds: ID[],
+    restrict: (qb: SelectQueryBuilder<Order>) => void,
 ): Promise<Set<string>> {
     const uniqueOrderIds = unique(orderIds);
     if (uniqueOrderIds.length === 0) {
@@ -167,7 +192,7 @@ export async function getSellerVisibleOrderIds(
         .createQueryBuilder('order')
         .select('order.id')
         .where('order.id IN (:...orderIds)', { orderIds: uniqueOrderIds });
-    restrictToSellerRows(qb, ctx);
+    restrict(qb);
     const visibleOrders = await qb.getMany();
     return new Set(visibleOrders.map(o => String(o.id)));
 }

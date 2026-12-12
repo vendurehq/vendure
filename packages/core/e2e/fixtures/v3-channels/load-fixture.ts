@@ -39,7 +39,6 @@ import {
     assignCollectionsToChannelDocument,
     assignFacetsToChannelDocument,
     assignProductToChannelDocument,
-    assignPromotionsToChannelDocument,
     createAdministratorDocument,
     createChannelDocument,
     createCollectionDocument,
@@ -65,8 +64,6 @@ import { listSellerOffers } from '../../utils/seller-offers';
 import { testSuccessfulPaymentMethod } from '../test-payment-methods';
 
 import {
-    assignFixtureShippingMethodsDocument,
-    assignPaymentMethodsDocument,
     createFixtureApiKeyDocument,
     createFixtureCustomerPoolDocument,
     createPaymentMethodDocument,
@@ -75,6 +72,7 @@ import {
     getFixtureZonesDocument,
 } from './fixture-definitions';
 import { DEFAULT, FixtureDefinition, LoadedFixture, ProductSlug } from './types';
+import { addV3ChannelRow } from './v3-channel-rows';
 
 const zonedCountries = [
     { name: 'Germany', code: 'DE', zone: 'Germany' },
@@ -210,7 +208,11 @@ async function buildFixture(
     const { zones } = await adminClient.query(getFixtureZonesDocument);
     const zoneId = (name: string) => zones.items.find(z => z.name === name)!.id;
 
-    for (const c of (await fixture.setup?.({ adminClient, shopClient })) ?? []) {
+    for (const c of (await fixture.setup?.({
+        adminClient,
+        shopClient,
+        connection: server.app.get(TransactionalConnection),
+    })) ?? []) {
         channels[c.code] = { id: c.id, token: c.token };
     }
     // setup() may change the session of the client
@@ -435,9 +437,12 @@ async function buildFixture(
             throw new Error(`Could not create promotion ${name}`);
         }
         for (const code of codes.filter(c => c !== DEFAULT)) {
-            await adminClient.query(assignPromotionsToChannelDocument, {
-                input: { channelId: channel(code).id, promotionIds: [createPromotion.id] },
-            });
+            await addV3ChannelRow(
+                server.app.get(TransactionalConnection),
+                Promotion,
+                createPromotion.id,
+                channel(code).id,
+            );
         }
     }
 
@@ -462,12 +467,12 @@ async function buildFixture(
             },
         });
         for (const channelCode of codes.filter(c => c !== DEFAULT)) {
-            await adminClient.query(assignFixtureShippingMethodsDocument, {
-                input: {
-                    channelId: channel(channelCode).id,
-                    shippingMethodIds: [createShippingMethod.id],
-                },
-            });
+            await addV3ChannelRow(
+                server.app.get(TransactionalConnection),
+                ShippingMethod,
+                createShippingMethod.id,
+                channel(channelCode).id,
+            );
         }
     }
 
@@ -481,12 +486,12 @@ async function buildFixture(
             },
         });
         for (const channelCode of codes.filter(c => c !== DEFAULT)) {
-            await adminClient.query(assignPaymentMethodsDocument, {
-                input: {
-                    channelId: channel(channelCode).id,
-                    paymentMethodIds: [createPaymentMethod.id],
-                },
-            });
+            await addV3ChannelRow(
+                server.app.get(TransactionalConnection),
+                PaymentMethod,
+                createPaymentMethod.id,
+                channel(channelCode).id,
+            );
         }
     }
 
@@ -519,9 +524,12 @@ async function buildFixture(
             );
             // v3 also assigned every ShippingMethod to the default Channel
             if (code !== DEFAULT) {
-                await adminClient.query(assignFixtureShippingMethodsDocument, {
-                    input: { channelId: channel(DEFAULT).id, shippingMethodIds: [createShippingMethod.id] },
-                });
+                await addV3ChannelRow(
+                    server.app.get(TransactionalConnection),
+                    ShippingMethod,
+                    createShippingMethod.id,
+                    channel(DEFAULT).id,
+                );
             }
         }
         if (channelOrders.some(o => !o.paymentMethod)) {
@@ -537,9 +545,12 @@ async function buildFixture(
             );
             // v3 also assigned every PaymentMethod to the default Channel
             if (code !== DEFAULT) {
-                await adminClient.query(assignPaymentMethodsDocument, {
-                    input: { channelId: channel(DEFAULT).id, paymentMethodIds: [createPaymentMethod.id] },
-                });
+                await addV3ChannelRow(
+                    server.app.get(TransactionalConnection),
+                    PaymentMethod,
+                    createPaymentMethod.id,
+                    channel(DEFAULT).id,
+                );
             }
         }
     }

@@ -41,6 +41,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { searchProductsAdminDocument } from './graphql/admin-definitions';
 import { getRunningJobsDocument } from './graphql/shared-definitions';
+import { assignStockLocationsToStores } from './utils/store-stock-locations';
 
 const STORE_A_TOKEN = 'global-ctx-store-a';
 const STORE_B_TOKEN = 'global-ctx-store-b';
@@ -100,6 +101,8 @@ describe('Catalog in a global context without a Store', () => {
         await adminClient.asSuperAdmin();
         storeAId = (await createStore(adminClient, { code: 'global-ctx-a', token: STORE_A_TOKEN })).storeId;
         storeBId = (await createStore(adminClient, { code: 'global-ctx-b', token: STORE_B_TOKEN })).storeId;
+        // A new Store has no StockLocation, so it uses the default one for the imported stock
+        await assignStockLocationsToStores(adminClient, ['T_1'], [storeAId, storeBId]);
         ctx = await server.app.get(RequestContextService).create({ apiType: 'admin', isGlobal: true });
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -420,11 +423,12 @@ describe('Catalog in a global context without a Store', () => {
             ['limit-low', -5],
             ['limit-high', -2],
         ] as const) {
-            const { token } = await createStore(adminClient, {
+            const { token, storeId } = await createStore(adminClient, {
                 code,
                 trackInventory: true,
                 outOfStockThreshold,
             });
+            await assignStockLocationsToStores(adminClient, ['T_1'], [storeId]);
             stores.push(await storeContext(token));
         }
         const [lowCtx, highCtx] = stores;

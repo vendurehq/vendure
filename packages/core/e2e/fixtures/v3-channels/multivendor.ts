@@ -1,3 +1,4 @@
+import { PaymentMethod } from '@vendure/core';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 
@@ -5,9 +6,10 @@ import { graphql } from '../../graphql/graphql-admin';
 import { registerSellerDocument } from '../../graphql/shop-definitions';
 import { createSellerChannel } from '../../utils/seller-channel';
 
-import { assignPaymentMethodsDocument, getPaymentMethodsDocument } from './fixture-definitions';
+import { getPaymentMethodsDocument } from './fixture-definitions';
 import { catalogAndOrderReader, orderAdmin } from './permissions';
 import { DEFAULT, FixtureDefinition } from './types';
+import { addV3ChannelRow } from './v3-channel-rows';
 
 /**
  * Uses the multivendor example plugin of the dev-server. "bobs-parts" is a pure seller, and
@@ -18,7 +20,7 @@ export const multivendor: FixtureDefinition = {
     name: 'multivendor',
     description: 'A marketplace with two seller Channels and Aggregate and Seller orders',
     config: { plugins: [MultivendorPlugin.init({ platformFeePercent: 10, platformFeeSKU: 'FEE' })] },
-    async setup({ adminClient, shopClient }) {
+    async setup({ adminClient, shopClient, connection }) {
         const shops: Array<[string, string, string]> = [
             ["Bob's Parts", 'bob', 'bobs-parts'],
             ["Alice's Wares", 'alice', 'alices-wares'],
@@ -57,14 +59,9 @@ export const multivendor: FixtureDefinition = {
         }
         // A seller needs the connected payment method to take orders on its own storefront
         const { paymentMethods } = await adminClient.query(getPaymentMethodsDocument);
-        await adminClient.query(assignPaymentMethodsDocument, {
-            input: {
-                channelId: sellers[1].id,
-                paymentMethodIds: paymentMethods.items
-                    .filter(m => m.code === CONNECTED_PAYMENT_METHOD_CODE)
-                    .map(m => m.id),
-            },
-        });
+        for (const method of paymentMethods.items.filter(m => m.code === CONNECTED_PAYMENT_METHOD_CODE)) {
+            await addV3ChannelRow(connection, PaymentMethod, method.id, sellers[1].id);
+        }
         return sellers;
     },
     productAssignments: [
