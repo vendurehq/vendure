@@ -9761,8 +9761,8 @@ msgid "No actions available"
 msgstr "कुनै कार्यहरू उपलब्ध छैनन्"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Customize channel colors"
-msgstr "च्यानल रङहरू अनुकूलन गर्नुहोस्"
+#~ msgid "Customize channel colors"
+#~ msgstr "च्यानल रङहरू अनुकूलन गर्नुहोस्"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -10719,6 +10719,7 @@ msgstr "मान अपडेट गर्न असफल भयो"
 msgid "Failed to create API key"
 msgstr "API Key सिर्जना गर्न असफल भयो"
 
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Customize Store colors"
 msgstr ""

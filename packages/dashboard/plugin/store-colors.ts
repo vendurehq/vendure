@@ -22,3 +22,12 @@ export const storeColorsSettingsStoreField: SettingsStoreFieldConfig = {
     },
     validate: validateStoreColors,
 };
+
+/**
+ * The field the colours were saved in before 4.0.0, by Channel id. The Dashboard reads it while
+ * `storeColors` is empty, so it stays registered.
+ */
+export const legacyChannelColorsSettingsStoreField: SettingsStoreFieldConfig = {
+    ...storeColorsSettingsStoreField,
+    name: 'channelColors',
+};

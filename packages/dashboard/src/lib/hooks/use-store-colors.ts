@@ -8,6 +8,8 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 
 export const STORE_COLOR_SETTINGS_KEY = 'vendure.dashboard.storeColors';
+/** The key the colours were saved under before 4.0.0, by Channel id, which is the Store's id. */
+export const LEGACY_CHANNEL_COLOR_SETTINGS_KEY = 'vendure.dashboard.channelColors';
 export const storeColorValues = ['neutral', 'viz-1', 'viz-2', 'viz-3', 'viz-4', 'viz-5'] as const;
 export type StoreColor = (typeof storeColorValues)[number];
 export type StoreColorMap = Record<string, StoreColor>;
@@ -22,6 +24,21 @@ function enqueueStoreColorMutation(owner: object, task: () => Promise<unknown>) 
         () => undefined,
     );
     storeColorMutationQueues.set(owner, next);
+}
+
+/**
+ * Reads the Store colours. While none are saved under the new key, it returns those saved under the
+ * legacy key, so a write (which saves the whole map under the new key) keeps them.
+ */
+export async function readStoreColors(
+    fetchValue: (key: string) => Promise<unknown>,
+): Promise<{ getSettingsStoreValue: unknown }> {
+    const current = await fetchValue(STORE_COLOR_SETTINGS_KEY);
+    if (Object.keys(normalizeStoreColors(current)).length > 0) {
+        return { getSettingsStoreValue: current };
+    }
+    const legacy = await fetchValue(LEGACY_CHANNEL_COLOR_SETTINGS_KEY).catch(() => undefined);
+    return { getSettingsStoreValue: Object.keys(normalizeStoreColors(legacy)).length > 0 ? legacy : current };
 }
 
 function normalizeStoreColors(value: unknown): StoreColorMap {
@@ -40,7 +57,12 @@ export function useStoreColors() {
     const { hasGlobalPermissions } = usePermissions();
     const query = useQuery({
         queryKey,
-        queryFn: () => api.query(getSettingsStoreValueDocument, { key: STORE_COLOR_SETTINGS_KEY }),
+        queryFn: () =>
+            readStoreColors(key =>
+                api
+                    .query(getSettingsStoreValueDocument, { key })
+                    .then(result => result.getSettingsStoreValue),
+            ),
     });
     const colors = normalizeStoreColors(query.data?.getSettingsStoreValue);
     const getCachedColors = () =>

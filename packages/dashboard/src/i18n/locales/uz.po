@@ -9624,8 +9624,8 @@ msgid "No actions available"
 msgstr "Mavjud amallar yo'q"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Customize channel colors"
-msgstr "Kanal ranglarini sozlash"
+#~ msgid "Customize channel colors"
+#~ msgstr "Kanal ranglarini sozlash"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -10567,6 +10567,7 @@ msgstr "Qiymatni yangilash amalga oshmadi"
 msgid "Failed to create API key"
 msgstr "API kalitini yaratish amalga oshmadi"
 
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Customize Store colors"
 msgstr ""

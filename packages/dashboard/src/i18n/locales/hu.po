@@ -9751,8 +9751,8 @@ msgid "No actions available"
 msgstr "Nincs elérhető művelet"
 
 #: src/lib/components/layout/scope-switcher.tsx
-msgid "Customize channel colors"
-msgstr "Csatornaszínek testreszabása"
+#~ msgid "Customize channel colors"
+#~ msgstr "Csatornaszínek testreszabása"
 
 #: src/lib/components/shared/remove-from-channel-bulk-action.tsx
 #~ msgid "Failed to remove {selectionLength} {entityType} from channel: {onErrorMessage}"
@@ -10706,6 +10706,7 @@ msgstr "Nem sikerült frissíteni az értéket"
 msgid "Failed to create API key"
 msgstr "Nem sikerült létrehozni az API key-t"
 
+#: src/lib/components/layout/scope-switcher.tsx
 #: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Customize Store colors"
 msgstr ""

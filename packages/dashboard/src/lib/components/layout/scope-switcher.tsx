@@ -135,7 +135,7 @@ export function ScopeSwitcher() {
                                             onClick={() => setShowColorsDialog(true)}
                                         >
                                             <Palette className="size-4" />
-                                            <Trans>Customize channel colors</Trans>
+                                            <Trans>Customize Store colors</Trans>
                                         </DropdownMenuItem>
                                     </>
                                 ) : null}

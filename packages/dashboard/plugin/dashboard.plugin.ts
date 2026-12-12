@@ -20,7 +20,7 @@ import { MetricsResolver } from './api/metrics.resolver.js';
 import { loggerCtx, manageDashboardGlobalViews } from './constants.js';
 import { MetricsService } from './service/metrics.service.js';
 import { createDashboardStaticServer, isStaticAssetRequest } from './static-server.js';
-import { storeColorsSettingsStoreField } from './store-colors.js';
+import { legacyChannelColorsSettingsStoreField, storeColorsSettingsStoreField } from './store-colors.js';
 
 /**
  * @description
@@ -147,6 +147,7 @@ export interface DashboardPluginOptions {
                 scope: SettingsStoreScopes.user,
             },
             storeColorsSettingsStoreField,
+            legacyChannelColorsSettingsStoreField,
         ];
         return config;
     },
