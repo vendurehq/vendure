@@ -69,3 +69,33 @@ describe('DefaultSearchPlugin indexScopeOf()', () => {
         expect(updateScope.mock.calls[0][1].stores).toEqual(scope.stores);
     });
 });
+
+describe('DefaultSearchPlugin onApplicationBootstrap()', () => {
+    it('checks whether the index is empty once the search strategy is ready', async () => {
+        const order: string[] = [];
+        const plugin = new DefaultSearchPlugin(
+            { ofType: () => new Subject() } as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+            {} as any,
+        );
+        vi.spyOn(plugin as any, 'initSearchStrategy').mockImplementation(() => {
+            order.push('initSearchStrategy');
+            return Promise.resolve();
+        });
+        vi.spyOn(plugin as any, 'warnIfIndexIsEmpty').mockImplementation(() => {
+            order.push('warnIfIndexIsEmpty');
+            return Promise.resolve();
+        });
+        try {
+            await plugin.onApplicationBootstrap();
+        } finally {
+            // Stops the timer of the window
+            (plugin as any).scopes$.complete();
+        }
+        expect(order).toEqual(['initSearchStrategy', 'warnIfIndexIsEmpty']);
+    });
+});
