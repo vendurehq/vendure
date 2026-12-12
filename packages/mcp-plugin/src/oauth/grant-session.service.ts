@@ -87,9 +87,7 @@ export class McpGrantSessionService {
             if (!(e instanceof GrantSessionAlreadyReplaced)) {
                 throw e;
             }
-            // The session row we created was rolled back with the rest of the transaction. Core
-            // caches a session created in a transaction only after the commit, so it left no cache
-            // entry either.
+            // The rolled-back session was never cached.
             return this.loadSessionOfReplacedGrant(ctx, grant);
         }
 
