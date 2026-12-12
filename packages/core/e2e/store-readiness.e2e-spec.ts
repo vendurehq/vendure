@@ -1027,9 +1027,7 @@ describe('storeReadiness', () => {
         adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
         try {
             const report = await check();
-            const storeIds = new Set(
-                report.findings.filter(f => f.storeId != null).map(f => f.storeId),
-            );
+            const storeIds = new Set(report.findings.filter(f => f.storeId != null).map(f => f.storeId));
             expect([...storeIds]).toEqual([second.id]);
             expect(codes(report)).not.toContain('store.auth.default-superadmin-password');
             // The fixes of a finding about the active channel need no switch.
@@ -1056,9 +1054,7 @@ describe('storeReadiness', () => {
         `);
         const second = stores.items.find((c: { code: string }) => c.code === 'second');
         const report = await check();
-        const payment = report.findings.find(
-            f => f.code === 'store.no-payment-method' && f.storeId !== null,
-        );
+        const payment = report.findings.find(f => f.code === 'store.no-payment-method' && f.storeId !== null);
         expect(payment?.fixes.map(fix => fix.path[0])).toEqual([
             'admin_set_active_store',
             'admin_list_payment_options',
@@ -1156,8 +1152,31 @@ describe('storeReadiness', () => {
             .rawConnection.getRepository(StockLocationStore)
             .delete({ stockLocationId: decode(createStockLocation.id), storeId: decode(storeId) });
         const stock = (await marketFindings()).find(f => f.code === 'store.market.no-stock-location');
-        expect(stock).toMatchObject({ severity: 'ERROR', storeId: storeId });
+        expect(stock).toMatchObject({ severity: 'ERROR', storeId });
         expect(stock?.message).toContain('Market "incomplete"');
+    });
+
+    it('reports a failed Market read once, without reporting that the Store has no Market', async () => {
+        const connection = server.app.get(TransactionalConnection);
+        const getRepository = connection.getRepository.bind(connection) as (...args: any[]) => any;
+        const spy = vi.spyOn(connection, 'getRepository').mockImplementation(((...args: any[]) => {
+            const repository = getRepository(...args);
+            if (args.includes(Market)) {
+                return Object.assign(Object.create(repository), {
+                    find: () => Promise.reject(new Error('The Markets could not be read')),
+                });
+            }
+            return repository;
+        }) as any);
+        try {
+            const report = await check(['T_1']);
+            expect(
+                report.findings.filter(f => f.code === 'store.check.failed').map(f => f.message),
+            ).toContainEqual(expect.stringContaining('"markets"'));
+            expect(codes(report)).not.toContain('store.no-market');
+        } finally {
+            spy.mockRestore();
+        }
     });
 
     it('refuses an administrator without ReadSettings', async () => {
