@@ -3262,11 +3262,8 @@ export type ProductVariant = Node & {
     __typename?: 'ProductVariant';
     assets: Array<Asset>;
     createdAt: Scalars['DateTime']['output'];
-    /**
-     * The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
-     * without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
-     */
-    currencyCode?: Maybe<CurrencyCode>;
+    /** The currency of `price` and `priceWithTax`: that of the active Market. */
+    currencyCode: CurrencyCode;
     customFields?: Maybe<Scalars['JSON']['output']>;
     /**
      * The offer which the configured OfferSelectionStrategy selects among `offers` (the "buy box"): by
@@ -3319,10 +3316,7 @@ export type ProductVariantFilterParameter = {
     _and?: InputMaybe<Array<ProductVariantFilterParameter>>;
     _or?: InputMaybe<Array<ProductVariantFilterParameter>>;
     createdAt?: InputMaybe<DateOperators>;
-    /**
-     * The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
-     * without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
-     */
+    /** The currency of `price` and `priceWithTax`: that of the active Market. */
     currencyCode?: InputMaybe<StringOperators>;
     id?: InputMaybe<IdOperators>;
     languageCode?: InputMaybe<StringOperators>;

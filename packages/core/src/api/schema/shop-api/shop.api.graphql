@@ -428,6 +428,8 @@ input AddItemInput {
 }
 
 extend type ProductVariant {
+    "The currency of `price` and `priceWithTax`: that of the active Market."
+    currencyCode: CurrencyCode!
     """
     Whether the ProductVariant can be bought in the active Store and, if not, why. It is the
     status of the shop's own offer, as for `price`. Since 4.0.0

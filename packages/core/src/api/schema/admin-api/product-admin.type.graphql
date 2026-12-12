@@ -21,6 +21,11 @@ type ProductVariantPrice {
 }
 
 type ProductVariant implements Node {
+    """
+    The currency of `price` and `priceWithTax`: that of the active Market. It is null in a context
+    without a Market, such as a global context with several Stores. Since 4.0.0 it is nullable.
+    """
+    currencyCode: CurrencyCode
     enabled: Boolean!
     """
     Whether the ProductVariant is enabled in the active Store. It is available in the Store only if it is
