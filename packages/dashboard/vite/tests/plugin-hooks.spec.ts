@@ -495,6 +495,24 @@ describe('viteConfigPlugin', () => {
         expect(result.optimizeDeps.include).toContain('@vendure/common/lib/generated-types');
     });
 
+    it('optimizeDeps.include pre-bundles every @tiptap module the dashboard imports', () => {
+        const plugin = viteConfigPlugin({ packageRoot });
+        const result = callConfig(plugin, {}, { command: 'serve' });
+        for (const entry of [
+            '@tiptap/react',
+            '@tiptap/react/menus',
+            '@tiptap/pm/state',
+            '@tiptap/starter-kit',
+            '@tiptap/extension-floating-menu',
+            '@tiptap/extension-image',
+            '@tiptap/extension-placeholder',
+            '@tiptap/extension-table',
+            '@tiptap/extension-text-style',
+        ]) {
+            expect(result.optimizeDeps.include).toContain(`@/components > ${entry}`);
+        }
+    });
+
     it('build command: resolves relative outDir to absolute path from cwd', () => {
         const plugin = viteConfigPlugin({ packageRoot });
         const result = callConfig(plugin, { build: { outDir: 'my-output' } }, { command: 'build' });
