@@ -25,7 +25,6 @@ import { FragmentOf, graphql } from './graphql/graphql-admin';
 import {
     addNoteToCustomerDocument,
     addNoteToOrderDocument,
-    assignProductToChannelDocument,
     cancelPaymentDocument,
     createAdministratorDocument,
     createFulfillmentDocument,
@@ -47,6 +46,7 @@ import {
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
+import { listProductsInStores } from './utils/store-catalog-listing';
 import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
@@ -64,11 +64,11 @@ const createRefundSpy = vi.fn();
 
 /**
  * A two-stage (authorize, capture) payment method. Each gateway call records a spy so the tests
- * can prove a cross-channel mutation never reaches the payment gateway.
+ * can prove a cross-Store mutation never reaches the payment gateway.
  */
 const spiedPaymentMethod = new PaymentMethodHandler({
     code: 'channel-scope-payment-method',
-    description: [{ languageCode: LanguageCode.en, value: 'Channel scope test payment method' }],
+    description: [{ languageCode: LanguageCode.en, value: 'Store scope test payment method' }],
     args: {},
     createPayment: (ctx, order, amount, args, metadata) => ({
         amount,
@@ -91,18 +91,18 @@ const spiedPaymentMethod = new PaymentMethodHandler({
 });
 
 /**
- * Payment, Refund, Fulfillment and OrderHistoryEntry are not ChannelAware, so the only channel
+ * Payment, Refund, Fulfillment and OrderHistoryEntry have no Store of their own, so the only Store
  * boundary they have is their parent Order. These tests check that the Admin API mutations which
- * take one of those child ids cannot be used by a Channel-scoped administrator to read or mutate
- * another Channel's data.
+ * take one of those child ids cannot be used by a Store-scoped administrator to read or mutate
+ * another Store's data.
  *
- * CustomerHistoryEntry has the same shape, with the Customer as its only channel boundary, so the
+ * CustomerHistoryEntry has the same shape, with the Customer as its only Store boundary, so the
  * customer note mutations are covered here too.
  *
  * Covers GHSA-7qvr-c5vf-xxfh, GHSA-vqq3-xv95-pmf6 and the Payment/Refund items of
  * GHSA-7xv4-2q6r-84w3.
  */
-describe('Order child entity channel scoping', () => {
+describe('Order child entity Store scoping', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: {
@@ -124,7 +124,7 @@ describe('Order child entity channel scoping', () => {
         input => !!input.state,
     );
 
-    // Channel A is the default channel.
+    // Store A is the default Store.
     let orderAId: string;
     let orderALineId: string;
     let paymentAId: string;
@@ -132,17 +132,17 @@ describe('Order child entity channel scoping', () => {
     let fulfillmentAId: string;
     let noteAId: string;
     let stateTransitionEntryAId: string;
-    // A second Channel A order whose Payment is left in the Authorized state.
+    // A second Store A order whose Payment is left in the Authorized state.
     let orderA2Id: string;
     let paymentA2Id: string;
-    // Channel B fixtures.
+    // Store B fixtures.
     let orderBId: string;
     let paymentBId: string;
-    // The second seeded customer only ever orders in Channel A, so Channel B never sees it.
+    // The second seeded customer only ever orders in Store A, so Store B never sees it.
     let customerAId: string;
     let customerNoteAId: string;
     let customerRegisteredEntryAId: string;
-    // The first seeded customer has ordered in Channel B, so it is assigned to both Channels.
+    // The first seeded customer has ordered in Store B, so it is assigned to both Stores.
     let customerBId: string;
 
     beforeAll(async () => {
@@ -161,8 +161,8 @@ describe('Order child entity channel scoping', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         const { storeId: channelBId } = await createStore(adminClient, {
             code: 'channel-b',
@@ -174,11 +174,9 @@ describe('Order child entity channel scoping', () => {
             defaultTaxZoneId: 'T_1',
         });
 
-        await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId: channelBId, productIds: ['T_1'], priceFactor: 1 },
-        });
-        // A PaymentMethod is owned by one Store, so Channel B has its own with the same code
-        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        await listProductsInStores(adminClient, ['T_1'], [channelBId]);
+        // A PaymentMethod is owned by one Store, so Store B has its own with the same code
+        adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         await adminClient.query(createPaymentMethodDocument, {
             input: {
                 code: spiedPaymentMethod.code,
@@ -187,14 +185,14 @@ describe('Order child entity channel scoping', () => {
                 translations: [{ languageCode: LanguageCode.en, name: spiedPaymentMethod.code }],
             },
         });
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await copyShippingMethodsToStore(adminClient, channelBId);
 
-        // An administrator whose only role is scoped to Channel B.
+        // An administrator whose only role is scoped to Store B.
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
                 code: 'channel-b-orders',
-                description: 'Manage orders in Channel B',
+                description: 'Manage orders in Store B',
                 permissions: [
                     Permission.ReadCatalog,
                     Permission.ReadCustomer,
@@ -219,9 +217,9 @@ describe('Order child entity channel scoping', () => {
 
         const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 2 } });
 
-        // Channel A order: settled payment, one fulfillment, one settled refund and one note.
+        // Store A order: settled payment, one fulfillment, one settled refund and one note.
         await shopClient.asUserWithCredentials(customers.items[0].emailAddress, 'test');
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 2 });
         await proceedToArrangingPayment(shopClient);
         const orderA = await addPaymentToOrder(shopClient, spiedPaymentMethod);
@@ -257,7 +255,7 @@ describe('Order child entity channel scoping', () => {
         refundAId = refundOrder.id;
 
         await adminClient.query(addNoteToOrderDocument, {
-            input: { id: orderAId, note: 'Channel A note', isPublic: false },
+            input: { id: orderAId, note: 'Store A note', isPublic: false },
         });
         const { order: orderAWithHistory } = await adminClient.query(getOrderHistoryDocument, {
             id: orderAId,
@@ -267,29 +265,29 @@ describe('Order child entity channel scoping', () => {
             i => i.type === HistoryEntryType.ORDER_STATE_TRANSITION,
         )!.id;
 
-        // A second Channel A order, left with an Authorized payment.
+        // A second Store A order, left with an Authorized payment.
         await shopClient.asUserWithCredentials(customers.items[1].emailAddress, 'test');
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_2', quantity: 1 });
         await proceedToArrangingPayment(shopClient);
         const orderA2 = await addPaymentToOrder(shopClient, spiedPaymentMethod);
         orderA2Id = orderA2.id;
         paymentA2Id = orderA2.payments![0].id;
 
-        // Channel B order, also left with an Authorized payment.
+        // Store B order, also left with an Authorized payment.
         await shopClient.asUserWithCredentials(customers.items[0].emailAddress, 'test');
-        shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
         await proceedToArrangingPayment(shopClient);
         const orderB = await addPaymentToOrder(shopClient, spiedPaymentMethod);
         orderBId = orderB.id;
         paymentBId = orderB.payments![0].id;
 
-        // Channel A customer note on the customer who never left Channel A.
+        // Store A customer note on the customer who never left Store A.
         customerAId = customers.items[1].id;
         customerBId = customers.items[0].id;
         await adminClient.query(addNoteToCustomerDocument, {
-            input: { id: customerAId, note: 'Channel A customer note', isPublic: false },
+            input: { id: customerAId, note: 'Store A customer note', isPublic: false },
         });
         const { customer: customerAWithHistory } = await adminClient.query(getCustomerHistoryDocument, {
             id: customerAId,
@@ -306,16 +304,16 @@ describe('Order child entity channel scoping', () => {
         await server.destroy();
     });
 
-    describe('a Channel B administrator cannot act on Channel A order children', () => {
+    describe('a Store B administrator cannot act on Store A order children', () => {
         beforeAll(async () => {
             await adminClient.asUserWithCredentials(channelBAdmin.emailAddress, channelBAdmin.password);
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
             settlePaymentSpy.mockClear();
             cancelPaymentSpy.mockClear();
             createRefundSpy.mockClear();
         });
 
-        it('cannot read the Channel A order at all', async () => {
+        it('cannot read the Store A order at all', async () => {
             const { order } = await adminClient.query(getOrderDocument, { id: orderAId });
             expect(order).toBeNull();
         });
@@ -359,7 +357,7 @@ describe('Order child entity channel scoping', () => {
 
         // GHSA-7qvr-c5vf-xxfh: with an empty `lines` array the PaymentOrderMismatchError guard is
         // skipped, so the Payment lookup was the only thing standing between the caller and a real
-        // refund against another Channel's payment gateway.
+        // refund against another Store's payment gateway.
         it('refundOrder with an empty lines array', async () => {
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(refundOrderDocument, {
@@ -373,7 +371,7 @@ describe('Order child entity channel scoping', () => {
             expect(createRefundSpy).not.toHaveBeenCalled();
         });
 
-        it('refundOrder with Channel A order lines', async () => {
+        it('refundOrder with Store A order lines', async () => {
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(refundOrderDocument, {
                     input: {
@@ -406,7 +404,7 @@ describe('Order child entity channel scoping', () => {
         );
 
         it(
-            'addFulfillmentToOrder with Channel A order lines',
+            'addFulfillmentToOrder with Store A order lines',
             assertThrowsWithMessage(async () => {
                 await adminClient.query(createFulfillmentDocument, {
                     input: {
@@ -424,7 +422,7 @@ describe('Order child entity channel scoping', () => {
             'updateOrderNote',
             assertThrowsWithMessage(async () => {
                 await adminClient.query(updateOrderNoteDocument, {
-                    input: { noteId: noteAId, note: 'changed by another channel' },
+                    input: { noteId: noteAId, note: 'changed by another Store' },
                 });
             }, 'No OrderHistoryEntry with the id'),
         );
@@ -434,9 +432,9 @@ describe('Order child entity channel scoping', () => {
             expect(deleteOrderNote.result).toBe(DeletionResult.NOT_DELETED);
         });
 
-        it('leaves the Channel A order state untouched', async () => {
+        it('leaves the Store A order state untouched', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             const { order } = await adminClient.query(getOrderDocument, { id: orderAId });
             expect(order!.payments!.find(p => p.id === paymentAId)!.state).toBe('Settled');
@@ -448,20 +446,20 @@ describe('Order child entity channel scoping', () => {
             });
             const note = orderWithHistory!.history.items.find(i => i.id === noteAId);
             expect(note).toBeDefined();
-            expect((note!.data as { note: string }).note).toBe('Channel A note');
+            expect((note!.data as { note: string }).note).toBe('Store A note');
 
             const { order: orderA2 } = await adminClient.query(getOrderDocument, { id: orderA2Id });
             expect(orderA2!.payments!.find(p => p.id === paymentA2Id)!.state).toBe('Authorized');
         });
     });
 
-    describe('a Channel B administrator cannot act on Channel A customer notes', () => {
+    describe('a Store B administrator cannot act on Store A customer notes', () => {
         beforeAll(async () => {
             await adminClient.asUserWithCredentials(channelBAdmin.emailAddress, channelBAdmin.password);
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         });
 
-        it('cannot read the Channel A customer at all', async () => {
+        it('cannot read the Store A customer at all', async () => {
             const { customer } = await adminClient.query(getCustomerHistoryDocument, { id: customerAId });
             expect(customer).toBeNull();
         });
@@ -470,7 +468,7 @@ describe('Order child entity channel scoping', () => {
             'updateCustomerNote',
             assertThrowsWithMessage(async () => {
                 await adminClient.query(updateCustomerNoteDocument, {
-                    input: { noteId: customerNoteAId, note: 'changed by another channel' },
+                    input: { noteId: customerNoteAId, note: 'changed by another Store' },
                 });
             }, 'No CustomerHistoryEntry with the id'),
         );
@@ -482,14 +480,14 @@ describe('Order child entity channel scoping', () => {
             expect(deleteCustomerNote.result).toBe(DeletionResult.NOT_DELETED);
         });
 
-        it('leaves the Channel A customer note untouched', async () => {
+        it('leaves the Store A customer note untouched', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             const { customer } = await adminClient.query(getCustomerHistoryDocument, { id: customerAId });
             const note = customer!.history.items.find(i => i.id === customerNoteAId);
             expect(note).toBeDefined();
-            expect((note!.data as { note: string }).note).toBe('Channel A customer note');
+            expect((note!.data as { note: string }).note).toBe('Store A customer note');
         });
     });
 
@@ -500,9 +498,9 @@ describe('Order child entity channel scoping', () => {
             createRefundSpy.mockClear();
         });
 
-        it('the Channel B administrator can settle a payment on a Channel B order', async () => {
+        it('the Store B administrator can settle a payment on a Store B order', async () => {
             await adminClient.asUserWithCredentials(channelBAdmin.emailAddress, channelBAdmin.password);
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
 
             const { settlePayment } = await adminClient.query(settlePaymentDocument, { id: paymentBId });
             paymentGuard.assertSuccess(settlePayment);
@@ -510,25 +508,25 @@ describe('Order child entity channel scoping', () => {
             expect(settlePaymentSpy).toHaveBeenCalledTimes(1);
         });
 
-        it('the Channel B administrator can add, update and delete a note on a Channel B order', async () => {
+        it('the Store B administrator can add, update and delete a note on a Store B order', async () => {
             await adminClient.query(addNoteToOrderDocument, {
-                input: { id: orderBId, note: 'Channel B note', isPublic: false },
+                input: { id: orderBId, note: 'Store B note', isPublic: false },
             });
             const { order } = await adminClient.query(getOrderHistoryDocument, { id: orderBId });
             const noteBId = order!.history.items.find(i => i.type === HistoryEntryType.ORDER_NOTE)!.id;
 
             const { updateOrderNote } = await adminClient.query(updateOrderNoteDocument, {
-                input: { noteId: noteBId, note: 'Channel B note updated' },
+                input: { noteId: noteBId, note: 'Store B note updated' },
             });
-            expect((updateOrderNote.data as { note: string }).note).toBe('Channel B note updated');
+            expect((updateOrderNote.data as { note: string }).note).toBe('Store B note updated');
 
             const { deleteOrderNote } = await adminClient.query(deleteOrderNoteDocument, { id: noteBId });
             expect(deleteOrderNote.result).toBe(DeletionResult.DELETED);
         });
 
-        it('the SuperAdmin in the default channel can still refund the Channel A order', async () => {
+        it('the SuperAdmin in the default Store can still refund the Store A order', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             const { refundOrder } = await adminClient.query(refundOrderDocument, {
                 input: {
@@ -542,7 +540,7 @@ describe('Order child entity channel scoping', () => {
             expect(createRefundSpy).toHaveBeenCalledTimes(1);
         });
 
-        it('the SuperAdmin in the default channel can still transition the Channel A fulfillment', async () => {
+        it('the SuperAdmin in the default Store can still transition the Store A fulfillment', async () => {
             const { transitionFulfillmentToState } = await adminClient.query(transitFulfillmentDocument, {
                 id: fulfillmentAId,
                 state: 'Shipped',
@@ -551,7 +549,7 @@ describe('Order child entity channel scoping', () => {
             expect(transitionFulfillmentToState.state).toBe('Shipped');
         });
 
-        it('the SuperAdmin in the default channel can still cancel the Channel A payment', async () => {
+        it('the SuperAdmin in the default Store can still cancel the Store A payment', async () => {
             const { cancelPayment } = await adminClient.query(cancelPaymentDocument, {
                 paymentId: paymentA2Id,
             });
@@ -582,22 +580,20 @@ describe('Order child entity channel scoping', () => {
             expect(customer!.history.items.find(i => i.id === customerRegisteredEntryAId)).toBeDefined();
         });
 
-        it('the Channel B administrator can add, update and delete a note on a Channel B customer', async () => {
+        it('the Store B administrator can add, update and delete a note on a Store B customer', async () => {
             await adminClient.asUserWithCredentials(channelBAdmin.emailAddress, channelBAdmin.password);
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
 
             await adminClient.query(addNoteToCustomerDocument, {
-                input: { id: customerBId, note: 'Channel B customer note', isPublic: false },
+                input: { id: customerBId, note: 'Store B customer note', isPublic: false },
             });
             const { customer } = await adminClient.query(getCustomerHistoryDocument, { id: customerBId });
             const noteBId = customer!.history.items.find(i => i.type === HistoryEntryType.CUSTOMER_NOTE)!.id;
 
             const { updateCustomerNote } = await adminClient.query(updateCustomerNoteDocument, {
-                input: { noteId: noteBId, note: 'Channel B customer note updated' },
+                input: { noteId: noteBId, note: 'Store B customer note updated' },
             });
-            expect((updateCustomerNote.data as { note: string }).note).toBe(
-                'Channel B customer note updated',
-            );
+            expect((updateCustomerNote.data as { note: string }).note).toBe('Store B customer note updated');
 
             const { deleteCustomerNote } = await adminClient.query(deleteCustomerNoteDocument, {
                 id: noteBId,

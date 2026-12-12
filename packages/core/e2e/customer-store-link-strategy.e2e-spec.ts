@@ -1,9 +1,8 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import {
     AccountRegistrationEvent,
-    ChannelService,
     Customer,
     CustomerStore,
     CustomerStoreLinkService,
@@ -18,12 +17,8 @@ import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { ResultOf } from './graphql/graphql-admin';
-import {
-    assignProductToChannelDocument,
-    getCustomerListDocument,
-    MeDocument,
-} from './graphql/shared-definitions';
+import { graphql, ResultOf } from './graphql/graphql-admin';
+import { getCustomerListDocument, MeDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     getActiveCustomerDocument,
@@ -34,19 +29,19 @@ import {
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 
-const NO_AUTOJOIN_CHANNEL_CODE = 'no-autojoin-channel';
-const NO_AUTOJOIN_CHANNEL_TOKEN = 'no_autojoin_channel_token';
-const OPEN_CHANNEL_CODE = 'open-channel';
-const OPEN_CHANNEL_TOKEN = 'open_channel_token';
+const NO_AUTOJOIN_STORE_CODE = 'no-autojoin-store';
+const NO_AUTOJOIN_STORE_TOKEN = 'no_autojoin_store_token';
+const OPEN_STORE_CODE = 'open-store';
+const OPEN_STORE_TOKEN = 'open_store_token';
 const FORBIDDEN_MESSAGE = 'You are not currently authorized to perform this action';
 
 /**
- * Declines the link to the no-autojoin channel's Store, which denies customers access to it. Every
- * other Store behaves as the default (links on sign-in).
+ * Declines the link to the no-autojoin Store, which denies customers access to it. Every other
+ * Store behaves as the default (links on sign-in).
  */
 class TestCustomerStoreLinkStrategy implements CustomerStoreLinkStrategy {
     canLinkCustomerToStore(ctx: RequestContext): boolean {
-        return ctx.channel.code !== NO_AUTOJOIN_CHANNEL_CODE;
+        return ctx.store?.code !== NO_AUTOJOIN_STORE_CODE;
     }
 }
 
@@ -61,6 +56,7 @@ describe('CustomerStoreLinkStrategy', () => {
         }),
     );
     let customer: CustomerListItem;
+    const storeIds = new Map<string, string>();
 
     beforeAll(async () => {
         await server.init({
@@ -74,8 +70,8 @@ describe('CustomerStoreLinkStrategy', () => {
         customer = customers.items[0];
 
         for (const [code, token] of [
-            [NO_AUTOJOIN_CHANNEL_CODE, NO_AUTOJOIN_CHANNEL_TOKEN],
-            [OPEN_CHANNEL_CODE, OPEN_CHANNEL_TOKEN],
+            [NO_AUTOJOIN_STORE_CODE, NO_AUTOJOIN_STORE_TOKEN],
+            [OPEN_STORE_CODE, OPEN_STORE_TOKEN],
         ]) {
             const { storeId } = await createStore(adminClient, {
                 code,
@@ -86,9 +82,14 @@ describe('CustomerStoreLinkStrategy', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            if (code === NO_AUTOJOIN_CHANNEL_CODE) {
-                await adminClient.query(assignProductToChannelDocument, {
-                    input: { channelId: storeId, productIds: ['T_1'] },
+            storeIds.set(token, storeId);
+            if (code === NO_AUTOJOIN_STORE_CODE) {
+                await adminClient.query(setProductsStoreListingDocument, {
+                    input: {
+                        productIds: ['T_1'],
+                        storeIds: [storeId],
+                        status: StoreListingStatus.LISTED,
+                    },
                 });
             }
         }
@@ -98,25 +99,33 @@ describe('CustomerStoreLinkStrategy', () => {
         await server.destroy();
     });
 
-    /** The email addresses of the Customers linked to the Store of the Channel with the given token. */
-    async function channelMembers(token: string) {
-        const channel = await server.app.get(ChannelService).getChannelFromToken(token);
+    /** The database id of the Store whose default SalesChannel has the given token. */
+    function dbStoreId(token: string) {
+        const storeId = storeIds.get(token);
+        if (!storeId) {
+            throw new Error(`No Store was created with the token ${token}`);
+        }
+        return storeId.replace('T_', '');
+    }
+
+    /** The email addresses of the Customers linked to the Store with the given SalesChannel token. */
+    async function storeMembers(token: string) {
         const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const linked = await server.app
             .get(CustomerStoreLinkService)
-            .isLinked(ctx, customer.id.replace('T_', ''), channel.id);
+            .isLinked(ctx, customer.id.replace('T_', ''), dbStoreId(token));
         return linked ? [customer.emailAddress] : [];
     }
 
-    it('denies a customer-scoped operation on a no-autojoin channel without persisting membership', async () => {
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+    it('denies a customer-scoped operation on a no-autojoin Store without persisting membership', async () => {
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
         await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
-        // `login.channels` lists real memberships only, so for a single-channel customer the test
-        // client switches to that channel's token. Re-pin the channel under test.
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        // `login.scopes` lists real memberships only, so for a single-Store customer the test
+        // client switches to that Store. Re-pin the Store under test.
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
 
         // Customer permissions derive from membership, so a declined assignment means no
-        // `Authenticated` on this channel. The first request rebuilds the context from the
+        // `Authenticated` on this Store. The first request rebuilds the context from the
         // re-serialized session and is denied; so is the next one served from the cached session.
         await assertThrowsWithMessage(() => shopClient.query(MeDocument), FORBIDDEN_MESSAGE)();
         await assertThrowsWithMessage(() => shopClient.query(MeDocument), FORBIDDEN_MESSAGE)();
@@ -125,32 +134,32 @@ describe('CustomerStoreLinkStrategy', () => {
         const { products } = await shopClient.query(getProductsTake3Document);
         expect(Array.isArray(products.items)).toBe(true);
 
-        // And the Customer is not recorded as a member of the channel.
-        expect(await channelMembers(NO_AUTOJOIN_CHANNEL_TOKEN)).not.toContain(customer.emailAddress);
+        // And the Customer is not recorded as a member of the Store.
+        expect(await storeMembers(NO_AUTOJOIN_STORE_TOKEN)).not.toContain(customer.emailAddress);
     });
 
     // The ForbiddenError covers operations gated on Permission.Authenticated only. Operations
     // gated on Permission.Owner need a session and nothing else, so they still run on the
-    // declined channel, but the Customer record is resolved per channel and the session is
+    // declined Store, but the Customer record is resolved per Store and the session is
     // treated as a guest there. This records the contract described on
     // CustomerStoreLinkStrategy.
-    it('an Owner-gated operation treats the customer as a guest on a no-autojoin channel', async () => {
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+    it('an Owner-gated operation treats the customer as a guest on a no-autojoin Store', async () => {
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
         await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
 
         await assertThrowsWithMessage(() => shopClient.query(MeDocument), FORBIDDEN_MESSAGE)();
         const { activeCustomer } = await shopClient.query(getActiveCustomerDocument);
         expect(activeCustomer).toBeNull();
-        expect(await channelMembers(NO_AUTOJOIN_CHANNEL_TOKEN)).not.toContain(customer.emailAddress);
+        expect(await storeMembers(NO_AUTOJOIN_STORE_TOKEN)).not.toContain(customer.emailAddress);
     });
 
-    // An order built on a declined channel belongs to a guest: the Customer is not attached
-    // to it and does not become a member of the channel.
-    it('an order built on a no-autojoin channel has no Customer attached', async () => {
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+    // An order built on a declined Store belongs to a guest: the Customer is not attached
+    // to it and does not become a member of the Store.
+    it('an order built on a no-autojoin Store has no Customer attached', async () => {
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
         await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
 
         const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
             productVariantId: 'T_1',
@@ -160,16 +169,16 @@ describe('CustomerStoreLinkStrategy', () => {
             throw new Error(`addItemToOrder failed: ${JSON.stringify(addItemToOrder)}`);
         }
         expect(addItemToOrder.customer).toBeNull();
-        expect(await channelMembers(NO_AUTOJOIN_CHANNEL_TOKEN)).not.toContain(customer.emailAddress);
+        expect(await storeMembers(NO_AUTOJOIN_STORE_TOKEN)).not.toContain(customer.emailAddress);
     });
 
-    // The session is still signed in on a declined channel, so it is not a guest session and
+    // The session is still signed in on a declined Store, so it is not a guest session and
     // cannot check out as one. This records the contract described on
     // CustomerStoreLinkStrategy.
-    it('a signed-in customer cannot check out on a no-autojoin channel', async () => {
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+    it('a signed-in customer cannot check out on a no-autojoin Store', async () => {
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
         await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
 
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
         const { setCustomerForOrder } = await shopClient.query(setCustomerDocument, {
@@ -178,47 +187,47 @@ describe('CustomerStoreLinkStrategy', () => {
         expect(setCustomerForOrder).toEqual(
             expect.objectContaining({ errorCode: 'ALREADY_LOGGED_IN_ERROR' }),
         );
-        expect(await channelMembers(NO_AUTOJOIN_CHANNEL_TOKEN)).not.toContain(customer.emailAddress);
+        expect(await storeMembers(NO_AUTOJOIN_STORE_TOKEN)).not.toContain(customer.emailAddress);
     });
 
-    it('auto-joins the customer on an open channel', async () => {
-        shopClient.setChannelToken(OPEN_CHANNEL_TOKEN);
+    it('auto-joins the customer on an open Store', async () => {
+        shopClient.setSalesChannelToken(OPEN_STORE_TOKEN);
         await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
         await shopClient.query(MeDocument);
 
-        expect(await channelMembers(OPEN_CHANNEL_TOKEN)).toContain(customer.emailAddress);
+        expect(await storeMembers(OPEN_STORE_TOKEN)).toContain(customer.emailAddress);
     });
 
-    it('re-evaluates per channel when the active channel changes mid-session', async () => {
-        shopClient.setChannelToken(OPEN_CHANNEL_TOKEN);
+    it('re-evaluates per Store when the active Store changes mid-session', async () => {
+        shopClient.setSalesChannelToken(OPEN_STORE_TOKEN);
         await shopClient.asUserWithCredentials(customer.emailAddress, 'test');
-        shopClient.setChannelToken(OPEN_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(OPEN_STORE_TOKEN);
         const { me } = await shopClient.query(MeDocument);
         expect(me?.identifier).toBe(customer.emailAddress);
 
-        // Membership on the open channel does not carry over: the no-autojoin channel is
+        // Membership on the open Store does not carry over: the no-autojoin Store is
         // re-evaluated and denied within the same session.
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
         await assertThrowsWithMessage(() => shopClient.query(MeDocument), FORBIDDEN_MESSAGE)();
 
-        expect(await channelMembers(OPEN_CHANNEL_TOKEN)).toContain(customer.emailAddress);
-        expect(await channelMembers(NO_AUTOJOIN_CHANNEL_TOKEN)).not.toContain(customer.emailAddress);
+        expect(await storeMembers(OPEN_STORE_TOKEN)).toContain(customer.emailAddress);
+        expect(await storeMembers(NO_AUTOJOIN_STORE_TOKEN)).not.toContain(customer.emailAddress);
     });
 
-    it('allows an anonymous public query on a no-autojoin channel', async () => {
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+    it('allows an anonymous public query on a no-autojoin Store', async () => {
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
         await shopClient.asAnonymousUser();
         const { products } = await shopClient.query(getProductsTake3Document);
         expect(Array.isArray(products.items)).toBe(true);
     });
 
-    it('does not link a Customer which registers on a no-autojoin channel', async () => {
+    it('does not link a Customer which registers on a no-autojoin Store', async () => {
         const events: AccountRegistrationEvent[] = [];
         const subscription = server.app
             .get(EventBus)
             .ofType(AccountRegistrationEvent)
             .subscribe(event => events.push(event));
-        shopClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
         await shopClient.asAnonymousUser();
         await shopClient.query(registerAccountDocument, { input: { emailAddress: 'invitee@test.com' } });
         await vi.waitFor(() => expect(events).toHaveLength(1));
@@ -233,24 +242,26 @@ describe('CustomerStoreLinkStrategy', () => {
             .getRepository(Customer)
             .findOneOrFail({ where: { emailAddress: 'invitee@test.com' }, relations: { user: true } });
         expect(invitee.user?.verified).toBe(true);
-        const channel = await server.app.get(ChannelService).getChannelFromToken(NO_AUTOJOIN_CHANNEL_TOKEN);
         expect(
-            await rawConnection
-                .getRepository(CustomerStore)
-                .exists({ where: { customerId: invitee.id, storeId: channel.id } }),
+            await rawConnection.getRepository(CustomerStore).exists({
+                where: {
+                    customerId: invitee.id,
+                    storeId: dbStoreId(NO_AUTOJOIN_STORE_TOKEN),
+                },
+            }),
         ).toBe(false);
     });
 
     it('skips an authenticated user that has no Customer record', async () => {
         // The SuperAdmin user has no Customer, so the auto-join path must skip it on a non-default
-        // channel rather than failing.
-        adminClient.setChannelToken(NO_AUTOJOIN_CHANNEL_TOKEN);
+        // Store rather than failing.
+        adminClient.setSalesChannelToken(NO_AUTOJOIN_STORE_TOKEN);
         const { customers } = await adminClient.query(getCustomerListDocument);
         expect(Array.isArray(customers.items)).toBe(true);
     });
 });
 
-describe('default channel is never gated', () => {
+describe('default Store is never gated', () => {
     class NeverLinkStrategy implements CustomerStoreLinkStrategy {
         canLinkCustomerToStore(): boolean {
             return false;
@@ -279,10 +290,18 @@ describe('default channel is never gated', () => {
         await server.destroy();
     });
 
-    it('still authenticates on the default channel under a never-link strategy', async () => {
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    it('still authenticates on the default Store under a never-link strategy', async () => {
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await shopClient.asUserWithCredentials(email, 'test');
         const { me } = await shopClient.query(MeDocument);
         expect(me?.identifier).toBe(email);
     });
 });
+
+const setProductsStoreListingDocument = graphql(`
+    mutation CustomerStoreLinkSetProductsStoreListing($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
+        }
+    }
+`);

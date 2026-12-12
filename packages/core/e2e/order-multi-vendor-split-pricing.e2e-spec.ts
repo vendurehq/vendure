@@ -16,17 +16,15 @@ import {
     assembleOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from '@vendure/core/dist/service/helpers/order-pricing/order-price-snapshot';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-    assignProductToChannelDocument,
     getTaxRatesListDocument,
     getZonesDocument,
-    updateChannelDocument,
     updateTaxRateDocument,
 } from './graphql/shared-definitions';
 import {
@@ -38,8 +36,8 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
-import { createSellerChannel } from './utils/seller-channel';
 import { listSellerOffers } from './utils/seller-offers';
+import { listProductsInStores, updateDefaultMarket } from './utils/store-catalog-listing';
 
 // registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
 const sellerInput = (input: object) => input as never;
@@ -64,8 +62,6 @@ describe('Multi-vendor split pricing', () => {
             plugins: [MultivendorPlugin.init({ platformFeePercent: 10, platformFeeSKU: 'FEE' })],
         }),
     );
-    let bobsChannel: { id: string; token: string };
-    let alicesChannel: { id: string; token: string };
     let aggregate: Order;
     let sellerOrders: Order[];
 
@@ -77,9 +73,9 @@ describe('Multi-vendor split pricing', () => {
         });
         await adminClient.asSuperAdmin();
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        // Seller Channels copy the price basis of the default Channel
-        await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: true } });
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        // The other Stores copy the price basis of the default Store
+        await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -109,26 +105,27 @@ describe('Multi-vendor split pricing', () => {
         };
         const bob = await register("Bob's Parts", 'Bob', 'bob@bobs-parts.com');
         const alice = await register("Alice's Wares", 'Alice', 'alice@alices-wares.com');
-        // A Channel of each Seller, like the one the plugin gave each Seller before Roles could be
-        // granted on a Seller. Its zone and prices must not apply to the Seller's lines.
-        bobsChannel = await createSellerChannel(adminClient, 'bobs-parts', bob.id);
-        alicesChannel = await createSellerChannel(adminClient, 'alices-wares', alice.id);
-        // Bob's Channel is in the Americas, where the standard rate is set to 0%
+        // A Store for each Seller to sell in, besides the default Store. Its zone must not apply to the
+        // Seller's lines.
+        // Bob's Store is in the Americas, where the standard rate is set to 0%
         const { taxRates } = await adminClient.query(getTaxRatesListDocument, {
             options: { filter: { name: { eq: 'Standard Tax Americas' } } },
         });
         await adminClient.query(updateTaxRateDocument, { input: { id: taxRates.items[0].id, value: 0 } });
         const { zones } = await adminClient.query(getZonesDocument);
         const americas = zones.items.find(z => z.name === 'Americas')!;
-        await adminClient.query(updateChannelDocument, {
-            input: { id: bobsChannel.id, defaultTaxZoneId: americas.id },
-        });
-        await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId: bobsChannel.id, productIds: ['T_1'], priceFactor: 2 },
-        });
-        await adminClient.query(assignProductToChannelDocument, {
-            input: { channelId: alicesChannel.id, productIds: ['T_11'], priceFactor: 1 },
-        });
+        for (const { code, productId, taxZoneId } of [
+            { code: 'bobs-parts', productId: 'T_1', taxZoneId: americas.id },
+            { code: 'alices-wares', productId: 'T_11', taxZoneId: 'T_1' },
+        ]) {
+            const { storeId } = await createStore(adminClient, {
+                code,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: taxZoneId,
+            });
+            await listProductsInStores(adminClient, [productId], [storeId]);
+        }
         const bobsSellerId = await listSellerOffers(server, adminClient, {
             seller: { sellerId: bob.id },
             variantIds: ['T_1'],
@@ -185,11 +182,11 @@ describe('Multi-vendor split pricing', () => {
         const [bobs] = sellerOrders;
         const bobsLine = bobs.lines[0];
         const aggregateLine = aggregate.lines.find(l => l.productVariantId === bobsLine.productVariantId)!;
-        // Bob's Channel prices the variant at twice the price, but the customer paid the aggregate's
+        // Bob's Store has its own zone, but the customer paid the aggregate's
         expect(bobsLine.listPrice).toBe(aggregateLine.listPrice);
         expect(bobsLine.listPriceIncludesTax).toBe(true);
         expect(bobsLine.unitPriceWithTax).toBe(aggregateLine.unitPriceWithTax);
-        // The seller Order is taxed in the aggregate's Market, not in the zone of Bob's Channel
+        // The seller Order is taxed in the aggregate's Market, not in the zone of Bob's Store
         expect(bobs.marketId).toBe(aggregate.marketId);
         expect(aggregateLine.taxRate).toBe(20);
         expect(bobsLine.taxRate).toBe(20);

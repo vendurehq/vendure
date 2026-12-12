@@ -1,12 +1,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode } from '@vendure/common/lib/generated-types';
-import {
-    CreatedStore,
-    createStore,
-    createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
-} from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -16,14 +11,12 @@ import { productOptionGroupFragment } from './graphql/fragments-admin';
 import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
     addOptionGroupToProductDocument,
-    assignProductOptionGroupsToChannelDocument,
     createProductDocument,
     createProductOptionGroupDocument,
     createProductVariantsDocument,
     deleteProductOptionGroupDocument,
     deleteProductVariantDocument,
     removeOptionGroupFromProductDocument,
-    removeProductOptionGroupsFromChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
@@ -513,13 +506,12 @@ describe('ProductOption resolver', () => {
         });
     });
 
-    describe('channels', () => {
+    describe('stores', () => {
         const SECOND_CHANNEL_TOKEN = 'second_channel_token';
-        let secondChannel: CreatedStore;
         let channelGroup: ResultOf<typeof productOptionGroupFragment>;
 
         beforeAll(async () => {
-            secondChannel = await createStore(adminClient, {
+            await createStore(adminClient, {
                 code: 'second-channel',
                 token: SECOND_CHANNEL_TOKEN,
                 defaultLanguageCode: LanguageCode.en,
@@ -545,75 +537,14 @@ describe('ProductOption resolver', () => {
             channelGroup = createProductOptionGroup;
         });
 
-        // A global option group is read by every Store, whatever Channels it is assigned to
-        it('option group created in default channel is visible in second channel', async () => {
+        // A global option group is read by every Store
+        it('option group created in the default Store is visible in the second Store', async () => {
             adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
             const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
                 id: channelGroup.id,
             });
             expect(productOptionGroup?.code).toBe('channel-test-group');
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        });
-
-        it('assignProductOptionGroupsToChannel assigns group to second channel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { assignProductOptionGroupsToChannel } = await adminClient.query(
-                assignProductOptionGroupsToChannelDocument,
-                {
-                    input: {
-                        productOptionGroupIds: [channelGroup.id],
-                        channelId: secondChannel.storeId,
-                    },
-                },
-            );
-            expect(assignProductOptionGroupsToChannel.length).toBe(1);
-            expect(assignProductOptionGroupsToChannel[0].code).toBe('channel-test-group');
-        });
-
-        it('option group is now visible in second channel', async () => {
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
-                id: channelGroup.id,
-            });
-            expect(productOptionGroup).not.toBeNull();
-            expect(productOptionGroup!.code).toBe('channel-test-group');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        });
-
-        it('removeProductOptionGroupsFromChannel removes from second channel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { removeProductOptionGroupsFromChannel } = await adminClient.query(
-                removeProductOptionGroupsFromChannelDocument,
-                {
-                    input: {
-                        productOptionGroupIds: [channelGroup.id],
-                        channelId: secondChannel.storeId,
-                    },
-                },
-            );
-            expect(removeProductOptionGroupsFromChannel.length).toBe(1);
-
-            // The second channel still reads the global group
-            adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-            const { productOptionGroup } = await adminClient.query(getProductOptionGroupDocument, {
-                id: channelGroup.id,
-            });
-            expect(productOptionGroup?.code).toBe('channel-test-group');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        });
-
-        it('prevents removal from default channel', async () => {
-            try {
-                await adminClient.query(removeProductOptionGroupsFromChannelDocument, {
-                    input: {
-                        productOptionGroupIds: [channelGroup.id],
-                        channelId: 'T_1', // default channel
-                    },
-                });
-                expect.unreachable('Should have thrown');
-            } catch (e: any) {
-                expect(e.message).toContain('default Channel');
-            }
         });
     });
 

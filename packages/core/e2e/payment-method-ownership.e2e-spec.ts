@@ -25,12 +25,11 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addItemToOrderDocument } from './graphql/shop-definitions';
-import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
 
 /**
  * PaymentMethods are owned by one Store, and can be restricted to its Markets. This is a suite of
- * its own because it needs a second Channel and Markets, which the PaymentMethod CRUD suite does
+ * its own because it needs a second Store and Markets, which the PaymentMethod CRUD suite does
  * not set up.
  */
 
@@ -93,10 +92,17 @@ const DELETE_MARKET = gql`
         }
     }
 `;
-const ASSIGN = gql`
-    mutation Assign($input: AssignPaymentMethodsToChannelInput!) {
-        assignPaymentMethodsToChannel(input: $input) {
+const CREATE_SHIPPING_METHOD = gql`
+    mutation CreateShippingMethod($input: CreateShippingMethodInput!) {
+        createShippingMethod(input: $input) {
             id
+        }
+    }
+`;
+const SET_PRODUCTS_LISTING = gql`
+    mutation SetProductsListing($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
         }
     }
 `;
@@ -150,14 +156,16 @@ describe('PaymentMethod owners and Market restriction', () => {
             customerCount: 2,
         });
         await adminClient.asSuperAdmin();
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
+                activeScope {
+                    store {
+                        id
+                    }
                 }
             }
         `);
-        defaultStoreId = activeChannel.id;
+        defaultStoreId = activeScope.store.id;
         ({ storeId: storeBId } = await createStore(adminClient, {
             code: 'payment-b',
             token: STORE_B_TOKEN,
@@ -167,17 +175,31 @@ describe('PaymentMethod owners and Market restriction', () => {
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
         }));
-        await adminClient.query(
-            gql`
-                mutation ($input: AssignProductsToChannelInput!) {
-                    assignProductsToChannel(input: $input) {
-                        id
-                    }
-                }
-            `,
-            { input: { productIds: ['T_1'], channelId: storeBId } },
-        );
-        await copyShippingMethodsToStore(adminClient, storeBId);
+        await adminClient.query(SET_PRODUCTS_LISTING, {
+            input: { productIds: ['T_1'], storeIds: [storeBId], status: 'LISTED' },
+        });
+        // A ShippingMethod belongs to the Store it is created in
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
+        await adminClient.query(CREATE_SHIPPING_METHOD, {
+            input: {
+                code: 'store-b-shipping',
+                fulfillmentHandler: 'manual-fulfillment',
+                checker: {
+                    code: 'default-shipping-eligibility-checker',
+                    arguments: [{ name: 'orderMinimum', value: '0' }],
+                },
+                calculator: {
+                    code: 'default-shipping-calculator',
+                    arguments: [
+                        { name: 'rate', value: '500' },
+                        { name: 'includesTax', value: 'auto' },
+                        { name: 'taxRate', value: '0' },
+                    ],
+                },
+                translations: [{ languageCode: LanguageCode.en, name: 'Store B shipping' }],
+            },
+        });
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -185,30 +207,28 @@ describe('PaymentMethod owners and Market restriction', () => {
     });
 
     async function methodCodes(token: string) {
-        shopClient.setChannelToken(token);
+        shopClient.setSalesChannelToken(token);
         const { activePaymentMethods } = await shopClient.query(ACTIVE_METHODS);
         return activePaymentMethods.map((m: any) => m.code);
     }
 
     it('gives a method to the Store it is created in, and hides it from other Stores', async () => {
-        adminClient.setChannelToken(STORE_B_TOKEN);
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
         const { createPaymentMethod } = await adminClient.query(CREATE_METHOD, {
             input: methodInput('b-only', 'b'),
         });
         expect(createPaymentMethod.owner.storeId).toBe(storeBId);
 
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { createPaymentMethod: own } = await adminClient.query(CREATE_METHOD, {
             input: methodInput('shared', 'default'),
         });
         sharedId = own.id;
         expect(own.owner.storeId).toBe(defaultStoreId);
-        // Assigning it to another Store does not make that Store offer it
-        await adminClient.query(ASSIGN, { input: { paymentMethodIds: [sharedId], channelId: storeBId } });
 
         expect(await methodCodes(STORE_B_TOKEN)).toEqual(['b-only']);
         expect(await methodCodes(E2E_DEFAULT_CHANNEL_TOKEN)).toEqual(['shared']);
-        adminClient.setChannelToken(STORE_B_TOKEN);
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
         const { paymentMethods } = await adminClient.query(METHODS);
         expect(paymentMethods.items.map((m: any) => m.code)).toEqual(['b-only']);
         await adminClient.query(
@@ -224,7 +244,7 @@ describe('PaymentMethod owners and Market restriction', () => {
     });
 
     it('offers a restricted method in its Markets only', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const de = await createMarket(adminClient, {
             storeId: defaultStoreId,
             code: 'de',
@@ -256,6 +276,11 @@ describe('PaymentMethod owners and Market restriction', () => {
         // Back to the v3 state: no owner, assigned to both Channels
         const connection = server.app.get(TransactionalConnection);
         await connection.rawConnection
+            .createQueryBuilder()
+            .relation(PaymentMethod, 'channels')
+            .of(Number(sharedId.replace('T_', '')))
+            .add(Number(storeBId.replace('T_', '')));
+        await connection.rawConnection
             .getRepository(PaymentMethod)
             .createQueryBuilder()
             .update()
@@ -282,7 +307,7 @@ describe('PaymentMethod owners and Market restriction', () => {
         expect(channelIds(original)).toEqual([defaultStoreId]);
         expect(channelIds(copy)).toEqual([defaultStoreId, storeBId].sort());
 
-        adminClient.setChannelToken(STORE_B_TOKEN);
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
         const { paymentMethods } = await adminClient.query(METHODS);
         expect(paymentMethods.items.map((m: any) => [m.code, m.owner.storeId])).toEqual([
             ['shared', storeBId],
@@ -298,7 +323,7 @@ describe('PaymentMethod owners and Market restriction', () => {
             [E2E_DEFAULT_CHANNEL_TOKEN, 'default', 0],
             [STORE_B_TOKEN, 'b', 1],
         ] as const) {
-            shopClient.setChannelToken(token);
+            shopClient.setSalesChannelToken(token);
             await shopClient.asAnonymousUser();
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
             await shopClient.query(
@@ -392,7 +417,7 @@ describe('PaymentMethod owners and Market restriction', () => {
     });
 
     it('refunds with the method of the Order Store, not one with the same code', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const connection = server.app.get(TransactionalConnection);
         const payments = await connection.rawConnection
             .getRepository(Payment)

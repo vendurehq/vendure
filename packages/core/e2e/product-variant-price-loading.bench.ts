@@ -1,7 +1,7 @@
 /* eslint-disable no-console */
 /**
- * OSS-1009: measures what a request reads, and how fast it is, as the number of Channels a
- * ProductVariant is assigned to grows. Before v4.0 a variant's prices were an eager relation, so
+ * OSS-1009: measures what a request reads, and how fast it is, as the number of Stores a
+ * ProductVariant is listed in grows. Before v4.0 a variant's prices were an eager relation, so
  * every variant arrived with one price row per Channel.
  *
  * Postgres only, because the rows read come from `pg_stat_statements`. Start Postgres with
@@ -10,7 +10,7 @@
  *   DB=postgres bun run bench -- e2e/product-variant-price-loading.bench.ts
  *
  * To compare two builds, run it once per build of `packages/core/dist`. `BENCH_OUT` writes the
- * results as JSON, `BENCH_CHANNELS` sets the channel counts (default `2,50,200`),
+ * results as JSON, `BENCH_STORES` sets the Store counts (default `2,50,200`),
  * `BENCH_LANGUAGES=<1-4>` adds translations in that many languages (default 1), and
  * `BENCH_DUMP=<file>` appends the three queries which read the most rows for each scenario.
  *
@@ -18,7 +18,7 @@
  */
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
+import { CurrencyCode, LanguageCode, StoreListingStatus } from '@vendure/common/lib/generated-types';
 import { mergeConfig, TransactionalConnection } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import fs from 'fs';
@@ -28,7 +28,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 
-const CHANNEL_COUNTS = (process.env.BENCH_CHANNELS ?? '2,50,200').split(',').map(Number);
+const STORE_COUNTS = (process.env.BENCH_STORES ?? '2,50,200').split(',').map(Number);
 const ROW_SAMPLES = 10;
 const LATENCY_SAMPLES = 50;
 const THROUGHPUT_CLIENTS = 20;
@@ -100,10 +100,10 @@ const ADMIN_VARIANTS = gql`
         }
     }
 `;
-const ASSIGN_PRODUCTS = gql`
-    mutation BenchAssignProducts($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
-            id
+const LIST_PRODUCTS = gql`
+    mutation BenchListProducts($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
         }
     }
 `;
@@ -142,13 +142,6 @@ const SET_ADDRESS = gql`
             ... on Order {
                 id
             }
-        }
-    }
-`;
-const ASSIGN_FACETS = gql`
-    mutation BenchAssignFacets($input: AssignFacetsToChannelInput!) {
-        assignFacetsToChannel(input: $input) {
-            id
         }
     }
 `;
@@ -224,7 +217,7 @@ const PRODUCT_IDS = gql`
 `;
 
 interface ScenarioResult {
-    channels: number;
+    stores: number;
     scenario: string;
     queries: number;
     rows: number;
@@ -243,11 +236,10 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
         }),
     );
     const results: ScenarioResult[] = [];
-    let channelCount = 1;
+    let storeCount = 1;
     let productIds: string[] = [];
-    let facetIds: string[] = [];
-    /** The token of the first Channel created, which the method scenarios run in. */
-    let ownChannelToken: string | undefined;
+    /** The token of the first Store created, which the method scenarios run in. */
+    let ownStoreToken: string | undefined;
 
     const query = (sql: string) => server.app.get(TransactionalConnection).rawConnection.query(sql);
 
@@ -270,7 +262,6 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
         const { products } = await adminClient.query(PRODUCT_IDS);
         productIds = products.items.map((p: { id: string }) => p.id);
         const ids = await adminClient.query(SETUP_IDS);
-        facetIds = ids.facets.items.map((facet: { id: string }) => facet.id);
         // The fixture's variants have no facet values of their own.
         const facetValueIds = ids.facets.items
             .flatMap((facet: { values: Array<{ id: string }> }) => facet.values.map(value => value.id))
@@ -318,10 +309,10 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
         await server.destroy();
     });
 
-    async function growToChannels(target: number) {
-        while (channelCount < target) {
-            const code = `bench-${channelCount}`;
-            ownChannelToken ??= code;
+    async function growToStores(target: number) {
+        while (storeCount < target) {
+            const code = `bench-${storeCount}`;
+            ownStoreToken ??= code;
             const { storeId } = await createStore(adminClient, {
                 code,
                 token: code,
@@ -331,17 +322,13 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(ASSIGN_PRODUCTS, {
-                input: { channelId: storeId, productIds, priceFactor: 1 + channelCount / 100 },
+            await adminClient.query(LIST_PRODUCTS, {
+                input: { storeIds: [storeId], productIds, status: StoreListingStatus.LISTED },
             });
-            // Every Channel offers the same facets, so that the facet values of a variant grow with
-            // the number of Channels too.
-            await adminClient.query(ASSIGN_FACETS, {
-                input: { channelId: storeId, facetIds },
-            });
-            // Each Channel has a shipping and a payment method of its own, as each tenant or seller
-            // would. Created in the Channel, they are also assigned to the default Channel.
-            adminClient.setChannelToken(code);
+            // The facets of the fixture are global, so every Store reads them. Each Store has a
+            // shipping and a payment method of its own, as each tenant or seller would. They are
+            // created in the Store, which owns them.
+            adminClient.setSalesChannelToken(code);
             await adminClient.query(CREATE_SHIPPING_METHOD, {
                 input: {
                     code: `${code}-shipping`,
@@ -371,8 +358,8 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
                     translations: [{ languageCode: LanguageCode.en, name: `${code} payment` }],
                 },
             });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            channelCount++;
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            storeCount++;
         }
     }
 
@@ -449,16 +436,16 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
         const rows = await measureRows(run);
         const latency = await measureLatency(run);
         const requestsPerSecond = throughput ? await measureThroughput(throughput) : undefined;
-        results.push({ channels: channelCount, scenario, ...rows, ...latency, requestsPerSecond });
+        results.push({ stores: storeCount, scenario, ...rows, ...latency, requestsPerSecond });
     }
 
-    for (const target of CHANNEL_COUNTS) {
+    for (const target of STORE_COUNTS) {
         it(
-            `measures with ${target} channels`,
+            `measures with ${target} Stores`,
             async () => {
-                await growToChannels(target);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                await growToStores(target);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await shopClient.asAnonymousUser();
 
                 const detail = await shopClient.query(PRODUCT_DETAIL);
@@ -473,24 +460,23 @@ describe.skipIf(process.env.DB !== 'postgres')('ProductVariant price loading ben
                 await shopClient.query(ADD_ITEM, { id: 'T_2' });
                 await record('Shop: activeOrder (2 lines)', () => shopClient.query(ACTIVE_ORDER));
                 await record('Shop: addItemToOrder', () => shopClient.query(ADD_ITEM, { id: 'T_3' }));
-                // The default Channel holds every method, so the methods are checked out in a Channel
-                // of its own.
-                if (!ownChannelToken) {
-                    throw new Error('The method scenarios need at least 2 channels (BENCH_CHANNELS)');
+                // The methods are checked out in a Store of its own, which owns them.
+                if (!ownStoreToken) {
+                    throw new Error('The method scenarios need at least 2 Stores (BENCH_STORES)');
                 }
-                shopClient.setChannelToken(ownChannelToken);
+                shopClient.setSalesChannelToken(ownStoreToken);
                 await shopClient.asAnonymousUser();
                 await shopClient.query(ADD_ITEM, { id: 'T_1' });
                 await shopClient.query(SET_ADDRESS, {
                     input: { streetLine1: '1 Bench St', countryCode: 'GB' },
                 });
-                await record('Shop (own channel): eligibleShippingMethods', () =>
+                await record('Shop (own Store): eligibleShippingMethods', () =>
                     shopClient.query(ELIGIBLE_SHIPPING),
                 );
-                await record('Shop (own channel): eligiblePaymentMethods', () =>
+                await record('Shop (own Store): eligiblePaymentMethods', () =>
                     shopClient.query(ELIGIBLE_PAYMENT),
                 );
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
                 await record('Admin: productVariants (100)', () => adminClient.query(ADMIN_VARIANTS));
             },

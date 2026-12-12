@@ -29,7 +29,6 @@ import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { shippingMethodFragment } from './graphql/fragments-admin';
 import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
-    assignProductVariantToChannelDocument,
     createPromotionDocument,
     createShippingMethodDocument,
     deleteShippingMethodDocument,
@@ -48,6 +47,7 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
+import { listVariantsInStores } from './utils/store-catalog-listing';
 
 /** A payment provider which takes a while to answer. */
 const slowPaymentMethod = new PaymentMethodHandler({
@@ -108,7 +108,7 @@ const activeShippingMethodsGuard: ErrorResultGuard<
     NonNullable<Array<ResultOf<typeof getActiveShippingMethodsDocument>['activeShippingMethods']>>
 > = createErrorResultGuard(input => input.length > 0);
 
-/** The id of the Store of the default Channel, which has the same id. */
+/** The id of the Store which a new install starts with. */
 const DEFAULT_STORE_ID = 'T_1';
 
 describe('ShippingMethod resolver', () => {
@@ -144,8 +144,8 @@ describe('ShippingMethod resolver', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -654,16 +654,11 @@ describe('ShippingMethod resolver', () => {
             });
             shippingMethodId = createShippingMethod.id;
 
-            await adminClient.query(assignProductVariantToChannelDocument, {
-                input: {
-                    channelId: storeId,
-                    productVariantIds: ['T_1'],
-                },
-            });
+            await listVariantsInStores(adminClient, ['T_1'], [storeId]);
         });
 
         it('recalculates active orders when the shipping method moves to another Store', async () => {
-            shopClient.setChannelToken(STORE_TOKEN);
+            shopClient.setSalesChannelToken(STORE_TOKEN);
             try {
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, {
@@ -687,14 +682,14 @@ describe('ShippingMethod resolver', () => {
                 expect(orderAfter!.total).toBe(orderAfter!.subTotal);
                 expect(orderAfter!.totalWithTax).toBe(orderAfter!.subTotalWithTax);
             } finally {
-                shopClient.setChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken('e2e-default-channel');
             }
         });
 
         // OSS-1828: the price of an Order in ArrangingPayment is frozen
         it('leaves an order in ArrangingPayment alone when its shipping method moves', async () => {
             await moveShippingMethod(shippingMethodId, storeId);
-            shopClient.setChannelToken(STORE_TOKEN);
+            shopClient.setSalesChannelToken(STORE_TOKEN);
             try {
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
@@ -719,7 +714,7 @@ describe('ShippingMethod resolver', () => {
                 expect(after!.shipping).toBe(500);
                 expect(after!.totalWithTax).toBe(before!.totalWithTax);
             } finally {
-                shopClient.setChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken('e2e-default-channel');
             }
         });
 
@@ -727,7 +722,7 @@ describe('ShippingMethod resolver', () => {
             try {
                 await moveShippingMethod(shippingMethodId, storeId);
 
-                adminClient.setChannelToken(STORE_TOKEN);
+                adminClient.setSalesChannelToken(STORE_TOKEN);
                 await adminClient.query(createPaymentMethodForShippingTestDocument, {
                     input: {
                         code: testSuccessfulPaymentMethod.code,
@@ -741,9 +736,9 @@ describe('ShippingMethod resolver', () => {
                         },
                     },
                 });
-                adminClient.setChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken('e2e-default-channel');
 
-                shopClient.setChannelToken(STORE_TOKEN);
+                shopClient.setSalesChannelToken(STORE_TOKEN);
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, {
                     productVariantId: 'T_1',
@@ -773,7 +768,7 @@ describe('ShippingMethod resolver', () => {
 
                 await moveShippingMethod(shippingMethodId, DEFAULT_STORE_ID);
 
-                adminClient.setChannelToken(STORE_TOKEN);
+                adminClient.setSalesChannelToken(STORE_TOKEN);
                 const { order } = await adminClient.query(getOrderDocument, {
                     id: (completedOrder as { id: string }).id,
                 });
@@ -781,8 +776,8 @@ describe('ShippingMethod resolver', () => {
                 expect(order!.shippingLines[0].shippingMethod?.id).toBe(shippingMethodId);
                 expect(order!.shippingLines[0].shippingMethod?.name).toBe('Channel Test Method');
             } finally {
-                shopClient.setChannelToken('e2e-default-channel');
-                adminClient.setChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken('e2e-default-channel');
             }
         });
 
@@ -795,7 +790,7 @@ describe('ShippingMethod resolver', () => {
             async () => {
                 try {
                     await moveShippingMethod(shippingMethodId, storeId);
-                    adminClient.setChannelToken(STORE_TOKEN);
+                    adminClient.setSalesChannelToken(STORE_TOKEN);
                     await adminClient.query(createPaymentMethodForShippingTestDocument, {
                         input: {
                             code: slowPaymentMethod.code,
@@ -804,9 +799,9 @@ describe('ShippingMethod resolver', () => {
                             handler: { code: slowPaymentMethod.code, arguments: [] },
                         },
                     });
-                    adminClient.setChannelToken('e2e-default-channel');
+                    adminClient.setSalesChannelToken('e2e-default-channel');
 
-                    shopClient.setChannelToken(STORE_TOKEN);
+                    shopClient.setSalesChannelToken(STORE_TOKEN);
                     await shopClient.asAnonymousUser();
                     await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
                     await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
@@ -833,15 +828,15 @@ describe('ShippingMethod resolver', () => {
                     ]);
                     expect((paidOrder as { state: string }).state).toBe('PaymentSettled');
 
-                    adminClient.setChannelToken(STORE_TOKEN);
+                    adminClient.setSalesChannelToken(STORE_TOKEN);
                     const { order } = await adminClient.query(getOrderDocument, {
                         id: (paidOrder as { id: string }).id,
                     });
                     expect(order!.shippingLines).toHaveLength(1);
                     expect(order!.shipping).toBe(500);
                 } finally {
-                    shopClient.setChannelToken('e2e-default-channel');
-                    adminClient.setChannelToken('e2e-default-channel');
+                    shopClient.setSalesChannelToken('e2e-default-channel');
+                    adminClient.setSalesChannelToken('e2e-default-channel');
                 }
             },
         );
@@ -910,11 +905,7 @@ describe('ShippingMethod resolver', () => {
             gbpMethodId = await createMethod('gbp-method', 'GBP Method', gbpStoreId);
             secondMethodId = await createMethod('second-method', 'Second Method', secondStoreId);
             rollbackMethodId = await createMethod(ROLLBACK_METHOD_CODE, 'Rollback Method', secondStoreId);
-            for (const channelId of [gbpStoreId, secondStoreId]) {
-                await adminClient.query(assignProductVariantToChannelDocument, {
-                    input: { channelId, productVariantIds: ['T_1'] },
-                });
-            }
+            await listVariantsInStores(adminClient, ['T_1'], [gbpStoreId, secondStoreId]);
 
             // Simulate a mid-removal failure to prove the transaction rolls back.
             const eventBus = server.app.get(EventBus);
@@ -934,7 +925,7 @@ describe('ShippingMethod resolver', () => {
         });
 
         async function createActiveOrder(channelToken: string, shippingMethodId: string) {
-            shopClient.setChannelToken(channelToken);
+            shopClient.setSalesChannelToken(channelToken);
             await shopClient.asAnonymousUser();
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
             await shopClient.query(setShippingMethodDocument, { id: [shippingMethodId] });
@@ -952,7 +943,7 @@ describe('ShippingMethod resolver', () => {
 
                 await moveShippingMethod(secondMethodId, DEFAULT_STORE_ID);
 
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 for (const orderId of [orderA.id, orderB.id]) {
                     const { order } = await adminClient.query(getOrderDocument, { id: orderId });
                     expect(order!.shippingLines).toHaveLength(0);
@@ -960,8 +951,8 @@ describe('ShippingMethod resolver', () => {
                     expect(order!.total).toBe(order!.subTotal);
                 }
             } finally {
-                shopClient.setChannelToken('e2e-default-channel');
-                adminClient.setChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken('e2e-default-channel');
                 // Restore the owner for later tests.
                 await moveShippingMethod(secondMethodId, secondStoreId);
             }
@@ -979,20 +970,20 @@ describe('ShippingMethod resolver', () => {
                 // (USD) Store: recalculation must still use the order's GBP currency.
                 await moveShippingMethod(gbpMethodId, DEFAULT_STORE_ID);
 
-                adminClient.setChannelToken(GBP_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(GBP_CHANNEL_TOKEN);
                 const { order: gbpAfter } = await adminClient.query(getOrderDocument, { id: gbpOrder.id });
                 expect(gbpAfter!.shippingLines).toHaveLength(0);
                 expect(gbpAfter!.shipping).toBe(0);
                 expect(gbpAfter!.total).toBe(gbpAfter!.subTotal);
                 expect(gbpAfter!.currencyCode).toBe(CurrencyCode.GBP);
 
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 const { order: usdAfter } = await adminClient.query(getOrderDocument, { id: usdOrder.id });
                 expect(usdAfter!.shippingLines).toHaveLength(1);
                 expect(usdAfter!.shipping).toBe(500);
             } finally {
-                shopClient.setChannelToken('e2e-default-channel');
-                adminClient.setChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken('e2e-default-channel');
             }
         });
 
@@ -1002,7 +993,7 @@ describe('ShippingMethod resolver', () => {
                 const methodId = await createMethod('promo-method', 'Promo Method', secondStoreId);
 
                 // The promotion is only active in the Store it is created in.
-                adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 await adminClient.query(createPromotionDocument, {
                     input: {
                         enabled: true,
@@ -1019,9 +1010,9 @@ describe('ShippingMethod resolver', () => {
                         ],
                     },
                 });
-                adminClient.setChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken('e2e-default-channel');
 
-                shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 await shopClient.asAnonymousUser();
                 await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
                 await shopClient.query(setShippingMethodDocument, { id: [methodId] });
@@ -1034,7 +1025,7 @@ describe('ShippingMethod resolver', () => {
 
                 await moveShippingMethod(methodId, DEFAULT_STORE_ID);
 
-                shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 const { activeOrder: after } = await shopClient.query(getActiveOrderDocument);
                 expect(after!.shippingLines).toHaveLength(0);
                 expect(after!.shipping).toBe(0);
@@ -1042,8 +1033,8 @@ describe('ShippingMethod resolver', () => {
                 expect(after!.subTotal).toBe(discountedSubTotal);
                 expect(after!.total).toBe(after!.subTotal);
             } finally {
-                shopClient.setChannelToken('e2e-default-channel');
-                adminClient.setChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken('e2e-default-channel');
             }
         });
 
@@ -1055,21 +1046,21 @@ describe('ShippingMethod resolver', () => {
                 await expect(moveShippingMethod(rollbackMethodId, DEFAULT_STORE_ID)).rejects.toThrow();
 
                 // The rolled-back transaction must leave the order untouched.
-                shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
                 const { activeOrder } = await shopClient.query(getActiveOrderDocument);
                 expect(activeOrder!.shippingLines).toHaveLength(1);
                 expect(activeOrder!.shippingLines[0].shippingMethod?.id).toBe(rollbackMethodId);
                 expect(activeOrder!.shipping).toBe(500);
             } finally {
-                shopClient.setChannelToken('e2e-default-channel');
-                adminClient.setChannelToken('e2e-default-channel');
+                shopClient.setSalesChannelToken('e2e-default-channel');
+                adminClient.setSalesChannelToken('e2e-default-channel');
             }
         });
     });
 
     /** Gives the ShippingMethod a new owner Store, as the global admin of the default Store. */
     async function moveShippingMethod(id: string, storeId: string) {
-        adminClient.setChannelToken('e2e-default-channel');
+        adminClient.setSalesChannelToken('e2e-default-channel');
         await adminClient.query(updateShippingMethodDocument, {
             input: { id, owner: { kind: OwnerKind.STORE, storeId }, translations: [] },
         });

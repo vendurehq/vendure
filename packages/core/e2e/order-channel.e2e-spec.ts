@@ -17,7 +17,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { ResultOf } from './graphql/graphql-admin';
 import { graphql, FragmentOf as ShopFragmentOf } from './graphql/graphql-shop';
 import {
-    assignProductToChannelDocument,
     getCustomerListDocument,
     getOrdersListDocument,
     getProductWithVariantsDocument,
@@ -32,8 +31,9 @@ import {
     testOrderFragment,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
-describe('Channelaware orders', () => {
+describe('Store-aware orders', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
     const SECOND_CHANNEL_TOKEN = 'second_channel_token';
     const THIRD_CHANNEL_TOKEN = 'third_channel_token';
@@ -51,7 +51,7 @@ describe('Channelaware orders', () => {
         });
         await adminClient.asSuperAdmin();
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         const { customers } = await adminClient.query(getCustomerListDocument, {
             options: { take: 1 },
@@ -59,7 +59,7 @@ describe('Channelaware orders', () => {
         customerUser = customers.items[0];
         await shopClient.asUserWithCredentials(customerUser.emailAddress, 'test');
 
-        await createStore(adminClient, {
+        const { storeId: secondStoreId } = await createStore(adminClient, {
             code: 'second-channel',
             token: SECOND_CHANNEL_TOKEN,
             defaultLanguageCode: LanguageCode.en,
@@ -69,7 +69,7 @@ describe('Channelaware orders', () => {
             defaultTaxZoneId: 'T_1',
         });
 
-        await createStore(adminClient, {
+        const { storeId: thirdStoreId } = await createStore(adminClient, {
             code: 'third-channel',
             token: THIRD_CHANNEL_TOKEN,
             defaultLanguageCode: LanguageCode.en,
@@ -85,12 +85,7 @@ describe('Channelaware orders', () => {
             })
         ).product!;
 
-        await adminClient.query(assignProductToChannelDocument, {
-            input: {
-                channelId: 'T_2',
-                productIds: [product1.id],
-            },
-        });
+        await listProductsInStores(adminClient, [product1.id], [secondStoreId]);
 
         product2 = (
             await adminClient.query(getProductWithVariantsDocument, {
@@ -98,12 +93,7 @@ describe('Channelaware orders', () => {
             })
         ).product!;
 
-        await adminClient.query(assignProductToChannelDocument, {
-            input: {
-                channelId: 'T_3',
-                productIds: [product2.id],
-            },
-        });
+        await listProductsInStores(adminClient, [product2.id], [thirdStoreId]);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -120,8 +110,8 @@ describe('Channelaware orders', () => {
         input => !!input.lines,
     );
 
-    it('creates order on current channel', async () => {
-        shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+    it('creates order on current Store', async () => {
+        shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
             productVariantId: product1!.variants[0].id,
             quantity: 1,
@@ -135,13 +125,13 @@ describe('Channelaware orders', () => {
         order1Id = addItemToOrder.id;
     });
 
-    it('sets active order to null when switching channel', async () => {
-        shopClient.setChannelToken(THIRD_CHANNEL_TOKEN);
+    it('sets active order to null when switching Store', async () => {
+        shopClient.setSalesChannelToken(THIRD_CHANNEL_TOKEN);
         const result = await shopClient.query(getActiveOrderDocument);
         expect(result.activeOrder).toBeNull();
     });
 
-    it('creates new order on current channel when already active order on other channel', async () => {
+    it('creates new order on current Store when already active order on other Store', async () => {
         const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
             productVariantId: product2!.variants[0].id,
             quantity: 1,
@@ -155,52 +145,52 @@ describe('Channelaware orders', () => {
         order2Id = addItemToOrder.id;
     });
 
-    it('goes back to most recent active order when switching channel', async () => {
-        shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+    it('goes back to most recent active order when switching Store', async () => {
+        shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         const { activeOrder } = await shopClient.query(getActiveOrderDocument);
         activeOrderGuard.assertSuccess(activeOrder);
         expect(activeOrder.id).toBe(order1Id);
     });
 
-    it('returns null when requesting order from other channel', async () => {
+    it('returns null when requesting order from other Store', async () => {
         const result = await shopClient.query(getOrderShopDocument, {
             id: order2Id,
         });
         expect(result.order).toBeNull();
     });
 
-    it('returns order when requesting order from correct channel', async () => {
+    it('returns order when requesting order from correct Store', async () => {
         const result = await shopClient.query(getOrderShopDocument, {
             id: order1Id,
         });
         expect(result.order!.id).toBe(order1Id);
     });
 
-    it('returns all orders on default channel', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    it('returns all orders on default Store', async () => {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const result = await adminClient.query(getOrdersListDocument);
         expect(result.orders.items.map(o => o.id).sort()).toEqual([order1Id, order2Id]);
     });
 
-    it('returns only channel specific orders when on other than default channel', async () => {
-        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+    it('returns only Store specific orders when on other than default Store', async () => {
+        adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         const result = await adminClient.query(getOrdersListDocument);
         expect(result.orders.items.map(o => o.id)).toEqual([order1Id]);
     });
 
-    it('loads the translations and the Channel prices of the variants on the order lines', async () => {
+    it('loads the translations and the Store prices of the variants on the order lines', async () => {
         if (!product1) {
             throw new Error('The product was not loaded');
         }
         const [variant1, variant2] = product1.variants;
-        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         await adminClient.query(updateProductVariantsDocument, {
             input: [
                 { id: variant1.id, prices: [{ currencyCode: CurrencyCode.GBP, price: 1111 }] },
                 { id: variant2.id, prices: [{ currencyCode: CurrencyCode.GBP, price: 2222 }] },
             ],
         });
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await adminClient.query(updateProductDocument, {
             input: {
                 id: product1.id,
@@ -216,7 +206,7 @@ describe('Channelaware orders', () => {
             })),
         });
 
-        shopClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
         const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
             productVariantId: variant2.id,
             quantity: 1,

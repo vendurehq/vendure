@@ -14,7 +14,6 @@ import {
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     EventBus,
     Order,
@@ -32,6 +31,7 @@ import {
     ErrorResultGuard,
     SimpleGraphQLClient,
     createErrorResultGuard,
+    createMarket,
     createTestEnvironment,
 } from '@vendure/testing';
 import path from 'path';
@@ -77,7 +77,6 @@ import {
     settlePaymentDocument,
     settleRefundDocument,
     transitFulfillmentDocument,
-    updateChannelDocument,
     updateOrderNoteDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
@@ -99,7 +98,7 @@ import {
     transitionToStateDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-import { currencyMarketCode } from './utils/currency-market';
+import { currencyMarketCode, DEFAULT_STORE_CODE } from './utils/currency-market';
 import { addPaymentToOrder, proceedToArrangingPayment, sortById } from './utils/test-order-utils';
 
 describe('Orders resolver', () => {
@@ -2599,7 +2598,7 @@ describe('Orders resolver', () => {
                         new Surcharge({
                             description: 'Loyalty discount',
                             listPrice: -500,
-                            listPriceIncludesTax: event.ctx.channel.pricesIncludeTax,
+                            listPriceIncludesTax: event.ctx.requireMarket().pricesIncludeTax,
                             taxLines: [],
                             sku: '',
                             order: event.order,
@@ -2646,7 +2645,7 @@ describe('Orders resolver', () => {
 
         it('returns the order unchanged if it is already in the Market', async () => {
             const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
-                marketCode: DEFAULT_CHANNEL_CODE,
+                marketCode: DEFAULT_STORE_CODE,
             });
             expect(
                 (setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>).currencyCode,
@@ -2654,12 +2653,12 @@ describe('Orders resolver', () => {
         });
 
         it('lists the lines which have no price in the new Market, and changes nothing', async () => {
-            // A GBP Market in the default Channel's Store
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: 'T_1',
-                    availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP],
-                },
+            // A GBP Market in the default Store
+            await createMarket(adminClient, {
+                code: gbpMarketCode,
+                currencyCode: CurrencyCode.GBP,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
             });
             await adminClient.query(updateProductVariantsDocument, {
                 input: [{ id: 'T_2', prices: [{ currencyCode: CurrencyCode.GBP, price: 2000 }] }],
@@ -2725,7 +2724,7 @@ describe('Orders resolver', () => {
 
         it('moves back, and prices the lines in the first Market again', async () => {
             const { setOrderMarket } = await shopClient.query(setOrderMarketDocument, {
-                marketCode: DEFAULT_CHANNEL_CODE,
+                marketCode: DEFAULT_STORE_CODE,
             });
             const moved = setOrderMarket as Extract<SetOrderMarketResult, { currencyCode: unknown }>;
             expect(moved.currencyCode).toBe('USD');

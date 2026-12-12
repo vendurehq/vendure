@@ -128,15 +128,13 @@ describe('FastImporterService resolver', () => {
         const connection = server.app.get(TransactionalConnection).rawConnection;
         const seller = await connection.getRepository(Seller).save(new Seller({ name: 'Import seller' }));
         // The Seller's stock is recorded in a location which it owns
-        await connection
-            .getRepository(StockLocation)
-            .save(
-                new StockLocation({
-                    name: 'Import seller warehouse',
-                    description: '',
-                    ownerSellerId: seller.id,
-                }),
-            );
+        await connection.getRepository(StockLocation).save(
+            new StockLocation({
+                name: 'Import seller warehouse',
+                description: '',
+                ownerSellerId: seller.id,
+            }),
+        );
         const sellerList = await connection.getRepository(PriceList).save(
             new PriceList({
                 name: 'Import seller USD',

@@ -6,7 +6,6 @@ import { DEFAULT_APIKEY_HEADER_KEY } from '@vendure/common/lib/shared-constants'
 import {
     CACHED_SESSION_USER_SHAPE_VERSION,
     CachedSession,
-    ChannelService,
     ConfigService,
     CustomerStoreLinkService,
     DefaultCachePlugin,
@@ -33,11 +32,23 @@ import {
     getAdministratorsDocument,
     getCustomerListDocument,
     getProductListDocument,
-    MeDocument,
     removeRolesFromUserDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
 import { globalScope, storeScope } from './utils/role-scope';
+
+const MeDocument = graphql(`
+    query SessionCacheMe {
+        me {
+            identifier
+            scopes {
+                stores {
+                    storeId
+                }
+            }
+        }
+    }
+`);
 
 /**
  * Permission changes take effect on the next request of a live session. The
@@ -140,6 +151,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
 
             const A = 'T_1';
             let B_TOKEN: string;
+            let B_STORE_ID: string;
             let catalogRoleId: string;
             let adminReaderRoleId: string;
             let productId: string;
@@ -173,7 +185,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 });
                 await adminClient.asSuperAdmin();
 
-                ({ token: B_TOKEN } = await createStore(adminClient, {
+                ({ token: B_TOKEN, storeId: B_STORE_ID } = await createStore(adminClient, {
                     code: 'channel-b',
                     token: 'channel-b-token',
                     defaultLanguageCode: LanguageCode.en,
@@ -346,14 +358,14 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 // Store existed back, so that the check below reads it. Its active Store, Market
                 // and SalesChannel are the new Store's already, or the visit would re-serialize the
                 // session.
-                const laterScope = await server.app
-                    .get(ChannelService)
-                    .getStoreMirror(undefined, laterStoreId);
+                const laterCtx = await server.app
+                    .get(RequestContextService)
+                    .create({ apiType: 'admin', channelOrToken: laterStore.token });
                 const reinstated: CachedSession = {
                     ...cachedBefore,
-                    activeStoreId: laterScope.store?.id,
-                    activeMarketId: laterScope.market?.id,
-                    activeSalesChannelId: laterScope.salesChannel?.id,
+                    activeStoreId: laterCtx.store?.id,
+                    activeMarketId: laterCtx.market?.id,
+                    activeSalesChannelId: laterCtx.salesChannel?.id,
                 };
                 await cache.set(reinstated);
 
@@ -383,7 +395,7 @@ describe('Role assignment changes reach live sessions with each session cache', 
                 shopClient.setChannelToken(B_TOKEN);
 
                 const { me } = await shopClient.query(MeDocument);
-                expect(me?.channels.map(c => c.token)).toContain(B_TOKEN);
+                expect(me?.scopes.stores.map(s => s.storeId)).toContain(B_STORE_ID);
             });
 
             it('unlinking the customer from the store is effective on the next request', async () => {
@@ -391,11 +403,13 @@ describe('Role assignment changes reach live sessions with each session cache', 
                     options: { take: 1 },
                 });
                 const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-                const channelService = server.app.get(ChannelService);
-                const channelB = await channelService.getChannelFromToken(B_TOKEN);
                 await server.app
                     .get(CustomerStoreLinkService)
-                    .unlinkFromStore(ctx, customers.items[0].id.replace('T_', ''), channelB.id);
+                    .unlinkFromStore(
+                        ctx,
+                        customers.items[0].id.replace('T_', ''),
+                        B_STORE_ID.replace('T_', ''),
+                    );
 
                 // The eviction runs after the transaction commits, so allow it a moment
                 let denied = false;

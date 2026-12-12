@@ -2,16 +2,12 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, JobState } from '@vendure/common/lib/generated-types';
 import { ConfigService, DefaultJobQueuePlugin, mergeConfig } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createMarket, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { PluginWithJobQueue } from './fixtures/test-plugins/with-job-queue';
-import {
-    cancelJobDocument,
-    getRunningJobsDocument,
-    updateChannelDocument,
-} from './graphql/shared-definitions';
+import { cancelJobDocument, getRunningJobsDocument } from './graphql/shared-definitions';
 import { pollUntil } from './utils/poll-until';
 
 describe('JobQueue', () => {
@@ -46,8 +42,10 @@ describe('JobQueue', () => {
         });
         await adminClient.asSuperAdmin();
         // A Market in JPY, for a job enqueued in another currency than the default Market's
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.JPY] },
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: '__default_channel__-jpy',
+            currencyCode: CurrencyCode.JPY,
         });
         await sleep(1000);
     }, TEST_SETUP_TIMEOUT_MS);
@@ -185,25 +183,23 @@ describe('JobQueue', () => {
         return JSON.parse(await response.text());
     }
 
-    // The default Channel and the default CustomerPool are the first rows of the test database.
-    // The Store and SalesChannel mirror the Channel with its id. The job runs in the JPY Market.
+    // The default Store, its SalesChannel and the default CustomerPool are the first rows of the
+    // test database. The job runs in the JPY Market.
     it('rebuilds the scope, language and currency of a job with a serialized context', async () => {
         const result = await runCtxJob('ctx');
 
-        expect(result.channelId).toBe(1);
         expect(result.storeId).toBe(1);
         expect(result.marketCode).toBe('__default_channel__-jpy');
         expect(result.salesChannelId).toBe(1);
         expect(result.storeCode).toBe('__default_channel__');
-        // The job was enqueued in the default Channel, which stands for the global scope
+        // The job was enqueued in a global context of the default Store
         expect(result.isGlobal).toBe(true);
         // The job data carries the pool id, and RequestContextService.deserialize() the full rows
         expect(result.serializedPoolId).toBe(1);
         expect(result.poolId).toBe(1);
         expect(result.poolCode).toBe('default');
-        expect(result.salesChannelToken).toBe(result.defaultChannelToken);
-        // Not the Channel defaults: the job keeps the language and currency it was enqueued with
-        expect(result.channelDefaultCurrencyCode).not.toBe('JPY');
+        expect(result.salesChannelToken).toBe(E2E_DEFAULT_CHANNEL_TOKEN);
+        // Not the defaults of the Store: the job keeps the language and currency it was enqueued with
         expect(result.languageCode).toBe('fr');
         expect(result.fullLanguageCode).toBe('fr');
         expect(result.currencyCode).toBe('JPY');
@@ -214,9 +210,8 @@ describe('JobQueue', () => {
     it('rebuilds the scope and language of a job with a context serialized before v4.0', async () => {
         const result = await runCtxJob('ctx-old-shape');
 
-        expect(result.channelId).toBe(1);
         expect(result.storeId).toBe(1);
-        // The scope built from the Channel has no Market, as its id can't be known without a query.
+        // The scope built from the serialized context has no Market, as its id can't be known without a query.
         // RequestContextService.deserialize() loads it.
         expect(result.marketId).toBeUndefined();
         expect(result.fullMarketId).toBe(1);
@@ -224,18 +219,18 @@ describe('JobQueue', () => {
         expect(result.salesChannelId).toBeUndefined();
         expect(result.fullSalesChannelId).toBe(1);
         expect(result.storeCode).toBe('__default_channel__');
-        // The job was enqueued in the default Channel, which stands for the global scope
+        // The job was enqueued in a global context of the default Store
         expect(result.isGlobal).toBe(true);
-        // The scope built from the Channel has no pool; the full rows have it
+        // The scope built from the serialized context has no pool; the full rows have it
         expect(result.serializedPoolId).toBeUndefined();
         expect(result.poolId).toBe(1);
         expect(result.poolCode).toBe('default');
-        expect(result.salesChannelToken).toBe(result.defaultChannelToken);
+        expect(result.salesChannelToken).toBe(E2E_DEFAULT_CHANNEL_TOKEN);
         expect(result.languageCode).toBe('fr');
         expect(result.fullLanguageCode).toBe('fr');
-        // v3.8 did not serialize the currency, so the Channel default applies
-        expect(result.currencyCode).toBe(result.channelDefaultCurrencyCode);
-        expect(result.fullCurrencyCode).toBe(result.channelDefaultCurrencyCode);
+        // v3.8 did not serialize the currency, so the currency of the default Market applies
+        expect(result.currencyCode).toBe('USD');
+        expect(result.fullCurrencyCode).toBe('USD');
     });
 
     // https://github.com/vendure-ecommerce/vendure/issues/4112

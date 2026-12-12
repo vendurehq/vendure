@@ -15,7 +15,6 @@ import {
     ListingStatus,
     ProductStore,
     ProductStoreEvent,
-    StockLocationStore,
     TransactionalConnection,
 } from '@vendure/core';
 import {
@@ -169,10 +168,8 @@ const productStoreIdsDocument = graphql(`
 
 const setGlobalCatalogDocument = graphql(`
     mutation StoreListingSetGlobalCatalog($id: ID!, $globalCatalog: StoreGlobalCatalog!) {
-        updateChannel(input: { id: $id, globalCatalog: $globalCatalog }) {
-            ... on Channel {
-                id
-            }
+        updateStore(input: { id: $id, globalCatalog: $globalCatalog }) {
+            id
         }
     }
 `);
@@ -236,7 +233,7 @@ describe('Store listing API', () => {
         });
 
         // An administrator of the SELECTED Store only, with a Role that Store owns
-        adminClient.setChannelToken('listing-selected');
+        adminClient.setSalesChannelToken('listing-selected');
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
                 code: 'listing-selected-editor',
@@ -244,7 +241,7 @@ describe('Store listing API', () => {
                 permissions: [Permission.ReadCatalog, Permission.UpdateCatalog],
             },
         });
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await adminClient.query(createAdministratorDocument, {
             input: {
                 ...storeAdmin,
@@ -309,7 +306,7 @@ describe('Store listing API', () => {
         });
 
         it('a Store context reads only its own Store', async () => {
-            adminClient.setChannelToken('listing-all');
+            adminClient.setSalesChannelToken('listing-all');
             try {
                 const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
                     productId,
@@ -317,7 +314,7 @@ describe('Store listing API', () => {
                 expect(productStoreListings.totalItems).toBe(1);
                 expect(productStoreListings.items.map(i => i.storeCode)).toEqual(['listing-all']);
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
         });
 
@@ -393,12 +390,12 @@ describe('Store listing API', () => {
         afterAll(() => {
             adminClient.setSellerHeader(undefined);
             adminClient.setStoreHeader(undefined);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         it("reads the Stores of the Seller's Listings without a Store, in any status", async () => {
             const { acme, megaMart, outlet } = marketplace;
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setSellerHeader(acme.id);
             const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
                 productId: sellerProductId,
@@ -417,7 +414,7 @@ describe('Store listing API', () => {
 
         it('reads only its Store in a Store', async () => {
             const { acme, megaMart } = marketplace;
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setSellerHeader(acme.id);
             adminClient.setStoreHeader(megaMart.id);
             const { productStoreListings } = await adminClient.query(productStoreListingsDocument, {
@@ -427,7 +424,7 @@ describe('Store listing API', () => {
         });
 
         it('reads no Store of another Seller', async () => {
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setSellerHeader(marketplace.bolt.id);
             adminClient.setStoreHeader(undefined);
             await assertThrowsWithMessage(
@@ -441,7 +438,7 @@ describe('Store listing API', () => {
 
         it('creates a PENDING Listing in a Store without a Store header', async () => {
             const { acme, bolt } = marketplace;
-            adminClient.setChannelToken(null);
+            adminClient.setSalesChannelToken(null);
             adminClient.setSellerHeader(acme.id);
             adminClient.setStoreHeader(undefined);
             const { createListing } = await adminClient.query(createListingDocument, {
@@ -469,7 +466,7 @@ describe('Store listing API', () => {
             const { acme, bolt } = marketplace;
             adminClient.setSellerHeader(undefined);
             adminClient.setStoreHeader(undefined);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             const { createProduct: storeProduct } = await adminClient.query(createProductDocument, {
                 input: {
@@ -534,7 +531,7 @@ describe('Store listing API', () => {
 
             try {
                 await adminClient.asUserWithCredentials(email, 'secret');
-                adminClient.setChannelToken(null);
+                adminClient.setSalesChannelToken(null);
                 adminClient.setSellerHeader(acme.id);
                 adminClient.setStoreHeader(undefined);
 
@@ -577,7 +574,7 @@ describe('Store listing API', () => {
             } finally {
                 adminClient.setSellerHeader(undefined);
                 adminClient.setStoreHeader(undefined);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await adminClient.asSuperAdmin();
             }
         });
@@ -586,7 +583,7 @@ describe('Store listing API', () => {
             const { acme } = marketplace;
             adminClient.setSellerHeader(undefined);
             adminClient.setStoreHeader(undefined);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             // Approve Acme's own Listing in selectedStore so RequestContextService allows setStoreHeader(selectedStoreId)
             const ownListingRow = await repository(Listing).findOneByOrFail({
@@ -674,7 +671,7 @@ describe('Store listing API', () => {
 
             try {
                 await adminClient.asUserWithCredentials('acme-seller-only@test.com', 'secret');
-                adminClient.setChannelToken(null);
+                adminClient.setSalesChannelToken(null);
                 adminClient.setSellerHeader(acme.id);
 
                 // Store without an APPROVED Listing rejects the Store header with ForbiddenError
@@ -736,7 +733,7 @@ describe('Store listing API', () => {
             } finally {
                 adminClient.setSellerHeader(undefined);
                 adminClient.setStoreHeader(undefined);
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await adminClient.asSuperAdmin();
             }
         });
@@ -947,26 +944,34 @@ describe('Store listing API', () => {
         });
 
         it('assigns StockLocations to Stores and removes them', async () => {
-            const storesOfLocation = async () =>
-                (
-                    await server.app
-                        .get(TransactionalConnection)
-                        .rawConnection.getRepository(StockLocationStore)
-                        .findBy({ stockLocationId: 1 })
-                )
-                    .map(row => `T_${row.storeId}`)
-                    .sort();
+            const stockLocationsDocument = graphql(`
+                query StoreListingStockLocations {
+                    stockLocations {
+                        items {
+                            id
+                        }
+                    }
+                }
+            `);
+            // A Store reads the StockLocations it owns or has been assigned
+            const seenIn = async (token: string) => {
+                adminClient.setSalesChannelToken(token);
+                const { stockLocations } = await adminClient.query(stockLocationsDocument);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                return stockLocations.items.some(l => l.id === 'T_1');
+            };
+            expect(await seenIn('listing-selected')).toBe(false);
             const { assignStockLocationsToStores } = await adminClient.query(assignStockLocationsDocument, {
                 input: { stockLocationIds: ['T_1'], storeIds: [selectedStoreId, allStoreId] },
             });
             expect(assignStockLocationsToStores.map(l => l.id)).toEqual(['T_1']);
-            expect(await storesOfLocation()).toEqual(expect.arrayContaining([selectedStoreId, allStoreId]));
+            expect(await seenIn('listing-selected')).toBe(true);
+            expect(await seenIn('listing-all')).toBe(true);
             await adminClient.query(removeStockLocationsDocument, {
                 input: { stockLocationIds: ['T_1'], storeIds: [selectedStoreId] },
             });
-            const after = await storesOfLocation();
-            expect(after).not.toContain(selectedStoreId);
-            expect(after).toContain(allStoreId);
+            expect(await seenIn('listing-selected')).toBe(false);
+            expect(await seenIn('listing-all')).toBe(true);
         });
     });
 
@@ -983,12 +988,12 @@ describe('Store listing API', () => {
                     status: StoreListingStatus.LISTED,
                 },
             });
-            adminClient.setChannelToken('listing-selected');
+            adminClient.setSalesChannelToken('listing-selected');
             await adminClient.asUserWithCredentials(storeAdmin.emailAddress, storeAdmin.password);
         });
 
         afterAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
         });
 
@@ -1003,7 +1008,7 @@ describe('Store listing API', () => {
             expect(await setStatus(StoreListingStatus.LISTED)).toEqual([StoreListingStatus.LISTED]);
         });
 
-        // As for assignProductsToChannel, the Products must be visible in the context's Store
+        // The Products must be visible in the context's Store
         it('ignores a Product which their Store does not have', async () => {
             const { setProductsStoreListing } = await adminClient.query(setProductsStoreListingDocument, {
                 input: {
@@ -1095,7 +1100,7 @@ describe('Store listing API', () => {
         const productEditor = { emailAddress: 'selected-product-editor@test.com', password: 'test' };
 
         beforeAll(async () => {
-            adminClient.setChannelToken('listing-selected');
+            adminClient.setSalesChannelToken('listing-selected');
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
                     code: 'listing-selected-product-editor',
@@ -1103,7 +1108,7 @@ describe('Store listing API', () => {
                     permissions: [Permission.ReadProduct, Permission.UpdateProduct],
                 },
             });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.query(createAdministratorDocument, {
                 input: {
                     ...productEditor,
@@ -1119,12 +1124,12 @@ describe('Store listing API', () => {
                     status: StoreListingStatus.LISTED,
                 },
             });
-            adminClient.setChannelToken('listing-selected');
+            adminClient.setSalesChannelToken('listing-selected');
             await adminClient.asUserWithCredentials(productEditor.emailAddress, productEditor.password);
         });
 
         afterAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
         });
 

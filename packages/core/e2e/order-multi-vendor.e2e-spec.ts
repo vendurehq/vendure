@@ -159,7 +159,7 @@ describe('Multi-vendor orders', () => {
         });
         await adminClient.asSuperAdmin();
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -194,12 +194,10 @@ describe('Multi-vendor orders', () => {
         expect(await owned(StockLocation)).toBe(1);
         expect(await owned(PriceList)).toBe(1);
         expect(await owned(ShippingMethod)).toBe(1);
-        // A Seller's shipping method is in no Channel
         const method = await connection
             .getRepository(ShippingMethod)
-            .findOneOrFail({ where: { ownerSellerId: sellerId }, relations: { channels: true } });
+            .findOneOrFail({ where: { ownerSellerId: sellerId } });
         expect(method.code).toBe('bobs-parts-shipping');
-        expect(method.channels).toEqual([]);
 
         // The Sellers sell existing variants of the shop's catalog in the default Store
         bobsParts = { sellerId: bob.id, variantIds: ['T_1', 'T_2', 'T_3', 'T_4'] };

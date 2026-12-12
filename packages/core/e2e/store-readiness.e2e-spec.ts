@@ -9,16 +9,24 @@ import {
     OrderLine,
     Seller,
     ShippingLine,
-    StockLocation,
+    StockLocationStore,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import {
+    createMarket,
+    createStore,
+    createTestEnvironment,
+    E2E_DEFAULT_CHANNEL_TOKEN,
+} from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
+import { DEFAULT_STORE_CODE } from './utils/currency-market';
 import { storeScope } from './utils/role-scope';
+
+const SECOND_STORE_TOKEN = 'second-token';
 
 interface Finding {
     code: string;
@@ -36,6 +44,22 @@ interface Report {
     ready: boolean;
     findings: Finding[];
 }
+
+const UPDATE_MARKET = gql`
+    mutation ($input: UpdateMarketInput!) {
+        updateMarket(input: $input) {
+            id
+        }
+    }
+`;
+
+const DELETE_MARKET = gql`
+    mutation ($id: ID!) {
+        deleteMarket(id: $id) {
+            result
+        }
+    }
+`;
 
 const STORE_READINESS = gql`
     query StoreReadiness($channelIds: [ID!]) {
@@ -102,11 +126,11 @@ describe('storeReadiness', () => {
                 }
             }
         `);
-        const activeChannel = activeScope.store;
+        const activeStore = activeScope.store;
         expect(finding).toMatchObject({
             severity: 'ERROR',
             dashboardUrl: '/payment-methods',
-            channelId: activeChannel.id,
+            channelId: activeStore.id,
         });
         expect(finding?.fixes.map(fix => fix.path[0])).toEqual([
             'admin_list_payment_options',
@@ -247,7 +271,7 @@ describe('storeReadiness', () => {
         ).toBe(false);
     });
 
-    it('reports a tax-inclusive channel whose default tax zone has no zone rate for a tax category', async () => {
+    it('reports a tax-inclusive Market whose default tax zone has no zone rate for a tax category', async () => {
         const { activeScope } = await adminClient.query(gql`
             query {
                 activeScope {
@@ -255,6 +279,7 @@ describe('storeReadiness', () => {
                         id
                     }
                     market {
+                        id
                         defaultTaxZone {
                             id
                             members {
@@ -265,8 +290,9 @@ describe('storeReadiness', () => {
                 }
             }
         `);
-        const activeChannel = { id: activeScope.store.id, defaultTaxZone: activeScope.market.defaultTaxZone };
-        const defaultTaxZone = activeChannel.defaultTaxZone;
+        const activeStoreId = activeScope.store.id;
+        const defaultMarketId = activeScope.market.id;
+        const defaultTaxZone = activeScope.market.defaultTaxZone;
         const { createTaxCategory } = await adminClient.query(
             gql`
                 mutation ($input: CreateTaxCategoryInput!) {
@@ -297,15 +323,8 @@ describe('storeReadiness', () => {
                 }
             }
         `;
-        const UPDATE_CHANNEL = gql`
-            mutation ($input: UpdateChannelInput!) {
-                updateChannel(input: $input) {
-                    ... on Channel {
-                        id
-                    }
-                }
-            }
-        `;
+        const setPricesIncludeTax = (pricesIncludeTax: boolean) =>
+            adminClient.query(UPDATE_MARKET, { input: { id: defaultMarketId, pricesIncludeTax } });
         const CREATE_TAX_RATE = gql`
             mutation ($input: CreateTaxRateInput!) {
                 createTaxRate(input: $input) {
@@ -331,9 +350,7 @@ describe('storeReadiness', () => {
             // Prices that exclude tax need no rate on the default tax zone.
             expect(await inclusiveFindings()).toEqual([]);
 
-            await adminClient.query(UPDATE_CHANNEL, {
-                input: { id: activeChannel.id, pricesIncludeTax: true },
-            });
+            await setPricesIncludeTax(true);
             const report = await check();
             // The tax rate check leaves this zone to the tax-inclusive check, so the report has one
             // finding and one fix for it, not two zone rates to create.
@@ -344,7 +361,7 @@ describe('storeReadiness', () => {
             const [finding] = forCategory;
             expect(finding).toMatchObject({
                 severity: 'ERROR',
-                channelId: activeChannel.id,
+                channelId: activeStoreId,
                 zoneId: defaultTaxZone.id,
                 dashboardUrl: '/tax-rates',
             });
@@ -379,9 +396,7 @@ describe('storeReadiness', () => {
             });
             expect(await inclusiveFindings()).toEqual([]);
         } finally {
-            await adminClient.query(UPDATE_CHANNEL, {
-                input: { id: activeChannel.id, pricesIncludeTax: false },
-            });
+            await setPricesIncludeTax(false);
             await adminClient.query(UPDATE_VARIANT, {
                 input: [{ id: variant.id, taxCategoryId: variant.taxCategory.id }],
             });
@@ -476,7 +491,7 @@ describe('storeReadiness', () => {
         );
     });
 
-    it('reports a channel currency that has no variant prices', async () => {
+    it('reports a Market currency that has no variant prices', async () => {
         const { activeScope } = await adminClient.query(gql`
             query {
                 activeScope {
@@ -486,49 +501,22 @@ describe('storeReadiness', () => {
                 }
             }
         `);
-        const activeChannel = activeScope.store;
-        await adminClient.query(
-            gql`
-                mutation ($input: UpdateChannelInput!) {
-                    updateChannel(input: $input) {
-                        ... on Channel {
-                            id
-                        }
-                    }
-                }
-            `,
-            {
-                input: {
-                    id: activeChannel.id,
-                    availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR],
-                },
-            },
-        );
+        const activeStore = activeScope.store;
+        const eurMarket = await createMarket(adminClient, {
+            storeId: activeStore.id,
+            code: 'readiness-eur',
+            currencyCode: CurrencyCode.EUR,
+        });
         try {
             const report = await check();
             const findings = report.findings.filter(f => f.code === 'store.channel.missing-prices');
             // The EUR Market lacks EUR prices. The USD Market sells in USD only, so it lacks none.
             expect(findings).toHaveLength(1);
-            expect(findings[0]).toMatchObject({ severity: 'ERROR', channelId: activeChannel.id });
+            expect(findings[0]).toMatchObject({ severity: 'ERROR', channelId: activeStore.id });
             expect(findings[0].message).toContain('EUR');
-            const eurMarket = await server.app
-                .get(TransactionalConnection)
-                .rawConnection.getRepository(Market)
-                .findOneByOrFail({ storeId: 1, currencyCode: CurrencyCode.EUR });
             expect(findings[0].message).toContain(`in EUR in market "${eurMarket.code}",`);
         } finally {
-            await adminClient.query(
-                gql`
-                    mutation ($input: UpdateChannelInput!) {
-                        updateChannel(input: $input) {
-                            ... on Channel {
-                                id
-                            }
-                        }
-                    }
-                `,
-                { input: { id: activeChannel.id, availableCurrencyCodes: [CurrencyCode.USD] } },
-            );
+            await adminClient.query(DELETE_MARKET, { id: eurMarket.id });
         }
     });
 
@@ -715,7 +703,7 @@ describe('storeReadiness', () => {
                 }
             }
         `);
-        const activeChannel = activeScope.store;
+        const activeStore = activeScope.store;
 
         async function createList(
             name: string,
@@ -732,7 +720,7 @@ describe('storeReadiness', () => {
                 `,
                 {
                     input: {
-                        owner: { kind: 'STORE', storeId: activeChannel.id },
+                        owner: { kind: 'STORE', storeId: activeStore.id },
                         name,
                         code: name,
                         currencyCode: CurrencyCode.USD,
@@ -973,7 +961,7 @@ describe('storeReadiness', () => {
         `);
         const { storeId } = await createStore(adminClient, {
             code: 'second',
-            token: 'second-token',
+            token: SECOND_STORE_TOKEN,
             defaultLanguageCode: LanguageCode.en,
             currencyCode: CurrencyCode.USD,
             pricesIncludeTax: false,
@@ -990,19 +978,18 @@ describe('storeReadiness', () => {
     });
 
     it('shows a channel administrator only their channel, and not the superadmin password', async () => {
-        const { channels } = await adminClient.query(gql`
+        const { stores } = await adminClient.query(gql`
             query {
-                channels {
+                stores {
                     items {
                         id
                         code
-                        token
                     }
                 }
             }
         `);
-        const second = channels.items.find((c: { code: string }) => c.code === 'second');
-        const defaultChannel = channels.items.find((c: { code: string }) => c.code !== 'second');
+        const second = stores.items.find((c: { code: string }) => c.code === 'second');
+        const defaultStore = stores.items.find((c: { code: string }) => c.code === DEFAULT_STORE_CODE);
         const { createRole } = await adminClient.query(
             gql`
                 mutation ($input: CreateRoleInput!) {
@@ -1038,7 +1025,7 @@ describe('storeReadiness', () => {
             },
         );
         await adminClient.asUserWithCredentials('second@example.test', 'test');
-        adminClient.setChannelToken(second.token);
+        adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
         try {
             const report = await check();
             const channelIds = new Set(
@@ -1050,9 +1037,9 @@ describe('storeReadiness', () => {
             const payment = report.findings.find(f => f.code === 'store.channel.no-payment-method');
             expect(payment?.fixes[0].path).toEqual(['admin_list_payment_options']);
 
-            await expect(check([defaultChannel.id])).rejects.toThrow(/not currently authorized/);
+            await expect(check([defaultStore.id])).rejects.toThrow(/not currently authorized/);
         } finally {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asSuperAdmin();
         }
     });
@@ -1067,7 +1054,7 @@ describe('storeReadiness', () => {
             'admin_list_payment_options',
             'admin_create_payment_method',
         ]);
-        expect(payment?.fixes[0].input).toEqual({ channelToken: 'second-token' });
+        expect(payment?.fixes[0].input).toEqual({ channelToken: SECOND_STORE_TOKEN });
     });
 
     it('reports the gaps of each further Market of a Store', async () => {
@@ -1105,28 +1092,20 @@ describe('storeReadiness', () => {
                 }
             }
         `);
-        const assignment = { stockLocationIds: [createStockLocation.id], channelId: storeId };
-        // The channel keeps the first location, so it still has stock after the removal below.
-        await adminClient.query(
-            gql`
-                mutation ($input: AssignStockLocationsToChannelInput!) {
-                    assignStockLocationsToChannel(input: $input) {
-                        id
-                    }
+        const ASSIGN_STOCK_LOCATIONS = gql`
+            mutation ($input: StockLocationsToStoresInput!) {
+                assignStockLocationsToStores(input: $input) {
+                    id
                 }
-            `,
-            { input: { stockLocationIds: [stockLocations.items[0].id], channelId: storeId } },
-        );
-        await adminClient.query(
-            gql`
-                mutation ($input: AssignStockLocationsToChannelInput!) {
-                    assignStockLocationsToChannel(input: $input) {
-                        id
-                    }
-                }
-            `,
-            { input: assignment },
-        );
+            }
+        `;
+        // The Store keeps the first location, so it still has stock after the removal below.
+        await adminClient.query(ASSIGN_STOCK_LOCATIONS, {
+            input: { stockLocationIds: [stockLocations.items[0].id], storeIds: [storeId] },
+        });
+        await adminClient.query(ASSIGN_STOCK_LOCATIONS, {
+            input: { stockLocationIds: [createStockLocation.id], storeIds: [storeId] },
+        });
         await adminClient.query(
             gql`
                 mutation ($input: CreateMarketInput!) {
@@ -1137,7 +1116,6 @@ describe('storeReadiness', () => {
             `,
             {
                 input: {
-                    // The Store of a Channel has the Channel's id
                     storeId,
                     code: 'incomplete',
                     currencyCode: CurrencyCode.EUR,
@@ -1156,15 +1134,13 @@ describe('storeReadiness', () => {
         ]);
 
         // Without the assignment, the Market's only location is no longer one of the Store's.
-        // removeStockLocationsFromChannel() refuses this while the Market's list names the
-        // location, so the assignment is removed as a v3 server or a direct write would.
+        // removeStockLocationsFromStores() refuses this while the Market's list names the location,
+        // so the row is removed as a direct write would.
         const decode = (id: string) => Number(id.replace('T_', ''));
         await server.app
             .get(TransactionalConnection)
-            .rawConnection.createQueryBuilder()
-            .relation(StockLocation, 'channels')
-            .of(decode(createStockLocation.id))
-            .remove(decode(storeId));
+            .rawConnection.getRepository(StockLocationStore)
+            .delete({ stockLocationId: decode(createStockLocation.id), storeId: decode(storeId) });
         const stock = (await marketFindings()).find(f => f.code === 'store.market.no-stock-location');
         expect(stock).toMatchObject({ severity: 'ERROR', channelId: storeId });
         expect(stock?.message).toContain('Market "incomplete"');
@@ -1190,7 +1166,7 @@ describe('storeReadiness', () => {
                 }
             }
         `);
-        const activeChannel = activeScope.store;
+        const activeStore = activeScope.store;
         await adminClient.query(
             gql`
                 mutation ($input: CreateAdministratorInput!) {
@@ -1205,7 +1181,7 @@ describe('storeReadiness', () => {
                     lastName: 'Admin',
                     emailAddress: 'catalog@example.test',
                     password: 'test',
-                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(activeChannel.id) }],
+                    roleAssignments: [{ roleId: createRole.id, scope: storeScope(activeStore.id) }],
                 },
             },
         );
