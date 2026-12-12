@@ -61,12 +61,9 @@ class TestController implements OnModuleInit {
                     poolId: fullCtx.pool?.id,
                     poolCode: fullCtx.pool?.code,
                     salesChannelToken: fullCtx.salesChannel?.token,
-                    defaultChannelToken: fullCtx.channel.token,
-                    channelDefaultCurrencyCode: fullCtx.channel.defaultCurrencyCode,
                     fullLanguageCode: fullCtx.languageCode,
                     currencyCode: ctx.currencyCode,
                     fullCurrencyCode: fullCtx.currencyCode,
-                    channelId: ctx.channelId,
                     storeId: ctx.storeId,
                     marketId: ctx.market?.id,
                     marketCode: ctx.market?.code,
@@ -101,7 +98,7 @@ class TestController implements OnModuleInit {
      * the job data has the shape written before the Store, Market and SalesChannel were added.
      */
     private async runCtxJob(oldShape: boolean) {
-        // Not the Channel defaults, so that the job shows it keeps what it was enqueued with
+        // Not the defaults of the Store, so that the job shows it keeps what it was enqueued with
         const ctx = await this.requestContextService.create({
             apiType: 'admin',
             languageCode: LanguageCode.fr,

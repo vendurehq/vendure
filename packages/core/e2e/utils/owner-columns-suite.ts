@@ -1,7 +1,6 @@
 import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode } from '@vendure/common/lib/generated-types';
 import {
-    Channel,
     ID,
     ListQueryBuilder,
     RequestContext,
@@ -17,7 +16,6 @@ import {
     getMissingOwnerCheckQueries,
 } from '@vendure/core/dist/connection/owner-metadata';
 import { logSchemaChanges } from '@vendure/core/dist/migrate';
-import { writeStoreMirror } from '@vendure/core/dist/service/helpers/store-mirror/store-mirror';
 import { createStore, createTestEnvironment } from '@vendure/testing';
 import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -28,7 +26,16 @@ import {
     TestOwnedChild,
     TestOwnedThing,
 } from '../fixtures/test-plugins/owner-columns-test-plugin';
-import { createChannelDocument, deleteChannelDocument } from '../graphql/shared-definitions';
+import { graphql } from '../graphql/graphql-admin';
+
+const deleteStoreDocument = graphql(`
+    mutation OwnerColumnsDeleteStore($id: ID!) {
+        deleteStore(id: $id) {
+            result
+            message
+        }
+    }
+`);
 
 const CHECK_VIOLATION = /check constraint|constraint .* failed/i;
 const UNIQUE_VIOLATION = /unique|duplicate/i;
@@ -71,7 +78,6 @@ export function describeOwnerColumnsSuite(options: {
                 defaultShippingZoneId: zoneId,
                 defaultTaxZoneId: zoneId,
             });
-            // Each Channel is mirrored into a Store
             const stores = await dataSource.getRepository(Store).find({ order: { code: 'ASC' } });
             expect(stores).toHaveLength(2);
             [storeA, storeB] = stores.map(store => store.id);
@@ -352,7 +358,7 @@ export function describeOwnerColumnsSuite(options: {
                 expect(await dataSource.getRepository(Store).countBy({ id: storeB })).toBe(1);
             });
 
-            it("deleteChannel returns NOT_DELETED while the Channel's Store owns entities", async () => {
+            it('deleteStore returns NOT_DELETED while the Store owns entities', async () => {
                 const encode = (id: ID) => (uuid ? String(id) : `T_${String(id)}`);
                 const zone = await dataSource.getRepository('Zone').findOneByOrFail({});
                 const { storeId: owningStoreId } = await createStore(adminClient, {
@@ -367,17 +373,17 @@ export function describeOwnerColumnsSuite(options: {
                 const store = await dataSource.getRepository(Store).findOneByOrFail({ code: 'owning-store' });
                 const thing = await saveThing('owned-by-deleted', { ownerStoreId: store.id });
 
-                const { deleteChannel } = await adminClient.query(deleteChannelDocument, {
+                const { deleteStore } = await adminClient.query(deleteStoreDocument, {
                     id: owningStoreId,
                 });
-                expect(deleteChannel.result).toBe('NOT_DELETED');
-                expect(deleteChannel.message).toBe(
+                expect(deleteStore.result).toBe('NOT_DELETED');
+                expect(deleteStore.message).toBe(
                     `The Channel cannot be deleted because it still owns rows in ${dataSource.getMetadata(TestOwnedThing).tableName}`,
                 );
                 expect(await dataSource.getRepository(Store).countBy({ id: store.id })).toBe(1);
 
                 await dataSource.getRepository(TestOwnedThing).delete(thing.id);
-                const { deleteChannel: retry } = await adminClient.query(deleteChannelDocument, {
+                const { deleteStore: retry } = await adminClient.query(deleteStoreDocument, {
                     id: owningStoreId,
                 });
                 expect(retry.result).toBe('DELETED');
@@ -409,61 +415,13 @@ export function describeOwnerColumnsSuite(options: {
                 ).toEqual([]);
             });
 
-            it('writeStoreMirror() keeps an orphaned Store which owns entities, and names their table', async () => {
-                const encode = (id: ID) => (uuid ? String(id) : `T_${String(id)}`);
-                const zone = await dataSource.getRepository('Zone').findOneByOrFail({});
-                const createTestChannel = (code: string) =>
-                    adminClient.query(createChannelDocument, {
-                        input: {
-                            code,
-                            token: `${code}-token`,
-                            defaultLanguageCode: LanguageCode.en,
-                            defaultCurrencyCode: CurrencyCode.USD,
-                            pricesIncludeTax: false,
-                            defaultShippingZoneId: encode(zone.id as ID),
-                            defaultTaxZoneId: encode(zone.id as ID),
-                        },
-                    });
-                await createTestChannel('orphan-owner');
-                const orphan = await dataSource
-                    .getRepository(Store)
-                    .findOneByOrFail({ code: 'orphan-owner' });
-                const thing = await saveThing('owned-by-orphan', { ownerStoreId: orphan.id });
-                // Deleting the Channel row directly, as a v3 server would, leaves its Store behind.
-                await dataSource.getRepository(Channel).delete(orphan.id);
-                await createTestChannel('orphan-taker');
-                const taker = await dataSource
-                    .getRepository(Channel)
-                    .findOneByOrFail({ code: 'orphan-taker' });
-
-                const warnings: string[] = [];
-                // A Channel which takes the orphan's code. Its own Store cannot take the code while the
-                // orphan holds it, so the write fails, and the transaction undoes the rename.
-                await expect(
-                    dataSource.transaction(async manager => {
-                        await manager.getRepository(Channel).update(taker.id, { code: 'orphan-owner' });
-                        await writeStoreMirror(manager, [taker.id], {
-                            warn: message => warnings.push(message),
-                        });
-                    }),
-                ).rejects.toThrow();
-
-                expect(await dataSource.getRepository(Store).countBy({ id: orphan.id })).toBe(1);
-                expect(warnings).toHaveLength(1);
-                expect(warnings[0]).toContain(`Kept the Store ${String(orphan.id)}`);
-                expect(warnings[0]).toContain(
-                    `still owns rows in ${dataSource.getMetadata(TestOwnedThing).tableName}`,
-                );
-                await dataSource.getRepository(TestOwnedThing).delete(thing.id);
-            });
-
             it('SellerService.delete() returns NOT_DELETED while the Seller owns entities', async () => {
                 const sellers = dataSource.getRepository(Seller);
                 const seller = await sellers.save(new Seller({ name: 'Owning Seller' }));
                 const thing = await saveThing('owned-by-seller', { ownerSellerId: seller.id });
                 const sellerService = server.app.get(SellerService);
                 // A ctx without a request does not translate, so this one echoes the key and the
-                // variables. The deleteChannel test above checks the English message.
+                // variables. The deleteStore test above checks the English message.
                 const translatingCtx = new RequestContext({
                     apiType: 'admin',
                     channel: ctx.channel,

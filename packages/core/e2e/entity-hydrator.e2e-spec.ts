@@ -2,11 +2,9 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     ActiveOrderService,
     Asset,
-    ChannelService,
     EntityHydrator,
     mergeConfig,
     Order,
@@ -28,7 +26,7 @@ import {
     TreeEntity,
 } from './fixtures/test-plugins/hydration-test-plugin';
 import { FragmentOf, graphql } from './graphql/graphql-shop';
-import { updateChannelDocument } from './graphql/shared-definitions';
+import { updateProductDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     setShippingMethodDocument,
@@ -228,7 +226,7 @@ describe('Entity hydration', () => {
 
     // https://github.com/vendurehq/vendure/issues/1284
     it('hydrates custom field relations', async () => {
-        await adminClient.query(updateChannelDocument, {
+        await adminClient.query(updateProductDocument, {
             input: {
                 id: 'T_1',
                 customFields: {
@@ -237,16 +235,19 @@ describe('Entity hydration', () => {
             },
         });
 
-        const { hydrateChannel } = await adminClient.query(getHydratedChannelDocument, {
-            id: 'T_1',
-        });
+        const { hydrateProductWithCustomFieldRelation } = await adminClient.query(
+            getHydratedProductCustomFieldRelationDocument,
+            {
+                id: 'T_1',
+            },
+        );
 
-        expect(hydrateChannel.customFields.thumb).toBeDefined();
-        expect(hydrateChannel.customFields.thumb.id).toBe('T_2');
+        expect(hydrateProductWithCustomFieldRelation.customFields.thumb).toBeDefined();
+        expect(hydrateProductWithCustomFieldRelation.customFields.thumb.id).toBe('T_2');
     });
 
     it('hydrates a nested custom field', async () => {
-        await adminClient.query(updateChannelDocument, {
+        await adminClient.query(updateProductDocument, {
             input: {
                 id: 'T_1',
                 customFields: {
@@ -255,19 +256,19 @@ describe('Entity hydration', () => {
             },
         });
 
-        const { hydrateChannelWithNestedRelation } = await adminClient.query(
-            getHydratedChannelNestedDocument,
+        const { hydrateProductWithNestedRelation } = await adminClient.query(
+            getHydratedProductNestedDocument,
             {
                 id: 'T_1',
             },
         );
 
-        expect(hydrateChannelWithNestedRelation.customFields.additionalConfig).toBeDefined();
+        expect(hydrateProductWithNestedRelation.customFields.additionalConfig).toBeDefined();
     });
 
     // https://github.com/vendurehq/vendure/issues/2682
     it('hydrates a nested custom field where the first level is null', async () => {
-        await adminClient.query(updateChannelDocument, {
+        await adminClient.query(updateProductDocument, {
             input: {
                 id: 'T_1',
                 customFields: {
@@ -276,14 +277,14 @@ describe('Entity hydration', () => {
             },
         });
 
-        const { hydrateChannelWithNestedRelation } = await adminClient.query(
-            getHydratedChannelNestedDocument,
+        const { hydrateProductWithNestedRelation } = await adminClient.query(
+            getHydratedProductNestedDocument,
             {
                 id: 'T_1',
             },
         );
 
-        expect(hydrateChannelWithNestedRelation.customFields.additionalConfig).toBeNull();
+        expect(hydrateProductWithNestedRelation.customFields.additionalConfig).toBeNull();
     });
 
     // https://github.com/vendurehq/vendure/issues/2013
@@ -305,26 +306,20 @@ describe('Entity hydration', () => {
                 quantity: 1,
             });
             orderResultGuard.assertSuccess(addItemToOrder);
-            const channel = await server.app.get(ChannelService).getDefaultChannel();
             // This is ugly, but in our real life example we use a CTX constructed by Vendure
             const internalOrderId = +addItemToOrder.id.replace(/^\D+/g, '');
-            // With the Channel's Store, Market and SalesChannel, which pricing needs
-            const ctx = await server.app.get(RequestContextService).forChannel(
-                new RequestContext({
-                    channel,
-                    authorizedAsOwnerOnly: true,
-                    apiType: 'shop',
-                    isAuthorized: true,
-                    session: {
-                        activeOrderId: internalOrderId,
-                        activeChannelId: 1,
-                        user: {
-                            id: 2,
-                        },
-                    } as any,
-                }),
-                channel,
-            );
+            // With the Store, Market and SalesChannel, which pricing needs
+            const ctx = await server.app.get(RequestContextService).create({
+                apiType: 'shop',
+                authorizedAsOwnerOnly: true,
+                isAuthorized: true,
+                session: {
+                    activeOrderId: internalOrderId,
+                    user: {
+                        id: 2,
+                    },
+                } as any,
+            });
             order = await server.app.get(ActiveOrderService).getActiveOrder(ctx, undefined);
             await server.app.get(EntityHydrator).hydrate(ctx, order!, {
                 relations: ['lines.productVariant'],
@@ -502,11 +497,11 @@ describe('Entity hydration', () => {
             const hydrator = server.app.get(EntityHydrator);
 
             await hydrator.hydrate(ctx, order, { relations: ['shippingLines.shippingMethod'] });
-            await hydrator.hydrate(ctx, order, { relations: ['shippingLines.shippingMethod.channels'] });
+            await hydrator.hydrate(ctx, order, { relations: ['shippingLines.shippingMethod.ownerStore'] });
 
-            expect(order.shippingLines[0].shippingMethod.channels.map(c => c.code)).toEqual([
-                DEFAULT_CHANNEL_CODE,
-            ]);
+            expect(order.shippingLines[0].shippingMethod.ownerStore.id).toBe(
+                order.shippingLines[0].shippingMethod.ownerStoreId,
+            );
         });
     });
 
@@ -557,7 +552,7 @@ describe('Entity hydration', () => {
      * https://github.com/vendurehq/vendure/issues/2899
      */
     it('Hydrates properties with very long names', async () => {
-        await adminClient.query(updateChannelDocument, {
+        await adminClient.query(updateProductDocument, {
             input: {
                 id: 'T_1',
                 customFields: {
@@ -566,15 +561,15 @@ describe('Entity hydration', () => {
             },
         });
 
-        const { hydrateChannelWithVeryLongPropertyName } = await adminClient.query(
-            getHydratedChannelLongAliasDocument,
+        const { hydrateProductWithVeryLongPropertyName } = await adminClient.query(
+            getHydratedProductLongAliasDocument,
             {
                 id: 'T_1',
             },
         );
 
         const entity = (
-            hydrateChannelWithVeryLongPropertyName.customFields.additionalConfig as AdditionalConfig
+            hydrateProductWithVeryLongPropertyName.customFields.additionalConfig as AdditionalConfig
         ).treeEntity[0];
         const child = entity.childrenPropertyWithAVeryLongNameThatExceedsPostgresLimitsEasilyByItself[0];
         expect(child.image1).toBeDefined();
@@ -590,7 +585,7 @@ describe('Entity hydration', () => {
      * limit, so only the postgres and mysql runs exercise the regression.
      */
     it('hydrates a relation custom field with a very long name', async () => {
-        await adminClient.query(updateChannelDocument, {
+        await adminClient.query(updateProductDocument, {
             input: {
                 id: 'T_1',
                 customFields: {
@@ -600,14 +595,14 @@ describe('Entity hydration', () => {
             },
         });
 
-        const { hydrateChannelWithLongCustomFieldName } = await adminClient.query(
-            getHydratedChannelLongCustomFieldNameDocument,
+        const { hydrateProductWithLongCustomFieldName } = await adminClient.query(
+            getHydratedProductLongCustomFieldNameDocument,
             {
                 id: 'T_1',
             },
         );
 
-        const customFields = hydrateChannelWithLongCustomFieldName.customFields;
+        const customFields = hydrateProductWithLongCustomFieldName.customFields;
         expect(customFields.additionalConfig.id).toBe('T_1');
         expect(customFields.additionalConfigWithAVeryLongPropertyName.id).toBe('T_1');
         expect(customFields.additionalConfigWithAVeryLongPropertyName.backgroundImage).toBeDefined();
@@ -699,26 +694,26 @@ const getHydratedOrderQuantitiesDocument = graphql(`
     }
 `);
 
-const getHydratedChannelDocument = graphql(`
-    query GetHydratedChannel($id: ID!) {
-        hydrateChannel(id: $id)
+const getHydratedProductCustomFieldRelationDocument = graphql(`
+    query GetHydratedProductCustomFieldRelation($id: ID!) {
+        hydrateProductWithCustomFieldRelation(id: $id)
     }
 `);
 
-const getHydratedChannelNestedDocument = graphql(`
-    query GetHydratedChannelNested($id: ID!) {
-        hydrateChannelWithNestedRelation(id: $id)
+const getHydratedProductNestedDocument = graphql(`
+    query GetHydratedProductNested($id: ID!) {
+        hydrateProductWithNestedRelation(id: $id)
     }
 `);
 
-const getHydratedChannelLongAliasDocument = graphql(`
-    query GetHydratedChannelNested($id: ID!) {
-        hydrateChannelWithVeryLongPropertyName(id: $id)
+const getHydratedProductLongAliasDocument = graphql(`
+    query GetHydratedProductLongAlias($id: ID!) {
+        hydrateProductWithVeryLongPropertyName(id: $id)
     }
 `);
 
-const getHydratedChannelLongCustomFieldNameDocument = graphql(`
-    query GetHydratedChannelLongCustomFieldName($id: ID!) {
-        hydrateChannelWithLongCustomFieldName(id: $id)
+const getHydratedProductLongCustomFieldNameDocument = graphql(`
+    query GetHydratedProductLongCustomFieldName($id: ID!) {
+        hydrateProductWithLongCustomFieldName(id: $id)
     }
 `);

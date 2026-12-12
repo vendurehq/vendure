@@ -7,13 +7,14 @@ import {
     DEFAULT_SALES_CHANNEL_TOKEN_KEY,
 } from '@vendure/common/lib/shared-constants';
 import {
-    ChannelService,
     Ctx,
     mergeConfig,
     OrderService,
     PluginCommonModule,
     RequestContext,
     RequestContextService,
+    Store,
+    StoreService,
     VendurePlugin,
 } from '@vendure/core';
 import {
@@ -32,9 +33,7 @@ import {
     createAdministratorDocument,
     createPromotionDocument,
     createRoleDocument,
-    deleteChannelDocument,
     deletePromotionDocument,
-    updateChannelDocument,
 } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
@@ -42,6 +41,15 @@ import {
     setOrderMarketDocument,
 } from './graphql/shop-definitions';
 import { storeScope } from './utils/role-scope';
+import { updateStoreDocument } from './utils/store-catalog-listing';
+
+const deleteStoreDocument = graphql(`
+    mutation SalesChannelDeleteStore($id: ID!) {
+        deleteStore(id: $id) {
+            result
+        }
+    }
+`);
 
 async function expectRejects(operation: () => Promise<unknown>, message: string) {
     await expect(operation()).rejects.toThrow(message);
@@ -329,7 +337,7 @@ describe('SalesChannels', () => {
             );
             await expectRejects(
                 () =>
-                    adminClient.query(updateChannelDocument, {
+                    adminClient.query(updateStoreDocument, {
                         input: { id: defaultStoreId, code: 'app' },
                     }),
                 'already has a SalesChannel with the code "app"',
@@ -455,13 +463,9 @@ describe('SalesChannels', () => {
                     apiType: 'shop',
                     channelOrToken: multiPos.token,
                 });
-                const storeMarkets = await server.app
-                    .get(ChannelService)
-                    .getStoreMarkets(shopCtx, shopCtx.storeId);
-                const defaultMarket = storeMarkets.find(m => m.code === '__default_channel__');
-                if (!defaultMarket) {
-                    throw new Error('Expected default Market to exist');
-                }
+                const defaultMarket = await server.app
+                    .get(StoreService)
+                    .getDefaultMarket(shopCtx, shopCtx.store as Store);
                 const numericOrderId = Number(order.id.replace('T_', ''));
                 await expectRejects(
                     () =>
@@ -837,13 +841,13 @@ describe('SalesChannels', () => {
             }
         });
 
-        it('deletes the further SalesChannels of a Store with its Channel', async () => {
+        it('deletes the further SalesChannels of a Store with the Store', async () => {
             const { salesChannels } = await adminClient.query(salesChannelsDocument, {
                 storeId: euStore.storeId,
             });
             expect(salesChannels.totalItems).toBe(2);
-            const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: euStore.storeId });
-            expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: euStore.storeId });
+            expect(deleteStore.result).toBe(DeletionResult.DELETED);
             const further = salesChannels.items.find(s => !s.isDefault);
             const { salesChannel } = await adminClient.query(salesChannelDocument, { id: further?.id ?? '' });
             expect(salesChannel).toBeNull();

@@ -4,8 +4,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     applyPreset,
-    Channel,
-    ChannelService,
     Country,
     dummyPaymentHandler,
     isSeedError,
@@ -24,6 +22,8 @@ import {
     ShippingMethod,
     ShippingMethodService,
     StockLocation,
+    Store,
+    StoreService,
     TaxCategory,
     TaxCategoryService,
     TaxRate,
@@ -33,7 +33,7 @@ import {
     Zone,
     ZoneService,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
@@ -54,6 +54,7 @@ import {
     getActiveOrderWithPriceDataDocument,
     setShippingAddressDocument,
 } from './graphql/shop-definitions';
+import { DEFAULT_STORE_CODE } from './utils/currency-market';
 
 const EMPTY_DATABASE = {
     initialData: {
@@ -88,9 +89,14 @@ describe('Base-data presets', () => {
         return entry?.value;
     }
 
-    async function defaultChannel() {
-        const channelService = server.app.get(ChannelService);
-        return channelService.getDefaultChannel(RequestContext.empty());
+    async function defaultMarket() {
+        const store = await repo(Store).findOneOrFail({
+            where: { code: DEFAULT_STORE_CODE },
+            relations: {
+                defaultMarket: { defaultTaxZone: true, defaultShippingZone: true },
+            },
+        });
+        return store.defaultMarket!;
     }
 
     async function expectSeedError(promise: Promise<unknown>, code: string) {
@@ -108,7 +114,7 @@ describe('Base-data presets', () => {
         return server.app.get(RequestContextService).create({
             apiType: 'admin',
             user: user!,
-            channelOrToken: await defaultChannel(),
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
         });
     }
 
@@ -173,13 +179,12 @@ describe('Base-data presets', () => {
                     paymentMethods: 1,
                     stockLocations: 0,
                 });
-                const channel = await defaultChannel();
-                expect(channel.defaultCurrencyCode).toBe('GBP');
-                expect(channel.availableCurrencyCodes).toEqual(['GBP']);
-                expect(channel.availableLanguageCodes).toEqual([LanguageCode.en]);
-                expect(channel.pricesIncludeTax).toBe(true);
-                expect(channel.defaultTaxZone.name).toBe('UK');
-                expect(channel.defaultShippingZone.name).toBe('UK');
+                const market = await defaultMarket();
+                expect(market.currencyCode).toBe('GBP');
+                expect(market.availableLanguageCodes).toEqual([LanguageCode.en]);
+                expect(market.pricesIncludeTax).toBe(true);
+                expect(market.defaultTaxZone!.name).toBe('UK');
+                expect(market.defaultShippingZone!.name).toBe('UK');
 
                 const rates = await repo(TaxRate).find({ relations: { zone: true, category: true } });
                 expect(rates.map(r => [r.category.name, r.value, r.zone?.name])).toEqual(
@@ -263,9 +268,9 @@ describe('Base-data presets', () => {
             'prices exclude tax and the only rate is 0',
             async () => {
                 await applyPreset(server.app, 'us');
-                const channel = await defaultChannel();
-                expect(channel.defaultCurrencyCode).toBe('USD');
-                expect(channel.pricesIncludeTax).toBe(false);
+                const market = await defaultMarket();
+                expect(market.currencyCode).toBe('USD');
+                expect(market.pricesIncludeTax).toBe(false);
                 const rates = await repo(TaxRate).find();
                 expect(rates.map(r => r.value)).toEqual([0]);
             },
@@ -280,10 +285,10 @@ describe('Base-data presets', () => {
             'prices include GST at 10',
             async () => {
                 await applyPreset(server.app, 'au');
-                const channel = await defaultChannel();
-                expect(channel.defaultCurrencyCode).toBe('AUD');
-                expect(channel.pricesIncludeTax).toBe(true);
-                expect(channel.defaultTaxZone.name).toBe('AU');
+                const market = await defaultMarket();
+                expect(market.currencyCode).toBe('AUD');
+                expect(market.pricesIncludeTax).toBe(true);
+                expect(market.defaultTaxZone!.name).toBe('AU');
                 const rates = await repo(TaxRate).find({ relations: { category: true } });
                 expect(rates.map(r => [r.category.name, r.value])).toEqual(
                     expect.arrayContaining([
@@ -332,8 +337,8 @@ describe('Base-data presets', () => {
             'creates one zone and one standard rate at 0',
             async () => {
                 await applyPreset(server.app, 'single-country', { country: 'NZ', currency: 'NZD' });
-                const channel = await defaultChannel();
-                expect(channel.defaultCurrencyCode).toBe('NZD');
+                const market = await defaultMarket();
+                expect(market.currencyCode).toBe('NZD');
                 const zones = await repo(Zone).find({ relations: { members: true } });
                 expect(zones.map(z => [z.name, z.members.map(m => m.code)])).toEqual([['NZ', ['NZ']]]);
                 const rates = await repo(TaxRate).find();
@@ -365,10 +370,10 @@ describe('Base-data presets', () => {
                     const result = await applyPreset(server.app, 'eu', { country: 'DE' });
                     expect(result.created.taxRates).toBe(2 * 27);
                     expect(result.channel.taxCountryCode).toBe('DE');
-                    const channel = await defaultChannel();
-                    expect(channel.defaultCurrencyCode).toBe('EUR');
-                    expect(channel.pricesIncludeTax).toBe(true);
-                    expect(channel.taxCountryCode).toBe('DE');
+                    const market = await defaultMarket();
+                    expect(market.currencyCode).toBe('EUR');
+                    expect(market.pricesIncludeTax).toBe(true);
+                    expect(market.taxCountryCode).toBe('DE');
                     const zone = await repo(Zone).findOne({
                         where: { name: 'EU' },
                         relations: { members: true },
@@ -466,19 +471,17 @@ describe('Base-data presets', () => {
             ],
             ['zones', ctx => server.app.get(ZoneService).create(ctx, { name: 'Existing' })],
             [
-                'channels',
-                () =>
-                    repo(Channel).save(
-                        repo(Channel).create({
-                            code: 'second',
-                            token: 'second',
-                            defaultLanguageCode: LanguageCode.en,
-                            availableLanguageCodes: [LanguageCode.en],
-                            defaultCurrencyCode: CurrencyCode.USD,
-                            availableCurrencyCodes: [CurrencyCode.USD],
-                            pricesIncludeTax: false,
-                        }),
-                    ),
+                'stores',
+                ctx =>
+                    server.app.get(StoreService).create(ctx, {
+                        code: 'second',
+                        token: 'second',
+                        defaultLanguageCode: LanguageCode.en,
+                        currencyCode: CurrencyCode.USD,
+                        pricesIncludeTax: false,
+                        defaultTaxZoneId: undefined,
+                        defaultShippingZoneId: undefined,
+                    } as any),
             ],
         ];
 
@@ -502,8 +505,8 @@ describe('Base-data presets', () => {
                     shippingMethods: 0,
                     paymentMethods: 0,
                     products: 0,
-                    channels: 1,
-                    [field]: field === 'channels' ? 2 : 1,
+                    channels: field === 'stores' ? 2 : 1,
+                    ...(field === 'stores' ? {} : { [field]: 1 }),
                 });
                 expect(await repo(Country).count()).toBe(0);
                 expect(await sentinelValue(SEED_PRESET_KEY)).toBeUndefined();

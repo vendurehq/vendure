@@ -17,18 +17,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { addItemToOrderDocument, setCustomerDocument } from './graphql/shop-definitions';
+import { listProductsInStores } from './utils/store-catalog-listing';
 import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
 
 const STORE_B_TOKEN = 'global-ctx-b-token';
 
-const ASSIGN_PRODUCTS = gql`
-    mutation ($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
-            id
-        }
-    }
-`;
 const CREATE_PAYMENT_METHOD = gql`
     mutation ($input: CreatePaymentMethodInput!) {
         createPaymentMethod(input: $input) {
@@ -130,7 +124,7 @@ describe('Commerce services in a global context without a Store', () => {
     }
 
     async function placeOrder(token: string, emailAddress: string): Promise<string> {
-        shopClient.setChannelToken(token);
+        shopClient.setSalesChannelToken(token);
         await shopClient.asAnonymousUser();
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
         await shopClient.query(setCustomerDocument, {
@@ -176,9 +170,9 @@ describe('Commerce services in a global context without a Store', () => {
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
         }));
-        await adminClient.query(ASSIGN_PRODUCTS, { input: { productIds: ['T_1'], channelId: storeBId } });
+        await listProductsInStores(adminClient, ['T_1'], [storeBId]);
         ids.storeBShipping = decodeAll(await copyShippingMethodsToStore(adminClient, storeBId));
-        adminClient.setChannelToken(STORE_B_TOKEN);
+        adminClient.setSalesChannelToken(STORE_B_TOKEN);
         const { createPaymentMethod } = await adminClient.query(CREATE_PAYMENT_METHOD, {
             input: {
                 code: 'store-b-payment',
@@ -193,7 +187,7 @@ describe('Commerce services in a global context without a Store', () => {
             input: { name: 'Store B warehouse' },
         });
         ids.storeBLocation = decode(createStockLocation.id);
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         ids.defaultOrder = await placeOrder(E2E_DEFAULT_CHANNEL_TOKEN, 'global-default@test.com');
         ids.storeBOrder = await placeOrder(STORE_B_TOKEN, 'global-b@test.com');

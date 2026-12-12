@@ -2,7 +2,6 @@
 import { Args, Query, Resolver } from '@nestjs/graphql';
 import {
     Asset,
-    ChannelService,
     Ctx,
     DeepPartial,
     EntityHydrator,
@@ -26,7 +25,6 @@ export class TestAdminPluginResolver {
     constructor(
         private connection: TransactionalConnection,
         private orderService: OrderService,
-        private channelService: ChannelService,
         private productVariantService: ProductVariantService,
         private productService: ProductService,
         private entityHydrator: EntityHydrator,
@@ -122,37 +120,37 @@ export class TestAdminPluginResolver {
 
     // Test case for https://github.com/vendurehq/vendure/issues/1284
     @Query()
-    async hydrateChannel(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
-        const channel = await this.channelService.findOne(ctx, args.id);
-        await this.entityHydrator.hydrate(ctx, channel!, {
+    async hydrateProductWithCustomFieldRelation(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
+        const product = await this.connection.getRepository(ctx, Product).findOne({ where: { id: args.id } });
+        await this.entityHydrator.hydrate(ctx, product!, {
             relations: ['customFields.thumb'],
         });
-        return channel;
+        return product;
     }
 
     @Query()
-    async hydrateChannelWithNestedRelation(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
-        const channel = await this.channelService.findOne(ctx, args.id);
-        await this.entityHydrator.hydrate(ctx, channel!, {
+    async hydrateProductWithNestedRelation(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
+        const product = await this.connection.getRepository(ctx, Product).findOne({ where: { id: args.id } });
+        await this.entityHydrator.hydrate(ctx, product!, {
             relations: [
                 'customFields.thumb',
                 'customFields.additionalConfig',
                 'customFields.additionalConfig.backgroundImage',
             ],
         });
-        return channel;
+        return product;
     }
 
     @Query()
-    async hydrateChannelWithVeryLongPropertyName(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
-        const channel = await this.channelService.findOne(ctx, args.id);
-        await this.entityHydrator.hydrate(ctx, channel!, {
+    async hydrateProductWithVeryLongPropertyName(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
+        const product = await this.connection.getRepository(ctx, Product).findOne({ where: { id: args.id } });
+        await this.entityHydrator.hydrate(ctx, product!, {
             relations: ['customFields.additionalConfig.treeEntity'],
         });
 
         // Make sure we start on a tree entity to make use of tree-relations-qb-joiner.ts
         await Promise.all(
-            ((channel!.customFields as any).additionalConfig.treeEntity as TreeEntity[]).map(treeEntity =>
+            ((product!.customFields as any).additionalConfig.treeEntity as TreeEntity[]).map(treeEntity =>
                 this.entityHydrator.hydrate(ctx, treeEntity, {
                     relations: [
                         'childrenPropertyWithAVeryLongNameThatExceedsPostgresLimitsEasilyByItself',
@@ -164,20 +162,20 @@ export class TestAdminPluginResolver {
             ),
         );
 
-        return channel;
+        return product;
     }
 
     // Test case for https://github.com/vendurehq/vendure/pull/5030
     @Query()
-    async hydrateChannelWithLongCustomFieldName(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
-        const channel = await this.channelService.findOne(ctx, args.id);
-        await this.entityHydrator.hydrate(ctx, channel!, {
+    async hydrateProductWithLongCustomFieldName(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
+        const product = await this.connection.getRepository(ctx, Product).findOne({ where: { id: args.id } });
+        await this.entityHydrator.hydrate(ctx, product!, {
             relations: [
                 'customFields.additionalConfig',
                 'customFields.additionalConfigWithAVeryLongPropertyName.backgroundImage',
             ],
         });
-        return channel;
+        return product;
     }
 }
 
@@ -235,16 +233,16 @@ export class TreeEntity extends VendureEntity {
                 hydrateProductVariant(id: ID!): JSON
                 hydrateOrder(id: ID!): JSON
                 hydrateOrderReturnQuantities(id: ID!): JSON
-                hydrateChannel(id: ID!): JSON
-                hydrateChannelWithNestedRelation(id: ID!): JSON
-                hydrateChannelWithVeryLongPropertyName(id: ID!): JSON
-                hydrateChannelWithLongCustomFieldName(id: ID!): JSON
+                hydrateProductWithCustomFieldRelation(id: ID!): JSON
+                hydrateProductWithNestedRelation(id: ID!): JSON
+                hydrateProductWithVeryLongPropertyName(id: ID!): JSON
+                hydrateProductWithLongCustomFieldName(id: ID!): JSON
             }
         `,
     },
     configuration: config => {
-        config.customFields.Channel.push({ name: 'thumb', type: 'relation', entity: Asset, nullable: true });
-        config.customFields.Channel.push({
+        config.customFields.Product.push({ name: 'thumb', type: 'relation', entity: Asset, nullable: true });
+        config.customFields.Product.push({
             name: 'additionalConfig',
             type: 'relation',
             entity: AdditionalConfig,
@@ -255,7 +253,7 @@ export class TreeEntity extends VendureEntity {
         // strategy, `AdditionalConfig_customFields_additionalConfigWithAVeryLongPropertyName_id`
         // (74 chars), exceeds the 63-char postgres/mysql alias limit. See
         // typeorm-relation-id-loader-fix.ts and https://github.com/vendurehq/vendure/pull/5030
-        config.customFields.Channel.push({
+        config.customFields.Product.push({
             name: 'additionalConfigWithAVeryLongPropertyName',
             type: 'relation',
             entity: AdditionalConfig,

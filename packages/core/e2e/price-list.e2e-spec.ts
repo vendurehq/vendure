@@ -7,7 +7,6 @@ import {
     BuyerIdentityService,
     BuyerTargetService,
     BuyerTargetStrategy,
-    ChannelService,
     defaultBuyerTargetStrategies,
     EventBus,
     ID,
@@ -42,8 +41,6 @@ import {
     createProductDocument,
     createProductVariantsDocument,
     createRoleDocument,
-    deleteChannelDocument,
-    updateChannelDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
@@ -219,9 +216,25 @@ const variantPriceListEntriesDocument = graphql(`
     }
 `);
 
-const assignProductsToStoreDocument = graphql(`
-    mutation AssignProductsToStore($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
+const listProductsInStoreDocument = graphql(`
+    mutation ListProductsInStore($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
+        }
+    }
+`);
+
+const deleteStoreDocument = graphql(`
+    mutation PriceListDeleteStore($id: ID!) {
+        deleteStore(id: $id) {
+            result
+        }
+    }
+`);
+
+const updateMarketDocument = graphql(`
+    mutation PriceListUpdateMarket($input: UpdateMarketInput!) {
+        updateMarket(input: $input) {
             id
         }
     }
@@ -261,7 +274,7 @@ describe('PriceList', () => {
     let customerGroupId: string;
     let storeACustomerId: string;
 
-    async function createChannel(
+    async function createStoreWithMarkets(
         code: string,
         token: string,
         currencies: CurrencyCode[] = [CurrencyCode.USD],
@@ -289,19 +302,19 @@ describe('PriceList', () => {
         return storeId;
     }
 
-    /** The id of the Channel's own Market: another Market of a Store may have taken the Channel's id. */
-    async function defaultMarketIdOf(channelId: string) {
-        const { markets } = await adminClient.query(storeMarketsDocument, { storeId: channelId });
+    /** The id of the Store's default Market: another Market of a Store may have taken the Store's id. */
+    async function defaultMarketIdOf(storeId: string) {
+        const { markets } = await adminClient.query(storeMarketsDocument, { storeId });
         return markets.items.find(m => m.isDefault)!.id;
     }
 
     async function asSuperAdminIn(token: string) {
         await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
     }
 
     async function asStoreAAdmin() {
-        adminClient.setChannelToken(STORE_A_TOKEN);
+        adminClient.setSalesChannelToken(STORE_A_TOKEN);
         await adminClient.asUserWithCredentials('price-admin-a@test.com', 'test');
     }
 
@@ -320,11 +333,11 @@ describe('PriceList', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        storeAId = await createChannel('price-list-store-a', STORE_A_TOKEN);
-        storeBId = await createChannel('price-list-store-b', STORE_B_TOKEN);
+        storeAId = await createStoreWithMarkets('price-list-store-a', STORE_A_TOKEN);
+        storeBId = await createStoreWithMarkets('price-list-store-b', STORE_B_TOKEN);
         globalVariantId = 'T_1';
 
-        adminClient.setChannelToken(STORE_A_TOKEN);
+        adminClient.setSalesChannelToken(STORE_A_TOKEN);
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
                 code: 'store-a-prices',
@@ -374,7 +387,7 @@ describe('PriceList', () => {
             throw new Error('Could not create the Customer');
         }
         storeACustomerId = createCustomer.id;
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { createCustomerGroup } = await adminClient.query(createCustomerGroupDocument, {
             input: { name: 'Wholesale' },
         });
@@ -386,8 +399,8 @@ describe('PriceList', () => {
     });
 
     describe('base lists', () => {
-        it('gives a new Channel one public base list per currency, owned by its Store', async () => {
-            const channelId = await createChannel('two-currencies', 'two-currencies', [
+        it('gives a new Store one public base list per currency, owned by its Store', async () => {
+            const storeId = await createStoreWithMarkets('two-currencies', 'two-currencies', [
                 CurrencyCode.EUR,
                 CurrencyCode.GBP,
             ]);
@@ -406,20 +419,24 @@ describe('PriceList', () => {
                     validUntil: null,
                     percentageAdjustment: null,
                     marketIds: [],
-                    owner: { kind: 'STORE', storeId: channelId },
+                    owner: { kind: 'STORE', storeId },
                     targets: [{ type: 'public', targetId: null }],
                 });
             }
         });
 
-        it('adds a base list when a currency is added, and follows pricesIncludeTax', async () => {
+        it('adds a base list when a Market in another currency is added, and follows pricesIncludeTax', async () => {
             await asSuperAdminIn(STORE_B_TOKEN);
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: storeBId,
-                    availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR],
-                    pricesIncludeTax: true,
-                },
+            await createMarket(adminClient, {
+                storeId: storeBId,
+                code: 'price-list-store-b-eur',
+                currencyCode: CurrencyCode.EUR,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            await adminClient.query(updateMarketDocument, {
+                input: { id: await defaultMarketIdOf(storeBId), pricesIncludeTax: true },
             });
             const lists = await baseLists(STORE_B_TOKEN);
             expect(lists.map(l => [l.currencyCode, l.pricesIncludeTax])).toEqual([
@@ -490,11 +507,9 @@ describe('PriceList', () => {
             )();
         });
 
-        it('keeps base-<old> entries when changing defaultCurrencyCode while retaining the old currency', async () => {
+        it('keeps base-<old> entries when a Market in another currency is added', async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            const channelId = await createChannel('keep-old-currency', 'keep-old-currency', [
-                CurrencyCode.GBP,
-            ]);
+            await createStoreWithMarkets('keep-old-currency', 'keep-old-currency', [CurrencyCode.GBP]);
             await asSuperAdminIn('keep-old-currency');
             const [gbpBaseBefore] = await baseLists('keep-old-currency');
             expect(gbpBaseBefore.code).toBe('base-gbp');
@@ -503,10 +518,12 @@ describe('PriceList', () => {
                 entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 4200 }],
             });
 
-            // Change defaultCurrencyCode to EUR without removing GBP from availableCurrencyCodes
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(updateChannelDocument, {
-                input: { id: channelId, defaultCurrencyCode: CurrencyCode.EUR },
+            // Add a EUR Market, keeping the GBP one
+            await createMarket(adminClient, {
+                code: 'keep-old-currency-eur',
+                currencyCode: CurrencyCode.EUR,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
             });
 
             const listsAfter = await baseLists('keep-old-currency');
@@ -528,88 +545,29 @@ describe('PriceList', () => {
             expect(eurEntries.items).toEqual([]);
         });
 
-        it('relabels base-<old> only after validation succeeds when removing the old default currency', async () => {
+        it('deletes the lists of a Store with it', async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            const channelId = await createChannel('relabel-after-val', 'relabel-after-val', [
-                CurrencyCode.GBP,
-                CurrencyCode.CAD,
-            ]);
-            await asSuperAdminIn('relabel-after-val');
-            const beforeLists = await baseLists('relabel-after-val');
-            const gbpBase = beforeLists.find(l => l.currencyCode === 'GBP')!;
-            await adminClient.query(upsertPriceListEntriesDocument, {
-                priceListId: gbpBase.id,
-                entries: [{ productVariantId: globalVariantId, type: 'FIXED_PRICE', price: 3100 }],
-            });
-
-            // A CAD Market used as a SalesChannel's defaultMarket makes removing CAD fail validation.
-            const rawChannelId = channelId.replace(/^T_/, '');
-            const ctx = await server.app.get(RequestContextService).create({
-                apiType: 'admin',
-                isGlobal: true,
-            });
-            const connection = server.app.get(TransactionalConnection).rawConnection;
-            const cadMarket = await connection.getRepository(Market).findOneOrFail({
-                where: { storeId: rawChannelId, currencyCode: CurrencyCode.CAD },
-            });
-            await connection.getRepository(SalesChannel).save(
-                new SalesChannel({
-                    storeId: rawChannelId,
-                    code: 'cad-sc',
-                    token: 'cad-sc-token',
-                    defaultMarketId: cadMarket.id,
-                }),
-            );
-
-            // Attempt to switch default GBP -> EUR and remove both GBP and CAD (fails because CAD Market is in use)
-            await expect(
-                server.app.get(ChannelService).update(ctx, {
-                    id: rawChannelId,
-                    defaultCurrencyCode: CurrencyCode.EUR,
-                    availableCurrencyCodes: [CurrencyCode.EUR],
-                }),
-            ).rejects.toThrow('error.market-currency-used-by-sales-channels');
-
-            // Even outside a transaction, base-gbp must NOT have been relabeled before validation failed
-            const afterFailed = await baseLists('relabel-after-val');
-            expect(afterFailed.find(l => l.id === gbpBase.id)?.currencyCode).toBe(CurrencyCode.GBP);
-            expect(afterFailed.find(l => l.id === gbpBase.id)?.code).toBe('base-gbp');
-
-            // When CAD is kept and only GBP is removed, validation passes and base-gbp relabels to base-eur
-            await server.app.get(ChannelService).update(ctx, {
-                id: rawChannelId,
-                defaultCurrencyCode: CurrencyCode.EUR,
-                availableCurrencyCodes: [CurrencyCode.EUR, CurrencyCode.CAD],
-            });
-            const afterSuccess = await baseLists('relabel-after-val');
-            const relabeled = afterSuccess.find(l => l.id === gbpBase.id)!;
-            expect(relabeled.currencyCode).toBe(CurrencyCode.EUR);
-            expect(relabeled.code).toBe('base-eur');
-        });
-
-        it('deletes the lists of a Store with its Channel', async () => {
-            await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            const channelId = await createChannel('to-delete', 'to-delete');
+            const storeId = await createStoreWithMarkets('to-delete', 'to-delete');
             await asSuperAdminIn('to-delete');
             await adminClient.query(createPriceListDocument, {
                 input: { name: 'Sale', code: 'sale', currencyCode: CurrencyCode.USD, priority: 5 },
             });
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: channelId });
-            expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: storeId });
+            expect(deleteStore.result).toBe(DeletionResult.DELETED);
             const remaining = await server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(PriceList)
                 // The Admin API encodes ids with the "T_" prefix; the database holds the plain id.
-                .count({ where: { ownerStoreId: channelId.replace(/^T_/, '') } });
+                .count({ where: { ownerStoreId: storeId.replace(/^T_/, '') } });
             expect(remaining).toBe(0);
         });
 
         // A list which names no Markets applies in every Market of its currency, so losing its last
         // Market must not widen it.
-        it('removes the Markets of a deleted Channel from other lists, and disables a list left with none', async () => {
+        it('removes the Markets of a deleted Store from other lists, and disables a list left with none', async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            const goneId = await createChannel('market-gone', 'market-gone');
+            const goneId = await createStoreWithMarkets('market-gone', 'market-gone');
             const goneMarketId = await defaultMarketIdOf(goneId);
             const createGlobal = async (code: string, marketIds: string[]) =>
                 (
@@ -626,8 +584,8 @@ describe('PriceList', () => {
             const onlyGone = await createGlobal('only-gone', [goneMarketId]);
             const goneAndA = await createGlobal('gone-and-a', [goneMarketId, storeAId]);
 
-            const { deleteChannel } = await adminClient.query(deleteChannelDocument, { id: goneId });
-            expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: goneId });
+            expect(deleteStore.result).toBe(DeletionResult.DELETED);
 
             const { priceList: disabled } = await adminClient.query(priceListDocument, { id: onlyGone });
             expect(disabled).toMatchObject({ marketIds: [], enabled: false });
@@ -638,29 +596,26 @@ describe('PriceList', () => {
             }
         });
 
-        it("removes a Market from the lists of its old currency when the Channel's currency changes", async () => {
+        it("removes a Market from the lists of its old currency when the Market's currency changes", async () => {
             await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-            const channelId = await createChannel('market-moves', 'market-moves');
+            const storeId = await createStoreWithMarkets('market-moves', 'market-moves');
+            const marketId = await defaultMarketIdOf(storeId);
             const { createPriceList } = await adminClient.query(createPriceListDocument, {
                 input: {
                     name: 'USD only',
                     code: 'usd-only',
                     currencyCode: CurrencyCode.USD,
                     pricesIncludeTax: false,
-                    marketIds: [await defaultMarketIdOf(channelId)],
+                    marketIds: [marketId],
                 },
             });
-            await adminClient.query(updateChannelDocument, {
-                input: {
-                    id: channelId,
-                    defaultCurrencyCode: CurrencyCode.EUR,
-                    availableCurrencyCodes: [CurrencyCode.EUR],
-                },
+            await adminClient.query(updateMarketDocument, {
+                input: { id: marketId, currencyCode: CurrencyCode.EUR },
             });
             const { priceList } = await adminClient.query(priceListDocument, { id: createPriceList.id });
             expect(priceList).toMatchObject({ marketIds: [], enabled: false });
             await adminClient.query(deletePriceListDocument, { id: createPriceList.id });
-            await adminClient.query(deleteChannelDocument, { id: channelId });
+            await adminClient.query(deleteStoreDocument, { id: storeId });
         });
     });
 
@@ -765,7 +720,7 @@ describe('PriceList', () => {
                     { targets: [{ type: 'customerGroup', targetId: 'T_999' }] },
                     'The "customerGroup" target 999 does not exist',
                 ],
-                // The populated Customer belongs to the default Channel's Store, not Store A.
+                // The populated Customer belongs to the default Store, not Store A.
                 [
                     { targets: [{ type: 'customer', targetId: 'T_1' }] },
                     'The "customer" target 1 does not exist',
@@ -791,8 +746,8 @@ describe('PriceList', () => {
         });
 
         it('rejects a Market of another currency', async () => {
-            // The Store's one Market has the Store's id and is in the Channel's default currency, EUR.
-            const marketId = (await baseLists('two-currencies'))[0].owner!.storeId!;
+            // The Store's default Market is in EUR.
+            const marketId = await defaultMarketIdOf((await baseLists('two-currencies'))[0].owner!.storeId!);
             await assertThrowsWithMessage(
                 () =>
                     adminClient.query(createPriceListDocument, {
@@ -920,8 +875,8 @@ describe('PriceList', () => {
                 });
 
                 // Store B's context can't read Store A's lists, so not their entries either
-                await adminClient.query(assignProductsToStoreDocument, {
-                    input: { channelId: storeBId, productIds: [global!.product.id] },
+                await adminClient.query(listProductsInStoreDocument, {
+                    input: { storeIds: [storeBId], productIds: [global!.product.id], status: 'LISTED' },
                 });
                 await asSuperAdminIn(STORE_B_TOKEN);
                 const { productVariant: inStoreB } = await adminClient.query(
@@ -1638,10 +1593,9 @@ describe('PriceList', () => {
                 groupId: customerGroupId,
                 customerIds: [storeACustomerId],
             });
-            const channel = await server.app.get(ChannelService).getChannelFromToken(STORE_A_TOKEN);
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'shop', channelOrToken: channel });
+                .create({ apiType: 'shop', channelOrToken: STORE_A_TOKEN });
             const buyer = server.app.get(BuyerIdentityService).forCustomer(ctx, Number(customerId));
 
             const keys = await server.app.get(BuyerTargetService).getTargetKeys(ctx, buyer);

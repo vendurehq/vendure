@@ -16,6 +16,7 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createMarket,
     createStore,
     createTestEnvironment,
     E2E_DEFAULT_CHANNEL_TOKEN,
@@ -28,15 +29,15 @@ import { reindexDocument } from './graphql/admin-definitions';
 import { graphql as graphqlAdmin, ResultOf } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
 import {
-    assignProductToChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     getProductWithVariantsDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, searchProductsShopDocument } from './graphql/shop-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { currencyMarketCode } from './utils/currency-market';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 const getVariantPricesShopDocument = graphqlShop(`
     query GetVariantPricesShop($id: ID!) {
@@ -135,8 +136,8 @@ describe('ProductVariant price loading', () => {
     const productGuard: ErrorResultGuard<{ id: string }> = createErrorResultGuard(input => !!input.id);
     const orderGuard: ErrorResultGuard<{ lines: unknown[] }> = createErrorResultGuard(input => !!input.lines);
 
-    function expectedSecondChannelPrice(price: number) {
-        return Math.round(price * PRICE_FACTOR);
+    function expectedSecondChannelPrice(price: number | null) {
+        return Math.round((price ?? 0) * PRICE_FACTOR);
     }
 
     beforeAll(async () => {
@@ -167,13 +168,13 @@ describe('ProductVariant price loading', () => {
         productGuard.assertSuccess(defaultChannelProduct);
         product = defaultChannelProduct;
 
-        await adminClient.query(assignProductToChannelDocument, {
-            input: {
-                channelId: secondStore.storeId,
-                productIds: [product.id],
-                priceFactor: PRICE_FACTOR,
-            },
+        await listProductsInStores(adminClient, [product.id], [secondStore.storeId]);
+        // The second Store sells the Product at its own prices
+        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
+        await adminClient.query(updateProductVariantsDocument, {
+            input: product.variants.map(v => ({ id: v.id, price: expectedSecondChannelPrice(v.price) })),
         });
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await awaitRunningJobs(adminClient, 10_000, 1000);
     }, TEST_SETUP_TIMEOUT_MS);
 
@@ -270,8 +271,8 @@ describe('ProductVariant price loading', () => {
         );
     });
 
-    // A Channel still has its own Store, so two Channels in one Store are set up by hand
-    it('does not batch together two Channels which share a Store', async () => {
+    // Two SalesChannels of one Store are set up by hand, on one context
+    it('does not batch together two SalesChannels which share a Store', async () => {
         const ctx = await server.app.get(RequestContextService).create({
             apiType: 'shop',
             channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
@@ -280,10 +281,12 @@ describe('ProductVariant price loading', () => {
         const batch = vi.spyOn(variantService as any, 'getVariantsByProductIds');
 
         const first = variantService.loadVariantsByProductId(ctx, 1);
-        const otherChannel = Object.assign(Object.create(Object.getPrototypeOf(ctx.channel)), ctx.channel, {
-            id: 999,
-        });
-        Object.assign(ctx, { _channel: otherChannel });
+        const otherSalesChannel = Object.assign(
+            Object.create(Object.getPrototypeOf(ctx.salesChannel)),
+            ctx.salesChannel,
+            { id: 999 },
+        );
+        Object.assign(ctx, { _salesChannel: otherSalesChannel });
         const second = variantService.loadVariantsByProductId(ctx, 1);
         await Promise.all([first, second]);
 
@@ -304,7 +307,7 @@ describe('ProductVariant price loading', () => {
         }
     });
 
-    it('Admin API shows each Channel its own prices, with one price row per Channel', async () => {
+    it('Admin API shows each Store its own prices, with one price row per Store', async () => {
         adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
         const { product: secondChannelProduct } = await adminClient.query(getProductWithVariantsDocument, {
             id: product.id,
@@ -332,7 +335,7 @@ describe('ProductVariant price loading', () => {
         );
     });
 
-    it('Shop API shows each Channel its own prices on the product', async () => {
+    it('Shop API shows each Store its own prices on the product', async () => {
         shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { product: defaultChannelProduct } = await shopClient.query(getVariantPricesShopDocument, {
             id: product.id,
@@ -482,10 +485,14 @@ describe('ProductVariant price loading', () => {
 
     // OSS-1009 — the join which sorts by price holds one price per variant, in the active currency,
     // but each variant still returns every price of the active Channel
-    it('returns every currency of the channel when the list is sorted and paginated by price', async () => {
+    it('returns every currency of the Store when the list is sorted and paginated by price', async () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.EUR] },
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: currencyMarketCode(CurrencyCode.EUR),
+            currencyCode: CurrencyCode.EUR,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
         });
         await adminClient.query(updateProductVariantsDocument, {
             input: product.variants.map((variant, i) => ({

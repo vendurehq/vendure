@@ -5,7 +5,6 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
     AccountRegistrationEvent,
-    ChannelService,
     CustomerService,
     CustomerStoreLinkService,
     EventBus,
@@ -98,15 +97,22 @@ describe('Customers linked to Stores', () => {
         return customers.items.map(customer => customer.emailAddress);
     }
 
-    /** Whether the Customer is linked to the Store of the Channel with the given token. */
+    /** The database id of the Store whose SalesChannel has the given token. */
+    async function storeIdOfToken(token: string) {
+        const ctx = await server.app
+            .get(RequestContextService)
+            .create({ apiType: 'admin', channelOrToken: token });
+        return ctx.storeId;
+    }
+
+    /** Whether the Customer is linked to the Store of the SalesChannel with the given token. */
     async function isLinked(customerId: string, token: string) {
-        const channel = await server.app.get(ChannelService).getChannelFromToken(token);
         const ctx = await server.app
             .get(RequestContextService)
             .create({ apiType: 'admin', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
         return server.app
             .get(CustomerStoreLinkService)
-            .isLinked(ctx, customerId.replace('T_', ''), channel.id);
+            .isLinked(ctx, customerId.replace('T_', ''), await storeIdOfToken(token));
     }
 
     beforeAll(async () => {
@@ -465,12 +471,13 @@ describe('Customers linked to Stores', () => {
 
             // No API mutation removes a link; plugins do it through the service
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
-            const thirdChannel = await server.app
-                .get(ChannelService)
-                .getChannelFromToken(THIRD_CHANNEL_TOKEN);
             await server.app
                 .get(CustomerStoreLinkService)
-                .unlinkFromStore(ctx, secondCustomer.id.replace('T_', ''), thirdChannel.id);
+                .unlinkFromStore(
+                    ctx,
+                    secondCustomer.id.replace('T_', ''),
+                    await storeIdOfToken(THIRD_CHANNEL_TOKEN),
+                );
 
             // The eviction runs after the transaction commits
             await vi.waitFor(
@@ -486,15 +493,12 @@ describe('Customers linked to Stores', () => {
 
         it('links the Customer of an order placed in a Store', async () => {
             expect(await isLinked(thirdCustomer.id, THIRD_CHANNEL_TOKEN)).toBe(false);
-            const thirdChannel = await server.app
-                .get(ChannelService)
-                .getChannelFromToken(THIRD_CHANNEL_TOKEN);
             const ctx = await server.app
                 .get(RequestContextService)
                 .create({ apiType: 'shop', channelOrToken: THIRD_CHANNEL_TOKEN });
             const order = new Order({
                 id: 1,
-                storeId: thirdChannel.id,
+                storeId: ctx.storeId,
                 customerId: thirdCustomer.id.replace('T_', ''),
             });
 

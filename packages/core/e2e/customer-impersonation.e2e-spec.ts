@@ -30,7 +30,6 @@ import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as adminGraphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
 import {
-    assignProductToChannelDocument,
     createAdministratorDocument,
     createRoleDocument,
     getCustomerListDocument,
@@ -46,6 +45,7 @@ import {
     updatePasswordDocument,
 } from './graphql/shop-definitions';
 import { pollUntil } from './utils/poll-until';
+import { listProductsInStores } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 const FORBIDDEN_MESSAGE = 'You are not currently authorized to perform this action';
@@ -267,9 +267,7 @@ describe('Customer impersonation', () => {
                 defaultTaxZoneId: 'T_1',
             });
             channelIds.push(channelId);
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId, productIds: ['T_1'] },
-            });
+            await listProductsInStores(adminClient, ['T_1'], [channelId]);
         }
 
         await adminClient.query(createAdministratorDocument, {

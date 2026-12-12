@@ -19,7 +19,7 @@ import {
     getProductWithTransactionsDocument,
     issue2097QueryDocument,
 } from './graphql/admin-definitions';
-import { ResultOf } from './graphql/graphql-admin';
+import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
     attemptLoginDocument,
     createAdministratorDocument,
@@ -35,6 +35,21 @@ import {
     updateTaxRateDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
+
+const meScopesDocument = graphql(`
+    query MeScopes {
+        me {
+            id
+            scopes {
+                global
+                stores {
+                    storeId
+                    permissions
+                }
+            }
+        }
+    }
+`);
 
 const productResultGuard: ErrorResultGuard<
     NonNullable<ResultOf<typeof getProductWithTransactionsDocument>['product']>
@@ -106,12 +121,9 @@ describe('Authorization & permissions', () => {
             });
 
             it('me returns correct permissions', async () => {
-                const result = await adminClient.query(MeDocument);
+                const result = await adminClient.query(meScopesDocument);
 
-                expect(result.me!.channels[0].permissions).toEqual([
-                    Permission.Authenticated,
-                    Permission.ReadCatalog,
-                ]);
+                expect(result.me!.scopes.global).toEqual([Permission.Authenticated, Permission.ReadCatalog]);
             });
 
             it('can read', async () => {
@@ -149,9 +161,9 @@ describe('Authorization & permissions', () => {
             });
 
             it('me returns correct permissions', async () => {
-                const result = await adminClient.query(MeDocument);
+                const result = await adminClient.query(meScopesDocument);
 
-                expect(result.me!.channels[0].permissions).toEqual([
+                expect(result.me!.scopes.global).toEqual([
                     Permission.Authenticated,
                     Permission.CreateCustomer,
                     Permission.ReadCustomer,

@@ -31,7 +31,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { promotionFragment, roleFragment } from './graphql/fragments-admin';
 import { FragmentOf, ResultOf } from './graphql/graphql-admin';
 import {
-    assignProductToChannelDocument,
     createAdministratorDocument,
     createCollectionDocument,
     createProductDocument,
@@ -47,6 +46,7 @@ import {
     getPromotionDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 const customPermission = new PermissionDefinition({
     name: 'custom',
@@ -508,12 +508,7 @@ describe('Duplicating entities', () => {
                     defaultTaxZoneId: 'T_1',
                 });
 
-                await adminClient.query(assignProductToChannelDocument, {
-                    input: {
-                        channelId: storeId,
-                        productIds: ['T_1'],
-                    },
-                });
+                await listProductsInStores(adminClient, ['T_1'], [storeId]);
 
                 const { product } = await adminClient.query(getProductWithVariantsDocument, {
                     id: 'T_1',

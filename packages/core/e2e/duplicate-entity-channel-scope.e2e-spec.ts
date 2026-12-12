@@ -2,6 +2,7 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
+import { StoreListingStatus } from '@vendure/common/lib/generated-types';
 import {
     CurrencyCode,
     defaultEntityDuplicators,
@@ -28,7 +29,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql, ResultOf } from './graphql/graphql-admin';
 import {
-    assignProductToChannelDocument,
     createAdministratorDocument,
     createFacetDocument,
     createFacetValuesDocument,
@@ -43,7 +43,6 @@ import {
     getProductListDocument,
     getProductWithVariantsDocument,
     getPromotionListDocument,
-    removeProductVariantFromChannelDocument,
 } from './graphql/shared-definitions';
 import { sellerScope, storeScope } from './utils/role-scope';
 
@@ -351,10 +350,11 @@ describe('duplicateEntity channel scope', () => {
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            await adminClient.query(assignProductToChannelDocument, {
+            await adminClient.query(setProductsStoreListingDocument, {
                 input: {
-                    channelId: channelBId,
+                    storeIds: [channelBId],
                     productIds: [SHARED_PRODUCT_ID],
+                    status: StoreListingStatus.LISTED,
                 },
             });
         });
@@ -408,10 +408,11 @@ describe('duplicateEntity channel scope', () => {
             const variantToRemove = product!.variants[0];
             removedVariantSku = variantToRemove.sku;
 
-            await adminClient.query(removeProductVariantFromChannelDocument, {
+            await adminClient.query(setProductVariantsStoreListingDocument, {
                 input: {
-                    channelId: channelBId,
+                    storeIds: [channelBId],
                     productVariantIds: [variantToRemove.id],
+                    status: StoreListingStatus.NOT_LISTED,
                 },
             });
         });
@@ -538,6 +539,22 @@ const CREATE_SELLER = graphql(`
     mutation CreateDuplicateScopeSeller($input: CreateSellerInput!) {
         createSeller(input: $input) {
             id
+        }
+    }
+`);
+
+const setProductsStoreListingDocument = graphql(`
+    mutation DuplicateEntitySetProductsStoreListing($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
+        }
+    }
+`);
+
+const setProductVariantsStoreListingDocument = graphql(`
+    mutation DuplicateEntitySetVariantsStoreListing($input: SetProductVariantsStoreListingInput!) {
+        setProductVariantsStoreListing(input: $input) {
+            productVariantId
         }
     }
 `);

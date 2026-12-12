@@ -19,6 +19,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { loadFixture, v3ChannelFixtures } from './fixtures/v3-channels';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { storeScope } from './utils/role-scope';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 /**
  * Promotions and ShippingMethods are owned by a Store or a Seller, never globally.
@@ -132,18 +133,8 @@ describe('Promotion and ShippingMethod owners', () => {
         return storeId;
     }
 
-    async function channelIdsOf(entity: typeof Promotion | typeof ShippingMethod, id: string) {
-        const row = await server.app
-            .get(TransactionalConnection)
-            .rawConnection.getRepository(entity)
-            .findOneOrFail({ where: { id: id.replace('T_', '') }, relations: { channels: true } });
-        return (row.channels as Array<{ id: unknown }>)
-            .map(c => `T_${String(c.id)}`)
-            .sort((a, b) => a.localeCompare(b));
-    }
-
     function asSuperAdminIn(token: string) {
-        adminClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
     }
 
     beforeAll(async () => {
@@ -154,8 +145,8 @@ describe('Promotion and ShippingMethod owners', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { activeScope } = await adminClient.query(gql`
             query {
                 activeScope {
@@ -221,7 +212,7 @@ describe('Promotion and ShippingMethod owners', () => {
         await server.destroy();
     });
 
-    it('gives a new row to the context Store, assigned to its Channel only', async () => {
+    it('gives a new row to the context Store', async () => {
         asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
         const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
             input: promotionInput('home'),
@@ -239,7 +230,6 @@ describe('Promotion and ShippingMethod owners', () => {
             input: promotionInput('bee'),
         });
         expect(ofB.owner).toEqual({ kind: 'STORE', storeId: storeBId, sellerId: null });
-        expect(await channelIdsOf(Promotion, ofB.id)).toEqual([storeBId]);
 
         // A global context reads every Store's rows
         asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
@@ -260,7 +250,7 @@ describe('Promotion and ShippingMethod owners', () => {
         ).rejects.toThrow('This entity cannot be owned globally');
     });
 
-    it('lets a global admin create rows which a Seller owns, assigned to no Channel', async () => {
+    it('lets a global admin create rows which a Seller owns', async () => {
         asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
         const owner = { kind: 'SELLER', sellerId };
         const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
@@ -271,8 +261,6 @@ describe('Promotion and ShippingMethod owners', () => {
         });
         expect(createPromotion.owner).toEqual({ kind: 'SELLER', storeId: null, sellerId });
         expect(createShippingMethod.owner.sellerId).toBe(sellerId);
-        expect(await channelIdsOf(Promotion, createPromotion.id)).toEqual([]);
-        expect(await channelIdsOf(ShippingMethod, createShippingMethod.id)).toEqual([]);
 
         const { updateShippingMethod } = await adminClient.query(UPDATE_METHOD, {
             input: { id: createShippingMethod.id, code: 'acme-2', translations: [] },
@@ -282,23 +270,9 @@ describe('Promotion and ShippingMethod owners', () => {
 
     it("does not let a Store admin edit another Store's rows", async () => {
         asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-        await adminClient.query(gql`
-            mutation {
-                assignPromotionsToChannel(
-                    input: { channelId: "${storeBId}", promotionIds: ["${defaultPromotionId}"] }
-                ) {
-                    id
-                }
-                assignShippingMethodsToChannel(
-                    input: { channelId: "${storeBId}", shippingMethodIds: ["${defaultMethodId}"] }
-                ) {
-                    id
-                }
-            }
-        `);
         await adminClient.asUserWithCredentials('bee@test.com', 'test');
         asSuperAdminIn(STORE_B_TOKEN);
-        // The assignments give Store B no access: it reads the rows of its own Store only
+        // Store B reads the rows of its own Store only
         const promotionNotFound = 'No Promotion with the id';
         await expect(
             adminClient.query(UPDATE_PROMOTION, { input: { id: defaultPromotionId, enabled: false } }),
@@ -324,7 +298,7 @@ describe('Promotion and ShippingMethod owners', () => {
         await adminClient.asSuperAdmin();
     });
 
-    it('moves the Channel assignment with the owner', async () => {
+    it('moves a ShippingMethod with its owner', async () => {
         asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
         const { createShippingMethod } = await adminClient.query(CREATE_METHOD, {
             input: methodInput('moving', { availableToSellers: true }),
@@ -335,7 +309,6 @@ describe('Promotion and ShippingMethod owners', () => {
             input: { id, owner: { kind: 'STORE', storeId: storeBId }, translations: [] },
         });
         expect(updateShippingMethod.owner.storeId).toBe(storeBId);
-        expect(await channelIdsOf(ShippingMethod, id)).toEqual([storeBId]);
         const toSeller = { id, owner: { kind: 'SELLER', sellerId }, translations: [] };
         const refused = 'A Seller-owned ShippingMethod cannot be available to Sellers';
         await expect(adminClient.query(UPDATE_METHOD, { input: toSeller })).rejects.toThrow(refused);
@@ -345,40 +318,28 @@ describe('Promotion and ShippingMethod owners', () => {
             }),
         ).rejects.toThrow(refused);
         await adminClient.query(UPDATE_METHOD, { input: { ...toSeller, availableToSellers: false } });
-        expect(await channelIdsOf(ShippingMethod, id)).toEqual([]);
-        await expect(
-            adminClient.query(gql`
-                mutation {
-                    assignShippingMethodsToChannel(
-                        input: { channelId: "${storeBId}", shippingMethodIds: ["${id}"] }
-                    ) {
-                        id
-                    }
-                }
-            `),
-        ).rejects.toThrow('A Seller-owned entity cannot be assigned to a Channel');
         const { shippingMethods } = await adminClient.query(METHODS);
         expect(shippingMethods.items.map((m: any) => m.code)).toContain('moving');
     });
 
-    it('deletes a Channel whose Store owns only deleted rows', async () => {
+    it('deletes a Store which owns only deleted rows', async () => {
         asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-        const channelId = await addStore('owner-c', STORE_C_TOKEN);
+        const storeCId = await addStore('owner-c', STORE_C_TOKEN);
         asSuperAdminIn(STORE_C_TOKEN);
         const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
             input: promotionInput('gone'),
         });
         await adminClient.query(DELETE_PROMOTION, { id: createPromotion.id });
         asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { deleteChannel } = await adminClient.query(gql`
+        const { deleteStore } = await adminClient.query(gql`
             mutation {
-                deleteChannel(id: "${channelId}") {
+                deleteStore(id: "${storeCId}") {
                     result
                     message
                 }
             }
         `);
-        expect(deleteChannel).toEqual({ result: 'DELETED', message: null });
+        expect(deleteStore).toEqual({ result: 'DELETED', message: null });
         const deleted = await server.app
             .get(TransactionalConnection)
             .rawConnection.getRepository(Promotion)
@@ -386,19 +347,13 @@ describe('Promotion and ShippingMethod owners', () => {
         expect(`T_${String(deleted.ownerStoreId)}`).toBe(defaultStoreId);
     });
 
-    it('migrates rows outside the default Channel or in none, and moves the carts of a copy', async () => {
+    it('migrates rows outside the default Store or in none, and moves the carts of a copy', async () => {
         const connection = server.app.get(TransactionalConnection).rawConnection;
         const raw = (id: string) => id.replace('T_', '');
         const defaultId = raw(defaultStoreId);
         const bId = raw(storeBId);
         asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
-        await adminClient.query(gql`
-            mutation {
-                assignProductsToChannel(input: { channelId: "${storeBId}", productIds: ["T_1"] }) {
-                    id
-                }
-            }
-        `);
+        await listProductsInStores(adminClient, ['T_1'], [storeBId]);
         const create = async (name: string) => {
             const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
                 input: promotionInput(name, { customFields: { note: `${name} note` } }),
@@ -434,7 +389,7 @@ describe('Promotion and ShippingMethod owners', () => {
         // its cart picks it, and the method takes its v3 shape after that
         await connection.getRepository(ShippingMethod).update(methodId, { ownerStoreId: bId });
 
-        shopClient.setChannelToken(STORE_B_TOKEN);
+        shopClient.setSalesChannelToken(STORE_B_TOKEN);
         await shopClient.asAnonymousUser();
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
         await shopClient.query(gql`

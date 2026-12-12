@@ -3,11 +3,11 @@ import { Args, Query, Resolver } from '@nestjs/graphql';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     Asset,
-    Channel,
     Ctx,
     PluginCommonModule,
     Product,
     RequestContext,
+    Store,
     TransactionalConnection,
     User,
     VendureEntity,
@@ -37,8 +37,9 @@ class TestResolver1636 {
 
     @Query()
     async getAssetTest(@Ctx() ctx: RequestContext, @Args() args: { id: ID }) {
-        const asset = await this.connection.findOneInChannel(ctx, Asset, args.id, ctx.channelId, {
-            relations: ['customFields.single', 'customFields.multi'],
+        const asset = await this.connection.getRepository(ctx, Asset).findOne({
+            where: { id: args.id },
+            relations: { customFields: { single: true, multi: true } },
         });
         TestPlugin1636_1664.testResolverSpy(asset);
         return true;
@@ -108,11 +109,11 @@ const profileType = gql`
                 name: 'owner',
                 nullable: true,
                 type: 'relation',
-                // Using the Channel entity rather than User as in the example comment at
+                // Using the Store entity rather than User as in the example comment at
                 // https://github.com/vendurehq/vendure/issues/1664#issuecomment-1293916504
                 // because using a User causes a recursive infinite loop in TypeORM between
                 // Product > User > Vendor > Product etc.
-                entity: Channel,
+                entity: Store,
                 public: false,
                 eager: true, // needs to be eager to enable indexing of user->profile attributes like name, etc.
                 readonly: true,
@@ -129,7 +130,7 @@ const profileType = gql`
             public: true,
         });
 
-        config.customFields.Channel.push({
+        config.customFields.Store.push({
             name: 'profile',
             type: 'relation',
             entity: Profile,
@@ -165,17 +166,17 @@ export class TestPlugin1636_1664 implements OnApplicationBootstrap {
             return;
         }
         // Create a Profile and assign it to all the products
-        const channels = await this.connection.rawConnection.getRepository(Channel).find();
+        const stores = await this.connection.rawConnection.getRepository(Store).find();
         // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-        const channel = channels[0]!;
+        const store = stores[0]!;
         const profile = await this.connection.rawConnection.getRepository(Profile).save(
             new Profile({
                 name: 'Test Profile',
             }),
         );
 
-        (channel.customFields as any).profile = profile;
-        await this.connection.rawConnection.getRepository(Channel).save(channel);
+        (store.customFields as any).profile = profile;
+        await this.connection.rawConnection.getRepository(Store).save(store);
 
         const asset = await this.connection.rawConnection.getRepository(Asset).findOne({ where: { id: 1 } });
         if (asset) {
@@ -187,7 +188,7 @@ export class TestPlugin1636_1664 implements OnApplicationBootstrap {
 
         const products = await this.connection.rawConnection.getRepository(Product).find();
         for (const product of products) {
-            (product.customFields as any).owner = channel;
+            (product.customFields as any).owner = store;
             await this.connection.rawConnection.getRepository(Product).save(product);
         }
     }

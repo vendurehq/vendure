@@ -1,7 +1,6 @@
 import { INestApplication } from '@nestjs/common';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     ChannelService,
@@ -35,6 +34,7 @@ import {
 } from './fixtures/v3-channels';
 import { FIRST_PAGE, RehearsalScopePlugin } from './migration-rehearsal/rehearsal-suite';
 import { rewindChannelsToV3, runGeneratedV4Statements } from './utils/channels-v3';
+import { DEFAULT_STORE_CODE } from './utils/currency-market';
 
 const silent = { info: () => undefined, warn: () => undefined };
 
@@ -502,7 +502,7 @@ describe('mergeStores', () => {
 
             expect(await blockers({ ...merge, sources: [merge.target] })).toEqual(['target-is-source']);
             expect(await blockers({ ...merge, sources: ['nope'] })).toEqual(['unknown-store']);
-            expect(await blockers({ ...merge, sources: [DEFAULT_CHANNEL_CODE] })).toContain('default-store');
+            expect(await blockers({ ...merge, sources: [DEFAULT_STORE_CODE] })).toContain('default-store');
             expect(await blockers({ ...merge, sources: [] })).toEqual(['no-sources']);
             // The migration report suggests priceLists for customer segments, which has no merge yet
             const priceLists = { ...merge, mode: 'priceLists' } as unknown as StoreMergeOptions;
@@ -598,7 +598,7 @@ describe('mergeStores', () => {
                 expect({ ...result, applied: false }).toEqual(preview);
                 const stores = await queryRunner.query('SELECT code FROM store ORDER BY id');
                 expect(stores.map((s: { code: string }) => s.code)).toEqual([
-                    DEFAULT_CHANNEL_CODE,
+                    DEFAULT_STORE_CODE,
                     merge.target,
                 ]);
             },
@@ -611,7 +611,7 @@ describe('mergeStores', () => {
                 await queryRunner.query(
                     `SELECT s.code AS store, c.code AS "salesChannel" FROM "order" o
                  INNER JOIN store s ON s.id = o."storeId" INNER JOIN sales_channel c ON c.id = o."salesChannelId"
-                 WHERE s.code <> '${DEFAULT_CHANNEL_CODE}' ORDER BY o.id`.replace(
+                 WHERE s.code <> '${DEFAULT_STORE_CODE}' ORDER BY o.id`.replace(
                         /"/g,
                         driverQuote(queryRunner),
                     ),
@@ -676,7 +676,7 @@ function database(queryRunner: QueryRunner, app: INestApplication) {
         const of = async (code: string) =>
             queryRunner.manager
                 .createQueryBuilder(Promotion, 'p')
-                .innerJoin('p.channels', 'c', 'c.id = :id', { id: await storeId(code) })
+                .where('p.ownerStoreId = :id', { id: await storeId(code) })
                 .getMany();
         const others = new Set((await of(other)).map(p => String(p.id)));
         return (await of(store)).filter(p => !others.has(String(p.id)));
@@ -824,7 +824,7 @@ async function readStorefronts(loaded: LoadedFixture): Promise<StorefrontView> {
     await shopClient.asAnonymousUser();
     const view: StorefrontView = {};
     for (const code of Object.keys(loaded.channels).sort((a, b) => a.localeCompare(b))) {
-        shopClient.setChannelToken(loaded.channels[code].token);
+        shopClient.setSalesChannelToken(loaded.channels[code].token);
         view[code] = await shopClient.query<Storefront>(storefrontDocument, { take: FIRST_PAGE });
     }
     return view;

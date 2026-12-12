@@ -108,16 +108,21 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
     });
 
     it('reports a Market with no entries as an error, until it is indexed', async () => {
-        const { activeChannel } = await adminClient.query(gql`
+        const { activeScope } = await adminClient.query(gql`
             query {
-                activeChannel {
-                    id
-                    defaultTaxZone {
+                activeScope {
+                    store {
                         id
+                        defaultMarket {
+                            defaultTaxZone {
+                                id
+                            }
+                        }
                     }
                 }
             }
         `);
+        const activeStore = activeScope.store;
         await adminClient.query(
             gql`
                 mutation ($input: CreateMarketInput!) {
@@ -128,19 +133,18 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
             `,
             {
                 input: {
-                    // The Store of a Channel has the Channel's id
-                    storeId: activeChannel.id,
+                    storeId: activeStore.id,
                     code: 'search-eu',
                     currencyCode: CurrencyCode.EUR,
                     defaultLanguageCode: LanguageCode.en,
                     pricesIncludeTax: true,
-                    defaultTaxZoneId: activeChannel.defaultTaxZone.id,
+                    defaultTaxZoneId: activeStore.defaultMarket.defaultTaxZone.id,
                 },
             },
         );
         const findings = await searchFindings();
         expect(findings.map(f => [f.code, f.severity])).toEqual([['store.search.index-missing', 'ERROR']]);
-        expect(findings[0]).toMatchObject({ channelId: activeChannel.id, dashboardUrl: '/products' });
+        expect(findings[0]).toMatchObject({ channelId: activeStore.id, dashboardUrl: '/products' });
         expect(findings[0].message).toContain('Market "search-eu"');
 
         await runPendingUpdates();
@@ -226,8 +230,21 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
                 warn.mockRestore();
             }
         };
+        // Index updates which earlier tests left buffered or queued write rows after a delete. The
+        // buffered ones are flushed, then the index is emptied until it is still empty after the
+        // job queue has been idle for a confirmation window.
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
-        await rawConnection.getRepository(SearchPrice).createQueryBuilder().delete().execute();
+        const searchPrices = rawConnection.getRepository(SearchPrice);
+        await runPendingUpdates();
+        await vi.waitFor(
+            async () => {
+                await awaitRunningJobs(adminClient, 10_000, 1000);
+                await searchPrices.createQueryBuilder().delete().execute();
+                await awaitRunningJobs(adminClient, 10_000, 1000);
+                expect(await searchPrices.count()).toBe(0);
+            },
+            { timeout: 30_000, interval: 100 },
+        );
 
         expect(
             await pluginWarnings(async () => {

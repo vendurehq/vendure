@@ -6,7 +6,7 @@
  * Covers:
  * - stock correctness when the effective `trackInventory` changes while an Order is open
  *   (releases, sales and cancellations follow the state recorded at allocation)
- * - `Channel.trackInventory` as the default for INHERIT, judged in the Order's own Channel
+ * - `Store.trackInventory` as the default for INHERIT, judged in the Order's own Store
  * - per-StockLevel overrides and Orders split across tracked and untracked locations
  * - fulfilments, shortfalls and stock movements recorded before v4.0
  */
@@ -31,6 +31,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { graphql as graphqlAdmin } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
+import { listProductsInStores } from './utils/store-catalog-listing';
 import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 
 const CHANNEL_B_TOKEN = 'channel-b-token';
@@ -103,28 +104,6 @@ const UPDATE_VARIANT = graphqlAdmin(`
 const CREATE_STOCK_LOCATION = graphqlAdmin(`
     mutation GranularCreateStockLocation($input: CreateStockLocationInput!) {
         createStockLocation(input: $input) {
-            id
-        }
-    }
-`);
-
-const CREATE_CHANNEL = graphqlAdmin(`
-    mutation GranularCreateChannel($input: CreateChannelInput!) {
-        createChannel(input: $input) {
-            ... on Channel {
-                id
-                trackInventory
-            }
-            ... on ErrorResult {
-                message
-            }
-        }
-    }
-`);
-
-const ASSIGN_PRODUCTS = graphqlAdmin(`
-    mutation GranularAssignProducts($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
             id
         }
     }
@@ -307,13 +286,11 @@ const TRANSITION_FULFILLMENT = graphqlAdmin(`
     }
 `);
 
-const UPDATE_CHANNEL = graphqlAdmin(`
-    mutation GranularUpdateChannel($input: UpdateChannelInput!) {
-        updateChannel(input: $input) {
-            ... on Channel {
-                id
-                trackInventory
-            }
+const UPDATE_STORE = graphqlAdmin(`
+    mutation GranularUpdateStore($input: UpdateStoreInput!) {
+        updateStore(input: $input) {
+            id
+            trackInventory
         }
     }
 `);
@@ -406,9 +383,9 @@ describe('Stock control: granular trackInventory', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        // The default Channel has trackInventory: true, which is the default for INHERIT.
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        // The default Store has trackInventory: true, which is the default for INHERIT.
         defaultLocationId = 'T_1';
         const { createStockLocation } = await adminClient.query(CREATE_STOCK_LOCATION, {
             input: { name: 'Untracked dropship location' },
@@ -440,7 +417,7 @@ describe('Stock control: granular trackInventory', () => {
         return payOrder();
     }
 
-    /** Takes a guest Order up to ArrangingPayment, in the shop client's current Channel. */
+    /** Takes a guest Order up to ArrangingPayment, in the shop client's current Store. */
     async function startOrder(variantId: string, quantity: number) {
         await shopClient.asAnonymousUser();
         const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
@@ -576,7 +553,7 @@ describe('Stock control: granular trackInventory', () => {
         });
     });
 
-    describe('Channel.trackInventory as the default for INHERIT', () => {
+    describe('Store.trackInventory as the default for INHERIT', () => {
         let channelBLocationId: string;
         let channelBId: string;
 
@@ -592,50 +569,48 @@ describe('Stock control: granular trackInventory', () => {
                 trackInventory: false,
             });
             channelBId = storeId;
-            await adminClient.query(ASSIGN_PRODUCTS, {
-                input: { channelId: channelBId, productIds: ['T_1'], priceFactor: 1 },
-            });
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+            await listProductsInStores(adminClient, ['T_1'], [channelBId]);
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             const { createStockLocation } = await adminClient.query(CREATE_STOCK_LOCATION, {
-                input: { name: 'Channel B warehouse' },
+                input: { name: 'Store B warehouse' },
             });
             channelBLocationId = createStockLocation.id;
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await setVariantTracking('T_3', 'INHERIT');
         });
 
         afterAll(() => {
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
-        // #2908 — Every Order also belongs to the default Channel, so an Administrator there
-        // can add the payment that triggers allocation. Tracking must follow the Order's Channel.
-        it("an admin in the default channel paying a channel B order allocates by channel B's rules", async () => {
+        // #2908 — Every Order also belongs to the default Store, so an Administrator there
+        // can add the payment that triggers allocation. Tracking must follow the Order's Store.
+        it("an admin in the default Store paying a Store B order allocates by Store B's rules", async () => {
             await copyShippingMethodsToStore(adminClient, channelBId);
             const before = levelAt(await getStock('T_3'), defaultLocationId)!;
-            shopClient.setChannelToken(CHANNEL_B_TOKEN);
+            shopClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             const orderId = await startOrder('T_3', 3);
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { addManualPaymentToOrder } = await adminClient.query(ADD_MANUAL_PAYMENT, {
                 input: { orderId, method: 'manual', transactionId: 'X1', metadata: {} },
             });
             expect((addManualPaymentToOrder as any).state).toBe('PaymentSettled');
 
-            // Resolved against the default Channel (tracked, and its locations include the
+            // Resolved against the default Store (tracked, and its locations include the
             // default warehouse), this would have allocated 3 tracked units there.
             expect(levelAt(await getStock('T_3'), defaultLocationId)!.stockAllocated).toBe(
                 before.stockAllocated,
             );
         });
 
-        // #2908 — the stock lock is taken in the Order's Channel. With the default Channel
-        // untracked and channel B tracked, locking in the acting admin's Channel would skip the
+        // #2908 — the stock lock is taken in the Order's Store. With the default Store
+        // untracked and Store B tracked, locking in the acting admin's Channel would skip the
         // variant and leave the saleable check and the allocation unprotected.
-        it("locks a variant tracked in the order's channel when an admin in another channel pays", async () => {
-            await adminClient.query(UPDATE_CHANNEL, { input: { id: 'T_1', trackInventory: false } });
-            await adminClient.query(UPDATE_CHANNEL, { input: { id: channelBId, trackInventory: true } });
+        it("locks a variant tracked in the order's Store when an admin in another Store pays", async () => {
+            await adminClient.query(UPDATE_STORE, { input: { id: 'T_1', trackInventory: false } });
+            await adminClient.query(UPDATE_STORE, { input: { id: channelBId, trackInventory: true } });
             // Only the up-front batch lock (lockStockLevelsForVariants) is counted: it is the one
             // that must cover the variant before the saleable stock check runs.
             const stockLevelService = server.app.get(StockLevelService);
@@ -652,9 +627,9 @@ describe('Stock control: granular trackInventory', () => {
                         },
                     ],
                 });
-                shopClient.setChannelToken(CHANNEL_B_TOKEN);
+                shopClient.setSalesChannelToken(CHANNEL_B_TOKEN);
                 const orderId = await startOrder('T_3', 1);
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
                 stockLevelService.lockStockLevelsForVariants = async (ctx, ids, options) => {
                     inBatchLock = true;
@@ -675,21 +650,21 @@ describe('Stock control: granular trackInventory', () => {
                 });
                 expect((addManualPaymentToOrder as any).state).toBe('PaymentSettled');
                 expect(lockedVariantIds).toContain('3');
-                // The location of channel B serves its own Store only, so it is read there
-                adminClient.setChannelToken(CHANNEL_B_TOKEN);
+                // The location of Store B serves its own Store only, so it is read there
+                adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
                 expect(levelAt(await getStock('T_3'), channelBLocationId)!.stockAllocated).toBe(1);
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 stockLevelService.getLockedStockLevelsForVariant = original;
                 stockLevelService.lockStockLevelsForVariants = originalBatch;
-                await adminClient.query(UPDATE_CHANNEL, { input: { id: 'T_1', trackInventory: true } });
-                await adminClient.query(UPDATE_CHANNEL, { input: { id: channelBId, trackInventory: false } });
+                await adminClient.query(UPDATE_STORE, { input: { id: 'T_1', trackInventory: true } });
+                await adminClient.query(UPDATE_STORE, { input: { id: channelBId, trackInventory: false } });
             }
         });
 
-        // #2908 — default channel (trackInventory: true) treats T_3 as tracked
-        it('default channel (trackInventory: true) treats T_3 as tracked', async () => {
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        // #2908 — default Store (trackInventory: true) treats T_3 as tracked
+        it('default Store (trackInventory: true) treats T_3 as tracked', async () => {
+            shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await shopClient.asAnonymousUser();
             const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
                 productVariantId: 'T_3',
@@ -698,23 +673,23 @@ describe('Stock control: granular trackInventory', () => {
             expect((addItemToOrder as any).errorCode).toBe('INSUFFICIENT_STOCK_ERROR');
         });
 
-        // #2908 — channel B (trackInventory: false) treats T_3 as untracked, though it has no stock there
-        it('channel B (trackInventory: false) treats T_3 as untracked, though it has no stock there', async () => {
-            shopClient.setChannelToken(CHANNEL_B_TOKEN);
+        // #2908 — Store B (trackInventory: false) treats T_3 as untracked, though it has no stock there
+        it('Store B (trackInventory: false) treats T_3 as untracked, though it has no stock there', async () => {
+            shopClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             await shopClient.asAnonymousUser();
             const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
                 productVariantId: 'T_3',
                 quantity: 500,
             });
-            // Before v4.0 Channel.trackInventory was ignored: an InsufficientStockError.
+            // Before v4.0 Store.trackInventory was ignored: an InsufficientStockError.
             expect((addItemToOrder as any).lines?.[0]?.quantity).toBe(500);
         });
 
         // OSS-1299 — a variant with useGlobalOutOfStockThreshold uses the outOfStockThreshold of
-        // the Channel it is sold in (before v4.0: the GlobalSettings value, in every Channel)
-        it('applies the outOfStockThreshold of the channel the variant is sold in', async () => {
+        // the Store it is sold in (before v4.0: the GlobalSettings value, in every Store)
+        it('applies the outOfStockThreshold of the Store the variant is sold in', async () => {
             const quantityAvailable = async (channelToken: string) => {
-                shopClient.setChannelToken(channelToken);
+                shopClient.setSalesChannelToken(channelToken);
                 await shopClient.asAnonymousUser();
                 const { addItemToOrder } = await shopClient.query(ADD_ITEM, {
                     productVariantId: 'T_3',
@@ -726,36 +701,36 @@ describe('Stock control: granular trackInventory', () => {
             await adminClient.query(UPDATE_VARIANT, {
                 input: [{ id: 'T_3', useGlobalOutOfStockThreshold: true }],
             });
-            await adminClient.query(UPDATE_CHANNEL, { input: { id: channelBId, trackInventory: true } });
+            await adminClient.query(UPDATE_STORE, { input: { id: channelBId, trackInventory: true } });
             try {
                 const defaultBefore = await quantityAvailable(E2E_DEFAULT_CHANNEL_TOKEN);
                 const channelBBefore = await quantityAvailable(CHANNEL_B_TOKEN);
                 expect(channelBBefore).toBeGreaterThan(0);
 
-                await adminClient.query(UPDATE_CHANNEL, { input: { id: 'T_1', outOfStockThreshold: 2 } });
-                await adminClient.query(UPDATE_CHANNEL, {
+                await adminClient.query(UPDATE_STORE, { input: { id: 'T_1', outOfStockThreshold: 2 } });
+                await adminClient.query(UPDATE_STORE, {
                     input: { id: channelBId, outOfStockThreshold: -3 },
                 });
 
                 expect(await quantityAvailable(E2E_DEFAULT_CHANNEL_TOKEN)).toBe(defaultBefore - 2);
-                // A negative threshold allows backorders, in channel B only.
+                // A negative threshold allows backorders, in Store B only.
                 expect(await quantityAvailable(CHANNEL_B_TOKEN)).toBe(channelBBefore + 3);
             } finally {
-                await adminClient.query(UPDATE_CHANNEL, { input: { id: 'T_1', outOfStockThreshold: 0 } });
-                await adminClient.query(UPDATE_CHANNEL, {
+                await adminClient.query(UPDATE_STORE, { input: { id: 'T_1', outOfStockThreshold: 0 } });
+                await adminClient.query(UPDATE_STORE, {
                     input: { id: channelBId, trackInventory: false, outOfStockThreshold: 0 },
                 });
-                shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             }
         });
 
-        // OSS-1299 — a draft Order of channel B edited by an admin in the default Channel is
-        // limited by channel B's stock settings, as its transition to ArrangingPayment will be
-        it("limits a draft order edited from another channel by the order's channel", async () => {
-            adminClient.setChannelToken(CHANNEL_B_TOKEN);
+        // OSS-1299 — a draft Order of Store B edited by an admin in the default Store is
+        // limited by Store B's stock settings, as its transition to ArrangingPayment will be
+        it("limits a draft order edited from another Store by the order's Store", async () => {
+            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             const { createDraftOrder } = await adminClient.query(CREATE_DRAFT_ORDER);
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            // T_3 is tracked in the default Channel, and untracked in channel B.
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // T_3 is tracked in the default Store, and untracked in Store B.
             const { addItemToDraftOrder } = await adminClient.query(ADD_ITEM_TO_DRAFT_ORDER, {
                 orderId: createDraftOrder.id,
                 input: { productVariantId: 'T_3', quantity: 500 },
@@ -764,40 +739,40 @@ describe('Stock control: granular trackInventory', () => {
             expect((addItemToDraftOrder as any).lines[0].quantity).toBe(500);
         });
 
-        // OSS-1299 — stockOnHand is shared by every Channel of the variant, so tracking and the
-        // threshold are decided per Channel of the variant: the lowest threshold of the Channels
-        // in which it is tracked applies, whichever Channel the admin is in
-        it('limits stockOnHand by the lowest threshold of the channels which track the variant', async () => {
+        // OSS-1299 — stockOnHand is shared by every Store of the variant, so tracking and the
+        // threshold are decided per Store of the variant: the lowest threshold of the Stores
+        // in which it is tracked applies, whichever Store the admin is in
+        it('limits stockOnHand by the lowest threshold of the Stores which track the variant', async () => {
             await adminClient.query(UPDATE_VARIANT, {
                 input: [{ id: 'T_3', useGlobalOutOfStockThreshold: true, trackInventory: 'INHERIT' as any }],
             });
-            // The default Channel does not track T_3, so its leftover threshold has no effect.
-            await adminClient.query(UPDATE_CHANNEL, {
+            // The default Store does not track T_3, so its leftover threshold has no effect.
+            await adminClient.query(UPDATE_STORE, {
                 input: { id: 'T_1', trackInventory: false, outOfStockThreshold: -10 },
             });
-            await adminClient.query(UPDATE_CHANNEL, {
+            await adminClient.query(UPDATE_STORE, {
                 input: { id: channelBId, trackInventory: true, outOfStockThreshold: -3 },
             });
             const original = levelAt(await getStock('T_3'), defaultLocationId)!.stockOnHand;
             try {
-                // Allowed from the default Channel, though T_3 is untracked there.
+                // Allowed from the default Store, though T_3 is untracked there.
                 await adminClient.query(UPDATE_VARIANT, { input: [{ id: 'T_3', stockOnHand: -2 }] });
                 expect(levelAt(await getStock('T_3'), defaultLocationId)!.stockOnHand).toBe(-2);
-                // Below channel B's threshold: refused in both Channels.
+                // Below Store B's threshold: refused in both Stores.
                 await expect(
                     adminClient.query(UPDATE_VARIANT, { input: [{ id: 'T_3', stockOnHand: -4 }] }),
                 ).rejects.toThrow('stockOnHand cannot be a negative value');
-                adminClient.setChannelToken(CHANNEL_B_TOKEN);
+                adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
                 await expect(
                     adminClient.query(UPDATE_VARIANT, { input: [{ id: 'T_3', stockOnHand: -4 }] }),
                 ).rejects.toThrow('stockOnHand cannot be a negative value');
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await adminClient.query(UPDATE_VARIANT, { input: [{ id: 'T_3', stockOnHand: original }] });
-                await adminClient.query(UPDATE_CHANNEL, {
+                await adminClient.query(UPDATE_STORE, {
                     input: { id: 'T_1', trackInventory: true, outOfStockThreshold: 0 },
                 });
-                await adminClient.query(UPDATE_CHANNEL, {
+                await adminClient.query(UPDATE_STORE, {
                     input: { id: channelBId, trackInventory: false, outOfStockThreshold: 0 },
                 });
             }
@@ -1000,7 +975,7 @@ describe('Stock control: granular trackInventory', () => {
                 ],
             });
             await startOrder('T_5', 2);
-            // Another channel sells a unit between the stock check and the payment.
+            // Another Store sells a unit between the stock check and the payment.
             await adminClient.query(UPDATE_VARIANT, {
                 input: [
                     {

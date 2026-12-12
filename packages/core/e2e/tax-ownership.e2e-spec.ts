@@ -2,7 +2,13 @@
 
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
-import { CurrencyCode, DeletionResult, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
+import {
+    CurrencyCode,
+    DeletionResult,
+    LanguageCode,
+    Permission,
+    StoreListingStatus,
+} from '@vendure/common/lib/generated-types';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -16,7 +22,7 @@ import { storeScope } from './utils/role-scope';
  * Zones and TaxRates have an owner: global, or a Store. A global TaxRate applies in every Store, and
  * a Store sees only the global rows and its own.
  *
- * It is a suite of its own because it needs two more Channels and a Store administrator, which the
+ * It is a suite of its own because it needs two more Stores and a Store administrator, which the
  * Zone and TaxRate suites don't set up.
  */
 
@@ -106,20 +112,18 @@ const variantPriceDocument = graphql(`
     }
 `);
 
-const updateChannelZonesDocument = graphql(`
-    mutation TaxOwnerUpdateChannel($input: UpdateChannelInput!) {
-        updateChannel(input: $input) {
-            ... on Channel {
-                id
-            }
+const updateMarketZonesDocument = graphql(`
+    mutation TaxOwnerUpdateMarket($input: UpdateMarketInput!) {
+        updateMarket(input: $input) {
+            id
         }
     }
 `);
 
-const assignProductDocument = graphql(`
-    mutation TaxOwnerAssignProduct($input: AssignProductsToChannelInput!) {
-        assignProductsToChannel(input: $input) {
-            id
+const setProductsStoreListingDocument = graphql(`
+    mutation TaxOwnerListProduct($input: SetProductsStoreListingInput!) {
+        setProductsStoreListing(input: $input) {
+            productId
         }
     }
 `);
@@ -127,6 +131,7 @@ const assignProductDocument = graphql(`
 describe('Zone and TaxRate owners', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
     const storeIds: string[] = [];
+    const defaultMarketIds: string[] = [];
     let globalRateId: string;
     let storeAZoneId: string;
     let storeARateId: string;
@@ -134,11 +139,11 @@ describe('Zone and TaxRate owners', () => {
 
     async function asSuperAdminIn(token: string) {
         await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(token);
+        adminClient.setSalesChannelToken(token);
     }
 
     async function asStoreAAdmin() {
-        adminClient.setChannelToken(STORE_A_TOKEN);
+        adminClient.setSalesChannelToken(STORE_A_TOKEN);
         await adminClient.asUserWithCredentials('tax-a-admin@test.com', 'test');
     }
 
@@ -159,7 +164,7 @@ describe('Zone and TaxRate owners', () => {
             ['tax-store-a', STORE_A_TOKEN],
             ['tax-store-b', STORE_B_TOKEN],
         ]) {
-            const { storeId } = await createStore(adminClient, {
+            const { storeId, defaultMarketId } = await createStore(adminClient, {
                 code,
                 token,
                 defaultLanguageCode: LanguageCode.en,
@@ -169,11 +174,12 @@ describe('Zone and TaxRate owners', () => {
                 defaultTaxZoneId: 'T_1',
             });
             storeIds.push(storeId);
-            await adminClient.query(assignProductDocument, {
-                input: { productIds: ['T_1'], channelId: storeId },
+            defaultMarketIds.push(defaultMarketId);
+            await adminClient.query(setProductsStoreListingDocument, {
+                input: { productIds: ['T_1'], storeIds: [storeId], status: StoreListingStatus.LISTED },
             });
         }
-        adminClient.setChannelToken(STORE_A_TOKEN);
+        adminClient.setSalesChannelToken(STORE_A_TOKEN);
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
                 code: 'tax-store-a',
@@ -196,7 +202,7 @@ describe('Zone and TaxRate owners', () => {
                 roleAssignments: [{ roleId: createRole.id, scope: storeScope(storeIds[0]) }],
             },
         });
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { taxRates } = await adminClient.query(
             graphql(`
                 query TaxOwnerSeedRates {
@@ -253,7 +259,7 @@ describe('Zone and TaxRate owners', () => {
         )();
     });
 
-    it('reports a Store-owned Zone without a country for its Channel only', async () => {
+    it('reports a Store-owned Zone without a country once', async () => {
         await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
         const { storeReadiness } = await adminClient.query(
             graphql(`
@@ -261,7 +267,6 @@ describe('Zone and TaxRate owners', () => {
                     storeReadiness {
                         findings {
                             code
-                            channelId
                             zoneId
                         }
                     }
@@ -269,17 +274,15 @@ describe('Zone and TaxRate owners', () => {
             `),
         );
         const findings = storeReadiness.findings.filter(f => f.zoneId === storeAZoneId);
-        expect(findings.map(f => [f.code, f.channelId])).toEqual([
-            ['store.zone.no-enabled-country', storeIds[0]],
-        ]);
+        expect(findings.map(f => f.code)).toEqual(['store.zone.no-enabled-country']);
     });
 
-    it('takes only global Zones, or those of the Channel, as default zones', async () => {
+    it('takes only global Zones, or those of the Store, as default zones', async () => {
         await asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
         await assertThrowsWithMessage(
             () =>
-                adminClient.query(updateChannelZonesDocument, {
-                    input: { id: storeIds[1], defaultTaxZoneId: storeAZoneId },
+                adminClient.query(updateMarketZonesDocument, {
+                    input: { id: defaultMarketIds[1], defaultTaxZoneId: storeAZoneId },
                 }),
             'is owned by a Store',
         )();
@@ -296,12 +299,12 @@ describe('Zone and TaxRate owners', () => {
                 }),
             'is owned by a Store',
         )();
-        const { updateChannel } = await adminClient.query(updateChannelZonesDocument, {
-            input: { id: storeIds[0], defaultShippingZoneId: storeAZoneId },
+        const { updateMarket } = await adminClient.query(updateMarketZonesDocument, {
+            input: { id: defaultMarketIds[0], defaultShippingZoneId: storeAZoneId },
         });
-        expect(updateChannel).toHaveProperty('id', storeIds[0]);
-        await adminClient.query(updateChannelZonesDocument, {
-            input: { id: storeIds[0], defaultShippingZoneId: 'T_1' },
+        expect(updateMarket).toHaveProperty('id', defaultMarketIds[0]);
+        await adminClient.query(updateMarketZonesDocument, {
+            input: { id: defaultMarketIds[0], defaultShippingZoneId: 'T_1' },
         });
     });
 
@@ -351,7 +354,7 @@ describe('Zone and TaxRate owners', () => {
     });
 
     it('lets a Store admin create a rate which applies in its Store only', async () => {
-        const defaultChannelRate = await effectiveRate(E2E_DEFAULT_CHANNEL_TOKEN);
+        const defaultStoreRate = await effectiveRate(E2E_DEFAULT_CHANNEL_TOKEN);
         await asStoreAAdmin();
         const { createTaxRate } = await adminClient.query(createTaxRateDocument, {
             input: { name: 'Store A rate', enabled: true, value: 5, categoryId, zoneId: 'T_1' },
@@ -360,7 +363,7 @@ describe('Zone and TaxRate owners', () => {
         expect(createTaxRate.owner).toEqual({ kind: 'STORE', storeId: storeIds[0] });
         expect(await effectiveRate(STORE_A_TOKEN)).toBe(5);
         expect(await effectiveRate(STORE_B_TOKEN)).toBe(30);
-        expect(await effectiveRate(E2E_DEFAULT_CHANNEL_TOKEN)).toBe(defaultChannelRate);
+        expect(await effectiveRate(E2E_DEFAULT_CHANNEL_TOKEN)).toBe(defaultStoreRate);
     });
 
     it("hides a Store's zone and rate from another Store", async () => {
@@ -376,7 +379,7 @@ describe('Zone and TaxRate owners', () => {
             'No TaxRate with the id',
         )();
 
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { taxRates: all } = await adminClient.query(zonesDocument);
         expect(all.items.map(r => r.id)).toContain(storeARateId);
     });

@@ -31,17 +31,15 @@ import {
 } from './fixtures/test-plugins/translation-test-plugin';
 import { reindexDocument, searchProductsAdminDocument } from './graphql/admin-definitions';
 import {
-    assignFacetsToChannelDocument,
-    assignProductToChannelDocument,
     createFacetDocument,
     createProductDocument,
     getFacetWithValuesDocument,
     getProductSimpleDocument,
-    updateChannelDocument,
     updateGlobalSettingsDocument,
     updateProductDocument,
 } from './graphql/shared-definitions';
 import { awaitRunningJobs } from './utils/await-running-jobs';
+import { listProductsInStores, updateDefaultMarket } from './utils/store-catalog-listing';
 
 describe('Translation', () => {
     const { server, adminClient } = createTestEnvironment(
@@ -258,12 +256,12 @@ describe('Translation', () => {
     describe('default language fallback', () => {
         const STORE_TOKEN = 'german-store-token';
         let facetId: string;
+        let storeFacetId: string;
 
-        beforeAll(async () => {
-            await adminClient.query(updateGlobalSettingsDocument, {
-                input: { availableLanguages: [LanguageCode.en, LanguageCode.de, LanguageCode.fr] },
-            });
-            // The facet has no French translation, so a French read falls back.
+        // The owner of a Facet decides which Store reads it, so each Store gets its own copy.
+        // The facet has no French translation, so a French read falls back.
+        async function createLanguageFallbackFacet(token: string) {
+            adminClient.setChannelToken(token);
             const { createFacet } = await adminClient.query(createFacetDocument, {
                 input: {
                     code: 'language-fallback',
@@ -274,8 +272,16 @@ describe('Translation', () => {
                     ],
                 },
             });
-            facetId = createFacet.id;
-            const { storeId } = await createStore(adminClient, {
+            return createFacet.id;
+        }
+
+        beforeAll(async () => {
+            await adminClient.query(updateGlobalSettingsDocument, {
+                input: { availableLanguages: [LanguageCode.en, LanguageCode.de, LanguageCode.fr] },
+            });
+            facetId = await createLanguageFallbackFacet(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await createStore(adminClient, {
                 code: 'german-store',
                 token: STORE_TOKEN,
                 defaultLanguageCode: LanguageCode.de,
@@ -285,9 +291,8 @@ describe('Translation', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            await adminClient.query(assignFacetsToChannelDocument, {
-                input: { channelId: storeId, facetIds: [facetId] },
-            });
+            storeFacetId = await createLanguageFallbackFacet(STORE_TOKEN);
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         afterEach(() => {
@@ -336,12 +341,7 @@ describe('Translation', () => {
                     defaultShippingZoneId: 'T_1',
                     defaultTaxZoneId: 'T_1',
                 });
-                await adminClient.query(assignProductToChannelDocument, {
-                    input: {
-                        channelId: storeId,
-                        productIds: ['T_1', otherProductId],
-                    },
-                });
+                await listProductsInStores(adminClient, ['T_1', otherProductId], [storeId]);
                 adminClient.setChannelToken(SEARCH_STORE_TOKEN);
                 await adminClient.query(reindexDocument);
                 await awaitRunningJobs(adminClient);
@@ -376,31 +376,26 @@ describe('Translation', () => {
             adminClient.setChannelToken(STORE_TOKEN);
             const { facet } = await adminClient.query(
                 getFacetWithValuesDocument,
-                { id: facetId },
+                { id: storeFacetId },
                 { languageCode: LanguageCode.fr },
             );
 
             expect(facet?.name).toBe('Farbe');
         });
 
-        describe('with a default Channel whose language differs from the config', () => {
+        describe('with a default Store whose language differs from the config', () => {
             beforeAll(async () => {
-                await adminClient.query(updateChannelDocument, {
-                    input: {
-                        id: 'T_1',
-                        defaultLanguageCode: LanguageCode.de,
-                        availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.fr],
-                    },
+                await updateDefaultMarket(adminClient, 'T_1', {
+                    defaultLanguageCode: LanguageCode.de,
+                    availableLanguageCodes: [LanguageCode.en, LanguageCode.de, LanguageCode.fr],
                 });
             });
 
             afterAll(async () => {
-                await adminClient.query(updateChannelDocument, {
-                    input: { id: 'T_1', defaultLanguageCode: LanguageCode.en },
-                });
+                await updateDefaultMarket(adminClient, 'T_1', { defaultLanguageCode: LanguageCode.en });
             });
 
-            it("a global context with the default Channel's Store uses that Store's language", async () => {
+            it("a global context with the default Store uses that Store's language", async () => {
                 const { facet } = await adminClient.query(
                     getFacetWithValuesDocument,
                     { id: facetId },

@@ -8,10 +8,8 @@ import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { assignAssetsToChannelDocument, getCollectionWithAssetsDocument } from './graphql/admin-definitions';
+import { getCollectionWithAssetsDocument } from './graphql/admin-definitions';
 import {
-    assignCollectionsToChannelDocument,
-    assignProductToChannelDocument,
     createAdministratorDocument,
     createAssetsDocument,
     createCollectionDocument,
@@ -28,6 +26,7 @@ import {
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
+import { listCollectionsInStores, listProductsInStores } from './utils/store-catalog-listing';
 
 const { server, adminClient } = createTestEnvironment(testConfig());
 const SECOND_CHANNEL_TOKEN = 'second_channel_token';
@@ -151,23 +150,6 @@ describe('ChannelAware Assets', () => {
         expect(asset).toBe(null);
     });
 
-    it('Assigning the asset to channel2 does not make it readable', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { assignAssetsToChannel: assets } = await adminClient.query(assignAssetsToChannelDocument, {
-            input: {
-                assetIds: [createdAssetId],
-                channelId: channel2Id,
-            },
-        });
-        expect(assets[0].id).toBe(createdAssetId);
-
-        adminClient.setChannelToken(SECOND_CHANNEL_TOKEN);
-        const { asset } = await adminClient.query(getAssetDocument, {
-            id: createdAssetId,
-        });
-        expect(asset).toBe(null);
-    });
-
     it('Asset of the default Store is not deleted in channel2', async () => {
         await asChannel2Admin();
         // The Store cannot read the Asset, so the delete leaves it out and deletes nothing
@@ -271,14 +253,10 @@ describe('Product related assets', () => {
 
     it('Add Product to channel2', async () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-            input: {
-                channelId: channel2Id,
-                productIds: ['T_1'],
-            },
-        });
-        expect(assignProductsToChannel[0].id).toEqual('T_1');
-        expect(assignProductsToChannel[0].channels.map(c => c.id)).toContain(channel2Id);
+        const listings = await listProductsInStores(adminClient, ['T_1'], [channel2Id]);
+        expect(listings.map(l => [l.productId, l.storeId, l.status])).toEqual([
+            ['T_1', channel2Id, 'LISTED'],
+        ]);
     });
 
     it('Get featured asset from channel2', async () => {
@@ -291,14 +269,10 @@ describe('Product related assets', () => {
 
     it('Add Product 2 to channel2', async () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { assignProductsToChannel } = await adminClient.query(assignProductToChannelDocument, {
-            input: {
-                channelId: channel2Id,
-                productIds: ['T_2'],
-            },
-        });
-        expect(assignProductsToChannel[0].id).toEqual('T_2');
-        expect(assignProductsToChannel[0].channels.map(c => c.id)).toContain(channel2Id);
+        const listings = await listProductsInStores(adminClient, ['T_2'], [channel2Id]);
+        expect(listings.map(l => [l.productId, l.storeId, l.status])).toEqual([
+            ['T_2', channel2Id, 'LISTED'],
+        ]);
     });
 
     it('Add asset A to Product 2 in default channel', async () => {
@@ -390,9 +364,7 @@ describe('Product related assets', () => {
                 ],
             });
             variantId = createProductVariants[0]!.id;
-            await adminClient.query(assignProductToChannelDocument, {
-                input: { channelId: channel2Id, productIds: [productId] },
-            });
+            await listProductsInStores(adminClient, [productId], [channel2Id]);
             await adminClient.query(updateProductDocument, {
                 input: {
                     id: productId,
@@ -536,9 +508,7 @@ describe('Product related assets', () => {
                 },
             });
             const collectionId = createCollection.id;
-            await adminClient.query(assignCollectionsToChannelDocument, {
-                input: { channelId: channel2Id, collectionIds: [collectionId] },
-            });
+            await listCollectionsInStores(adminClient, [collectionId], [channel2Id]);
             await adminClient.query(updateCollectionDocument, {
                 input: { id: collectionId, assetIds: [defaultStoreAssetId] },
             });
@@ -637,13 +607,8 @@ describe('Collection related assets', () => {
 
     it('Add Collection to channel2', async () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { assignCollectionsToChannel } = await adminClient.query(assignCollectionsToChannelDocument, {
-            input: {
-                channelId: channel2Id,
-                collectionIds: ['T_2'],
-            },
-        });
-        expect(assignCollectionsToChannel[0].id).toEqual('T_2');
+        const collections = await listCollectionsInStores(adminClient, ['T_2'], [channel2Id]);
+        expect(collections.map(c => c.id)).toEqual(['T_2']);
     });
 
     it('Featured asset stays unavailable in channel2 after the Collection is assigned', async () => {

@@ -37,9 +37,7 @@ import {
     createCustomerDocument,
     createRoleDocument,
     deleteAdministratorDocument,
-    deleteChannelDocument,
     getActiveAdministratorDocument,
-    MeDocument,
     removeRolesFromUserDocument,
     updateAdministratorDocument,
 } from './graphql/shared-definitions';
@@ -51,8 +49,7 @@ import { globalScope, sellerScope, storeScope } from './utils/role-scope';
  * global and Store (and Seller rows, which grant nothing yet): the Store-isolation property,
  * the assign / remove mutations and their single grant rule (RoleService.canGrant: the actor
  * holds every permission of the Role at that scope), the filtered assignment reads, global
- * assignments and the SuperAdmin row, and the event contract. The Store of a Channel has the
- * Channel's id.
+ * assignments and the SuperAdmin row, and the event contract.
  */
 const meScopesDocument = graphql(`
     query RoleAssignmentMeScopes {
@@ -72,13 +69,33 @@ const meScopesDocument = graphql(`
     }
 `);
 
+const storesDocument = graphql(`
+    query RoleAssignmentStores {
+        stores {
+            items {
+                id
+                code
+            }
+        }
+    }
+`);
+
+const deleteStoreDocument = graphql(`
+    mutation RoleAssignmentDeleteStore($id: ID!) {
+        deleteStore(id: $id) {
+            message
+            result
+        }
+    }
+`);
+
 describe('RoleAssignment', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
 
-    const DEFAULT_CHANNEL_ID = 'T_1';
-    let secondChannel: CreatedStore;
+    const DEFAULT_STORE_ID = 'T_1';
+    let secondStore: CreatedStore;
     let adminManagerRole: ResultOf<typeof createRoleDocument>['createRole'];
-    let channelAdmin: FragmentOf<typeof administratorFragment>;
+    let storeAdmin: FragmentOf<typeof administratorFragment>;
     let roleEditorRoleId: string;
     let superAdminRoleId: string;
 
@@ -90,9 +107,9 @@ describe('RoleAssignment', () => {
         });
         await adminClient.asSuperAdmin();
 
-        secondChannel = await createStore(adminClient, {
-            code: 'second-channel',
-            token: 'second-channel-token',
+        secondStore = await createStore(adminClient, {
+            code: 'second-store',
+            token: 'second-store-token',
             defaultLanguageCode: LanguageCode.en,
             currencyCode: CurrencyCode.GBP,
             pricesIncludeTax: true,
@@ -102,7 +119,7 @@ describe('RoleAssignment', () => {
 
         const { createRole } = await adminClient.query(createRoleDocument, {
             input: {
-                code: 'channel-admin-manager',
+                code: 'store-admin-manager',
                 description: '',
                 permissions: [
                     Permission.CreateAdministrator,
@@ -123,45 +140,45 @@ describe('RoleAssignment', () => {
         roleEditorRoleId = roleEditorRole.id;
         superAdminRoleId = superAdminRole.id;
 
-        // RoleEditor is an explicit grant: the channel admin receives it on second-channel
+        // RoleEditor is an explicit grant: the Store admin receives it on second-store
         // alongside the admin-manager role.
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
             input: {
-                firstName: 'Channel',
+                firstName: 'Store',
                 lastName: 'Admin',
-                emailAddress: 'channeladmin@test.com',
+                emailAddress: 'storeadmin@test.com',
                 password: 'test',
                 roleAssignments: [
-                    { roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) },
-                    { roleId: roleEditorRoleId, scope: storeScope(secondChannel.storeId) },
+                    { roleId: adminManagerRole.id, scope: storeScope(secondStore.storeId) },
+                    { roleId: roleEditorRoleId, scope: storeScope(secondStore.storeId) },
                 ],
             },
         });
-        channelAdmin = createAdministrator;
+        storeAdmin = createAdministrator;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
         await server.destroy();
     });
 
-    async function asSuperAdminOnDefaultChannel() {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    async function asSuperAdminOnDefaultStore() {
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await adminClient.asSuperAdmin();
     }
 
-    async function asChannelAdminOnSecondChannel() {
-        adminClient.setChannelToken(secondChannel.token);
-        await adminClient.asUserWithCredentials(channelAdmin.emailAddress, 'test');
+    async function asStoreAdminOnSecondStore() {
+        adminClient.setSalesChannelToken(secondStore.token);
+        await adminClient.asUserWithCredentials(storeAdmin.emailAddress, 'test');
     }
 
     // The Store-isolation property at the heart of the model: a Store assignment grants a
     // Role's permissions in its Store and nothing else. Probed with createRole: the
     // RoleEditor grant supplies CreateRole in the second Store only.
     it('a Store assignment grants permissions only in its Store', async () => {
-        await adminClient.asUserWithCredentials(channelAdmin.emailAddress, 'test');
-        // asUserWithCredentials switches to the user's single channel, so the
-        // default-channel token must be set after logging in
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        await adminClient.asUserWithCredentials(storeAdmin.emailAddress, 'test');
+        // asUserWithCredentials switches to the user's single Store, so the
+        // default-Store token must be set after logging in
+        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         await assertThrowsWithMessage(async () => {
             await adminClient.query(createRoleDocument, {
@@ -171,28 +188,28 @@ describe('RoleAssignment', () => {
     });
 
     it('admin can act in the Store of their assignment', async () => {
-        await asChannelAdminOnSecondChannel();
+        await asStoreAdminOnSecondStore();
 
         const { createRole } = await adminClient.query(createRoleDocument, {
-            input: { code: 'created-on-second-channel', description: '', permissions: [] },
+            input: { code: 'created-on-second-store', description: '', permissions: [] },
         });
 
-        expect(createRole.code).toBe('created-on-second-channel');
+        expect(createRole.code).toBe('created-on-second-store');
     });
 
     it('me.scopes of a Store admin lists their Store only', async () => {
-        await asChannelAdminOnSecondChannel();
+        await asStoreAdminOnSecondStore();
         const { me } = await adminClient.query(meScopesDocument);
         expect(me?.scopes.global).toEqual([]);
         expect(me?.scopes.sellers).toEqual([]);
-        expect(me?.scopes.stores.map(entry => entry.storeId)).toEqual([secondChannel.storeId]);
+        expect(me?.scopes.stores.map(entry => entry.storeId)).toEqual([secondStore.storeId]);
         expect(me?.scopes.stores[0].permissions).toEqual(expect.arrayContaining([Permission.CreateRole]));
     });
 
     // User.roles is derived from the assignment rows: each Role once, however many scopes it
     // is assigned at.
     it('User.roles of an administrator lists each assigned Role once', async () => {
-        await asSuperAdminOnDefaultChannel();
+        await asSuperAdminOnDefaultStore();
         const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
             input: {
                 firstName: 'Derived',
@@ -201,9 +218,9 @@ describe('RoleAssignment', () => {
                 password: 'test',
                 roleAssignments: [
                     { roleId: adminManagerRole.id, scope: globalScope },
-                    { roleId: adminManagerRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
-                    { roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) },
-                    { roleId: roleEditorRoleId, scope: storeScope(secondChannel.storeId) },
+                    { roleId: adminManagerRole.id, scope: storeScope(DEFAULT_STORE_ID) },
+                    { roleId: adminManagerRole.id, scope: storeScope(secondStore.storeId) },
+                    { roleId: roleEditorRoleId, scope: storeScope(secondStore.storeId) },
                 ],
             },
         });
@@ -222,16 +239,16 @@ describe('RoleAssignment', () => {
     // Administrator stores exactly the given assignments and nothing else.
     describe('RoleEditor is an explicit grant', () => {
         beforeAll(async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
         });
 
         it('createAdministrator stores exactly the given assignments', async () => {
-            const assignments = await getUserRoleAssignments(channelAdmin.id);
+            const assignments = await getUserRoleAssignments(storeAdmin.id);
 
             expect(assignments.sort(byRoleCodeAndScope)).toEqual(
                 [
-                    { roleCode: adminManagerRole.code, scope: storeScope(secondChannel.storeId) },
-                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondChannel.storeId) },
+                    { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
+                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondStore.storeId) },
                 ].sort(byRoleCodeAndScope),
             );
         });
@@ -251,9 +268,9 @@ describe('RoleAssignment', () => {
         });
 
         // The deprecated inputs always mean the request's Store, as in v3, also in the default
-        // Channel. A global assignment needs the explicit scope input.
-        // As migrateRoleAssignmentData() moves the v3 grants on the default Channel by default
-        it('the deprecated roleIds input grants the given Roles globally in the default Channel', async () => {
+        // Store. A global assignment needs the explicit scope input.
+        // As migrateRoleAssignmentData() moves the v3 grants on the default Store by default
+        it('the deprecated roleIds input grants the given Roles globally in the default Store', async () => {
             const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
                 input: {
                     firstName: 'Role',
@@ -268,8 +285,8 @@ describe('RoleAssignment', () => {
             expect(assignments).toEqual([{ roleCode: adminManagerRole.code, scope: globalScope }]);
         });
 
-        it("the deprecated roleIds input grants the given Roles in the Store of another Channel's context", async () => {
-            adminClient.setChannelToken(secondChannel.token);
+        it("the deprecated roleIds input grants the given Roles in the Store of another Store's context", async () => {
+            adminClient.setSalesChannelToken(secondStore.token);
             const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
                 input: {
                     firstName: 'Role',
@@ -279,11 +296,11 @@ describe('RoleAssignment', () => {
                     roleIds: [adminManagerRole.id],
                 },
             });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             const assignments = await getUserRoleAssignments(createAdministrator.id);
             expect(assignments).toEqual([
-                { roleCode: adminManagerRole.code, scope: storeScope(secondChannel.storeId) },
+                { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
             ]);
         });
     });
@@ -293,7 +310,7 @@ describe('RoleAssignment', () => {
     // revocation takes effect on the User's next request.
     describe('assign and remove', () => {
         beforeAll(async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
         });
 
         // The active user's resolved permissions are cached for the request. A change to the
@@ -336,17 +353,17 @@ describe('RoleAssignment', () => {
         it('removeRolesFromUser revokes RoleEditor', async () => {
             const { removeRolesFromUser } = await adminClient.query(removeRolesFromUserDocument, {
                 input: {
-                    userId: channelAdmin.user.id,
-                    assignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondChannel.storeId) }],
+                    userId: storeAdmin.user.id,
+                    assignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondStore.storeId) }],
                 },
             });
 
             expect(toRoleCodeAndScope(removeRolesFromUser.roleAssignments)).toEqual([
-                { roleCode: adminManagerRole.code, scope: storeScope(secondChannel.storeId) },
+                { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
             ]);
 
             // The revocation is effective on the next request
-            await asChannelAdminOnSecondChannel();
+            await asStoreAdminOnSecondStore();
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(createRoleDocument, {
                     input: { code: 'no-longer-allowed', description: '', permissions: [] },
@@ -355,22 +372,22 @@ describe('RoleAssignment', () => {
         });
 
         it('assignRolesToUser grants RoleEditor back', async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
-                    userId: channelAdmin.user.id,
-                    assignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondChannel.storeId) }],
+                    userId: storeAdmin.user.id,
+                    assignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondStore.storeId) }],
                 },
             });
 
             expect(toRoleCodeAndScope(assignRolesToUser.roleAssignments).sort(byRoleCodeAndScope)).toEqual(
                 [
-                    { roleCode: adminManagerRole.code, scope: storeScope(secondChannel.storeId) },
-                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondChannel.storeId) },
+                    { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
+                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondStore.storeId) },
                 ].sort(byRoleCodeAndScope),
             );
 
-            await asChannelAdminOnSecondChannel();
+            await asStoreAdminOnSecondStore();
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'allowed-once-again', description: '', permissions: [] },
             });
@@ -378,18 +395,18 @@ describe('RoleAssignment', () => {
         });
 
         it('assigning a pair the user already holds is a no-op', async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
-                    userId: channelAdmin.user.id,
-                    assignments: [{ roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) }],
+                    userId: storeAdmin.user.id,
+                    assignments: [{ roleId: adminManagerRole.id, scope: storeScope(secondStore.storeId) }],
                 },
             });
 
             expect(toRoleCodeAndScope(assignRolesToUser.roleAssignments).sort(byRoleCodeAndScope)).toEqual(
                 [
-                    { roleCode: adminManagerRole.code, scope: storeScope(secondChannel.storeId) },
-                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondChannel.storeId) },
+                    { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
+                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondStore.storeId) },
                 ].sort(byRoleCodeAndScope),
             );
         });
@@ -397,15 +414,15 @@ describe('RoleAssignment', () => {
         it('removing a pair the user does not hold is a no-op', async () => {
             const { removeRolesFromUser } = await adminClient.query(removeRolesFromUserDocument, {
                 input: {
-                    userId: channelAdmin.user.id,
-                    assignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                    userId: storeAdmin.user.id,
+                    assignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_STORE_ID) }],
                 },
             });
 
             expect(toRoleCodeAndScope(removeRolesFromUser.roleAssignments).sort(byRoleCodeAndScope)).toEqual(
                 [
-                    { roleCode: adminManagerRole.code, scope: storeScope(secondChannel.storeId) },
-                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondChannel.storeId) },
+                    { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
+                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondStore.storeId) },
                 ].sort(byRoleCodeAndScope),
             );
         });
@@ -415,8 +432,8 @@ describe('RoleAssignment', () => {
             assertThrowsWithMessage(async () => {
                 await adminClient.query(assignRolesToUserDocument, {
                     input: {
-                        userId: channelAdmin.user.id,
-                        assignments: [{ roleId: 'T_999', scope: storeScope(secondChannel.storeId) }],
+                        userId: storeAdmin.user.id,
+                        assignments: [{ roleId: 'T_999', scope: storeScope(secondStore.storeId) }],
                     },
                 });
             }, 'No Role with the id "999" could be found'),
@@ -427,7 +444,7 @@ describe('RoleAssignment', () => {
             assertThrowsWithMessage(async () => {
                 await adminClient.query(assignRolesToUserDocument, {
                     input: {
-                        userId: channelAdmin.user.id,
+                        userId: storeAdmin.user.id,
                         assignments: [{ roleId: adminManagerRole.id, scope: storeScope('T_999') }],
                     },
                 });
@@ -440,15 +457,15 @@ describe('RoleAssignment', () => {
             const invalidScopes = [
                 { kind: 'STORE' as const },
                 { kind: 'SELLER' as const },
-                { kind: 'GLOBAL' as const, storeId: secondChannel.storeId },
-                { kind: 'STORE' as const, storeId: secondChannel.storeId, sellerId: 'T_1' },
-                { kind: 'SELLER' as const, storeId: secondChannel.storeId },
+                { kind: 'GLOBAL' as const, storeId: secondStore.storeId },
+                { kind: 'STORE' as const, storeId: secondStore.storeId, sellerId: 'T_1' },
+                { kind: 'SELLER' as const, storeId: secondStore.storeId },
             ];
             for (const scope of invalidScopes) {
                 await assertThrowsWithMessage(async () => {
                     await adminClient.query(assignRolesToUserDocument, {
                         input: {
-                            userId: channelAdmin.user.id,
+                            userId: storeAdmin.user.id,
                             assignments: [{ roleId: adminManagerRole.id, scope }],
                         },
                     });
@@ -459,7 +476,7 @@ describe('RoleAssignment', () => {
         it('a Role can be granted and removed globally alongside its Store assignments', async () => {
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
-                    userId: channelAdmin.user.id,
+                    userId: storeAdmin.user.id,
                     assignments: [{ roleId: roleEditorRoleId, scope: globalScope }],
                 },
             });
@@ -470,42 +487,42 @@ describe('RoleAssignment', () => {
 
             const { removeRolesFromUser } = await adminClient.query(removeRolesFromUserDocument, {
                 input: {
-                    userId: channelAdmin.user.id,
+                    userId: storeAdmin.user.id,
                     assignments: [{ roleId: roleEditorRoleId, scope: globalScope }],
                 },
             });
             expect(toRoleCodeAndScope(removeRolesFromUser.roleAssignments).sort(byRoleCodeAndScope)).toEqual(
                 [
-                    { roleCode: adminManagerRole.code, scope: storeScope(secondChannel.storeId) },
-                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondChannel.storeId) },
+                    { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
+                    { roleCode: ROLE_EDITOR_ROLE_CODE, scope: storeScope(secondStore.storeId) },
                 ].sort(byRoleCodeAndScope),
             );
         });
 
         // The deprecated roleIds input is a replace-set at the context scope, applied as deltas:
-        // in another Channel's context that is its Store, so a legacy client updating an
+        // in another Store's context that is its Store, so a legacy client updating an
         // administrator's roles through it silently strips RoleEditor there.
-        it("the deprecated roleIds input replaces the Roles in the Store of another Channel's context", async () => {
-            adminClient.setChannelToken(secondChannel.token);
+        it("the deprecated roleIds input replaces the Roles in the Store of another Store's context", async () => {
+            adminClient.setSalesChannelToken(secondStore.token);
             await adminClient.asSuperAdmin();
             await adminClient.query(updateAdministratorDocument, {
                 input: {
-                    id: channelAdmin.id,
+                    id: storeAdmin.id,
                     roleIds: [adminManagerRole.id],
                 },
             });
 
-            const assignments = await getUserRoleAssignments(channelAdmin.id);
+            const assignments = await getUserRoleAssignments(storeAdmin.id);
             expect(assignments).toEqual([
-                { roleCode: adminManagerRole.code, scope: storeScope(secondChannel.storeId) },
+                { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
             ]);
 
             // restore RoleEditor for the suites below
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
-                    userId: channelAdmin.user.id,
-                    assignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondChannel.storeId) }],
+                    userId: storeAdmin.user.id,
+                    assignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondStore.storeId) }],
                 },
             });
         });
@@ -518,7 +535,7 @@ describe('RoleAssignment', () => {
         let secondSuperAdmin: FragmentOf<typeof administratorFragment>;
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
         });
 
         it('granting SuperAdmin globally stores one global row', async () => {
@@ -537,19 +554,17 @@ describe('RoleAssignment', () => {
             expect(assignments).toEqual([{ roleCode: SUPER_ADMIN_ROLE_CODE, scope: globalScope }]);
         });
 
-        it('the new SuperAdmin holds every permission on every channel', async () => {
-            adminClient.setChannelToken(secondChannel.token);
+        it('the new SuperAdmin holds every permission in every Store', async () => {
+            adminClient.setSalesChannelToken(secondStore.token);
             await adminClient.asUserWithCredentials(secondSuperAdmin.emailAddress, 'test');
-            const { me } = await adminClient.query(MeDocument);
-            const secondChannelPermissions = me?.channels.find(
-                c => c.token === secondChannel.token,
-            )?.permissions;
+            const { me } = await adminClient.query(meScopesDocument);
+            const { stores } = await adminClient.query(storesDocument);
 
-            expect(me?.channels.map(c => c.token).sort()).toEqual(
-                [E2E_DEFAULT_CHANNEL_TOKEN, secondChannel.token].sort(),
+            expect(stores.items.map(store => store.id).sort()).toEqual(
+                [DEFAULT_STORE_ID, secondStore.storeId].sort(),
             );
-            expect(secondChannelPermissions).toContain(Permission.SuperAdmin);
-            expect(secondChannelPermissions).toContain(Permission.DeleteChannel);
+            expect(me?.scopes.global).toContain(Permission.SuperAdmin);
+            expect(me?.scopes.global).toContain(Permission.DeleteStore);
         });
 
         // CurrentUser.scopes lists the assignments' permissions per scope, without expanding a
@@ -557,7 +572,7 @@ describe('RoleAssignment', () => {
         it('me.scopes of the new SuperAdmin is one global entry and no Store entries', async () => {
             const { me } = await adminClient.query(meScopesDocument);
             expect(me?.scopes.global).toEqual(
-                expect.arrayContaining([Permission.SuperAdmin, Permission.DeleteChannel]),
+                expect.arrayContaining([Permission.SuperAdmin, Permission.DeleteStore]),
             );
             expect(me?.scopes.stores).toEqual([]);
             expect(me?.scopes.sellers).toEqual([]);
@@ -565,14 +580,14 @@ describe('RoleAssignment', () => {
 
         // The global row stands for Stores created after the grant too: no row is added, and
         // a session opened before the Store existed can act in it. secondSuperAdmin creates
-        // the Channel, and so its Store, within that session.
+        // the Store within that session.
         it('a Store created after the grant is administrable with no new row', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.asUserWithCredentials(secondSuperAdmin.emailAddress, 'test');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const createdStore = await createStore(adminClient, {
-                code: 'post-grant-channel',
-                token: 'post-grant-channel-token',
+                code: 'post-grant-store',
+                token: 'post-grant-store-token',
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.GBP,
                 pricesIncludeTax: true,
@@ -583,17 +598,17 @@ describe('RoleAssignment', () => {
             const assignments = await getUserRoleAssignments(secondSuperAdmin.id);
             expect(assignments).toEqual([{ roleCode: SUPER_ADMIN_ROLE_CODE, scope: globalScope }]);
 
-            adminClient.setChannelToken(createdStore.token);
+            adminClient.setSalesChannelToken(createdStore.token);
             const { createRole } = await adminClient.query(createRoleDocument, {
-                input: { code: 'created-on-post-grant-channel', description: '', permissions: [] },
+                input: { code: 'created-on-post-grant-store', description: '', permissions: [] },
             });
-            expect(createRole.code).toBe('created-on-post-grant-channel');
+            expect(createRole.code).toBe('created-on-post-grant-store');
         });
 
         // A non-SuperAdmin global Role covers later Stores the same way. RoleEditor supplies
         // CreateRole, which the probe needs.
         it('a global non-SuperAdmin Role covers a Store created after the grant', async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
                 input: {
                     firstName: 'Global',
@@ -604,8 +619,8 @@ describe('RoleAssignment', () => {
                 },
             });
             const createdStore = await createStore(adminClient, {
-                code: 'post-global-grant-channel',
-                token: 'post-global-grant-channel-token',
+                code: 'post-global-grant-store',
+                token: 'post-global-grant-store-token',
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.GBP,
                 pricesIncludeTax: true,
@@ -617,16 +632,16 @@ describe('RoleAssignment', () => {
             ]);
 
             await adminClient.asUserWithCredentials('global-editor@test.com', 'test');
-            adminClient.setChannelToken(createdStore.token);
+            adminClient.setSalesChannelToken(createdStore.token);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'created-by-global-editor', description: '', permissions: [] },
             });
             expect(createRole.code).toBe('created-by-global-editor');
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
         });
 
         it('granting SuperAdmin again globally changes nothing', async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
@@ -647,19 +662,19 @@ describe('RoleAssignment', () => {
                 await adminClient.query(assignRolesToUserDocument, {
                     input: {
                         userId: secondSuperAdmin.user.id,
-                        assignments: [{ roleId: superAdminRoleId, scope: storeScope(secondChannel.storeId) }],
+                        assignments: [{ roleId: superAdminRoleId, scope: storeScope(secondStore.storeId) }],
                     },
                 });
             }, 'Active user does not have sufficient permissions'),
         );
 
         it('a non-SuperAdmin cannot grant the SuperAdmin role, in their Store or globally', async () => {
-            await asChannelAdminOnSecondChannel();
+            await asStoreAdminOnSecondStore();
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(assignRolesToUserDocument, {
                     input: {
-                        userId: channelAdmin.user.id,
-                        assignments: [{ roleId: superAdminRoleId, scope: storeScope(secondChannel.storeId) }],
+                        userId: storeAdmin.user.id,
+                        assignments: [{ roleId: superAdminRoleId, scope: storeScope(secondStore.storeId) }],
                     },
                 });
             }, 'Active user does not have sufficient permissions')();
@@ -667,7 +682,7 @@ describe('RoleAssignment', () => {
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(assignRolesToUserDocument, {
                     input: {
-                        userId: channelAdmin.user.id,
+                        userId: storeAdmin.user.id,
                         assignments: [{ roleId: superAdminRoleId, scope: globalScope }],
                     },
                 });
@@ -675,7 +690,7 @@ describe('RoleAssignment', () => {
         });
 
         it('removing SuperAdmin globally removes the row', async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const { removeRolesFromUser } = await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
@@ -692,16 +707,16 @@ describe('RoleAssignment', () => {
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
-                    // A second assignment, granting nothing in the default Channel's Store
+                    // A second assignment, granting nothing in the default Store
                     assignments: [
                         { roleId: superAdminRoleId, scope: globalScope },
-                        { roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) },
+                        { roleId: adminManagerRole.id, scope: storeScope(secondStore.storeId) },
                     ],
                 },
             });
 
             await adminClient.asUserWithCredentials(secondSuperAdmin.emailAddress, 'test');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { removeRolesFromUser } = await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
@@ -717,11 +732,11 @@ describe('RoleAssignment', () => {
                 });
             }, 'You are not currently authorized to perform this action')();
 
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
-                    assignments: [{ roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) }],
+                    assignments: [{ roleId: adminManagerRole.id, scope: storeScope(secondStore.storeId) }],
                 },
             });
         });
@@ -736,7 +751,7 @@ describe('RoleAssignment', () => {
                 },
             });
             await adminClient.asUserWithCredentials(secondSuperAdmin.emailAddress, 'test');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(removeRolesFromUserDocument, {
@@ -758,7 +773,7 @@ describe('RoleAssignment', () => {
                 await adminClient.query(deleteAdministratorDocument, { id: secondSuperAdmin.id });
             }, 'An Administrator cannot delete themselves')();
 
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: secondSuperAdmin.user.id,
@@ -775,7 +790,7 @@ describe('RoleAssignment', () => {
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             const userId = secondSuperAdmin.user.id.replace('T_', '');
             const superAdminRole = superAdminRoleId.replace('T_', '');
-            const otherStore = secondChannel.storeId.replace('T_', '');
+            const otherStore = secondStore.storeId.replace('T_', '');
 
             await expect(
                 roleAssignmentService.createAssignments(ctx, userId, [
@@ -799,11 +814,11 @@ describe('RoleAssignment', () => {
 
         // A Role owned by a Store is refused by the primitives in any other scope, too.
         it('the unauthorized write primitives refuse a Store-owned Role outside its Store', async () => {
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondStore.token);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'second-store-role', description: '', permissions: [] },
             });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const roleAssignmentService = server.app.get(RoleAssignmentService);
             const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
             const userId = secondSuperAdmin.user.id.replace('T_', '');
@@ -811,7 +826,7 @@ describe('RoleAssignment', () => {
 
             for (const scope of [
                 { storeId: null, sellerId: null },
-                { storeId: DEFAULT_CHANNEL_ID.replace('T_', ''), sellerId: null },
+                { storeId: DEFAULT_STORE_ID.replace('T_', ''), sellerId: null },
             ]) {
                 await expect(
                     roleAssignmentService.createAssignments(ctx, userId, [{ roleId, scope }]),
@@ -836,25 +851,24 @@ describe('RoleAssignment', () => {
         });
 
         // The deprecated roleIds input replaces the Roles at the context scope only: a Store in
-        // another Channel's context, so the global SuperAdmin row stays in place. In the default
+        // another Store's context, so the global SuperAdmin row stays in place. In the default
         // (global) context it replaces the global Roles and hits the same guard as
         // removeRolesFromUser.
-        it("the deprecated roleIds input keeps SuperAdmin when applied in another Channel's context", async () => {
+        it("the deprecated roleIds input keeps SuperAdmin when applied in another Store's context", async () => {
             const { activeAdministrator } = await adminClient.query(getActiveAdministratorDocument);
             if (!activeAdministrator) {
                 throw new Error('Expected the SuperAdmin to be logged in');
             }
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondStore.token);
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: activeAdministrator.id, roleIds: [] },
             });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
-            const { me } = await adminClient.query(MeDocument);
-            expect(me?.channels.map(c => c.token)).toContain(secondChannel.token);
-            for (const channel of me?.channels ?? []) {
-                expect(channel.permissions).toContain(Permission.SuperAdmin);
-            }
+            const { me } = await adminClient.query(meScopesDocument);
+            const { stores } = await adminClient.query(storesDocument);
+            expect(stores.items.map(store => store.id)).toContain(secondStore.storeId);
+            expect(me?.scopes.global).toContain(Permission.SuperAdmin);
         });
 
         it('the deprecated roleIds input cannot take SuperAdmin from the sole SuperAdmin', async () => {
@@ -885,7 +899,7 @@ describe('RoleAssignment', () => {
         it('the SuperAdmin role cannot be granted to the User of an existing API key', async () => {
             const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleAssignments: [{ roleId: roleEditorRoleId, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                    roleAssignments: [{ roleId: roleEditorRoleId, scope: storeScope(DEFAULT_STORE_ID) }],
                     translations: [{ languageCode: LanguageCode.en, name: 'RoleEditor key' }],
                 },
             });
@@ -909,7 +923,7 @@ describe('RoleAssignment', () => {
         it('an API key can be granted a role in any Store', async () => {
             const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleAssignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondChannel.storeId) }],
+                    roleAssignments: [{ roleId: roleEditorRoleId, scope: storeScope(secondStore.storeId) }],
                     translations: [{ languageCode: LanguageCode.en, name: 'Other Store key' }],
                 },
             });
@@ -945,7 +959,7 @@ describe('RoleAssignment', () => {
                 },
             });
             await adminClient.asUserWithCredentials(secondSuperAdmin.emailAddress, 'test');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { deleteAdministrator } = await adminClient.query(deleteAdministratorDocument, {
                 id: superAdmin.id,
             });
@@ -953,17 +967,16 @@ describe('RoleAssignment', () => {
 
             await server.app.get(AdministratorService).initAdministrators();
 
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             expect(await getUserRoleAssignments(superAdmin.id)).toEqual([
                 { roleCode: SUPER_ADMIN_ROLE_CODE, scope: globalScope },
             ]);
-            const { me } = await adminClient.query(MeDocument);
-            expect(me?.channels.map(c => c.token)).toEqual(
-                expect.arrayContaining([E2E_DEFAULT_CHANNEL_TOKEN, secondChannel.token]),
+            const { me } = await adminClient.query(meScopesDocument);
+            const { stores } = await adminClient.query(storesDocument);
+            expect(stores.items.map(store => store.id)).toEqual(
+                expect.arrayContaining([DEFAULT_STORE_ID, secondStore.storeId]),
             );
-            for (const channel of me?.channels ?? []) {
-                expect(channel.permissions).toContain(Permission.SuperAdmin);
-            }
+            expect(me?.scopes.global).toContain(Permission.SuperAdmin);
 
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
@@ -981,7 +994,7 @@ describe('RoleAssignment', () => {
         let sellerSubject: FragmentOf<typeof administratorFragment>;
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const { createSeller } = await adminClient.query(createSellerDocument, {
                 input: { name: 'Assignment Seller' },
             });
@@ -1024,14 +1037,14 @@ describe('RoleAssignment', () => {
                 expect.arrayContaining([Permission.CreateRole, Permission.ReadRole]),
             );
 
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondStore.token);
             await adminClient.asUserWithCredentials(sellerSubject.emailAddress, 'test');
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(createRoleDocument, {
                     input: { code: 'seller-subject-role', description: '', permissions: [] },
                 });
             }, 'You are not currently authorized to perform this action')();
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
         });
 
         it(
@@ -1083,29 +1096,29 @@ describe('RoleAssignment', () => {
     // it, and they may grant it iff they hold every permission of its Role at its scope.
     describe('grant rule', () => {
         let hiddenRole: ResultOf<typeof createRoleDocument>['createRole'];
-        let defaultChannelManager: FragmentOf<typeof administratorFragment>;
+        let defaultStoreManager: FragmentOf<typeof administratorFragment>;
         let globalManager: FragmentOf<typeof administratorFragment>;
         // The user whose assignments the actors read and write
         let subject: FragmentOf<typeof administratorFragment>;
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             // A Role whose permission list none of the actors holds anywhere
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'order-reader', description: '', permissions: [Permission.ReadOrder] },
             });
             hiddenRole = createRole;
-            // An actor holding the admin-manager permissions in the default Channel's Store only
+            // An actor holding the admin-manager permissions in the default Store only
             const { createAdministrator: manager } = await adminClient.query(createAdministratorDocument, {
                 input: {
                     firstName: 'Default',
                     lastName: 'Manager',
                     emailAddress: 'defaultmanager@test.com',
                     password: 'test',
-                    roleAssignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                    roleAssignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_STORE_ID) }],
                 },
             });
-            defaultChannelManager = manager;
+            defaultStoreManager = manager;
             // An actor holding the admin-manager permissions globally
             const { createAdministrator: global } = await adminClient.query(createAdministratorDocument, {
                 input: {
@@ -1124,8 +1137,8 @@ describe('RoleAssignment', () => {
                     emailAddress: 'subject@test.com',
                     password: 'test',
                     roleAssignments: [
-                        { roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) },
-                        { roleId: hiddenRole.id, scope: storeScope(secondChannel.storeId) },
+                        { roleId: adminManagerRole.id, scope: storeScope(secondStore.storeId) },
+                        { roleId: hiddenRole.id, scope: storeScope(secondStore.storeId) },
                     ],
                 },
             });
@@ -1135,7 +1148,7 @@ describe('RoleAssignment', () => {
         // An Administrator holding one assignment the actor may not grant
         // is outside the actor's authority, so it is not returned at all.
         it('an Administrator holding an assignment the actor may not grant is hidden', async () => {
-            await asChannelAdminOnSecondChannel();
+            await asStoreAdminOnSecondStore();
             const { administrator } = await adminClient.query(administratorRoleAssignmentsDocument, {
                 id: subject.id,
             });
@@ -1157,32 +1170,30 @@ describe('RoleAssignment', () => {
             const visibleRoleCodes = all.items.map(a => a.role.code);
             expect(visibleRoleCodes).not.toContain(SUPER_ADMIN_ROLE_CODE);
             expect(visibleRoleCodes).not.toContain(hiddenRole.code);
-            expect(all.items.every(a => a.scope.storeId === secondChannel.storeId)).toBe(true);
+            expect(all.items.every(a => a.scope.storeId === secondStore.storeId)).toBe(true);
             expect(all.totalItems).toBe(all.items.length);
         });
 
         it('the SuperAdmin sees every assignment', async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const assignments = await getUserRoleAssignments(subject.id);
 
             expect(assignments.sort(byRoleCodeAndScope)).toEqual(
                 [
-                    { roleCode: adminManagerRole.code, scope: storeScope(secondChannel.storeId) },
-                    { roleCode: hiddenRole.code, scope: storeScope(secondChannel.storeId) },
+                    { roleCode: adminManagerRole.code, scope: storeScope(secondStore.storeId) },
+                    { roleCode: hiddenRole.code, scope: storeScope(secondStore.storeId) },
                 ].sort(byRoleCodeAndScope),
             );
         });
 
         it('a hidden assignment cannot be removed', async () => {
-            await asChannelAdminOnSecondChannel();
+            await asStoreAdminOnSecondStore();
             await assertThrowsWithMessage(
                 async () => {
                     await adminClient.query(removeRolesFromUserDocument, {
                         input: {
                             userId: subject.user.id,
-                            assignments: [
-                                { roleId: hiddenRole.id, scope: storeScope(secondChannel.storeId) },
-                            ],
+                            assignments: [{ roleId: hiddenRole.id, scope: storeScope(secondStore.storeId) }],
                         },
                     });
                 },
@@ -1199,7 +1210,7 @@ describe('RoleAssignment', () => {
                         input: {
                             userId: subject.user.id,
                             assignments: [
-                                { roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) },
+                                { roleId: adminManagerRole.id, scope: storeScope(secondStore.storeId) },
                             ],
                         },
                     });
@@ -1221,7 +1232,7 @@ describe('RoleAssignment', () => {
                 `No Administrator with the id "${subject.id.replace('T_', '')}" could be found`,
             )();
 
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const assignments = await getUserRoleAssignments(subject.id);
             expect(assignments).toHaveLength(2);
         });
@@ -1233,12 +1244,12 @@ describe('RoleAssignment', () => {
         // alone. An accepted assign is then a no-op and the matrix stays put. The SuperAdmin
         // Role can only be assigned globally, so it has no Store pairs.
         it('a pair is visible to an actor iff the actor may assign it', async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const roleIds = [adminManagerRole.id, roleEditorRoleId, hiddenRole.id, superAdminRoleId];
             const scopes: Scope[] = [
                 globalScope,
-                storeScope(DEFAULT_CHANNEL_ID),
-                storeScope(secondChannel.storeId),
+                storeScope(DEFAULT_STORE_ID),
+                storeScope(secondStore.storeId),
             ];
             const matrix: Array<{ roleId: string; scope: Scope; userId: string }> = [];
             for (const roleId of roleIds) {
@@ -1260,14 +1271,14 @@ describe('RoleAssignment', () => {
             }
 
             const actors = [
-                { emailAddress: channelAdmin.emailAddress, channelToken: secondChannel.token },
-                { emailAddress: defaultChannelManager.emailAddress, channelToken: E2E_DEFAULT_CHANNEL_TOKEN },
-                { emailAddress: globalManager.emailAddress, channelToken: secondChannel.token },
+                { emailAddress: storeAdmin.emailAddress, storeToken: secondStore.token },
+                { emailAddress: defaultStoreManager.emailAddress, storeToken: E2E_DEFAULT_CHANNEL_TOKEN },
+                { emailAddress: globalManager.emailAddress, storeToken: secondStore.token },
             ];
             const outcomes: Array<{ actor: string; pair: string; visible: boolean; accepted: boolean }> = [];
             for (const actor of actors) {
                 await adminClient.asUserWithCredentials(actor.emailAddress, 'test');
-                adminClient.setChannelToken(actor.channelToken);
+                adminClient.setSalesChannelToken(actor.storeToken);
                 for (const { roleId, scope, userId } of matrix) {
                     const { roleAssignments } = await adminClient.query(roleAssignmentsOfUserDocument, {
                         userId,
@@ -1298,8 +1309,8 @@ describe('RoleAssignment', () => {
             // may assign the admin-manager Role at every scope
             expect(outcomes.filter(o => o.accepted).map(o => o.actor)).toEqual(
                 expect.arrayContaining([
-                    channelAdmin.emailAddress,
-                    defaultChannelManager.emailAddress,
+                    storeAdmin.emailAddress,
+                    defaultStoreManager.emailAddress,
                     globalManager.emailAddress,
                 ]),
             );
@@ -1310,23 +1321,23 @@ describe('RoleAssignment', () => {
                     .sort(),
             ).toEqual(scopes.map(scope => `${adminManagerRole.id}|${scopeLabel(scope)}`).sort());
             expect(outcomes.some(o => !o.accepted)).toBe(true);
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
         });
     });
 
     // assignRolesToUser and removeRolesFromUser accept only an
-    // Administrator, or the User of an ApiKey on the active channel under UpdateApiKey. A
-    // Customer's User, or another channel's API-key User, is reported as not found.
+    // Administrator, or the User of an ApiKey on the active Store under UpdateApiKey. A
+    // Customer's User, or another Store's API-key User, is reported as not found.
     describe('assignment targets', () => {
         let customerUserId: string;
-        let defaultChannelKeyUserId: string;
-        let secondChannelKeyUserId: string;
+        let defaultStoreKeyUserId: string;
+        let secondStoreKeyUserId: string;
 
-        async function createApiKeyUser(channelToken: string, channelId: string, name: string) {
-            adminClient.setChannelToken(channelToken);
+        async function createApiKeyUser(storeToken: string, storeId: string, name: string) {
+            adminClient.setSalesChannelToken(storeToken);
             const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleAssignments: [{ roleId: adminManagerRole.id, scope: storeScope(channelId) }],
+                    roleAssignments: [{ roleId: adminManagerRole.id, scope: storeScope(storeId) }],
                     translations: [{ languageCode: LanguageCode.en, name }],
                 },
             });
@@ -1336,7 +1347,7 @@ describe('RoleAssignment', () => {
         }
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const { createCustomer } = await adminClient.query(createCustomerDocument, {
                 input: { firstName: 'Target', lastName: 'Customer', emailAddress: 'target@customer.test' },
                 password: 'test',
@@ -1345,25 +1356,25 @@ describe('RoleAssignment', () => {
                 throw new Error('Expected the customer to be created with a User');
             }
             customerUserId = createCustomer.user.id;
-            defaultChannelKeyUserId = await createApiKeyUser(
+            defaultStoreKeyUserId = await createApiKeyUser(
                 E2E_DEFAULT_CHANNEL_TOKEN,
-                DEFAULT_CHANNEL_ID,
-                'Default channel key',
+                DEFAULT_STORE_ID,
+                'Default Store key',
             );
-            secondChannelKeyUserId = await createApiKeyUser(
-                secondChannel.token,
-                secondChannel.storeId,
-                'Second channel key',
+            secondStoreKeyUserId = await createApiKeyUser(
+                secondStore.token,
+                secondStore.storeId,
+                'Second Store key',
             );
         });
 
         it('a Customer User cannot be granted a Role', async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(assignRolesToUserDocument, {
                     input: {
                         userId: customerUserId,
-                        assignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                        assignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_STORE_ID) }],
                     },
                 });
             }, 'No User with the id')();
@@ -1379,7 +1390,7 @@ describe('RoleAssignment', () => {
                 await adminClient.query(removeRolesFromUserDocument, {
                     input: {
                         userId: customerUserId,
-                        assignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                        assignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_STORE_ID) }],
                     },
                 });
             }, 'No User with the id')();
@@ -1401,70 +1412,70 @@ describe('RoleAssignment', () => {
                 await adminClient.query(assignRolesToUserDocument, {
                     input: {
                         userId: createAdministrator.user.id,
-                        assignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                        assignments: [{ roleId: adminManagerRole.id, scope: storeScope(DEFAULT_STORE_ID) }],
                     },
                 });
             }, 'No User with the id')();
         });
 
         it('an API-key User can be granted a Role while another Store is active', async () => {
-            // A key belongs to no Channel, so it is managed from any of them
-            adminClient.setChannelToken(secondChannel.token);
+            // A key belongs to no Store, so it is managed from any of them
+            adminClient.setSalesChannelToken(secondStore.token);
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(secondChannel.token);
-            const scope = storeScope(secondChannel.storeId);
+            adminClient.setSalesChannelToken(secondStore.token);
+            const scope = storeScope(secondStore.storeId);
             const { assignRolesToUser } = await adminClient.query(assignRolesToUserDocument, {
                 input: {
-                    userId: defaultChannelKeyUserId,
+                    userId: defaultStoreKeyUserId,
                     assignments: [{ roleId: adminManagerRole.id, scope }],
                 },
             });
             expect(
                 assignRolesToUser.roleAssignments.some(
-                    a => a.roleId === adminManagerRole.id && a.scope.storeId === secondChannel.storeId,
+                    a => a.roleId === adminManagerRole.id && a.scope.storeId === secondStore.storeId,
                 ),
             ).toBe(true);
 
             const { removeRolesFromUser } = await adminClient.query(removeRolesFromUserDocument, {
                 input: {
-                    userId: defaultChannelKeyUserId,
+                    userId: defaultStoreKeyUserId,
                     assignments: [{ roleId: adminManagerRole.id, scope }],
                 },
             });
             expect(
                 removeRolesFromUser.roleAssignments.some(
-                    a => a.roleId === adminManagerRole.id && a.scope.storeId === secondChannel.storeId,
+                    a => a.roleId === adminManagerRole.id && a.scope.storeId === secondStore.storeId,
                 ),
             ).toBe(false);
         });
 
-        it('an API-key User on the active channel needs UpdateApiKey', async () => {
-            // channelAdmin holds UpdateAdministrator and the admin-manager Role's permissions on
-            // second-channel, but no ApiKey permission.
-            await asChannelAdminOnSecondChannel();
+        it('an API-key User on the active Store needs UpdateApiKey', async () => {
+            // storeAdmin holds UpdateAdministrator and the admin-manager Role's permissions on
+            // second-store, but no ApiKey permission.
+            await asStoreAdminOnSecondStore();
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(removeRolesFromUserDocument, {
                     input: {
-                        userId: secondChannelKeyUserId,
+                        userId: secondStoreKeyUserId,
                         assignments: [
-                            { roleId: adminManagerRole.id, scope: storeScope(secondChannel.storeId) },
+                            { roleId: adminManagerRole.id, scope: storeScope(secondStore.storeId) },
                         ],
                     },
                 });
             }, 'You are not currently authorized to perform this action')();
         });
 
-        it('an API-key User on the active channel can be granted a Role with UpdateApiKey', async () => {
-            await asSuperAdminOnDefaultChannel();
+        it('an API-key User on the active Store can be granted a Role with UpdateApiKey', async () => {
+            await asSuperAdminOnDefaultStore();
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
-                    userId: defaultChannelKeyUserId,
-                    assignments: [{ roleId: roleEditorRoleId, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                    userId: defaultStoreKeyUserId,
+                    assignments: [{ roleId: roleEditorRoleId, scope: storeScope(DEFAULT_STORE_ID) }],
                 },
             });
 
             const { roleAssignments } = await adminClient.query(roleAssignmentsOfUserDocument, {
-                userId: defaultChannelKeyUserId,
+                userId: defaultStoreKeyUserId,
             });
             expect(
                 roleAssignments.items
@@ -1472,8 +1483,8 @@ describe('RoleAssignment', () => {
                     .sort(),
             ).toEqual(
                 [
-                    `${adminManagerRole.code}@STORE:${DEFAULT_CHANNEL_ID}`,
-                    `${ROLE_EDITOR_ROLE_CODE}@STORE:${DEFAULT_CHANNEL_ID}`,
+                    `${adminManagerRole.code}@STORE:${DEFAULT_STORE_ID}`,
+                    `${ROLE_EDITOR_ROLE_CODE}@STORE:${DEFAULT_STORE_ID}`,
                 ].sort(),
             );
         });
@@ -1482,7 +1493,7 @@ describe('RoleAssignment', () => {
     // The role-change event contract of the assignment model. RoleAssignmentEvent
     // (keyed on the User, listing each changed (roleId, scope) pair) is emitted by every actor-made assignment write and
     // is the only role-change event: the legacy RoleChangeEvent was removed in v4.0.0.
-    // AdministratorEvent also fires for the administrator mutations. Channel creation writes
+    // AdministratorEvent also fires for the administrator mutations. Store creation writes
     // no assignment rows and so reports nothing.
     describe('event contract', () => {
         interface RecordedEvent {
@@ -1512,7 +1523,7 @@ describe('RoleAssignment', () => {
             a.roleId.localeCompare(b.roleId) || scopeLabel(a.scope).localeCompare(scopeLabel(b.scope));
 
         beforeAll(async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             subscription = server.app
                 .get(EventBus)
                 .filter<VendureEvent>(
@@ -1573,8 +1584,8 @@ describe('RoleAssignment', () => {
                     emailAddress: 'event-admin@test.com',
                     password: 'test',
                     roleAssignments: [
-                        { roleId: roleA.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
-                        { roleId: roleA.id, scope: storeScope(secondChannel.storeId) },
+                        { roleId: roleA.id, scope: storeScope(DEFAULT_STORE_ID) },
+                        { roleId: roleA.id, scope: storeScope(secondStore.storeId) },
                     ],
                 },
             });
@@ -1586,13 +1597,13 @@ describe('RoleAssignment', () => {
             expect(assigned.userId).toBe(eventAdmin.user.id);
             expect(assigned.assignments?.sort(byRoleAndScope)).toEqual(
                 [
-                    { roleId: roleA.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
-                    { roleId: roleA.id, scope: storeScope(secondChannel.storeId) },
+                    { roleId: roleA.id, scope: storeScope(DEFAULT_STORE_ID) },
+                    { roleId: roleA.id, scope: storeScope(secondStore.storeId) },
                 ].sort(byRoleAndScope),
             );
         });
 
-        it('createAdministrator with the deprecated roleIds input in the default Channel emits a global RoleAssignmentEvent', async () => {
+        it('createAdministrator with the deprecated roleIds input in the default Store emits a global RoleAssignmentEvent', async () => {
             const { createAdministrator } = await adminClient.query(createAdministratorDocument, {
                 input: {
                     firstName: 'Legacy',
@@ -1613,7 +1624,7 @@ describe('RoleAssignment', () => {
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: legacyAdmin.user.id,
-                    assignments: [{ roleId: roleA.id, scope: storeScope(secondChannel.storeId) }],
+                    assignments: [{ roleId: roleA.id, scope: storeScope(secondStore.storeId) }],
                 },
             });
 
@@ -1621,7 +1632,7 @@ describe('RoleAssignment', () => {
             expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:assigned']);
             expect(events[0].userId).toBe(legacyAdmin.user.id);
             expect(events[0].assignments).toEqual([
-                { roleId: roleA.id, scope: storeScope(secondChannel.storeId) },
+                { roleId: roleA.id, scope: storeScope(secondStore.storeId) },
             ]);
         });
 
@@ -1648,15 +1659,15 @@ describe('RoleAssignment', () => {
                 input: {
                     userId: legacyAdmin.user.id,
                     assignments: [
-                        { roleId: createRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
-                        { roleId: createRole.id, scope: storeScope(secondChannel.storeId) },
+                        { roleId: createRole.id, scope: storeScope(DEFAULT_STORE_ID) },
+                        { roleId: createRole.id, scope: storeScope(secondStore.storeId) },
                     ],
                 },
             });
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: eventAdmin.user.id,
-                    assignments: [{ roleId: createRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                    assignments: [{ roleId: createRole.id, scope: storeScope(DEFAULT_STORE_ID) }],
                 },
             });
             await collectEvents();
@@ -1668,12 +1679,12 @@ describe('RoleAssignment', () => {
             const legacyEvent = events.find(e => e.userId === legacyAdmin.user.id);
             expect(legacyEvent?.assignments?.sort(byRoleAndScope)).toEqual(
                 [
-                    { roleId: createRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
-                    { roleId: createRole.id, scope: storeScope(secondChannel.storeId) },
+                    { roleId: createRole.id, scope: storeScope(DEFAULT_STORE_ID) },
+                    { roleId: createRole.id, scope: storeScope(secondStore.storeId) },
                 ].sort(byRoleAndScope),
             );
             expect(events.find(e => e.userId === eventAdmin.user.id)?.assignments).toEqual([
-                { roleId: createRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
+                { roleId: createRole.id, scope: storeScope(DEFAULT_STORE_ID) },
             ]);
         });
 
@@ -1681,7 +1692,7 @@ describe('RoleAssignment', () => {
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: legacyAdmin.user.id,
-                    assignments: [{ roleId: roleA.id, scope: storeScope(secondChannel.storeId) }],
+                    assignments: [{ roleId: roleA.id, scope: storeScope(secondStore.storeId) }],
                 },
             });
 
@@ -1692,7 +1703,7 @@ describe('RoleAssignment', () => {
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: legacyAdmin.user.id,
-                    assignments: [{ roleId: roleA.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                    assignments: [{ roleId: roleA.id, scope: storeScope(DEFAULT_STORE_ID) }],
                 },
             });
 
@@ -1700,14 +1711,14 @@ describe('RoleAssignment', () => {
         });
 
         it("the deprecated roleIds input reports only the pairs changed in the request's Store", async () => {
-            // eventAdmin holds role-a in the default Channel's Store and in the second Store. In
-            // the second Channel, replacing the Roles with role-b revokes role-a in its Store;
-            // the default Channel's Store row is untouched and must not be reported.
-            adminClient.setChannelToken(secondChannel.token);
+            // eventAdmin holds role-a in the default Store and in the second Store. In
+            // the second Store, replacing the Roles with role-b revokes role-a in its Store;
+            // the default Store row is untouched and must not be reported.
+            adminClient.setSalesChannelToken(secondStore.token);
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: eventAdmin.id, roleIds: [roleB.id] },
             });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             const events = await collectEvents();
             expect(kindsOf(events)).toEqual([
@@ -1716,34 +1727,34 @@ describe('RoleAssignment', () => {
                 'AdministratorEvent:updated',
             ]);
             expect(events[0].assignments).toEqual([
-                { roleId: roleB.id, scope: storeScope(secondChannel.storeId) },
+                { roleId: roleB.id, scope: storeScope(secondStore.storeId) },
             ]);
             expect(events[1].assignments).toEqual([
-                { roleId: roleA.id, scope: storeScope(secondChannel.storeId) },
+                { roleId: roleA.id, scope: storeScope(secondStore.storeId) },
             ]);
             expect(events[0].userId).toBe(eventAdmin.user.id);
 
             const assignments = await getUserRoleAssignments(eventAdmin.id);
             expect(assignments).toContainEqual({
                 roleCode: roleA.code,
-                scope: storeScope(DEFAULT_CHANNEL_ID),
+                scope: storeScope(DEFAULT_STORE_ID),
             });
         });
 
         it('a no-op roleIds update emits only AdministratorEvent updated', async () => {
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondStore.token);
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: eventAdmin.id, roleIds: [roleB.id] },
             });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
             const events = await collectEvents();
             expect(kindsOf(events)).toEqual(['AdministratorEvent:updated']);
         });
 
-        // In the default Channel, roleIds replaces the global assignments, as the v3 grants on
-        // the default Channel are migrated to global assignments by default
-        it('the deprecated roleIds input in the default Channel replaces the global assignments only', async () => {
+        // In the default Store, roleIds replaces the global assignments, as the v3 grants on
+        // the default Store are migrated to global assignments by default
+        it('the deprecated roleIds input in the default Store replaces the global assignments only', async () => {
             await adminClient.query(updateAdministratorDocument, {
                 input: { id: eventAdmin.id, roleIds: [roleB.id] },
             });
@@ -1763,8 +1774,8 @@ describe('RoleAssignment', () => {
             const assignments = await getUserRoleAssignments(eventAdmin.id);
             expect(assignments).toEqual(
                 expect.arrayContaining([
-                    { roleCode: roleA.code, scope: storeScope(DEFAULT_CHANNEL_ID) },
-                    { roleCode: roleB.code, scope: storeScope(secondChannel.storeId) },
+                    { roleCode: roleA.code, scope: storeScope(DEFAULT_STORE_ID) },
+                    { roleCode: roleB.code, scope: storeScope(secondStore.storeId) },
                 ]),
             );
             expect(assignments).toHaveLength(2);
@@ -1773,7 +1784,7 @@ describe('RoleAssignment', () => {
         it('createApiKey emits RoleAssignmentEvent keyed on the API-key user', async () => {
             const { createApiKey } = await adminClient.query(createApiKeyDocument, {
                 input: {
-                    roleAssignments: [{ roleId: roleA.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
+                    roleAssignments: [{ roleId: roleA.id, scope: storeScope(DEFAULT_STORE_ID) }],
                     translations: [{ languageCode: LanguageCode.en, name: 'Event API Key' }],
                 },
             });
@@ -1784,7 +1795,7 @@ describe('RoleAssignment', () => {
             expect(events[0].userId).not.toBe(eventAdmin.user.id);
             expect(events[0].userId).not.toBe(legacyAdmin.user.id);
             expect(events[0].assignments).toEqual([
-                { roleId: roleA.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
+                { roleId: roleA.id, scope: storeScope(DEFAULT_STORE_ID) },
             ]);
             eventApiKeyUserId = events[0].userId;
         });
@@ -1804,7 +1815,7 @@ describe('RoleAssignment', () => {
             expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:removed']);
             expect(events[0].userId).toBe(eventApiKeyUserId);
             expect(events[0].assignments).toEqual([
-                { roleId: roleA.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
+                { roleId: roleA.id, scope: storeScope(DEFAULT_STORE_ID) },
             ]);
 
             const { roleAssignments: after } = await adminClient.query(roleAssignmentsOfUserDocument, {
@@ -1813,10 +1824,10 @@ describe('RoleAssignment', () => {
             expect(after.totalItems).toBe(0);
         });
 
-        it('creating a channel writes no assignments and emits no RoleAssignmentEvent', async () => {
+        it('creating a Store writes no assignments and emits no RoleAssignmentEvent', async () => {
             const createdStore = await createStore(adminClient, {
-                code: 'event-channel',
-                token: 'event-channel-token',
+                code: 'event-store',
+                token: 'event-store-token',
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.GBP,
                 pricesIncludeTax: true,
@@ -1856,23 +1867,23 @@ describe('RoleAssignment', () => {
             expect(removed[0].assignments).toEqual([{ roleId: superAdminRoleId, scope: globalScope }]);
         });
 
-        // Deleting a Channel removes the assignments in its Store with an event per holder, and
-        // deletes the Roles its Store owns.
-        it('deleteChannel emits RoleAssignmentEvent removed for the assignments in its Store', async () => {
+        // Deleting a Store removes the assignments in it with an event per holder, and
+        // deletes the Roles it owns.
+        it('deleteStore emits RoleAssignmentEvent removed for the assignments in the Store', async () => {
             const createdStore = await createStore(adminClient, {
-                code: 'event-deleted-channel',
-                token: 'event-deleted-channel-token',
+                code: 'event-deleted-store',
+                token: 'event-deleted-store-token',
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.GBP,
                 pricesIncludeTax: true,
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            adminClient.setChannelToken(createdStore.token);
+            adminClient.setSalesChannelToken(createdStore.token);
             const { createRole: storeRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'event-store-role', description: '', permissions: [] },
             });
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
                     userId: legacyAdmin.user.id,
@@ -1884,10 +1895,10 @@ describe('RoleAssignment', () => {
             });
             await collectEvents();
 
-            const { deleteChannel } = await adminClient.query(deleteChannelDocument, {
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, {
                 id: createdStore.storeId,
             });
-            expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            expect(deleteStore.result).toBe(DeletionResult.DELETED);
 
             const events = (await collectEvents()).filter(e => e.kind === 'RoleAssignmentEvent');
             expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:removed']);
@@ -1903,11 +1914,11 @@ describe('RoleAssignment', () => {
         });
 
         it('deleteAdministrator removes the assignments and emits RoleAssignmentEvent removed, then AdministratorEvent deleted', async () => {
-            // drop role-b, so that eventAdmin holds role-a in the default Channel's Store only
+            // drop role-b, so that eventAdmin holds role-a in the default Store only
             await adminClient.query(removeRolesFromUserDocument, {
                 input: {
                     userId: eventAdmin.user.id,
-                    assignments: [{ roleId: roleB.id, scope: storeScope(secondChannel.storeId) }],
+                    assignments: [{ roleId: roleB.id, scope: storeScope(secondStore.storeId) }],
                 },
             });
             await collectEvents();
@@ -1925,7 +1936,7 @@ describe('RoleAssignment', () => {
             expect(kindsOf(events)).toEqual(['RoleAssignmentEvent:removed', 'AdministratorEvent:deleted']);
             expect(events[0].userId).toBe(eventAdmin.user.id);
             expect(events[0].assignments).toEqual([
-                { roleId: roleA.id, scope: storeScope(DEFAULT_CHANNEL_ID) },
+                { roleId: roleA.id, scope: storeScope(DEFAULT_STORE_ID) },
             ]);
 
             const { roleAssignments: after } = await adminClient.query(roleAssignmentsOfUserDocument, {
@@ -1958,7 +1969,7 @@ describe('RoleAssignment', () => {
 
     describe('deprecated assignRoleToAdministrator and updateAdministrator(roleIds) scope checks', () => {
         it('requires UpdateAdministrator at the target scope for assignRoleToAdministrator and updateAdministrator(roleIds)', async () => {
-            await asSuperAdminOnDefaultChannel();
+            await asSuperAdminOnDefaultStore();
             const { createRole: catalogRole } = await adminClient.query(createRoleDocument, {
                 input: {
                     code: 'scope-check-catalog-role',
@@ -1980,9 +1991,9 @@ describe('RoleAssignment', () => {
                     permissions: [Permission.ReadAdministrator],
                 },
             });
-            // Actor holds UpdateAdministrator in secondChannel ONLY, plus ReadProduct and
+            // Actor holds UpdateAdministrator in secondStore ONLY, plus ReadProduct and
             // ReadAdministrator globally (so they can manage a target holding catalogRole in
-            // secondChannel and reach global/default context, but lack global UpdateAdministrator).
+            // secondStore and reach global/default context, but lack global UpdateAdministrator).
             const actorEmail = 'partial-admin-updater@test.com';
             await adminClient.query(createAdministratorDocument, {
                 input: {
@@ -1991,7 +2002,7 @@ describe('RoleAssignment', () => {
                     emailAddress: actorEmail,
                     password: 'test',
                     roleAssignments: [
-                        { roleId: adminUpdaterRole.id, scope: storeScope(secondChannel.storeId) },
+                        { roleId: adminUpdaterRole.id, scope: storeScope(secondStore.storeId) },
                         { roleId: catalogRole.id, scope: globalScope },
                         { roleId: readAdminRole.id, scope: globalScope },
                     ],
@@ -2005,16 +2016,14 @@ describe('RoleAssignment', () => {
                         lastName: 'Admin',
                         emailAddress: 'scope-check-target@test.com',
                         password: 'test',
-                        roleAssignments: [
-                            { roleId: catalogRole.id, scope: storeScope(secondChannel.storeId) },
-                        ],
+                        roleAssignments: [{ roleId: catalogRole.id, scope: storeScope(secondStore.storeId) }],
                     },
                 },
             );
 
-            // In secondChannel (where actor holds UpdateAdministrator), assigning a Store-2 role works,
+            // In secondStore (where actor holds UpdateAdministrator), assigning a Store-2 role works,
             // but trying to grant SuperAdmin (which resolves to global scope) is forbidden before grant checks.
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondStore.token);
             await adminClient.asUserWithCredentials(actorEmail, 'test');
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(assignRoleToAdministratorDocument, {

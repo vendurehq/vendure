@@ -4,16 +4,18 @@ import {
     ListingStatus,
     OwnerKind,
     PriceListEntryType,
+    StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import { createStore, E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
 
 import { graphql } from '../graphql/graphql-admin';
 import {
-    assignProductToChannelDocument,
     createProductDocument,
     createProductVariantsDocument,
     updateProductVariantsDocument,
 } from '../graphql/shared-definitions';
+
+import { setProductsStoreListingDocument } from './store-catalog-listing';
 
 /**
  * The marketplace of the RFC's worked example "Marketplace with the shop's own stock" (section 7):
@@ -36,9 +38,8 @@ export interface MarketplaceFixture {
 }
 
 export interface MarketplaceStore {
-    /** The Store's id, which is its Channel's while Channel exists */
     id: string;
-    /** The Channel token of the Store */
+    /** The token of the Store's default SalesChannel */
     token: string;
 }
 
@@ -106,10 +107,10 @@ export const setListingStatusDocument = graphql(`
 `);
 
 /**
- * Creates the marketplace as a SuperAdmin in the default Channel, and leaves the client there.
+ * Creates the marketplace as a SuperAdmin in the default Store, and leaves the client there.
  */
 export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promise<MarketplaceFixture> {
-    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     const megaMart = await createMarketplaceStore(adminClient, 'megamart');
     const outlet = await createMarketplaceStore(adminClient, 'outlet');
 
@@ -140,14 +141,14 @@ export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promis
         throw new Error('Could not create the kettle variant');
     }
     const variantId = variant.id;
-    await adminClient.query(assignProductToChannelDocument, {
-        input: { channelId: megaMart.id, productIds: [createProduct.id] },
+    await adminClient.query(setProductsStoreListingDocument, {
+        input: { productIds: [createProduct.id], storeIds: [megaMart.id], status: StoreListingStatus.LISTED },
     });
-    adminClient.setChannelToken(megaMart.token);
+    adminClient.setSalesChannelToken(megaMart.token);
     await adminClient.query(updateProductVariantsDocument, {
         input: [{ id: variantId, price: MARKETPLACE_PRICES.shop, stockOnHand: 100 }],
     });
-    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
     const acme = await createSeller(adminClient, 'Acme', variantId, MARKETPLACE_PRICES.acme, megaMart.id);
     const bolt = await createSeller(adminClient, 'Bolt', variantId, MARKETPLACE_PRICES.bolt, megaMart.id);

@@ -12,16 +12,44 @@ import {
     createFacetDocument,
     createZoneDocument,
     deleteZoneDocument,
-    getActiveChannelWithZoneMembersDocument,
     getCountryListDocument,
     getZoneDocument,
     getZonesDocument,
     removeMembersFromZoneDocument,
-    updateChannelDocument,
     updateZoneDocument,
 } from './graphql/shared-definitions';
 
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
+
+const getDefaultMarketDocument = graphql(`
+    query ZoneDefaultMarket($storeId: ID) {
+        markets(storeId: $storeId) {
+            items {
+                id
+                code
+                isDefault
+            }
+        }
+    }
+`);
+
+// The default Market of the default Store is named after its Channel while the Channel mirror exists,
+// so the message names either
+function expectUsedAsMarketDefault(response: { result: string; message?: string | null }) {
+    expect(response.result).toBe(DeletionResult.NOT_DELETED);
+    expect(response.message).toMatch(
+        /^The selected Zone cannot be deleted as it (is )?used as a default in the following (Markets|Channels): /,
+    );
+    expect(response.message).toContain('__default_channel__');
+}
+
+const updateMarketZonesDocument = graphql(`
+    mutation ZoneUpdateMarket($input: UpdateMarketInput!) {
+        updateMarket(input: $input) {
+            id
+        }
+    }
+`);
 
 describe('Zone resolver', () => {
     const { server, adminClient } = createTestEnvironment(
@@ -141,6 +169,8 @@ describe('Zone resolver', () => {
     });
 
     describe('deletion', () => {
+        let defaultMarketId: string;
+
         it('deletes Zone not used in any TaxRate', async () => {
             const result1 = await adminClient.query(deleteZoneDocument, {
                 id: pangaea.id,
@@ -171,10 +201,16 @@ describe('Zone resolver', () => {
             expect(result2.zones.items.find(c => c.id === oceania.id)).not.toBeUndefined();
         });
 
-        it('does not delete Zone that is used as a Channel defaultTaxZone', async () => {
-            await adminClient.query(updateChannelDocument, {
+        it('does not delete Zone that is used as a Market defaultTaxZone', async () => {
+            const { markets } = await adminClient.query(getDefaultMarketDocument, { storeId: 'T_1' });
+            const defaultMarket = markets.items.find(m => m.isDefault);
+            if (!defaultMarket) {
+                throw new Error('The default Market was not found');
+            }
+            defaultMarketId = defaultMarket.id;
+            await adminClient.query(updateMarketZonesDocument, {
                 input: {
-                    id: 'T_1',
+                    id: defaultMarketId,
                     defaultTaxZoneId: oceania.id,
                 },
             });
@@ -183,21 +219,16 @@ describe('Zone resolver', () => {
                 id: oceania.id,
             });
 
-            expect(result1.deleteZone).toEqual({
-                result: DeletionResult.NOT_DELETED,
-                message:
-                    'The selected Zone cannot be deleted as it used as a default in the following Channels: ' +
-                    '__default_channel__',
-            });
+            expectUsedAsMarketDefault(result1.deleteZone);
 
             const result2 = await adminClient.query(getZonesDocument);
             expect(result2.zones.items.find(c => c.id === oceania.id)).not.toBeUndefined();
         });
 
-        it('does not delete Zone that is used as a Channel defaultShippingZone', async () => {
-            await adminClient.query(updateChannelDocument, {
+        it('does not delete Zone that is used as a Market defaultShippingZone', async () => {
+            await adminClient.query(updateMarketZonesDocument, {
                 input: {
-                    id: 'T_1',
+                    id: defaultMarketId,
                     defaultTaxZoneId: 'T_1',
                     defaultShippingZoneId: oceania.id,
                 },
@@ -207,12 +238,7 @@ describe('Zone resolver', () => {
                 id: oceania.id,
             });
 
-            expect(result1.deleteZone).toEqual({
-                result: DeletionResult.NOT_DELETED,
-                message:
-                    'The selected Zone cannot be deleted as it used as a default in the following Channels: ' +
-                    '__default_channel__',
-            });
+            expectUsedAsMarketDefault(result1.deleteZone);
 
             const result2 = await adminClient.query(getZonesDocument);
             expect(result2.zones.items.find(c => c.id === oceania.id)).not.toBeUndefined();
