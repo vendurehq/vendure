@@ -66,7 +66,7 @@ export function isEnabledInChannel(enabled: boolean, enabledInChannel: boolean |
  * @description
  * The {@link ListQueryBuilder} filter which restricts a Product list to Products available in the
  * Store the list is scoped to (see {@link isEnabledInChannel}). The list must be scoped to a
- * Store (the `channelId` option of `ListQueryBuilder.build()`, as `ProductService.findAll()`
+ * Store (the `storeId` option of `ListQueryBuilder.build()`, as `ProductService.findAll()`
  * does): the ListQueryBuilder then resolves `enabledInChannel` against the `ProductStore` row
  * of that Store. It is named `enabledInChannel` rather than `enabled` because `Product.enabled`
  * is the global value.

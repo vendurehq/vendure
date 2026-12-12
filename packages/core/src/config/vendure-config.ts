@@ -970,7 +970,7 @@ export interface OrderOptions {
     activeOrderStrategy?: ActiveOrderStrategy<any> | Array<ActiveOrderStrategy<any>>;
     /**
      * @description
-     * Defines how Orders will be split amongst multiple Stores in a multivendor scenario.
+     * Defines how Orders will be split amongst multiple Sellers in a multivendor scenario.
      *
      * @since 2.0.0
      * @default DefaultOrderSellerStrategy

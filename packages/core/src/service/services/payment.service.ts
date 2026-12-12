@@ -83,7 +83,7 @@ export class PaymentService {
 
     /**
      * @description
-     * Loads a Payment by id with no Store check. Payment is not ChannelAware, so callers must first
+     * Loads a Payment by id with no Store check. Payment is not Store-scoped, so callers must first
      * load the parent Order in the current Store (or use a path which does, such as the private
      * `getPaymentInChannelOrThrow` used by the payment mutations). The only core caller is the
      * `Refund.lines` field resolver, which is reached from an Order already loaded in the current
@@ -256,7 +256,7 @@ export class PaymentService {
 
     /**
      * Loads a Payment by id and checks that its Order is visible in the active Store. Payment is
-     * not ChannelAware, so without this check a Store-scoped administrator can settle, cancel or
+     * not Store-scoped, so without this check a Store-scoped administrator can settle, cancel or
      * refund the payments of any other Store's Orders. The check must happen before the
      * PaymentMethodHandler is invoked, because a gateway side-effect cannot be rolled back.
      */
