@@ -25,6 +25,7 @@ Back up your production data before you migrate. After you go live on v4, restor
 | [`migrateTrackInventoryToChannels`](/reference/typescript-api/migration/migrate-track-inventory-to-channels) | [Inventory tracking](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateOutOfStockThresholdToChannels`](/reference/typescript-api/migration/migrate-out-of-stock-threshold-to-channels) | [Out-of-stock threshold](/developer-guide/migrating-from-v3/inventory-tracking#migrating-the-data) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateChannelsToStores`](/reference/typescript-api/migration/migrate-channels-to-stores) (runs **after** the helpers above) | [Stores, Markets and SalesChannels](#stores-markets-and-saleschannels) | None | None | Runs on startup |
+| [`migrateSessionActiveScope`](/reference/typescript-api/migration/migrate-session-active-scope) (runs **after** `migrateChannelsToStores` and the statements that add the `session` columns) | [Session active scope](#session-active-scope) | None | None | Not run. Call it from a migration |
 | [`migrateCustomersToPools`](/reference/typescript-api/migration/migrate-customers-to-pools) (runs **after** `migrateChannelsToStores`) | [Customer pools](#customer-pools) | None | None | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateCustomerStoreLinks`](/reference/typescript-api/migration/migrate-customer-store-links) (runs **after** `migrateCustomersToPools`) | [Customers are linked to Stores](/developer-guide/migrating-from-v3/breaking-api-changes#customers-are-linked-to-stores) | None | [`removeLegacyCustomerChannelTable`](/reference/typescript-api/migration/remove-legacy-customer-channel-table) | Not run. Set `synchronize: false` for the upgrade and use a migration |
 | [`migrateRoleAssignmentData`](/reference/typescript-api/migration/migrate-role-assignment-data) (runs **after** `migrateChannelsToStores`) | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#migrating-the-data) | [`previewRoleAssignmentMigration`](/developer-guide/migrating-from-v3/role-assignments#previewing-the-migration) | [`removeLegacyRoleData`](/reference/typescript-api/migration/remove-legacy-role-data) | Both steps run on the first v4 startup, after the Stores |
@@ -449,6 +450,21 @@ console.log(formatSkuConflicts(await findSkuConflicts(queryRunner)));
 ```
 
 **Done when:** `migrateStoreCatalog` has logged its counts, each Store lists what its Channel did, you have looked at the SKU conflicts, and Vendure v4 starts.
+
+## Session active scope
+
+A session records the Store, Market and SalesChannel it is active in, in the new `activeStoreId`, `activeMarketId` and `activeSalesChannelId` columns of `session`. They replace `activeChannelId`, which nothing writes in v4. [`migrateSessionActiveScope`](/reference/typescript-api/migration/migrate-session-active-scope) fills them for the sessions of v3: the Store of a session's active Channel, which has the Channel's id, with the Store's default Market and SalesChannel. Call it after `migrateChannelsToStores` and after the statements which add the columns:
+
+```ts
+import { migrateSessionActiveScope } from '@vendure/core';
+
+const { updated } = await migrateSessionActiveScope(queryRunner);
+console.log(`Set the active Store of ${updated} sessions`);
+```
+
+It is idempotent: a session which already has an active Store is left as it is. A session whose Channel has no Store keeps none, and gets one on its next request. The columns don't decide permissions or scope, so a session without them still works.
+
+**Done when:** `migrateSessionActiveScope` has logged its count.
 
 ## Next steps
 

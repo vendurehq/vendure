@@ -3289,7 +3289,12 @@ async function createAuthorizedOrder(
     let shopToken: string | null = null;
     const shopGql = async (query: string, variables?: Record<string, unknown>) => {
         const response = await page.request.post(`http://localhost:${VENDURE_PORT}/shop-api`, {
-            headers: shopToken ? { Authorization: `Bearer ${shopToken}` } : {},
+            // Other tests add Stores, so the request names the default SalesChannel (the default
+            // Channel token of the e2e config)
+            headers: {
+                'vendure-token': 'e2e-default-channel',
+                ...(shopToken ? { Authorization: `Bearer ${shopToken}` } : {}),
+            },
             data: { query, variables },
         });
         shopToken = response.headers()['vendure-auth-token'] ?? shopToken;

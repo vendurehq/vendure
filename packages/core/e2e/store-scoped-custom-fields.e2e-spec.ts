@@ -320,6 +320,9 @@ describe('Store-scoped custom fields (#490)', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         for (const [code, token] of [
             ['cf-channel-b', CHANNEL_B_TOKEN],
             ['cf-channel-c', CHANNEL_C_TOKEN],
@@ -927,7 +930,10 @@ describe('Store-scoped custom fields (#490)', () => {
     it('product.getChannelCustomFields(ctx) reads the values of the ctx channel', async () => {
         const requestContextService = server.app.get(RequestContextService);
         const productService = server.app.get(ProductService);
-        const ctxDefault = await requestContextService.create({ apiType: 'admin' });
+        const ctxDefault = await requestContextService.create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const ctxB = await requestContextService.create({
             apiType: 'admin',
             channelOrToken: CHANNEL_B_TOKEN,
@@ -1012,7 +1018,10 @@ describe('Store-scoped custom fields (#490)', () => {
     it('entity.customFields holds the values of the ctx channel when loaded with a RequestContext', async () => {
         const requestContextService = server.app.get(RequestContextService);
         const productService = server.app.get(ProductService);
-        const ctxDefault = await requestContextService.create({ apiType: 'admin' });
+        const ctxDefault = await requestContextService.create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const ctxB = await requestContextService.create({
             apiType: 'admin',
             channelOrToken: CHANNEL_B_TOKEN,
@@ -1055,7 +1064,10 @@ describe('Store-scoped custom fields (#490)', () => {
 
     it('saving an entity with the TransactionalConnection writes its changed values to the ctx channel', async () => {
         const requestContextService = server.app.get(RequestContextService);
-        const ctxDefault = await requestContextService.create({ apiType: 'admin' });
+        const ctxDefault = await requestContextService.create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const ctxB = await requestContextService.create({
             apiType: 'admin',
             channelOrToken: CHANNEL_B_TOKEN,
@@ -1108,7 +1120,10 @@ describe('Store-scoped custom fields (#490)', () => {
     // Postgres rejects FOR UPDATE on the nullable side of an outer join, and needs the selected
     // columns in the GROUP BY, so such queries must not join the assignment row
     it('queries with a lock or a GROUP BY work for entities with Store-scoped fields', async () => {
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const connection = server.app.get(TransactionalConnection);
 
         // As CollectionService.getCollectionsByProductId(), which serves Product.collections
@@ -1133,7 +1148,10 @@ describe('Store-scoped custom fields (#490)', () => {
     });
 
     it('findOne() keeps the contract of TypeORM', async () => {
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const repo = server.app.get(TransactionalConnection).getRepository(ctx, Product);
         await expect(repo.findOne({})).rejects.toThrow(
             'You must provide selection conditions in order to find a single row.',
@@ -1186,7 +1204,10 @@ describe('Store-scoped custom fields (#490)', () => {
         });
         expect(updateStockLocation.customFields.channelLabel).toBe('updated');
 
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const stockLocation = await server.app
             .get(StockLocationService)
             .findOne(ctx, Number(createStockLocation.id.replace('T_', '')));
@@ -1194,7 +1215,10 @@ describe('Store-scoped custom fields (#490)', () => {
     });
 
     it('EntityHydrator rejects Store-scoped custom fields and points to getChannelCustomFields()', async () => {
-        const ctx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
+        const ctx = await server.app.get(RequestContextService).create({
+            apiType: 'admin',
+            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+        });
         const hydrator = server.app.get(EntityHydrator);
         const product = await server.app.get(ProductService).findOne(ctx, 1);
         await expect(
@@ -1607,13 +1631,13 @@ describe('Store-scoped custom fields (#490)', () => {
         });
     });
 
-    it('reads and writes without a channel throw an error', async () => {
+    it('reads and writes without a Store throw an error', async () => {
         const product = await server.app
             .get(TransactionalConnection)
             .rawConnection.getRepository(Product)
             .findOne({ where: { id: 1 } });
         await expect(product!.getChannelCustomFields(RequestContext.empty())).rejects.toThrow(
-            'The Store-scoped custom fields of Product are read and written for a Store, but the RequestContext has no Channel',
+            'error.request-context-global-without-store',
         );
         await expect(
             server.app

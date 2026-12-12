@@ -187,6 +187,9 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await awaitRunningJobs(adminClient, 10_000, 1000);
 
         for (const [code, token] of [

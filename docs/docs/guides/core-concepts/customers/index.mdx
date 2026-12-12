@@ -115,7 +115,8 @@ same brand.
 ### The default Channel
 
 The default Channel is the global scope. Signing in there does not link a Customer to a Store. A Customer holds
-`Authenticated` on the default Channel when the default Channel's Store is in the Customer's pool.
+`Authenticated` in the Stores of its pool which it is linked to. In an installation with a single Store, it also
+holds `Authenticated` in that Store when the Store is in the Customer's pool.
 
 In the Dashboard, the customer list and detail page show each Customer's pool when there is more than one. A
 Customer belongs to the pool of the Channel it is created on, so switch to the right Channel before you create one.

@@ -189,6 +189,12 @@ async function buildFixture(
     }
 
     await adminClient.asSuperAdmin();
+
+    // With several Stores, a request names its Store: the default one, unless a test names another
+
+    adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+
+    shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     const { products } = await adminClient.query(getFixtureProductsDocument);
     const product = (slug: ProductSlug) => products.items.find(p => p.slug === slug)!;
     const { zones } = await adminClient.query(getFixtureZonesDocument);

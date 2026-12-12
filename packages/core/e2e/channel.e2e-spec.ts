@@ -150,6 +150,7 @@ describe('Channels', () => {
     });
 
     it('customer permissions derive from channel membership', async () => {
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         await shopClient.asUserWithCredentials(customerUser.emailAddress, 'test');
         const { me } = await shopClient.query(MeDocument);
 

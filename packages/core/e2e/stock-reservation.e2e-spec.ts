@@ -293,6 +293,8 @@ describe('Stock reservations', () => {
             customerCount: 3,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -330,14 +332,16 @@ describe('Stock reservations', () => {
 
     /** A shop client with its own session, and an empty cart. */
     async function customerClient(emailAddress: string) {
-        const client = new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
+        const client = guestClient();
         await client.asUserWithCredentials(emailAddress, 'test');
         await client.query(removeAllLinesDocument);
         return client;
     }
 
     function guestClient() {
-        return new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
+        const client = new SimpleGraphQLClient(testEnvConfig, shopApiUrl);
+        client.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        return client;
     }
 
     async function addItem(client: SimpleGraphQLClient, productVariantId: string, quantity: number) {

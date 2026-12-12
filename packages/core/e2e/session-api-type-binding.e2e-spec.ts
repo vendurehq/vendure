@@ -77,10 +77,15 @@ const ROTATE_API_KEY = gql`
     }
 `;
 
+/** Posts a query in the default Store, unless the headers name another. */
 function postJson(url: string, headers: Record<string, string>, query: string) {
     return fetch(url, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', ...headers },
+        headers: {
+            'Content-Type': 'application/json',
+            'vendure-token': E2E_DEFAULT_CHANNEL_TOKEN,
+            ...headers,
+        },
         body: JSON.stringify({ query }),
     }).then(res => res.json() as Promise<{ data?: any; errors?: any[] }>);
 }
@@ -151,6 +156,8 @@ describe('session API type binding (GHSA-5fpx-9m35-w745)', () => {
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
             customerCount: 1,
         });
+        // A later test adds a Store, after which a Shop API request must name its SalesChannel
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         // Authenticate on the Shop API with the strategy which resolves to an administrator. The
         // resulting session belongs to a SuperAdmin User but was minted on the Shop API.
         const { authenticate } = await shopClient.query(SHOP_AUTHENTICATE, {

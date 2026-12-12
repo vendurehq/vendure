@@ -18,11 +18,11 @@ const config: VendureConfig = {
       },
       {
         name: 'currency',
-        scope: SettingsStoreScopes.channel, // Channel-specific
+        scope: SettingsStoreScopes.store, // Store-specific
       },
       {
         name: 'tableFilters',
-        scope: SettingsStoreScopes.userAndChannel, // User-specific per channel
+        scope: SettingsStoreScopes.userAndStore, // User-specific per Store
       }
     ]
   }

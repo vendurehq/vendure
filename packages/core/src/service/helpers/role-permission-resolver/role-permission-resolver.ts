@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
+import { ModuleRef } from '@nestjs/core';
 import { Permission } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import { unique } from '@vendure/common/lib/unique';
 import { In, IsNull, ObjectLiteral, ObjectType } from 'typeorm';
@@ -9,6 +9,7 @@ import { RequestContext } from '../../../api/common/request-context';
 import { getAllPermissionsMetadata } from '../../../common/constants';
 import { ScopedPermissions } from '../../../common/permission-coverage';
 import { permissionAppliesAt } from '../../../common/permission-scopes';
+import { idsAreEqual } from '../../../common/utils';
 import { ConfigService } from '../../../config/config.service';
 import {
     UserChannelPermissions,
@@ -16,16 +17,16 @@ import {
     UserStorePermissions,
 } from '../../../config/session-cache/session-cache-strategy';
 import { TransactionalConnection } from '../../../connection/transactional-connection';
-import { Channel } from '../../../entity/channel/channel.entity';
 import { CustomerStore } from '../../../entity/customer-store/customer-store.entity';
 import { Customer } from '../../../entity/customer/customer.entity';
 import { RoleAssignment } from '../../../entity/role-assignment/role-assignment.entity';
 import { Store } from '../../../entity/store/store.entity';
+import { ChannelService } from '../../services/channel.service';
 
 /**
  * @description
- * The fixed permissions a Customer's User holds on every Channel the Customer is a member
- * of. Customer permissions are membership-derived: there is no Customer role and customers
+ * The fixed permissions a Customer's User holds in every Store of its pool which the Customer
+ * is linked to. Customer permissions are membership-derived: there is no Customer role and customers
  * have no {@link RoleAssignment} rows, so this constant is the definition of what a
  * membership grants.
  *
@@ -54,7 +55,7 @@ export interface ResolvedUserPermissions extends ScopedPermissions {
     /**
      * @description
      * The permissions of the User's Store {@link RoleAssignment}s, one entry per Store, and for
-     * customer Users the fixed customer permissions in the Stores of the Customer's Channels.
+     * customer Users the fixed customer permissions in the Stores the Customer is linked to.
      * Permissions which apply only at the global scope are left out.
      */
     storePermissions: UserStorePermissions[];
@@ -82,9 +83,10 @@ export interface ResolvedUserPermissions extends ScopedPermissions {
  *   scope. A permission tagged for the global scope only, such as `UpdateGlobalSettings`, grants
  *   nothing in a Store, so it is left out of the Store's entry. See `PermissionDefinition` scopes.
  * - **Customers**: a User with a Customer record receives the fixed customer permissions
- *   (`Authenticated`) in the Stores of the Customer's member Channels, derived from the channel
- *   membership itself. There is no Customer role and customers have no assignment rows — rows
- *   would only duplicate the membership relation, at one row per customer per channel.
+ *   (`Authenticated`) in the Stores of its pool which the Customer is linked to, derived from the
+ *   links themselves, and in the only Store of an installation with one. There is no Customer
+ *   role and customers have no assignment rows — rows would only duplicate the links, at one row
+ *   per customer per Store.
  *
  * @docsCategory auth
  * @since 4.0.0
@@ -94,6 +96,7 @@ export class RolePermissionResolver {
     constructor(
         private connection: TransactionalConnection,
         private configService: ConfigService,
+        private moduleRef: ModuleRef,
     ) {}
 
     /**
@@ -150,8 +153,8 @@ export class RolePermissionResolver {
         });
         if (customer) {
             // A Customer holds Authenticated in the Stores of its pool which it is linked to, and in
-            // the default Store, whose global context serves the whole pool. A link to a Store
-            // of another pool grants nothing.
+            // the only Store of an installation with one, which serves the whole pool (the
+            // single-Store rule). A link to a Store of another pool grants nothing.
             const links = await this.getRepository(ctx, CustomerStore).find({
                 where: { customerId: customer.id },
                 select: { storeId: true },
@@ -161,17 +164,9 @@ export class RolePermissionResolver {
                 select: { id: true },
             });
             storesInPool.forEach(store => addStorePermissions(store.id, CUSTOMER_PERMISSIONS));
-            // TODO(v4-channels P11-2): the default Store is found through its Channel, which has its id; the Channel lookup goes with the Channel.
-            const defaultChannel = await this.getRepository(ctx, Channel).findOne({
-                where: { code: DEFAULT_CHANNEL_CODE },
-            });
-            if (
-                defaultChannel != null &&
-                (await this.getRepository(ctx, Store).exists({
-                    where: { id: defaultChannel.id, poolId: customer.poolId },
-                }))
-            ) {
-                addStorePermissions(defaultChannel.id, CUSTOMER_PERMISSIONS);
+            const onlyStore = await this.getOnlyStore(ctx);
+            if (onlyStore && idsAreEqual(onlyStore.poolId, customer.poolId)) {
+                addStorePermissions(onlyStore.id, CUSTOMER_PERMISSIONS);
             }
         }
         const byId = (a: ID, b: ID) => (a < b ? -1 : 1);
@@ -188,11 +183,12 @@ export class RolePermissionResolver {
 
     /**
      * @description
-     * Expands {@link ResolvedUserPermissions} into a plain per-Channel array, for the deprecated
-     * `CurrentUser.channels` field: every Channel whose Store the User holds permissions in, with
-     * the global permissions applied to all Channels. A User with global permissions is therefore
-     * listed on every Channel, which reads every Channel. `CurrentUser.scopes` gives the same
-     * information without the expansion. The Seller entries are not listed.
+     * Expands {@link ResolvedUserPermissions} into a plain per-Store array, for the deprecated
+     * `CurrentUser.channels` field: every Store the User holds permissions in, with the global
+     * permissions applied to all Stores. A User with global permissions is therefore listed on
+     * every Store, which reads every Store. Each entry has the id and code of the Store, and the
+     * token of its default SalesChannel. `CurrentUser.scopes` gives the same information without
+     * the expansion. The Seller entries are not listed.
      */
     async expandGlobalPermissions(
         resolved: ResolvedUserPermissions,
@@ -202,22 +198,36 @@ export class RolePermissionResolver {
         if (!hasGlobal && resolved.storePermissions.length === 0) {
             return [];
         }
-        // While Channel still exists, each Store has the id of the Channel it mirrors
-        const channels = await this.getRepository(ctx, Channel).find(
-            hasGlobal ? {} : { where: { id: In(resolved.storePermissions.map(e => e.storeId)) } },
-        );
+        const stores = await this.getRepository(ctx, Store).find({
+            ...(hasGlobal ? {} : { where: { id: In(resolved.storePermissions.map(e => e.storeId)) } }),
+            relations: { defaultSalesChannel: true },
+        });
         const byStoreId = new Map(resolved.storePermissions.map(e => [String(e.storeId), e.permissions]));
-        return channels
-            .map(channel => ({
-                id: channel.id,
-                token: channel.token,
-                code: channel.code,
+        return stores
+            .map(store => ({
+                id: store.id,
+                token: store.defaultSalesChannel?.token ?? '',
+                code: store.code,
                 permissions: unique([
-                    ...(byStoreId.get(String(channel.id)) ?? []),
+                    ...(byStoreId.get(String(store.id)) ?? []),
                     ...resolved.globalPermissions,
                 ]),
             }))
             .sort((a, b) => (a.id < b.id ? -1 : 1));
+    }
+
+    /**
+     * The Store of an installation which has exactly one, with its pool id, from the per-process
+     * caches of the ChannelService. It is resolved lazily: the ChannelService depends on the
+     * RoleService, which depends on this resolver.
+     */
+    private async getOnlyStore(ctx: RequestContext | undefined): Promise<Store | undefined> {
+        const channelService = this.moduleRef.get(ChannelService, { strict: false });
+        const onlyStoreId = await channelService.getOnlyStoreId(ctx);
+        // TODO(v4-channels P11-2): getStoreMirror() takes the Store id, which is its Channel's id
+        return onlyStoreId != null
+            ? (await channelService.getStoreMirror(ctx, onlyStoreId)).store
+            : undefined;
     }
 
     private getRepository<T extends ObjectLiteral>(ctx: RequestContext | undefined, target: ObjectType<T>) {

@@ -114,7 +114,7 @@ export class CustomFieldRelationService {
             return;
         }
         // Read only when a value is written: it throws in a context without a Store
-        const rowScopeId = () => scopeId ?? requireAssignmentScopeId(ctx, entityType.name);
+        const rowScopeId = () => scopeId ?? requireAssignmentScopeId(ctx);
         // Only the input's own properties: the input may be an entity's `customFields` object, on
         // which Store-scoped names are getters which throw (see guardStoreScopedCustomFields)
         const input = (key: string) =>

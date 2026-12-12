@@ -16,7 +16,7 @@ import {
     assembleOrderPriceSnapshot,
     validateOrderPriceSnapshot,
 } from '@vendure/core/dist/service/helpers/order-pricing/order-price-snapshot';
-import { createTestEnvironment } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import { CONNECTED_PAYMENT_METHOD_CODE } from 'dev-server/example-plugins/multivendor-plugin/constants';
 import { MultivendorPlugin } from 'dev-server/example-plugins/multivendor-plugin/multivendor.plugin';
 import path from 'path';
@@ -76,6 +76,8 @@ describe('Multi-vendor split pricing', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several SalesChannels, a Shop API request names one: the default, unless a test names another
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         // Seller Channels copy the price basis of the default Channel
         await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: true } });
     }, TEST_SETUP_TIMEOUT_MS);

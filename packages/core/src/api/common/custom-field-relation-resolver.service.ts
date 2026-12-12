@@ -238,7 +238,8 @@ export class CustomFieldRelationResolverService {
 
     /**
      * Limits the related entities to those the caller may see: entities assigned to the active
-     * Channel if the target is ChannelAware, entities in the active Store if it is StoreAware or a
+     * Store if the target is ChannelAware (any Store in a global admin context), entities in the
+     * active Store if it is StoreAware or a
      * Store record (except in a global admin context), the global entities and those of the
      * Store if it is Owned, Customers the administrator may see, entities in the pool the
      * context reads if it is PoolScoped, and in the Shop API, entities which are not

@@ -1,6 +1,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { DefaultJobQueuePlugin, DefaultSearchPlugin, mergeConfig } from '@vendure/core';
+import { E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
 import {
     createTestEnvironment,
     searchContractCases,
@@ -73,6 +74,8 @@ describe('Search plugin contract: DefaultSearchPlugin', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several SalesChannels, a Shop API request names one: the default, unless a test names another
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         fixture = await setUpSearchContractFixture(env);
     }, TEST_SETUP_TIMEOUT_MS);
 

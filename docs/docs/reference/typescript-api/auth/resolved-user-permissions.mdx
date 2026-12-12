@@ -2,7 +2,7 @@
 title: "ResolvedUserPermissions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/role-permission-resolver/role-permission-resolver.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/role-permission-resolver/role-permission-resolver.ts" sourceLine="47" packageName="@vendure/core" since="4.0.0" />
 
 The effective permissions of a User, as resolved by the [RolePermissionResolver](/reference/typescript-api/auth/role-permission-resolver#rolepermissionresolver): the
 permissions of the User's role assignments, grouped by scope. This is the shape the session
@@ -33,7 +33,7 @@ after the permissions were resolved: the permissions of the User's global
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/auth/session-cache-strategy#userstorepermissions'>UserStorePermissions</a>[]`}   />
 
 The permissions of the User's Store [RoleAssignment](/reference/typescript-api/entities/role-assignment#roleassignment)s, one entry per Store, and for
-customer Users the fixed customer permissions in the Stores of the Customer's Channels.
+customer Users the fixed customer permissions in the Stores the Customer is linked to.
 Permissions which apply only at the global scope are left out.
 ### sellerPermissions
 

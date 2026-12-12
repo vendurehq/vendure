@@ -20,6 +20,7 @@ import {
     RequestContext,
     SalesChannel,
     StockLocation,
+    Session,
     TransactionalConnection,
     VendurePlugin,
 } from '@vendure/core';
@@ -394,6 +395,9 @@ describe('Markets', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { countries } = await adminClient.query(getCountryListDocument, {});
         countryIds = Object.fromEntries(countries.items.map(c => [c.code, c.id]));
         euStore = await createStore(adminClient, {
@@ -1129,6 +1133,25 @@ describe('Markets', () => {
                     market: { id: dachMarketIds.ch, code: 'ch' },
                 }),
             );
+        });
+
+        // The Market is chosen per request, so a request in another Market of the same Store does
+        // not write the session's active scope
+        it("keeps the session's active Market when a request names another Market", async () => {
+            const sessions = server.app.get(TransactionalConnection).rawConnection.getRepository(Session);
+            const token = shopClient.getAuthToken();
+            const before = await sessions.findOneByOrFail({ token });
+            const chMarketId = dachMarketIds.ch.replace(/^T_/, '');
+            expect(String(before.activeMarketId)).toBe(chMarketId);
+            shopClient.setMarketCode('de');
+            const { activeMarketProbe } = await shopClient.query(activeMarketDocument);
+            expect(activeMarketProbe.code).toBe('de');
+            const after = await sessions.findOneByOrFail({ token });
+            expect([after.activeStoreId, String(after.activeMarketId), after.updatedAt]).toEqual([
+                before.activeStoreId,
+                chMarketId,
+                before.updatedAt,
+            ]);
         });
 
         it('keeps the Market of an Order with lines when a request names another Market', async () => {

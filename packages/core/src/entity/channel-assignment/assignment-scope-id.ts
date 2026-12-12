@@ -1,7 +1,6 @@
 import { ID } from '@vendure/common/lib/shared-types';
 
 import type { RequestContext } from '../../api/common/request-context';
-import { InternalServerError } from '../../common/error/errors';
 
 /**
  * The id, in the given context, of the Store whose assignment rows hold the values of Store-scoped
@@ -16,20 +15,10 @@ export function getAssignmentScopeId(ctx: RequestContext): ID | undefined {
 }
 
 /**
- * Like {@link getAssignmentScopeId}, for writes, which throw rather than drop the values. A global
- * context without a Store throws `error.request-context-global-without-store`, which says how to
- * name the Store; a context without a Channel (e.g. `RequestContext.empty()`) throws too.
+ * Like {@link getAssignmentScopeId}, for writes, which throw rather than drop the values:
+ * `ctx.storeId` throws in a context without a Store, such as `RequestContext.empty()` or a global
+ * or Seller context without one, with an error which says how to name the Store.
  */
-export function requireAssignmentScopeId(ctx: RequestContext, entityName: string): ID {
-    // ctx.storeId throws the global-without-Store or seller-without-Store error
-    const scopeId = ctx.storeId;
-    if (scopeId == null) {
-        throw new InternalServerError(
-            `The Store-scoped custom fields of ${entityName} are read and written for a Store, but the ` +
-                'RequestContext has no Channel (e.g. RequestContext.empty()). Use a RequestContext of a ' +
-                'Channel, or pass the Store id (options.channelId of getChannelCustomFields(), the ' +
-                'scopeId of updateStoreScopedFields()).',
-        );
-    }
-    return scopeId;
+export function requireAssignmentScopeId(ctx: RequestContext): ID {
+    return ctx.storeId;
 }

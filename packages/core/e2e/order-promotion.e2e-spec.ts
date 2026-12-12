@@ -174,6 +174,9 @@ describe('Promotions applied to Orders', () => {
             customerCount: 2,
         });
         await adminClient.asSuperAdmin();
+        // With several Stores, a request names its Store: the default one, unless a test names another
+        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
         await getProducts();
         await createGlobalPromotions();
@@ -2139,6 +2142,7 @@ describe('Promotions applied to Orders', () => {
                 const config = testConfig();
                 const shopApiUrl = `http://localhost:${String(server.app.get(ConfigService).apiOptions.port)}/${String(config.apiOptions.shopApiPath)}`;
                 const client = new SimpleGraphQLClient(config, shopApiUrl);
+                client.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
                 await client.asAnonymousUser();
                 await client.query(addItemToOrderDocument, {
                     productVariantId: getVariantBySlug('item-5000').id,

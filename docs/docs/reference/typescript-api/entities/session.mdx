@@ -2,7 +2,7 @@
 title: "Session"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/session/session.entity.ts" sourceLine="18" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/session/session.entity.ts" sourceLine="21" packageName="@vendure/core" />
 
 A Session is created when a user makes a request to restricted API operations. A Session can be an [AnonymousSession](/reference/typescript-api/entities/anonymous-session#anonymoussession)
 in the case of un-authenticated users, otherwise it is an [AuthenticatedSession](/reference/typescript-api/entities/authenticated-session#authenticatedsession).
@@ -24,6 +24,21 @@ class Session extends VendureEntity implements HasCustomFields {
     @Index()
     @ManyToOne(type => Channel)
     activeChannel: Channel | null;
+    @EntityId({ nullable: true })
+    activeStoreId: ID | null;
+    @Index()
+    @ManyToOne(type => Store, { nullable: true, onDelete: 'SET NULL' })
+    activeStore: Store | null;
+    @EntityId({ nullable: true })
+    activeMarketId: ID | null;
+    @Index()
+    @ManyToOne(type => Market, { nullable: true, onDelete: 'SET NULL' })
+    activeMarket: Market | null;
+    @EntityId({ nullable: true })
+    activeSalesChannelId: ID | null;
+    @Index()
+    @ManyToOne(type => SalesChannel, { nullable: true, onDelete: 'SET NULL' })
+    activeSalesChannel: SalesChannel | null;
     @Column(type => CustomSessionFields)
     customFields: CustomSessionFields;
 }
@@ -70,6 +85,38 @@ class Session extends VendureEntity implements HasCustomFields {
 ### activeChannel
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | null`}   />
+
+
+### activeStoreId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+The Store of the last request made with this session. A request in another Store, Market or
+SalesChannel sets it again, which is when the active Customer is linked to that Store. A
+request without a Store, such as a global administrator's, clears it.
+### activeStore
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/store#store'>Store</a> | null`}   />
+
+
+### activeMarketId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+The Market of the last request made with this session, see `activeStoreId`.
+### activeMarket
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/market#market'>Market</a> | null`}   />
+
+
+### activeSalesChannelId
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a> | null`}  since="4.0.0"  />
+
+The SalesChannel of the last request made with this session, see `activeStoreId`.
+### activeSalesChannel
+
+<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a> | null`}   />
 
 
 ### customFields

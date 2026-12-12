@@ -268,8 +268,9 @@ export function transformSourceFile(
             continue;
         }
         if (isCopiedIntoRequestContext(access)) {
-            // new RequestContext({ channel: base.channel, store: base.store, ... }) copies a context
-            reads.push({ line, property, action: 'skip', detail: 'copied into a new RequestContext' });
+            // new RequestContext({ channel: base.channel, ... }) copies a context
+            flags.push({ position: access.getStart(), message: COPIED_CONTEXT_MESSAGE });
+            reads.push({ line, property, action: 'flag', intent: 'unknown', detail: COPIED_CONTEXT_MESSAGE });
             continue;
         }
         const written = getWrittenTarget(access);
@@ -549,10 +550,17 @@ function shiftPosition(position: number, edits: TextEdit[]): number {
 }
 
 /**
+ * The flag of a context copied with `new RequestContext({ channel: base.channel, ... })`. The
+ * default Channel no longer makes a context global, so such a copy of a global context is not
+ * global, and it gets the Store of the Channel.
+ */
+const COPIED_CONTEXT_MESSAGE =
+    'Copies a RequestContext with its Channel: the copy is no longer global, and gets the Store of the Channel. ' +
+    'Use ctx.copy(), or RequestContextService.create() with the store or isGlobal: true.';
+
+/**
  * True for the `channel` value of a core `new RequestContext({ ... })` argument, such as
- * `channel: base.channel`, also when RequestContext is imported under another name. The
- * constructor still takes the Channel while it exists, so the copy keeps working and needs no
- * decision.
+ * `channel: base.channel`, also when RequestContext is imported under another name.
  */
 function isCopiedIntoRequestContext(access: PropertyAccessExpression): boolean {
     const assignment = access.getParentIfKind(SyntaxKind.PropertyAssignment);

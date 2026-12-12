@@ -7,6 +7,7 @@ import {
     LanguageCode,
     ListQueryBuilder,
     RequestContext,
+    RequestContextService,
     TransactionalConnection,
     TranslatableSaver,
     translateDeep,
@@ -25,6 +26,7 @@ export class CampaignService {
         private readonly listQueryBuilder: ListQueryBuilder,
         private readonly collectionService: CollectionService,
         private readonly translatableSaver: TranslatableSaver,
+        private readonly requestContextService: RequestContextService,
     ) {}
 
     async initCampaigns() {
@@ -124,7 +126,8 @@ export class CampaignService {
     }
 
     private async makeSureDefaultCollections(campaign: Translated<Campaign>) {
-        const ctx = RequestContext.empty();
+        // Collections belong to a Store, which RequestContext.empty() does not have
+        const ctx = await this.requestContextService.create({ apiType: 'admin' });
         const { totalItems } = await this.collectionService.findAll(ctx);
         if (totalItems > 0) {
             return;
