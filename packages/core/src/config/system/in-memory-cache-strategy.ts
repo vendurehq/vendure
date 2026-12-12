@@ -1,12 +1,17 @@
 import { JsonCompatible } from '@vendure/common/lib/shared-types';
 
 import { CacheTtlProvider, DefaultCacheTtlProvider } from '../../cache/cache-ttl-provider';
+import { CACHE_RESERVATION_TTL, createCacheReservation } from '../../cache/cache-write-reservation';
 
-import { CacheStrategy, SetCacheKeyOptions } from './cache-strategy';
+import { CacheStrategy, CacheWriteReservation, SetCacheKeyOptions } from './cache-strategy';
 
 export interface CacheItem<T> {
     value: JsonCompatible<T>;
     expires?: number;
+    /** @internal */
+    reservation?: string;
+    /** @internal */
+    tags?: Set<string>;
 }
 
 /**
@@ -38,31 +43,73 @@ export class InMemoryCacheStrategy implements CacheStrategy {
         const hit = this.cache.get(key);
         if (hit) {
             if (!hit.expires || (hit.expires && this.ttlProvider.getTime() < hit.expires)) {
-                return hit.value;
+                return hit.reservation ? undefined : hit.value;
             } else {
-                this.cache.delete(key);
+                this.deleteItem(key);
             }
         }
     }
 
     async set<T extends JsonCompatible<T>>(key: string, value: T, options?: SetCacheKeyOptions) {
-        if (this.cache.has(key)) {
+        this.storeItem(
+            key,
+            {
+                value,
+                expires: options?.ttl ? this.ttlProvider.getTime() + options.ttl : undefined,
+            },
+            options?.tags,
+        );
+    }
+
+    async prepareWrite<T extends JsonCompatible<T>>(
+        key: string,
+        options?: SetCacheKeyOptions,
+    ): Promise<CacheWriteReservation<T> | undefined> {
+        const now = this.ttlProvider.getTime();
+        const current = this.cache.get(key);
+        if (current?.reservation && current.expires != null && now < current.expires) {
+            return;
+        }
+        const reservation = createCacheReservation();
+        const ttl = options?.ttl;
+        const tags = options?.tags?.slice();
+        this.storeItem(key, { value: {}, reservation, expires: now + CACHE_RESERVATION_TTL }, tags);
+        return {
+            set: async value => {
+                const item = this.cache.get(key);
+                const time = this.ttlProvider.getTime();
+                if (item?.reservation !== reservation || item.expires == null || time >= item.expires) {
+                    return false;
+                }
+                // No asynchronous gap between checking the reservation and replacing it.
+                this.storeItem(key, { value, expires: ttl ? time + ttl : undefined }, tags);
+                return true;
+            },
+        };
+    }
+
+    private storeItem(key: string, item: CacheItem<any>, tags?: string[]) {
+        let previous = this.cache.get(key);
+        if (previous?.expires != null && previous.expires <= this.ttlProvider.getTime()) {
+            this.deleteItem(key);
+            previous = undefined;
+        }
+        item.tags = previous?.tags ?? (tags?.length ? new Set<string>() : undefined);
+        if (previous) {
             // delete key to put the item to the end of
             // the cache, marking it as new again
             this.cache.delete(key);
         } else if (this.cache.size === this.cacheSize) {
             // evict oldest
             const oldest = this.first();
-            if (oldest) {
-                this.cache.delete(oldest);
+            if (oldest !== undefined) {
+                this.deleteItem(oldest);
             }
         }
-        this.cache.set(key, {
-            value,
-            expires: options?.ttl ? this.ttlProvider.getTime() + options.ttl : undefined,
-        });
-        if (options?.tags) {
-            for (const tag of options.tags) {
+        this.cache.set(key, item);
+        if (tags) {
+            for (const tag of tags) {
+                item.tags?.add(tag);
                 const tagged = this.cacheTags.get(tag) || new Set<string>();
                 tagged.add(key);
                 this.cacheTags.set(tag, tagged);
@@ -71,7 +118,7 @@ export class InMemoryCacheStrategy implements CacheStrategy {
     }
 
     async delete(key: string) {
-        this.cache.delete(key);
+        this.deleteItem(key);
     }
 
     async invalidateTags(tags: string[]) {
@@ -79,8 +126,20 @@ export class InMemoryCacheStrategy implements CacheStrategy {
             const tagged = this.cacheTags.get(tag);
             if (tagged) {
                 for (const key of tagged) {
-                    this.cache.delete(key);
+                    this.deleteItem(key);
                 }
+                this.cacheTags.delete(tag);
+            }
+        }
+    }
+
+    private deleteItem(key: string) {
+        const item = this.cache.get(key);
+        this.cache.delete(key);
+        for (const tag of item?.tags ?? []) {
+            const tagged = this.cacheTags.get(tag);
+            tagged?.delete(key);
+            if (!tagged?.size) {
                 this.cacheTags.delete(tag);
             }
         }

@@ -1,7 +1,12 @@
 import { JsonCompatible } from '@vendure/common/lib/shared-types';
 
+import {
+    CACHE_RESERVATION_PREFIX,
+    CACHE_RESERVATION_TTL,
+    createCacheReservation,
+} from '../../cache/cache-write-reservation';
 import { Logger } from '../../config/logger/vendure-logger';
-import { CacheStrategy, SetCacheKeyOptions } from '../../config/system/cache-strategy';
+import { CacheStrategy, CacheWriteReservation, SetCacheKeyOptions } from '../../config/system/cache-strategy';
 
 import { DEFAULT_NAMESPACE, DEFAULT_TTL, loggerCtx } from './constants';
 import { RedisCachePluginInitOptions } from './types';
@@ -22,6 +27,39 @@ redis.call('ZADD', KEYS[1], string.format('%.0f', now + ARGV[2]), ARGV[1])
 redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now)
 local last = redis.call('ZRANGE', KEYS[1], -1, -1, 'WITHSCORES')
 redis.call('PEXPIREAT', KEYS[1], string.format('%.0f', last[2]))
+`;
+
+// KEYS[1] is the cache entry; the remaining keys are its tags. ARGV[2] is the
+// new value and ARGV[3] its TTL in milliseconds. Update tags before publishing
+// so a tag error cannot publish a value which clear() would fail to find.
+const WRITE_RESERVED_ITEM_SCRIPT = `
+redis.replicate_commands()
+local time = redis.call('TIME')
+local now = time[1] * 1000 + math.floor(time[2] / 1000)
+local ttl = tonumber(ARGV[3])
+for i = 2, #KEYS do
+    redis.call('ZADD', KEYS[i], string.format('%.0f', now + ttl), KEYS[1])
+    redis.call('ZREMRANGEBYSCORE', KEYS[i], '-inf', now)
+    local last = redis.call('ZRANGE', KEYS[i], -1, -1, 'WITHSCORES')
+    redis.call('PEXPIREAT', KEYS[i], string.format('%.0f', last[2]))
+end
+redis.call('SET', KEYS[1], ARGV[2], 'PX', ttl)
+return 1
+`;
+
+const PREPARE_WRITE_SCRIPT = `
+local current = redis.call('GET', KEYS[1])
+if current and string.sub(current, 1, string.len(ARGV[1])) == ARGV[1] then
+    return 0
+end
+${WRITE_RESERVED_ITEM_SCRIPT}
+`;
+
+const COMPLETE_WRITE_SCRIPT = `
+if redis.call('GET', KEYS[1]) ~= ARGV[1] then
+    return 0
+end
+${WRITE_RESERVED_ITEM_SCRIPT}
 `;
 
 /**
@@ -55,7 +93,7 @@ export class RedisCacheStrategy implements CacheStrategy {
     async get<T extends JsonCompatible<T>>(key: string): Promise<T | undefined> {
         try {
             const retrieved = await this.client.get(this.namespace(key));
-            if (retrieved) {
+            if (retrieved && !retrieved.startsWith(CACHE_RESERVATION_PREFIX)) {
                 try {
                     return JSON.parse(retrieved);
                 } catch (e: any) {
@@ -66,6 +104,52 @@ export class RedisCacheStrategy implements CacheStrategy {
             Logger.error(`Could not get cache item ${key}: ${e.message as string}`, loggerCtx);
         }
     }
+
+    async prepareWrite<T extends JsonCompatible<T>>(
+        key: string,
+        options?: SetCacheKeyOptions,
+    ): Promise<CacheWriteReservation<T> | undefined> {
+        // Match ordinary set()'s second-based TTL rounding.
+        const ttl = Math.round(options?.ttl ? options.ttl / 1000 : DEFAULT_TTL) * 1000;
+        if (!Number.isFinite(ttl) || ttl <= 0) {
+            throw new Error('Cache TTL must be greater than 0 seconds');
+        }
+        const reservation = createCacheReservation();
+        const keys = [this.namespace(key), ...(options?.tags ?? []).map(tag => this.tagNamespace(tag))];
+        const prepared = await this.client.eval(
+            PREPARE_WRITE_SCRIPT,
+            keys.length,
+            ...keys,
+            CACHE_RESERVATION_PREFIX,
+            reservation,
+            CACHE_RESERVATION_TTL,
+        );
+        if (prepared !== 1) {
+            return;
+        }
+        return {
+            set: async value => {
+                const serialized = JSON.stringify(value);
+                if (
+                    this.options.maxItemSizeInBytes &&
+                    Buffer.byteLength(serialized) > this.options.maxItemSizeInBytes
+                ) {
+                    throw new Error('Cache item exceeds maxItemSizeInBytes');
+                }
+                return (
+                    (await this.client.eval(
+                        COMPLETE_WRITE_SCRIPT,
+                        keys.length,
+                        ...keys,
+                        reservation,
+                        serialized,
+                        ttl,
+                    )) === 1
+                );
+            },
+        };
+    }
+
     async set<T extends JsonCompatible<T>>(
         key: string,
         value: T,

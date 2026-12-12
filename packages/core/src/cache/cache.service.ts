@@ -2,9 +2,10 @@ import { Injectable } from '@nestjs/common';
 import { JsonCompatible } from '@vendure/common/lib/shared-types';
 
 import { Instrument } from '../common';
+import { hasCompatibleCacheCapability } from '../common/has-compatible-cache-capability';
 import { ConfigService } from '../config/config.service';
 import { Logger } from '../config/index';
-import { CacheStrategy, SetCacheKeyOptions } from '../config/system/cache-strategy';
+import { CacheStrategy, CacheWriteReservation, SetCacheKeyOptions } from '../config/system/cache-strategy';
 
 import { Cache, CacheConfig } from './cache';
 
@@ -73,6 +74,54 @@ export class CacheService {
             Logger.debug(`Set key [${key}] in CacheService`);
         } catch (e: any) {
             Logger.error(`Could not set key [${key}] in CacheService`, undefined, e.stack);
+        }
+    }
+
+    /**
+     * @description
+     * Prepares a guarded cache refill using the configured strategy. Await the
+     * returned reservation before loading the source value, then publish through
+     * its set method. Returns undefined when unsupported, busy, or unsuccessful.
+     * Publication returns false if the reservation has been revoked or a backend
+     * operation fails. Neither case permits an unconditional set as a fallback.
+     *
+     * @since 3.9.0
+     */
+    async prepareWrite<T extends JsonCompatible<T>>(
+        key: string,
+        options?: SetCacheKeyOptions,
+    ): Promise<CacheWriteReservation<T> | undefined> {
+        try {
+            if (
+                !hasCompatibleCacheCapability(this.cacheStrategy, 'prepareWrite', [
+                    'get',
+                    'set',
+                    'delete',
+                    'invalidateTags',
+                ])
+            ) {
+                return;
+            }
+            const reservation = await this.cacheStrategy.prepareWrite?.<T>(key, options);
+            if (!reservation) {
+                return;
+            }
+            return {
+                set: async value => {
+                    try {
+                        return await reservation.set(value);
+                    } catch (e: any) {
+                        Logger.error(
+                            `Could not publish reserved key [${key}] in CacheService`,
+                            undefined,
+                            e?.stack,
+                        );
+                        return false;
+                    }
+                },
+            };
+        } catch (e: any) {
+            Logger.error(`Could not reserve key [${key}] in CacheService`, undefined, e?.stack);
         }
     }
 

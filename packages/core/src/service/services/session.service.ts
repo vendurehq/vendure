@@ -18,6 +18,7 @@ import {
 import { ApiType } from '../../api/common/get-api-type';
 import { DeserializedCachedSession, RequestContext } from '../../api/common/request-context';
 import { TRANSACTION_MANAGER_KEY } from '../../common/constants';
+import { hasCompatibleCacheCapability } from '../../common/has-compatible-cache-capability';
 import { Instrument } from '../../common/instrument-decorator';
 import { API_KEY_AUTH_STRATEGY_DEFAULT_DURATION_MS, API_KEY_AUTH_STRATEGY_NAME, Logger } from '../../config';
 import { ConfigService } from '../../config/config.service';
@@ -270,18 +271,38 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
      * Returns the cached session object matching the given session token.
      */
     async getSessionFromToken(sessionToken: string): Promise<CachedSession | undefined> {
-        let serializedSession = await this.withTimeout(this.sessionCacheStrategy.get(sessionToken));
+        const serializedSession = await this.withTimeout(this.sessionCacheStrategy.get(sessionToken));
         const stale = !!(serializedSession && serializedSession.cacheExpiry < new Date().getTime() / 1000);
         const expired = !!(serializedSession && serializedSession.expires < new Date());
         if (!serializedSession || stale || expired) {
-            const session = await this.findSessionByToken(sessionToken);
-            if (session) {
-                serializedSession = this.serializeSession(session);
-                await this.withTimeout(this.sessionCacheStrategy.set(serializedSession));
-                return serializedSession;
-            } else {
+            // Reject invalid sessions before reserving cache space or triggering pruning.
+            let session = await this.findSessionByToken(sessionToken);
+            if (!session) {
                 return;
             }
+            const refill = await this.trySessionCacheRefill(() =>
+                hasCompatibleCacheCapability(this.sessionCacheStrategy, 'prepareRefill', [
+                    'get',
+                    'set',
+                    'delete',
+                    'clear',
+                ])
+                    ? this.sessionCacheStrategy.prepareRefill?.(sessionToken)
+                    : undefined,
+            );
+            if (refill) {
+                // The first read only validates the session. Publication must use a
+                // fresh primary snapshot read after the reservation was acknowledged.
+                session = await this.findSessionByToken(sessionToken);
+                if (!session) {
+                    return;
+                }
+            }
+            const freshSession = this.serializeSession(session);
+            if (refill) {
+                await this.trySessionCacheRefill(() => refill.set(freshSession));
+            }
+            return freshSession;
         }
         return serializedSession;
     }
@@ -329,6 +350,18 @@ export class SessionService implements EntitySubscriberInterface, OnModuleInit {
             ),
             maybeSlow,
         ]);
+    }
+
+    private trySessionCacheRefill<T>(operation: () => Promise<T> | T): Promise<T | undefined> {
+        // Observe rejections even when the operation finishes after the cache timeout.
+        const result = Promise.resolve()
+            .then(operation)
+            .catch((error: unknown) => {
+                const message = error instanceof Error ? error.message : String(error);
+                Logger.error(`Could not refill session cache: ${message}`);
+                return undefined;
+            });
+        return this.withTimeout(result);
     }
 
     /**

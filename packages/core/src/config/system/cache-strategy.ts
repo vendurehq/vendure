@@ -29,6 +29,25 @@ export interface SetCacheKeyOptions {
 
 /**
  * @description
+ * Permission to publish a value loaded after a cache write was reserved.
+ * The reservation can be used once and is revoked by expiry, eviction,
+ * deletion, tag invalidation, or another write to the same key.
+ *
+ * @since 3.9.0
+ * @docsCategory cache
+ * @docsPage CacheStrategy
+ */
+export interface CacheWriteReservation<T extends JsonCompatible<T>> {
+    /**
+     * @description
+     * Atomically replaces this reservation with the value. Returns false if
+     * the reservation is no longer current. Never recreates a missing key.
+     */
+    set(value: T): Promise<boolean>;
+}
+
+/**
+ * @description
  * The CacheStrategy defines how the underlying shared cache mechanism is implemented.
  *
  * It is used by the {@link CacheService} to take care of storage and retrieval of items
@@ -67,6 +86,31 @@ export interface CacheStrategy extends InjectableStrategy {
      * be considered stale after that many milliseconds.
      */
     set<T extends JsonCompatible<T>>(key: string, value: T, options?: SetCacheKeyOptions): Promise<void>;
+
+    /**
+     * @description
+     * Reserves a cache entry before loading its value from the source of truth.
+     * Returns only after the reservation and its tags have been stored successfully,
+     * or undefined if another live reservation exists. Readers treat reservations
+     * as cache misses. The built-in strategies expire reservations after five seconds.
+     *
+     * Callers must await successful preparation before starting the load, and must
+     * not fall back to an unconditional write if preparation or publication fails.
+     * The options apply to the published value; tags also apply to the reservation.
+     * Strategies which omit this capability cannot provide guarded cache refills.
+     *
+     * CacheService also skips an inherited capability when a subclass or instance
+     * overrides get, set, delete, or invalidateTags without declaring its own
+     * prepareWrite method. An explicit override opts in after verifying that all
+     * coordinated operations use the same backend, key, and invalidation contract.
+     * Direct callers of a strategy must verify that contract themselves.
+     *
+     * @since 3.9.0
+     */
+    prepareWrite?<T extends JsonCompatible<T>>(
+        key: string,
+        options?: SetCacheKeyOptions,
+    ): Promise<CacheWriteReservation<T> | undefined>;
 
     /**
      * @description
