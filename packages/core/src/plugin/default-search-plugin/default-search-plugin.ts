@@ -418,10 +418,8 @@ export class DefaultSearchPlugin implements OnApplicationBootstrap, OnApplicatio
         Index(['marketId', 'price'])(SearchPrice);
         if (dbType === 'postgres' || dbType === 'aurora-postgres' || dbType === 'cockroachdb') {
             Column({ type: 'tsvector', nullable: true, select: false })(new SearchItem(), 'tsv');
-            // The PostgresSearchStrategy creates the GIN text index on init, as an expression index
-            // with the btree_gin extension, or on the column alone without it. They are registered so
-            // that synchronize and generated migrations leave them in place.
-            Index('IDX_search_item_owner_tsv', { synchronize: false })(SearchItem);
+            // The PostgresSearchStrategy creates the GIN text index on init. It is registered so that
+            // synchronize and generated migrations leave it in place.
             Index('IDX_search_item_tsv', { synchronize: false })(SearchItem);
         }
     }
