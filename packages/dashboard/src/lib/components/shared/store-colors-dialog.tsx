@@ -1,6 +1,6 @@
-import { ChannelCodeLabel } from '@/vdb/components/shared/channel-code-label.js';
-import { ChannelColorPicker } from '@/vdb/components/shared/channel-color-picker.js';
-import { ChannelIdentity } from '@/vdb/components/shared/channel-identity.js';
+import { StoreCodeLabel } from '@/vdb/components/shared/store-code-label.js';
+import { StoreColorPicker } from '@/vdb/components/shared/store-color-picker.js';
+import { StoreIdentity } from '@/vdb/components/shared/store-identity.js';
 import {
     Dialog,
     DialogContent,
@@ -10,19 +10,19 @@ import {
 } from '@/vdb/components/ui/dialog.js';
 import { api } from '@/vdb/graphql/api.js';
 import { scopeStoreOptionsDocument } from '@/vdb/graphql/scope.graphql.js';
-import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
 import { useScope } from '@/vdb/hooks/use-scope.js';
+import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { useStoreListHeaders } from '@/vdb/hooks/use-store-list-headers.js';
 import { Trans } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
 
-export const CHANNEL_COLORS_STORE_LIMIT = 1000;
+export const STORE_COLORS_LIMIT = 1000;
 
 type StoreOption = { id: string; code: string };
 type StoreOptionPage = { items: StoreOption[]; totalItems: number };
 
 /**
- * Loads up to {@link CHANNEL_COLORS_STORE_LIMIT} Store options without passing an explicit `take`
+ * Loads up to {@link STORE_COLORS_LIMIT} Store options without passing an explicit `take`
  * on the first page, so the request never exceeds the server's `apiOptions.adminListQueryLimit`.
  */
 export async function loadAllStoreOptions(
@@ -31,7 +31,7 @@ export async function loadAllStoreOptions(
     const first = await fetchPage(0, undefined);
     const items = [...first.items];
     const pageSize = first.items.length;
-    const wanted = Math.min(first.totalItems, CHANNEL_COLORS_STORE_LIMIT);
+    const wanted = Math.min(first.totalItems, STORE_COLORS_LIMIT);
     while (pageSize > 0 && items.length < wanted) {
         const page = await fetchPage(items.length, Math.min(pageSize, wanted - items.length));
         if (!page.items.length) {
@@ -39,7 +39,7 @@ export async function loadAllStoreOptions(
         }
         items.push(...page.items);
     }
-    return items.slice(0, CHANNEL_COLORS_STORE_LIMIT);
+    return items.slice(0, STORE_COLORS_LIMIT);
 }
 
 function fetchStoreOptionsPage(
@@ -52,47 +52,47 @@ function fetchStoreOptionsPage(
         .then(result => result.stores);
 }
 
-interface ChannelColorsDialogProps {
-    channels?: Array<{ id: string; code: string }>;
+interface StoreColorsDialogProps {
+    stores?: Array<{ id: string; code: string }>;
     open: boolean;
     onOpenChange: (open: boolean) => void;
 }
 
-export function ChannelColorsDialog({ channels, open, onOpenChange }: ChannelColorsDialogProps) {
-    const { getColor, canEdit, isAvailable } = useChannelColors();
+export function StoreColorsDialog({ stores: providedStores, open, onOpenChange }: StoreColorsDialogProps) {
+    const { getColor, canEdit, isAvailable } = useStoreColors();
     const { stores } = useScope();
     const storeHeaders = useStoreListHeaders();
     const { data: allStoreOptions } = useQuery({
-        queryKey: ['channelColorsDialogStores', storeHeaders],
+        queryKey: ['storeColorsDialogStores', storeHeaders],
         queryFn: () => loadAllStoreOptions((skip, take) => fetchStoreOptionsPage(storeHeaders, skip, take)),
-        enabled: open && !channels && isAvailable && canEdit,
+        enabled: open && !providedStores && isAvailable && canEdit,
     });
 
     if (!isAvailable || !canEdit) {
         return null;
     }
 
-    const items = channels ?? allStoreOptions ?? stores.items;
+    const items = providedStores ?? allStoreOptions ?? stores.items;
 
     return (
         <Dialog open={open} onOpenChange={onOpenChange}>
             <DialogContent size="lg" className="max-h-[85vh] overflow-y-auto">
                 <DialogHeader>
                     <DialogTitle>
-                        <Trans>Customize channel colors</Trans>
+                        <Trans>Customize Store colors</Trans>
                     </DialogTitle>
                     <DialogDescription>
-                        <Trans>Use a shared color marker to make channels easier to recognize.</Trans>
+                        <Trans>Use a shared color marker to make Stores easier to recognize.</Trans>
                     </DialogDescription>
                 </DialogHeader>
                 <div className="divide-y">
-                    {items.map(channel => (
-                        <div key={channel.id} className="space-y-3 py-4 first:pt-1">
+                    {items.map(store => (
+                        <div key={store.id} className="space-y-3 py-4 first:pt-1">
                             <div className="flex items-center gap-2 font-medium">
-                                <ChannelIdentity color={getColor(channel.id)} />
-                                <ChannelCodeLabel code={channel.code} />
+                                <StoreIdentity color={getColor(store.id)} />
+                                <StoreCodeLabel code={store.code} />
                             </div>
-                            <ChannelColorPicker channelId={channel.id} />
+                            <StoreColorPicker storeId={store.id} />
                         </div>
                     ))}
                 </div>

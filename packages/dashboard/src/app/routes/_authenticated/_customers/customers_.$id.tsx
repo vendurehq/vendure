@@ -245,8 +245,8 @@ function CustomerDetailPage() {
                         <Alert className="mb-4">
                             <AlertDescription>
                                 <Trans>
-                                    This customer will belong to the default channel's customer base. To
-                                    create a customer for another storefront, switch to that channel first.
+                                    This customer will belong to the default Store's customer pool. To
+                                    create a customer for another storefront, switch to that Store first.
                                 </Trans>
                             </AlertDescription>
                         </Alert>

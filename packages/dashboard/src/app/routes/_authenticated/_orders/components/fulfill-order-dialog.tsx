@@ -111,7 +111,7 @@ export function FulfillOrderDialog({ order, onSuccess }: Readonly<FulfillOrderDi
     };
 
     const getFulfillableCount = (line: Order['lines'][number]): number => {
-        // `tracksInventory` is resolved by the server (StockLevel, then variant, then Channel), so
+        // `tracksInventory` is resolved by the server (StockLevel, then variant, then Store), so
         // the dialog does not re-implement that resolution.
         const { tracksInventory, stockOnHand } = line.productVariant;
         const unfulfilledCount = getUnfulfilledCount(line);

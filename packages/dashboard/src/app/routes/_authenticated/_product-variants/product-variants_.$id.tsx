@@ -475,13 +475,13 @@ function ProductVariantDetailPage() {
         trackInventory: (trackInventory ?? 'INHERIT') as 'INHERIT' | 'TRUE' | 'FALSE',
         useGlobalOutOfStockThreshold: useGlobalOutOfStockThreshold ?? false,
         outOfStockThreshold,
-        channelTrackInventory: store?.trackInventory,
-        channelOutOfStockThreshold: store?.outOfStockThreshold,
+        storeTrackInventory: store?.trackInventory,
+        storeOutOfStockThreshold: store?.outOfStockThreshold,
     });
 
     // Until the scope's Store loads, an inherited value shows as a skeleton in its place,
     // not as a shorter label that then grows.
-    const withPendingChannelValue = (label: string) =>
+    const withPendingStoreValue = (label: string) =>
         isScopeLoading ? (
             <>
                 {label} <Skeleton className="inline-block h-[0.8lh] w-24 align-middle" aria-hidden="true" />
@@ -493,27 +493,27 @@ function ProductVariantDetailPage() {
 
     const inheritTrackInventoryLabel =
         effectiveStock.inheritedTrackInventory === undefined
-            ? withPendingChannelValue(t`Inherit from channel`)
+            ? withPendingStoreValue(t`Inherit from Store`)
             : effectiveStock.inheritedTrackInventory
-              ? t`Inherit from channel (Track)`
-              : t`Inherit from channel (Do not track)`;
+              ? t`Inherit from Store (Track)`
+              : t`Inherit from Store (Do not track)`;
 
     // A stock level set to "inherit" takes the variant's setting, which may itself come from the
-    // Channel.
+    // Store.
     const inheritStockLevelLabel =
         effectiveStock.effectiveTrackInventory === undefined
-            ? withPendingChannelValue(t`Inherit from variant`)
+            ? withPendingStoreValue(t`Inherit from variant`)
             : effectiveStock.effectiveTrackInventory
               ? t`Inherit from variant (Track)`
               : t`Inherit from variant (Do not track)`;
 
     // Until the scope's Store loads, the inherited threshold is unknown: the label shows a
     // skeleton in its place, as the tracking select does.
-    const channelOutOfStockThreshold = store?.outOfStockThreshold;
-    const channelThresholdLabel =
-        channelOutOfStockThreshold == null
-            ? withPendingChannelValue(t`Channel default`)
-            : t`Channel default (${channelOutOfStockThreshold})`;
+    const storeOutOfStockThreshold = store?.outOfStockThreshold;
+    const storeThresholdLabel =
+        storeOutOfStockThreshold == null
+            ? withPendingStoreValue(t`Store default`)
+            : t`Store default (${storeOutOfStockThreshold})`;
 
     const pricesIncludeTax = market?.pricesIncludeTax ?? store?.defaultMarket?.pricesIncludeTax ?? false;
     // The variant's prices are the base prices of the scope, one per currency: the Store's base
@@ -856,7 +856,7 @@ function ProductVariantDetailPage() {
                                 </Select>
                             )}
                         />
-                        {/* One field for the threshold: the select chooses the Channel's value or the
+                        {/* One field for the threshold: the select chooses the Store's value or the
                             variant's own (useGlobalOutOfStockThreshold), and "Custom" shows the
                             variant's own value (outOfStockThreshold) beside it. */}
                         <FormFieldWrapper
@@ -869,15 +869,15 @@ function ProductVariantDetailPage() {
                                 <div className="flex gap-2">
                                     <Select
                                         items={{
-                                            CHANNEL: channelThresholdLabel,
+                                            STORE: storeThresholdLabel,
                                             CUSTOM: t`Custom`,
                                         }}
                                         onValueChange={val => {
                                             if (val) {
-                                                field.onChange(val === 'CHANNEL');
+                                                field.onChange(val === 'STORE');
                                             }
                                         }}
-                                        value={field.value ? 'CHANNEL' : 'CUSTOM'}
+                                        value={field.value ? 'STORE' : 'CUSTOM'}
                                         disabled={isReadOnly}
                                     >
                                         <SelectTrigger
@@ -887,7 +887,7 @@ function ProductVariantDetailPage() {
                                             <SelectValue />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="CHANNEL">{channelThresholdLabel}</SelectItem>
+                                            <SelectItem value="STORE">{storeThresholdLabel}</SelectItem>
                                             <SelectItem value="CUSTOM">
                                                 <Trans>Custom</Trans>
                                             </SelectItem>

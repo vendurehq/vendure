@@ -25,7 +25,6 @@ export function getMockSchemaInfo() {
                 },
 
                 Product: {
-                    channels: ['Channel', false, true, false],
                     id: ['ID', false, false, false],
                     createdAt: ['DateTime', false, false, false],
                     updatedAt: ['DateTime', false, false, false],
@@ -61,7 +60,6 @@ export function getMockSchemaInfo() {
                     prices: ['ProductVariantPrice', false, true, false],
                     stockLevels: ['StockLevel', false, true, false],
                     stockMovements: ['StockMovementList', false, false, false],
-                    channels: ['Channel', false, true, false],
                     id: ['ID', false, false, false],
                     product: ['Product', false, false, false],
                     productId: ['ID', false, false, false],

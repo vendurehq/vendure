@@ -20,7 +20,7 @@ vi.mock('@/vdb/hooks/use-scope.js', () => {
     return { useScope: () => ({ scope: { kind: 'STORE', storeId: '1' }, market, refresh: () => {} }) };
 });
 vi.mock('@/vdb/hooks/use-sorted-languages.js', () => ({ useSortedLanguages: () => [] }));
-vi.mock('@/vdb/components/shared/channel-code-label.js', () => ({ ChannelCodeLabel: () => null }));
+vi.mock('@/vdb/components/shared/store-code-label.js', () => ({ StoreCodeLabel: () => null }));
 vi.mock('@/vdb/components/shared/language-selector.js', () => ({ LanguageSelector: () => null }));
 
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;

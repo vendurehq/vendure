@@ -669,24 +669,24 @@ test.describe('Custom Fields', () => {
     });
 });
 
-// #490 — a channel-scoped custom field shows and saves the value of the active channel
-test.describe('Channel-scoped custom fields', () => {
+// #490 — a Store-scoped custom field shows and saves the value of the active Store
+test.describe('Store-scoped custom fields', () => {
     test.describe.configure({ mode: 'serial' });
-    const channelCode = `e2e-channel-scoped-${Date.now()}`;
-    let channelId = '';
+    const storeCode = `e2e-store-scoped-${Date.now()}`;
+    let storeId = '';
     let productId = '';
 
-    const readNote = async (client: VendureAdminClient, channelToken?: string) =>
+    const readNote = async (client: VendureAdminClient, salesChannelToken?: string) =>
         (
             await client.gql(
-                `query ($id: ID!) { product(id: $id) { customFields { channelNote } } }`,
+                `query ($id: ID!) { product(id: $id) { customFields { storeNote } } }`,
                 { id: productId },
-                channelToken,
+                salesChannelToken,
             )
-        ).product?.customFields.channelNote;
+        ).product?.customFields.storeNote;
 
-    /** Selects the channel's Store with the scope switcher, which refetches the page's data. */
-    async function selectChannel(page: Page, code: string) {
+    /** Selects the Store with the scope switcher, which refetches the page's data. */
+    async function selectStore(page: Page, code: string) {
         await page.getByTestId('scope-switcher').getByRole('button').first().click();
         await page.getByRole('textbox', { name: 'Search Stores and Sellers' }).fill(code);
         await page.getByRole('menuitem', { name: code }).click();
@@ -698,7 +698,7 @@ test.describe('Channel-scoped custom fields', () => {
         const client = new VendureAdminClient(page);
         await client.login();
         // The hint is only shown when there is more than one Store
-        channelId = (await client.createStore(channelCode)).id;
+        storeId = (await client.createStore(storeCode)).id;
         const { products } = await client.gql(
             `query { products(options: { filter: { name: { eq: "Laptop" } } }) { items { id } } }`,
         );
@@ -707,12 +707,12 @@ test.describe('Channel-scoped custom fields', () => {
             `mutation ($input: SetProductsStoreListingInput!) {
                 setProductsStoreListing(input: $input) { storeId }
             }`,
-            { input: { storeIds: [channelId], productIds: [productId], status: 'LISTED' } },
+            { input: { storeIds: [storeId], productIds: [productId], status: 'LISTED' } },
         );
         await client.gql(
             `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
-            { input: { id: productId, customFields: { channelNote: 'Note in the other channel' } } },
-            channelCode,
+            { input: { id: productId, customFields: { storeNote: 'Note in the other Store' } } },
+            storeCode,
         );
         await page.close();
     });
@@ -722,26 +722,26 @@ test.describe('Channel-scoped custom fields', () => {
         const client = new VendureAdminClient(page);
         await client.login();
         await client.gql(`mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`, {
-            input: { id: productId, customFields: { channelNote: null } },
+            input: { id: productId, customFields: { storeNote: null } },
         });
-        await client.deleteStore(channelId);
+        await client.deleteStore(storeId);
         await page.close();
     });
 
-    // Its own session: switching to the channel makes it the session's active Channel, and the
-    // channel is deleted afterwards
-    test('shows and saves the value of the active channel', async ({ browser }) => {
+    // Its own session: switching to the Store makes it the session's active Store, and the
+    // Store is deleted afterwards
+    test('shows and saves the value of the active Store', async ({ browser }) => {
         await withOwnSession(browser, async page => {
             await goToFirstProduct(page);
             const dp = detailPage(page);
-            const noteItem = dp.formItem('Channel Note');
+            const noteItem = dp.formItem('Store Note');
             const noteInput = noteItem.getByRole('textbox');
-            await expect(noteItem.getByTestId('channel-scoped-hint')).toHaveText(
-                'Applies to Default channel only. Each channel has its own value.',
+            await expect(noteItem.getByTestId('store-scoped-hint')).toHaveText(
+                'Applies to Default channel only. Each Store has its own value.',
             );
             await expect(noteInput).toHaveValue('');
 
-            await noteInput.fill('Note in the default channel');
+            await noteInput.fill('Note in the default Store');
             await Promise.all([
                 page.waitForResponse(
                     response =>
@@ -754,21 +754,21 @@ test.describe('Channel-scoped custom fields', () => {
 
             const client = new VendureAdminClient(page);
             await client.login();
-            expect(await readNote(client)).toBe('Note in the default channel');
-            expect(await readNote(client, channelCode)).toBe('Note in the other channel');
+            expect(await readNote(client)).toBe('Note in the default Store');
+            expect(await readNote(client, storeCode)).toBe('Note in the other Store');
 
-            // Switching channel shows that channel's value, without reloading the page
-            await selectChannel(page, channelCode);
-            await expect(noteInput).toHaveValue('Note in the other channel', { timeout: 10_000 });
-            await expect(noteItem.getByTestId('channel-scoped-hint')).toHaveText(
-                `Applies to ${channelCode} only. Each channel has its own value.`,
+            // Switching Store shows that Store's value, without reloading the page
+            await selectStore(page, storeCode);
+            await expect(noteInput).toHaveValue('Note in the other Store', { timeout: 10_000 });
+            await expect(noteItem.getByTestId('store-scoped-hint')).toHaveText(
+                `Applies to ${storeCode} only. Each Store has its own value.`,
             );
         });
     });
 
-    test('does not mark ordinary custom fields as channel-scoped', async ({ page }) => {
+    test('does not mark ordinary custom fields as Store-scoped', async ({ page }) => {
         await goToFirstProduct(page);
-        await expect(detailPage(page).formItem('Info URL').getByTestId('channel-scoped-hint')).toHaveCount(0);
+        await expect(detailPage(page).formItem('Info URL').getByTestId('store-scoped-hint')).toHaveCount(0);
     });
 });
 
