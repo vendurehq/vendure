@@ -108,6 +108,8 @@ test.describe('Market settings', () => {
 
     test('should exclude a product from the market and include it again', async ({ browser }) => {
         await withOwnSession(browser, async page => {
+            // The catalog is global, so its items are listed in All Stores
+            await startInAllStores(page);
             await page.goto(`/markets/${marketId}`);
             const products = page.getByTestId('catalog-item-list-product');
             await expect(products.getByText('None')).toBeVisible({ timeout: 10_000 });
@@ -144,6 +146,7 @@ test.describe('Market settings', () => {
 
     test('should set the countries of the market and clear its tax country', async ({ browser }) => {
         await withOwnSession(browser, async page => {
+            await startInAllStores(page);
             const dp = detailPage(page);
             await dp.gotoExisting(marketId);
             await expect(page.getByTestId('page-heading')).toContainText(marketCode, { timeout: 10_000 });

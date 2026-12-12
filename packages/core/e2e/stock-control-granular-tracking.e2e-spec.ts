@@ -583,16 +583,17 @@ describe('Stock control: granular trackInventory', () => {
             shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
-        // #2908 — Every Order also belongs to the default Store, so an Administrator there
-        // can add the payment that triggers allocation. Tracking must follow the Order's Store.
-        it("an admin in the default Store paying a Store B order allocates by Store B's rules", async () => {
+        // #2908 — An Order belongs to its own Store only, so an Administrator without a Store
+        // (a global one) adds the payment that triggers allocation. Tracking must follow the
+        // Order's Store.
+        it("a global admin paying a Store B order allocates by Store B's rules", async () => {
             await copyShippingMethodsToStore(adminClient, channelBId);
             const before = levelAt(await getStock('T_3'), defaultLocationId)!;
             shopClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             const orderId = await startOrder('T_3', 3);
             shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
 
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const { addManualPaymentToOrder } = await adminClient.query(ADD_MANUAL_PAYMENT, {
                 input: { orderId, method: 'manual', transactionId: 'X1', metadata: {} },
             });
@@ -608,7 +609,7 @@ describe('Stock control: granular trackInventory', () => {
         // #2908 — the stock lock is taken in the Order's Store. With the default Store
         // untracked and Store B tracked, locking in the acting admin's Channel would skip the
         // variant and leave the saleable check and the allocation unprotected.
-        it("locks a variant tracked in the order's Store when an admin in another Store pays", async () => {
+        it("locks a variant tracked in the order's Store when a global admin pays", async () => {
             await adminClient.query(UPDATE_STORE, { input: { id: 'T_1', trackInventory: false } });
             await adminClient.query(UPDATE_STORE, { input: { id: channelBId, trackInventory: true } });
             // Only the up-front batch lock (lockStockLevelsForVariants) is counted: it is the one
@@ -645,6 +646,7 @@ describe('Stock control: granular trackInventory', () => {
                     }
                     return original(ctx, id);
                 };
+                adminClient.setSalesChannelToken(null);
                 const { addManualPaymentToOrder } = await adminClient.query(ADD_MANUAL_PAYMENT, {
                     input: { orderId, method: 'manual', transactionId: 'X2', metadata: {} },
                 });
@@ -724,12 +726,12 @@ describe('Stock control: granular trackInventory', () => {
             }
         });
 
-        // OSS-1299 — a draft Order of Store B edited by an admin in the default Store is
-        // limited by Store B's stock settings, as its transition to ArrangingPayment will be
-        it("limits a draft order edited from another Store by the order's Store", async () => {
+        // OSS-1299 — a draft Order of Store B is limited by Store B's stock settings, as its
+        // transition to ArrangingPayment will be. A draft Order belongs to its own Store only, so
+        // it is edited in that Store.
+        it("limits a draft order by the order's Store", async () => {
             adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
             const { createDraftOrder } = await adminClient.query(CREATE_DRAFT_ORDER);
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             // T_3 is tracked in the default Store, and untracked in Store B.
             const { addItemToDraftOrder } = await adminClient.query(ADD_ITEM_TO_DRAFT_ORDER, {
                 orderId: createDraftOrder.id,
@@ -737,6 +739,7 @@ describe('Stock control: granular trackInventory', () => {
             });
             expect((addItemToDraftOrder as any).errorCode).toBeUndefined();
             expect((addItemToDraftOrder as any).lines[0].quantity).toBe(500);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         });
 
         // OSS-1299 — stockOnHand is shared by every Store of the variant, so tracking and the

@@ -1,11 +1,10 @@
 import { Query, Resolver } from '@nestjs/graphql';
 import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
 import { Permission } from '@vendure/common/lib/generated-types';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
     ApiKey,
-    ChannelService,
+    StoreService,
     ConfigService,
     Ctx,
     EntityIdStrategy,
@@ -20,6 +19,7 @@ import {
     VendureConfig,
     VendurePlugin,
 } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
     AcceptedDifference,
     acceptGlobalWidening,
@@ -115,7 +115,7 @@ export function fixturePlan(fixture: FixtureDefinition, loaded: LoadedFixture): 
                 {
                     token,
                     marketCodes: (extraCurrencies.get(code) ?? []).map(currency =>
-                        currencyMarketCode(currency, code === DEFAULT ? DEFAULT_CHANNEL_CODE : code),
+                        currencyMarketCode(currency, code === DEFAULT ? V3_DEFAULT_CHANNEL_CODE : code),
                     ),
                 },
             ]),
@@ -143,7 +143,7 @@ export function fixturePlan(fixture: FixtureDefinition, loaded: LoadedFixture): 
  */
 export async function clearServerCaches(loaded: LoadedFixture) {
     await loaded.server.app.get(ConfigService).authOptions.sessionCacheStrategy.clear?.();
-    loaded.server.app.get(ChannelService).clearStoreCaches();
+    loaded.server.app.get(StoreService).clearStoreCaches();
 }
 
 /**
@@ -181,6 +181,7 @@ export async function migrateFixtureFromV3(
  * - A pure Seller's token opens the marketplace Store.
  * - The shop no longer sells a variant which only a Seller sold: its Seller's offer does.
  * - A seller Order of an aggregate Order in another Store leaves the Seller's own Store.
+ * - The default Channel's token no longer lists the Orders of the other Stores.
  */
 export async function acceptedDifferences(
     fixture: FixtureDefinition,
@@ -196,7 +197,51 @@ export async function acceptedDifferences(
         acceptPureSellerTokens(await pureSellerChannelCodes(queryRunner)),
         acceptSellerOnlyVariants(await sellerOnlyVariantSellers(fixture, queryRunner, entityIdStrategy)),
         acceptSellerOrdersLeavingSellerStore(),
+        acceptOrdersLeavingDefaultStore(),
     ];
+}
+
+/**
+ * Accepts that the default Channel's token no longer lists the Orders of the other Stores. In v3
+ * every Order was also in the default Channel. In v4 the token opens the default Store, and a
+ * Store's context reads only the Orders of its Store: the Orders of every Store are read in a
+ * global context, without a token. Only Orders of other Stores may drop out, and nothing may be
+ * added.
+ */
+export function acceptOrdersLeavingDefaultStore(): AcceptedDifference {
+    const ofOtherStore = (baseline: BehaviourSnapshot) => (code: string) => {
+        const defaultStore = baseline.storefronts?.[DEFAULT]?.scope?.store;
+        const destination = baseline.orderDestinations?.[DEFAULT]?.[code];
+        return defaultStore != null && destination != null && destination.store !== defaultStore;
+    };
+    return {
+        name: "the default Channel's token no longer lists the Orders of other Stores",
+        matches: ({ probe, path, before, after }, snapshots) => {
+            if (
+                probe === 'visibleOrders' &&
+                path.length === 2 &&
+                path[1] === DEFAULT &&
+                Array.isArray(before) &&
+                Array.isArray(after)
+            ) {
+                const removed = (before as string[]).filter(code => !(after as string[]).includes(code));
+                return (
+                    (after as string[]).every(code => (before as string[]).includes(code)) &&
+                    removed.length > 0 &&
+                    removed.every(ofOtherStore(snapshots.before))
+                );
+            }
+            if (
+                probe === 'orderDestinations' &&
+                path.length === 2 &&
+                path[0] === DEFAULT &&
+                after === undefined
+            ) {
+                return ofOtherStore(snapshots.before)(path[1]);
+            }
+            return false;
+        },
+    };
 }
 
 /**
@@ -260,7 +305,7 @@ async function sellerOnlyVariantSellers(
              FROM ${esc('product_variant')} v
              JOIN ${esc('product_translation')} t ON t.${esc('baseId')} = v.${esc('productId')}
              JOIN ${esc('channel')} c ON c.${esc('code')} = '${channel}'
-             JOIN ${esc('channel')} d ON d.${esc('code')} = '${DEFAULT_CHANNEL_CODE}'
+             JOIN ${esc('channel')} d ON d.${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'
              WHERE c.${esc('sellerId')} <> d.${esc('sellerId')}
                AND t.${esc('slug')} IN (${products.map(slug => `'${slug}'`).join(', ')})`,
         );
@@ -328,7 +373,7 @@ async function productsOfOtherStoresOfDefaultSeller(queryRunner: QueryRunner): P
          FROM ${esc('product')} p
          JOIN ${esc('product_translation')} t ON t.${esc('baseId')} = p.${esc('id')}
          JOIN ${esc('channel')} s ON s.${esc('id')} = p.${esc('ownerStoreId')}
-         JOIN ${esc('channel')} d ON d.${esc('code')} = '${DEFAULT_CHANNEL_CODE}'
+         JOIN ${esc('channel')} d ON d.${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'
          WHERE s.${esc('id')} <> d.${esc('id')} AND s.${esc('sellerId')} = d.${esc('sellerId')}`,
     );
     return [...new Set(rows.map(r => r.slug))];

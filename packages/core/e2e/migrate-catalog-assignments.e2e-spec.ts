@@ -22,6 +22,11 @@ import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { ensureCatalogAssignmentsMigrated } from '../src/migration-utils/v4_0_stores_catalog';
 
+import {
+    withV3ChannelTables,
+    writeV3ChannelOfStore,
+    writeV3DefaultChannel,
+} from './fixtures/v3-channels/v3-channel-tables';
 import { graphql } from './graphql/graphql-admin';
 import {
     dropV3CatalogAssignmentTables,
@@ -33,7 +38,7 @@ import {
 // tables. There is no v3 schema to start from, so the v3 tables are rebuilt from the v4 rows,
 // and the v4 rows deleted, the way a database looks after the generated v4 statements have run.
 describe('migrateCatalogAssignmentsToStores()', () => {
-    const { server, adminClient } = createTestEnvironment(testConfig());
+    const { server, adminClient } = createTestEnvironment(withV3ChannelTables(testConfig()));
     let queryRunner: QueryRunner;
     let esc: (name: string) => string;
     let channelBId: string;
@@ -47,16 +52,16 @@ describe('migrateCatalogAssignmentsToStores()', () => {
             }
         }
     `);
-    const assignProducts = graphql(`
-        mutation MigCatalogAssignProducts($input: AssignProductsToChannelInput!) {
-            assignProductsToChannel(input: $input) {
-                id
+    const listProducts = graphql(`
+        mutation MigCatalogListProducts($input: SetProductsStoreListingInput!) {
+            setProductsStoreListing(input: $input) {
+                status
             }
         }
     `);
-    const assignCollections = graphql(`
-        mutation MigCatalogAssignCollections($input: AssignCollectionsToChannelInput!) {
-            assignCollectionsToChannel(input: $input) {
+    const listCollections = graphql(`
+        mutation MigCatalogListCollections($input: SetCollectionsStoreListingInput!) {
+            setCollectionsStoreListing(input: $input) {
                 id
             }
         }
@@ -104,6 +109,8 @@ describe('migrateCatalogAssignmentsToStores()', () => {
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);
+        // The v3 Channels of the Stores, from which migrateChannelsToStores() writes them again
+        await writeV3DefaultChannel(server);
 
         const createdStore = await createStore(adminClient, {
             code: 'mig-catalog-b',
@@ -125,18 +132,21 @@ describe('migrateCatalogAssignmentsToStores()', () => {
             defaultTaxZoneId: 'T_1',
         });
         channelCId = channelC.storeId;
+        for (const storeId of [channelBId, channelCId]) {
+            await writeV3ChannelOfStore(rawConnection.manager, storeId, { sellerId: 'T_1' });
+        }
         const { createCollection: collection } = await adminClient.query(createCollection, {
             input: {
                 filters: [],
                 translations: [{ languageCode: LanguageCode.en, name: 'Mig', slug: 'mig', description: '' }],
             },
         });
-        await adminClient.query(assignProducts, {
-            input: { channelId: channelBId, productIds: ['T_1'] },
+        await adminClient.query(listProducts, {
+            input: { storeIds: [channelBId], productIds: ['T_1'], status: 'LISTED' },
         });
         collectionId = collection.id;
-        await adminClient.query(assignCollections, {
-            input: { channelId: channelBId, collectionIds: [collection.id] },
+        await adminClient.query(listCollections, {
+            input: { storeIds: [channelBId], collectionIds: [collection.id], listed: true },
         });
         // A per-Store value, which the copy keeps
         await queryRunner.query(

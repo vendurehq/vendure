@@ -15,10 +15,10 @@ import {
     cancelOrderDocument,
     getCustomerListDocument,
     getOrderDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import { addItemToOrderDocument, testOrderFragment, updatedOrderFragment } from './graphql/shop-definitions';
+import { updateDefaultMarket } from './utils/store-catalog-listing';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
 
 // #4348 — cancelOrder with cancelShipping left residual shipping cost when pricesIncludeTax=true
@@ -70,7 +70,7 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
         await server.destroy();
     });
 
-    // Each describe below explicitly sets `channel.pricesIncludeTax` because state leaks
+    // Each describe below explicitly sets the default Market's `pricesIncludeTax` because state leaks
     // across blocks within the same file – mirrors the existing order-taxes.e2e-spec pattern.
     async function createPaymentAuthorizedOrder() {
         await shopClient.asUserWithCredentials(customerEmail, password);
@@ -89,11 +89,9 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
         return order;
     }
 
-    describe('channel.pricesIncludeTax = true (the buggy branch)', () => {
+    describe('market.pricesIncludeTax = true (the buggy branch)', () => {
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', pricesIncludeTax: true },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
         });
 
         it('cancelShipping zeroes both shipping and shippingWithTax', async () => {
@@ -124,11 +122,9 @@ describe('cancelOrder with cancelShipping using a taxed shipping method', () => 
         });
     });
 
-    describe('channel.pricesIncludeTax = false (regression protection)', () => {
+    describe('market.pricesIncludeTax = false (regression protection)', () => {
         beforeAll(async () => {
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', pricesIncludeTax: false },
-            });
+            await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: false });
         });
 
         it('cancelShipping zeroes both shipping and shippingWithTax', async () => {

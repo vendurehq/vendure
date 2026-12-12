@@ -425,7 +425,7 @@ describe('MCP setup-entity admin tools', () => {
             const refused = await callRaw('delete_zone', { id: europeZoneId });
             expect(refused.isError).toBe(true);
             expect(refused.content[0].text).toContain('is a default zone of markets');
-            expect(refused.content[0].text).toContain('"__default_channel__"');
+            expect(refused.content[0].text).toContain('"default-store"');
             expect(await ids('list_zones')).toContain(String(europeZoneId));
         });
 
@@ -611,7 +611,7 @@ describe('MCP setup-entity admin tools', () => {
                 },
             });
             const stores = await call('list_stores', {});
-            const defaultStore = stores.items.find((s: { code: string }) => s.code === '__default_channel__');
+            const defaultStore = stores.items.find((s: { code: string }) => s.code === 'default-store');
             const switchTo = async (storeToken: string) => {
                 const message = callTool('set_active_store', { token: storeToken });
                 const preview = await postMcp(baseUrl(), 'admin', message, { token });

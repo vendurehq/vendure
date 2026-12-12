@@ -3,12 +3,6 @@
 exports[`Product resolver > product mutation > createProduct creates a new Product 1`] = `
 {
   "assets": [],
-  "channels": [
-    {
-      "code": "__default_channel__",
-      "id": "T_1",
-    },
-  ],
   "description": "A baked potato",
   "enabled": true,
   "facetValues": [],
@@ -33,12 +27,6 @@ exports[`Product resolver > product query > returns expected properties 1`] = `
       "preview": "test-url/test-assets/alexandru-acea-686569-unsplash__preview.jpg",
       "source": "test-url/test-assets/alexandru-acea-686569-unsplash.jpg",
       "type": "IMAGE",
-    },
-  ],
-  "channels": [
-    {
-      "code": "__default_channel__",
-      "id": "T_1",
     },
   ],
   "description": "Discover a truly immersive viewing experience with this monitor curved more deeply than any other. Wrapping around your field of vision the 1,800 R screencreates a wider field of view, enhances depth perception, and minimises peripheral distractions to draw you deeper in to your content.",

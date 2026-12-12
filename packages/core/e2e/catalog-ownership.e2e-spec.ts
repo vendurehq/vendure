@@ -8,7 +8,7 @@ import {
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
 import { mergeConfig } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -25,6 +25,23 @@ import { globalScope, storeScope } from './utils/role-scope';
 
 const ownedProductFragment = graphql(`
     fragment OwnedProduct on Product {
+        id
+        name
+        owner {
+            kind
+            storeId
+        }
+        variants {
+            id
+            sku
+        }
+    }
+`);
+
+// The per-Store fields: a global context has no Store, so it can't read them. Use this where a
+// Store context reads the product.
+const storeOwnedProductFragment = graphql(`
+    fragment StoreOwnedProduct on Product {
         id
         name
         enabledInChannel
@@ -61,6 +78,28 @@ const updateOwnedProductDocument = graphql(
         }
     `,
     [ownedProductFragment],
+);
+
+const getStoreOwnedProductDocument = graphql(
+    `
+        query GetStoreOwnedProduct($id: ID!) {
+            product(id: $id) {
+                ...StoreOwnedProduct
+            }
+        }
+    `,
+    [storeOwnedProductFragment],
+);
+
+const updateStoreOwnedProductDocument = graphql(
+    `
+        mutation UpdateStoreOwnedProduct($input: UpdateProductInput!) {
+            updateProduct(input: $input) {
+                ...StoreOwnedProduct
+            }
+        }
+    `,
+    [storeOwnedProductFragment],
 );
 
 const getOwnedProductDocument = graphql(
@@ -481,15 +520,15 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
     // its permissions in that Store.
     async function asDefaultStoreAdmin() {
         await adminClient.asUserWithCredentials('default-store-admin@test.com', 'test');
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }
 
-    async function asGlobalCatalogAdmin() {
+    async function asGlobalCatalogAdmin(token: string | null = null) {
         await adminClient.asUserWithCredentials('global-catalog@test.com', 'test');
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(token);
     }
 
-    async function asGlobalAdmin(token = E2E_DEFAULT_CHANNEL_TOKEN) {
+    async function asGlobalAdmin(token: string | null = null) {
         await adminClient.asSuperAdmin();
         adminClient.setSalesChannelToken(token);
     }
@@ -593,6 +632,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             expect(createProduct.owner).toEqual({ kind: 'GLOBAL', storeId: null });
             globalProductId = createProduct.id;
 
+            // A price belongs to a Store: the variant is added in the default Store
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { createProductVariants } = await adminClient.query(createVariantsDocument, {
                 input: [
                     {
@@ -648,7 +689,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
 
         it('a Store admin may set the per-Store values of a global product', async () => {
             await asStoreAdmin();
-            const { updateProduct } = await adminClient.query(updateOwnedProductDocument, {
+            const { updateProduct } = await adminClient.query(updateStoreOwnedProductDocument, {
                 input: { id: globalProductId, enabledInChannel: false },
             });
             expect(updateProduct.enabledInChannel).toBe(false);
@@ -727,7 +768,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
                     await adminClient.query(updateOwnedProductDocument, {
                         input: { id: storeProductId, translations: translations('Hijacked Lamp') },
                     });
-                }, FORBIDDEN),
+                    // The default Store doesn't list the other Store's product, so it can't see it
+                }, 'No Product with the id'),
             );
 
             it('creates a Store 1 product by default (not global), and cannot create a global product', async () => {
@@ -792,7 +834,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
         });
 
         it("a variant which a global admin adds to a Store's product is in the owner Store, with a price", async () => {
-            await asGlobalAdmin();
+            // A price belongs to a Store, so the global admin works in the owner Store
+            await asGlobalAdmin(SECOND_STORE_TOKEN);
             await adminClient.query(createVariantsDocument, {
                 input: [
                     {
@@ -805,15 +848,15 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             });
 
             // A Store's product is priced in its owner Store only: the global price lists don't
-            // apply to it, so the default Store has no price for it.
-            const { product: inDefault } = await adminClient.query(getOwnedProductDocument, {
+            // apply to it, and the default Store doesn't list it, so it has no price for it there.
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { product: inDefault } = await adminClient.query(getStoreOwnedProductDocument, {
                 id: giftLampId,
             });
-            const defaultVariant = inDefault?.variants.find(v => v.sku === 'GIFT-LAMP');
-            expect(defaultVariant?.price).toBeNull();
+            expect(inDefault?.variants.find(v => v.sku === 'GIFT-LAMP')).toBeUndefined();
 
             await asStoreAdmin();
-            const { product } = await adminClient.query(getOwnedProductDocument, { id: giftLampId });
+            const { product } = await adminClient.query(getStoreOwnedProductDocument, { id: giftLampId });
             const variant = product?.variants.find(v => v.sku === 'GIFT-LAMP');
             // The price is written to the owner Store's base list, whose prices include tax
             expect(variant?.priceWithTax).toBe(900);
@@ -851,7 +894,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             ).rejects.toThrow(FORBIDDEN);
 
             // The listing Store sets its own per-Store values.
-            const { updateProduct } = await adminClient.query(updateOwnedProductDocument, {
+            const { updateProduct } = await adminClient.query(updateStoreOwnedProductDocument, {
                 input: { id: storeProductId, enabledInChannel: false },
             });
             expect(updateProduct.enabledInChannel).toBe(false);
@@ -904,7 +947,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             if (!product) {
                 throw new Error('The fixture product is not in the second Store');
             }
-            const { updateProduct } = await adminClient.query(updateOwnedProductDocument, {
+            const { updateProduct } = await adminClient.query(updateStoreOwnedProductDocument, {
                 input: {
                     id: product.id,
                     enabled: product.enabled,
@@ -1308,7 +1351,8 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
         });
 
         it("a global admin's copy keeps the owner and the option groups of the source", async () => {
-            await asGlobalAdmin();
+            // Copying the variants prices them, so the admin works in the Store of the product
+            await asGlobalAdmin(SECOND_STORE_TOKEN);
             const copy = await duplicate(storeShirtId);
             expect(copy.owner).toEqual({ kind: 'STORE', storeId: SECOND_STORE_ID });
             expect(copy.optionGroups.map(g => g.id).sort()).toEqual([globalGroupId, storeGroupId].sort());
@@ -1337,7 +1381,9 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
             });
             expect(createProduct.owner).toEqual({ kind: 'STORE', storeId: SECOND_STORE_ID });
             productId = createProduct.id;
-            // The admin has no role in the owner Store, and the variant still goes there.
+            // The admin has no role in the owner Store, and the variant still goes there. A price
+            // belongs to a Store, so the admin adds it in the owner Store.
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             await adminClient.query(createVariantsDocument, {
                 input: [
                     {
@@ -1365,7 +1411,7 @@ describe('Catalog ownership: Products and ProductOptionGroups', () => {
         });
 
         it("duplicates a Store's product, and the copy keeps its owner and reaches the Store with its variants", async () => {
-            await asGlobalCatalogAdmin();
+            await asGlobalCatalogAdmin(SECOND_STORE_TOKEN);
             const { duplicateEntity } = await adminClient.query(duplicateEntityDocument, {
                 input: {
                     entityName: 'Product',

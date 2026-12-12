@@ -44,7 +44,7 @@ import { listProductsInStores } from './utils/store-catalog-listing';
  * Two brands share one Vendure instance and must have independent customer bases, so each brand's
  * Store is on its own pool, and the same email address is a different person (different password,
  * profile and orders) on each brand. A second Store of brand A shares brand A's pool, and so its
- * customers. The default Channel's Store stays on the default pool.
+ * customers. The default Store stays on the default pool.
  */
 
 const BRAND_A = { code: 'brand-a', token: 'brand-a-token', pool: 'brand-a' };
@@ -116,6 +116,7 @@ const CREATE_CUSTOMER_GROUP = gql`
             id
             name
             pool {
+                id
                 code
             }
         }
@@ -163,11 +164,14 @@ describe('Customer pools', () => {
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const poolIds: Record<string, string> = {};
+        // A customer pool and a Store of another pool are created in a global context
+        adminClient.setSalesChannelToken(null);
         for (const pool of [BRAND_A.pool, BRAND_B.pool]) {
             const { createCustomerPool } = await adminClient.query(CREATE_CUSTOMER_POOL, { code: pool });
             poolIds[pool] = createCustomerPool.id;
         }
         for (const { code, token, pool } of [BRAND_A, BRAND_A2, BRAND_B]) {
+            adminClient.setSalesChannelToken(null);
             const { storeId } = await createStore(adminClient, {
                 code,
                 token,
@@ -179,6 +183,7 @@ describe('Customer pools', () => {
                 defaultTaxZoneId: 'T_1',
             });
             storeIds[code] = storeId;
+            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             await listProductsInStores(adminClient, ['T_1'], [storeId]);
         }
     }, TEST_SETUP_TIMEOUT_MS);
@@ -217,8 +222,9 @@ describe('Customer pools', () => {
         return result;
     }
 
-    async function customersOn(channelToken: string, emailAddress: string) {
-        adminClient.setChannelToken(channelToken);
+    /** A null token lists in a global context, which sees every pool. */
+    async function customersOn(channelToken: string | null, emailAddress: string) {
+        adminClient.setSalesChannelToken(channelToken);
         const { customers } = await adminClient.query(getCustomerListDocument, {
             options: { filter: { emailAddress: { eq: emailAddress } } },
         });
@@ -328,13 +334,13 @@ describe('Customer pools', () => {
         expect(activeCustomer).toBeNull();
     });
 
-    it('the default channel lists customers of every brand in the Admin API', async () => {
-        const all = await customersOn(E2E_DEFAULT_CHANNEL_TOKEN, 'alice@test.com');
+    it('a global context lists customers of every brand in the Admin API', async () => {
+        const all = await customersOn(null, 'alice@test.com');
         expect(all.map(c => c.firstName).sort()).toEqual(['AliceA', 'AliceB']);
     });
 
     it('the Admin API gives the pool of each Customer and the number of pools', async () => {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         const { customers, globalSettings } = await adminClient.query(gql`
             query {
                 customers(options: { filter: { emailAddress: { eq: "alice@test.com" } } }) {
@@ -482,11 +488,11 @@ describe('Customer pools', () => {
         expect((onA as any).identifier).toBe('frank@test.com');
     });
 
-    it('an admin on the default channel can give a brand B customer an email used only on brand A', async () => {
+    it('a global admin can give a brand B customer an email used only on brand A', async () => {
         await register(BRAND_A.token, 'ivy@test.com', 'ivy-a-pass', 'IvyA');
         await register(BRAND_B.token, 'henry@test.com', 'henry-b-pass', 'Henry');
         const [henry] = await customersOn(BRAND_B.token, 'henry@test.com');
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         const { updateCustomer } = await adminClient.query(updateCustomerDocument, {
             input: { id: henry.id, emailAddress: 'ivy@test.com' },
         });
@@ -494,22 +500,23 @@ describe('Customer pools', () => {
         expect((updateCustomer as any).emailAddress).toBe('ivy@test.com');
     });
 
-    it("an admin on the default channel cannot give a brand B customer another brand B user's email", async () => {
+    it("a global admin cannot give a brand B customer another brand B user's email", async () => {
         const [henry] = await customersOn(BRAND_B.token, 'ivy@test.com');
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         const { updateCustomer } = await adminClient.query(updateCustomerDocument, {
             input: { id: henry.id, emailAddress: 'alice@test.com' },
         });
         expect((updateCustomer as any).errorCode).toBe('EMAIL_ADDRESS_CONFLICT_ERROR');
     });
 
-    it('an admin on the default channel can create a customer whose email is used on the brands', async () => {
+    it('a global admin can create a customer whose email is used on the brands', async () => {
+        // A Store of the default pool creates the Customer, a global context lists every pool
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
         const { createCustomer } = await adminClient.query(createCustomerDocument, {
             input: { emailAddress: 'ivy@test.com', firstName: 'IvyDefault', lastName: 'Test' },
         });
         expect((createCustomer as any).errorCode).toBeUndefined();
-        const all = await customersOn(E2E_DEFAULT_CHANNEL_TOKEN, 'ivy@test.com');
+        const all = await customersOn(null, 'ivy@test.com');
         expect(all.map(c => c.firstName).sort()).toEqual(['Henry', 'IvyA', 'IvyDefault']);
     });
 
@@ -548,8 +555,8 @@ describe('Customer pools', () => {
         });
         expect(createCustomerGroup.pool.code).toBe(BRAND_A.pool);
 
-        // From the default Channel, which sees every pool, so the refusal is the pool rule
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        // From a global context, which sees every pool, so the refusal is the pool rule
+        adminClient.setSalesChannelToken(null);
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(ADD_CUSTOMERS_TO_GROUP, {
@@ -561,7 +568,7 @@ describe('Customer pools', () => {
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(CREATE_CUSTOMER_GROUP, {
-                    input: { name: 'mixed', customerIds: [aliceA.id, aliceB.id] },
+                    input: { name: 'mixed', poolId: createCustomerGroup.pool.id, customerIds: [aliceA.id, aliceB.id] },
                 }),
             'A CustomerGroup can only hold Customers of its own CustomerPool',
         )();
@@ -580,7 +587,7 @@ describe('Customer pools', () => {
         `);
         expect(customerGroups.items.map((g: any) => g.name)).not.toContain('brand-a-vip');
 
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         const { customerGroups: all } = await adminClient.query(gql`
             query {
                 customerGroups {
@@ -605,7 +612,7 @@ describe('Customer pools', () => {
 
     it('a global context names the pool of a new customer group', async () => {
         const [aliceB] = await customersOn(BRAND_B.token, 'alice@test.com');
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         const { customerPools } = await adminClient.query(gql`
             query {
                 customerPools {

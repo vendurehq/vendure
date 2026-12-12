@@ -20,7 +20,10 @@ import {
     ProductOptionGroupService,
     ProductOptionService,
     ProductService,
+    ProductVariant,
     ProductVariantService,
+    StockLevelService,
+    StockLocationService,
     RequestContext,
     RequestContextService,
     SearchService,
@@ -31,7 +34,7 @@ import {
     awaitRunningJobs,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import fs from 'node:fs';
@@ -50,6 +53,40 @@ const CREATE_PRODUCT = gql`
     mutation CreateProductInStore($input: CreateProductInput!) {
         createProduct(input: $input) {
             id
+        }
+    }
+`;
+
+const GET_VARIANT_DETAIL = gql`
+    query GetVariantDetail($id: ID!) {
+        product(id: $id) {
+            variants {
+                id
+                sku
+                currencyCode
+                price
+                priceWithTax
+                prices {
+                    currencyCode
+                    price
+                }
+                purchasable {
+                    isPurchasable
+                    reason
+                }
+                trackInventory
+                tracksInventory
+                outOfStockThreshold
+                useGlobalOutOfStockThreshold
+                stockReserved
+                stockOnHand
+                stockAllocated
+                stockLevels {
+                    id
+                    stockOnHand
+                    stockAllocated
+                }
+            }
         }
     }
 `;
@@ -90,7 +127,7 @@ describe('Catalog in a global context without a Store', () => {
     let storeBId: string;
 
     const storeContext = (token: string, seller?: Seller) =>
-        server.app.get(RequestContextService).create({ apiType: 'admin', channelOrToken: token, seller });
+        server.app.get(RequestContextService).create({ apiType: 'admin', salesChannelToken: token, seller });
 
     beforeAll(async () => {
         await server.init({
@@ -133,7 +170,7 @@ describe('Catalog in a global context without a Store', () => {
                 sku: 'GLOBAL-CTX-1',
                 translations: [{ languageCode: LanguageCode.en, name: 'Global ctx variant' }],
             };
-            // The context has no Market, so a price needs its currency
+            // The context has no Market, so a price of a global Product needs its currency
             await expect(
                 server.app
                     .get(TransactionalConnection)
@@ -142,11 +179,60 @@ describe('Catalog in a global context without a Store', () => {
                             .get(ProductVariantService)
                             .create(txCtx, [{ ...variantInput, price: 100 }]),
                     ),
-            ).rejects.toThrow('error.request-context-global-without-store');
+            ).rejects.toThrow('error.global-price-needs-currency-code');
+            // and its stock a StockLocation
+            await expect(
+                server.app.get(TransactionalConnection).withTransaction(ctx, txCtx =>
+                    server.app.get(ProductVariantService).create(txCtx, [
+                        {
+                            ...variantInput,
+                            prices: [{ price: 100, currencyCode: CurrencyCode.USD }],
+                            stockOnHand: 5,
+                        },
+                    ]),
+                ),
+            ).rejects.toThrow('error.global-stock-needs-stock-location');
             const [variant] = await server.app
                 .get(ProductVariantService)
                 .create(ctx, [{ ...variantInput, prices: [{ price: 100, currencyCode: CurrencyCode.USD }] }]);
             expect(variant.sku).toBe('GLOBAL-CTX-1');
+        });
+
+        it("prices and stocks a Store-owned Product's variant in the owner Store's defaults", async () => {
+            const storeACtx = await storeContext(STORE_A_TOKEN);
+            const product = await server.app.get(ProductService).create(storeACtx, {
+                translations: [
+                    {
+                        languageCode: LanguageCode.en,
+                        name: 'Store A owned',
+                        slug: 'store-a-owned',
+                        description: '',
+                    },
+                ],
+            });
+            const stockLocation = await server.app.get(StockLocationService).defaultStockLocation(storeACtx);
+            // A global context names no Store: a plain price and stock go to the owner Store's
+            // default Market and default StockLocation
+            const [variant] = await server.app.get(ProductVariantService).create(ctx, [
+                {
+                    productId: product.id,
+                    sku: 'STORE-A-OWNED-1',
+                    price: 250,
+                    stockOnHand: 7,
+                    translations: [{ languageCode: LanguageCode.en, name: 'Store A owned variant' }],
+                },
+            ]);
+            await server.app.get(ProductVariantService).update(ctx, [{ id: variant.id, price: 300 }]);
+            const prices = await server.app
+                .get(ProductVariantService)
+                .getProductVariantPrices(storeACtx, variant.id);
+            expect(prices.map(p => [p.currencyCode, p.price])).toEqual([[storeACtx.currencyCode, 300]]);
+            const levels = await server.app
+                .get(StockLevelService)
+                .getStockLevelsForVariant(storeACtx, variant.id);
+            expect(levels.map(l => [String(l.stockLocationId), l.stockOnHand])).toEqual([
+                [String(stockLocation?.id), 7],
+            ]);
         });
 
         it('creates a global Facet and FacetValue', async () => {
@@ -215,13 +301,20 @@ describe('Catalog in a global context without a Store', () => {
             );
             expect(result.errors).toEqual([]);
             expect(result.imported).toBe(1);
-            // Stock needs a location of a Store, which a global context without a Store does not name
+            // Stock needs a location of a Store, which a global context without a Store does not name,
+            // so the import skips it
             const withStock = await lastValueFrom(
                 server.app
                     .get(Importer)
                     .parseAndImport(importCsv('GLOBAL-CTX-STOCK', 'brand:acme'), importCtx),
             );
-            expect(withStock.errors.join()).toContain('error.request-context-global-without-store');
+            expect(withStock.errors).toEqual([]);
+            expect(withStock.imported).toBe(1);
+            const stockLevels = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(ProductVariant)
+                .find({ where: { sku: 'GLOBAL-CTX-STOCK' }, relations: { stockLevels: true } });
+            expect(stockLevels.map(v => v.stockLevels.length)).toEqual([0]);
             const product = await server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(Product)
@@ -322,6 +415,17 @@ describe('Catalog in a global context without a Store', () => {
             expect(product?.slug).toBe('store-a-product');
         });
 
+        // The Dashboard reads these fields on the ProductVariant detail page in the global scope
+        it('reads the detail fields of a ProductVariant in a global request', async () => {
+            adminClient.setSalesChannelToken(null);
+            const { product } = await adminClient.query(GET_VARIANT_DETAIL, { id: storeAProductId });
+            const [variant] = product.variants;
+            expect(variant.sku).toBe('STORE-A-1');
+            // A global request has no Market, so no catalog price and no currency
+            expect([variant.price, variant.priceWithTax, variant.currencyCode]).toEqual([null, null, null]);
+            expect(variant.prices).toEqual([{ currencyCode: 'USD', price: 100 }]);
+        });
+
         it('does not read the Product of another Store in a Store', async () => {
             const storeBCtx = await storeContext(STORE_B_TOKEN);
             expect(await server.app.get(ProductService).findOne(storeBCtx, storeAProductId)).toBeUndefined();
@@ -367,14 +471,14 @@ describe('Catalog in a global context without a Store', () => {
         // A ProductOption relation follows its group: a Store cannot link an option of another Store's group
         it('links a ProductOption in a relation custom field only where its group is readable', async () => {
             const update = (token: string, productId: string) => {
-                adminClient.setChannelToken(token);
+                adminClient.setSalesChannelToken(token);
                 return adminClient.query(UPDATE_OPTION_REF, {
                     input: { id: productId, customFields: { optionRefId: storeAOptionId } },
                 });
             };
             try {
                 for (const token of [STORE_A_TOKEN, STORE_B_TOKEN]) {
-                    adminClient.setChannelToken(token);
+                    adminClient.setSalesChannelToken(token);
                     await adminClient.query(CREATE_PRODUCT, {
                         input: {
                             translations: [
@@ -388,7 +492,7 @@ describe('Catalog in a global context without a Store', () => {
                         },
                     });
                 }
-                adminClient.setChannelToken(STORE_B_TOKEN);
+                adminClient.setSalesChannelToken(STORE_B_TOKEN);
                 const storeBProduct = await server.app
                     .get(TransactionalConnection)
                     .rawConnection.getRepository(Product)
@@ -403,7 +507,7 @@ describe('Catalog in a global context without a Store', () => {
                 const { updateProduct } = await update(STORE_A_TOKEN, `T_${storeAProduct.id}`);
                 expect(updateProduct.customFields.optionRef).toEqual({ id: `T_${storeAOptionId}` });
             } finally {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             }
         });
 

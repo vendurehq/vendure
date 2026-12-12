@@ -303,7 +303,7 @@ test.describe('Administrator role assignment scopes', () => {
         await openAddRow(page);
         // A shared role starts on the active Store, the default one
         await expect(scopeSelect(page)).toHaveValue('STORE');
-        await page.getByRole('button', { name: 'Remove Default channel' }).click();
+        await page.getByRole('button', { name: 'Remove default-store' }).click();
         await page.getByRole('combobox', { name: 'Select Stores' }).click();
         await page.getByPlaceholder('Search Stores...').fill(storeCode);
         // The search is debounced, so wait for the unfiltered page of Stores to go

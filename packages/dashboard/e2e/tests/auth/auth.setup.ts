@@ -15,6 +15,11 @@ setup('authenticate as admin', async ({ page }) => {
 
     // Wait until redirected away from login
     await expect(page).not.toHaveURL(/\/login/, { timeout: 15_000 });
+    // A global admin starts in the first Store, the default one, which the tests work in unless
+    // they switch to All Stores
+    await expect
+        .poll(() => page.evaluate(() => localStorage.getItem('vendure-active-scope')), { timeout: 15_000 })
+        .toContain('"kind":"STORE"');
 
     await page.context().storageState({ path: authFile });
 });

@@ -6,7 +6,7 @@ import {
     PriceListEntryType,
     StoreListingStatus,
 } from '@vendure/common/lib/generated-types';
-import { createStore, E2E_DEFAULT_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
+import { createStore, E2E_DEFAULT_SALES_CHANNEL_TOKEN, SimpleGraphQLClient } from '@vendure/testing';
 
 import { graphql } from '../graphql/graphql-admin';
 import {
@@ -111,14 +111,16 @@ export const setListingStatusDocument = graphql(`
  * Creates the marketplace as a SuperAdmin in the default Store, and leaves the client there.
  */
 export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promise<MarketplaceFixture> {
-    adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     const megaMart = await createMarketplaceStore(adminClient, 'megamart');
     const outlet = await createMarketplaceStore(adminClient, 'outlet');
     // A new Store has no StockLocation: the shop's stock in MegaMart is kept in the default one
     await assignStockLocationsToStores(adminClient, ['T_1'], [megaMart.id]);
 
+    // The kettle is a global Product, which Sellers can list
     const { createProduct } = await adminClient.query(createProductDocument, {
         input: {
+            owner: { kind: OwnerKind.GLOBAL },
             translations: [
                 {
                     languageCode: LanguageCode.en,
@@ -151,7 +153,7 @@ export async function setUpMarketplace(adminClient: SimpleGraphQLClient): Promis
     await adminClient.query(updateProductVariantsDocument, {
         input: [{ id: variantId, price: MARKETPLACE_PRICES.shop, stockOnHand: 100 }],
     });
-    adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
     const acme = await createSeller(adminClient, 'Acme', variantId, MARKETPLACE_PRICES.acme, megaMart.id);
     const bolt = await createSeller(adminClient, 'Bolt', variantId, MARKETPLACE_PRICES.bolt, megaMart.id);
@@ -188,6 +190,8 @@ async function createSeller(
     megaMartId: string,
 ): Promise<MarketplaceSeller> {
     const code = name.toLowerCase();
+    // A Seller's own entities are created in a global context, where a global admin acts for the Seller
+    adminClient.setSalesChannelToken(null);
     const { createSeller: seller } = await adminClient.query(createSellerDocument, { input: { name } });
     const owner = { kind: OwnerKind.SELLER, sellerId: seller.id };
     const { createStockLocation } = await adminClient.query(createStockLocationDocument, {
@@ -203,19 +207,20 @@ async function createSeller(
             isBase: true,
         },
     });
+    const { createListing } = await adminClient.query(createListingDocument, {
+        input: { productVariantId: kettleVariantId, storeId: megaMartId, sellerId: seller.id },
+    });
     await adminClient.query(upsertEntriesDocument, {
         priceListId: createPriceList.id,
         entries: [
             { productVariantId: kettleVariantId, type: PriceListEntryType.FIXED_PRICE, price: kettlePrice },
         ],
     });
-    const { createListing } = await adminClient.query(createListingDocument, {
-        input: { productVariantId: kettleVariantId, storeId: megaMartId, sellerId: seller.id },
-    });
     await adminClient.query(setListingStatusDocument, {
         id: createListing.id,
         status: ListingStatus.APPROVED,
     });
+    adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     return {
         id: seller.id,
         stockLocationId: createStockLocation.id,

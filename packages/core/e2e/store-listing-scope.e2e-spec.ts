@@ -117,6 +117,8 @@ describe('a global Administrator who is not a SuperAdmin lists catalog entities 
                 ],
             },
         ];
+        // Administrators are created in a global context, to give them roles in any scope
+        adminClient.setSalesChannelToken(null);
         for (const { code, email, permissions } of roles) {
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code, description: code, permissions },
@@ -319,6 +321,7 @@ describe('a Store-scoped Administrator lists entities in Stores', () => {
             { code: 'victim-admin', email: VICTIM_ADMIN_EMAIL, storeIds: [victimStoreId, partnerStoreId] },
             { code: 'attacker-admin', email: ATTACKER_EMAIL, storeIds: [attackerStoreId] },
         ];
+        adminClient.setSalesChannelToken(null);
         for (const { code, email, storeIds } of roles) {
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code, description: code, permissions: catalogPermissions },
@@ -449,9 +452,9 @@ describe('a Store-scoped Administrator lists entities in Stores', () => {
             expect(await tokensSeeing(subject(), subject().otherId)).toContain(PARTNER_TOKEN);
         });
 
-        it('can be listed in any Store by a SuperAdmin of the default Store', async () => {
+        it('can be listed in any Store by a global SuperAdmin', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             await subject().list([subject().victimId], [attackerStoreId]);
 
             expect(await tokensSeeing(subject(), subject().victimId)).toEqual([VICTIM_TOKEN, ATTACKER_TOKEN]);

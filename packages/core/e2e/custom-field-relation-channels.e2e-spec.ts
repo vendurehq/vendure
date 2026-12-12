@@ -18,7 +18,7 @@ import {
     StockLocationStore,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -26,6 +26,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { testSuccessfulPaymentMethod } from './fixtures/test-payment-methods';
 import { createAdministratorDocument, createRoleDocument } from './graphql/shared-definitions';
 import { storeScope } from './utils/role-scope';
+import { listProductsInStores } from './utils/store-catalog-listing';
 
 const SECOND_CHANNEL_TOKEN = 'relation-channels-second';
 
@@ -33,7 +34,7 @@ const SECOND_CHANNEL_TOKEN = 'relation-channels-second';
  * Relation custom fields respect the Channel of the related entity, and in the Shop API, its
  * soft deletion and whether it is enabled.
  */
-describe('Relation custom fields and Channels', () => {
+describe('Relation custom fields and Stores', () => {
     const { server, adminClient, shopClient } = createTestEnvironment(
         mergeConfig(testConfig(), {
             paymentOptions: { paymentMethodHandlers: [testSuccessfulPaymentMethod] },
@@ -101,12 +102,12 @@ describe('Relation custom fields and Channels', () => {
         return product.customFields;
     };
 
-    async function inChannel<T>(client: typeof adminClient, token: string, fn: () => Promise<T>) {
-        client.setChannelToken(token);
+    async function inChannel<T>(client: typeof adminClient, token: string | null, fn: () => Promise<T>) {
+        client.setSalesChannelToken(token);
         try {
             return await fn();
         } finally {
-            client.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            client.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         }
     }
 
@@ -126,8 +127,6 @@ describe('Relation custom fields and Channels', () => {
             defaultShippingZoneId: 'T_1',
             defaultTaxZoneId: 'T_1',
         }));
-        // Created in the second Channel, so it is in both the second and the default Channel.
-        // The products from the CSV are only in the default Channel.
         const { createProduct } = await inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
             adminClient.query(gql`
                 mutation {
@@ -144,6 +143,11 @@ describe('Relation custom fields and Channels', () => {
             `),
         );
         secondChannelProductId = createProduct.id;
+        // The second Store owns the product, and the default Store lists it too. The products from
+        // the CSV are only in the default Store.
+        adminClient.setSalesChannelToken(null);
+        await listProductsInStores(adminClient, [secondChannelProductId], ['T_1']);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -151,7 +155,7 @@ describe('Relation custom fields and Channels', () => {
     });
 
     describe('writing', () => {
-        it('rejects a single relation to an entity which is not in the active Channel', async () => {
+        it('rejects a single relation to an entity which is not in the active Store', async () => {
             await expect(
                 inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
                     updateProduct({ id: secondChannelProductId, customFields: { featuredId: 'T_1' } }),
@@ -159,7 +163,7 @@ describe('Relation custom fields and Channels', () => {
             ).rejects.toThrow(/No Product with the id "(T_)?1" could be found/);
         });
 
-        it('rejects a list relation to an entity which is not in the active Channel', async () => {
+        it('rejects a list relation to an entity which is not in the active Store', async () => {
             await expect(
                 inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
                     updateProduct({
@@ -170,7 +174,7 @@ describe('Relation custom fields and Channels', () => {
             ).rejects.toThrow(/No Product with the id "(T_)?1" could be found/);
         });
 
-        it('allows a relation to an entity in the active Channel', async () => {
+        it('allows a relation to an entity in the active Store', async () => {
             await updateProduct({ id: 'T_1', customFields: { featuredId: secondChannelProductId } });
             const cf = await getCustomFields(adminClient, 'T_1');
             expect(cf.featured).toEqual({ id: secondChannelProductId });
@@ -188,14 +192,14 @@ describe('Relation custom fields and Channels', () => {
             await dataSource.createQueryBuilder().relation(Product, 'customFields.related').of(id).add(1);
         });
 
-        it('does not return entities of another Channel in the Admin API', async () => {
+        it('does not return entities of another Store in the Admin API', async () => {
             const cf = await inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
                 getCustomFields(adminClient, secondChannelProductId),
             );
             expect(cf).toEqual({ featured: null, related: [], featuredVariant: null, eagerVariant: null });
         });
 
-        it('does not return entities of another Channel in the Shop API', async () => {
+        it('does not return entities of another Store in the Shop API', async () => {
             const cf = await inChannel(shopClient, SECOND_CHANNEL_TOKEN, () =>
                 getCustomFields(shopClient, secondChannelProductId),
             );
@@ -230,7 +234,7 @@ describe('Relation custom fields and Channels', () => {
             expect(item.customFields).toEqual({ featured: null, related: [], eagerVariant: null });
         });
 
-        it('returns them in the Channel they belong to', async () => {
+        it('returns them in the Store they belong to', async () => {
             const cf = await getCustomFields(adminClient, secondChannelProductId);
             expect(cf.featured).toEqual({ id: 'T_1' });
             expect(cf.eagerVariant).toEqual({ id: 'T_1' });
@@ -326,6 +330,8 @@ describe('Relation custom fields and Channels', () => {
             thirdPriceListId = await inChannel(adminClient, 'relation-channels-third', () =>
                 createPriceList('relation-third'),
             );
+            // Roles and Administrators are managed in a global context
+            adminClient.setSalesChannelToken(null);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
                     code: 'relation-store-catalog',
@@ -341,6 +347,7 @@ describe('Relation custom fields and Channels', () => {
                     roleAssignments: [{ roleId: createRole.id, scope: storeScope(secondStoreId) }],
                 },
             });
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         it('rejects a relation to a PriceList of another Store', async () => {
@@ -366,13 +373,14 @@ describe('Relation custom fields and Channels', () => {
 
         it('does not return a PriceList of another Store', async () => {
             // A global context may link any owner's PriceList
-            await updateProduct({
-                id: secondChannelProductId,
-                customFields: { priceListId: thirdPriceListId },
+            const globalCf = await inChannel(adminClient, null, async () => {
+                await updateProduct({
+                    id: secondChannelProductId,
+                    customFields: { priceListId: thirdPriceListId },
+                });
+                return getOwnedFields(secondChannelProductId);
             });
-            expect((await getOwnedFields(secondChannelProductId)).priceList).toEqual({
-                id: thirdPriceListId,
-            });
+            expect(globalCf.priceList).toEqual({ id: thirdPriceListId });
             const cf = await inChannel(adminClient, SECOND_CHANNEL_TOKEN, () =>
                 getOwnedFields(secondChannelProductId),
             );
@@ -532,10 +540,12 @@ describe('Relation custom fields and Channels', () => {
 
             it('does not return one of another Store', async () => {
                 // A global context may link any owner's
-                await updateProduct({
-                    id: secondChannelProductId,
-                    customFields: { [`${field}Id`]: thirdId },
-                });
+                await inChannel(adminClient, null, () =>
+                    updateProduct({
+                        id: secondChannelProductId,
+                        customFields: { [`${field}Id`]: thirdId },
+                    }),
+                );
                 expect(await getField()).toBeNull();
             });
         });
@@ -622,14 +632,14 @@ describe('Relation custom fields and Channels', () => {
         async function createOrder(token: string): Promise<string> {
             const ctx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'admin', channelOrToken: token });
+                .create({ apiType: 'admin', salesChannelToken: token });
             const order = await server.app.get(OrderService).create(ctx);
             return `T_${order.id}`;
         }
 
         beforeAll(async () => {
             await adminClient.asSuperAdmin();
-            defaultOrderId = await createOrder(E2E_DEFAULT_CHANNEL_TOKEN);
+            defaultOrderId = await createOrder(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             secondOrderId = await createOrder(SECOND_CHANNEL_TOKEN);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {

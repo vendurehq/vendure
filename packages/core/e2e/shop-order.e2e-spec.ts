@@ -14,9 +14,10 @@ import {
 } from '@vendure/core';
 import {
     createErrorResultGuard,
+    createMarket,
     createSalesChannel,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import { fail } from 'assert';
@@ -46,7 +47,6 @@ import {
     getCustomerListDocument,
     getProductWithVariantsDocument,
     getShippingMethodListDocument,
-    updateChannelDocument,
     updateCountryDocument,
     updateProductDocument,
     updateProductVariantsDocument,
@@ -85,7 +85,7 @@ import {
     unsetShippingAddressDocument,
 } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
-import { inCurrencyMarket } from './utils/currency-market';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
 
 type CreateAddressInput = VariablesOf<typeof setShippingAddressDocument>['input'];
 type CreateShippingMethodInput = VariablesOf<typeof createShippingMethodDocument>['input'];
@@ -2078,8 +2078,12 @@ describe('Shop orders', () => {
         // A variant with no price is never added at 0, and never gives a server error
         it('addItemToOrder returns UNAVAILABLE for a variant with no price, and its price is null', async () => {
             // Variant T_1 has a USD price only
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+            await createMarket(adminClient, {
+                storeId: 'T_1',
+                code: currencyMarketCode(CurrencyCode.GBP),
+                currencyCode: CurrencyCode.GBP,
+                defaultTaxZoneId: 'T_1',
+                defaultShippingZoneId: 'T_1',
             });
             try {
                 const { addItemToOrder } = await shopClient.query(
@@ -2106,7 +2110,7 @@ describe('Shop orders', () => {
                     purchasable: { isPurchasable: false, reason: 'UNAVAILABLE' },
                 });
             } finally {
-                // GBP stays: its Market has Orders now, so the Channel can't drop it
+                // The GBP Market stays: it has Orders now, so it can't be deleted
                 await shopClient.asAnonymousUser();
             }
         });
@@ -2570,7 +2574,7 @@ describe('Shop orders', () => {
             await adminClient.query(addToAssortmentDocument, {
                 input: { salesChannelId: kiosk.id, productVariantIds: ['T_1'] },
             });
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await shopClient.asAnonymousUser();
             await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
             const { addItemToOrder } = await shopClient.query(addItemToOrderDocument, {
@@ -2593,11 +2597,11 @@ describe('Shop orders', () => {
         });
 
         afterAll(() => {
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
 
         it('follows the customer to another SalesChannel, and gives the reason of a line it does not offer', async () => {
-            shopClient.setChannelToken(kiosk.token);
+            shopClient.setSalesChannelToken(kiosk.token);
             expect(await lineReasons()).toEqual({ id: orderId, reasons: { T_1: null, T_2: 'UNAVAILABLE' } });
             // A second read through the same SalesChannel writes nothing
             await lineReasons();
@@ -2629,11 +2633,11 @@ describe('Shop orders', () => {
         });
 
         it('clears the reason when the Order moves back to a SalesChannel that offers the line', async () => {
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             expect(await lineReasons()).toEqual({ id: orderId, reasons: { T_1: null, T_2: null } });
             const { order } = await adminClient.query(orderSalesChannelDocument, { id: orderId });
             expect(order?.salesChannelId).toBe(defaultSalesChannelId);
-            shopClient.setChannelToken(kiosk.token);
+            shopClient.setSalesChannelToken(kiosk.token);
             expect((await lineReasons()).reasons.T_2).toBe('UNAVAILABLE');
         });
 

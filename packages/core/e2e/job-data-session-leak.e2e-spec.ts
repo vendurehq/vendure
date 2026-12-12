@@ -451,12 +451,10 @@ describe('Serialized RequestContext in job data', () => {
                 expect(job.data.attachments).toEqual([
                     { filename: 'invoice.pdf', contentType: 'application/pdf' },
                 ]);
-                expect(job.data.ctx._channel).toEqual({
-                    // The e2e entity id strategy encodes every `id` in the response.
-                    id: 'T_1',
-                    code: '__default_channel__',
-                    token: 'e2e-default-channel',
-                });
+                // The row holds a pre-v4.0 `_channel`. The resolver prunes it to its id and code, so the
+                // SalesChannel token and the custom fields are not returned.
+                // The e2e entity id strategy encodes every `id` in the response.
+                expect(job.data.ctx._channel).toEqual({ id: 'T_1', code: '__default_channel__' });
                 expect(job.data.recipient).toBe('victim@test.com');
             }
         });

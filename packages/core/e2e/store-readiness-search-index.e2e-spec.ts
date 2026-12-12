@@ -24,7 +24,7 @@ interface Finding {
     code: string;
     severity: 'ERROR' | 'WARNING';
     message: string;
-    channelId: string | null;
+    storeId: string | null;
     dashboardUrl: string | null;
 }
 
@@ -35,7 +35,7 @@ const STORE_READINESS = gql`
                 code
                 severity
                 message
-                channelId
+                storeId
                 dashboardUrl
             }
         }
@@ -144,7 +144,7 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
         );
         const findings = await searchFindings();
         expect(findings.map(f => [f.code, f.severity])).toEqual([['store.search.index-missing', 'ERROR']]);
-        expect(findings[0]).toMatchObject({ channelId: activeStore.id, dashboardUrl: '/products' });
+        expect(findings[0]).toMatchObject({ storeId: activeStore.id, dashboardUrl: '/products' });
         expect(findings[0].message).toContain('Market "search-eu"');
 
         await runPendingUpdates();
@@ -169,7 +169,7 @@ describe('storeReadiness with the DefaultSearchPlugin', () => {
             ['store.search.index-incomplete', 'WARNING'],
         ]);
         expect(findings[0].message).toContain(
-            `Market "search-eu" of channel "__default_channel__" holds ${entries.length - 1} of its ${entries.length}`,
+            `Market "search-eu" of store "default-store" holds ${entries.length - 1} of its ${entries.length}`,
         );
 
         await adminClient.query(gql`

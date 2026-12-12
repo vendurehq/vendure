@@ -20,10 +20,11 @@ import {
     createSalesChannel,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
+import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addItemToOrderDocument } from './graphql/shop-definitions';
@@ -91,8 +92,10 @@ describe('StockLocation owners and resolution', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
+        // A StockLocation is created in a Store: the default one, unless a test names another
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { stockLocations } = await adminClient.query(gql`
             query {
                 stockLocations {
@@ -114,6 +117,8 @@ describe('StockLocation owners and resolution', () => {
         });
         storeBId = createdStore.storeId;
         await listProductsInStores(adminClient, ['T_1'], [storeBId]);
+        // Roles and assignments across Stores are made in a global context
+        adminClient.setSalesChannelToken(null);
         const { createRole } = await adminClient.query(
             gql`
                 mutation ($input: CreateRoleInput!) {
@@ -148,6 +153,7 @@ describe('StockLocation owners and resolution', () => {
                 },
             },
         );
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { createStockLocation } = await adminClient.query(CREATE_LOCATION, {
             input: { name: 'Warehouse' },
         });
@@ -173,11 +179,11 @@ describe('StockLocation owners and resolution', () => {
     });
 
     it('serves both Stores from a shared location', async () => {
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         expect((await adminClient.query(STOCK)).productVariant.stockOnHand).toBe(25);
         adminClient.setSalesChannelToken(STORE_B_TOKEN);
         expect((await adminClient.query(STOCK)).productVariant.stockOnHand).toBe(20);
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     });
 
     it('lets only the owner edit the location and its stock', async () => {
@@ -195,7 +201,7 @@ describe('StockLocation owners and resolution', () => {
         await adminClient.query(SET_STOCK, {
             input: [{ id: 'T_1', stockLevels: [{ stockLocationId: warehouseId, stockOnHand: 20 }] }],
         });
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await adminClient.asSuperAdmin();
     });
 
@@ -205,10 +211,11 @@ describe('StockLocation owners and resolution', () => {
         const { createStockLocation } = await adminClient.query(CREATE_LOCATION, {
             input: { name: 'Owned by B' },
         });
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        // A global context sees the location of Store B
+        adminClient.setSalesChannelToken(null);
         await expect(
             removeStockLocationsFromStores(adminClient, [createStockLocation.id], [storeBId]),
-        ).rejects.toThrow('A StockLocation cannot be removed from the Channel of the Store which owns it');
+        ).rejects.toThrow('A StockLocation cannot be removed from the Store which owns it');
         await server.app
             .get(TransactionalConnection)
             .rawConnection.getRepository(StockLocation)
@@ -219,7 +226,7 @@ describe('StockLocation owners and resolution', () => {
         const { createStockLocation } = await (async () => {
             adminClient.setSalesChannelToken(STORE_B_TOKEN);
             const result = await adminClient.query(CREATE_LOCATION, { input: { name: 'B only' } });
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             return result;
         })();
         const storeBOnly = createStockLocation.id;
@@ -246,7 +253,7 @@ describe('StockLocation owners and resolution', () => {
         });
         const ctx = await server.app.get(RequestContextService).create({
             apiType: 'admin',
-            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+            salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
         });
         const service = server.app.get(StockLocationService);
         const withMarket = (id: string | number) =>
@@ -265,7 +272,7 @@ describe('StockLocation owners and resolution', () => {
         const service = server.app.get(StockLocationService);
         const ctx = await server.app.get(RequestContextService).create({
             apiType: 'admin',
-            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+            salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
         });
         const { markets } = await adminClient.query(gql`
             query {
@@ -316,7 +323,7 @@ describe('StockLocation owners and resolution', () => {
         await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
         const ctx = await server.app.get(RequestContextService).create({
             apiType: 'admin',
-            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+            salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
         });
         const connection = server.app.get(TransactionalConnection);
         const order = await connection.rawConnection
@@ -332,7 +339,7 @@ describe('StockLocation owners and resolution', () => {
         const delivered = await locations.getAllocationLocations(
             await server.app.get(RequestContextService).create({
                 apiType: 'admin',
-                channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+                salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
             }),
             order.lines[0],
             1,
@@ -352,7 +359,7 @@ describe('StockLocation owners and resolution', () => {
         const afterRemoval = await locations.getAllocationLocations(
             await server.app.get(RequestContextService).create({
                 apiType: 'admin',
-                channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+                salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
             }),
             order.lines[0],
             1,
@@ -360,6 +367,30 @@ describe('StockLocation owners and resolution', () => {
         expect(afterRemoval.map(l => l.location.id)).toEqual([defaultLocation]);
         await connection.rawConnection.getRepository(StockLocation).delete(popUp);
     });
+
+    /**
+     * The migration reads the v3 `channel` table, which v4 does not have. It is built from the
+     * Stores, which have the ids of their Channels, for the length of the callback.
+     */
+    async function withV3ChannelTable<T>(callback: (queryRunner: QueryRunner) => Promise<T>): Promise<T> {
+        const queryRunner = server.app.get(TransactionalConnection).rawConnection.createQueryRunner();
+        const esc = (name: string) => queryRunner.connection.driver.escape(name);
+        const dateType = queryRunner.connection.options.type === 'postgres' ? 'timestamp' : 'datetime';
+        try {
+            await queryRunner.query(
+                `CREATE TABLE ${esc('channel')} (${esc('id')} integer PRIMARY KEY, ${esc('code')} varchar(255) NOT NULL, ${esc('createdAt')} ${dateType} NOT NULL)`,
+            );
+            await queryRunner.query(
+                `INSERT INTO ${esc('channel')} (${esc('id')}, ${esc('code')}, ${esc('createdAt')})
+                 SELECT ${esc('id')}, CASE WHEN ${esc('id')} = 1 THEN '__default_channel__' ELSE ${esc('code')} END, ${esc('createdAt')}
+                 FROM ${esc('store')}`,
+            );
+            return await callback(queryRunner);
+        } finally {
+            await queryRunner.query(`DROP TABLE IF EXISTS ${esc('channel')}`);
+            await queryRunner.release();
+        }
+    }
 
     it('migrates v3 locations to owners', async () => {
         const connection = server.app.get(TransactionalConnection);
@@ -369,11 +400,11 @@ describe('StockLocation owners and resolution', () => {
             .update()
             .set({ ownerStoreId: null })
             .execute();
-        const queryRunner = connection.rawConnection.createQueryRunner();
-        const result = await migrateStockLocationOwners(queryRunner);
-        expect(result).toEqual({ migrated: 2, shared: [] });
-        expect(await migrateStockLocationOwners(queryRunner)).toEqual({ migrated: 0, shared: [] });
-        await queryRunner.release();
+        await withV3ChannelTable(async queryRunner => {
+            const result = await migrateStockLocationOwners(queryRunner);
+            expect(result).toEqual({ migrated: 2, shared: [] });
+            expect(await migrateStockLocationOwners(queryRunner)).toEqual({ migrated: 0, shared: [] });
+        });
         const locations = await connection.rawConnection
             .getRepository(StockLocation)
             .find({ order: { id: 'ASC' } });
@@ -398,9 +429,7 @@ describe('StockLocation owners and resolution', () => {
         await assignStockLocationsToStores(adminClient, [warehouseId], [createdStore.storeId]);
         const warehouse = decodeId(warehouseId);
         await connection.rawConnection.getRepository(StockLocation).update(warehouse, { ownerStoreId: null });
-        const queryRunner = connection.rawConnection.createQueryRunner();
-        const result = await migrateStockLocationOwners(queryRunner);
-        await queryRunner.release();
+        const result = await withV3ChannelTable(queryRunner => migrateStockLocationOwners(queryRunner));
         expect(result.shared.map(l => [l.stockLocationId, l.ownerStoreId, l.storeIds.length])).toEqual([
             [warehouse, decodeId(defaultStoreId), 3],
         ]);

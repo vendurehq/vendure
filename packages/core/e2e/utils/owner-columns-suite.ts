@@ -378,7 +378,7 @@ export function describeOwnerColumnsSuite(options: {
                 });
                 expect(deleteStore.result).toBe('NOT_DELETED');
                 expect(deleteStore.message).toBe(
-                    `The Channel cannot be deleted because it still owns rows in ${dataSource.getMetadata(TestOwnedThing).tableName}`,
+                    `The Store cannot be deleted because it still owns rows in ${dataSource.getMetadata(TestOwnedThing).tableName}`,
                 );
                 expect(await dataSource.getRepository(Store).countBy({ id: store.id })).toBe(1);
 
@@ -424,7 +424,9 @@ export function describeOwnerColumnsSuite(options: {
                 // variables. The deleteStore test above checks the English message.
                 const translatingCtx = new RequestContext({
                     apiType: 'admin',
-                    channel: ctx.channel,
+                    store: ctx.store,
+                    market: ctx.market,
+                    salesChannel: ctx.salesChannel,
                     isAuthorized: true,
                     authorizedAsOwnerOnly: false,
                     translationFn: ((key: string, variables: unknown) =>

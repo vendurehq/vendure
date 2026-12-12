@@ -4,6 +4,7 @@ import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/generated-types';
 import {
+    ID,
     mergeConfig,
     migratePromotionAndShippingOwners,
     Order,
@@ -11,12 +12,22 @@ import {
     ShippingMethod,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
+import { DataSource } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { loadFixture, v3ChannelFixtures } from './fixtures/v3-channels';
+import {
+    addV3ChannelRow,
+    V3ChannelEntity,
+    V3PromotionChannel,
+    V3ShippingMethodChannel,
+    withV3ChannelTables,
+    writeV3ChannelOfStore,
+    writeV3DefaultChannel,
+} from './fixtures/v3-channels/v3-channel-tables';
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { storeScope } from './utils/role-scope';
 import { listProductsInStores } from './utils/store-catalog-listing';
@@ -112,7 +123,11 @@ function methodInput(code: string, extra: Record<string, unknown> = {}) {
 describe('Promotion and ShippingMethod owners', () => {
     const noteField = { name: 'note', type: 'string' as const };
     const { server, adminClient, shopClient } = createTestEnvironment(
-        mergeConfig(testConfig(), { customFields: { Promotion: [noteField], ShippingMethod: [noteField] } }),
+        withV3ChannelTables(
+            mergeConfig(testConfig(), {
+                customFields: { Promotion: [noteField], ShippingMethod: [noteField] },
+            }),
+        ),
     );
     let defaultStoreId: string;
     let storeBId: string;
@@ -120,20 +135,28 @@ describe('Promotion and ShippingMethod owners', () => {
     let defaultPromotionId: string;
     let defaultMethodId: string;
 
+    /** Creates a Store in a global context */
     async function addStore(code: string, token: string): Promise<string> {
-        const { storeId } = await createStore(adminClient, {
-            code,
-            token,
-            defaultLanguageCode: LanguageCode.en,
-            currencyCode: CurrencyCode.USD,
-            pricesIncludeTax: false,
-            defaultShippingZoneId: 'T_1',
-            defaultTaxZoneId: 'T_1',
-        });
-        return storeId;
+        const previousToken = adminClient.getSalesChannelToken();
+        adminClient.setSalesChannelToken(null);
+        try {
+            const { storeId } = await createStore(adminClient, {
+                code,
+                token,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.USD,
+                pricesIncludeTax: false,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            return storeId;
+        } finally {
+            adminClient.setSalesChannelToken(previousToken);
+        }
     }
 
-    function asSuperAdminIn(token: string) {
+    /** `null` is a global context, which names no Store */
+    function asSuperAdminIn(token: string | null) {
         adminClient.setSalesChannelToken(token);
     }
 
@@ -145,8 +168,8 @@ describe('Promotion and ShippingMethod owners', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { activeScope } = await adminClient.query(gql`
             query {
                 activeScope {
@@ -157,6 +180,8 @@ describe('Promotion and ShippingMethod owners', () => {
             }
         `);
         defaultStoreId = activeScope.store.id;
+        // Stores, Sellers, global Roles and Administrators are created in a global context
+        adminClient.setSalesChannelToken(null);
         storeBId = await addStore('owner-b', STORE_B_TOKEN);
         const { createSeller } = await adminClient.query(gql`
             mutation {
@@ -206,6 +231,7 @@ describe('Promotion and ShippingMethod owners', () => {
                 },
             },
         );
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -213,7 +239,7 @@ describe('Promotion and ShippingMethod owners', () => {
     });
 
     it('gives a new row to the context Store', async () => {
-        asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
             input: promotionInput('home'),
         });
@@ -232,15 +258,17 @@ describe('Promotion and ShippingMethod owners', () => {
         expect(ofB.owner).toEqual({ kind: 'STORE', storeId: storeBId, sellerId: null });
 
         // A global context reads every Store's rows
-        asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        asSuperAdminIn(null);
         const { promotions } = await adminClient.query(PROMOTIONS);
-        expect(promotions.items.map((p: any) => p.name as string).sort((a, b) => a.localeCompare(b))).toEqual(
-            ['bee', 'home'],
-        );
+        expect(
+            promotions.items
+                .map((p: any) => p.name as string)
+                .sort((a: string, b: string) => a.localeCompare(b)),
+        ).toEqual(['bee', 'home']);
     });
 
     it('refuses a global owner', async () => {
-        asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const input = { owner: { kind: 'GLOBAL' } };
         await expect(
             adminClient.query(CREATE_PROMOTION, { input: promotionInput('global', input) }),
@@ -251,7 +279,7 @@ describe('Promotion and ShippingMethod owners', () => {
     });
 
     it('lets a global admin create rows which a Seller owns', async () => {
-        asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        asSuperAdminIn(null);
         const owner = { kind: 'SELLER', sellerId };
         const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
             input: promotionInput('acme', { owner }),
@@ -269,7 +297,7 @@ describe('Promotion and ShippingMethod owners', () => {
     });
 
     it("does not let a Store admin edit another Store's rows", async () => {
-        asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await adminClient.asUserWithCredentials('bee@test.com', 'test');
         asSuperAdminIn(STORE_B_TOKEN);
         // Store B reads the rows of its own Store only
@@ -299,12 +327,14 @@ describe('Promotion and ShippingMethod owners', () => {
     });
 
     it('moves a ShippingMethod with its owner', async () => {
-        asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { createShippingMethod } = await adminClient.query(CREATE_METHOD, {
             input: methodInput('moving', { availableToSellers: true }),
         });
         expect(createShippingMethod.availableToSellers).toBe(true);
         const id = createShippingMethod.id;
+        // A global context reads the method in every Store it moves to
+        asSuperAdminIn(null);
         const { updateShippingMethod } = await adminClient.query(UPDATE_METHOD, {
             input: { id, owner: { kind: 'STORE', storeId: storeBId }, translations: [] },
         });
@@ -323,14 +353,14 @@ describe('Promotion and ShippingMethod owners', () => {
     });
 
     it('deletes a Store which owns only deleted rows', async () => {
-        asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const storeCId = await addStore('owner-c', STORE_C_TOKEN);
         asSuperAdminIn(STORE_C_TOKEN);
         const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
             input: promotionInput('gone'),
         });
         await adminClient.query(DELETE_PROMOTION, { id: createPromotion.id });
-        asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         const { deleteStore } = await adminClient.query(gql`
             mutation {
                 deleteStore(id: "${storeCId}") {
@@ -352,7 +382,10 @@ describe('Promotion and ShippingMethod owners', () => {
         const raw = (id: string) => id.replace('T_', '');
         const defaultId = raw(defaultStoreId);
         const bId = raw(storeBId);
-        asSuperAdminIn(E2E_DEFAULT_CHANNEL_TOKEN);
+        // The v3 Channels of the default Store and Store B, which the migration reads
+        await writeV3DefaultChannel(server);
+        await writeV3ChannelOfStore(connection.manager, storeBId);
+        asSuperAdminIn(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await listProductsInStores(adminClient, ['T_1'], [storeBId]);
         const create = async (name: string) => {
             const { createPromotion } = await adminClient.query(CREATE_PROMOTION, {
@@ -370,17 +403,15 @@ describe('Promotion and ShippingMethod owners', () => {
 
         // The v3 shape: no owner, and the Channels of each case
         const setV3 = async (entity: typeof Promotion | typeof ShippingMethod, id: string, ids: string[]) => {
-            const repository = connection.getRepository<Promotion | ShippingMethod>(entity);
-            await repository.update(id, { ownerStoreId: null });
-            const current = await repository.findOneOrFail({ where: { id }, relations: { channels: true } });
-            await repository
-                .createQueryBuilder()
-                .relation('channels')
-                .of(id)
-                .addAndRemove(
-                    ids,
-                    current.channels.map(c => c.id),
-                );
+            await connection
+                .getRepository<Promotion | ShippingMethod>(entity)
+                .update(id, { ownerStoreId: null });
+            await (entity === Promotion
+                ? connection.getRepository(V3PromotionChannel).delete({ promotionId: id })
+                : connection.getRepository(V3ShippingMethodChannel).delete({ shippingMethodId: id }));
+            for (const channelId of ids) {
+                await addV3ChannelRow(connection, entity, id, channelId);
+            }
         };
         await setV3(Promotion, onlyB, [bId]);
         await setV3(Promotion, orphan, []);
@@ -427,11 +458,10 @@ describe('Promotion and ShippingMethod owners', () => {
         const load = async (entity: typeof Promotion | typeof ShippingMethod, id: unknown) => {
             const row = await connection.getRepository<Promotion | ShippingMethod>(entity).findOneOrFail({
                 where: { id: id as string },
-                relations: { channels: true },
             });
             return {
                 owner: String(row.ownerStoreId),
-                channels: row.channels.map(c => String(c.id)),
+                channels: await v3ChannelIdsOf(connection, entity, row.id),
                 translations: row.translations.map(t => `${t.languageCode} ${t.name}`),
                 note: (row.customFields as { note?: string }).note,
             };
@@ -471,30 +501,44 @@ describe('migratePromotionAndShippingOwners()', () => {
                 );
                 const connection = loaded.server.app.get(TransactionalConnection).rawConnection;
                 const queryRunner = connection.createQueryRunner();
+                // Each row with the ids of its Channels in the v3 tables
                 const read = async () => {
-                    const promotions = await connection
-                        .getRepository(Promotion)
-                        .find({ relations: { channels: true } });
-                    const methods = await connection
-                        .getRepository(ShippingMethod)
-                        .find({ relations: { channels: true } });
+                    const promotions = await connection.getRepository(Promotion).find();
+                    const methods = await connection.getRepository(ShippingMethod).find();
                     return [
-                        ...promotions.map(p => ({ row: p, name: `promotion ${p.couponCode}` })),
-                        ...methods.map(m => ({ row: m, name: `method ${m.code}` })),
+                        ...(await Promise.all(
+                            promotions.map(async p => ({
+                                row: p,
+                                name: `promotion ${p.couponCode}`,
+                                channelIds: await v3ChannelIdsOf(connection, Promotion, p.id),
+                            })),
+                        )),
+                        ...(await Promise.all(
+                            methods.map(async m => ({
+                                row: m,
+                                name: `method ${m.code}`,
+                                channelIds: await v3ChannelIdsOf(connection, ShippingMethod, m.id),
+                            })),
+                        )),
                     ];
                 };
-                const offered = async () =>
-                    (await read())
-                        .flatMap(({ row, name }) => row.channels.map(c => `${c.code}: ${name}`))
+                const offered = async () => {
+                    const channels = await connection.getRepository(V3ChannelEntity).find();
+                    const codeOfChannel = new Map(channels.map(c => [String(c.id), c.code]));
+                    return (await read())
+                        .flatMap(({ channelIds, name }) =>
+                            channelIds.map(id => `${codeOfChannel.get(id) ?? id}: ${name}`),
+                        )
                         .sort((a, b) => a.localeCompare(b));
+                };
                 try {
                     const before = await offered();
 
                     const result = await migratePromotionAndShippingOwners(queryRunner);
 
                     // Each row is offered by its owner only, and each Store offers what it did
-                    for (const { row } of await read()) {
-                        expect(row.channels.map(c => c.id)).toEqual([row.ownerStoreId]);
+                    for (const { row, channelIds } of await read()) {
+                        expect(channelIds).toEqual([String(row.ownerStoreId)]);
                     }
                     expect(await offered()).toEqual(before);
                     const rows = await read();
@@ -521,3 +565,16 @@ describe('migratePromotionAndShippingOwners()', () => {
         );
     });
 });
+
+/** The ids of the Channels of a Promotion or ShippingMethod in its v3 table, sorted */
+async function v3ChannelIdsOf(
+    connection: DataSource,
+    entity: typeof Promotion | typeof ShippingMethod,
+    id: ID,
+): Promise<string[]> {
+    const rows =
+        entity === Promotion
+            ? await connection.getRepository(V3PromotionChannel).findBy({ promotionId: id })
+            : await connection.getRepository(V3ShippingMethodChannel).findBy({ shippingMethodId: id });
+    return rows.map(r => String(r.channelId)).sort((a, b) => Number(a) - Number(b));
+}

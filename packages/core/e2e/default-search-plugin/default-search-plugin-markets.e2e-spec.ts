@@ -17,7 +17,7 @@ import {
     StockLevel,
     TransactionalConnection,
 } from '@vendure/core';
-import { createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { EntityTarget, ObjectLiteral } from 'typeorm';
@@ -127,8 +127,13 @@ describe('Default search plugin: updates per Store and Market', () => {
         return [...after].filter(([storeId, stamp]) => before.get(storeId) !== stamp).map(([id]) => id);
     }
 
+    // A global context writes the rows of other Stores and of Sellers, and global price lists
+    function inGlobalContext() {
+        adminClient.setSalesChannelToken(null);
+    }
+
     function inDefaultStore() {
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }
 
     beforeAll(async () => {
@@ -229,7 +234,7 @@ describe('Default search plugin: updates per Store and Market', () => {
 
     it('a Store list re-prices only the Markets of that Store, and its deletion re-prices them again', async () => {
         const before = await priceStamps();
-        adminClient.setChannelToken(m.megaMart.token);
+        adminClient.setSalesChannelToken(m.megaMart.token);
         const { createPriceList } = await adminClient.query(createPriceListDocument, {
             input: {
                 name: 'MegaMart sale',
@@ -260,7 +265,7 @@ describe('Default search plugin: updates per Store and Market', () => {
 
     it('a global list re-prices the Markets of its currency once its validity starts, and only those', async () => {
         const before = await priceStamps();
-        inDefaultStore();
+        inGlobalContext();
         // The default Store's Market is in USD, MegaMart's in EUR
         // A whole second, as MySQL stores DATETIME to the second and rounds the fraction up or down
         const validFrom = new Date(Math.ceil((Date.now() + 1500) / 1000) * 1000);
@@ -296,7 +301,7 @@ describe('Default search plugin: updates per Store and Market', () => {
     it('a Market exclusion disables the row in that Market, and removing it enables the row again', async () => {
         const megaMartId = String(numericId(m.megaMart.id));
         const marketId = (await kettlePrices()).get(megaMartId)?.marketId as number;
-        adminClient.setChannelToken(m.megaMart.token);
+        adminClient.setSalesChannelToken(m.megaMart.token);
         const input = { marketId: String(marketId), productVariantIds: [m.kettle.variantId] };
         await adminClient.query(addExclusionsDocument, { input });
         await settled();
@@ -310,7 +315,7 @@ describe('Default search plugin: updates per Store and Market', () => {
 
     it('pausing and resuming a Seller Listing changes the buy box', async () => {
         const megaMartId = String(numericId(m.megaMart.id));
-        adminClient.setChannelToken(m.megaMart.token);
+        adminClient.setSalesChannelToken(m.megaMart.token);
         await adminClient.query(setListingStatusDocument, {
             id: m.acme.kettleListingId,
             status: ListingStatus.PAUSED,
@@ -329,7 +334,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         // The Outlet does not sell the kettle itself
         const outletId = String(numericId(m.outlet.id));
         expect((await kettlePrices()).has(outletId)).toBe(false);
-        inDefaultStore();
+        inGlobalContext();
         const { createListing } = await adminClient.query(createListingDocument, {
             input: { productVariantId: m.kettle.variantId, storeId: m.outlet.id, sellerId: m.acme.id },
         });
@@ -340,19 +345,19 @@ describe('Default search plugin: updates per Store and Market', () => {
         await settled();
         const row = (await kettlePrices()).get(outletId);
         expect([row?.enabled, row?.sellerId]).toEqual([true, numericId(m.acme.id)]);
-        shopClient.setChannelToken(m.outlet.token);
+        shopClient.setSalesChannelToken(m.outlet.token);
         const { search } = await shopClient.query(searchProductsShopDocument, {
             input: { term: 'kettle', groupByProduct: false },
         });
         expect(search.items.map(item => item.productVariantId)).toEqual([m.kettle.variantId]);
 
         // A full reindex of the Outlet keeps it
-        adminClient.setChannelToken(m.outlet.token);
+        adminClient.setSalesChannelToken(m.outlet.token);
         await adminClient.query(reindexDocument);
         await settled();
         expect((await kettlePrices()).get(outletId)?.enabled).toBe(true);
 
-        inDefaultStore();
+        inGlobalContext();
         await adminClient.query(setListingStatusDocument, {
             id: createListing.id,
             status: ListingStatus.PAUSED,
@@ -363,7 +368,7 @@ describe('Default search plugin: updates per Store and Market', () => {
 
     it('a Market without a tax zone gets no rows, and the other Markets of its Store are still indexed', async () => {
         const megaMartId = String(numericId(m.megaMart.id));
-        inDefaultStore();
+        inGlobalContext();
         const { createMarket } = await adminClient.query(createMarketDocument, {
             input: {
                 storeId: m.megaMart.id,
@@ -375,7 +380,7 @@ describe('Default search plugin: updates per Store and Market', () => {
         });
         await settled();
         const before = await priceStamps();
-        adminClient.setChannelToken(m.megaMart.token);
+        adminClient.setSalesChannelToken(m.megaMart.token);
         await adminClient.query(reindexDocument);
         await settled();
         expect(await rewrittenSince(before)).toEqual([megaMartId]);
@@ -389,13 +394,13 @@ describe('Default search plugin: updates per Store and Market', () => {
                 where: { queueName: 'update-search-index', state: 'FAILED' },
             }),
         ).toBe(0);
-        inDefaultStore();
+        inGlobalContext();
         await adminClient.query(deleteMarketDocument, { id: createMarket.id });
         await settled();
     });
 
     it("a new Market gets a row for each of the Store's variants, and a deleted Market loses them", async () => {
-        inDefaultStore();
+        inGlobalContext();
         // A Market without a tax zone cannot be priced
         const megaMartMarket = await repository(Market).findOneByOrFail({
             storeId: numericId(m.megaMart.id),

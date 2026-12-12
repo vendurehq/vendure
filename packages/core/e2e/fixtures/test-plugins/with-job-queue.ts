@@ -106,10 +106,17 @@ class TestController implements OnModuleInit {
         });
         const serialized: Record<string, unknown> = ctx.serialize();
         if (oldShape) {
-            // The shape written by v3.8: no scope fields and no currency
+            // The shape written by v3.8: no scope fields and no currency, but the default Channel,
+            // whose id is the id of the default Store
             for (const key of ['_store', '_market', '_salesChannel', '_isGlobal', '_currencyCode']) {
                 delete serialized[key];
             }
+            serialized._channel = {
+                id: 1,
+                code: '__default_channel__',
+                defaultLanguageCode: LanguageCode.en,
+                defaultCurrencyCode: CurrencyCode.USD,
+            };
         }
         const job = await this.ctxQueue.add({ ctx: serialized as SerializedRequestContext });
         return job

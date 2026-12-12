@@ -209,10 +209,11 @@ describe('populate() function', () => {
             expect(collections.items.map(i => i.name).sort()).toEqual(['Collection 2']);
         });
 
-        it('product also assigned to default channel', async () => {
+        // The Store owns what it populates, so the default Store does not list it
+        it('product is not listed in the default Store', async () => {
             adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
             const { products } = await adminClient.query(getProductListDocument);
-            expect(products.items.map(i => i.name).includes('Model Hand')).toBe(true);
+            expect(products.items.map(i => i.name)).not.toContain('Model Hand');
         });
     });
 

@@ -1,10 +1,10 @@
-import { DEFAULT_CHANNEL_CODE, DEFAULT_MARKET_CODE_KEY } from '@vendure/common/lib/shared-constants';
+import { DEFAULT_MARKET_CODE_KEY } from '@vendure/common/lib/shared-constants';
 
 /**
  * The code of the default Store. The default Store's default Market and SalesChannel have the same
  * code, and the Markets it gets for other currencies are named after it.
  */
-export const DEFAULT_STORE_CODE = DEFAULT_CHANNEL_CODE;
+export const DEFAULT_STORE_CODE = 'default-store';
 
 /**
  * The code of the Market which the default Store gets for a currency other than its default

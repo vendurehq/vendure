@@ -30,7 +30,7 @@ import {
 import {
     createErrorResultGuard,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
@@ -244,11 +244,11 @@ describe('Order child entity seller scoping', () => {
     }
 
     async function prepareSettledOrderWithChildren(
-        channelToken: string,
+        salesChannelToken: string,
         orderId: string,
         noteText: string,
     ): Promise<Omit<OrderFixtures, 'authorizedOrderId' | 'authorizedPaymentId'>> {
-        adminClient.setSalesChannelToken(channelToken);
+        adminClient.setSalesChannelToken(salesChannelToken);
         const { order } = await adminClient.query(getOrderDocument, { id: orderId });
         const paymentId = order!.payments![0].id;
         const lineId = order!.lines[0].id;
@@ -308,12 +308,14 @@ describe('Order child entity seller scoping', () => {
         });
         await adminClient.asSuperAdmin();
         // With several SalesChannels, a Shop API request names one: the default, unless a test names another
-        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         m = await setUpMarketplace(adminClient);
 
         // Give Acme an APPROVED Listing in Outlet too so we can test cross-Store seller narrowing
         await listProductsInStores(adminClient, [m.kettle.productId], [m.outlet.id]);
+        // A Listing of a Seller in another Store is created in a global context
+        adminClient.setSalesChannelToken(null);
         const { createListing: outletListing } = await adminClient.query(createListingDocument, {
             input: {
                 productVariantId: m.kettle.variantId,
@@ -325,12 +327,13 @@ describe('Order child entity seller scoping', () => {
             id: outletListing.id,
             status: ListingStatus.APPROVED,
         });
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         // Create payment methods and assign shipping methods in both MegaMart and Outlet
         const defaultStoreId = (await adminClient.query(getShippingMethodIdsDocument)).shippingMethods
             .items[0].owner?.storeId;
         for (const store of [m.megaMart, m.outlet]) {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             await copyShippingMethodsToStore(adminClient, store.id, defaultStoreId);
             adminClient.setSalesChannelToken(store.token);
             await adminClient.query(createPaymentMethodDocument, {
@@ -342,10 +345,10 @@ describe('Order child entity seller scoping', () => {
                 },
             });
         }
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
 
         // Create an Acme-owned shipping method so Acme-only orders can check out in both Stores
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         await adminClient.query(createShippingMethodDocument, {
             input: {
                 code: 'acme-shipping',
@@ -370,13 +373,13 @@ describe('Order child entity seller scoping', () => {
         const adminCtx = await server.app.get(RequestContextService).create({ apiType: 'admin' });
         const megaMartCtx = await server.app
             .get(RequestContextService)
-            .create({ apiType: 'admin', channelOrToken: m.megaMart.token });
+            .create({ apiType: 'admin', salesChannelToken: m.megaMart.token });
         const megaMartLocation = await server.app
             .get(StockLocationService)
             .create(megaMartCtx, { name: 'MegaMart warehouse' });
         const outletCtx = await server.app
             .get(RequestContextService)
-            .create({ apiType: 'admin', channelOrToken: m.outlet.token });
+            .create({ apiType: 'admin', salesChannelToken: m.outlet.token });
         const outletLocation = await server.app
             .get(StockLocationService)
             .create(outletCtx, { name: 'Outlet warehouse' });
@@ -546,7 +549,7 @@ describe('Order child entity seller scoping', () => {
         )!.id;
 
         // Reset headers before tests begin
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(null);
         adminClient.setStoreHeader(undefined);
         adminClient.setSellerHeader(undefined);
     }, TEST_SETUP_TIMEOUT_MS);
@@ -557,7 +560,7 @@ describe('Order child entity seller scoping', () => {
 
     async function actAsAcmeAdmin(storeId?: string) {
         await adminClient.asUserWithCredentials(acmeAdmin.emailAddress, acmeAdmin.password);
-        adminClient.setSalesChannelToken('');
+        adminClient.setSalesChannelToken(null);
         adminClient.setSellerHeader(m.acme.id);
         adminClient.setStoreHeader(storeId);
         settlePaymentSpy.mockClear();

@@ -14,7 +14,8 @@ import {
 } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
 import path from 'path';
-import { DataSource, Entity, PrimaryColumn, Query, QueryRunner } from 'typeorm';
+import { DataSource, Entity, PrimaryColumn, QueryRunner } from 'typeorm';
+import { Query } from 'typeorm/driver/Query';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {

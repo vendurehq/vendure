@@ -7,32 +7,50 @@ import { ROLE_EDITOR_ROLE_CODE, SUPER_ADMIN_ROLE_CODE } from '@vendure/common/li
 import { Role, TransactionalConnection } from '@vendure/core';
 import {
     CreatedStore,
-    createErrorResultGuard,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
-    ErrorResultGuard,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
 } from '@vendure/testing';
 import { fail } from 'assert';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { administratorFragment, channelFragment, roleFragment } from './graphql/fragments-admin';
+import { administratorFragment, roleFragment } from './graphql/fragments-admin';
 import { FragmentOf, graphql, ResultOf } from './graphql/graphql-admin';
 import {
     assignRolesToUserDocument,
     createAdministratorDocument,
     createRoleDocument,
     deleteAdministratorDocument,
-    deleteChannelDocument,
     getAdministratorsDocument,
-    getChannelsDocument,
     removeRolesFromUserDocument,
     updateAdministratorDocument,
     updateRoleDocument,
 } from './graphql/shared-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { globalScope, storeScope } from './utils/role-scope';
+
+const deleteStoreDocument = graphql(`
+    mutation DeleteStoreForRoleSpec($id: ID!) {
+        deleteStore(id: $id) {
+            result
+        }
+    }
+`);
+
+const getStoresDocument = graphql(`
+    query GetStoresForRoleSpec {
+        stores {
+            items {
+                id
+                code
+            }
+        }
+    }
+`);
+
+/** The token of a request in a global context: no Store, no SalesChannel. */
+const GLOBAL_CONTEXT = null;
 
 describe('Role resolver', () => {
     const { server, adminClient } = createTestEnvironment(testConfig());
@@ -43,11 +61,6 @@ describe('Role resolver', () => {
     let limitedAdmin: FragmentOf<typeof administratorFragment>;
     let adminManagerRole: ResultOf<typeof createRoleDocument>['createRole'];
     let orderReaderRole: ResultOf<typeof createRoleDocument>['createRole'];
-
-    type ChannelFragment = FragmentOf<typeof channelFragment>;
-    const channelGuard: ErrorResultGuard<ChannelFragment> = createErrorResultGuard(
-        input => !!input.defaultLanguageCode,
-    );
 
     beforeAll(async () => {
         await server.init({
@@ -349,7 +362,7 @@ describe('Role resolver', () => {
         let unheldRole: ResultOf<typeof createRoleDocument>['createRole'];
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
 
             secondChannel = await createStore(adminClient, {
@@ -403,7 +416,7 @@ describe('Role resolver', () => {
 
             orderReaderRole = createRole2;
 
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondChannel.token);
             await adminClient.asUserWithCredentials(limitedAdmin.emailAddress, 'test');
         });
 
@@ -601,14 +614,14 @@ describe('Role resolver', () => {
         // assignRolesToUser: a Role the actor could not grant is refused even when it has
         // no assignments and is therefore readable.
         it('limited admin cannot grant a Role it does not hold via assignRoleToAdministrator', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'unheld-role', description: '', permissions: [Permission.ReadOrder] },
             });
             unheldRole = createRole;
 
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondChannel.token);
             await adminClient.asUserWithCredentials(limitedAdmin.emailAddress, 'test');
             await assertThrowsWithMessage(async () => {
                 await adminClient.query(assignRoleToAdministratorDocument, {
@@ -640,7 +653,7 @@ describe('Role resolver', () => {
         let roleEditorRole: FragmentOf<typeof roleFragment>;
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             roleEditorRole = defaultRoles.find(r => r.code === ROLE_EDITOR_ROLE_CODE)!;
 
@@ -667,11 +680,11 @@ describe('Role resolver', () => {
             });
         });
 
-        // A Store-1-only admin in the default Channel acts in Store 1 (isGlobal === false), so
+        // A Store-1-only admin in the default Store acts in Store 1 (isGlobal === false), so
         // creating a Role creates a Store 1-owned Role rather than a global Role, and global-only
         // permissions or global Role edits remain denied.
-        it('a Store-only admin in the default Channel creates a Store 1 Role, not a global Role', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        it('a Store-only admin in the default Store creates a Store 1 Role, not a global Role', async () => {
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             await adminClient.query(createAdministratorDocument, {
                 input: {
@@ -686,6 +699,7 @@ describe('Role resolver', () => {
                 },
             });
 
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             await adminClient.asUserWithCredentials('default-store-editor@test.com', 'test');
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
@@ -694,7 +708,7 @@ describe('Role resolver', () => {
                     permissions: [Permission.ReadCustomer],
                 },
             });
-            // Owned by Store 1 (default Channel's Store), NOT global
+            // Owned by Store 1 (the default Store), NOT global
             const stored = await server.app
                 .get(TransactionalConnection)
                 .rawConnection.getRepository(Role)
@@ -714,7 +728,7 @@ describe('Role resolver', () => {
         });
 
         it('an administrator without RoleEditor is denied role CRUD but can list the Roles it could grant', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             await adminClient.query(createAdministratorDocument, {
                 input: {
@@ -728,7 +742,7 @@ describe('Role resolver', () => {
                 },
             });
 
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondChannel.token);
             await adminClient.asUserWithCredentials('no-role-editor@test.com', 'test');
             // The roles query is open to ReadAdministrator holders so that an administrator
             // who manages other administrators can pick the Roles to grant. Visible are the
@@ -752,7 +766,7 @@ describe('Role resolver', () => {
         });
 
         it('RoleEditor in a Store cannot see a global Role it may not grant', async () => {
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondChannel.token);
             await adminClient.asUserWithCredentials(limitedAdmin.emailAddress, 'test');
 
             const { role } = await adminClient.query(getRoleDocument, { id: globalCustomerRole.id });
@@ -774,7 +788,7 @@ describe('Role resolver', () => {
         // Role, or the grant guard on assignment writes): an actor who holds ReadRole
         // globally, but UpdateRole only in a Store.
         it('gate denial is distinguishable from a grant-guard denial', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'role-reader', description: '', permissions: [Permission.ReadRole] },
@@ -792,7 +806,7 @@ describe('Role resolver', () => {
                 },
             });
 
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondChannel.token);
             await adminClient.asUserWithCredentials('reader@test.com', 'test');
             // Visible: ReadRole is held globally
             const { role } = await adminClient.query(getRoleDocument, { id: globalCustomerRole.id });
@@ -806,7 +820,7 @@ describe('Role resolver', () => {
         });
 
         it('can update and delete the global Role once granted RoleEditor globally', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             await adminClient.query(assignRolesToUserDocument, {
                 input: {
@@ -817,7 +831,7 @@ describe('Role resolver', () => {
             const assignments = await getAssignmentScopes(limitedAdmin.id);
             expect(assignments).toContain(`${ROLE_EDITOR_ROLE_CODE}@GLOBAL`);
 
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondChannel.token);
             await adminClient.asUserWithCredentials(limitedAdmin.emailAddress, 'test');
             const { updateRole } = await adminClient.query(updateRoleDocument, {
                 input: { id: globalCustomerRole.id, description: 'now manageable' },
@@ -843,7 +857,7 @@ describe('Role resolver', () => {
         let grantee: FragmentOf<typeof administratorFragment>;
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             // Held by the actor (no-role-editor@test.com holds the admin-manager role in the
             // second Store), assigned in both Stores
@@ -899,7 +913,7 @@ describe('Role resolver', () => {
             );
             grantee = createGrantee;
 
-            adminClient.setChannelToken(secondChannel.token);
+            adminClient.setSalesChannelToken(secondChannel.token);
             await adminClient.asUserWithCredentials('no-role-editor@test.com', 'test');
         });
 
@@ -934,7 +948,7 @@ describe('Role resolver', () => {
                         assignments: [{ roleId: spanningRole.id, scope: storeScope(DEFAULT_CHANNEL_ID) }],
                     },
                 });
-                // The actor lacks UpdateAdministrator in the default Channel's Store
+                // The actor lacks UpdateAdministrator in the default Store
             }, 'You are not currently authorized to perform this action'),
         );
 
@@ -961,14 +975,14 @@ describe('Role resolver', () => {
     });
 
     // Every Role has an owner: a Role created in a global context is global and may be
-    // assigned at every scope; one created in another Channel's context is owned by that
-    // Channel's Store and may be assigned there only.
+    // assigned at every scope; one created in the context of a Store is owned by that Store and
+    // may be assigned there only.
     describe('role ownership', () => {
         let ownedChannel: CreatedStore;
         let ownedRole: ResultOf<typeof createRoleDocument>['createRole'];
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             ownedChannel = await createStore(adminClient, {
                 code: 'owned-channel',
@@ -981,7 +995,7 @@ describe('Role resolver', () => {
             });
         });
 
-        it('a Role created in the default Channel context is global', async () => {
+        it('a Role created in a global context is global', async () => {
             const { role } = await adminClient.query(getRoleOwnerDocument, { id: adminManagerRole.id });
             expect(role?.owner).toEqual({ kind: 'GLOBAL', storeId: null, sellerId: null });
         });
@@ -994,8 +1008,8 @@ describe('Role resolver', () => {
             }
         });
 
-        it("a Role created in another Channel's context is owned by its Store", async () => {
-            adminClient.setChannelToken(ownedChannel.token);
+        it("a Role created in a Store's context is owned by its Store", async () => {
+            adminClient.setSalesChannelToken(ownedChannel.token);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'owned-role', description: '', permissions: [Permission.ReadOrder] },
             });
@@ -1058,12 +1072,12 @@ describe('Role resolver', () => {
             ).toEqual(['GLOBAL', 'STORE']);
         });
 
-        it('deleting a Channel deletes the Roles its Store owns and the assignments in its Store', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-            const { deleteChannel } = await adminClient.query(deleteChannelDocument, {
+        it('deleting a Store deletes the Roles its Store owns and the assignments in its Store', async () => {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+            const { deleteStore } = await adminClient.query(deleteStoreDocument, {
                 id: ownedChannel.storeId,
             });
-            expect(deleteChannel.result).toBe(DeletionResult.DELETED);
+            expect(deleteStore.result).toBe(DeletionResult.DELETED);
 
             const { role } = await adminClient.query(getRoleOwnerDocument, { id: ownedRole.id });
             expect(role).toBeNull();
@@ -1093,7 +1107,7 @@ describe('Role resolver', () => {
         let storeRole: ResultOf<typeof createRoleDocument>['createRole'];
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             tagChannel = await createStore(adminClient, {
                 code: 'tag-channel',
@@ -1104,7 +1118,7 @@ describe('Role resolver', () => {
                 defaultShippingZoneId: 'T_1',
                 defaultTaxZoneId: 'T_1',
             });
-            adminClient.setChannelToken(tagChannel.token);
+            adminClient.setSalesChannelToken(tagChannel.token);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: { code: 'tag-store-role', description: '', permissions: [Permission.ReadOrder] },
             });
@@ -1113,23 +1127,23 @@ describe('Role resolver', () => {
 
         afterAll(async () => {
             // The Roles query below lists every Role, so leave none of these behind
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
             const { administrators } = await adminClient.query(getAdministratorsDocument);
             for (const admin of administrators.items.filter(
                 a =>
-                    a.emailAddress === 'channel-creator@test.com' ||
+                    a.emailAddress === 'store-creator@test.com' ||
                     a.emailAddress.startsWith('store-permission-'),
             )) {
                 await adminClient.query(deleteAdministratorDocument, { id: admin.id });
             }
             const { roles } = await adminClient.query(getRolesDocument);
             for (const role of roles.items.filter(
-                r => r.code === 'global-channel-creator' || /^global-(creator|updater|deleter)/.test(r.code),
+                r => r.code === 'global-store-creator' || /^global-(creator|updater|deleter)/.test(r.code),
             )) {
                 await adminClient.query(deleteRoleDocument, { id: role.id });
             }
-            await adminClient.query(deleteChannelDocument, { id: tagChannel.storeId });
+            await adminClient.query(deleteStoreDocument, { id: tagChannel.storeId });
         });
 
         it(
@@ -1200,32 +1214,32 @@ describe('Role resolver', () => {
         });
 
         it('a global Role may hold a global-only permission', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             const { createRole } = await adminClient.query(createRoleDocument, {
                 input: {
-                    code: 'global-channel-creator',
+                    code: 'global-store-creator',
                     description: '',
-                    permissions: [Permission.CreateChannel, Permission.ReadOrder],
+                    permissions: [Permission.CreateStore, Permission.ReadOrder],
                 },
             });
-            expect(createRole.permissions).toContain(Permission.CreateChannel);
+            expect(createRole.permissions).toContain(Permission.CreateStore);
         });
 
-        it('a Store admin holding CreateChannel at their Store cannot create a Channel', async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        it('a Store admin holding CreateStore at their Store cannot create a Store', async () => {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { roles } = await adminClient.query(getRolesDocument);
-            const channelCreator = roles.items.find(r => r.code === 'global-channel-creator')!;
+            const storeCreator = roles.items.find(r => r.code === 'global-store-creator')!;
             await adminClient.query(createAdministratorDocument, {
                 input: {
-                    firstName: 'Channel',
+                    firstName: 'Store',
                     lastName: 'Creator',
-                    emailAddress: 'channel-creator@test.com',
+                    emailAddress: 'store-creator@test.com',
                     password: 'test',
-                    roleAssignments: [{ roleId: channelCreator.id, scope: storeScope(tagChannel.storeId) }],
+                    roleAssignments: [{ roleId: storeCreator.id, scope: storeScope(tagChannel.storeId) }],
                 },
             });
-            adminClient.setChannelToken(tagChannel.token);
-            await adminClient.asUserWithCredentials('channel-creator@test.com', 'test');
+            adminClient.setSalesChannelToken(tagChannel.token);
+            await adminClient.asUserWithCredentials('store-creator@test.com', 'test');
 
             await assertThrowsWithMessage(async () => {
                 await createStore(adminClient, {
@@ -1240,15 +1254,15 @@ describe('Role resolver', () => {
             }, 'You are not currently authorized to perform this action')();
 
             await adminClient.asSuperAdmin();
-            const { channels } = await adminClient.query(getChannelsDocument);
-            expect(channels.items.map(c => c.code)).not.toContain('created-by-store-admin');
+            const { stores } = await adminClient.query(getStoresDocument);
+            expect(stores.items.map(c => c.code)).not.toContain('created-by-store-admin');
         });
 
-        describe('Store permissions on the Channel mutations', () => {
+        describe('Store permissions on the Store mutations', () => {
             let createdChannelId: string;
 
             async function loginAsGlobalHolder(permission: Permission, name: string) {
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
                 await adminClient.asSuperAdmin();
                 const { createRole } = await adminClient.query(createRoleDocument, {
                     input: { code: `global-${name}`, description: '', permissions: [permission] },
@@ -1345,7 +1359,7 @@ describe('Role resolver', () => {
         let globalRoleReader: FragmentOf<typeof administratorFragment>;
 
         beforeAll(async () => {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(GLOBAL_CONTEXT);
             await adminClient.asSuperAdmin();
 
             const hiddenRole = await adminClient.query(createRoleDocument, {
@@ -1406,7 +1420,7 @@ describe('Role resolver', () => {
 
         it('ReadRole in one Store lists the system Roles and the global Roles grantable there', async () => {
             await adminClient.asUserWithCredentials(storeRoleReader.emailAddress, 'test');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             // limited@test.com holds ReadRole (via RoleEditor) and ReadAdministrator in the
             // default Channel's Store only. A global Role is gated globally, so it is visible
@@ -1434,7 +1448,7 @@ describe('Role resolver', () => {
 
         it('a global ReadRole lists every Role, including those a Store owns', async () => {
             await adminClient.asUserWithCredentials(globalRoleReader.emailAddress, 'test');
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const expectedCodes = [
                 ROLE_EDITOR_ROLE_CODE,

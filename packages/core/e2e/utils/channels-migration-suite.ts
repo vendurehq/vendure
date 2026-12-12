@@ -1,8 +1,7 @@
 import { TEST_SETUP_TIMEOUT_MS } from '@tools/e2e/test-config';
-import { DEFAULT_CHANNEL_CODE } from '@vendure/common/lib/shared-constants';
 import {
     buildChannelsMigrationReport,
-    ChannelService,
+    StoreService,
     ChannelsMigrationOptions,
     ChannelsMigrationReport,
     ChannelsMigrationResult,
@@ -13,6 +12,7 @@ import {
     TransactionalConnection,
     VendureConfig,
 } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import { assertOrderStoresMigrated } from '@vendure/core/dist/migration-utils/v4_0_order_stores';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -51,7 +51,7 @@ function expectedOrdersByStore(fixture: FixtureDefinition): Record<string, numbe
     }
     const counts: Record<string, number> = {};
     for (const order of fixture.orders ?? []) {
-        const code = order.channel === DEFAULT ? DEFAULT_CHANNEL_CODE : order.channel;
+        const code = order.channel === DEFAULT ? V3_DEFAULT_CHANNEL_CODE : order.channel;
         counts[code] = (counts[code] ?? 0) + 1;
     }
     return counts;
@@ -147,7 +147,7 @@ export function channelsMigrationSuite(
                 );
                 await queryRunner.query(
                     `INSERT INTO ${esc('channel')} (${channelColumns.map(esc).join(', ')})
-                     SELECT ${copied.join(', ')} FROM ${esc('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+                     SELECT ${copied.join(', ')} FROM ${esc('channel')} WHERE ${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'`,
                 );
                 await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
                     'the Channel(s) "v3-late" have no Store',
@@ -206,7 +206,7 @@ export function channelsMigrationSuite(
                     // A Channel without a Store, which the Seller detection did not see, is the only one named
                     await queryRunner.query(
                         `INSERT INTO ${esc('channel')} (${channelColumns.map(esc).join(', ')})
-                         SELECT ${copied.join(', ')} FROM ${esc('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+                         SELECT ${copied.join(', ')} FROM ${esc('channel')} WHERE ${esc('code')} = '${V3_DEFAULT_CHANNEL_CODE}'`,
                     );
                     await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
                         'the Channel(s) "v3-late" have no Store, and the Seller detection has not recorded',
@@ -244,7 +244,7 @@ export function channelsMigrationSuite(
                 expect(removal.channelTables.kept).toContainEqual({ table: 'channel', reason: 'mapped' });
                 expect(removal.channelTables.kept.every(k => k.reason === 'mapped')).toBe(true);
                 // The server caches the Store mirror of each token
-                loaded.server.app.get(ChannelService).clearStoreCaches();
+                loaded.server.app.get(StoreService).clearStoreCaches();
 
                 expect(result.after).toEqual(preview.after);
                 // The prediction shares its choice of each Order's Store with the migration, so the

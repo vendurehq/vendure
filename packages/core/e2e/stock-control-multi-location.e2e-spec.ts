@@ -17,7 +17,6 @@ import {
     createFulfillmentDocument,
     getOrderDocument,
     getStockMovementDocument,
-    updateChannelDocument,
     updateProductVariantsDocument,
 } from './graphql/shared-definitions';
 import {
@@ -30,6 +29,7 @@ import {
     transitionToStateDocument,
     updatedOrderFragment,
 } from './graphql/shop-definitions';
+import { updateStoreDocument } from './utils/store-catalog-listing';
 
 describe('Stock control (multi-location)', () => {
     let defaultStockLocationId: string;
@@ -84,9 +84,7 @@ describe('Stock control (multi-location)', () => {
         await adminClient.asSuperAdmin();
 
         // #2908: the default for INHERIT is Channel.trackInventory, not GlobalSettings.
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', trackInventory: false },
-        });
+        await adminClient.query(updateStoreDocument, { input: { id: 'T_1', trackInventory: false } });
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

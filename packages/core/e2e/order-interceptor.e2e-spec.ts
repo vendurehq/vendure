@@ -12,12 +12,17 @@ import {
     WillAddItemToOrderInput,
     WillAdjustOrderLineInput,
 } from '@vendure/core';
-import { createErrorResultGuard, createTestEnvironment, ErrorResultGuard } from '@vendure/testing';
+import {
+    createErrorResultGuard,
+    createMarket,
+    createTestEnvironment,
+    ErrorResultGuard,
+} from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { ResultOf, graphql as shopGraphql } from './graphql/graphql-shop';
-import { updateChannelDocument, updateProductVariantsDocument } from './graphql/shared-definitions';
+import { updateProductVariantsDocument } from './graphql/shared-definitions';
 import {
     addItemToOrderDocument,
     adjustItemQuantityDocument,
@@ -332,8 +337,12 @@ describe('Order interceptor', () => {
     // A variant that cannot be bought is rejected before the Order is written to
     it('addItemsToOrder runs no interceptor and publishes no OrderLineEvent for an item that cannot be bought', async () => {
         await adminClient.asSuperAdmin();
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+        await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: currencyMarketCode(CurrencyCode.GBP),
+            currencyCode: CurrencyCode.GBP,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
         });
         // T_3 gets a GBP price; T_1 has a USD price only
         await adminClient.query(updateProductVariantsDocument, {
@@ -382,14 +391,12 @@ describe('Order interceptor', () => {
             ).toEqual([3]);
         } finally {
             subscription.unsubscribe();
-            // GBP stays: its Market has Orders now, so the Channel can't drop it
+            // GBP stays: its Market has Orders now, so it can't be deleted
         }
     });
 
     it('a Market change that leaves a line without a price publishes no OrderLineEvent and writes nothing', async () => {
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
-        });
+        // The GBP Market was created by the test above
         const events: OrderLineEvent[] = [];
         const subscription = server.app
             .get(EventBus)
@@ -422,7 +429,7 @@ describe('Order interceptor', () => {
             expect(activeOrder?.history.items.filter(i => i.type === 'ORDER_CURRENCY_UPDATED')).toEqual([]);
         } finally {
             subscription.unsubscribe();
-            // GBP stays: its Market has Orders now, so the Channel can't drop it
+            // GBP stays: its Market has Orders now, so it can't be deleted
         }
     });
     // The lines which removeUnpurchasable removes go through willRemoveItemFromOrder too

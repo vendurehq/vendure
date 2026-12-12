@@ -4,16 +4,16 @@ import { CurrencyCode, LanguageCode, Permission } from '@vendure/common/lib/gene
 import {
     CUSTOMER_ROLE_CODE,
     DEFAULT_APIKEY_HEADER_KEY,
-    DEFAULT_CHANNEL_CODE,
     DEFAULT_CHANNEL_TOKEN_KEY,
     ROLE_EDITOR_ROLE_CODE,
     SUPER_ADMIN_ROLE_CODE,
 } from '@vendure/common/lib/shared-constants';
 import { ConfigService, TransactionalConnection } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import {
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     probeVisibleOrders,
 } from '@vendure/testing';
 import path from 'path';
@@ -36,9 +36,18 @@ import {
     loadFixture,
     v3ChannelFixtures,
 } from './fixtures/v3-channels';
+import {
+    createFixtureAdministratorDocument as createAdministratorDocument,
+    createFixtureRoleDocument as createRoleDocument,
+    getFixtureMeScopesDocument,
+} from './fixtures/v3-channels/fixture-definitions';
+import {
+    withV3ChannelTables,
+    writeV3ChannelOfStore,
+    writeV3DefaultChannel,
+} from './fixtures/v3-channels/v3-channel-tables';
 import { graphql } from './graphql/graphql-admin';
 import { graphql as graphqlShop } from './graphql/graphql-shop';
-import { createAdministratorDocument, createRoleDocument, MeDocument } from './graphql/shared-definitions';
 import { fixturePlan } from './migration-rehearsal/rehearsal-suite';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import {
@@ -55,6 +64,12 @@ import { storeScope } from './utils/role-scope';
  */
 type PermissionSnapshot = Record<string, Record<string, string[]>>;
 
+/** The `scopes` of a `CurrentUser` */
+type Scopes = {
+    readonly global: readonly string[];
+    readonly stores: ReadonlyArray<{ readonly storeId: string; readonly permissions: readonly string[] }>;
+};
+
 // TODO: Remove this test file (and the migration helper it tests) once v4.0 has been stable
 // for a while.
 //
@@ -67,7 +82,8 @@ type PermissionSnapshot = Record<string, Record<string, string[]>>;
 // covered by the v3 fixtures suite below.
 describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", () => {
     const options = { defaultChannelAssignments: 'store' } as const;
-    const config = testConfig();
+    // The v3 `channel` table, which the legacy role tables and the API key probe read
+    const config = withV3ChannelTables(testConfig());
     config.authOptions.tokenMethod = ['bearer', 'api-key'];
     const { server, adminClient, shopClient } = createTestEnvironment(config);
     const adminApiUrl = () =>
@@ -104,6 +120,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);
         await adminClient.asSuperAdmin();
+        await writeV3DefaultChannel(server);
 
         channelB = await createChannel('channel-b');
         const channelC = await createChannel('channel-c');
@@ -130,7 +147,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         await createAdministrator(REVOKED_ON_V3, ordersGrants);
 
         // An API key can only be used on the channels it was created on
-        adminClient.setChannelToken(channelC.token);
+        adminClient.setSalesChannelToken(channelC.token);
         const { createApiKey } = await adminClient.query(createApiKeyDocument, {
             input: {
                 roleAssignments: catalogGrants,
@@ -138,17 +155,17 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
             },
         });
         apiKey = createApiKey.apiKey;
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         // Both customers are members of the default channel; the second also joins
         // channel-b with an authenticated request there.
         const { customers } = await adminClient.query(getCustomerEmailsDocument);
         customerEmails = customers.items.map(c => c.emailAddress);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         await shopClient.asUserWithCredentials(customerEmails[1], 'test');
-        shopClient.setChannelToken(channelB.token);
+        shopClient.setSalesChannelToken(channelB.token);
         await shopClient.query(shopMeDocument);
-        shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
         triplesBefore = await getTriples();
         permissionsBefore = await snapshotPermissions();
@@ -162,17 +179,25 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         await server.destroy();
     });
 
+    /** A Store, created in a global context, and the row of its Channel in the v3 `channel` table */
     async function createChannel(code: string) {
-        const { storeId, token } = await createStore(adminClient, {
-            code,
-            token: `${code}-token`,
-            defaultLanguageCode: LanguageCode.en,
-            currencyCode: CurrencyCode.GBP,
-            pricesIncludeTax: true,
-            defaultShippingZoneId: 'T_1',
-            defaultTaxZoneId: 'T_1',
-        });
-        return { id: storeId, token, code };
+        const previousToken = adminClient.getSalesChannelToken();
+        adminClient.setSalesChannelToken(null);
+        try {
+            const { storeId, token } = await createStore(adminClient, {
+                code,
+                token: `${code}-token`,
+                defaultLanguageCode: LanguageCode.en,
+                currencyCode: CurrencyCode.GBP,
+                pricesIncludeTax: true,
+                defaultShippingZoneId: 'T_1',
+                defaultTaxZoneId: 'T_1',
+            });
+            await writeV3ChannelOfStore(queryRunner.manager, storeId, { sellerId: 'T_1' });
+            return { id: storeId, token, code };
+        } finally {
+            adminClient.setSalesChannelToken(previousToken);
+        }
     }
 
     async function createRole(code: string, permissions: Permission[]) {
@@ -203,25 +228,25 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
     async function snapshotPermissions(): Promise<PermissionSnapshot> {
         await server.app.get(ConfigService).authOptions.sessionCacheStrategy.clear?.();
         const snapshot: PermissionSnapshot = {};
-        adminClient.setChannelToken(null);
+        adminClient.setSalesChannelToken(null);
         for (const identifier of ['superadmin', ...Object.values(ADMINS)]) {
             if (identifier === 'superadmin') {
                 await adminClient.asSuperAdmin();
             } else {
                 await adminClient.asUserWithCredentials(identifier, 'test');
             }
-            const { me } = await adminClient.query(MeDocument);
-            snapshot[identifier] = byChannel(me?.channels ?? []);
+            const { me } = await adminClient.query(getFixtureMeScopesDocument);
+            snapshot[identifier] = await byChannel(me?.scopes);
         }
         snapshot['api-key'] = await probeApiKeyPermissions();
         for (const emailAddress of customerEmails) {
             await shopClient.asUserWithCredentials(emailAddress, 'test');
-            shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { me } = await shopClient.query(shopMeDocument);
-            snapshot[emailAddress] = byChannel(me?.channels ?? []);
+            snapshot[emailAddress] = await byChannel(me?.scopes);
         }
         await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         return snapshot;
     }
 
@@ -262,18 +287,36 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         return result;
     }
 
-    function byChannel(channels: ReadonlyArray<{ code: string; permissions: readonly string[] }>) {
-        return Object.fromEntries(channels.map(c => [c.code, [...c.permissions].sort()]));
+    /**
+     * The permissions of a user in each Store, keyed by the code of the Store, which is its
+     * Channel's code: the global ones and those of the Store. Stores where the user holds nothing
+     * are left out, as v3 left out the Channels where the user held no Role.
+     */
+    async function byChannel(scopes: Scopes | undefined): Promise<Record<string, string[]>> {
+        const stores: Array<{ id: string | number; code: string }> = await queryRunner.query(
+            `SELECT ${esc('id')}, ${esc('code')} FROM ${esc('store')}`,
+        );
+        const result: Record<string, string[]> = {};
+        for (const store of stores) {
+            const permissions = new Set(scopes?.global ?? []);
+            scopes?.stores
+                .filter(s => String(s.storeId).replace(/^T_/, '') === String(store.id))
+                .forEach(s => s.permissions.forEach(p => permissions.add(p)));
+            if (permissions.size) {
+                result[store.code] = [...permissions].sort();
+            }
+        }
+        return result;
     }
 
     it('fixture: every administrator, the API key and every customer has permissions', () => {
         const orderPermissions = [Permission.Authenticated, Permission.ReadOrder, Permission.UpdateOrder];
         expect(permissionsBefore[ADMINS.orders]).toEqual({
-            [DEFAULT_CHANNEL_CODE]: orderPermissions,
+            [V3_DEFAULT_CHANNEL_CODE]: orderPermissions,
             'channel-b': orderPermissions,
         });
         expect(Object.keys(permissionsBefore[ADMINS.ordersAndCatalog]).sort()).toEqual([
-            DEFAULT_CHANNEL_CODE,
+            V3_DEFAULT_CHANNEL_CODE,
             'channel-b',
             'channel-c',
         ]);
@@ -281,10 +324,10 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
             'channel-c': [Permission.ReadCatalog],
         });
         expect(permissionsBefore[customerEmails[0]]).toEqual({
-            [DEFAULT_CHANNEL_CODE]: [Permission.Authenticated],
+            [V3_DEFAULT_CHANNEL_CODE]: [Permission.Authenticated],
         });
         expect(permissionsBefore[customerEmails[1]]).toEqual({
-            [DEFAULT_CHANNEL_CODE]: [Permission.Authenticated],
+            [V3_DEFAULT_CHANNEL_CODE]: [Permission.Authenticated],
             'channel-b': [Permission.Authenticated],
         });
     });
@@ -370,7 +413,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
                 { roleId: ordersRoleId, scope: storeScope(channelB.id) },
             ]);
 
-            expect(await getTriples()).toContain(`${ADDED_ON_V4} / orders / ${DEFAULT_CHANNEL_CODE}`);
+            expect(await getTriples()).toContain(`${ADDED_ON_V4} / orders / ${V3_DEFAULT_CHANNEL_CODE}`);
         });
 
         it('refuses to assign the legacy Customer role on v4', async () => {
@@ -403,7 +446,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         );
         triplesAfter = [
             ...triplesBefore.filter(t => !t.startsWith(`${REVOKED_ON_V3} /`)),
-            `${ADDED_ON_V4} / orders / ${DEFAULT_CHANNEL_CODE}`,
+            `${ADDED_ON_V4} / orders / ${V3_DEFAULT_CHANNEL_CODE}`,
             `${ADDED_ON_V4} / orders / channel-b`,
         ].sort();
 
@@ -421,10 +464,10 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
     it('customers hold Authenticated on their member channels only, without role assignments', async () => {
         const permissions = await snapshotPermissions();
         expect(permissions[customerEmails[0]]).toEqual({
-            [DEFAULT_CHANNEL_CODE]: [Permission.Authenticated],
+            [V3_DEFAULT_CHANNEL_CODE]: [Permission.Authenticated],
         });
         expect(permissions[customerEmails[1]]).toEqual({
-            [DEFAULT_CHANNEL_CODE]: [Permission.Authenticated],
+            [V3_DEFAULT_CHANNEL_CODE]: [Permission.Authenticated],
             'channel-b': [Permission.Authenticated],
         });
         const triples = await getTriples();
@@ -438,9 +481,8 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         ]);
 
         await createChannel('channel-d');
-        const { me } = await adminClient.query(MeDocument);
-        const channelD = me?.channels.find(c => c.code === 'channel-d');
-        expect(channelD?.permissions).toContain(Permission.SuperAdmin);
+        const { me } = await adminClient.query(getFixtureMeScopesDocument);
+        expect((await byChannel(me?.scopes))['channel-d']).toContain(Permission.SuperAdmin);
     });
 
     // The default Channel's grants become grants in its Store, so the Role CRUD holder keeps
@@ -450,16 +492,15 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         expect((await getTriples()).filter(t => t.includes(`/ ${ROLE_EDITOR_ROLE_CODE} /`))).toEqual([]);
 
         await adminClient.asUserWithCredentials(ADMINS.roleCrud, 'test');
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { me } = await adminClient.query(MeDocument);
-        const defaultChannel = me?.channels.find(c => c.code === DEFAULT_CHANNEL_CODE);
-        expect(defaultChannel?.permissions).toEqual(
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        const { me } = await adminClient.query(getFixtureMeScopesDocument);
+        expect((await byChannel(me?.scopes))[V3_DEFAULT_CHANNEL_CODE]).toEqual(
             expect.arrayContaining([Permission.CreateRole, Permission.UpdateRole, Permission.DeleteRole]),
         );
         const { createRole: createdStoreRole } = await adminClient.query(createRoleDocument, {
             input: { code: 'store-from-store-admin', description: '', permissions: [] },
         });
-        expect((await getRoleOwners())['store-from-store-admin']).toBe(DEFAULT_CHANNEL_CODE);
+        expect((await getRoleOwners())['store-from-store-admin']).toBe(V3_DEFAULT_CHANNEL_CODE);
         await adminClient.query(deleteRoleDocument, { id: createdStoreRole.id });
 
         await assertThrowsWithMessage(
@@ -474,7 +515,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
             'These permissions do not apply to a role owned by a Store',
         )();
 
-        adminClient.setChannelToken(channelB.token);
+        adminClient.setSalesChannelToken(channelB.token);
         await assertThrowsWithMessage(
             () =>
                 adminClient.query(createRoleDocument, {
@@ -484,7 +525,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
         )();
 
         await adminClient.asSuperAdmin();
-        adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     });
 
     it('is idempotent', async () => {
@@ -512,7 +553,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
 
         expect(await ensureRoleAssignmentDataMigrated(queryRunner, { synchronize: true })).toBe(true);
 
-        const defaultStore = ` / ${DEFAULT_CHANNEL_CODE}`;
+        const defaultStore = ` / ${V3_DEFAULT_CHANNEL_CODE}`;
         expect(await getTriples()).toEqual(
             triplesInStores
                 .map(t => (t.endsWith(defaultStore) ? t.slice(0, -defaultStore.length) + ` / ${GLOBAL}` : t))
@@ -537,7 +578,7 @@ describe("migrateRoleAssignmentData() with defaultChannelAssignments: 'store'", 
             { roleId: ordersRoleId, scope: storeScope('T_1') },
         ]);
 
-        expect(await getTriples()).toContain(`after-upgrade@test.com / orders / ${DEFAULT_CHANNEL_CODE}`);
+        expect(await getTriples()).toContain(`after-upgrade@test.com / orders / ${V3_DEFAULT_CHANNEL_CODE}`);
     });
 });
 
@@ -641,7 +682,7 @@ async function snapshotVisibleOrders(
         ...fixturePlan(fixture, loaded),
         apiKeys: {},
     });
-    loaded.adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+    loaded.adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     return Object.fromEntries(
         Object.entries(seen).map(([actor, view]) => [actor.replace(/^admin:/, ''), view]),
     );
@@ -694,9 +735,12 @@ const shopMeDocument = graphqlShop(`
     query ShopMeForMigration {
         me {
             identifier
-            channels {
-                code
-                permissions
+            scopes {
+                global
+                stores {
+                    storeId
+                    permissions
+                }
             }
         }
     }

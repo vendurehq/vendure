@@ -38,7 +38,7 @@ import {
     createStore,
     CreateStoreHelperInput,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     SimpleGraphQLClient,
 } from '@vendure/testing';
 import gql from 'graphql-tag';
@@ -63,7 +63,7 @@ const getIssuer = () => String(McpPlugin.options.oauth?.issuer);
 const AUTH_TOKEN_HEADER = 'vendure-auth-token';
 const SALES_CHANNEL_TOKEN_HEADER = 'vendure-sales-channel-token';
 // The carts of these tests are in the default Store, one of several, so an anonymous request names it
-const DEFAULT_SALES_CHANNEL = { headers: { [SALES_CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_CHANNEL_TOKEN } };
+const DEFAULT_SALES_CHANNEL = { headers: { [SALES_CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_SALES_CHANNEL_TOKEN } };
 
 /**
  * The fixture prices the shirt's Small, Medium and Large sizes at 500.00, 600.00 and 700.00 net,
@@ -712,7 +712,7 @@ describe('MCP built-in shop tools', () => {
         const requestContextService = server.app.get(RequestContextService);
         return requestContextService.create({
             apiType: 'shop',
-            channelOrToken: defaultSalesChannel.token,
+            salesChannelToken: defaultSalesChannel.token,
             currencyCode,
             session,
             isAuthorized: false,
@@ -1093,7 +1093,7 @@ describe('MCP built-in shop tools', () => {
                 method: 'POST',
                 headers: {
                     'content-type': 'application/json',
-                    [SALES_CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_CHANNEL_TOKEN,
+                    [SALES_CHANNEL_TOKEN_HEADER]: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
                 },
                 body: JSON.stringify({ query: 'query { activeMcpClientGrants { id } }' }),
             });

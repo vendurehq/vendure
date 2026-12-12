@@ -8,13 +8,15 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { migrateAssetTranslationData } from '../src/migration-utils/v3_6_asset_translations';
 
+import { withV3ChannelTables, writeV3DefaultChannel } from './fixtures/v3-channels/v3-channel-tables';
+
 // TODO: Remove this test file (and the migration helper it tests) once v3.6 has been stable
 // for a while. The migration is a one-time operation from the old `name` column on `asset`
 // to the new `asset_translation` table. Once all users have upgraded past v3.6, nobody will
 // ever run this migration again, and the test will only add maintenance overhead as the
 // schema evolves.
 describe('migrateAssetTranslationData()', () => {
-    const { server } = createTestEnvironment(testConfig());
+    const { server } = createTestEnvironment(withV3ChannelTables(testConfig()));
     let queryRunner: QueryRunner;
     let esc: (name: string) => string;
 
@@ -33,6 +35,8 @@ describe('migrateAssetTranslationData()', () => {
             customerCount: 1,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
         });
+        // The v3 `channel` table, with the default Channel of the first Store
+        await writeV3DefaultChannel(server);
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);

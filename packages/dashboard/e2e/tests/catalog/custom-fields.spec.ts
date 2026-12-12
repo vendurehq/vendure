@@ -1,5 +1,6 @@
 import { type Locator, type Page, expect, test } from '@playwright/test';
 
+import { DEFAULT_STORE_SALES_CHANNEL_TOKEN } from '../../constants.js';
 import { BaseDetailPage } from '../../page-objects/detail-page.base.js';
 import { BaseListPage } from '../../page-objects/list-page.base.js';
 import { withOwnSession } from '../../utils/own-session.js';
@@ -676,7 +677,10 @@ test.describe('Store-scoped custom fields', () => {
     let storeId = '';
     let productId = '';
 
-    const readNote = async (client: VendureAdminClient, salesChannelToken?: string) =>
+    const readNote = async (
+        client: VendureAdminClient,
+        salesChannelToken = DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+    ) =>
         (
             await client.gql(
                 `query ($id: ID!) { product(id: $id) { customFields { storeNote } } }`,
@@ -721,9 +725,11 @@ test.describe('Store-scoped custom fields', () => {
         const page = await browser.newPage();
         const client = new VendureAdminClient(page);
         await client.login();
-        await client.gql(`mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`, {
-            input: { id: productId, customFields: { storeNote: null } },
-        });
+        await client.gql(
+            `mutation ($input: UpdateProductInput!) { updateProduct(input: $input) { id } }`,
+            { input: { id: productId, customFields: { storeNote: null } } },
+            DEFAULT_STORE_SALES_CHANNEL_TOKEN,
+        );
         await client.deleteStore(storeId);
         await page.close();
     });
@@ -737,7 +743,7 @@ test.describe('Store-scoped custom fields', () => {
             const noteItem = dp.formItem('Store Note');
             const noteInput = noteItem.getByRole('textbox');
             await expect(noteItem.getByTestId('store-scoped-hint')).toHaveText(
-                'Applies to Default channel only. Each Store has its own value.',
+                'Applies to default-store only. Each Store has its own value.',
             );
             await expect(noteInput).toHaveValue('');
 

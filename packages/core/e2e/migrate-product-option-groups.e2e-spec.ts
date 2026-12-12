@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { migrateProductOptionGroupData } from '../src/migration-utils/v3_6_shared_option_groups';
 
+import { withV3ChannelTables, writeV3DefaultChannel } from './fixtures/v3-channels/v3-channel-tables';
 import {
     restoreCatalogAssignmentsFromV3Tables,
     rewindCatalogAssignmentsToV3Tables,
@@ -19,7 +20,7 @@ import {
 // ManyToMany join table. Once all users have upgraded past v3.6, nobody will ever run this
 // migration again, and the test will only add maintenance overhead as the schema evolves.
 describe('migrateProductOptionGroupData()', () => {
-    const { server } = createTestEnvironment(testConfig());
+    const { server } = createTestEnvironment(withV3ChannelTables(testConfig()));
     let queryRunner: QueryRunner;
     let esc: (name: string) => string;
 
@@ -36,6 +37,8 @@ describe('migrateProductOptionGroupData()', () => {
             customerCount: 1,
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
         });
+        // The v3 `channel` table, with the default Channel of the first Store
+        await writeV3DefaultChannel(server);
         const rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();
         esc = (name: string) => rawConnection.driver.escape(name);

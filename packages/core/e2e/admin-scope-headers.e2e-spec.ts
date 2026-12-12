@@ -863,8 +863,8 @@ describe('Admin API Store and Seller headers', () => {
             ).createProduct.id;
             adminClient.setStoreHeader(undefined);
 
-            // Rows of the Seller Acme, created in the default Store
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            // Rows of the Seller Acme, created in a global context
+            adminClient.setChannelToken(null);
             const acmeOwner = { kind: OwnerKind.SELLER, sellerId: m.acme.id };
             rows.sellerPromotionId = (
                 await adminClient.query(createPromotionForReadsDocument, {
@@ -1150,7 +1150,8 @@ describe('Admin API Store and Seller headers', () => {
 
             beforeAll(async () => {
                 await adminClient.asSuperAdmin();
-                adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+                // A global Facet is created in a global context
+                adminClient.setChannelToken(null);
                 adminClient.setSellerHeader(undefined);
                 adminClient.setStoreHeader(undefined);
                 const { createFacet: globalFacet } = await adminClient.query(createFacetDocument, {
@@ -1291,7 +1292,7 @@ describe('Admin API Store and Seller headers', () => {
 
         it('a global admin outside a Seller context still reads every row', async () => {
             await adminClient.asSuperAdmin();
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setChannelToken(null);
             const { orders, listings } = await adminClient.query(sellerReadsDocument);
             const orderIds = orders.items.map((o: { id: string }) => o.id);
             expect(orderIds).toEqual(expect.arrayContaining([rows.storeOrderId, rows.otherSellerOrderId]));

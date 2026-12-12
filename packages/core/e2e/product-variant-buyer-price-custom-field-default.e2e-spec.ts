@@ -85,7 +85,7 @@ describe('The buyerPrice and buyerPrices queries with an OrderLine custom field 
         }),
     );
     let variantIds: string[];
-    let channelPrice: number;
+    let listPrice: number;
 
     beforeAll(async () => {
         await server.init({
@@ -96,7 +96,7 @@ describe('The buyerPrice and buyerPrices queries with an OrderLine custom field 
         await adminClient.asSuperAdmin();
         const { product } = await shopClient.query(getVariantsDocument, { id: 'T_1' });
         variantIds = product!.variants.map(v => v.id);
-        channelPrice = product!.variants[0].price;
+        listPrice = product!.variants[0].price;
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -129,7 +129,7 @@ describe('The buyerPrice and buyerPrices queries with an OrderLine custom field 
         });
         const unitPrice = await addItemAndGetUnitPrice(variantIds[0]);
 
-        expect(unitPrice).toBe(channelPrice * BOX_SIZE);
+        expect(unitPrice).toBe(listPrice * BOX_SIZE);
         expect(buyerPrice!.price).toBe(unitPrice);
         expect(buyerPrices.map(result => result!.price)).toEqual([unitPrice, unitPrice]);
     });

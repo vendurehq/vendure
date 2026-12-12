@@ -553,7 +553,7 @@ test.describe('bulk Store actions in the product list', () => {
                     ]),
                 );
                 expect(byCode.get(storeCode)).toBe('PAUSED');
-                expect(byCode.get('__default_channel__')).toBe('LISTED');
+                expect(byCode.get('default-store')).toBe('LISTED');
             } finally {
                 await close();
             }

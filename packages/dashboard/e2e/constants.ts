@@ -17,3 +17,9 @@ const { vendurePort, vitePort } = getDashboardE2ePorts(await leaseE2eSlot());
 export const VENDURE_PORT = Number(process.env.E2E_VENDURE_PORT) || vendurePort;
 /** The port of the Vite preview server that serves the dashboard. `VITE_TEST_PORT` overrides it. */
 export const VITE_PORT = Number(process.env.VITE_TEST_PORT) || vitePort;
+
+/**
+ * The SalesChannel token of the default Store, from the e2e config. A request which names no Store
+ * is global once the tests have added Stores, so a request about Orders or other Store data sends it.
+ */
+export const DEFAULT_STORE_SALES_CHANNEL_TOKEN = 'e2e-default-channel';

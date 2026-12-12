@@ -9,7 +9,7 @@ import { createSellerChannel } from '../../utils/seller-channel';
 import { getPaymentMethodsDocument } from './fixture-definitions';
 import { catalogAndOrderReader, orderAdmin } from './permissions';
 import { DEFAULT, FixtureDefinition } from './types';
-import { addV3ChannelRow } from './v3-channel-rows';
+import { addV3ChannelRow } from './v3-channel-tables';
 
 /**
  * Uses the multivendor example plugin of the dev-server. "bobs-parts" is a pure seller, and
@@ -38,7 +38,12 @@ export const multivendor: FixtureDefinition = {
             const registerNewSeller = registered as { id: string };
             // The v3 plugin sold through a Channel of each Seller, and granted the Seller's admin
             // its Role there. The v4 plugin grants the Role on the Seller instead.
-            const sellerChannel = await createSellerChannel(adminClient, code, registerNewSeller.id);
+            const sellerChannel = await createSellerChannel(
+                adminClient,
+                connection,
+                code,
+                registerNewSeller.id,
+            );
             const { administrators, roles } = await adminClient.query(sellerAdminDocument, {
                 emailAddress,
                 roleCode: `${code}-admin`,

@@ -19,7 +19,7 @@ import {
     createErrorResultGuard,
     createStore,
     createTestEnvironment,
-    E2E_DEFAULT_CHANNEL_TOKEN,
+    E2E_DEFAULT_SALES_CHANNEL_TOKEN,
     ErrorResultGuard,
 } from '@vendure/testing';
 import path from 'path';
@@ -94,8 +94,8 @@ describe('PaymentMethod resolver', () => {
         });
         await adminClient.asSuperAdmin();
         // With several Stores, a request names its Store: the default one, unless a test names another
-        adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        shopClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
+        shopClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {
@@ -343,16 +343,16 @@ describe('PaymentMethod resolver', () => {
         });
     });
 
-    describe('channels', () => {
-        const SECOND_CHANNEL_TOKEN = 'SECOND_CHANNEL_TOKEN';
-        const THIRD_CHANNEL_TOKEN = 'THIRD_CHANNEL_TOKEN';
+    describe('Stores', () => {
+        const SECOND_STORE_TOKEN = 'SECOND_STORE_TOKEN';
+        const THIRD_STORE_TOKEN = 'THIRD_STORE_TOKEN';
 
         let secondStoreId: string;
 
         beforeAll(async () => {
             ({ storeId: secondStoreId } = await createStore(adminClient, {
-                code: 'second-channel',
-                token: SECOND_CHANNEL_TOKEN,
+                code: 'second-store',
+                token: SECOND_STORE_TOKEN,
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.GBP,
                 pricesIncludeTax: true,
@@ -360,8 +360,8 @@ describe('PaymentMethod resolver', () => {
                 defaultTaxZoneId: 'T_1',
             }));
             await createStore(adminClient, {
-                code: 'third-channel',
-                token: THIRD_CHANNEL_TOKEN,
+                code: 'third-store',
+                token: THIRD_STORE_TOKEN,
                 defaultLanguageCode: LanguageCode.en,
                 currencyCode: CurrencyCode.GBP,
                 pricesIncludeTax: true,
@@ -370,11 +370,11 @@ describe('PaymentMethod resolver', () => {
             });
         });
 
-        it('creates a PaymentMethod in channel2', async () => {
-            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+        it('creates a PaymentMethod in the second Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             const { createPaymentMethod } = await adminClient.query(createPaymentMethodDocument, {
                 input: {
-                    code: 'channel-2-method',
+                    code: 'second-store-method',
                     enabled: true,
                     handler: {
                         code: dummyPaymentHandler.code,
@@ -383,50 +383,62 @@ describe('PaymentMethod resolver', () => {
                     translations: [
                         {
                             languageCode: LanguageCode.en,
-                            name: 'Channel 2 method',
+                            name: 'Second Store method',
                             description: 'This is a test payment method',
                         },
                     ],
                 },
             });
 
-            expect(createPaymentMethod.code).toBe('channel-2-method');
+            expect(createPaymentMethod.code).toBe('second-store-method');
         });
 
-        it('method is listed in channel2', async () => {
-            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+        it('method is listed in the second Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             const { paymentMethods } = await adminClient.query(getPaymentMethodListDocument);
 
             expect(paymentMethods.totalItems).toBe(1);
-            expect(paymentMethods.items[0].code).toBe('channel-2-method');
+            expect(paymentMethods.items[0].code).toBe('second-store-method');
         });
 
-        it('method is not listed in channel3', async () => {
-            adminClient.setSalesChannelToken(THIRD_CHANNEL_TOKEN);
+        it('method is not listed in the third Store', async () => {
+            adminClient.setSalesChannelToken(THIRD_STORE_TOKEN);
             const { paymentMethods } = await adminClient.query(getPaymentMethodListDocument);
 
             expect(paymentMethods.totalItems).toBe(0);
         });
 
-        it('method is listed in default Store', async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        it('method is not listed in the default Store', async () => {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { paymentMethods } = await adminClient.query(getPaymentMethodListDocument);
 
-            expect(paymentMethods.totalItems).toBe(4);
+            expect(paymentMethods.totalItems).toBe(3);
             expect(paymentMethods.items.map(i => i.code).sort()).toEqual([
-                'channel-2-method',
                 'disabled-method',
                 'no-checks',
                 'price-check',
             ]);
         });
 
+        it('method is listed in a global context', async () => {
+            adminClient.setSalesChannelToken(null);
+            const { paymentMethods } = await adminClient.query(getPaymentMethodListDocument);
+
+            expect(paymentMethods.totalItems).toBe(4);
+            expect(paymentMethods.items.map(i => i.code).sort()).toEqual([
+                'disabled-method',
+                'no-checks',
+                'price-check',
+                'second-store-method',
+            ]);
+        });
+
         // A Store's eligible methods are only those it owns.
-        it('eligible payment and shipping methods are only those of the channel', async () => {
-            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+        it('eligible payment and shipping methods are only those of the Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             await adminClient.query(createShippingMethodDocument, {
                 input: {
-                    code: 'channel-2-shipping',
+                    code: 'second-store-shipping',
                     fulfillmentHandler: manualFulfillmentHandler.code,
                     checker: { code: defaultShippingEligibilityChecker.code, arguments: [] },
                     calculator: {
@@ -438,26 +450,26 @@ describe('PaymentMethod resolver', () => {
                         ],
                     },
                     translations: [
-                        { languageCode: LanguageCode.en, name: 'Channel 2 shipping', description: '' },
+                        { languageCode: LanguageCode.en, name: 'Second Store shipping', description: '' },
                     ],
                 },
             });
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const ctxFor = (token: string) =>
-                server.app.get(RequestContextService).create({ apiType: 'shop', channelOrToken: token });
+                server.app.get(RequestContextService).create({ apiType: 'shop', salesChannelToken: token });
             const paymentMethodService = server.app.get(PaymentMethodService);
             const shippingMethodService = server.app.get(ShippingMethodService);
 
-            const secondCtx = await ctxFor(SECOND_CHANNEL_TOKEN);
+            const secondCtx = await ctxFor(SECOND_STORE_TOKEN);
             const eligiblePayment = await paymentMethodService.getEligiblePaymentMethods(
                 secondCtx,
                 new Order({}),
             );
-            expect(eligiblePayment.map(m => m.code)).toEqual(['channel-2-method']);
+            expect(eligiblePayment.map(m => m.code)).toEqual(['second-store-method']);
             const activeShipping = await shippingMethodService.getActiveShippingMethods(secondCtx);
-            expect(activeShipping.map(m => m.code)).toEqual(['channel-2-shipping']);
+            expect(activeShipping.map(m => m.code)).toEqual(['second-store-shipping']);
 
-            const thirdCtx = await ctxFor(THIRD_CHANNEL_TOKEN);
+            const thirdCtx = await ctxFor(THIRD_STORE_TOKEN);
             expect(await paymentMethodService.getEligiblePaymentMethods(thirdCtx, new Order({}))).toEqual([]);
             expect(await shippingMethodService.getActiveShippingMethods(thirdCtx)).toEqual([]);
 
@@ -465,12 +477,12 @@ describe('PaymentMethod resolver', () => {
             const paymentMethod = await server.app
                 .get(TransactionalConnection)
                 .getRepository(secondCtx, PaymentMethod)
-                .findOneOrFail({ where: { code: 'channel-2-method' } });
+                .findOneOrFail({ where: { code: 'second-store-method' } });
             expect(String(paymentMethod.ownerStoreId)).toBe(secondStoreId.replace('T_', ''));
         });
 
-        it('delete from channel', async () => {
-            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+        it('delete from the Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             const { paymentMethods } = await adminClient.query(getPaymentMethodListDocument);
 
             expect(paymentMethods.totalItems).toBe(1);
@@ -481,21 +493,21 @@ describe('PaymentMethod resolver', () => {
 
             expect(deletePaymentMethod.result).toBe(DeletionResult.DELETED);
 
-            const { paymentMethods: checkChannel } = await adminClient.query(getPaymentMethodListDocument);
-            expect(checkChannel.totalItems).toBe(0);
+            const { paymentMethods: checkStore } = await adminClient.query(getPaymentMethodListDocument);
+            expect(checkStore.totalItems).toBe(0);
 
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             const { paymentMethods: checkDefault } = await adminClient.query(getPaymentMethodListDocument);
             // The method's owner Store is the second Store, so deleting it there deletes it for good
             expect(checkDefault.totalItems).toBe(3);
         });
 
         // The method's owner Store decides where it is used, so `force` has no effect
-        it('delete from default Store deletes a method of another Store', async () => {
-            adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+        it('delete from a global context deletes a method of another Store', async () => {
+            adminClient.setSalesChannelToken(SECOND_STORE_TOKEN);
             const { createPaymentMethod } = await adminClient.query(createPaymentMethodDocument, {
                 input: {
-                    code: 'channel-2-method2',
+                    code: 'second-store-method2',
                     enabled: true,
                     handler: {
                         code: dummyPaymentHandler.code,
@@ -504,19 +516,20 @@ describe('PaymentMethod resolver', () => {
                     translations: [
                         {
                             languageCode: LanguageCode.en,
-                            name: 'Channel 2 method 2',
+                            name: 'Second Store method 2',
                             description: 'This is a test payment method',
                         },
                     ],
                 },
             });
 
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(null);
             const { deletePaymentMethod } = await adminClient.query(deletePaymentMethodDocument, {
                 id: createPaymentMethod.id,
             });
 
             expect(deletePaymentMethod.result).toBe(DeletionResult.DELETED);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
 
             const { paymentMethods } = await adminClient.query(getPaymentMethodListDocument);
             expect(paymentMethods.totalItems).toBe(3);
@@ -625,14 +638,14 @@ describe('PaymentMethod resolver', () => {
     });
 
     describe('cross-Store update protection', () => {
-        const CHANNEL_A_TOKEN = 'CROSS_CHANNEL_A_TOKEN';
-        const CHANNEL_B_TOKEN = 'CROSS_CHANNEL_B_TOKEN';
+        const STORE_A_TOKEN = 'CROSS_STORE_A_TOKEN';
+        const STORE_B_TOKEN = 'CROSS_STORE_B_TOKEN';
 
         beforeAll(async () => {
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
             for (const [code, token] of [
-                ['cross-Store-a', CHANNEL_A_TOKEN],
-                ['cross-Store-b', CHANNEL_B_TOKEN],
+                ['cross-Store-a', STORE_A_TOKEN],
+                ['cross-Store-b', STORE_B_TOKEN],
             ]) {
                 await createStore(adminClient, {
                     code,
@@ -647,9 +660,9 @@ describe('PaymentMethod resolver', () => {
         });
 
         // updatePaymentMethod must not modify a PaymentMethod that does not belong to the
-        // active channel.
+        // active Store.
         it('cannot update a PaymentMethod belonging to another Store', async () => {
-            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             const { createPaymentMethod } = await adminClient.query(createPaymentMethodDocument, {
                 input: {
                     code: 'cross-Store-target',
@@ -661,7 +674,7 @@ describe('PaymentMethod resolver', () => {
                     translations: [
                         {
                             languageCode: LanguageCode.en,
-                            name: 'Cross channel target',
+                            name: 'Cross Store target',
                             description: 'original description',
                         },
                     ],
@@ -669,8 +682,8 @@ describe('PaymentMethod resolver', () => {
             });
             const targetId = createPaymentMethod.id;
 
-            // channel-b does not contain this method; attempting the update from there must fail.
-            adminClient.setSalesChannelToken(CHANNEL_B_TOKEN);
+            // Store B does not contain this method; attempting the update from there must fail.
+            adminClient.setSalesChannelToken(STORE_B_TOKEN);
             await expect(
                 adminClient.query(updatePaymentMethodDocument, {
                     input: {
@@ -683,14 +696,14 @@ describe('PaymentMethod resolver', () => {
                 }),
             ).rejects.toThrow(/No PaymentMethod with the id .* could be found/);
 
-            // The method in channel-a must be completely unchanged — the write must not commit.
-            adminClient.setSalesChannelToken(CHANNEL_A_TOKEN);
+            // The method in Store A must be completely unchanged — the write must not commit.
+            adminClient.setSalesChannelToken(STORE_A_TOKEN);
             const { paymentMethod } = await adminClient.query(getPaymentMethodDocument, { id: targetId });
             expect(paymentMethod?.enabled).toBe(true);
-            expect(paymentMethod?.name).toBe('Cross channel target');
+            expect(paymentMethod?.name).toBe('Cross Store target');
             expect(paymentMethod?.description).toBe('original description');
 
-            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         });
     });
 });

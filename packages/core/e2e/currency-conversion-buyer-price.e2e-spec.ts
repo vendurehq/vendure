@@ -9,7 +9,7 @@ import {
     FixedExchangeRateProvider,
     mergeConfig,
 } from '@vendure/core';
-import { createTestEnvironment } from '@vendure/testing';
+import { createMarket, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -19,13 +19,33 @@ import {
     addManualPaymentDocument,
     adminTransitionToStateDocument,
     getCustomerListDocument,
-    updateChannelDocument,
 } from './graphql/shared-definitions';
-import { inCurrencyMarket } from './utils/currency-market';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
+import { updateDefaultMarket, updateMarketDocument } from './utils/store-catalog-listing';
 
 const updateVariantsDocument = adminGraphql(`
     mutation SetCurrencyPrices($input: [UpdateProductVariantInput!]!) {
         updateProductVariants(input: $input) {
+            id
+        }
+    }
+`);
+
+const priceListsDocument = adminGraphql(`
+    query ConvertedPriceLists {
+        priceLists {
+            items {
+                id
+                code
+                isBase
+            }
+        }
+    }
+`);
+
+const updatePriceListDocument = adminGraphql(`
+    mutation SetConvertedPriceListTax($input: UpdatePriceListInput!) {
+        updatePriceList(input: $input) {
             id
         }
     }
@@ -153,6 +173,8 @@ describe('CurrencyConversionBuyerPriceLayer', () => {
         }),
     );
 
+    const marketIds = new Map<CurrencyCode, string>();
+
     beforeAll(async () => {
         await server.init({
             initialData,
@@ -160,17 +182,17 @@ describe('CurrencyConversionBuyerPriceLayer', () => {
             customerCount: 1,
         });
         await adminClient.asSuperAdmin();
-        await adminClient.query(updateChannelDocument, {
-            input: {
-                id: 'T_1',
-                availableCurrencyCodes: [
-                    CurrencyCode.USD,
-                    CurrencyCode.EUR,
-                    CurrencyCode.CHF,
-                    CurrencyCode.GBP,
-                ],
-            },
-        });
+        // A Market has one currency, so each extra currency is a Market of the default Store
+        for (const currencyCode of [CurrencyCode.EUR, CurrencyCode.CHF, CurrencyCode.GBP]) {
+            const market = await createMarket(adminClient, {
+                storeId: 'T_1',
+                code: currencyMarketCode(currencyCode),
+                currencyCode,
+                defaultTaxZoneId: 'T_2',
+                defaultShippingZoneId: 'T_2',
+            });
+            marketIds.set(currencyCode, market.id);
+        }
         await adminClient.query(updateVariantsDocument, {
             input: [
                 { id: 'T_1', prices: [{ currencyCode: CurrencyCode.EUR, price: 1001 }] },
@@ -251,7 +273,20 @@ describe('CurrencyConversionBuyerPriceLayer', () => {
     });
 
     it('uses the new tax Zone when modifyOrder changes the shipping address', async () => {
-        await adminClient.query(updateChannelDocument, { input: { id: 'T_1', pricesIncludeTax: true } });
+        // The prices include tax in every Market of the Store
+        await updateDefaultMarket(adminClient, 'T_1', { pricesIncludeTax: true });
+        for (const marketId of marketIds.values()) {
+            await adminClient.query(updateMarketDocument, {
+                input: { id: marketId, pricesIncludeTax: true },
+            });
+        }
+        // The prices of the variants are set in the global default lists, which have their own setting
+        const { priceLists } = await adminClient.query(priceListsDocument);
+        for (const list of priceLists.items.filter(l => !l.isBase)) {
+            await adminClient.query(updatePriceListDocument, {
+                input: { id: list.id, pricesIncludeTax: true },
+            });
+        }
         // With tax-inclusive prices, taking the tax out before the conversion rounds differently
         await adminClient.query(updateVariantsDocument, {
             input: [{ id: 'T_1', prices: [{ currencyCode: CurrencyCode.EUR, price: 1010 }] }],

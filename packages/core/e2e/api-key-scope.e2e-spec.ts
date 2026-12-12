@@ -229,7 +229,8 @@ describe('API-key scope', () => {
         const globalManager = { emailAddress: 'scope-global-manager@test.com', password: 'test' };
 
         beforeAll(async () => {
-            adminClient.setChannelToken(DEFAULT_TOKEN);
+            // Roles with a global scope are assigned in a global context
+            adminClient.setChannelToken(null);
             await adminClient.asSuperAdmin();
             const { createRole: readRole } = await adminClient.query(CREATE_ROLE, {
                 input: { code: 'key-reader', description: '', permissions: [Permission.ReadApiKey] },
@@ -325,7 +326,7 @@ describe('API-key scope', () => {
         });
 
         it('enforces UpdateApiKey at target scopes in deprecated updateApiKey(roleIds)', async () => {
-            adminClient.setChannelToken(DEFAULT_TOKEN);
+            adminClient.setChannelToken(null);
             await adminClient.asSuperAdmin();
             const { createRole: keyReaderRole } = await adminClient.query(CREATE_ROLE, {
                 input: {

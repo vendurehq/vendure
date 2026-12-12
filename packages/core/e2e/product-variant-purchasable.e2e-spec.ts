@@ -1,15 +1,23 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, GlobalFlag } from '@vendure/common/lib/generated-types';
-import { createTestEnvironment } from '@vendure/testing';
+import { createMarket, createTestEnvironment } from '@vendure/testing';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { graphql as adminGraphql } from './graphql/graphql-admin';
 import { graphql as shopGraphql } from './graphql/graphql-shop';
-import { updateChannelDocument, updateProductVariantsDocument } from './graphql/shared-definitions';
+import { updateProductVariantsDocument } from './graphql/shared-definitions';
 import { addItemToOrderDocument, getActiveOrderDocument } from './graphql/shop-definitions';
-import { inCurrencyMarket } from './utils/currency-market';
+import { currencyMarketCode, inCurrencyMarket } from './utils/currency-market';
+
+const deleteMarketDocument = adminGraphql(`
+    mutation DeleteMarketForPurchasable($id: ID!) {
+        deleteMarket(id: $id) {
+            result
+        }
+    }
+`);
 
 const adminPurchasableDocument = adminGraphql(`
     query GetAdminPurchasable($id: ID!) {
@@ -106,8 +114,12 @@ describe('ProductVariant.purchasable', () => {
     });
 
     it('gives PRICE_MISSING in the Admin API for a variant with no price in the currency', async () => {
-        await adminClient.query(updateChannelDocument, {
-            input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD, CurrencyCode.GBP] },
+        const gbpMarket = await createMarket(adminClient, {
+            storeId: 'T_1',
+            code: currencyMarketCode(CurrencyCode.GBP),
+            currencyCode: CurrencyCode.GBP,
+            defaultTaxZoneId: 'T_1',
+            defaultShippingZoneId: 'T_1',
         });
         try {
             expect(await adminPurchasable('T_1', CurrencyCode.GBP)).toEqual({
@@ -117,9 +129,7 @@ describe('ProductVariant.purchasable', () => {
                 purchasable: { isPurchasable: false, reason: 'PRICE_MISSING' },
             });
         } finally {
-            await adminClient.query(updateChannelDocument, {
-                input: { id: 'T_1', availableCurrencyCodes: [CurrencyCode.USD] },
-            });
+            await adminClient.query(deleteMarketDocument, { id: gbpMarket.id });
         }
     });
 
@@ -169,7 +179,7 @@ describe('ProductVariant.purchasable', () => {
 
         expect(addItemToDraftOrder).toEqual({
             errorCode: 'VARIANT_NOT_PURCHASABLE_ERROR',
-            message: 'The ProductVariant cannot be bought: it is not enabled in this Channel',
+            message: 'The ProductVariant cannot be bought: it is not enabled in this Store',
             productVariantId: 'T_3',
             reason: 'NOT_LISTED',
         });

@@ -416,7 +416,8 @@ describe('Listing', () => {
 
     // A new variant is listed wherever its Product is. Every ListingEvent of the create says so.
     it('a new variant gets created ListingEvents in each Store of its Product', async () => {
-        asStore(E2E_DEFAULT_CHANNEL_TOKEN);
+        // A Product created in a global context is global: no Store owns it
+        adminClient.setSalesChannelToken(null);
         const { createProduct } = await adminClient.query(createProductDocument, {
             input: {
                 translations: [
@@ -431,6 +432,8 @@ describe('Listing', () => {
                 status: StoreListingStatus.LISTED,
             },
         });
+        // A global context has no currency, so a Store creates the variant
+        asStore(E2E_DEFAULT_CHANNEL_TOKEN);
         const { createProductVariants } = await adminClient.query(createProductVariantsDocument, {
             input: [
                 {
@@ -487,17 +490,16 @@ describe('Listing', () => {
             ],
         });
         const variantId = (createProductVariants[0] as { id: string }).id;
-        // Created with a Listing in the active Store and in the default one
-        expect((await eventsFor(variantId, 2)).map(e => e.store).sort()).toEqual(
-            [String(numericId(selectedStoreId)), '1'].sort(),
-        );
+        // Created with a Listing in the active Store, which owns the Product
+        expect((await eventsFor(variantId, 1)).map(e => e.store)).toEqual([
+            String(numericId(selectedStoreId)),
+        ]);
         expect(
             events
                 .filter(e => String(e.productVariant.id) === String(numericId(variantId)))
                 .map(e => e.variantCreated),
-        ).toEqual([true, true]);
-        expect((await eventsFor(variantId, 2)).map(e => e.status)).toEqual([
-            { before: null, after: ListingStatus.APPROVED },
+        ).toEqual([true]);
+        expect((await eventsFor(variantId, 1)).map(e => e.status)).toEqual([
             { before: null, after: ListingStatus.APPROVED },
         ]);
         await listings().delete({

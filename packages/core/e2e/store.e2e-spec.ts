@@ -173,17 +173,6 @@ const createCustomerPoolDocument = graphql(`
     }
 `);
 
-const channelDocument = graphql(`
-    query ChannelOfStore($id: ID!) {
-        channel(id: $id) {
-            id
-            code
-            token
-            defaultCurrencyCode
-        }
-    }
-`);
-
 const shopActiveEnvironmentDocument = shopGraphql(`
     query ShopActiveEnvironment {
         activeStore {
@@ -275,6 +264,7 @@ describe('Store Admin API', () => {
 
         storeA = await createStore(adminClient, { code: 'store-a' });
         storeB = await createStore(adminClient, { code: 'store-b', currencyCode: CurrencyCode.EUR });
+        adminClient.setSalesChannelToken(null);
         await createMarket(adminClient, {
             storeId: storeB.storeId,
             code: 'ch',
@@ -391,9 +381,6 @@ describe('Store Admin API', () => {
                 defaultMarket: { code: 'new-store', currencyCode: CurrencyCode.GBP },
                 defaultSalesChannel: { token: 'new-store-token' },
             });
-            // The Store is the mirror of a Channel with its id
-            const { channel } = await adminClient.query(channelDocument, { id: store.id });
-            expect(channel).toMatchObject({ code: 'new-store', token: 'new-store-token' });
         });
 
         it('defaults to the SELECTED global catalog and the default pool', async () => {
@@ -444,7 +431,7 @@ describe('Store Admin API', () => {
             expect(withSalesChannels?.salesChannels.items).toEqual([{ token: storeB.token }]);
         });
 
-        it('updates a Store through its Channel', async () => {
+        it('updates a Store with its default SalesChannel', async () => {
             const { updateStore } = await adminClient.query(updateStoreDocument, {
                 input: {
                     id: createdId,
@@ -460,20 +447,17 @@ describe('Store Admin API', () => {
                 globalCatalog: 'SELECTED',
                 trackInventory: true,
                 outOfStockThreshold: 2,
-                defaultMarket: { code: 'renamed-store' },
+                // Renaming the Store leaves the code of its Markets alone
+                defaultMarket: { code: 'new-store' },
                 defaultSalesChannel: { token: 'renamed-store-token' },
             });
-            const { channel } = await adminClient.query(channelDocument, { id: createdId });
-            expect(channel).toMatchObject({ code: 'renamed-store', token: 'renamed-store-token' });
         });
 
-        it('deletes a Store with its Channel', async () => {
+        it('deletes a Store', async () => {
             const { deleteStore } = await adminClient.query(deleteStoreDocument, { id: createdId });
             expect(deleteStore.result).toBe(DeletionResult.DELETED);
             const { store } = await adminClient.query(storeDocument, { id: createdId });
             expect(store).toBeNull();
-            const { channel } = await adminClient.query(channelDocument, { id: createdId });
-            expect(channel).toBeNull();
         });
 
         it('does not delete the first Store of the install', async () => {
@@ -593,23 +577,19 @@ describe('Store Admin API', () => {
     });
 
     describe('activeScope', () => {
-        // TODO(v4-channels P11-2): global-default-store fallback; a global scope will have no Store
-        it('is global, in the default Store, for a global admin with no header', async () => {
+        it('is global, with no Store, for a global admin with no header', async () => {
             const { activeScope } = await adminClient.query(activeScopeDocument);
             expect(activeScope).toMatchObject({
                 isGlobal: true,
-                store: { code: '__default_channel__' },
+                store: null,
                 seller: null,
             });
         });
 
         it('is not global with a header which names the default Store', async () => {
-            const { stores } = await adminClient.query(storesDocument, {
-                options: { filter: { code: { eq: '__default_channel__' } } },
-            });
-            adminClient.setStoreHeader(stores.items[0].id);
+            adminClient.setStoreHeader('T_1');
             const { activeScope } = await adminClient.query(activeScopeDocument);
-            expect(activeScope).toMatchObject({ isGlobal: false, store: { id: stores.items[0].id } });
+            expect(activeScope).toMatchObject({ isGlobal: false, store: { id: 'T_1' } });
         });
 
         it('follows the Store and Market headers', async () => {
@@ -754,7 +734,8 @@ describe('Store Admin API', () => {
                 code: 'store-b',
                 token: storeB.token,
                 isDefault: true,
-                defaultMarket: { code: 'store-b' },
+                // No pinned default Market: requests without a Market header use the Store's one
+                defaultMarket: null,
             });
 
             // Switch Market via market header

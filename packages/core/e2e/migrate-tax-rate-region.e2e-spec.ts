@@ -16,6 +16,7 @@ import path from 'path';
 import { DataSource, QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
+import { withV3ChannelTables, writeV3DefaultChannel } from './fixtures/v3-channels/v3-channel-tables';
 import {
     getProductsWithVariantPricesDocument,
     getTaxRatesListDocument,
@@ -24,7 +25,7 @@ import {
 import { addItemToOrderDocument, getActiveOrderWithPriceDataDocument } from './graphql/shop-definitions';
 
 describe('v4.0 TaxRate region migration', () => {
-    const { server, adminClient, shopClient } = createTestEnvironment(testConfig());
+    const { server, adminClient, shopClient } = createTestEnvironment(withV3ChannelTables(testConfig()));
     let rawConnection: DataSource;
     let queryRunner: QueryRunner;
     let esc: (name: string) => string;
@@ -69,6 +70,8 @@ describe('v4.0 TaxRate region migration', () => {
             productsCsvPath: path.join(__dirname, 'fixtures/e2e-products-minimal.csv'),
             customerCount: 1,
         });
+        // The v3 `channel` table, with the default Channel of the first Store
+        await writeV3DefaultChannel(server);
         await adminClient.asSuperAdmin();
         rawConnection = server.app.get(TransactionalConnection).rawConnection;
         queryRunner = rawConnection.createQueryRunner();

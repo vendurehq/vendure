@@ -83,7 +83,7 @@ describe('GlobalSettings resolver', () => {
             globalSettingsGuard.assertErrorResult(updateGlobalSettings);
 
             expect(updateGlobalSettings.message).toBe(
-                'Cannot make language "en" unavailable as it is used as the defaultLanguage by the channel "__default_channel__"',
+                'Cannot make language "en" unavailable as it is the default language of "default-store"',
             );
         });
 

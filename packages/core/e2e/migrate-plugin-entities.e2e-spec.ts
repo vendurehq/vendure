@@ -7,7 +7,7 @@ import {
     Seller,
     TransactionalConnection,
 } from '@vendure/core';
-import { DataSource, IsNull, QueryRunner, Table } from 'typeorm';
+import { DataSource, In, IsNull, QueryRunner, Table } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { TestOwnedThing, TestOwnerColumnsPlugin } from './fixtures/test-plugins/owner-columns-test-plugin';
@@ -134,7 +134,7 @@ describe('Plugin entity data migrations', () => {
             // As the v4 schema migration leaves a v3 table
             await setStoreIdNullable(queryRunner, true);
             await tickets.update(
-                saved.filter(t => t !== hasStore).map(t => t.id),
+                { id: In(saved.filter(t => t !== hasStore).map(t => t.id)) },
                 { storeId: null as any },
             );
             await tickets.update(hasStore.id, { storeId: store.at });

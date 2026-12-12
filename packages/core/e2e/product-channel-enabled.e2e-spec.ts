@@ -472,6 +472,9 @@ describe('Per-channel enabled for Products and ProductVariants (#3777)', () => {
             expect(inB.enabled).toBe(true);
             expect(inB.enabledInChannel).toBe(false);
 
+            // A Product of another Store is not in the default Store until it is listed there
+            asChannel(CHANNEL_B_TOKEN);
+            await listProductsInStores(adminClient, [createProduct.id], ['T_1']);
             asChannel(E2E_DEFAULT_CHANNEL_TOKEN);
             expect((await adminProduct(createProduct.id)).enabledInChannel).toBe(true);
         });

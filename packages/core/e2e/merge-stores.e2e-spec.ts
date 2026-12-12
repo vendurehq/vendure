@@ -3,7 +3,7 @@ import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode } from '@vendure/common/lib/generated-types';
 import { ID } from '@vendure/common/lib/shared-types';
 import {
-    ChannelService,
+    StoreService,
     CustomerPool,
     Facet,
     mergeStores,
@@ -20,6 +20,7 @@ import {
     StoreMergePreview,
     TransactionalConnection,
 } from '@vendure/core';
+import { V3_DEFAULT_CHANNEL_CODE } from '@vendure/core/dist/migration-utils/v3-channels';
 import gql from 'graphql-tag';
 import { QueryRunner } from 'typeorm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -32,9 +33,12 @@ import {
     regions,
     touchpoints,
 } from './fixtures/v3-channels';
+import { clearV3AssignmentTables } from './fixtures/v3-channels/v3-channel-tables';
 import { FIRST_PAGE, RehearsalScopePlugin } from './migration-rehearsal/rehearsal-suite';
 import { rewindChannelsToV3, runGeneratedV4Statements } from './utils/channels-v3';
-import { DEFAULT_STORE_CODE } from './utils/currency-market';
+
+/** The Store migrated from the default Channel keeps its code */
+const MIGRATED_DEFAULT_STORE_CODE = V3_DEFAULT_CHANNEL_CODE;
 
 const silent = { info: () => undefined, warn: () => undefined };
 
@@ -487,7 +491,9 @@ describe('mergeStores', () => {
             await runGeneratedV4Statements(queryRunner);
             await migrateChannelsFromV3(queryRunner, { log: silent, poolForChannel: fixturePools(fixture) });
             await removeLegacyChannelTables(queryRunner, { log: silent });
-            loaded.server.app.get(ChannelService).clearStoreCaches();
+            // As on a database upgraded from v3, where no entity maps the v3 assignment tables
+            await clearV3AssignmentTables(queryRunner);
+            loaded.server.app.get(StoreService).clearStoreCaches();
             before = await readStorefronts(loaded);
         }, TEST_SETUP_TIMEOUT_MS * 2);
 
@@ -502,7 +508,9 @@ describe('mergeStores', () => {
 
             expect(await blockers({ ...merge, sources: [merge.target] })).toEqual(['target-is-source']);
             expect(await blockers({ ...merge, sources: ['nope'] })).toEqual(['unknown-store']);
-            expect(await blockers({ ...merge, sources: [DEFAULT_STORE_CODE] })).toContain('default-store');
+            expect(await blockers({ ...merge, sources: [MIGRATED_DEFAULT_STORE_CODE] })).toContain(
+                'default-store',
+            );
             expect(await blockers({ ...merge, sources: [] })).toEqual(['no-sources']);
             // The migration report suggests priceLists for customer segments, which has no merge yet
             const priceLists = { ...merge, mode: 'priceLists' } as unknown as StoreMergeOptions;
@@ -598,7 +606,7 @@ describe('mergeStores', () => {
                 expect({ ...result, applied: false }).toEqual(preview);
                 const stores = await queryRunner.query('SELECT code FROM store ORDER BY id');
                 expect(stores.map((s: { code: string }) => s.code)).toEqual([
-                    DEFAULT_STORE_CODE,
+                    MIGRATED_DEFAULT_STORE_CODE,
                     merge.target,
                 ]);
             },
@@ -611,7 +619,7 @@ describe('mergeStores', () => {
                 await queryRunner.query(
                     `SELECT s.code AS store, c.code AS "salesChannel" FROM "order" o
                  INNER JOIN store s ON s.id = o."storeId" INNER JOIN sales_channel c ON c.id = o."salesChannelId"
-                 WHERE s.code <> '${DEFAULT_STORE_CODE}' ORDER BY o.id`.replace(
+                 WHERE s.code <> '${MIGRATED_DEFAULT_STORE_CODE}' ORDER BY o.id`.replace(
                         /"/g,
                         driverQuote(queryRunner),
                     ),
@@ -626,7 +634,7 @@ describe('mergeStores', () => {
             skip,
         }) => {
             skip(!merged, 'the merge did not run');
-            loaded.server.app.get(ChannelService).clearStoreCaches();
+            loaded.server.app.get(StoreService).clearStoreCaches();
             // The source Channels are gone: their tokens are those of the moved SalesChannels
             const after = await readStorefronts(loaded);
             for (const [code, storefront] of Object.entries(after)) {
@@ -659,7 +667,6 @@ function database(queryRunner: QueryRunner, app: INestApplication) {
         const [statement, values] = queryRunner.connection.driver.escapeQueryWithParameters(
             sql.replace(/"/g, quote),
             parameters,
-            {},
         );
         return queryRunner.query(statement, values);
     };

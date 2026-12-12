@@ -20,7 +20,7 @@ import {
     TaxCategory,
     TransactionalConnection,
 } from '@vendure/core';
-import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
+import { createStore, createTestEnvironment, E2E_DEFAULT_SALES_CHANNEL_TOKEN } from '@vendure/testing';
 import gql from 'graphql-tag';
 import path from 'path';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -32,7 +32,7 @@ import {
 } from './fixtures/test-plugins/store-aware-test-plugin';
 import { listProductsInStores } from './utils/store-catalog-listing';
 
-const SECOND_CHANNEL_TOKEN = 'store-aware-second';
+const SECOND_STORE_TOKEN = 'store-aware-second';
 
 /**
  * The plugin API for entities scoped to Stores: StoreAware entities, which are assigned to any
@@ -66,12 +66,12 @@ describe('StoreAware and StoreRecord entities', () => {
     let secondOnlyBrand: TestBrand;
     let events: StoreAssignmentEvent[] = [];
 
-    async function inChannel<T>(token: string, fn: () => Promise<T>) {
-        adminClient.setChannelToken(token);
+    async function inStore<T>(token: string, fn: () => Promise<T>) {
+        adminClient.setSalesChannelToken(token);
         try {
             return await fn();
         } finally {
-            adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            adminClient.setSalesChannelToken(E2E_DEFAULT_SALES_CHANNEL_TOKEN);
         }
     }
 
@@ -84,7 +84,7 @@ describe('StoreAware and StoreRecord entities', () => {
         await adminClient.asSuperAdmin();
         const secondStore = await createStore(adminClient, {
             code: 'store-aware-second',
-            token: SECOND_CHANNEL_TOKEN,
+            token: SECOND_STORE_TOKEN,
             defaultLanguageCode: LanguageCode.en,
             currencyCode: CurrencyCode.USD,
             pricesIncludeTax: true,
@@ -98,11 +98,11 @@ describe('StoreAware and StoreRecord entities', () => {
         const requestContextService = server.app.get(RequestContextService);
         defaultCtx = await requestContextService.create({
             apiType: 'admin',
-            channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN,
+            salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN,
         });
         secondCtx = await requestContextService.create({
             apiType: 'admin',
-            channelOrToken: SECOND_CHANNEL_TOKEN,
+            salesChannelToken: SECOND_STORE_TOKEN,
         });
         defaultStoreId = defaultCtx.storeId;
         secondStoreId = secondCtx.storeId;
@@ -207,13 +207,13 @@ describe('StoreAware and StoreRecord entities', () => {
             expect(brand.name).toBe('second only');
         });
 
-        it('getEntityOrThrow() refuses storeId together with channelId', async () => {
+        it('getEntityOrThrow() refuses storeId together with owners', async () => {
             await expect(
                 connection.getEntityOrThrow(defaultCtx, TestBrand, sharedBrand.id, {
                     storeId: defaultStoreId,
-                    channelId: defaultStoreId,
+                    owners: [{ kind: 'store', storeId: defaultStoreId }],
                 }),
-            ).rejects.toThrow('only one of owners, channelId and storeId');
+            ).rejects.toThrow('only one of owners and storeId');
         });
 
         it('findOneInStore() throws for an entity which is not scoped to Stores', async () => {
@@ -245,20 +245,16 @@ describe('StoreAware and StoreRecord entities', () => {
             expect(items.map(t => t.name)).toEqual(['default ticket']);
         });
 
-        it('lists Products with the storeId option as with channelId', async () => {
+        it('lists Products with the storeId option', async () => {
             const lqb = server.app.get(ListQueryBuilder);
             const byStore = await lqb
                 .build(Product, {}, { ctx: defaultCtx, storeId: defaultStoreId })
                 .getCount();
-            const byChannel = await lqb
-                .build(Product, {}, { ctx: defaultCtx, channelId: defaultCtx.channelId })
-                .getCount();
             const inSecond = await lqb
                 .build(Product, {}, { ctx: secondCtx, storeId: secondStoreId })
                 .getCount();
-            // The fixture has one Product, in the default Channel
+            // The fixture has one Product, in the default Store
             expect(byStore).toBe(1);
-            expect(byChannel).toBe(1);
             expect(inSecond).toBe(0);
         });
 
@@ -366,10 +362,12 @@ describe('StoreAware and StoreRecord entities', () => {
         it('throws for a Product or Collection, which their services assign', async () => {
             await expect(
                 storeAssignmentService.assignToStores(defaultCtx, Product, 1, [secondStoreId]),
-            ).rejects.toThrow('ProductService.assignProductsToChannel()');
+            ).rejects.toThrow('Assign Product to Stores with StoreListingService.setProductsStoreListing()');
             await expect(
                 storeAssignmentService.removeFromStores(defaultCtx, Collection, 1, [defaultStoreId]),
-            ).rejects.toThrow('CollectionService.assignCollectionsToChannel()');
+            ).rejects.toThrow(
+                'Assign Collection to Stores with StoreListingService.setProductsStoreListing()',
+            );
             expect(await connection.findOneInStore(secondCtx, Product, 1, secondStoreId)).toBeUndefined();
         });
     });
@@ -417,24 +415,23 @@ describe('StoreAware and StoreRecord entities', () => {
             const brand = await connection.rawConnection
                 .getRepository(TestBrand)
                 .save(new TestBrand({ name: 'default only', stores: [{ id: defaultStoreId }] as any }));
-            await expect(inChannel(SECOND_CHANNEL_TOKEN, () => updateBrand(`T_${brand.id}`))).rejects.toThrow(
+            await expect(inStore(SECOND_STORE_TOKEN, () => updateBrand(`T_${brand.id}`))).rejects.toThrow(
                 /No TestBrand with the id/,
             );
         });
 
         it('accepts a brand in the active Store, and reads it there', async () => {
-            const result = await inChannel(SECOND_CHANNEL_TOKEN, () =>
-                updateBrand(`T_${secondOnlyBrand.id}`),
-            );
+            const result = await inStore(SECOND_STORE_TOKEN, () => updateBrand(`T_${secondOnlyBrand.id}`));
             expect(result.updateProduct.customFields.brand.name).toBe('second only');
-            expect(await inChannel(SECOND_CHANNEL_TOKEN, readBrand)).toEqual({
+            expect(await inStore(SECOND_STORE_TOKEN, readBrand)).toEqual({
                 id: `T_${secondOnlyBrand.id}`,
                 name: 'second only',
             });
         });
 
         it('a global admin context reads the brand of any Store', async () => {
-            // The default Channel stands for the global scope, and the brand is not in its Store
+            // A global context reads the brand, which is not in the default Store
+            adminClient.setSalesChannelToken(null);
             expect(await readBrand()).toEqual({ id: `T_${secondOnlyBrand.id}`, name: 'second only' });
         });
     });
@@ -479,14 +476,14 @@ describe('StoreAware and StoreRecord entities', () => {
         });
 
         it('the entity duplicator refuses a source which is not in the active Store', async () => {
-            const { duplicateEntity } = await inChannel(SECOND_CHANNEL_TOKEN, () =>
+            const { duplicateEntity } = await inStore(SECOND_STORE_TOKEN, () =>
                 duplicateBrand(defaultOnlyBrand.id),
             );
             expect(duplicateEntity.duplicationError).toBe('error.entity-with-id-not-found');
         });
 
         it('the entity duplicator copies a source in the active Store', async () => {
-            const { duplicateEntity } = await inChannel(SECOND_CHANNEL_TOKEN, () =>
+            const { duplicateEntity } = await inStore(SECOND_STORE_TOKEN, () =>
                 duplicateBrand(secondOnlyBrand.id),
             );
             expect(duplicateEntity.newEntityId).toBeDefined();
@@ -504,19 +501,22 @@ describe('StoreAware and StoreRecord entities', () => {
             expect((await assetService.getFeaturedAsset(defaultCtx, defaultOnlyBrand))?.id).toBe(1);
             const shopCtx = await server.app
                 .get(RequestContextService)
-                .create({ apiType: 'shop', channelOrToken: E2E_DEFAULT_CHANNEL_TOKEN });
-            // The default Channel's shop is the default Store's, so it does not see the second Store's
+                .create({ apiType: 'shop', salesChannelToken: E2E_DEFAULT_SALES_CHANNEL_TOKEN });
+            // The default SalesChannel's shop is the default Store's, so it does not see the second Store's
             expect(await assetService.getFeaturedAsset(shopCtx, secondOnlyBrand)).toBeUndefined();
         });
 
         it('getFeaturedAsset() reads the entity of any Store in a global admin context', async () => {
-            // The brand is not in the default Store, which the global context is in
-            const asset = await server.app.get(AssetService).getFeaturedAsset(defaultCtx, secondOnlyBrand);
+            // The brand is not in the default Store, and the global context has no Store
+            const globalCtx = await server.app
+                .get(RequestContextService)
+                .create({ apiType: 'admin', isGlobal: true });
+            const asset = await server.app.get(AssetService).getFeaturedAsset(globalCtx, secondOnlyBrand);
             expect(asset?.id).toBe(1);
         });
 
         it('a plugin resolver lists the brands of the active Store', async () => {
-            const { testBrandsInStore } = await inChannel(SECOND_CHANNEL_TOKEN, () =>
+            const { testBrandsInStore } = await inStore(SECOND_STORE_TOKEN, () =>
                 adminClient.query(gql`
                     query {
                         testBrandsInStore {
@@ -567,7 +567,7 @@ describe('StoreAware and StoreRecord entities', () => {
             const { deleteStore: refused } = await deleteStore();
             expect(refused).toEqual({
                 result: 'NOT_DELETED',
-                message: `The Channel cannot be deleted because its Store still has records in ${
+                message: `The Store cannot be deleted because its Store still has records in ${
                     connection.rawConnection.getMetadata(TestStoreTicket).tableName
                 }`,
             });
