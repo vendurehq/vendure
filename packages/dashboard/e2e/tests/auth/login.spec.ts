@@ -38,19 +38,19 @@ test.describe('Login', () => {
     });
 });
 
-// #5617 — an administrator without access to any channel cannot use the Dashboard
-test.describe('Administrator without access to any channel', () => {
+// #5617 — an administrator without access to any Store cannot use the Dashboard
+test.describe('Administrator without access to any Store', () => {
     const password = 'test-password';
 
     // Without a storeId the administrator holds no role assignment, so it has access to no Store
     async function createAdministrator(client: VendureAdminClient, storeId?: string) {
         const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
-        const emailAddress = `no-channel-${suffix}@test.com`;
+        const emailAddress = `no-store-${suffix}@test.com`;
         const { createRole } = await client.gql(
             `mutation ($input: CreateRoleInput!) { createRole(input: $input) { id } }`,
             {
                 input: {
-                    code: `no-channel-${suffix}`,
+                    code: `no-store-${suffix}`,
                     description: 'Role for an administrator without Stores',
                     permissions: ['ReadCatalog'],
                 },
@@ -130,7 +130,7 @@ test.describe('Administrator without access to any channel', () => {
             await expect(
                 adminPage
                     .locator('[data-sonner-toast]')
-                    .filter({ hasText: 'You do not have access to any channel' }),
+                    .filter({ hasText: 'You do not have access to any Store' }),
             ).toBeVisible({ timeout: 10_000 });
             await loginPage.expectVisible();
 
@@ -175,7 +175,7 @@ test.describe('Administrator without access to any channel', () => {
             await expect(
                 adminPage
                     .locator('[data-sonner-toast]')
-                    .filter({ hasText: 'You do not have access to any channel' }),
+                    .filter({ hasText: 'You do not have access to any Store' }),
             ).toBeVisible({ timeout: 10_000 });
             await loginPage.expectVisible();
 
@@ -193,7 +193,7 @@ test.describe('Administrator without access to any channel', () => {
         }
     });
 
-    test('does not report missing channel access when the current user cannot be loaded', async ({
+    test('does not report missing Store access when the current user cannot be loaded', async ({
         browser,
     }) => {
         const { context, page: adminPage, loginPage } = await newLoginPage(browser);
@@ -207,7 +207,7 @@ test.describe('Administrator without access to any channel', () => {
             await expect(
                 adminPage
                     .locator('[data-sonner-toast]')
-                    .filter({ hasText: 'You do not have access to any channel' }),
+                    .filter({ hasText: 'You do not have access to any Store' }),
             ).toHaveCount(0);
         } finally {
             await context.close();
@@ -230,7 +230,7 @@ test.describe('Administrator without access to any channel', () => {
             await expect(
                 adminPage
                     .locator('[data-sonner-toast]')
-                    .filter({ hasText: 'You do not have access to any channel' }),
+                    .filter({ hasText: 'You do not have access to any Store' }),
             ).toBeVisible({ timeout: 10_000 });
             await loginPage.expectVisible();
             expect(refetch.failedRefetch).toBe(true);
@@ -243,7 +243,7 @@ test.describe('Administrator without access to any channel', () => {
 
 // #5623 — after a logout, the next user's navigation should match their permissions without a reload
 test.describe('Switching user', () => {
-    test('shows the navigation of a user whose role is on another channel', async ({ page, browser }) => {
+    test('shows the navigation of a user whose role is on another Store', async ({ page, browser }) => {
         const suffix = `${Date.now()}-${Math.round(Math.random() * 1000)}`;
         const firstEmailAddress = `switch-first-user-${suffix}@test.com`;
         const emailAddress = `switch-user-${suffix}@test.com`;
@@ -252,7 +252,7 @@ test.describe('Switching user', () => {
         await client.login();
         // Logging out ends all sessions of a User, so a separate administrator is logged out
         // instead of the SuperAdmin which the other tests use. Its role is on the default
-        // channel rather than the SuperAdmin role: the SuperAdmin role gains every channel
+        // Store rather than the SuperAdmin role: the SuperAdmin role gains every Store
         // which a parallel test creates, and then this client's session may not grant it.
         const { stores } = await client.gql(
             `query { stores(options: { sort: { id: ASC }, take: 1 }) { items { id } } }`,
@@ -331,7 +331,7 @@ test.describe('Switching user', () => {
         } finally {
             await context.close();
             // Remove the test data even if an assertion above failed, so that later tests
-            // which reuse the e2e database do not see an extra channel
+            // which reuse the e2e database do not see an extra Store
             await client
                 .gql(`mutation ($ids: [ID!]!) { deleteAdministrators(ids: $ids) { result } }`, {
                     ids: administratorIds,

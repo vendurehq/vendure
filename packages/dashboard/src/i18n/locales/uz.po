@@ -2319,6 +2319,10 @@ msgstr ""
 msgid ", {0} selected"
 msgstr ", {0} ta tanlangan"
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store (legacy)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-apply promotions"
 msgstr ""
@@ -2585,7 +2589,7 @@ msgstr "Bu ko'rsatkichlarni yuklab bo'lmadi"
 msgid "Display language"
 msgstr "Ko'rsatish tili"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 2"
 msgstr ""
 
@@ -4379,9 +4383,9 @@ msgstr ""
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-code-label.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -5306,7 +5310,7 @@ msgstr "Koʻrinishni oʻchirib boʻlmadi"
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "Ushbu sahifadan chiqasizmi? Saqlanmagan oʻzgarishlar yoʻqoladi."
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 1"
 msgstr ""
 
@@ -5737,7 +5741,7 @@ msgstr "Mavjud tillar"
 msgid "Expires"
 msgstr ""
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 3"
 msgstr ""
 
@@ -7531,7 +7535,7 @@ msgstr "Mahsulotlar"
 msgid "Promotions"
 msgstr "Aksiyalar"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Neutral"
 msgstr ""
 
@@ -7689,7 +7693,7 @@ msgstr "To'lov metama'lumotlarini ko'rish"
 msgid "Toggle all visible variants"
 msgstr "Barcha ko'rinadigan variantlarni almashtirish"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 4"
 msgstr ""
 
@@ -8025,6 +8029,10 @@ msgstr "Parolni tiklash"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Select"
 msgstr "Tanlash"
+
+#: src/lib/providers/auth.tsx
+msgid "You do not have access to any Store"
+msgstr ""
 
 #. placeholder {0}: payment.refunds.length
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -8830,7 +8838,7 @@ msgstr "Mintaqaviy sozlamani tanlang"
 msgid "Search collections..."
 msgstr "To'plamlarni qidirish..."
 
-#: src/lib/components/shared/channel-colors-dialog.tsx
+#: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Use a shared color marker to make Stores easier to recognize."
 msgstr ""
 
@@ -9616,7 +9624,6 @@ msgid "No actions available"
 msgstr "Mavjud amallar yo'q"
 
 #: src/lib/components/layout/scope-switcher.tsx
-#: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr "Kanal ranglarini sozlash"
 
@@ -9709,7 +9716,7 @@ msgstr "Sotuvchi buyurtmasi"
 msgid "New facet"
 msgstr "Yangi faset"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"
 msgstr ""
 
@@ -9871,6 +9878,10 @@ msgstr "Buyurtmaning maxsus maydonlari yangilandi"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
+msgstr ""
+
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "Store (legacy)"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
@@ -10484,8 +10495,8 @@ msgid "Combine with the condition before"
 msgstr ""
 
 #: src/lib/providers/auth.tsx
-msgid "You do not have access to any channel"
-msgstr ""
+#~ msgid "You do not have access to any channel"
+#~ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
@@ -10555,6 +10566,10 @@ msgstr "Qiymatni yangilash amalga oshmadi"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "API kalitini yaratish amalga oshmadi"
+
+#: src/lib/components/shared/store-colors-dialog.tsx
+msgid "Customize Store colors"
+msgstr ""
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"

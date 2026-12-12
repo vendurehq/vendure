@@ -2343,6 +2343,10 @@ msgstr "Inherit from Store (Do not track)"
 msgid ", {0} selected"
 msgstr ", {0} selected"
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store (legacy)"
+msgstr "User & Store (legacy)"
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-apply promotions"
 msgstr "Re-apply promotions"
@@ -2618,7 +2622,7 @@ msgstr "We couldn't load these metrics"
 msgid "Display language"
 msgstr "Display language"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 2"
 msgstr "Color 2"
 
@@ -4428,9 +4432,9 @@ msgstr "Select store"
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-code-label.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -5374,7 +5378,7 @@ msgstr "Failed to delete view"
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 1"
 msgstr "Color 1"
 
@@ -5805,7 +5809,7 @@ msgstr "Available languages"
 msgid "Expires"
 msgstr "Expires"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 3"
 msgstr "Color 3"
 
@@ -7629,7 +7633,7 @@ msgstr "Products"
 msgid "Promotions"
 msgstr "Promotions"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Neutral"
 msgstr "Neutral"
 
@@ -7790,7 +7794,7 @@ msgstr "View payment metadata"
 msgid "Toggle all visible variants"
 msgstr "Toggle all visible variants"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 4"
 msgstr "Color 4"
 
@@ -8135,6 +8139,10 @@ msgstr "Reset password"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Select"
 msgstr "Select"
+
+#: src/lib/providers/auth.tsx
+msgid "You do not have access to any Store"
+msgstr "You do not have access to any Store"
 
 #. placeholder {0}: payment.refunds.length
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -8958,7 +8966,7 @@ msgstr "Select a locale"
 msgid "Search collections..."
 msgstr "Search collections..."
 
-#: src/lib/components/shared/channel-colors-dialog.tsx
+#: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Use a shared color marker to make Stores easier to recognize."
 msgstr "Use a shared color marker to make Stores easier to recognize."
 
@@ -9753,7 +9761,6 @@ msgid "No actions available"
 msgstr "No actions available"
 
 #: src/lib/components/layout/scope-switcher.tsx
-#: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr "Customize channel colors"
 
@@ -9849,7 +9856,7 @@ msgstr "Seller order"
 msgid "New facet"
 msgstr "New facet"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"
 msgstr "Color 5"
 
@@ -10015,6 +10022,10 @@ msgstr "Order custom fields updated"
 #: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
 msgstr "Role assigned"
+
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "Store (legacy)"
+msgstr "Store (legacy)"
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
 #: src/app/routes/_authenticated/_customers/customers_.$id.tsx
@@ -10633,8 +10644,8 @@ msgid "Combine with the condition before"
 msgstr "Combine with the condition before"
 
 #: src/lib/providers/auth.tsx
-msgid "You do not have access to any channel"
-msgstr "You do not have access to any channel"
+#~ msgid "You do not have access to any channel"
+#~ msgstr "You do not have access to any channel"
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
@@ -10707,6 +10718,10 @@ msgstr "Failed to update value"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "Failed to create API key"
+
+#: src/lib/components/shared/store-colors-dialog.tsx
+msgid "Customize Store colors"
+msgstr "Customize Store colors"
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"

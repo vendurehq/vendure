@@ -65,6 +65,11 @@ function ScopeLabel({ scopeType }: Readonly<{ scopeType: string }>) {
             return <Trans>Store</Trans>;
         case 'USER_AND_STORE':
             return <Trans>User & Store</Trans>;
+        // The legacy names of the Store scopes, which the server still returns for some entries
+        case 'CHANNEL':
+            return <Trans>Store (legacy)</Trans>;
+        case 'USER_AND_CHANNEL':
+            return <Trans>User & Store (legacy)</Trans>;
         case 'CUSTOM':
             return <Trans>Custom</Trans>;
         default:
@@ -389,6 +394,8 @@ function SettingsStorePage() {
                                     { label: 'User', value: 'USER' },
                                     { label: 'Store', value: 'STORE' },
                                     { label: 'User & Store', value: 'USER_AND_STORE' },
+                                    { label: 'Store (legacy)', value: 'CHANNEL' },
+                                    { label: 'User & Store (legacy)', value: 'USER_AND_CHANNEL' },
                                     { label: 'Custom', value: 'CUSTOM' },
                                 ],
                             },

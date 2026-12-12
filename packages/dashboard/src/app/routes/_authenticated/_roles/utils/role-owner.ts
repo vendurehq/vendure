@@ -9,8 +9,7 @@ export type RoleOwnerKind = RoleScope['kind'];
 
 /**
  * The owner a new Role gets from the active scope, as the server picks it: a global Role in a
- * global context, else the Seller or Store of
- * the scope.
+ * global context, else the Seller or Store of the scope.
  */
 export function ownerFromActiveScope(
     scope: DashboardScope | undefined,

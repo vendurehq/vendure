@@ -1,6 +1,6 @@
-import { ChannelColorsDialog } from '@/vdb/components/shared/channel-colors-dialog.js';
-import { ChannelIdentity } from '@/vdb/components/shared/channel-identity.js';
 import { PermissionGuard } from '@/vdb/components/shared/permission-guard.js';
+import { StoreColorsDialog } from '@/vdb/components/shared/store-colors-dialog.js';
+import { StoreIdentity } from '@/vdb/components/shared/store-identity.js';
 import {
     DropdownMenu,
     DropdownMenuContent,
@@ -13,8 +13,8 @@ import {
 import { Input } from '@/vdb/components/ui/input.js';
 import { ScrollArea } from '@/vdb/components/ui/scroll-area.js';
 import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@/vdb/components/ui/sidebar.js';
-import { useChannelColors } from '@/vdb/hooks/use-channel-colors.js';
 import { ScopeSwitcherGroup, ScopeSwitcherOption, useScopeSwitcher } from '@/vdb/hooks/use-scope-switcher.js';
+import { useStoreColors } from '@/vdb/hooks/use-store-colors.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Link } from '@tanstack/react-router';
 import { ChevronsUpDown, Palette, Plus } from 'lucide-react';
@@ -34,7 +34,7 @@ export function ScopeSwitcher() {
     const { t } = useLingui();
     const { isMobile } = useSidebar();
     const switcher = useScopeSwitcher();
-    const { getColor, canEdit, isAvailable } = useChannelColors();
+    const { getColor, canEdit, isAvailable } = useStoreColors();
     const [showColorsDialog, setShowColorsDialog] = useState(false);
 
     if (switcher.isHidden) {
@@ -43,7 +43,7 @@ export function ScopeSwitcher() {
 
     const renderOption = (option: ScopeSwitcherOption) => (
         <DropdownMenuItem key={option.key} onClick={() => switcher.select(option)} className="gap-2 p-2">
-            <ChannelIdentity color={getColor(option.storeId ?? '')} />
+            <StoreIdentity color={getColor(option.storeId ?? '')} />
             <span className="truncate">{option.label}</span>
             {option.isActive && (
                 <span className="ms-auto text-xs text-muted-foreground">
@@ -89,7 +89,7 @@ export function ScopeSwitcher() {
                                 />
                             }
                         >
-                            <ChannelIdentity color={getColor(switcher.activeStoreId ?? '')} />
+                            <StoreIdentity color={getColor(switcher.activeStoreId ?? '')} />
                             <span className="truncate flex-1 text-left text-sm font-semibold">
                                 {switcher.activeLabel}
                             </span>
@@ -158,7 +158,7 @@ export function ScopeSwitcher() {
                     </DropdownMenu>
                 </SidebarMenuItem>
             </SidebarMenu>
-            <ChannelColorsDialog open={showColorsDialog} onOpenChange={setShowColorsDialog} />
+            <StoreColorsDialog open={showColorsDialog} onOpenChange={setShowColorsDialog} />
         </>
     );
 }

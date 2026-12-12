@@ -142,18 +142,18 @@ test.describe('Store settings', () => {
 
     // #4995 — the Appearance PageBlock must be a direct PageLayout child or it is silently omitted
     test('should update the store color from the appearance card', async ({ page }) => {
-        let channelColors: Record<string, string> = {};
+        let storeColors: Record<string, string> = {};
         await page.route('**/admin-api**', async route => {
             const body = route.request().postData() ?? '';
             if (body.includes('GetSettingsStoreValue')) {
                 await route.fulfill({
                     status: 200,
                     contentType: 'application/json',
-                    body: JSON.stringify({ data: { getSettingsStoreValue: channelColors } }),
+                    body: JSON.stringify({ data: { getSettingsStoreValue: storeColors } }),
                 });
             } else if (body.includes('SetSettingsStoreValue')) {
                 const request = route.request().postDataJSON();
-                channelColors = request.variables.input.value;
+                storeColors = request.variables.input.value;
                 await route.fulfill({
                     status: 200,
                     contentType: 'application/json',
@@ -181,7 +181,7 @@ test.describe('Store settings', () => {
         await colorSelect.click();
         await page.getByRole('option', { name: 'Color 2' }).click();
         await expect(colorSelect).toContainText('Color 2');
-        await expect.poll(() => Object.values(channelColors)).toContain('viz-2');
+        await expect.poll(() => Object.values(storeColors)).toContain('viz-2');
     });
 
     test('should hide store color controls without DashboardPlugin', async ({ page }) => {

@@ -176,7 +176,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
     const { settings, resetServerSettings } = useUserSettings();
     const queryClient = useQueryClient();
     const { t } = useLingui();
-    const noChannelAccessError = t`You do not have access to any channel`;
+    const noStoreAccessError = t`You do not have access to any Store`;
 
     // Query for current user
     const {
@@ -209,9 +209,9 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         staleTime: Infinity,
     });
 
-    // A session without access to any channel cannot be used, so end it. This also
+    // A session without access to any Store cannot be used, so end it. This also
     // removes the cached user, so that `user` is not set while `isAuthenticated` is false.
-    const endSessionWithoutChannelAccess = React.useCallback(async () => {
+    const endSessionWithoutStoreAccess = React.useCallback(async () => {
         setIsLoginLogoutInProgress(true);
         // The saved scope is no longer covered, and the server would refuse the logout with it
         writeStoredScope(undefined);
@@ -221,10 +221,10 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
             // The session has no access anyway, so the local state is cleared regardless
         }
         queryClient.removeQueries({ queryKey: ['currentUser'] });
-        setAuthenticationError(noChannelAccessError);
+        setAuthenticationError(noStoreAccessError);
         setStatus('unauthenticated');
         setIsLoginLogoutInProgress(false);
-    }, [queryClient, noChannelAccessError]);
+    }, [queryClient, noStoreAccessError]);
 
     // Auth actions
     const login = React.useCallback(
@@ -237,7 +237,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                         setAuthenticationError(undefined);
                         const { data: refetchedData, error: refetchError } = await refetchCurrentUser();
                         if (!refetchError && !hasDashboardAccess(refetchedData)) {
-                            await endSessionWithoutChannelAccess();
+                            await endSessionWithoutStoreAccess();
                             return;
                         }
                         // Write the scope to localStorage before the queries are invalidated, so
@@ -262,7 +262,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                             currentUserState?.status === 'success' &&
                             !hasDashboardAccess(currentUserState.data)
                         ) {
-                            await endSessionWithoutChannelAccess();
+                            await endSessionWithoutStoreAccess();
                             return;
                         }
                         if (!hasDashboardAccess(currentUserState?.data)) {
@@ -286,7 +286,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
                     setIsLoginLogoutInProgress(false);
                 });
         },
-        [refetchCurrentUser, queryClient, settings, endSessionWithoutChannelAccess],
+        [refetchCurrentUser, queryClient, settings, endSessionWithoutStoreAccess],
     );
 
     const logout = React.useCallback(
@@ -367,8 +367,8 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         // If query has completed (not loading) and we're in verifying state, determine final status
         if (!isLoading && status === 'verifying') {
             if (!currentUserError && currentUserData?.me?.id && !isAuthenticated) {
-                // Signed in, but without access to any channel, e.g. after it was removed
-                void endSessionWithoutChannelAccess();
+                // Signed in, but without access to any Store, e.g. after it was removed
+                void endSessionWithoutStoreAccess();
             } else if (currentUserError || !isAuthenticated) {
                 setStatus('unauthenticated');
             } else {
@@ -382,7 +382,7 @@ export function AuthProvider({ children }: Readonly<{ children: React.ReactNode 
         isAuthenticated,
         status,
         isLoginLogoutInProgress,
-        endSessionWithoutChannelAccess,
+        endSessionWithoutStoreAccess,
     ]);
 
     const refreshCurrentUser = () => {

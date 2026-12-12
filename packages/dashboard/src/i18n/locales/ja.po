@@ -2343,6 +2343,10 @@ msgstr ""
 msgid ", {0} selected"
 msgstr "、{0} 件選択中"
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store (legacy)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-apply promotions"
 msgstr ""
@@ -2618,7 +2622,7 @@ msgstr "これらの指標を読み込めませんでした"
 msgid "Display language"
 msgstr "表示言語"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 2"
 msgstr ""
 
@@ -4428,9 +4432,9 @@ msgstr ""
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-code-label.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -5374,7 +5378,7 @@ msgstr "ビューの削除に失敗しました"
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "このページから移動してもよろしいですか？保存されていない変更は失われます。"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 1"
 msgstr ""
 
@@ -5805,7 +5809,7 @@ msgstr "利用可能な言語"
 msgid "Expires"
 msgstr ""
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 3"
 msgstr ""
 
@@ -7629,7 +7633,7 @@ msgstr "商品"
 msgid "Promotions"
 msgstr "プロモーション"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Neutral"
 msgstr ""
 
@@ -7790,7 +7794,7 @@ msgstr "支払いメタデータを表示"
 msgid "Toggle all visible variants"
 msgstr "表示中のすべてのバリアントを切り替え"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 4"
 msgstr ""
 
@@ -8135,6 +8139,10 @@ msgstr "パスワードをリセット"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Select"
 msgstr "選択"
+
+#: src/lib/providers/auth.tsx
+msgid "You do not have access to any Store"
+msgstr ""
 
 #. placeholder {0}: payment.refunds.length
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -8958,7 +8966,7 @@ msgstr "ロケールを選択"
 msgid "Search collections..."
 msgstr "コレクションを検索..."
 
-#: src/lib/components/shared/channel-colors-dialog.tsx
+#: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Use a shared color marker to make Stores easier to recognize."
 msgstr ""
 
@@ -9753,7 +9761,6 @@ msgid "No actions available"
 msgstr "利用可能なアクションがありません"
 
 #: src/lib/components/layout/scope-switcher.tsx
-#: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr "チャネルの色をカスタマイズ"
 
@@ -9849,7 +9856,7 @@ msgstr "販売者注文"
 msgid "New facet"
 msgstr "新しいファセット"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"
 msgstr ""
 
@@ -10014,6 +10021,10 @@ msgstr "注文カスタムフィールドが更新されました"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
+msgstr ""
+
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "Store (legacy)"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
@@ -10633,8 +10644,8 @@ msgid "Combine with the condition before"
 msgstr ""
 
 #: src/lib/providers/auth.tsx
-msgid "You do not have access to any channel"
-msgstr ""
+#~ msgid "You do not have access to any channel"
+#~ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
@@ -10707,6 +10718,10 @@ msgstr "値の更新に失敗しました"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "API Key の作成に失敗しました"
+
+#: src/lib/components/shared/store-colors-dialog.tsx
+msgid "Customize Store colors"
+msgstr ""
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"

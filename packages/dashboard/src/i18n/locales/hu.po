@@ -2343,6 +2343,10 @@ msgstr ""
 msgid ", {0} selected"
 msgstr ", {0} kiválasztva"
 
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "User & Store (legacy)"
+msgstr ""
+
 #: src/app/routes/_authenticated/_orders/components/promotion-freeze-choice.tsx
 msgid "Re-apply promotions"
 msgstr ""
@@ -2618,7 +2622,7 @@ msgstr "Nem sikerült betölteni ezeket a mutatókat"
 msgid "Display language"
 msgstr "Megjelenítési nyelv"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 2"
 msgstr ""
 
@@ -4421,9 +4425,9 @@ msgstr ""
 #: src/app/common/settings-store/store-picker.tsx
 #: src/app/routes/_authenticated/_administrators/hooks/use-scope-entity-pages.ts
 #: src/app/routes/_authenticated/_listings/hooks/use-listings.ts
-#: src/lib/components/shared/channel-code-label.tsx
 #: src/lib/components/shared/owner-label.tsx
 #: src/lib/components/shared/pick-a-store-prompt.tsx
+#: src/lib/components/shared/store-code-label.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-listings-block.tsx
 #: src/lib/components/shared/store-picker-dialog.tsx
@@ -5364,7 +5368,7 @@ msgstr "Nézet törlése sikertelen"
 msgid "Are you sure you want to navigate away from this page? Any unsaved changes will be lost."
 msgstr "Biztosan elhagyja ezt az oldalt? A nem mentett módosítások elvesznek."
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 1"
 msgstr ""
 
@@ -5795,7 +5799,7 @@ msgstr "Elérhető nyelvek"
 msgid "Expires"
 msgstr ""
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 3"
 msgstr ""
 
@@ -7619,7 +7623,7 @@ msgstr "Termékek"
 msgid "Promotions"
 msgstr "Promóciók"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Neutral"
 msgstr ""
 
@@ -7780,7 +7784,7 @@ msgstr "Fizetési metaadatok megtekintése"
 msgid "Toggle all visible variants"
 msgstr "Az összes látható változat ki-/bekapcsolása"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 4"
 msgstr ""
 
@@ -8125,6 +8129,10 @@ msgstr "Jelszó visszaállítása"
 #: src/app/routes/_authenticated/_products/products_.$id_.variants.tsx
 msgid "Select"
 msgstr "Kiválasztás"
+
+#: src/lib/providers/auth.tsx
+msgid "You do not have access to any Store"
+msgstr ""
 
 #. placeholder {0}: payment.refunds.length
 #: src/app/routes/_authenticated/_orders/components/payment-details.tsx
@@ -8948,7 +8956,7 @@ msgstr "Válasszon területi beállítást"
 msgid "Search collections..."
 msgstr "Gyűjtemények keresése..."
 
-#: src/lib/components/shared/channel-colors-dialog.tsx
+#: src/lib/components/shared/store-colors-dialog.tsx
 msgid "Use a shared color marker to make Stores easier to recognize."
 msgstr ""
 
@@ -9743,7 +9751,6 @@ msgid "No actions available"
 msgstr "Nincs elérhető művelet"
 
 #: src/lib/components/layout/scope-switcher.tsx
-#: src/lib/components/shared/channel-colors-dialog.tsx
 msgid "Customize channel colors"
 msgstr "Csatornaszínek testreszabása"
 
@@ -9839,7 +9846,7 @@ msgstr "Eladói megrendelés"
 msgid "New facet"
 msgstr "Új tulajdonság"
 
-#: src/lib/components/shared/channel-color-picker.tsx
+#: src/lib/components/shared/store-color-picker.tsx
 msgid "Color 5"
 msgstr ""
 
@@ -10004,6 +10011,10 @@ msgstr "A megrendelés egyéni mezői frissítve"
 
 #: src/app/routes/_authenticated/_administrators/hooks/use-role-assignment-mutations.ts
 msgid "Role assigned"
+msgstr ""
+
+#: src/app/routes/_authenticated/_system/settings-store.tsx
+msgid "Store (legacy)"
 msgstr ""
 
 #: src/app/routes/_authenticated/_customers/components/customer-pool-badge.tsx
@@ -10620,8 +10631,8 @@ msgid "Combine with the condition before"
 msgstr ""
 
 #: src/lib/providers/auth.tsx
-msgid "You do not have access to any channel"
-msgstr ""
+#~ msgid "You do not have access to any channel"
+#~ msgstr ""
 
 #: src/lib/components/data-table/use-generated-columns.tsx
 msgid "Actions for {rowLabel}"
@@ -10694,6 +10705,10 @@ msgstr "Nem sikerült frissíteni az értéket"
 #: src/app/routes/_authenticated/_api-keys/api-keys_.$id.tsx
 msgid "Failed to create API key"
 msgstr "Nem sikerült létrehozni az API key-t"
+
+#: src/lib/components/shared/store-colors-dialog.tsx
+msgid "Customize Store colors"
+msgstr ""
 
 #: src/lib/hooks/use-store-listings.ts
 msgid "Variant listed in Store"

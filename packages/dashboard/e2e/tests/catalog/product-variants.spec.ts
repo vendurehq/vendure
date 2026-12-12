@@ -1047,7 +1047,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
 
     // product-variants-option-groups-ux PRD, #2908 — the track-inventory select shows the value
     // resolved from the Store in the closed trigger, not just the bare "Inherit" text.
-    test('shows the resolved channel value in the track-inventory select', async ({ page }) => {
+    test('shows the resolved Store value in the track-inventory select', async ({ page }) => {
         await page.goto(`/product-variants/${mediumVariantId}`);
         const trackField = fieldByLabel(page, 'Track inventory');
         await expect(trackField).toContainText(/Inherit from Store \((Track|Do not track)\)/, {
@@ -1067,7 +1067,7 @@ test.describe('variant detail option & stock editing (PRD)', () => {
 
     // OSS-1609 — the threshold is one field: "Store default (<value>)" or "Custom", and "Custom"
     // shows the variant's own stored value beside the select.
-    test('threshold select shows the channel value, and the own value when custom', async ({ page }) => {
+    test('threshold select shows the Store value, and the own value when custom', async ({ page }) => {
         await page.goto(`/product-variants/${smallVariantId}`);
 
         const thresholdSelect = fieldByLabel(page, 'Out-of-stock threshold').getByRole('combobox');

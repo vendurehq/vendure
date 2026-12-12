@@ -5,13 +5,13 @@ import { LoginPage } from '../page-objects/login-page.js';
 
 import { VendureAdminClient } from './vendure-admin-client.js';
 
-/**
- * Creates and deletes the Stores, Sellers, Roles and Administrators that the role assignment
- * tests grant Roles at, through the Admin API. 
- */
 /** The password of the administrators that {@link ScopeFixtures.createAdministrator} creates. */
 export const E2E_ADMIN_PASSWORD = 'test-password';
 
+/**
+ * Creates and deletes the Stores, Sellers, Roles and Administrators that the role assignment
+ * tests grant Roles at, through the Admin API.
+ */
 export class ScopeFixtures {
     readonly storeIds: string[] = [];
     readonly sellerIds: string[] = [];

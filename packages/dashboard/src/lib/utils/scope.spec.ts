@@ -269,23 +269,41 @@ describe('chooseLoginScope() with a Dashboard before 4.0.0', () => {
 });
 
 describe('getSavedScopes() with a single Store', () => {
+    const globalAdminScopes = { global: ['ReadProduct'], stores: [] };
+    const storeAdminScopes = { global: [], stores: [{ storeId: '1', permissions: ['ReadProduct'] }] };
+
     // The server gives a global context the only Store; a request which names it is not global
-    it('reads the active Channel of a Dashboard before 4.0.0 as the global scope', () => {
-        expect(getSavedScopes({ activeChannelId: '1' }, '1')[2]).toEqual({ kind: 'GLOBAL' });
-        expect(getSavedScopes({ activeChannelId: '1' }, '2')[2]).toEqual({ kind: 'STORE', storeId: '1' });
-        expect(getSavedScopes({ activeChannelId: '1' })[2]).toEqual({ kind: 'STORE', storeId: '1' });
+    it('reads the active Channel of a Dashboard before 4.0.0 as the global scope for a global admin', () => {
+        expect(chooseLoginScope(globalAdminScopes, getSavedScopes({ activeChannelId: '1' }, '1'))).toEqual({
+            kind: 'GLOBAL',
+        });
+    });
+
+    it('keeps the active Channel as a Store scope when it is not the only Store, or there are several', () => {
+        expect(chooseLoginScope(storeAdminScopes, getSavedScopes({ activeChannelId: '1' }, '2'))).toEqual({
+            kind: 'STORE',
+            storeId: '1',
+        });
+        expect(
+            pickLastScope(getSavedScopes({ activeChannelId: '1' }), {
+                global: true,
+                storeIds: [],
+                sellerIds: [],
+            }),
+        ).toEqual({ kind: 'STORE', storeId: '1' });
     });
 
     it('keeps the scope saved by this Dashboard', () => {
         const activeScope = { kind: 'STORE', storeId: '1' };
-        expect(getSavedScopes({ activeScope, activeChannelId: '1' }, '1')[0]).toEqual(activeScope);
+        expect(
+            chooseLoginScope(globalAdminScopes, getSavedScopes({ activeScope, activeChannelId: '1' }, '1')),
+        ).toEqual(activeScope);
     });
 
     it('leaves a Store admin in their Store, as they do not cover the global scope', () => {
-        const scopes = { global: [], stores: [{ storeId: '2', permissions: ['ReadProduct'] }] };
-        expect(chooseLoginScope(scopes, getSavedScopes({ activeChannelId: '2' }, '2'))).toEqual({
+        expect(chooseLoginScope(storeAdminScopes, getSavedScopes({ activeChannelId: '1' }, '1'))).toEqual({
             kind: 'STORE',
-            storeId: '2',
+            storeId: '1',
         });
     });
 });
