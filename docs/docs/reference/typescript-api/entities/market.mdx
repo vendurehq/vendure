@@ -2,16 +2,14 @@
 title: "Market"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/market/market.entity.ts" sourceLine="31" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/market/market.entity.ts" sourceLine="29" packageName="@vendure/core" since="4.0.0" />
 
 A Market is a region which a [Store](/reference/typescript-api/entities/store#store) sells into, with exactly one currency. It holds the
 languages, the tax settings and the default tax and shipping [Zone](/reference/typescript-api/entities/zone#zone)s of that region.
 Selling into one region in two currencies takes two Markets.
 
-Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, the [ChannelService](/reference/typescript-api/services/channel-service#channelservice)
-keeps one Market per Channel with the Channel's default currency: the default Market of the
-Channel's Store (see `Store.defaultMarket`). Further Markets of a Store are created with the
-[MarketService](/reference/typescript-api/services/market-service#marketservice). Each request is in one Market of its Store, which the
+Each Store has a default Market (see `Store.defaultMarket`), and further Markets are created
+with the [MarketService](/reference/typescript-api/services/market-service#marketservice). Each request is in one Market of its Store, which the
 [MarketResolutionStrategy](/reference/typescript-api/markets/market-resolution-strategy#marketresolutionstrategy) picks. Prices and taxes don't read the Market yet.
 
 ```ts title="Signature"

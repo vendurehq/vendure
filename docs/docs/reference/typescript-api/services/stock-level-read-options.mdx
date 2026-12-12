@@ -27,7 +27,7 @@ may be allocated, and the allocation happens in the same transaction. Databases 
 locks (SQLite and SQL.js) fall back to an unlocked read.
 
 The lock covers every StockLevel row of the ProductVariant, whatever its
-[StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) or Channel, because that is the set the figures are derived from.
+[StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) or Store, because that is the set the figures are derived from.
 Two checkouts of the same variant therefore wait for each other even when they draw on
 different stock locations, which [MultiChannelStockLocationStrategy](/reference/typescript-api/products-stock/multi-channel-stock-location-strategy#multichannelstocklocationstrategy) otherwise
 treats as independent.

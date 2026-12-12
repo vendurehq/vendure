@@ -137,9 +137,6 @@ async function getProductCount() {
         .rawConnection.getRepository(User) // [!code highlight]
         .findOneOrFail({ // [!code highlight]
             where: { identifier: superadminCredentials.identifier }, // [!code highlight]
-            // The roles (and their channels) must be loaded, or the resulting context // [!code highlight]
-            // has the user's id but no permissions. // [!code highlight]
-            relations: { roles: { channels: true } }, // [!code highlight]
         }); // [!code highlight]
 
     const ctx = await app.get(RequestContextService).create({
@@ -153,8 +150,5 @@ async function getProductCount() {
 ```
 
 :::note
-Loading the `roles` relation (and its `channels`) is what gives the context its permissions. Omit
-it and the context still has the user's id — enough for services that reload the user by id, but
-its `channelPermissions` are empty, so any check that reads them directly (for example the entity
-access-control checks behind `connection.getRepository(ctx, Entity)`) will deny access.
+Pass the `user` to `create()`. Vendure then resolves the permissions of the user from its role assignments. Without a `user`, the context has no permissions, so the entity access-control checks behind `connection.getRepository(ctx, Entity)` deny access.
 :::

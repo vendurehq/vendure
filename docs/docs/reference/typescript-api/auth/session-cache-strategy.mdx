@@ -4,7 +4,7 @@ generated: true
 ---
 ## SessionCacheStrategy
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="318" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="302" packageName="@vendure/core" />
 
 This strategy defines how sessions get cached. Since most requests will need the Session
 object for permissions data, it can become a bottleneck to go to the database and do a multi-join
@@ -158,51 +158,9 @@ Clear the entire cache
 
 
 </div>
-## UserChannelPermissions
-
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="16" packageName="@vendure/core" />
-
-The permissions of a user on a specific Channel, as the deprecated `CurrentUser.channels`
-field lists them. The session cache stores [UserStorePermissions](/reference/typescript-api/auth/session-cache-strategy#userstorepermissions) and
-[UserSellerPermissions](/reference/typescript-api/auth/session-cache-strategy#usersellerpermissions) instead.
-
-```ts title="Signature"
-interface UserChannelPermissions {
-    id: ID;
-    token: string;
-    code: string;
-    permissions: Permission[];
-}
-```
-
-<div className="members-wrapper">
-
-### id
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
-
-
-### token
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### code
-
-<MemberInfo kind="property" type={`string`}   />
-
-
-### permissions
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}   />
-
-
-
-
-</div>
 ## UserStorePermissions
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="16" packageName="@vendure/core" since="4.0.0" />
 
 The permissions which a user's Store-scope role assignments grant in one Store. Permissions
 which apply only at the global scope are left out, because they grant nothing in a Store.
@@ -231,7 +189,7 @@ interface UserStorePermissions {
 </div>
 ## UserSellerPermissions
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="46" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="30" packageName="@vendure/core" since="4.0.0" />
 
 The permissions which a user's Seller-scope role assignments grant for one Seller. Permissions
 which do not apply at the Seller scope are left out.
@@ -260,7 +218,7 @@ interface UserSellerPermissions {
 </div>
 ## CACHED_SESSION_USER_SHAPE_VERSION
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="61" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="45" packageName="@vendure/core" since="4.0.0" />
 
 The version of the [CachedSessionUser](/reference/typescript-api/auth/session-cache-strategy#cachedsessionuser) shape. A cached session whose user has another
 `shapeVersion`, or none, was cached by an earlier version of Vendure, and is treated as stale:
@@ -268,7 +226,7 @@ the session is read from the database again.
 
 ## CachedSessionUser
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="77" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="61" packageName="@vendure/core" />
 
 A simplified representation of the User associated with the
 current Session.
@@ -344,7 +302,7 @@ existed, whose pool is then looked up.
 </div>
 ## CachedSession
 
-<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="131" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/session-cache/session-cache-strategy.ts" sourceLine="115" packageName="@vendure/core" />
 
 A simplified representation of a Session which is easy to
 store.

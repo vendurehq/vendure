@@ -2,7 +2,7 @@
 title: "Order"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="78" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/order/order.entity.ts" sourceLine="73" packageName="@vendure/core" />
 
 An Order is created whenever a [Customer](/reference/typescript-api/entities/customer#customer) adds an item to the cart. It contains all the
 information required to fulfill an order: which [ProductVariant](/reference/typescript-api/entities/product-variant#productvariant)s in what quantities;
@@ -12,14 +12,11 @@ An Order exists in a well-defined state according to the [OrderState](/reference
 is used to govern the transition from one state to another.
 
 ```ts title="Signature"
-class Order extends VendureEntity implements ChannelAware, HasCustomFields {
+class Order extends VendureEntity implements HasCustomFields, StoreRecord {
     constructor(input?: DeepPartial<Order>)
     @Column('varchar', { default: OrderType.Regular })
     type: OrderType;
-    @Index()
-    @ManyToOne(type => Store, { nullable: false, onDelete: 'RESTRICT' })
     store?: Store;
-    @EntityId({ nullable: false })
     storeId: ID;
     @Index()
     @ManyToOne(type => Market, { nullable: true, onDelete: 'RESTRICT' })
@@ -86,7 +83,6 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     currencyCode: CurrencyCode;
     @Column(type => CustomOrderFields)
     customFields: CustomOrderFields;
-    getChannelCustomFields(ctx: RequestContext, options?: ChannelCustomFieldsOptions<CustomOrderFields>) => Promise<Partial<CustomOrderFields> | undefined>;
     @Index()
     @ManyToOne(type => Zone, { onDelete: 'SET NULL' })
     taxZone?: Zone | null;
@@ -96,10 +92,6 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
     taxCountryCode?: string | null;
     @Column('simple-json', { nullable: true })
     sellerTaxTargets?: OrderSellerTaxTarget[] | null;
-    @ManyToMany(type => Channel)
-    // The junction table is owned by the channel assignment entity, which manages its schema.
-    @JoinTable({ synchronize: false })
-    channels: Channel[];
     @OneToMany(type => OrderModification, modification => modification.order)
     modifications: OrderModification[];
     @Money()
@@ -139,7 +131,7 @@ class Order extends VendureEntity implements ChannelAware, HasCustomFields {
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), HasCustomFields
+* Implements: HasCustomFields, [`StoreRecord`](/reference/typescript-api/entities/interfaces#storerecord)
 
 
 
@@ -335,13 +327,6 @@ i.e. the Order is no longer active.
 <MemberInfo kind="property" type={`CustomOrderFields`}   />
 
 
-### getChannelCustomFields
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomOrderFields>) => Promise<Partial<CustomOrderFields> | undefined>`}  since="4.0.0"  />
-
-Returns the values of the Order's Store-scoped custom fields in a Channel, or `undefined` if
-it is not assigned to that Channel. An Order loaded with a RequestContext already has the
-values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### taxZone
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/zone#zone'>Zone</a> | null`}  since="4.0.0"  />
@@ -373,11 +358,6 @@ the shop's lines. In a Market whose prices include tax, when a Seller's target c
 the Order is a cart, the Seller's lines are priced again, so that their prices are converted
 between gross and net. A placed Order keeps the tax its lines were paid with. `null` until
 the first calculation with a Seller's line.
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
-
-
 ### modifications
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order-modification#ordermodification'>OrderModification</a>[]`}   />

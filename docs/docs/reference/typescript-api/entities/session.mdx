@@ -2,7 +2,7 @@
 title: "Session"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/session/session.entity.ts" sourceLine="21" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/session/session.entity.ts" sourceLine="20" packageName="@vendure/core" />
 
 A Session is created when a user makes a request to restricted API operations. A Session can be an [AnonymousSession](/reference/typescript-api/entities/anonymous-session#anonymoussession)
 in the case of un-authenticated users, otherwise it is an [AuthenticatedSession](/reference/typescript-api/entities/authenticated-session#authenticatedsession).
@@ -19,11 +19,6 @@ class Session extends VendureEntity implements HasCustomFields {
     @Index()
     @ManyToOne(type => Order)
     activeOrder: Order | null;
-    @EntityId({ nullable: true })
-    activeChannelId?: ID;
-    @Index()
-    @ManyToOne(type => Channel)
-    activeChannel: Channel | null;
     @EntityId({ nullable: true })
     activeStoreId: ID | null;
     @Index()
@@ -75,16 +70,6 @@ class Session extends VendureEntity implements HasCustomFields {
 ### activeOrder
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/order#order'>Order</a> | null`}   />
-
-
-### activeChannelId
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
-
-
-### activeChannel
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a> | null`}   />
 
 
 ### activeStoreId

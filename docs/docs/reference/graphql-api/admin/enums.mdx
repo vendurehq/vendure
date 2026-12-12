@@ -415,11 +415,9 @@ enum CustomFieldScope {
   MISSING_PASSWORD_ERROR
   PASSWORD_VALIDATION_ERROR
   PASSWORD_ALREADY_SET_ERROR
-  LANGUAGE_NOT_AVAILABLE_ERROR
   CUSTOMER_HAS_NO_USER_ERROR
   DUPLICATE_ENTITY_ERROR
-  FACET_IN_USE_ERROR
-  CHANNEL_DEFAULT_LANGUAGE_ERROR
+  DEFAULT_LANGUAGE_IN_USE_ERROR
   SETTLE_PAYMENT_ERROR
   CANCEL_PAYMENT_ERROR
   EMPTY_ORDER_LINE_SELECTION_ERROR
@@ -448,7 +446,6 @@ enum CustomFieldScope {
   PAYMENT_METHOD_MISSING_ERROR
   REFUND_PAYMENT_ID_MISSING_ERROR
   MANUAL_PAYMENT_STATE_ERROR
-  PRODUCT_OPTION_GROUP_IN_USE_ERROR
   PRODUCT_OPTION_IN_USE_ERROR
   MISSING_CONDITIONS_ERROR
   DUPLICATE_COUPON_CODE_ERROR
@@ -937,7 +934,7 @@ Why a ProductVariant cannot be bought. The Shop API has fewer reasons: a shopper
 variant is unavailable, has its price on request, or is out of stock. Since 4.0.0
 """
 enum NotPurchasableReason {
-  """The ProductVariant or its Product is not enabled in the active Channel, or the ProductVariant has no price in the active Channel"""
+  """The ProductVariant or its Product is not enabled in the active Store, or the ProductVariant has no price in the active Store"""
   NOT_LISTED
   """The Market of the request excludes the ProductVariant or its Product"""
   MARKET_EXCLUDED
@@ -945,7 +942,7 @@ enum NotPurchasableReason {
   NOT_IN_SALES_CHANNEL
   """A BuyerVisibilityStrategy hides the ProductVariant from the buyer. Since 4.0.0"""
   NOT_VISIBLE_TO_BUYER
-  """The ProductVariant has a price in the active Channel, but not in the active currency"""
+  """The ProductVariant has a price in the active Store, but not in the active currency"""
   PRICE_MISSING
   """The ProductVariantBuyerPriceStrategy gives no price for the buyer (price on request)"""
   NO_BUYER_PRICE
@@ -1105,14 +1102,6 @@ enum Permission {
   UpdateAsset
   """Grants permission to delete Asset"""
   DeleteAsset
-  """Grants permission to create Channel"""
-  CreateChannel
-  """Grants permission to read Channel"""
-  ReadChannel
-  """Grants permission to update Channel"""
-  UpdateChannel
-  """Grants permission to delete Channel"""
-  DeleteChannel
   """Grants permission to create Collection"""
   CreateCollection
   """Grants permission to read Collection"""
@@ -1379,8 +1368,6 @@ enum SalesChannelAssortment {
   USER
   STORE
   USER_AND_STORE
-  CHANNEL
-  USER_AND_CHANNEL
   CUSTOM
 }`}
 </GraphQLDoc>
@@ -1432,7 +1419,7 @@ enum SalesChannelAssortment {
 enum StoreGlobalCatalog {
   """Every global Product and Collection, also those without a row in the Store. A row with enabled false takes one off sale."""
   ALL
-  """Only those with a row in the Store, as Channels did in v3."""
+  """Only those with a row in the Store."""
   SELECTED
 }`}
 </GraphQLDoc>

@@ -2,60 +2,20 @@
 title: "StoreService"
 generated: true
 ---
-## FindCoveredStoresOptions
-
-<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="41" packageName="@vendure/core" since="4.0.0" />
-
-Options of [StoreService](/reference/typescript-api/services/store-service#storeservice).findCovered().
-
-```ts title="Signature"
-interface FindCoveredStoresOptions {
-    permissions?: Permission[];
-    contextStoreOnly?: boolean;
-    poolId?: ID;
-    relations?: RelationPaths<Store>;
-}
-```
-
-<div className="members-wrapper">
-
-### permissions
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/permission#permission'>Permission</a>[]`}   />
-
-
-### contextStoreOnly
-
-<MemberInfo kind="property" type={`boolean`}   />
-
-
-### poolId
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
-
-
-### relations
-
-<MemberInfo kind="property" type={`RelationPaths<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}   />
-
-
-
-
-</div>
-## StoreService
-
-<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="72" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/services/store.service.ts" sourceLine="150" packageName="@vendure/core" since="4.0.0" />
 
 Contains methods relating to [Store](/reference/typescript-api/entities/store#store) entities.
 
-Part of the v4 Channel redesign. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, each Store is the mirror
-of a Channel and has its primary key. So a Store is created, updated and deleted through the
-[ChannelService](/reference/typescript-api/services/channel-service#channelservice), whose permission checks, events and mirror writes apply, and only the
-Store's own columns which no Channel field mirrors are written here.
+A Store is created with its default Market and its default SalesChannel. On a new install,
+the first Store, with its Market, SalesChannel and CustomerPool, is created when the server
+starts.
+
+The Store, Markets and SalesChannels of a request are looked up on every request, so they are
+cached per process, for `entityOptions.storeCacheTtl`.
 
 ```ts title="Signature"
 class StoreService {
-    constructor(connection: TransactionalConnection, listQueryBuilder: ListQueryBuilder, channelService: ChannelService, roleService: RoleService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus)
+    constructor(connection: TransactionalConnection, configService: ConfigService, globalSettingsService: GlobalSettingsService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, listQueryBuilder: ListQueryBuilder, roleAssignmentService: RoleAssignmentService, roleService: RoleService)
     findCovered(ctx: RequestContext, listOptions?: ListQueryOptions<Store>, options: FindCoveredStoresOptions = {}) => Promise<PaginatedList<Store>>;
     findOne(ctx: RequestContext, id: ID, options: Omit<FindCoveredStoresOptions, 'poolId'> = {}) => Promise<Store | undefined>;
     getCoveredStoreIds(ctx: RequestContext, options: Omit<FindCoveredStoresOptions, 'relations' | 'poolId'> = {}) => Promise<ID[] | undefined>;
@@ -71,7 +31,7 @@ class StoreService {
 
 ### findCovered
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, listOptions?: ListQueryOptions<<a href='/reference/typescript-api/entities/store#store'>Store</a>>, options: <a href='/reference/typescript-api/services/store-service#findcoveredstoresoptions'>FindCoveredStoresOptions</a> = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/store#store'>Store</a>>>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, listOptions?: ListQueryOptions<<a href='/reference/typescript-api/entities/store#store'>Store</a>>, options: <a href='/reference/typescript-api/services/find-covered-stores-options#findcoveredstoresoptions'>FindCoveredStoresOptions</a> = {}) => Promise<<a href='/reference/typescript-api/common/paginated-list#paginatedlist'>PaginatedList</a><<a href='/reference/typescript-api/entities/store#store'>Store</a>>>`}   />
 
 Returns a page of the Stores which the active user covers: those in which they hold any
 permission (or one of `options.permissions`), and every Store when they hold it globally.
@@ -81,12 +41,12 @@ as that of a server-side task, covers every Store. With `options.poolId`, only t
 Stores of that CustomerPool are returned.
 ### findOne
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: Omit<<a href='/reference/typescript-api/services/store-service#findcoveredstoresoptions'>FindCoveredStoresOptions</a>, 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a> | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: Omit<<a href='/reference/typescript-api/services/find-covered-stores-options#findcoveredstoresoptions'>FindCoveredStoresOptions</a>, 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a> | undefined>`}   />
 
 Returns the Store if the active user covers it, as findCovered() decides.
 ### getCoveredStoreIds
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: Omit<<a href='/reference/typescript-api/services/store-service#findcoveredstoresoptions'>FindCoveredStoresOptions</a>, 'relations' | 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[] | undefined>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options: Omit<<a href='/reference/typescript-api/services/find-covered-stores-options#findcoveredstoresoptions'>FindCoveredStoresOptions</a>, 'relations' | 'poolId'> = {}) => Promise<<a href='/reference/typescript-api/common/id#id'>ID</a>[] | undefined>`}   />
 
 Returns the ids of the Stores which the active user covers, as findCovered() decides, or
 `undefined` when they cover every Store. Use it to narrow a query of Store-keyed rows (for
@@ -105,20 +65,31 @@ Returns the Store's default SalesChannel.
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: CreateStoreInput) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}   />
 
-Creates a Store with its default Market and its default SalesChannel. While [Channel](/reference/typescript-api/entities/channel#channel)still exists, this creates the Store's Channel, which writes the three.
+Creates a Store with its default Market and its default SalesChannel, which take the
+Store's code. Without a pool, the Store joins the default CustomerPool. Only a global context
+may choose a pool.
 ### update
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: UpdateStoreInput) => Promise<<a href='/reference/typescript-api/entities/store#store'>Store</a>>`}   />
 
-Updates a Store. While [Channel](/reference/typescript-api/entities/channel#channel) still exists, its mirrored settings are written
-through the Channel, so that the Store's default Market and SalesChannel follow them.
+Updates a Store. Throws a ForbiddenError if the active user does not hold `UpdateStore` on
+the Store. A SuperAdmin is exempt, and so is a RequestContext with no session. The token is
+the token of the Store's default SalesChannel. The settings of the Store's Markets are
+updated with the [MarketService](/reference/typescript-api/services/market-service#marketservice).
 ### delete
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<DeletionResponse>`}   />
 
-Deletes a Store with its Markets and SalesChannels. While [Channel](/reference/typescript-api/entities/channel#channel) still exists,
-this deletes the Store's Channel, which refuses a Store that still owns entities, and the
-first Store of the install.
+Deletes a Store with its Markets, SalesChannels and PriceLists. Throws a ForbiddenError if
+the active user does not hold `DeleteStore` on the Store. A SuperAdmin is exempt, and so is
+a RequestContext with no session.
+
+The only Store of the installation, and a Store which still owns entities or has placed
+Orders or other Store records, is not deleted. Its carts and draft Orders are deleted with it.
+The RoleAssignments in the Store are removed through
+[RoleAssignmentService](/reference/typescript-api/services/role-assignment-service#roleassignmentservice)`.removeAllAssignmentsOnScope()` before the Store row goes, so
+that a [RoleAssignmentEvent](/reference/typescript-api/events/event-types#roleassignmentevent) is published and the affected Users' cached sessions are
+evicted. The Roles the Store owns are deleted with it, each with a [RoleEvent](/reference/typescript-api/events/event-types#roleevent).
 
 
 </div>

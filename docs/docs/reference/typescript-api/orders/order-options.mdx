@@ -2,7 +2,7 @@
 title: "OrderOptions"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="802" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="798" packageName="@vendure/core" />
 
 
 
@@ -83,10 +83,10 @@ money units. Over it, Vendure stores the prices as an `estimate` with a
 The default is one of the currency's smallest units (such as one cent) per tax line on the
 Order. A store with cash rounding, or an external price service that rounds to 0.05, sets a
 larger limit. A function gets the RequestContext, the Order as priced and the default
-limit, and may return a Promise, so the limit can depend on the Channel or the currency.
+limit, and may return a Promise, so the limit can depend on the Store or the currency.
 The Order is the priced working copy: it has its lines, shipping lines, surcharges, currency
-and totals, but not its Channels, payments, fulfillments, modifications or seller Orders.
-Read the Channel from the RequestContext.
+and totals, but not its Stores, payments, fulfillments, modifications or seller Orders.
+Read the Store from the RequestContext.
 ### process
 
 <MemberInfo kind="property" type={`Array<<a href='/reference/typescript-api/orders/order-process#orderprocess'>OrderProcess</a><any>>`} default={`[]`}   />
@@ -172,7 +172,7 @@ A plugin adds an entry with [addStrategyToList](/reference/typescript-api/config
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/order-seller-strategy#ordersellerstrategy'>OrderSellerStrategy</a>`} default={`<a href='/reference/typescript-api/orders/order-seller-strategy#defaultordersellerstrategy'>DefaultOrderSellerStrategy</a>`}  since="2.0.0"  />
 
-Defines how Orders will be split amongst multiple Channels in a multivendor scenario.
+Defines how Orders will be split amongst multiple Stores in a multivendor scenario.
 ### guestCheckoutStrategy
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/orders/guest-checkout-strategy#guestcheckoutstrategy'>GuestCheckoutStrategy</a>`} default={`<a href='/reference/typescript-api/orders/default-guest-checkout-strategy#defaultguestcheckoutstrategy'>DefaultGuestCheckoutStrategy</a>`}   />

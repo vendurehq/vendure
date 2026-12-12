@@ -4,13 +4,13 @@ metaTitle: "How Vendure Calculates Product Prices from Catalog to Checkout"
 metaDescription: "Understand Vendure's price pipeline: from price lists through strategies, promotions, and tax to the final price shown at checkout."
 ---
 
-Vendure uses a multi-stage pipeline to determine the price a customer actually pays. It starts with a base price and transforms it step-by-step through strategies, promotions, and tax calculations, then stores the price of every part of the order and every total. This makes it possible to support complex scenarios like channel-specific pricing, dynamic discounts, and tax-inclusive or tax-exclusive display.
+Vendure uses a multi-stage pipeline to determine the price a customer actually pays. It starts with a base price and transforms it step-by-step through strategies, promotions, and tax calculations, then stores the price of every part of the order and every total. This makes it possible to support complex scenarios like Store-specific pricing, dynamic discounts, and tax-inclusive or tax-exclusive display.
 
 ## The price pipeline
 
 When an item is added to an order, Vendure resolves its price through the following stages:
 
-1. **Price lists** — The prices stored in the database are the entries of [`PriceList`](/reference/typescript-api/entities/price-list/)s, each in one currency. The lists that apply in the active channel and currency resolve the catalog price of a [`ProductVariant`](/reference/typescript-api/entities/product-variant/): the channel's own base price comes before the global default price.
+1. **Price lists** — The prices stored in the database are the entries of [`PriceList`](/reference/typescript-api/entities/price-list/)s, each in one currency. The lists that apply in the active Store and currency resolve the catalog price of a [`ProductVariant`](/reference/typescript-api/entities/product-variant/): the Store's own base price comes before the global default price.
 2. **ProductVariantBuyerPriceStrategy** — Determines the base unit price for the buyer, the quantity and the pricing data, and whether it includes tax. This is the main extension point for custom pricing logic such as customer-specific pricing, tiered pricing, or time-based deals. See [The buyer price](#the-buyer-price).
 3. **OrderPricingStrategy** — Prices the order as a whole. The default runs these steps, each through the strategy configured for it:
     1. **OrderItemPriceCalculationStrategy** — Determines the unit price of each order line, or the price of whole lines from an external system. The default uses the buyer price. Use it for logic that needs the order or the order line.
@@ -26,7 +26,7 @@ The result of this pipeline is exposed in the GraphQL API as a pair of fields on
 
 ## The buyer price
 
-`ProductVariant.price` and `priceWithTax` give the price of the channel. The base price of a buyer can depend on more: the customer, the quantity, or pricing input such as a packaging unit. The [`ProductVariantBuyerPriceStrategy`](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy/) calculates this unit price. It receives the variant with the channel price applied, the quantity, the buyer, and optional pricing `data`. It has no order.
+`ProductVariant.price` and `priceWithTax` give the price of the Store. The base price of a buyer can depend on more: the customer, the quantity, or pricing input such as a packaging unit. The [`ProductVariantBuyerPriceStrategy`](/reference/typescript-api/products-stock/product-variant-buyer-price-strategy/) calculates this unit price. It receives the variant with the Store price applied, the quantity, the buyer, and optional pricing `data`. It has no order.
 
 Vendure uses the strategy in two places:
 
@@ -63,7 +63,7 @@ query ProductListPrices {
 }
 ```
 
-A result is `null` when the variant does not exist, is deleted, or is not in the active channel, or when the variant or its product is not enabled in the active channel. Then the strategy does not run. A result is also `null` when the strategy gives no price for the buyer. `buyerPrices` accepts at most `apiOptions.shopListQueryLimit` inputs (100 by default).
+A result is `null` when the variant does not exist, is deleted, or is not in the active Store, or when the variant or its product is not enabled in the active Store. Then the strategy does not run. A result is also `null` when the strategy gives no price for the buyer. `buyerPrices` accepts at most `apiOptions.shopListQueryLimit` inputs (100 by default).
 
 The `customFields` argument of `buyerPrice` and the `customFields` field of `BuyerPriceInput` exist when order line custom fields are defined. They have the same input type as the `customFields` argument of `addItemToOrder`. As for `addItemToOrder`, Vendure decodes the IDs in them, for example the ID of a relation custom field, with the configured `EntityIdStrategy`.
 
@@ -74,11 +74,11 @@ The `customFields` argument of `buyerPrice` and the `customFields` field of `Buy
 - the tax zone of the order, which can come from the shipping address,
 - a custom [`TaxLineCalculationStrategy`](/reference/typescript-api/tax/tax-line-calculation-strategy/).
 
-Search results do not have a buyer price. `SearchResult.price` and `priceWithTax` give the channel price. For a product list built on the `search` query, pass the `productVariantId` of each result to `buyerPrices`.
+Search results do not have a buyer price. `SearchResult.price` and `priceWithTax` give the Store price. For a product list built on the `search` query, pass the `productVariantId` of each result to `buyerPrices`.
 
 ### The buyer
 
-The `buyer` argument tells the strategy who the price is for. It has two methods, `getCustomerId()` and `getCustomer()`. It loads nothing until the strategy calls one of them, so the default strategy runs no extra database query. For a customer that is deleted or not in the active channel, both methods give `undefined`.
+The `buyer` argument tells the strategy who the price is for. It has two methods, `getCustomerId()` and `getCustomer()`. It loads nothing until the strategy calls one of them, so the default strategy runs no extra database query. For a customer that is deleted or not in the active Store, both methods give `undefined`.
 
 - In the cart, the buyer is the customer of the order. In an Admin draft order, this is the customer of the order, not the administrator. In a guest order, it is the guest customer.
 - For the `buyerPrice` and `buyerPrices` queries, the buyer is the customer of the active user. For a guest session, the buyer has no customer.
@@ -219,7 +219,7 @@ A custom `OrderItemPriceCalculationStrategy` that replaces the default must call
 
 ## When a variant can't be bought
 
-A variant that has a price in the active Channel, but not in the active currency, has `price` and `priceWithTax` set to `null`, never 0. Show the reason in the storefront instead of a price. A variant with no price at all in the Channel is not available there: the Shop API does not return it.
+A variant that has a price in the active Store, but not in the active currency, has `price` and `priceWithTax` set to `null`, never 0. Show the reason in the storefront instead of a price. A variant with no price at all in the Store is not available there: the Shop API does not return it.
 
 The `purchasable` field of `ProductVariant` says whether a variant can be bought, and why not:
 
@@ -239,14 +239,14 @@ query {
 
 | Admin API reason | Shop API reason | Meaning |
 | --- | --- | --- |
-| `NOT_LISTED` | `UNAVAILABLE` | The variant or its product is not enabled in the Channel, or the variant has no price at all in the Channel. The Shop API does not return such a variant. |
-| `PRICE_MISSING` | `UNAVAILABLE` | The variant has a price in the Channel, but not in the active currency, and the `ProductVariantBuyerPriceStrategy` gives none either. |
+| `NOT_LISTED` | `UNAVAILABLE` | The variant or its product is not enabled in the Store, or the variant has no price at all in the Store. The Shop API does not return such a variant. |
+| `PRICE_MISSING` | `UNAVAILABLE` | The variant has a price in the Store, but not in the active currency, and the `ProductVariantBuyerPriceStrategy` gives none either. |
 | `NO_BUYER_PRICE` | `PRICE_ON_REQUEST` | The `ProductVariantBuyerPriceStrategy` gives no price for the buyer. |
 | `OUT_OF_STOCK` | `OUT_OF_STOCK` | The variant tracks its inventory and has no saleable stock. |
 
 The reasons are checked in this order, and the field gives the first that applies. In the Shop API, the buyer is the active customer. In the Admin API, it is a buyer without a customer.
 
-When a mutation adds such a variant to an order, it returns a `VariantNotPurchasableError` with the same reason. Vendure checks this before it writes anything, so no order line is created and no `OrderLineEvent` is published. Out-of-stock items still give an `InsufficientStockError`, as before. In the Shop API, `addItemToOrder` also returns `UNAVAILABLE` for a variant ID that does not exist in the Channel, so a shopper cannot tell a hidden variant from a missing one.
+When a mutation adds such a variant to an order, it returns a `VariantNotPurchasableError` with the same reason. Vendure checks this before it writes anything, so no order line is created and no `OrderLineEvent` is published. Out-of-stock items still give an `InsufficientStockError`, as before. In the Shop API, `addItemToOrder` also returns `UNAVAILABLE` for a variant ID that does not exist in the Store, so a shopper cannot tell a hidden variant from a missing one.
 
 ## Converting prices from another currency
 
@@ -280,17 +280,17 @@ export const config: VendureConfig = {
 - `FixedExchangeRateProvider` has the rates that you set. For live rates, implement `ExchangeRateProvider`. When it gives no rate, the variant has no price.
 - A converted price is a buyer price. `price`, offer catalog prices and search results stay empty in that currency, so a storefront reads `buyerPrice` or `buyerPrices`.
 
-## Channel-specific pricing
+## Store-specific pricing
 
-Because each [channel](/core-concepts/channels/) has its own base price lists, one per currency, the same product variant can have entirely different prices in different channels. This is essential for multi-region or multi-vendor setups where each storefront operates with its own currency and pricing structure.
+Because each [Store](/core-concepts/channels/) has its own base price lists, one per currency, the same product variant can have entirely different prices in different Stores. This is essential for multi-region or multi-vendor setups where each storefront operates with its own currency and pricing structure.
 
-A single variant might have a price of $30 USD in the US channel and 25 GBP in the UK channel. If a channel supports multiple currencies, the variant can even have more than one price within that channel.
+A single variant might have a price of $30 USD in the US Store and 25 GBP in the UK Store. If a Store supports multiple currencies, the variant can even have more than one price within that Store.
 
 ## The `price` vs `priceWithTax` convention
 
 Throughout the Vendure GraphQL APIs, monetary values always come in pairs:
 
-- **`price`** — The amount _without_ tax (or the tax-inclusive amount if the channel is configured for tax-inclusive pricing, in which case tax has been back-calculated).
+- **`price`** — The amount _without_ tax (or the tax-inclusive amount if the Market is configured for tax-inclusive pricing, in which case tax has been back-calculated).
 - **`priceWithTax`** — The amount _with_ tax included.
 
 This convention applies to individual line items, order subtotals, shipping costs, and the order total. Your storefront can choose which value to display based on local regulations and conventions.
@@ -364,5 +364,5 @@ If the external system also calculates the tax, return its tax amounts from your
 - [Money & Currency](/core-concepts/money/) — Integer-based monetary values and currency handling
 - [Taxes](/core-concepts/taxes/) — Tax categories, rates, zones, and calculation strategies
 - [Promotions](/core-concepts/promotions/) — Discount rules and coupon codes
-- [Channels](/core-concepts/channels/) — Multi-storefront pricing and currency configuration
+- [Stores, Markets and Sales Channels](/core-concepts/channels/) — Multi-storefront pricing and currency configuration
 - [Products](/core-concepts/products/) — Product variants and how prices relate to variants

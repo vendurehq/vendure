@@ -4,7 +4,7 @@ generated: true
 ---
 ## EntityOptions
 
-<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1475" packageName="@vendure/core" since="1.3.0" />
+<GenerationInfo sourceFile="packages/core/src/config/vendure-config.ts" sourceLine="1471" packageName="@vendure/core" since="1.3.0" />
 
 Options relating to the internal handling of entities.
 
@@ -14,7 +14,7 @@ interface EntityOptions {
     entityDuplicators?: Array<EntityDuplicator<any>>;
     entityInterceptors?: EntityInterceptor[];
     moneyStrategy?: MoneyStrategy;
-    channelCacheTtl?: number;
+    storeCacheTtl?: number;
     zoneCacheTtl?: number;
     taxRateCacheTtl?: number;
     metadataModifiers?: EntityMetadataModifier[];
@@ -58,14 +58,14 @@ deletion of an entity before it is saved. They run in the order of this array.
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/money/money-strategy#moneystrategy'>MoneyStrategy</a>`} default={`<a href='/reference/typescript-api/money/default-money-strategy#defaultmoneystrategy'>DefaultMoneyStrategy</a>`}  since="2.0.0"  />
 
 Defines the strategy used to store and round monetary values.
-### channelCacheTtl
+### storeCacheTtl
 
-<MemberInfo kind="property" type={`number`} default={`30000`}  since="1.3.0"  />
+<MemberInfo kind="property" type={`number`} default={`30000`}  since="4.0.0"  />
 
-Channels get cached in-memory as they are accessed very frequently. This
-setting determines how long the cache lives (in ms) until it is considered stale and
-refreshed. For multi-instance deployments (e.g. serverless, load-balanced), a
-smaller value here will prevent data inconsistencies between instances.
+Stores, with their Markets and SalesChannels, get cached in-memory as they are accessed
+very frequently. This setting determines how long the cache lives (in ms) until it is
+considered stale and refreshed. For multi-instance deployments (e.g. serverless,
+load-balanced), a smaller value here will prevent data inconsistencies between instances.
 ### zoneCacheTtl
 
 <MemberInfo kind="property" type={`number`} default={`30000`}  since="1.3.0"  />

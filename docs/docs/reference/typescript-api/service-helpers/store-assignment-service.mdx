@@ -2,7 +2,7 @@
 title: "StoreAssignmentService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/store-assignment/store-assignment.service.ts" sourceLine="33" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/store-assignment/store-assignment.service.ts" sourceLine="32" packageName="@vendure/core" since="4.0.0" />
 
 Assigns [StoreAware](/reference/typescript-api/entities/interfaces#storeaware) entities to Stores and removes them. Each change publishes a
 [StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) with the Stores whose assignment changed.
@@ -12,8 +12,7 @@ They also throw for Product and Collection: assigning one to a Store also checks
 slugs and updates its variants, prices, assets, filters and listing. Use
 `ProductService.assignProductsToChannel()` and `CollectionService.assignCollectionsToChannel()`.
 
-Like `ChannelService.assignToChannels()`, these methods do not check permissions: the API's
-permission guards check the users.
+These methods do not check permissions: the API's permission guards check the users.
 
 ```ts title="Signature"
 class StoreAssignmentService {
@@ -34,8 +33,8 @@ Adds the given Store, by default the Store of the context, to the `stores` of a 
 It does not save the entity: the assignment is written when the entity is saved, and the
 entity's created event reports it, so no [StoreAssignmentEvent](/reference/typescript-api/events/event-types#storeassignmentevent) is published.
 
-Unlike `ChannelService.assignToCurrentChannel()`, it does not add a default Store, since there
-is none. In a global context without a Store, pass the Store.
+It adds no default Store, since there is none. In a global context without a Store, pass the
+Store.
 ### assignToStores
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entityType: Type<T>, entityId: <a href='/reference/typescript-api/common/id#id'>ID</a>, storeIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[]) => Promise<T>`}   />

@@ -353,8 +353,7 @@ them for the active Store. A global context without a Store reads `null` and thr
 
 An entity loaded without a `RequestContext`, e.g. with `rawConnection`, does not have the values: reading
 `product.customFields.storeNote` then throws an error which says how to read it. Use the entity's
-`getChannelCustomFields()` method, which also reads the values of another Store and loads relation fields. While
-each Channel has a Store with the same id, `channelId` is the id of that Store:
+`getChannelCustomFields()` method, which also reads the values of another Store and loads relation fields. The `channelId` option is the id of the Store:
 
 ```ts
 const storeFields = await product.getChannelCustomFields(ctx, {
@@ -894,7 +893,7 @@ How the values behave:
   the other.
 - When an entity is removed from a Store, its values in that Store are deleted.
 
-Store-scoped fields are supported on the entities with an assignment row per Store or Channel, such as `Product`,
+Store-scoped fields are supported on the entities with an assignment row per Store, such as `Product`,
 `ProductVariant`, `Collection`, `Customer`, `Asset`, `Facet`, `FacetValue`, `Promotion`, `ShippingMethod`,
 `PaymentMethod` and `StockLocation`. Each field is a column of that row (`ProductStore` for a Product, the shop's
 `Listing` for a ProductVariant, `CollectionStore` for a Collection), in the same way as an ordinary custom field is

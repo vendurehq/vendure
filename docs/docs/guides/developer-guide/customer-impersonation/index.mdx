@@ -51,7 +51,7 @@ export const config: VendureConfig = {
 | `getStorefrontUrl` | none | Returns the URL of the storefront page which exchanges the code. Without it, the Dashboard shows that the feature is not configured. |
 | `impersonationStrategy` | `DefaultCustomerImpersonationStrategy` | Decides whether an administrator may log in as a given Customer. See [Restricting impersonation](#restricting-impersonation). |
 
-`getStorefrontUrl` also receives the `customer` and the `expiresAt` date of the code, and the `ctx` of the administrator's request. With several storefronts, use `ctx.channel` to choose the storefront host.
+`getStorefrontUrl` also receives the `customer` and the `expiresAt` date of the code, and the `ctx` of the administrator's request. With several storefronts, use `ctx.store` to choose the storefront host.
 
 ## The storefront page
 

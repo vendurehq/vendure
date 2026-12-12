@@ -22,15 +22,15 @@ logic relating to promotions, shipping rules, payment rules etc. For example, yo
 a promotion which grants members of this group free shipping. Or a "B2B" group which is used in a custom tax calculator to
 apply a different tax rate to B2B customers.
 
-## Separate customer bases per Channel
+## Separate customer bases per Store
 
 Customer accounts live in a [`CustomerPool`](/reference/typescript-api/entities/customer-pool/). Every
-Channel's Store uses one pool, and a pool can serve several Stores. By default an installation has one pool, so all
-Channels share one customer base: an email address identifies one Customer across the whole instance, and a
-Customer who registers on one Channel can log in on any other.
+Store uses one pool, and a pool can serve several Stores. By default an installation has one pool, so all
+Stores share one customer base: an email address identifies one Customer across the whole instance, and a
+Customer who registers in one Store can log in to any other.
 
 When one Vendure instance hosts independent storefronts, such as several brands or tenants, give each storefront
-its own pool. Create the pool, then name it when you create the Channel:
+its own pool. Create the pool, then name it when you create the Store:
 
 ```graphql
 mutation {
@@ -42,17 +42,15 @@ mutation {
 
 ```graphql
 mutation {
-    createChannel(input: { code: "brand-b", customerPoolId: "2", ... }) {
-        ... on Channel {
-            id
-        }
+    createStore(input: { code: "brand-b", poolId: "2", ... }) {
+        id
     }
 }
 ```
 
-Within a pool, an email address belongs to at most one Customer. The same email address on two Channels whose
-Stores are in different pools is two independent Customers, each with their own password, profile, addresses and
-orders. Two Channels whose Stores share a pool share their customers, who have one login for both.
+Within a pool, an email address belongs to at most one Customer. The same email address in two
+Stores in different pools is two independent Customers, each with their own password, profile, addresses and
+orders. Two Stores which share a pool share their customers, who have one login for both.
 
 Every Customer and every CustomerGroup belongs to one pool (`Customer.poolId`), the pool of the Store it was
 created in. These operations are limited to the pool of the active Store:
@@ -68,7 +66,7 @@ A session belongs to one pool. In a Store of another pool, it is treated as a gu
 
 A CustomerGroup holds only Customers of its own pool.
 
-Administrators are not scoped. An Administrator logs in with the same credentials on every Channel, and their
+Administrators are not scoped. An Administrator logs in with the same credentials in every Store, and their
 access is controlled by their [role assignments](/core-concepts/roles/).
 
 :::info
@@ -84,15 +82,15 @@ is a data migration, not an edit.
 ### Store links
 
 A Customer is linked to each Store it uses. The link is made when a Customer signs in, verifies their new account,
-places an order or is created by an administrator in a Channel of that Store. A Customer holds the `Authenticated`
-permission only on the Channels of the Stores it is linked to.
+places an order or is created by an administrator in that Store. A Customer holds the `Authenticated`
+permission only in the Stores it is linked to.
 
 An administrator of a Store sees the Customers linked to that Store. With the `ReadPoolCustomers` permission, they
 see every Customer of the Store's pool instead, and may add an existing Customer of the pool to the Store by
 creating a Customer with its email address. A Customer's profile, addresses and email address are shared by the
 Stores of its pool, so changing or deleting a Customer who is linked to other Stores too needs `UpdatePoolCustomers`.
 Its Store-scoped custom fields belong to the Store, and `UpdateCustomer` is enough to change them. Without
-`UpdatePoolCustomers`, deleting such a Customer only unlinks them from the Store. An administrator in the default Channel sees the Customers of
+`UpdatePoolCustomers`, deleting such a Customer only unlinks them from the Store. An administrator in a global context sees the Customers of
 every pool.
 
 Unlinking a Customer from a Store with `CustomerStoreLinkService.unlinkFromStore()` ends their sessions there.
@@ -112,11 +110,11 @@ The strategy is only consulted for Stores in the Customer's own pool. Combine th
 Stores and some of them should be restricted, for example an invite-only B2B Store beside the public Stores of the
 same brand.
 
-### The default Channel
+### The global scope
 
-The default Channel is the global scope. Signing in there does not link a Customer to a Store. A Customer holds
+In a global context, signing in does not link a Customer to a Store. A Customer holds
 `Authenticated` in the Stores of its pool which it is linked to. In an installation with a single Store, it also
 holds `Authenticated` in that Store when the Store is in the Customer's pool.
 
 In the Dashboard, the customer list and detail page show each Customer's pool when there is more than one. A
-Customer belongs to the pool of the Channel it is created on, so switch to the right Channel before you create one.
+Customer belongs to the pool of the Store it is created in, so switch to the right Store before you create one.

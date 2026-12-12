@@ -2,12 +2,12 @@
 title: "Collection"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/collection/collection.entity.ts" sourceLine="43" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/entity/collection/collection.entity.ts" sourceLine="42" packageName="@vendure/core" />
 
 A Collection is a grouping of [Product](/reference/typescript-api/entities/product#product)s based on various configurable criteria.
 
 ```ts title="Signature"
-class Collection extends VendureEntity implements Translatable, HasCustomFields, ChannelAware, Owned, Orderable {
+class Collection extends VendureEntity implements Translatable, HasCustomFields, Owned, Orderable {
     constructor(input?: DeepPartial<Collection>)
     ownerStoreId: ID | null;
     ownerStore?: Store | null;
@@ -43,22 +43,12 @@ class Collection extends VendureEntity implements Translatable, HasCustomFields,
     parent: Collection;
     @EntityId({ nullable: true })
     parentId: ID;
-    @ManyToMany(type => Channel, channel => channel.collections)
-    // The junction table is owned by the Store assignment entity, which manages its schema. Its rows
-    // point at Stores, and each Store has the id of the Channel it mirrors.
-    @JoinTable({
-        name: 'collection_store',
-        joinColumn: { name: 'collectionId' },
-        inverseJoinColumn: { name: 'storeId' },
-        synchronize: false,
-    })
-    channels: Channel[];
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
 
 
-* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`ChannelAware`](/reference/typescript-api/entities/interfaces#channelaware), [`Owned`](/reference/typescript-api/entities/interfaces#owned), [`Orderable`](/reference/typescript-api/entities/interfaces#orderable)
+* Implements: [`Translatable`](/reference/typescript-api/entities/interfaces#translatable), HasCustomFields, [`Owned`](/reference/typescript-api/entities/interfaces#owned), [`Orderable`](/reference/typescript-api/entities/interfaces#orderable)
 
 
 
@@ -153,9 +143,9 @@ class Collection extends VendureEntity implements Translatable, HasCustomFields,
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, options?: <a href='/reference/typescript-api/entities/channel-custom-fields-options#channelcustomfieldsoptions'>ChannelCustomFieldsOptions</a><CustomCollectionFields>) => Promise<Partial<CustomCollectionFields> | undefined>`}  since="4.0.0"  />
 
-Returns the values of the Collection's Store-scoped custom fields in a Channel, or `undefined` if
-it is not assigned to that Channel. A Collection loaded with a RequestContext already has the
-values of its Channel on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
+Returns the values of the Collection's Store-scoped custom fields in a Store, or `undefined` if
+it is not assigned to that Store. A Collection loaded with a RequestContext already has the
+values of its Store on `customFields`: see `ChannelAssignmentService.getChannelCustomFields`for when to use this method, and its options.
 ### children
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/collection#collection'>Collection</a>[]`}   />
@@ -169,11 +159,6 @@ values of its Channel on `customFields`: see `ChannelAssignmentService.getChanne
 ### parentId
 
 <MemberInfo kind="property" type={`<a href='/reference/typescript-api/common/id#id'>ID</a>`}   />
-
-
-### channels
-
-<MemberInfo kind="property" type={`<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>[]`}   />
 
 
 

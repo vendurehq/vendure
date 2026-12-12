@@ -147,7 +147,7 @@ export const orderPercentageDiscount = new PromotionOrderAction({
      * pennies/cents etc. Rounding to an integer is handled automatically.
      */
     execute(ctx, order, args) {
-        const orderTotal = ctx.channel.pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
+        const orderTotal = ctx.requireMarket().pricesIncludeTax ? order.subTotalWithTax : order.subTotal;
         return -orderTotal * (args.discount / 100);
     },
 });
@@ -298,7 +298,7 @@ export const buy1Get1FreeAction = new PromotionItemAction({
     execute(ctx, orderLine, args, state) {
         const freeItemIds = state.buy_x_get_y_free.freeItemIds; // [!code highlight]
         if (idsContainsItem(freeItemIds, orderLine)) {
-            const unitPrice = ctx.channel.pricesIncludeTax ? orderLine.unitPriceWithTax : orderLine.unitPrice;
+            const unitPrice = ctx.requireMarket().pricesIncludeTax ? orderLine.unitPriceWithTax : orderLine.unitPrice;
             return -unitPrice;
         }
         return 0;

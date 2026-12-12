@@ -11,7 +11,7 @@ Store. Every lookup of a Customer or a customer User by email address, every log
 new Customer uses this pool.
 
 The pool of a context built by the `RequestContextService` is loaded with its Store. A context
-built another way, for example from a Channel alone, may have a Store without its pool, which is
+built another way, for example from a Store alone, may have a Store without its pool, which is
 then read from the database. A context without a Store, such as a global context in an
 installation with several Stores or `RequestContext.empty()`, uses the only pool when there is
 exactly one, and throws otherwise.

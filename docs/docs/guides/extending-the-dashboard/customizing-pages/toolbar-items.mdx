@@ -4,7 +4,7 @@ metaTitle: 'Adding Toolbar Items to the Vendure Dashboard'
 metaDescription: 'Add compact global actions to the Vendure Dashboard header toolbar and position them relative to built-in toolbar items.'
 ---
 
-Toolbar items appear in the global header bar, next to the breadcrumbs and the Dev Mode indicator. Use them for compact actions that should be available across the Dashboard, such as quick search, a channel-aware shortcut, or a link to a custom help panel.
+Toolbar items appear in the global header bar, next to the breadcrumbs and the Dev Mode indicator. Use them for compact actions that should be available across the Dashboard, such as quick search, a Store-aware shortcut, or a link to a custom help panel.
 
 For page-specific actions, use [action bar items](/extending-the-dashboard/customizing-pages/action-bar-items) instead.
 
@@ -40,7 +40,7 @@ defineDashboardExtension({
 });
 ```
 
-Toolbar components receive no props. Use Dashboard hooks such as `useAuth()`, `useChannel()`, `usePermissions()`, or `useNavigate()` when the item needs application state.
+Toolbar components receive no props. Use Dashboard hooks such as `useAuth()`, `useScope()`, `usePermissions()`, or `useNavigate()` when the item needs application state.
 
 ## Positioning
 
@@ -99,18 +99,18 @@ defineDashboardExtension({
 Return `null` from the component when visibility depends on runtime state:
 
 ```tsx
-import { Button, useChannel } from '@vendure/dashboard';
+import { Button, useScope } from '@vendure/dashboard';
 import { BuildingIcon } from 'lucide-react';
 
-function ChannelShortcut() {
-    const { activeChannel } = useChannel();
+function StoreShortcut() {
+    const { store } = useScope();
 
-    if (!activeChannel) {
+    if (!store) {
         return null;
     }
 
     return (
-        <Button variant="ghost" size="icon" aria-label={activeChannel.code}>
+        <Button variant="ghost" size="icon" aria-label={store.code}>
             <BuildingIcon className="h-4 w-4" />
         </Button>
     );

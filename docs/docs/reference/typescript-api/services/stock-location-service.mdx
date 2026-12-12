@@ -2,13 +2,13 @@
 title: "StockLocationService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="58" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="56" packageName="@vendure/core" />
 
 Contains methods relating to [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) entities.
 
 ```ts title="Signature"
 class StockLocationService {
-    constructor(requestContextService: RequestContextService, connection: TransactionalConnection, channelService: ChannelService, roleService: RoleService, listQueryBuilder: ListQueryBuilder, configService: ConfigService, requestContextCache: RequestContextCacheService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, ownerAccessChecker: OwnerAccessChecker)
+    constructor(requestContextService: RequestContextService, connection: TransactionalConnection, roleService: RoleService, listQueryBuilder: ListQueryBuilder, configService: ConfigService, requestContextCache: RequestContextCacheService, customFieldRelationService: CustomFieldRelationService, eventBus: EventBus, ownerAccessChecker: OwnerAccessChecker, channelAssignmentService: ChannelAssignmentService)
     initStockLocations() => ;
     getUsableStockLocationIds(ctx: RequestContext, sellerId: ID | null = null) => Promise<ID[]>;
     getStockLocationList(ctx: RequestContext, owner: typeof Market | typeof SalesChannel, id: ID) => Promise<StockLocation[]>;
@@ -21,8 +21,8 @@ class StockLocationService {
     create(ctx: RequestContext, input: CreateStockLocationInput) => Promise<StockLocation>;
     update(ctx: RequestContext, input: UpdateStockLocationInput) => Promise<StockLocation>;
     delete(ctx: RequestContext, input: DeleteStockLocationInput) => Promise<DeletionResponse>;
-    assignStockLocationsToChannel(ctx: RequestContext, input: AssignStockLocationsToChannelInput) => Promise<StockLocation[]>;
-    removeStockLocationsFromChannel(ctx: RequestContext, input: RemoveStockLocationsFromChannelInput) => Promise<StockLocation[]>;
+    assignStockLocationsToStore(ctx: RequestContext, stockLocationIds: ID[], storeId: ID) => Promise<StockLocation[]>;
+    removeStockLocationsFromStore(ctx: RequestContext, stockLocationIds: ID[], storeId: ID) => Promise<StockLocation[]>;
     defaultStockLocation(ctx: RequestContext) => Promise<StockLocation | undefined>;
     getAllocationLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) => ;
     getReleaseLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) => ;
@@ -46,8 +46,8 @@ Returns the ids of the StockLocations which serve the request: those which its S
 or is assigned to, narrowed by the list of its Market and the list of its SalesChannel. An
 empty list narrows nothing. With a `sellerId`, those which serve that Seller's offer in the
 request's Store instead (see `getOfferStockLocationIds()`). A Seller context which names no
-Store gets the locations of its Seller, and a global context which names no Store gets every
-location.
+Store gets the locations of its Seller. A global context which names no Store makes no sales,
+and throws.
 ### getStockLocationList
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, owner: typeof <a href='/reference/typescript-api/entities/market#market'>Market</a> | typeof <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}  since="4.0.0"  />
@@ -117,18 +117,18 @@ global context.
 Deletes a StockLocation. If `transferToLocationId` is specified in the input, all stock levels
 from the deleted location will be transferred to the target location. The last StockLocation
 cannot be deleted.
-### assignStockLocationsToChannel
+### assignStockLocationsToStore
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: AssignStockLocationsToChannelInput) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, stockLocationIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}  since="4.0.0"  />
 
-Assigns multiple StockLocations to the specified Channel. Requires the `UpdateStockLocation`
-permission on the target channel.
-### removeStockLocationsFromChannel
+Assigns StockLocations to the Store. Requires the `UpdateStockLocation` permission in the
+Store.
+### removeStockLocationsFromStore
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, input: RemoveStockLocationsFromChannelInput) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, stockLocationIds: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}  since="4.0.0"  />
 
-Removes multiple StockLocations from the specified Channel. Requires the `DeleteStockLocation`
-permission on the target channel. StockLocations cannot be removed from the default channel.
+Removes StockLocations from the Store. Requires the `DeleteStockLocation` permission in the
+Store. A StockLocation cannot be removed from the Store which owns it.
 ### defaultStockLocation
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a> | undefined>`}   />

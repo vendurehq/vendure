@@ -34,6 +34,7 @@ class Role extends VendureEntity implements HasCustomFields, Owned {
     @Column('simple-array') permissions: Permission[];
     @Column(type => CustomRoleFields)
     customFields: CustomRoleFields;
+    renameLegacyPermissions() => ;
 }
 ```
 * Extends: [`VendureEntity`](/reference/typescript-api/entities/vendure-entity#vendureentity)
@@ -83,6 +84,11 @@ class Role extends VendureEntity implements HasCustomFields, Owned {
 ### customFields
 
 <MemberInfo kind="property" type={`CustomRoleFields`}   />
+
+
+### renameLegacyPermissions
+
+<MemberInfo kind="method" type={`() => `}   />
 
 
 

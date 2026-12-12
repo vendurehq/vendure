@@ -8,12 +8,12 @@ Populates the Vendure server with some initial data and (optionally) product dat
 a supplied CSV file. The format of the CSV file is described in the section
 [Importing Product Data](/developer-guide/importing-data/).
 
-If the `channelOrToken` argument is provided, all ChannelAware entities (Products, ProductVariants,
-Assets, ShippingMethods, PaymentMethods etc.) will be assigned to the specified Channel, and the
-products are imported for the Channel's Store: they are owned by it. Without it, the data is
-populated in a global context, and the products are a shared import of global data, which writes
-no Store rows (see [FastImporterService](/reference/typescript-api/import-export/fast-importer-service#fastimporterservice)).
-The argument can be either a Channel object or a valid channel `token`.
+If the `storeOrToken` argument is provided, the data is populated in the given Store, and the
+products are imported for it: they are owned by it. Without it, the data is populated in a
+global context, and the products are a shared import of global data, which writes no Store rows
+(see [FastImporterService](/reference/typescript-api/import-export/fast-importer-service#fastimporterservice)). Their prices are in the currency of the only Store's default
+Market, or with several Stores in that of the oldest Market.
+The argument can be either a Store object or the token of one of its SalesChannels.
 
 Internally the `populate()` function does the following:
 
@@ -47,7 +47,7 @@ populate(
 ```
 
 ```ts title="Signature"
-function populate<T extends INestApplicationContext>(bootstrapFn: () => Promise<T | undefined>, initialDataPathOrObject: string | object, productsCsvPath?: string, channelOrToken?: string | import('@vendure/core').Channel): Promise<T>
+function populate<T extends INestApplicationContext>(bootstrapFn: () => Promise<T | undefined>, initialDataPathOrObject: string | object, productsCsvPath?: string, storeOrToken?: string | import('@vendure/core').Store): Promise<T>
 ```
 Parameters
 
@@ -63,7 +63,7 @@ Parameters
 
 <MemberInfo kind="parameter" type={`string`} />
 
-### channelOrToken
+### storeOrToken
 
-<MemberInfo kind="parameter" type={`string | import('@vendure/core').<a href='/reference/typescript-api/entities/channel#channel'>Channel</a>`} />
+<MemberInfo kind="parameter" type={`string | import('@vendure/core').<a href='/reference/typescript-api/entities/store#store'>Store</a>`} />
 

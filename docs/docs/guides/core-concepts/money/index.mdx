@@ -1,7 +1,7 @@
 ---
 title: "Currency"
 metaTitle: "Currency Handling in Vendure"
-metaDescription: "Vendure stores monetary values as integers in minor units to avoid rounding errors. Covers multi-currency support and how currencies relate to channels."
+metaDescription: "Vendure stores monetary values as integers in minor units to avoid rounding errors. Covers multi-currency support and how currencies relate to Markets."
 ---
 
 In Vendure, monetary values are stored as **integers** using the **minor unit** of the selected currency.
@@ -47,15 +47,15 @@ For a more in-depth explanation of this issue, see [this StackOverflow answer](h
 
 ## Support for multiple currencies
 
-Vendure supports multiple currencies out-of-the-box. The available currencies must first be set at the Channel level
-(see the [Channels, Currencies & Prices section](/core-concepts/channels/#channels-currencies--prices)), and then
+Vendure supports multiple currencies out-of-the-box. The available currencies must first be set by creating a Market with each currency in the Store
+(see the [Markets, Currencies & Prices section](/core-concepts/channels/#markets-currencies--prices)), and then
 a price may be set on a `ProductVariant` in each of the available currencies.
 
 When using multiple currencies, a `ProductVariant` is priced from the [PriceLists](/reference/typescript-api/entities/price-list) in the currency
-of the current request context, which is determined firstly by any `?currencyCode=XXX` query parameter on the request, and secondly by the
-`defaultCurrencyCode` of the Channel.
+of the current request context, which is the currency of the request's Market. A request names its Market in the `vendure-market` header,
+and otherwise gets the default Market of its SalesChannel.
 
-Currencies are configured at the Channel level. Each channel defines which currencies are available and which is the default. This means different channels can operate in different currencies, making it straightforward to support multi-region stores. For more details, see the [Channels guide](/core-concepts/channels/).
+Each Market has one currency, and a Store has a default Market. This means different Markets can operate in different currencies, making it straightforward to support multi-region stores. For more details, see the [Stores, Markets and Sales Channels guide](/core-concepts/channels/).
 
 ## Code Examples
 

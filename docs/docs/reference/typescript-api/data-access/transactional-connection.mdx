@@ -2,7 +2,7 @@
 title: "TransactionalConnection"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="165" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/connection/transactional-connection.ts" sourceLine="164" packageName="@vendure/core" />
 
 The TransactionalConnection is a wrapper around the TypeORM `Connection` object which works in conjunction
 with the [Transaction](/reference/typescript-api/request/transaction-decorator#transaction) decorator to implement per-request transactions. All services which access the
@@ -32,11 +32,9 @@ class TransactionalConnection {
     getEntityOrThrow(ctx: RequestContext, entityType: Type<T>, id: ID, options: GetEntityOrThrowOptions<T> = {}) => Promise<T>;
     findOneInStore(ctx: RequestContext, entity: Type<T>, id: ID, storeId: ID | undefined, options: VendureFindOneOptions<T> = {}) => Promise<T | undefined>;
     findInStore(ctx: RequestContext, entity: Type<T>, storeId: ID | undefined, options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
+    findByIdsInStore(ctx: RequestContext, entity: Type<T>, ids: ID[], storeId: ID | undefined, options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
     findOneInPool(ctx: RequestContext, entity: Type<T>, id: ID, options: VendureFindOneOptions<T> = {}) => Promise<T | undefined>;
     findInPool(ctx: RequestContext, entity: Type<T>, options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
-    findOneInChannel(ctx: RequestContext, entity: Type<T>, id: ID, channelId: ID | undefined, options: VendureFindOneOptions<T> = {}) => ;
-    findInChannel(ctx: RequestContext, entity: Type<T>, channelId: ID | undefined, options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
-    findByIdsInChannel(ctx: RequestContext, entity: Type<T>, ids: ID[], channelId: ID | undefined, options: VendureFindManyOptions<T>) => ;
     findOneOwnedBy(ctx: RequestContext, entity: Type<T>, id: ID, owners: readonly EntityOwner[], options: VendureFindOneOptions<T> = {}) => Promise<T | undefined>;
     findOwnedBy(ctx: RequestContext, entity: Type<T>, owners: readonly EntityOwner[], options: VendureFindManyOptions<T> = {}) => Promise<T[]>;
 }
@@ -241,6 +239,11 @@ without a Store.
 
 Like the TypeOrm `Repository.find()` method, but limits the results to entities in the given
 Store, as [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.findOneInStore()` does.
+### findByIdsInStore
+
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[], storeId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined, options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T> = {}) => Promise<T[]>`}  since="4.0.0"  />
+
+Like [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.findInStore()`, limited to the entities with the given ids.
 ### findOneInPool
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, options: <a href='/reference/typescript-api/data-access/vendure-find-one-options#vendurefindoneoptions'>VendureFindOneOptions</a><T> = {}) => Promise<T | undefined>`}  since="4.0.0"  />
@@ -265,26 +268,6 @@ const account = await this.connection.findOneInPool(ctx, BuyerAccount, id);
 Like the TypeOrm `Repository.find()` method, but limits the results to [PoolScoped](/reference/typescript-api/entities/interfaces#poolscoped)
 entities in the pool the context reads, as [TransactionalConnection](/reference/typescript-api/data-access/transactional-connection#transactionalconnection)`.findOneInPool()`
 does.
-### findOneInChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined, options: <a href='/reference/typescript-api/data-access/vendure-find-one-options#vendurefindoneoptions'>VendureFindOneOptions</a><T> = {}) => `}   />
-
-Like the TypeOrm `Repository.findOne()` method, but limits the results to
-the given Channel.
-### findInChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined, options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T> = {}) => Promise<T[]>`}  since="4.0.0"  />
-
-Like the TypeOrm `Repository.find()` method, but limits the results to entities assigned to
-the given Channel. Relations are loaded with separate queries (`relationLoadStrategy:
-'query'`), so a relation such as `channels` is loaded in full rather than limited to the
-Channel, and eager relations of different entities are not multiplied in one result set.
-### findByIdsInChannel
-
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, ids: <a href='/reference/typescript-api/common/id#id'>ID</a>[], channelId: <a href='/reference/typescript-api/common/id#id'>ID</a> | undefined, options: <a href='/reference/typescript-api/data-access/vendure-find-many-options#vendurefindmanyoptions'>VendureFindManyOptions</a><T>) => `}   />
-
-Like the TypeOrm `Repository.findByIds()` method, but limits the results to
-the given Channel.
 ### findOneOwnedBy
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, entity: Type<T>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>, owners: readonly <a href='/reference/typescript-api/data-access/entity-owner#entityowner'>EntityOwner</a>[], options: <a href='/reference/typescript-api/data-access/vendure-find-one-options#vendurefindoneoptions'>VendureFindOneOptions</a><T> = {}) => Promise<T | undefined>`}  since="4.0.0"  />
