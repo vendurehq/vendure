@@ -750,15 +750,8 @@ export class OrderService implements OnApplicationBootstrap {
     }
 
     private async createEmptyOrderEntity(ctx: RequestContext) {
-        // Every Order belongs to a Store: ctx.storeId throws in a global or Seller context without one
+        // Every Order belongs to a Store: ctx.storeId throws when the context has none
         const storeId = ctx.storeId;
-        if (storeId == null) {
-            // RequestContext.empty() has no scope ids
-            throw new InternalServerError('error.request-context-scope-not-set', {
-                field: 'store',
-                accessor: 'storeId',
-            });
-        }
         return new Order({
             type: OrderType.Regular,
             code: await this.configService.orderOptions.orderCodeStrategy.generate(ctx),
