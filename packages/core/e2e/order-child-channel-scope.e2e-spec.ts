@@ -610,14 +610,21 @@ describe('Order child entity Store scoping', () => {
         let fulfillmentBId: string;
 
         beforeAll(async () => {
+            // A Store B order of its own, settled, with a Pending Fulfillment
             await adminClient.asSuperAdmin();
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            const { customers } = await adminClient.query(getCustomerListDocument, { options: { take: 1 } });
+            await shopClient.asUserWithCredentials(customers.items[0].emailAddress, 'test');
+            shopClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
+            await shopClient.query(addItemToOrderDocument, { productVariantId: 'T_1', quantity: 1 });
+            await proceedToArrangingPayment(shopClient);
+            const placed = await addPaymentToOrder(shopClient, spiedPaymentMethod);
             adminClient.setSalesChannelToken(SECOND_CHANNEL_TOKEN);
-            const { order: orderB } = await adminClient.query(getOrderDocument, { id: orderBId });
-            if (orderB!.state !== 'PaymentSettled') {
-                paymentGuard.assertSuccess(
-                    (await adminClient.query(settlePaymentDocument, { id: paymentBId })).settlePayment,
-                );
-            }
+            paymentGuard.assertSuccess(
+                (await adminClient.query(settlePaymentDocument, { id: placed.payments![0].id }))
+                    .settlePayment,
+            );
+            const { order: orderB } = await adminClient.query(getOrderDocument, { id: placed.id });
             const { addFulfillmentToOrder } = await adminClient.query(createFulfillmentDocument, {
                 input: {
                     lines: [{ orderLineId: orderB!.lines[0].id, quantity: 1 }],

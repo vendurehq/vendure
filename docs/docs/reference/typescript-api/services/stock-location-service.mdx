@@ -135,7 +135,7 @@ permission on the target channel. StockLocations cannot be removed from the defa
 
 The StockLocation which a plain `stockOnHand` number is recorded against:
 
-- in a Seller context, the Seller's oldest location. A Seller without one throws.
+- in a Seller context, the Seller's oldest location, or undefined when it has none
 - in a Store, the oldest location which serves it, one the Store owns first
 - in a Store which no location serves, undefined. Another Store's location is never used.
 

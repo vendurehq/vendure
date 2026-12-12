@@ -316,7 +316,6 @@ export class PromotionService {
             throw new ForbiddenError();
         }
         const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
-        // A no-op: the owner Store decides where it applies, so no Channel row is written
         return promotions.map(p => this.translator.translate(p, ctx));
     }
 
@@ -336,7 +335,6 @@ export class PromotionService {
             throw new ForbiddenError();
         }
         const promotions = await findOwnedForAssignment(ctx, this.connection, Promotion, input.promotionIds);
-        // A no-op: the owner Store decides where it applies, so no Channel row is written
         return promotions.map(p => this.translator.translate(p, ctx));
     }
 

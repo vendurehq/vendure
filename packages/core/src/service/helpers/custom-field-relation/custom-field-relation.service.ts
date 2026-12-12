@@ -24,6 +24,7 @@ import { restrictOrdersToReadStore } from '../utils/order-utils';
 import { getCatalogStoreIdOfRead } from '../utils/owner-scope';
 import { getReadPoolId, restrictToPool } from '../utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../utils/store-scope';
+import { restrictToStoreStockLocations } from '../utils/store-stock-locations';
 
 import {
     getRelationTargetScope,
@@ -261,6 +262,11 @@ export class CustomFieldRelationService {
                 restrictToStore(qb, 'storeRecord', 'target', channelId);
             } else {
                 restrictOrdersToReadStore(qb, ctx, 'target');
+            }
+        } else if (scope.stockLocation) {
+            const storeId = channelId ?? getReadStoreId(ctx);
+            if (storeId != null) {
+                restrictToStoreStockLocations(qb, 'target', storeId);
             }
         } else if (scope.storeScope) {
             // Each Channel has a Store with the same id, so the Channel's id is its Store's id

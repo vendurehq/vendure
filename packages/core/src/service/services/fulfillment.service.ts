@@ -14,10 +14,8 @@ import {
     InvalidFulfillmentHandlerError,
 } from '../../common/error/generated-graphql-admin-errors';
 import { Instrument } from '../../common/instrument-decorator';
-import { idsAreEqual } from '../../common/utils';
 import { ConfigService } from '../../config/config.service';
 import { findOptionsArrayToObject } from '../../connection/find-options-array-to-object';
-import { readsSellerRowsOnly } from '../../connection/seller-read-scope';
 import { TransactionalConnection } from '../../connection/transactional-connection';
 import { Fulfillment } from '../../entity/fulfillment/fulfillment.entity';
 import { FulfillmentLine } from '../../entity/order-line-reference/fulfillment-line.entity';

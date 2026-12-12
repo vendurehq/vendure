@@ -31,6 +31,7 @@ import { restrictOrdersToReadStore } from '../../service/helpers/utils/order-uti
 import { getCatalogStoreIdOfRead } from '../../service/helpers/utils/owner-scope';
 import { getReadPoolId, restrictToPool } from '../../service/helpers/utils/pool-scope';
 import { getReadStoreId, restrictToStore } from '../../service/helpers/utils/store-scope';
+import { restrictToStoreStockLocations } from '../../service/helpers/utils/store-stock-locations';
 import { BuyerVisibilityService } from '../../service/services/buyer-visibility.service';
 
 import { RequestContext } from './request-context';
@@ -240,7 +241,8 @@ export class CustomFieldRelationResolverService {
     /**
      * Limits the related entities to those the caller may see: entities assigned to the active
      * Store if the target is ChannelAware (any Store in a global admin context), the Orders a read
-     * in the context sees if it is an Order, entities in the active Store if it is StoreAware or a
+     * in the context sees if it is an Order, the locations which serve the Store if it is a
+     * StockLocation, entities in the active Store if it is StoreAware or a
      * Store record (except in a global admin context), the global entities and those of the
      * Store if it is Owned, Customers the administrator may see, entities in the pool the
      * context reads if it is PoolScoped, and in the Shop API, entities which are not
@@ -283,6 +285,11 @@ export class CustomFieldRelationResolverService {
             }
         } else if (scope.order) {
             restrictOrdersToReadStore(qb, ctx, qb.alias);
+        } else if (scope.stockLocation) {
+            const storeId = getReadStoreId(ctx);
+            if (storeId != null) {
+                restrictToStoreStockLocations(qb, qb.alias, storeId);
+            }
         } else if (scope.storeScope) {
             const storeId = getReadStoreId(ctx);
             if (storeId != null) {

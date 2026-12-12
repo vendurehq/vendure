@@ -579,7 +579,7 @@ export class StockLocationService {
      * @description
      * The StockLocation which a plain `stockOnHand` number is recorded against:
      *
-     * - in a Seller context, the Seller's oldest location. A Seller without one throws.
+     * - in a Seller context, the Seller's oldest location, or undefined when it has none
      * - in a Store, the oldest location which serves it, one the Store owns first
      * - in a Store which no location serves, undefined. Another Store's location is never used.
      *
@@ -592,10 +592,7 @@ export class StockLocationService {
             const sellerLocation = await this.connection
                 .getRepository(ctx, StockLocation)
                 .findOne({ where: { ownerSellerId: ctx.sellerId }, order: oldestFirst });
-            if (!sellerLocation) {
-                throw new UserInputError('error.seller-has-no-stock-location');
-            }
-            return sellerLocation;
+            return sellerLocation ?? undefined;
         }
         const storeId = ctx.storeId;
         // One which the Store owns first: it may not edit the stock of the others. The shop of the

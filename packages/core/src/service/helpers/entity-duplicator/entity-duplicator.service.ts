@@ -22,6 +22,7 @@ import { isChannelAwareMetadata } from '../utils/is-channel-aware-metadata';
 import { assertOrderIsVisible } from '../utils/order-utils';
 import { getCatalogStoreIdOfRead, getReadableOwners } from '../utils/owner-scope';
 import { getReadStoreId, getStoreScope } from '../utils/store-scope';
+import { restrictToStoreStockLocations } from '../utils/store-stock-locations';
 
 /**
  * @description
@@ -137,7 +138,7 @@ export class EntityDuplicatorService {
             await assertOrderIsVisible(ctx, this.connection, id, entityName, id);
             return;
         }
-        if (!scope.owned && !isChannelAwareMetadata(metadata)) {
+        if (!scope.owned && !scope.stockLocation && !isChannelAwareMetadata(metadata)) {
             return;
         }
         const qb = this.connection
@@ -149,6 +150,13 @@ export class EntityDuplicatorService {
             if (!restrictToSellerRows(qb, ctx, 'entity')) {
                 throw new EntityNotFoundError(entityName, id);
             }
+        } else if (scope.stockLocation) {
+            // A global admin context reads every Store's locations
+            const storeId = getReadStoreId(ctx);
+            if (storeId == null) {
+                return;
+            }
+            restrictToStoreStockLocations(qb, 'entity', storeId);
         } else if (scope.owned) {
             // The global entities and those of the Store the context reads; every owner in a global
             // context without a Store

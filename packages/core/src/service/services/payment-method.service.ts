@@ -44,7 +44,6 @@ import { TranslatorService } from '../helpers/translator/translator.service';
 import { assignToOwnerChannel } from '../helpers/utils/owner-assignment';
 import { getReadableOwners, isReadableOwned, isVisibleInStore } from '../helpers/utils/owner-scope';
 
-import { ChannelService } from './channel.service';
 import { RoleService } from './role.service';
 
 /**
@@ -63,7 +62,6 @@ export class PaymentMethodService {
         private listQueryBuilder: ListQueryBuilder,
         private eventBus: EventBus,
         private configArgService: ConfigArgService,
-        private channelService: ChannelService,
         private customFieldRelationService: CustomFieldRelationService,
         private translatableSaver: TranslatableSaver,
         private translator: TranslatorService,
@@ -313,7 +311,6 @@ export class PaymentMethodService {
         }
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const paymentMethods = await this.findReadableByIds(ctx, input.paymentMethodIds);
-        // A no-op: the owner Store decides where it applies, so no Channel row is written
         return paymentMethods.map(method => this.translator.translate(method, ctx));
     }
 
@@ -337,7 +334,6 @@ export class PaymentMethodService {
         }
         // Source entities must be readable in the context (GHSA-422x-jq57-j238).
         const paymentMethods = await this.findReadableByIds(ctx, input.paymentMethodIds);
-        // A no-op: the owner Store decides where it applies, so no Channel row is written
         return paymentMethods.map(method => this.translator.translate(method, ctx));
     }
 

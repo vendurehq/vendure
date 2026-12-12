@@ -1,7 +1,7 @@
 import { initialData } from '@tools/e2e/e2e-initial-data';
 import { TEST_SETUP_TIMEOUT_MS, testConfig } from '@tools/e2e/test-config';
 import { CurrencyCode, DeletionResult, LanguageCode, SortOrder } from '@vendure/common/lib/generated-types';
-import { mergeConfig } from '@vendure/core';
+import { mergeConfig, StockLevel, TransactionalConnection } from '@vendure/core';
 import {
     createErrorResultGuard,
     createStore,
@@ -610,6 +610,68 @@ describe('Stock location', () => {
 
                 expect(await pollShopStockLevel('OUT_OF_STOCK')).toBe('OUT_OF_STOCK');
             });
+        });
+    });
+
+    // A new Store has no StockLocation until one is created in it or assigned to it. The Dashboard
+    // sends a stockOnHand of 0 with every new variant, so that records nothing there, while stock
+    // which could not be recorded is refused.
+    describe('a Store which no StockLocation serves', () => {
+        const NO_LOCATION_TOKEN = 'no-location-store-token';
+        let productId: string;
+
+        const createVariant = (sku: string, stockOnHand: number) =>
+            adminClient.query(createProductVariantsDocument, {
+                input: [
+                    {
+                        productId,
+                        sku,
+                        optionIds: [],
+                        price: 1000,
+                        stockOnHand,
+                        translations: [{ languageCode: LanguageCode.en, name: sku }],
+                    },
+                ],
+            });
+
+        beforeAll(async () => {
+            await adminClient.asSuperAdmin();
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+            await createStore(adminClient, { code: 'no-location-store', token: NO_LOCATION_TOKEN });
+            adminClient.setSalesChannelToken(NO_LOCATION_TOKEN);
+            const { createProduct } = await adminClient.query(createProductDocument, {
+                input: {
+                    translations: [
+                        {
+                            languageCode: LanguageCode.en,
+                            name: 'No Location Product',
+                            slug: 'no-location-product',
+                            description: '',
+                        },
+                    ],
+                },
+            });
+            productId = createProduct.id;
+        });
+
+        afterAll(() => {
+            adminClient.setSalesChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
+        });
+
+        it('creates a variant with a stockOnHand of 0, and records no stock', async () => {
+            const { createProductVariants } = await createVariant('NO-LOCATION-0', 0);
+            const variantId = createProductVariants[0]!.id;
+            const stockLevels = await server.app
+                .get(TransactionalConnection)
+                .rawConnection.getRepository(StockLevel)
+                .countBy({ productVariantId: variantId.replace('T_', '') });
+            expect(stockLevels).toBe(0);
+        });
+
+        it('refuses a stockOnHand which it cannot record, naming the Store', async () => {
+            await expect(createVariant('NO-LOCATION-5', 5)).rejects.toThrow(
+                'No StockLocation serves the Store "no-location-store"',
+            );
         });
     });
 });

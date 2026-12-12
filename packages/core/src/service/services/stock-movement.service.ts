@@ -103,6 +103,9 @@ export class StockMovementService {
      * surrounding transaction commits. Two concurrent adjustments of the same ProductVariant
      * therefore serialize, and the stored value is the one the later of the two asked for.
      *
+     * A plain number is recorded in the location which `StockLocationService.defaultStockLocation()`
+     * returns. Without one, 0 records nothing, and any other number throws.
+     *
      * When adjusting more than one ProductVariant in a transaction, call
      * {@link StockLevelService.lockStockLevelsForVariants} for the whole set first, with
      * `{ includeUntrackedVariants: true }`, so the locks are taken in the shared order.
@@ -123,7 +126,16 @@ export class StockMovementService {
             if (typeof stockOnHandNumberOrInput === 'number') {
                 const defaultStockLocation = await this.stockLocationService.defaultStockLocation(txCtx);
                 if (!defaultStockLocation) {
-                    throw new UserInputError('error.no-stock-location');
+                    // Nothing to record: a client such as the Dashboard sends 0 for a new variant,
+                    // also in a Store which has no StockLocation yet
+                    if (stockOnHandNumberOrInput === 0) {
+                        return [];
+                    }
+                    throw txCtx.isSellerContext
+                        ? new UserInputError('error.seller-has-no-stock-location')
+                        : new UserInputError('error.no-stock-location', {
+                              store: txCtx.store?.code ?? String(txCtx.storeId),
+                          });
                 }
                 stockOnHandInputs = [
                     { stockLocationId: defaultStockLocation.id, stockOnHand: stockOnHandNumberOrInput },

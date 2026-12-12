@@ -295,7 +295,6 @@ export class ShippingMethodService {
             ShippingMethod,
             input.shippingMethodIds,
         );
-        // A no-op: the owner Store decides where it applies, so no Channel row is written
         return shippingMethods.map(method => this.translator.translate(method, ctx));
     }
 
@@ -323,7 +322,6 @@ export class ShippingMethodService {
             ShippingMethod,
             input.shippingMethodIds,
         );
-        // A no-op: the owner Store decides where it applies, so no Channel row is written
         return shippingMethods.map(method => this.translator.translate(method, ctx));
     }
 

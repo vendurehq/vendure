@@ -169,6 +169,34 @@ export function channelsMigrationSuite(
                 await queryRunner.query(
                     `UPDATE ${order} SET ${esc('type')} = 'Seller', ${esc('aggregateOrderId')} = ${v3Order.id} ${byId}`,
                 );
+                // A database migrated before the Seller detection recorded its result has no
+                // v4_seller_channel table. The Channel check then passes when every Channel has a
+                // Store, here reaching the Order check, and otherwise names those which have none.
+                await queryRunner.renameTable('v4_seller_channel', 'v4_seller_channel_aside');
+                try {
+                    const [{ count }]: Array<{ count: string | number }> = await queryRunner.query(
+                        `SELECT COUNT(*) AS ${esc('count')} FROM ${esc('channel')} c
+                         WHERE NOT EXISTS (SELECT 1 FROM ${esc('store')} s WHERE s.${esc('id')} = c.${esc('id')})`,
+                    );
+                    await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
+                        Number(count) > 0
+                            ? 'the Seller detection has not recorded'
+                            : '1 Order(s) have no Store',
+                    );
+                    await queryRunner.query(
+                        `INSERT INTO ${esc('channel')} (${channelColumns.map(esc).join(', ')})
+                         SELECT ${copied.join(', ')} FROM ${esc('channel')} WHERE ${esc('code')} = '${DEFAULT_CHANNEL_CODE}'`,
+                    );
+                    const refusal = await removeLegacyChannelTables(queryRunner, { log: silent }).then(
+                        () => undefined,
+                        (error: Error) => error.message,
+                    );
+                    expect(refusal).toContain('"v3-late"');
+                    expect(refusal).toContain('the Seller detection has not recorded');
+                    await queryRunner.query(`DELETE FROM ${esc('channel')} WHERE ${esc('code')} = 'v3-late'`);
+                } finally {
+                    await queryRunner.renameTable('v4_seller_channel_aside', 'v4_seller_channel');
+                }
                 await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
                     '1 Order(s) have no Store',
                 );
