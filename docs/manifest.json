@@ -333,7 +333,7 @@
               "title": "Breaking API Changes",
               "slug": "breaking-api-changes",
               "file": "docs/guides/developer-guide/migrating-from-v3/breaking-api-changes.mdx",
-              "lastModified": "2026-12-12T20:03:01Z"
+              "lastModified": "2026-12-12T20:15:13Z"
             },
             {
               "title": "Storefront Migration",
@@ -1824,7 +1824,7 @@
                   "title": "PostgresSearchStrategy",
                   "slug": "postgres-search-strategy",
                   "file": "docs/reference/typescript-api/default-search-plugin/postgres-search-strategy.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "SearchItem",
@@ -1952,7 +1952,7 @@
                   "title": "AssetStore",
                   "slug": "asset-store",
                   "file": "docs/reference/typescript-api/entities/asset-store.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "AtMostOneOf",
@@ -1994,7 +1994,7 @@
                   "title": "CollectionStore",
                   "slug": "collection-store",
                   "file": "docs/reference/typescript-api/entities/collection-store.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "Country",
@@ -2048,7 +2048,7 @@
                   "title": "FacetStore",
                   "slug": "facet-store",
                   "file": "docs/reference/typescript-api/entities/facet-store.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "FacetValue",
@@ -2060,7 +2060,7 @@
                   "title": "FacetValueStore",
                   "slug": "facet-value-store",
                   "file": "docs/reference/typescript-api/entities/facet-value-store.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "Fulfillment",
@@ -2090,7 +2090,7 @@
                   "title": "Listing",
                   "slug": "listing",
                   "file": "docs/reference/typescript-api/entities/listing.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "ListingStatus",
@@ -2216,19 +2216,19 @@
                   "title": "ProductOptionGroupStore",
                   "slug": "product-option-group-store",
                   "file": "docs/reference/typescript-api/entities/product-option-group-store.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "ProductOptionStore",
                   "slug": "product-option-store",
                   "file": "docs/reference/typescript-api/entities/product-option-store.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "ProductStore",
                   "slug": "product-store",
                   "file": "docs/reference/typescript-api/entities/product-store.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "ProductVariant",
@@ -2342,7 +2342,7 @@
                   "title": "StockLocationStore",
                   "slug": "stock-location-store",
                   "file": "docs/reference/typescript-api/entities/stock-location-store.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "StockMovement",
@@ -3718,7 +3718,7 @@
                   "title": "OrderOptions",
                   "slug": "order-options",
                   "file": "docs/reference/typescript-api/orders/order-options.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "OrderPlacedStrategy",
@@ -4184,7 +4184,7 @@
                   "title": "DeserializedCachedSession",
                   "slug": "deserialized-cached-session",
                   "file": "docs/reference/typescript-api/request/deserialized-cached-session.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "IdArgumentDecoder",
@@ -4202,13 +4202,13 @@
                   "title": "RequestContext",
                   "slug": "request-context",
                   "file": "docs/reference/typescript-api/request/request-context.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "RequestContextScope",
                   "slug": "request-context-scope",
                   "file": "docs/reference/typescript-api/request/request-context-scope.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "RequestContextService",
@@ -4220,25 +4220,25 @@
                   "title": "SerializedMarket",
                   "slug": "serialized-market",
                   "file": "docs/reference/typescript-api/request/serialized-market.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "SerializedSalesChannel",
                   "slug": "serialized-sales-channel",
                   "file": "docs/reference/typescript-api/request/serialized-sales-channel.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "SerializedSeller",
                   "slug": "serialized-seller",
                   "file": "docs/reference/typescript-api/request/serialized-seller.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "SerializedStore",
                   "slug": "serialized-store",
                   "file": "docs/reference/typescript-api/request/serialized-store.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "Transaction Decorator",
@@ -4320,7 +4320,7 @@
                   "title": "ChannelEnabledChecker",
                   "slug": "channel-enabled-checker",
                   "file": "docs/reference/typescript-api/service-helpers/channel-enabled-checker.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "EntityDuplicatorService",
@@ -4484,7 +4484,7 @@
                   "title": "ChannelAssignmentService",
                   "slug": "channel-assignment-service",
                   "file": "docs/reference/typescript-api/services/channel-assignment-service.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "CollectionService",
@@ -4556,7 +4556,7 @@
                   "title": "FulfillmentService",
                   "slug": "fulfillment-service",
                   "file": "docs/reference/typescript-api/services/fulfillment-service.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "GlobalSettingsService",
@@ -4598,13 +4598,13 @@
                   "title": "ListingService",
                   "slug": "listing-service",
                   "file": "docs/reference/typescript-api/services/listing-service.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "MarketService",
                   "slug": "market-service",
                   "file": "docs/reference/typescript-api/services/market-service.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "OrderService",
@@ -4628,7 +4628,7 @@
                   "title": "PaymentService",
                   "slug": "payment-service",
                   "file": "docs/reference/typescript-api/services/payment-service.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "PriceListService",
@@ -5914,7 +5914,7 @@
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/admin/input-types.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "Mutations",
@@ -5932,7 +5932,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/admin/object-types.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
@@ -5952,7 +5952,7 @@
                   "title": "Input Objects",
                   "slug": "input-types",
                   "file": "docs/reference/graphql-api/shop/input-types.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 },
                 {
                   "title": "Mutations",
@@ -5970,7 +5970,7 @@
                   "title": "Types",
                   "slug": "object-types",
                   "file": "docs/reference/graphql-api/shop/object-types.mdx",
-                  "lastModified": "2026-12-12T19:46:29Z"
+                  "lastModified": "2026-12-12T20:05:09Z"
                 }
               ],
               "lastModified": "2026-01-28T14:49:21+01:00"
