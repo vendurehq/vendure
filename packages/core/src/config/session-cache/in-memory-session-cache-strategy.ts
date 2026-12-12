@@ -1,4 +1,10 @@
-import { CachedSession, SessionCacheStrategy } from './session-cache-strategy';
+import { CACHE_RESERVATION_TTL } from '../../cache/cache-write-reservation';
+
+import { CachedSession, SessionCacheRefill, SessionCacheStrategy } from './session-cache-strategy';
+
+class PendingSessionRefill {
+    readonly expiresAt = Date.now() + CACHE_RESERVATION_TTL;
+}
 
 /**
  * @description
@@ -14,7 +20,7 @@ import { CachedSession, SessionCacheStrategy } from './session-cache-strategy';
  * @docsCategory auth
  */
 export class InMemorySessionCacheStrategy implements SessionCacheStrategy {
-    private readonly cache = new Map<string, CachedSession>();
+    private readonly cache = new Map<string, CachedSession | PendingSessionRefill>();
     private readonly cacheSize: number = 1000;
 
     constructor(cacheSize?: number) {
@@ -32,6 +38,12 @@ export class InMemorySessionCacheStrategy implements SessionCacheStrategy {
 
     get(sessionToken: string) {
         const item = this.cache.get(sessionToken);
+        if (item instanceof PendingSessionRefill) {
+            if (item.expiresAt <= Date.now()) {
+                this.cache.delete(sessionToken);
+            }
+            return;
+        }
         if (item) {
             // refresh key
             this.cache.delete(sessionToken);
@@ -41,19 +53,43 @@ export class InMemorySessionCacheStrategy implements SessionCacheStrategy {
     }
 
     set(session: CachedSession) {
-        this.cache.set(session.token, session);
+        this.store(session.token, session);
+    }
 
-        if (this.cache.has(session.token)) {
+    async prepareRefill(sessionToken: string): Promise<SessionCacheRefill | undefined> {
+        const current = this.cache.get(sessionToken);
+        if (current instanceof PendingSessionRefill && current.expiresAt > Date.now()) {
+            return;
+        }
+        const reservation = new PendingSessionRefill();
+        this.store(sessionToken, reservation);
+        return {
+            set: async session => {
+                if (
+                    session.token !== sessionToken ||
+                    this.cache.get(sessionToken) !== reservation ||
+                    reservation.expiresAt <= Date.now()
+                ) {
+                    return false;
+                }
+                this.store(sessionToken, session);
+                return true;
+            },
+        };
+    }
+
+    private store(sessionToken: string, value: CachedSession | PendingSessionRefill) {
+        if (this.cache.has(sessionToken)) {
             // refresh key
-            this.cache.delete(session.token);
+            this.cache.delete(sessionToken);
         } else if (this.cache.size === this.cacheSize) {
             // evict oldest
             const oldest = this.first();
-            if (oldest) {
+            if (oldest !== undefined) {
                 this.cache.delete(oldest);
             }
         }
-        this.cache.set(session.token, session);
+        this.cache.set(sessionToken, value);
     }
 
     clear() {

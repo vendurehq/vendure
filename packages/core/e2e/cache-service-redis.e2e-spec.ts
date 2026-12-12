@@ -1,5 +1,7 @@
-import { CacheService, mergeConfig, RedisCachePlugin } from '@vendure/core';
+import { CacheService, mergeConfig, RedisCachePlugin, RedisCacheStrategy } from '@vendure/core';
 import { createTestEnvironment } from '@vendure/testing';
+import { ChildProcess, fork } from 'node:child_process';
+import { once } from 'node:events';
 import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
@@ -44,6 +46,63 @@ async function isRedisAvailable(host: string, port: number): Promise<boolean> {
 
 const redisHost = '127.0.0.1';
 const redisPort = process.env.CI ? +(process.env.E2E_REDIS_PORT || 6379) : 6379;
+
+type CacheWorkerReply = { id: number; accepted?: boolean; error?: string };
+
+function waitForCacheWorker(worker: ChildProcess, id: number): Promise<CacheWorkerReply> {
+    return new Promise((resolve, reject) => {
+        const onMessage = (message: CacheWorkerReply) => {
+            if (message.id === id) {
+                cleanup();
+                if (message.error) {
+                    reject(new Error(message.error));
+                } else {
+                    resolve(message);
+                }
+            }
+        };
+        const onError = (error: Error) => {
+            cleanup();
+            reject(error);
+        };
+        const onExit = (code: number | null) => onError(new Error(`Cache worker exited with code ${code}`));
+        const timer = setTimeout(() => onError(new Error('Cache worker response timed out')), 10_000);
+        const cleanup = () => {
+            clearTimeout(timer);
+            worker.off('message', onMessage);
+            worker.off('error', onError);
+            worker.off('exit', onExit);
+        };
+        worker.on('message', onMessage);
+        worker.on('error', onError);
+        worker.on('exit', onExit);
+    });
+}
+
+function createCacheWorker() {
+    const worker = fork(
+        path.join(__dirname, 'fixtures/redis-cache-reservation-worker.cjs'),
+        [JSON.stringify({ redisOptions: { host: redisHost, port: redisPort } })],
+        { execArgv: [] },
+    );
+    let id = 0;
+    const ready = waitForCacheWorker(worker, id);
+    return {
+        ready,
+        async call(operation: string, key: string, value?: unknown) {
+            const response = waitForCacheWorker(worker, ++id);
+            worker.send({ id, operation, key, value });
+            return response;
+        },
+        async stop() {
+            if (worker.exitCode === null && worker.signalCode === null) {
+                const exited = once(worker, 'exit');
+                worker.kill();
+                await exited;
+            }
+        },
+    };
+}
 
 describe('CacheService with RedisCachePlugin', async () => {
     const redisAvailable = await isRedisAvailable(redisHost, redisPort);
@@ -134,6 +193,137 @@ describe('CacheService with RedisCachePlugin', async () => {
             invalidatesALargeNumberOfKeysByTag(cacheService));
 
         it('invalid ttls should not set key', () => invalidTTLsShouldNotSetKey(cacheService));
+
+        // #5859 — reservations are cache misses and cannot displace another live refill.
+        it('reserves an entry and publishes only once', async () => {
+            const key = 'reserved-cache-key';
+            const reservation = await cacheService.prepareWrite(key, { ttl: 10_000 });
+            expect(reservation).toBeDefined();
+            expect(await cacheService.get(key)).toBeUndefined();
+            expect(await cacheService.prepareWrite(key)).toBeUndefined();
+
+            expect(await reservation?.set({ activeOrderId: 123 })).toBe(true);
+            expect(await cacheService.get(key)).toEqual({ activeOrderId: 123 });
+            expect(await reservation?.set({ activeOrderId: 456 })).toBe(false);
+            expect(await cacheService.get(key)).toEqual({ activeOrderId: 123 });
+        });
+
+        // #5859 — expiration revokes an old handle even after another refill acquires the key.
+        it('rejects an expired reservation without preventing a fresh refill', async () => {
+            const key = 'expired-reservation-key';
+            const expired = await cacheService.prepareWrite(key);
+            expect(expired).toBeDefined();
+            await redis.pexpireat(`vendure-cache:${key}`, 1);
+
+            const current = await cacheService.prepareWrite(key);
+            expect(current).toBeDefined();
+            expect(await expired?.set('old')).toBe(false);
+            expect(await current?.set('fresh')).toBe(true);
+            expect(await cacheService.get(key)).toBe('fresh');
+        });
+
+        // #5859 — tags must cover both an in-flight reservation and its published payload.
+        it('invalidates reservations by tag and renews tags when publishing', async () => {
+            const key = 'tagged-reservation-key';
+            const tag = 'reserved-tag';
+            const first = await cacheService.prepareWrite(key, { tags: [tag], ttl: 20_000 });
+            expect(first).toBeDefined();
+            await cacheService.invalidateTags([tag]);
+            expect(await first?.set('old')).toBe(false);
+
+            const second = await cacheService.prepareWrite(key, { tags: [tag], ttl: 20_000 });
+            expect(second).toBeDefined();
+            expect(await second?.set('fresh')).toBe(true);
+            expect(await redis.pttl(`vendure-cache:ztag:${tag}`)).toBeGreaterThan(10_000);
+            await cacheService.invalidateTags([tag]);
+            expect(await cacheService.get(key)).toBeUndefined();
+        });
+
+        // #5859 - guarded and ordinary writes use the same logical tag members.
+        it.each(['reserved', 'published'])(
+            'invalidates a %s entry with an ioredis keyPrefix',
+            async state => {
+                const prefix = 'prefix-test:';
+                const namespace = `guarded-${state}`;
+                const key = 'guarded';
+                const ordinaryKey = 'ordinary';
+                const tag = 'shared-tag';
+                const logicalKey = `${namespace}:${key}`;
+                const logicalOrdinaryKey = `${namespace}:${ordinaryKey}`;
+                const tagKey = `${prefix}${namespace}:ztag:${tag}`;
+                const strategy = new RedisCacheStrategy({
+                    namespace,
+                    redisOptions: {
+                        host: redisHost,
+                        port: redisPort,
+                        keyPrefix: prefix,
+                    },
+                });
+
+                await strategy.init();
+                try {
+                    const reservation = await strategy.prepareWrite<string>(key, {
+                        tags: [tag],
+                        ttl: 60_000,
+                    });
+                    expect(reservation).toBeDefined();
+
+                    if (state === 'published') {
+                        expect(await reservation?.set('value')).toBe(true);
+                        expect(await strategy.get(key)).toBe('value');
+                    }
+
+                    await strategy.set(ordinaryKey, 'ordinary-value', {
+                        tags: [tag],
+                        ttl: 60_000,
+                    });
+
+                    expect((await redis.zrange(tagKey, 0, -1)).sort()).toEqual(
+                        [logicalKey, logicalOrdinaryKey].sort(),
+                    );
+
+                    expect(
+                        await redis.exists(`${prefix}${logicalKey}`, `${prefix}${logicalOrdinaryKey}`),
+                    ).toBe(2);
+
+                    await strategy.invalidateTags([tag]);
+
+                    expect(
+                        await redis.exists(
+                            `${prefix}${logicalKey}`,
+                            `${prefix}${logicalOrdinaryKey}`,
+                            tagKey,
+                        ),
+                    ).toBe(0);
+                } finally {
+                    await strategy.destroy();
+                    await redis.del(`${prefix}${logicalKey}`, `${prefix}${logicalOrdinaryKey}`, tagKey);
+                }
+            },
+        );
+
+        // #5859 — use separate Node processes and the production strategy, not shared JS state.
+        it.each(['delete', 'set'])(
+            'rejects a refill superseded by %s in another process',
+            async operation => {
+                const key = `cross-process-reservation-${operation}`;
+                const reader = createCacheWorker();
+                const writer = createCacheWorker();
+                try {
+                    await Promise.all([reader.ready, writer.ready]);
+                    expect((await reader.call('prepare', key)).accepted).toBe(true);
+
+                    await writer.call(operation, key, { activeOrderId: 123 });
+                    expect((await reader.call('publish', key, { activeOrderId: null })).accepted).toBe(false);
+                    expect(await cacheService.get(key)).toEqual(
+                        operation === 'delete' ? undefined : { activeOrderId: 123 },
+                    );
+                } finally {
+                    await Promise.all([reader.stop(), writer.stop()]);
+                    await cacheService.delete(key);
+                }
+            },
+        );
 
         // #5682 — tag sets must not keep members whose keys have expired
         it('prunes expired keys from a tag set', async () => {

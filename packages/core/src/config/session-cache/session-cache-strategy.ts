@@ -55,6 +55,21 @@ export type CachedSession = {
 
 /**
  * @description
+ * Permission to publish a session loaded after this refill was prepared. A successful
+ * update, deletion, clear, or eviction must revoke this permission. The final comparison
+ * and write must be atomic across all processes sharing the cache.
+ *
+ * @since 3.9.0
+ * @docsCategory auth
+ * @docsPage SessionCacheStrategy
+ */
+export interface SessionCacheRefill {
+    /** Returns false when the reservation has expired or been superseded. */
+    set(session: CachedSession): Promise<boolean>;
+}
+
+/**
+ * @description
  * This strategy defines how sessions get cached. Since most requests will need the Session
  * object for permissions data, it can become a bottleneck to go to the database and do a multi-join
  * SQL query each time. Therefore, we cache the session data only perform the SQL query once and upon
@@ -172,6 +187,27 @@ export type CachedSession = {
  * @docsWeight 0
  */
 export interface SessionCacheStrategy extends InjectableStrategy {
+    /**
+     * @description
+     * Reserve a refill before its database read. Return a handle only after the backend
+     * has acknowledged the reservation, or undefined if one cannot be acquired. Cached
+     * lookups must treat reservations as misses, and abandoned reservations must expire.
+     *
+     * Strategies without this optional capability still support ordinary writes and
+     * cache hits, but database lookups are not cached. This prevents an unguarded refill
+     * from restoring old data after invalidation and can increase database traffic for
+     * custom strategies which do not implement this method.
+     *
+     * SessionService also skips an inherited capability when a subclass or instance
+     * overrides get, set, delete, or clear without declaring its own prepareRefill
+     * method. An explicit override opts in after verifying that all coordinated
+     * operations use the same backend, key, and invalidation contract. Direct
+     * callers of a strategy must verify that contract themselves.
+     *
+     * @since 3.9.0
+     */
+    prepareRefill?(sessionToken: string): Promise<SessionCacheRefill | undefined>;
+
     /**
      * @description
      * Store the session in the cache. When caching a session, the data

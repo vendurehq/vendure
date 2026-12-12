@@ -3,7 +3,7 @@ import { JsonCompatible } from '@vendure/common/lib/shared-types';
 import { CacheService } from '../../cache/index';
 import { Injector } from '../../common/injector';
 
-import { CachedSession, SessionCacheStrategy } from './session-cache-strategy';
+import { CachedSession, SessionCacheRefill, SessionCacheStrategy } from './session-cache-strategy';
 
 /**
  * @description
@@ -27,6 +27,24 @@ export class DefaultSessionCacheStrategy implements SessionCacheStrategy {
 
     init(injector: Injector) {
         this.cacheService = injector.get(CacheService);
+    }
+
+    async prepareRefill(sessionToken: string): Promise<SessionCacheRefill | undefined> {
+        const reservation = await this.cacheService.prepareWrite<JsonCompatible<CachedSession>>(
+            this.getCacheKey(sessionToken),
+            {
+                tags: this.tags,
+                ttl: this.options?.ttl ?? 24 * 60 * 60 * 1000,
+            },
+        );
+        return (
+            reservation && {
+                set: session =>
+                    session.token === sessionToken
+                        ? reservation.set(this.serializeDates(session))
+                        : Promise.resolve(false),
+            }
+        );
     }
 
     set(session: CachedSession): Promise<void> {

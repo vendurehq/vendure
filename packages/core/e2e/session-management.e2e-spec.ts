@@ -1,11 +1,11 @@
 /* eslint-disable @typescript-eslint/no-non-null-assertion */
 import {
     CachedSession,
+    InMemorySessionCacheStrategy,
     mergeConfig,
     Order,
     RequestContext,
     Session,
-    SessionCacheStrategy,
     SessionService,
     TransactionalConnection,
 } from '@vendure/core';
@@ -31,28 +31,47 @@ import { proceedToArrangingPayment } from './utils/test-order-utils';
 const testSessionCache = new Map<string, CachedSession>();
 const getSpy = vi.fn();
 const setSpy = vi.fn();
-const clearSpy = vi.fn();
 const deleteSpy = vi.fn();
 
-class TestingSessionCacheStrategy implements SessionCacheStrategy {
+class TestingSessionCacheStrategy extends InMemorySessionCacheStrategy {
     clear() {
-        clearSpy();
+        super.clear();
         testSessionCache.clear();
     }
 
     delete(sessionToken: string) {
         deleteSpy(sessionToken);
+        super.delete(sessionToken);
         testSessionCache.delete(sessionToken);
     }
 
     get(sessionToken: string) {
         getSpy(sessionToken);
-        return testSessionCache.get(sessionToken);
+        return super.get(sessionToken);
     }
 
     set(session: CachedSession) {
         setSpy(session);
+        super.set(session);
         testSessionCache.set(session.token, session);
+    }
+
+    async prepareRefill(sessionToken: string) {
+        const refill = await super.prepareRefill(sessionToken);
+        if (!refill) {
+            return;
+        }
+        testSessionCache.delete(sessionToken);
+        return {
+            set: async (session: CachedSession) => {
+                const accepted = await refill.set(session);
+                if (accepted) {
+                    setSpy(session);
+                    testSessionCache.set(sessionToken, session);
+                }
+                return accepted;
+            },
+        };
     }
 }
 
