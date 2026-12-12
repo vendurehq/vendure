@@ -39,7 +39,6 @@ import {
 import {
     assertEveryOrderHasStore,
     countOrdersByChannel,
-    countOrdersWithoutStore,
     migrateOrdersToStores,
     OrderCountsByChannel,
     OrderStoresMigrationResult,
@@ -384,7 +383,8 @@ export interface LegacyChannelTablesRemovalResult {
     customerChannels: LegacyCustomerChannelTableRemovalResult;
     /**
      * The Orders which v3 servers created since {@link migrateChannelsFromV3}, given their Store,
-     * Market and SalesChannel. Then `order.storeId` is made NOT NULL.
+     * Market and SalesChannel. Then `order.storeId` is made NOT NULL. `withoutStore` is 0, as the
+     * helper refuses to go on while an Order has no Store.
      */
     orders: OrderStoresMigrationResult;
     /** Whether the v3 `api_key_channels_channel` table was dropped. */
@@ -653,10 +653,11 @@ export async function migrateChannelsFromV3(
  *
  * Last, it drops the other v3 `channels` join tables: those of the core entities, and those of the
  * plugin entities of `entities`, the mapping which `migrateChannelsFromV3` migrated. Then it drops
- * the `v4_seller_channel` record of the Seller detection and the `channel` table. It keeps a table which an entity of the connection still
- * maps, and a plugin join table which `entities` does not name, as its rows may not have been
- * migrated. It keeps `channel` while another table refers to it. The result lists each kept
- * table, and it is logged as a warning: migrate or drop it, and call the helper again.
+ * the `v4_seller_channel` record of the Seller detection and the `channel` table. It keeps a table
+ * which an entity of the connection still maps, and a plugin join table which `entities` does not
+ * name, as its rows may not have been migrated. It keeps `channel` while another table refers to
+ * it. The result lists each kept table, and it is logged as a warning: migrate or drop it, and
+ * call the helper again.
  *
  * Call it once no v3 server or worker is running: after `migrateChannelsFromV3` in the same
  * migration, or from a later migration for a rolling deployment. It can be run again.
@@ -681,12 +682,8 @@ export async function removeLegacyChannelTables(
     }
     const orders = channelTableExists
         ? await migrateOrdersToStores(queryRunner)
-        : {
-              migrated: 0,
-              withoutMarket: [],
-              sellerOrders: 0,
-              withoutStore: await countOrdersWithoutStore(queryRunner),
-          };
+        : { migrated: 0, withoutMarket: [], sellerOrders: 0, withoutStore: 0 };
+    // So withoutStore is 0 whenever this returns
     await assertEveryOrderHasStore(queryRunner);
     await removeLegacyRoleData(queryRunner);
     const catalogAssignments = await removeLegacyCatalogAssignmentTables(queryRunner, { log });

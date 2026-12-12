@@ -155,6 +155,29 @@ export function channelsMigrationSuite(
                 expect(await queryRunner.hasTable('user_roles_role')).toBe(true);
                 expect(await queryRunner.hasTable('product_channels_channel')).toBe(true);
                 await queryRunner.query(`DELETE FROM ${esc('channel')} WHERE ${esc('code')} = 'v3-late'`);
+                // The same for an Order which migrateOrdersToStores() cannot give a Store: a seller
+                // Order whose aggregate Order, here itself, has none
+                const order = esc('order');
+                const byId = `WHERE ${esc('id')} = ${v3Order.id}`;
+                const [{ type, aggregateOrderId }]: Array<{
+                    type: string;
+                    aggregateOrderId: string | number | null;
+                }> = await queryRunner.query(
+                    `SELECT ${esc('type')} AS ${esc('type')}, ${esc('aggregateOrderId')} AS ${esc('aggregateOrderId')}
+                         FROM ${order} ${byId}`,
+                );
+                await queryRunner.query(
+                    `UPDATE ${order} SET ${esc('type')} = 'Seller', ${esc('aggregateOrderId')} = ${v3Order.id} ${byId}`,
+                );
+                await expect(removeLegacyChannelTables(queryRunner, { log: silent })).rejects.toThrow(
+                    '1 Order(s) have no Store',
+                );
+                expect(await queryRunner.hasTable('user_roles_role')).toBe(true);
+                expect(await queryRunner.hasTable('product_channels_channel')).toBe(true);
+                await queryRunner.query(
+                    `UPDATE ${order} SET ${esc('type')} = '${type}',
+                     ${esc('aggregateOrderId')} = ${aggregateOrderId == null ? 'NULL' : String(aggregateOrderId)} ${byId}`,
+                );
                 const removal = await removeLegacyChannelTables(queryRunner, { log: silent });
                 migrated = true;
                 // It gives that Order its Store before it drops the v3 tables, then requires one

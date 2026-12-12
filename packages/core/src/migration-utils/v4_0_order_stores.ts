@@ -211,8 +211,7 @@ export async function migrateOrdersToStores(queryRunner: QueryRunner): Promise<O
     return { migrated, withoutMarket: [...withoutMarket.values()], sellerOrders, withoutStore };
 }
 
-/** @internal */
-export async function countOrdersWithoutStore(queryRunner: QueryRunner): Promise<number> {
+async function countOrdersWithoutStore(queryRunner: QueryRunner): Promise<number> {
     const sql = new MigrationSql(queryRunner);
     if (!(await sql.columns('order')).includes('storeId')) {
         return 0;

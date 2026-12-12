@@ -193,7 +193,11 @@ describe('dropLegacyChannelTables()', () => {
 });
 
 describe('CORE_JOIN_TABLES', () => {
-    /** The `*_channels_channel` tables which the core code names, outside specs and comments. */
+    /**
+     * The `*_channels_channel` tables which the core code names, outside specs and comments. The
+     * scan matches only whole names in lowercase, quoted with ', " or `: a name built from parts,
+     * or with an interpolated prefix, is not found.
+     */
     function joinTablesNamedInCore(): string[] {
         const root = path.join(__dirname, '..');
         const named = new Set<string>();
@@ -217,7 +221,8 @@ describe('CORE_JOIN_TABLES', () => {
     // kept as 'unmigrated' after the migration
     it('lists every v3 join table which the core code names', () => {
         const named = joinTablesNamedInCore();
-        expect(named.length).toBeGreaterThan(5);
+        // The scan finds the tables which it must, so an empty result cannot pass
+        expect(named).toEqual(expect.arrayContaining(['order_channels_channel', 'product_channels_channel']));
         expect(named.filter(table => !CORE_JOIN_TABLES.includes(table))).toEqual([]);
     });
 });
