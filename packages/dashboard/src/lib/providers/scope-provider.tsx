@@ -171,6 +171,7 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
     // global administrator sees every Store, so it is the installation's only Store; the Stores of
     // another administrator are those they are assigned to.
     const soleStoreId = stores.totalItems === 1 ? stores.items[0]?.id : undefined;
+    const severalStores = stores.totalItems > 1;
 
     // Choose the scope once the role assignments, the saved settings and the first Stores are known
     React.useEffect(() => {
@@ -183,7 +184,13 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
             savedScope && refusedMarketKeys.has(getScopeKey(savedScope))
                 ? { ...savedScope, marketCode: undefined }
                 : savedScope;
-        const chosen = chooseDefaultScope({ lastScope, coverage, firstStoreId, firstSellerId });
+        const chosen = chooseDefaultScope({
+            lastScope,
+            coverage,
+            firstStoreId,
+            firstSellerId,
+            severalStores,
+        });
         if (!chosen) {
             return;
         }
@@ -210,6 +217,7 @@ export function ScopeProvider({ children }: Readonly<{ children: React.ReactNode
         firstStoreId,
         firstSellerId,
         soleStoreId,
+        severalStores,
         scopeKey,
         applyScope,
         setActiveScope,
