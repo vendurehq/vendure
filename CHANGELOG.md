@@ -1,3 +1,63 @@
+## <small>3.8.3 (2026-12-11)</small>
+
+
+#### Fixes
+
+* **admin-ui** initialise draft order line custom fields as null (#5924) ([3de7843](https://github.com/vendurehq/vendure/commit/3de7843)), closes [#5924](https://github.com/vendurehq/vendure/issues/5924)
+* **cli** ask which organization to use when signing in to several (#5820) ([4b9e9d1](https://github.com/vendurehq/vendure/commit/4b9e9d1)), closes [#5820](https://github.com/vendurehq/vendure/issues/5820)
+* **cli** keep the approved device login when the organization lookup is rate-limited (#5976) ([33e3852](https://github.com/vendurehq/vendure/commit/33e3852)), closes [#5976](https://github.com/vendurehq/vendure/issues/5976)
+* **cli** load typeorm for doctor from the project's @vendure/core (#5760) ([89fcd49](https://github.com/vendurehq/vendure/commit/89fcd49)), closes [#5760](https://github.com/vendurehq/vendure/issues/5760)
+* **cli** report a missing global plugin only on unknown commands, and name the install (#5814) ([cf920ca](https://github.com/vendurehq/vendure/commit/cf920ca)), closes [#5814](https://github.com/vendurehq/vendure/issues/5814)
+* **cli** typecheck spec files in ci (#5454) ([619f017](https://github.com/vendurehq/vendure/commit/619f017)), closes [#5454](https://github.com/vendurehq/vendure/issues/5454)
+* **common** preserve platform snapshot when refresh fails (#6046) ([8d6eb20](https://github.com/vendurehq/vendure/commit/8d6eb20)), closes [#6046](https://github.com/vendurehq/vendure/issues/6046)
+* **core,email-plugin,dashboard** respect the configured money precision (#5972) ([cecd2e1](https://github.com/vendurehq/vendure/commit/cecd2e1)), closes [#5972](https://github.com/vendurehq/vendure/issues/5972)
+* **core** batch the tax category load of ProductVariant relation targets (#5797) ([cd2b09e](https://github.com/vendurehq/vendure/commit/cd2b09e)), closes [#5797](https://github.com/vendurehq/vendure/issues/5797)
+* **core** end other sessions when a password changes ([75fea05](https://github.com/vendurehq/vendure/commit/75fea05))
+* **core** end the session a password reset was sent from ([9596ae2](https://github.com/vendurehq/vendure/commit/9596ae2))
+* **core** ignore unspecified readonly OrderLine custom fields when merging lines (#5691) ([a9cbff4](https://github.com/vendurehq/vendure/commit/a9cbff4)), closes [#5691](https://github.com/vendurehq/vendure/issues/5691)
+* **core** index variant in the languages of all its channels (#5995) ([eb1aed5](https://github.com/vendurehq/vendure/commit/eb1aed5)), closes [#5995](https://github.com/vendurehq/vendure/issues/5995)
+* **core** keep active order session cache consistent with transactions (#5855) ([b60196d](https://github.com/vendurehq/vendure/commit/b60196d)), closes [#5855](https://github.com/vendurehq/vendure/issues/5855)
+* **core** keep concurrently created customer addresses linked (#5986) ([b448421](https://github.com/vendurehq/vendure/commit/b448421)), closes [#5986](https://github.com/vendurehq/vendure/issues/5986)
+* **core** keep custom fields and the checker on partial payment and shipping method updates (#5798) ([5cbfdca](https://github.com/vendurehq/vendure/commit/5cbfdca)), closes [#5798](https://github.com/vendurehq/vendure/issues/5798)
+* **core** keep the last remaining ShippingLine when fewer shipping methods are set (#5851) ([c71a40b](https://github.com/vendurehq/vendure/commit/c71a40b)), closes [#5851](https://github.com/vendurehq/vendure/issues/5851)
+* **core** leave the order unchanged when an OrderProcess refuses cancelOrder (#5740) ([377cc77](https://github.com/vendurehq/vendure/commit/377cc77)), closes [#5740](https://github.com/vendurehq/vendure/issues/5740)
+* **core** map the categoryId filter of TaxRateService.findAll to the category relation (#5892) ([71a77cc](https://github.com/vendurehq/vendure/commit/71a77cc)), closes [#5892](https://github.com/vendurehq/vendure/issues/5892)
+* **core** memoize FacetValueChecker lookups per request (#5899) ([ec6bfd5](https://github.com/vendurehq/vendure/commit/ec6bfd5)), closes [#5899](https://github.com/vendurehq/vendure/issues/5899)
+* **core** record the quantity added to an order line (#6284) ([19a8fd1](https://github.com/vendurehq/vendure/commit/19a8fd1)), closes [#6284](https://github.com/vendurehq/vendure/issues/6284)
+* **core** reject an eager relation custom field to its own entity (#5796) ([f8fa0a3](https://github.com/vendurehq/vendure/commit/f8fa0a3)), closes [#5796](https://github.com/vendurehq/vendure/issues/5796)
+* **core** release stock from the location which still holds it (#5735) ([fdbf9f3](https://github.com/vendurehq/vendure/commit/fdbf9f3)), closes [#5735](https://github.com/vendurehq/vendure/issues/5735)
+* **core** release the connection when a failed transaction cannot be rolled back (#5852) ([26e2046](https://github.com/vendurehq/vendure/commit/26e2046)), closes [#5852](https://github.com/vendurehq/vendure/issues/5852)
+* **core** return only the exposed custom fields in JSON customFields (#5801) ([047c388](https://github.com/vendurehq/vendure/commit/047c388)), closes [#5801](https://github.com/vendurehq/vendure/issues/5801)
+* **core** truncate search index text by bytes on Postgres (#5388) ([82594ee](https://github.com/vendurehq/vendure/commit/82594ee)), closes [#5388](https://github.com/vendurehq/vendure/issues/5388)
+* **dashboard** accept typed form controls in shared custom field components (#5390) ([af288b7](https://github.com/vendurehq/vendure/commit/af288b7)), closes [#5390](https://github.com/vendurehq/vendure/issues/5390)
+* **dashboard** add a cancel order action for orders without a settled payment (#5752) ([fd947d3](https://github.com/vendurehq/vendure/commit/fd947d3)), closes [#5752](https://github.com/vendurehq/vendure/issues/5752)
+* **dashboard** allow saving changes to an applied saved view (#6308) ([92b7ec5](https://github.com/vendurehq/vendure/commit/92b7ec5)), closes [#6308](https://github.com/vendurehq/vendure/issues/6308)
+* **dashboard** complete and correct the French translation (#6285) ([9664c5b](https://github.com/vendurehq/vendure/commit/9664c5b)), closes [#6285](https://github.com/vendurehq/vendure/issues/6285)
+* **dashboard** do not push history entries when list pages mount (#6027) ([e969f35](https://github.com/vendurehq/vendure/commit/e969f35)), closes [#6027](https://github.com/vendurehq/vendure/issues/6027)
+* **dashboard** give the image title label its own message context (#6286) ([a985de6](https://github.com/vendurehq/vendure/commit/a985de6)), closes [#6286](https://github.com/vendurehq/vendure/issues/6286)
+* **dashboard** improve table action accessibility (#6042) ([fe8cb11](https://github.com/vendurehq/vendure/commit/fe8cb11)), closes [#6042](https://github.com/vendurehq/vendure/issues/6042)
+* **dashboard** isolate collection contents sheet block (#5854) ([41784a6](https://github.com/vendurehq/vendure/commit/41784a6)), closes [#5854](https://github.com/vendurehq/vendure/issues/5854)
+* **dashboard** keep address custom fields when setting draft order addresses (#5923) ([0f8e075](https://github.com/vendurehq/vendure/commit/0f8e075)), closes [#5923](https://github.com/vendurehq/vendure/issues/5923)
+* **dashboard** keep extension action buttons visible on mobile (#6044) ([42c484c](https://github.com/vendurehq/vendure/commit/42c484c)), closes [#6044](https://github.com/vendurehq/vendure/issues/6044)
+* **dashboard** keep settings changed after a failed read and re-seed the insights draft (#6035) ([8ed34f2](https://github.com/vendurehq/vendure/commit/8ed34f2)), closes [#6035](https://github.com/vendurehq/vendure/issues/6035)
+* **dashboard** keep the typed price conversion factor in the assign to channel dialog (#5952) ([059ab42](https://github.com/vendurehq/vendure/commit/059ab42)), closes [#5952](https://github.com/vendurehq/vendure/issues/5952)
+* **dashboard** keep the values of an applied list filter when it is reopened (#6315) ([c18bfd5](https://github.com/vendurehq/vendure/commit/c18bfd5)), closes [#6315](https://github.com/vendurehq/vendure/issues/6315)
+* **dashboard** mount refund dialog on mobile (#6039) ([ac37658](https://github.com/vendurehq/vendure/commit/ac37658)), closes [#6039](https://github.com/vendurehq/vendure/issues/6039)
+* **dashboard** refund before cancelling in the Refund & Cancel dialog (#5804) ([7d8d33b](https://github.com/vendurehq/vendure/commit/7d8d33b)), closes [#5804](https://github.com/vendurehq/vendure/issues/5804)
+* **dashboard** render every login extension registered at the same position (#6253) ([91304ef](https://github.com/vendurehq/vendure/commit/91304ef)), closes [#6253](https://github.com/vendurehq/vendure/issues/6253)
+* **dashboard** resolve display components at render time in generated columns (#5373) ([adbce1f](https://github.com/vendurehq/vendure/commit/adbce1f)), closes [#5373](https://github.com/vendurehq/vendure/issues/5373)
+* **dashboard** show the value of readonly relation custom fields (#5130) ([cd219a6](https://github.com/vendurehq/vendure/commit/cd219a6)), closes [#5130](https://github.com/vendurehq/vendure/issues/5130)
+* **dashboard** skip rewrite of unchanged src/gql/graphql.ts (#5776) ([83d1a86](https://github.com/vendurehq/vendure/commit/83d1a86)), closes [#5776](https://github.com/vendurehq/vendure/issues/5776)
+* **dashboard** stop logging uncompiled message warnings on the permission views (#5909) ([f020122](https://github.com/vendurehq/vendure/commit/f020122)), closes [#5909](https://github.com/vendurehq/vendure/issues/5909)
+* **dashboard** submit only edited translation rows on update (#5456) ([dfcec55](https://github.com/vendurehq/vendure/commit/dfcec55)), closes [#5456](https://github.com/vendurehq/vendure/issues/5456)
+* **dashboard** use previous calendar month in date preset (#6040) ([824ff90](https://github.com/vendurehq/vendure/commit/824ff90)), closes [#6040](https://github.com/vendurehq/vendure/issues/6040)
+* **job-queue-plugin** let BullMQ workers finish connecting before closing them (#6177) ([938e964](https://github.com/vendurehq/vendure/commit/938e964)), closes [#6177](https://github.com/vendurehq/vendure/issues/6177)
+
+#### Perf
+
+* **core** load the variants of order lines without multiplying rows (#6220) ([5bfc8c0](https://github.com/vendurehq/vendure/commit/5bfc8c0)), closes [#6220](https://github.com/vendurehq/vendure/issues/6220)
+
+
 ## <small>3.8.2 (2026-11-12)</small>
 
 
