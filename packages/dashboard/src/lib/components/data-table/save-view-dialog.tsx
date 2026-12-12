@@ -1,6 +1,7 @@
 import { ColumnFiltersState } from '@tanstack/react-table';
 import React, { useState } from 'react';
 import { useSavedViews } from '../../hooks/use-saved-views.js';
+import { getSavedViewColumnConfig } from '../../utils/saved-views-utils.js';
 import { Button } from '../ui/button.js';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '../ui/dialog.js';
 import { Input } from '../ui/input.js';
@@ -30,18 +31,8 @@ export const SaveViewDialog: React.FC<SaveViewDialogProps> = ({
     const { pageId } = usePage();
     const { settings } = useUserSettings();
 
-    const defaultVisibility = {
-        id: false,
-        createdAt: false,
-        updatedAt: false,
-        type: false,
-        currencyCode: false,
-    }
     const tableSettings = pageId ? settings.tableSettings?.[pageId] : undefined;
-    const columnVisibility = pageId
-        ? (tableSettings?.columnVisibility ?? defaultVisibility)
-        : defaultVisibility;
-    const columnOrder = pageId ? (tableSettings?.columnOrder ?? []) : [];
+    const columnConfig = getSavedViewColumnConfig(tableSettings);
 
     const handleSave = async () => {
         if (!name.trim()) {
@@ -62,10 +53,7 @@ export const SaveViewDialog: React.FC<SaveViewDialogProps> = ({
                 name: name.trim(),
                 scope,
                 filters,
-                columnConfig : {
-                    columnVisibility,
-                    columnOrder,
-                },
+                columnConfig,
                 searchTerm,
             });
             toast.success(`View "${name}" saved successfully`);
