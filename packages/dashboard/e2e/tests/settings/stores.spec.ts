@@ -235,8 +235,9 @@ test('should recover the active store after deleting the current one', async ({ 
             await lp.expectSuccessToast();
 
             await expect(switcher).not.toContainText(storeCode, { timeout: 10_000 });
-            // A global admin falls back to the first Store
-            await expect(switcher).toContainText('default-store', { timeout: 10_000 });
+            // A global admin falls back to the first Store, or to All Stores when only one Store is
+            // left, which depends on the Stores other tests have open
+            await expect(switcher).toContainText(/default-store|All Stores/, { timeout: 10_000 });
         });
     } finally {
         // On the happy path the UI deleted the Store already

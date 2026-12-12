@@ -258,8 +258,10 @@ test.describe('Scope switcher', () => {
     });
 
     // Orders, metrics, Promotions and payment and shipping methods belong to a Store, so a global
-    // admin with no saved scope opens in the first Store
-    test('opens in the first Store for a global admin with no saved scope', async ({ browser }) => {
+    // admin of several Stores with no saved scope opens in the first Store
+    test('opens in the first Store for a global admin of several Stores with no saved scope', async ({
+        browser,
+    }) => {
         await withOwnSession(
             browser,
             async page => {

@@ -113,19 +113,26 @@ export function isScopeCovered(scope: DashboardScope, coverage: ScopeCoverage): 
 
 /**
  * Chooses the scope to work in: the last one used, if the administrator still covers it;
- * otherwise the first Store, also for a global administrator, because Orders, metrics,
- * Promotions and payment and shipping methods are those of a Store; otherwise the global scope for
- * an administrator with a global assignment; otherwise the first Seller.
+ * otherwise, for a global administrator of an installation with a single Store, the global scope,
+ * which the server gives that Store, so that what they create stays global; otherwise the first
+ * Store, also for a global administrator of several Stores, because Orders, metrics, Promotions
+ * and payment and shipping methods are those of a Store; otherwise the global scope for an
+ * administrator with a global assignment; otherwise the first Seller.
  */
 export function chooseDefaultScope(input: {
     lastScope: DashboardScope | undefined;
     coverage: ScopeCoverage;
     firstStoreId: string | undefined;
     firstSellerId: string | undefined;
+    /** Whether the installation has more than one Store */
+    severalStores: boolean;
 }): DashboardScope | undefined {
-    const { lastScope, coverage, firstStoreId, firstSellerId } = input;
+    const { lastScope, coverage, firstStoreId, firstSellerId, severalStores } = input;
     if (lastScope && isScopeCovered(lastScope, coverage)) {
         return lastScope;
+    }
+    if (coverage.global && !severalStores) {
+        return { kind: 'GLOBAL' };
     }
     if (firstStoreId) {
         return { kind: 'STORE', storeId: firstStoreId };
@@ -243,8 +250,7 @@ export function pickLastScope(
  * Chooses the scope to log in to, before the Stores are loaded: the first saved scope (see
  * {@link getSavedScopes}) which is still covered, otherwise as {@link chooseDefaultScope} with the
  * first Store or Seller of the role assignments. A global admin without a saved scope gets none:
- * their requests need no Store header, and the ScopeProvider picks the first Store once the
- * Stores are loaded.
+ * their requests need no Store header, and the ScopeProvider chooses once the Stores are loaded.
  */
 export function chooseLoginScope(
     scopes: UserScopes | undefined,
@@ -260,6 +266,7 @@ export function chooseLoginScope(
         coverage,
         firstStoreId: coverage.storeIds[0],
         firstSellerId: coverage.sellerIds[0],
+        severalStores: coverage.storeIds.length > 1,
     });
 }
 

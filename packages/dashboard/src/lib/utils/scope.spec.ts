@@ -67,6 +67,7 @@ describe('chooseDefaultScope()', () => {
                 coverage: storeAdmin,
                 firstStoreId: '2',
                 firstSellerId: undefined,
+                severalStores: true,
             }),
         ).toBe(lastScope);
     });
@@ -78,6 +79,7 @@ describe('chooseDefaultScope()', () => {
                 coverage: storeAdmin,
                 firstStoreId: '2',
                 firstSellerId: undefined,
+                severalStores: true,
             }),
         ).toEqual({ kind: 'STORE', storeId: '2' });
     });
@@ -89,26 +91,21 @@ describe('chooseDefaultScope()', () => {
                 coverage: sellerAdmin,
                 firstStoreId: undefined,
                 firstSellerId: '7',
+                severalStores: true,
             }),
         ).toEqual({ kind: 'SELLER', sellerId: '7' });
     });
 
-    // A scope with a Store is never global on the server, also for the default Store
-    it('chooses the first Store for a global admin, the global scope without one, unless they saved another scope', () => {
+    // On a single-Store install the server gives the global scope its Store, and what the admin
+    // creates there stays global
+    it('chooses the global scope for a global admin of a single Store, unless they saved another scope', () => {
         expect(
             chooseDefaultScope({
                 lastScope: undefined,
                 coverage: globalAdmin,
                 firstStoreId: '1',
-                firstSellerId: '7',
-            }),
-        ).toEqual({ kind: 'STORE', storeId: '1' });
-        expect(
-            chooseDefaultScope({
-                lastScope: undefined,
-                coverage: globalAdmin,
-                firstStoreId: undefined,
-                firstSellerId: '7',
+                firstSellerId: undefined,
+                severalStores: false,
             }),
         ).toEqual({ kind: 'GLOBAL' });
         expect(
@@ -117,6 +114,50 @@ describe('chooseDefaultScope()', () => {
                 coverage: globalAdmin,
                 firstStoreId: '1',
                 firstSellerId: undefined,
+                severalStores: false,
+            }),
+        ).toEqual({ kind: 'STORE', storeId: '1' });
+    });
+
+    it('chooses the first Store for a Store admin of a single Store', () => {
+        expect(
+            chooseDefaultScope({
+                lastScope: undefined,
+                coverage: storeAdmin,
+                firstStoreId: '2',
+                firstSellerId: undefined,
+                severalStores: false,
+            }),
+        ).toEqual({ kind: 'STORE', storeId: '2' });
+    });
+
+    // A scope with a Store is never global on the server, also for the default Store
+    it('chooses the first Store for a global admin of several Stores, the global scope without one, unless they saved another scope', () => {
+        expect(
+            chooseDefaultScope({
+                lastScope: undefined,
+                coverage: globalAdmin,
+                firstStoreId: '1',
+                firstSellerId: '7',
+                severalStores: true,
+            }),
+        ).toEqual({ kind: 'STORE', storeId: '1' });
+        expect(
+            chooseDefaultScope({
+                lastScope: undefined,
+                coverage: globalAdmin,
+                firstStoreId: undefined,
+                firstSellerId: '7',
+                severalStores: true,
+            }),
+        ).toEqual({ kind: 'GLOBAL' });
+        expect(
+            chooseDefaultScope({
+                lastScope: { kind: 'STORE', storeId: '1' },
+                coverage: globalAdmin,
+                firstStoreId: '1',
+                firstSellerId: undefined,
+                severalStores: true,
             }),
         ).toEqual({ kind: 'STORE', storeId: '1' });
     });
@@ -128,6 +169,7 @@ describe('chooseDefaultScope()', () => {
                 coverage: { global: false, storeIds: [], sellerIds: [] },
                 firstStoreId: undefined,
                 firstSellerId: undefined,
+                severalStores: true,
             }),
         ).toBeUndefined();
     });
