@@ -2,15 +2,12 @@
 title: "PostgresSearchStrategy"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/postgres-search-strategy.ts" sourceLine="28" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/plugin/default-search-plugin/search-strategy/postgres-search-strategy.ts" sourceLine="23" packageName="@vendure/core" />
 
 A weighted fulltext search for PostgeSQL.
 
 The indexer writes the text of each row into a `tsvector` column, `tsv`. On init, the strategy
-creates a GIN index on the owner Store of the row and `tsv`, with the `btree_gin` extension, so
-that a Store which owns its catalogue searches only its own rows. Global rows have the owner key
-of 0 (or an empty string with UUID ids) in that index. If the extension can't be created, the
-index covers `tsv` alone.
+creates a GIN index on `tsv`.
 
 ```ts title="Signature"
 class PostgresSearchStrategy extends SqlSearchStrategy {

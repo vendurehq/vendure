@@ -2,16 +2,13 @@
 title: "ChannelAssignmentService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/channel-assignment.service.ts" sourceLine="135" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/service/helpers/channel-assignment/channel-assignment.service.ts" sourceLine="129" packageName="@vendure/core" since="4.0.0" />
 
-Reads and writes the channel assignment rows of `ChannelAware` entities: one row per
-(entity, Store), holding the data which belongs to the entity in that Store. See
-`ChannelAssignment`.
+Reads and writes the Store assignment rows of entities: one row per (entity, Store), holding the
+data which belongs to the entity in that Store. See [StoreAssignment](/reference/typescript-api/entities/store-assignment#storeassignment).
 
-This service is generic: it works for any ChannelAware entity which has a channel assignment
-entity declared with `ChannelAssignmentEntity`, or a Store assignment entity declared with
-[StoreAssignmentEntity](/reference/typescript-api/entities/store-assignment-entity#storeassignmententity). A Store assignment row is keyed by its Store, so the `channelId` arguments below also name
-the Store of those rows.
+This service is generic: it works for any entity which has a Store assignment entity declared
+with [StoreAssignmentEntity](/reference/typescript-api/entities/store-assignment-entity#storeassignmententity). The `channelId` arguments below name the Store of the rows.
 
 Reads of single rows made in the same tick are batched into one query per entity type and
 Store, so GraphQL field resolvers can read per-store data without N+1 queries. Results are
@@ -141,8 +138,8 @@ changeOf(product.id); // { before: true, after: false }
 
 Limits the query to the entities at `alias` which are in the Store: for a Product,
 ProductVariant or Collection, the members of the Store (see
-`ChannelAssignmentService.storeCatalogCondition`); for any other ChannelAware entity,
-those assigned to the Store.
+`ChannelAssignmentService.storeCatalogCondition`); for any other entity with a Store
+assignment entity, those assigned to the Store.
 ### storeCatalogConditionOrThrow
 
 <MemberInfo kind="method" type={`(qb: SelectQueryBuilder<any>, entityType: AnyEntity, alias: string, storeId: <a href='/reference/typescript-api/common/id#id'>ID</a>, condition: <a href='/reference/typescript-api/service-helpers/store-catalog-condition#storecatalogcondition'>StoreCatalogCondition</a>, ctx?: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => string`}  since="4.0.0"  />
