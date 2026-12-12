@@ -66,11 +66,8 @@ export class JobEntityResolver {
         if (typeof input !== 'object' || input == null) {
             return false;
         }
-        return (
-            typeof input === 'object' &&
-            input.hasOwnProperty('_apiType') &&
-            input.hasOwnProperty('_channel') &&
-            input.hasOwnProperty('_languageCode')
-        );
+        // A context serialized before v4.0 has a `_channel`, and one serialized since has a `_store`
+        // when it has a Store, so neither is required.
+        return input.hasOwnProperty('_apiType') && input.hasOwnProperty('_languageCode');
     }
 }
