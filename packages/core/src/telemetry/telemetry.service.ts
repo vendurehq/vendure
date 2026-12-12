@@ -15,7 +15,7 @@ import { SendReason, TelemetryPayload } from './telemetry.types';
 
 const TELEMETRY_ENDPOINT = 'https://telemetry.vendure.io/api/v1/collect';
 const TELEMETRY_TIMEOUT_MS = 5000;
-const TELEMETRY_SCHEMA_VERSION = 2;
+const TELEMETRY_SCHEMA_VERSION = 3;
 const STARTUP_DELAY_MS = 5000;
 const HEARTBEAT_INTERVAL_MS = 24 * 60 * 60 * 1000;
 // Up to one hour of random jitter is added to each heartbeat delay so that a
@@ -169,7 +169,9 @@ export class TelemetryService implements OnApplicationBootstrap, OnApplicationSh
         const entities = databaseInfo.metrics?.entities ?? {};
         const config = {
             ...collectedConfig,
-            channelCount: entities.Channel ?? collectedConfig.channelCount,
+            storeCount: entities.Store ?? collectedConfig.storeCount,
+            marketCount: entities.Market ?? collectedConfig.marketCount,
+            salesChannelCount: entities.SalesChannel ?? collectedConfig.salesChannelCount,
             paymentMethodCount: entities.PaymentMethod ?? collectedConfig.paymentMethodCount,
             shippingMethodCount: entities.ShippingMethod ?? collectedConfig.shippingMethodCount,
         };

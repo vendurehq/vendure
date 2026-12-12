@@ -27,7 +27,7 @@ import { ListQueryBuilder } from '../helpers/list-query-builder/list-query-build
 import { OrderState } from '../helpers/order-state-machine/order-state';
 import { PaymentState } from '../helpers/payment-state-machine/payment-state';
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
-import { assertOrderIsInChannel } from '../helpers/utils/order-utils';
+import { assertOrderIsVisible } from '../helpers/utils/order-utils';
 import { isInReadPool } from '../helpers/utils/pool-scope';
 
 import { AdministratorService } from './administrator.service';
@@ -386,7 +386,7 @@ export class HistoryService {
             where: { type: args.type },
             relations: ['order'],
         });
-        await assertOrderIsInChannel(ctx, this.connection, entry.order.id, 'OrderHistoryEntry', args.entryId);
+        await assertOrderIsVisible(ctx, this.connection, entry.order.id, 'OrderHistoryEntry', args.entryId);
 
         if (args.data) {
             entry.data = args.data;
@@ -417,7 +417,7 @@ export class HistoryService {
             where: options?.type ? { type: options.type } : {},
             relations: ['order'],
         });
-        await assertOrderIsInChannel(ctx, this.connection, entry.order.id, 'OrderHistoryEntry', id);
+        await assertOrderIsVisible(ctx, this.connection, entry.order.id, 'OrderHistoryEntry', id);
         const deletedEntry = new OrderHistoryEntry(entry);
         await this.connection.getRepository(ctx, OrderHistoryEntry).remove(entry);
         await this.eventBus.publish(new HistoryEntryEvent(ctx, deletedEntry, 'deleted', 'order', id));

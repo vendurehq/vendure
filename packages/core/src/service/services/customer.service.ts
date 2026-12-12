@@ -190,8 +190,10 @@ export class CustomerService {
             .where('user.id = :userId', { userId })
             .andWhere('customer.deletedAt is null');
         if (filterOnChannel) {
-            if (ctx.store == null && ctx.channelId == null) {
-                // e.g. `RequestContext.empty()`: no Customer is a member of a Store with no id.
+            if (ctx.store == null) {
+                // A context without a Store, such as `RequestContext.empty()`, a global context
+                // with several Stores or a Seller context which names no Store, has no Store whose
+                // Customers it reads.
                 return undefined;
             }
             if (!ctx.isGlobal) {

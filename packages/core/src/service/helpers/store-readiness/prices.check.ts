@@ -22,7 +22,7 @@ import {
     StoreReadinessSeverity,
     toFinding,
 } from './store-readiness-types';
-import { storeListsInCurrency, variantsInChannel } from './variant-queries';
+import { storeListsInCurrency, variantsInStore } from './variant-queries';
 
 export const missingPrices = defineError<{
     channel: Channel;
@@ -90,12 +90,10 @@ export const RISING_PRICE_SAMPLE = 500;
  * seconds.
  */
 export async function checkPrices(
-    { ctx, channel }: ChannelReadinessInput,
+    { ctx, channel, storeId }: ChannelReadinessInput,
     connection: TransactionalConnection,
     priceListResolver: PriceListResolver,
 ): Promise<StoreReadinessFinding[]> {
-    // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
-    const storeId = channel.id;
     const markets = await connection
         .getRepository(ctx, Market)
         .find({ where: { storeId }, order: { id: 'ASC' } });
@@ -143,7 +141,7 @@ export async function checkPrices(
             ),
         );
     }
-    findings.push(...(await checkSellerListingPrices(ctx, connection, channel, currencies)));
+    findings.push(...(await checkSellerListingPrices(ctx, connection, channel, storeId, currencies)));
     return findings;
 }
 
@@ -151,6 +149,7 @@ async function checkSellerListingPrices(
     ctx: RequestContext,
     connection: TransactionalConnection,
     channel: Channel,
+    storeId: ID,
     currencies: Set<CurrencyCode>,
 ): Promise<StoreReadinessFinding[]> {
     const findings: StoreReadinessFinding[] = [];
@@ -167,11 +166,10 @@ async function checkSellerListingPrices(
             .andWhere(sellerPriceListCondition(qb, 'priceList', 'listing.sellerId'))
             .andWhere('priceList.currencyCode = :priceCurrencyCode')
             .getQuery();
-        // TODO(v4-channels P11-2): the Channel's Store has the Channel's id while Channel exists.
         const rows = await qb
             .innerJoin(ProductVariant, 'variant', 'variant.id = listing.productVariantId')
             .innerJoin(Seller, 'seller', 'seller.id = listing.sellerId')
-            .where('listing.storeId = :storeId', { storeId: channel.id })
+            .where('listing.storeId = :storeId', { storeId })
             .andWhere('listing.status = :approved', { approved: ListingStatus.APPROVED })
             .andWhere('variant.deletedAt IS NULL')
             .andWhere(`NOT EXISTS ${priced}`, { priceCurrencyCode: currencyCode })
@@ -197,7 +195,7 @@ async function checkSellerListingPrices(
 }
 
 function listedVariants(ctx: RequestContext, connection: TransactionalConnection, storeId: ID) {
-    return variantsInChannel(ctx, connection, storeId).andWhere('variant.deletedAt IS NULL');
+    return variantsInStore(ctx, connection, storeId).andWhere('variant.deletedAt IS NULL');
 }
 
 /**

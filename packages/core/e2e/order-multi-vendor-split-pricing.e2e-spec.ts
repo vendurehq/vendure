@@ -24,7 +24,6 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
     assignProductToChannelDocument,
-    getChannelsDocument,
     getTaxRatesListDocument,
     getZonesDocument,
     updateChannelDocument,
@@ -39,6 +38,7 @@ import {
     setShippingMethodDocument,
     transitionToStateDocument,
 } from './graphql/shop-definitions';
+import { createSellerChannel } from './utils/seller-channel';
 import { listSellerOffers } from './utils/seller-offers';
 
 // registerNewSeller comes from the multivendor plugin and is not part of the generated shop types.
@@ -107,12 +107,10 @@ describe('Multi-vendor split pricing', () => {
         };
         const bob = await register("Bob's Parts", 'Bob', 'bob@bobs-parts.com');
         const alice = await register("Alice's Wares", 'Alice', 'alice@alices-wares.com');
-        // The plugin still gives each Seller a Channel, for the Seller's admin. Its zone and prices
-        // must not apply to the Seller's lines.
-        const { channels } = await adminClient.query(getChannelsDocument);
-        const channelOf = (code: string) => channels.items.find(c => c.code === code)!;
-        bobsChannel = channelOf('bobs-parts');
-        alicesChannel = channelOf('alices-wares');
+        // A Channel of each Seller, like the one the plugin gave each Seller before Roles could be
+        // granted on a Seller. Its zone and prices must not apply to the Seller's lines.
+        bobsChannel = await createSellerChannel(adminClient, 'bobs-parts', bob.id);
+        alicesChannel = await createSellerChannel(adminClient, 'alices-wares', alice.id);
         // Bob's Channel is in the Americas, where the standard rate is set to 0%
         const { taxRates } = await adminClient.query(getTaxRatesListDocument, {
             options: { filter: { name: { eq: 'Standard Tax Americas' } } },

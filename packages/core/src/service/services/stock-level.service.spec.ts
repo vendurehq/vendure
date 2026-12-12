@@ -12,6 +12,7 @@ import { Channel } from '../../entity/channel/channel.entity';
 import { ProductVariant } from '../../entity/product-variant/product-variant.entity';
 import { StockLevel } from '../../entity/stock-level/stock-level.entity';
 import { StockLocation } from '../../entity/stock-location/stock-location.entity';
+import { Store } from '../../entity/store/store.entity';
 
 import { StockLevelService } from './stock-level.service';
 
@@ -46,11 +47,12 @@ describe('StockLevelService locking and atomic updates', () => {
     let trackingStockLevels: StockLevel[];
     let channelTrackInventory: boolean;
 
-    /** Tracking defaults to the Channel of the RequestContext, so it is built per test. */
+    /** Tracking defaults to the Store of the RequestContext, so it is built per test. */
     function contextWithChannelTracking(trackInventory: boolean): RequestContext {
         return {
             channel: new Channel({ id: 1, trackInventory }),
             channelId: 1,
+            store: new Store({ id: 1, trackInventory, outOfStockThreshold: 0 }),
         } as RequestContext;
     }
 

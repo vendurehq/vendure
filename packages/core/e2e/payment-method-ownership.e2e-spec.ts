@@ -25,6 +25,7 @@ import path from 'path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { addItemToOrderDocument } from './graphql/shop-definitions';
+import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 import { proceedToArrangingPayment } from './utils/test-order-utils';
 
 /**
@@ -176,30 +177,7 @@ describe('PaymentMethod owners and Market restriction', () => {
             `,
             { input: { productIds: ['T_1'], channelId: storeBId } },
         );
-        const { shippingMethods } = await adminClient.query(gql`
-            query {
-                shippingMethods {
-                    items {
-                        id
-                    }
-                }
-            }
-        `);
-        await adminClient.query(
-            gql`
-                mutation ($input: AssignShippingMethodsToChannelInput!) {
-                    assignShippingMethodsToChannel(input: $input) {
-                        id
-                    }
-                }
-            `,
-            {
-                input: {
-                    shippingMethodIds: shippingMethods.items.map((m: any) => m.id),
-                    channelId: storeBId,
-                },
-            },
-        );
+        await copyShippingMethodsToStore(adminClient, storeBId);
     }, TEST_SETUP_TIMEOUT_MS);
 
     afterAll(async () => {

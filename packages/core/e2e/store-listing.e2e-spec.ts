@@ -15,7 +15,7 @@ import {
     ListingStatus,
     ProductStore,
     ProductStoreEvent,
-    StockLocationChannel,
+    StockLocationStore,
     TransactionalConnection,
 } from '@vendure/core';
 import {
@@ -951,10 +951,10 @@ describe('Store listing API', () => {
                 (
                     await server.app
                         .get(TransactionalConnection)
-                        .rawConnection.getRepository(StockLocationChannel)
+                        .rawConnection.getRepository(StockLocationStore)
                         .findBy({ stockLocationId: 1 })
                 )
-                    .map(row => `T_${row.channelId}`)
+                    .map(row => `T_${row.storeId}`)
                     .sort();
             const { assignStockLocationsToStores } = await adminClient.query(assignStockLocationsDocument, {
                 input: { stockLocationIds: ['T_1'], storeIds: [selectedStoreId, allStoreId] },

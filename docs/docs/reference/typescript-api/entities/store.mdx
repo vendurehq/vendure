@@ -2,7 +2,7 @@
 title: "Store"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/entity/store/store.entity.ts" sourceLine="54" packageName="@vendure/core" since="4.0.0" />
+<GenerationInfo sourceFile="packages/core/src/entity/store/store.entity.ts" sourceLine="56" packageName="@vendure/core" since="4.0.0" />
 
 A Store is a brand's or tenant's order book, team and merchandising. It sells into one or more
 [Market](/reference/typescript-api/entities/market#market)s, through one or more [SalesChannel](/reference/typescript-api/entities/sales-channel#saleschannel)s, and its customers come from one
@@ -26,9 +26,9 @@ class Store extends VendureEntity implements HasCustomFields {
     defaultLanguageCode: LanguageCode;
     @Column('varchar', { default: StoreGlobalCatalog.SELECTED })
     globalCatalog: StoreGlobalCatalog;
-    @Column({ default: true })
+    @Column({ default: STORE_STOCK_DEFAULTS.trackInventory })
     trackInventory: boolean;
-    @Column({ default: 0 })
+    @Column({ default: STORE_STOCK_DEFAULTS.outOfStockThreshold })
     outOfStockThreshold: number;
     @Index()
     @ManyToOne(type => Market, { onDelete: 'SET NULL' })

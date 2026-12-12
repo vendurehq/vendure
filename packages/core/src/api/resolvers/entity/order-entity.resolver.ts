@@ -185,8 +185,8 @@ export class OrderAdminEntityResolver {
     async sellerOrders(@Ctx() ctx: RequestContext, @Parent() order: Order) {
         const sellerOrders = await this.orderService.getSellerOrders(ctx, order);
         // Only the seller Orders the active user may read: a Seller context reads its own Seller's
-        // only, with ReadOrder for that Seller, and any other context those in a Channel where the
-        // user holds ReadOrder
+        // only, with ReadOrder for that Seller, and any other context those of a Store or Seller
+        // where the user holds ReadOrder
         if (ctx.isSellerContext) {
             if (!ctx.userHasPermissions([Permission.ReadOrder], { sellerId: ctx.sellerId })) {
                 return [];
@@ -196,7 +196,7 @@ export class OrderAdminEntityResolver {
                     sellerOrder.sellerId != null && idsAreEqual(sellerOrder.sellerId, ctx.sellerId),
             );
         }
-        return sellerOrders.filter(sellerOrder => this.canReadOrdersInAnyChannel(ctx, sellerOrder));
+        return sellerOrders.filter(sellerOrder => this.canReadOrder(ctx, sellerOrder));
     }
 
     @ResolveField()
@@ -207,19 +207,19 @@ export class OrderAdminEntityResolver {
             return undefined;
         }
         const aggregateOrder = await this.orderService.getAggregateOrder(ctx, order);
-        return aggregateOrder && this.canReadOrdersInAnyChannel(ctx, aggregateOrder)
-            ? aggregateOrder
-            : undefined;
+        return aggregateOrder && this.canReadOrder(ctx, aggregateOrder) ? aggregateOrder : undefined;
     }
 
     /**
-     * Whether the active user holds ReadOrder in the Store of one of the Order's Channels, which
-     * has the Channel's id. Any other permission there does not let the user read the Order.
+     * Whether the active user holds ReadOrder in the Order's Store, or for the Seller of a seller
+     * Order. Any other permission there does not let the user read the Order.
      */
-    private canReadOrdersInAnyChannel(ctx: RequestContext, order: Order): boolean {
-        // TODO(v4-channels P6-3): an Order's Channels stand for its Store and its Seller; check the Order's Store and Seller instead.
-        return order.channels.some(channel =>
-            ctx.userHasPermissions([Permission.ReadOrder], { storeId: channel.id }),
+    private canReadOrder(ctx: RequestContext, order: Order): boolean {
+        return (
+            (order.storeId != null &&
+                ctx.userHasPermissions([Permission.ReadOrder], { storeId: order.storeId })) ||
+            (order.sellerId != null &&
+                ctx.userHasPermissions([Permission.ReadOrder], { sellerId: order.sellerId }))
         );
     }
 
@@ -228,7 +228,7 @@ export class OrderAdminEntityResolver {
      * Channel's id. A global role assignment covers every Store.
      */
     private holdsPermissionsInChannel(ctx: RequestContext, channelId: ID): boolean {
-        // TODO(v4-channels P6-3): an Order's Channels stand for its Store and its Seller; check the Order's Store and Seller instead.
+        // TODO(v4-channels P11-2): the channels field goes with Channel.
         const user = ctx.session?.user;
         return !!user && holdsSomePermissionFor(user, { storeId: channelId });
     }

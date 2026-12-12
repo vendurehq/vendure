@@ -144,6 +144,10 @@ export {
     migrateStockLocationOwners,
 } from './v4_0_stock_location_owners';
 export {
+    StockLocationStoresMigrationResult,
+    migrateStockLocationsToStores,
+} from './v4_0_stock_location_stores';
+export {
     CatalogAssignmentsMigrationOptions,
     CatalogAssignmentsMigrationResult,
     LegacyCatalogAssignmentRemovalResult,

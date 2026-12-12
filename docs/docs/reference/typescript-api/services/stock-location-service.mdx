@@ -2,7 +2,7 @@
 title: "StockLocationService"
 generated: true
 ---
-<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="53" packageName="@vendure/core" />
+<GenerationInfo sourceFile="packages/core/src/service/services/stock-location.service.ts" sourceLine="57" packageName="@vendure/core" />
 
 Contains methods relating to [StockLocation](/reference/typescript-api/entities/stock-location#stocklocation) entities.
 
@@ -23,7 +23,7 @@ class StockLocationService {
     delete(ctx: RequestContext, input: DeleteStockLocationInput) => Promise<DeletionResponse>;
     assignStockLocationsToChannel(ctx: RequestContext, input: AssignStockLocationsToChannelInput) => Promise<StockLocation[]>;
     removeStockLocationsFromChannel(ctx: RequestContext, input: RemoveStockLocationsFromChannelInput) => Promise<StockLocation[]>;
-    defaultStockLocation(ctx: RequestContext) => ;
+    defaultStockLocation(ctx: RequestContext) => Promise<StockLocation>;
     getAllocationLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) => ;
     getReleaseLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) => ;
     getSaleLocations(ctx: RequestContext, orderLine: OrderLine, quantity: number) => ;
@@ -45,7 +45,9 @@ class StockLocationService {
 Returns the ids of the StockLocations which serve the request: those which its Store owns
 or is assigned to, narrowed by the list of its Market and the list of its SalesChannel. An
 empty list narrows nothing. With a `sellerId`, those which serve that Seller's offer in the
-request's Store instead (see `getOfferStockLocationIds()`).
+request's Store instead (see `getOfferStockLocationIds()`). A Seller context which names no
+Store gets the locations of its Seller, and a global context which names no Store gets every
+location.
 ### getStockLocationList
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, owner: typeof <a href='/reference/typescript-api/entities/market#market'>Market</a> | typeof <a href='/reference/typescript-api/entities/sales-channel#saleschannel'>SalesChannel</a>, id: <a href='/reference/typescript-api/common/id#id'>ID</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>[]>`}  since="4.0.0"  />
@@ -129,9 +131,15 @@ Removes multiple StockLocations from the specified Channel. Requires the `Delete
 permission on the target channel. StockLocations cannot be removed from the default channel.
 ### defaultStockLocation
 
-<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => `}   />
+<MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>) => Promise<<a href='/reference/typescript-api/entities/stock-location#stocklocation'>StockLocation</a>>`}   />
 
+The StockLocation which a plain `stockOnHand` number is recorded against:
 
+- in a Seller context, the Seller's oldest location
+- in a Store, the oldest location which serves it, one the Store owns first
+- in a Store which no location serves, the oldest location
+
+A global context with several Stores names no Store, and throws, as `ctx.storeId` does.
 ### getAllocationLocations
 
 <MemberInfo kind="method" type={`(ctx: <a href='/reference/typescript-api/request/request-context#requestcontext'>RequestContext</a>, orderLine: <a href='/reference/typescript-api/entities/order-line#orderline'>OrderLine</a>, quantity: number) => `}   />

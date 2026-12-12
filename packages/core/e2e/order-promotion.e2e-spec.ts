@@ -8,6 +8,7 @@ import {
     ErrorCode,
     HistoryEntryType,
     LanguageCode,
+    OwnerKind,
 } from '@vendure/common/lib/generated-types';
 import { omit } from '@vendure/common/lib/omit';
 import { pick } from '@vendure/common/lib/pick';
@@ -55,7 +56,6 @@ import { promotionFragment } from './graphql/fragments-admin';
 import { graphql as adminGraphql, FragmentOf, ResultOf, VariablesOf } from './graphql/graphql-admin';
 import {
     assignProductToChannelDocument,
-    assignPromotionsToChannelDocument,
     cancelOrderDocument,
     createCustomerGroupDocument,
     createPromotionDocument,
@@ -133,6 +133,8 @@ describe('Promotions applied to Orders', () => {
     });
 
     type OrderSuccessResult = FragmentOf<typeof updatedOrderFragment> | FragmentOf<typeof testOrderFragment>;
+    /** The ids of the copies which copyPromotionsToStore() made, by the id of the original. */
+    const promotionCopies = new Map<string, string[]>();
     const orderResultGuard: ErrorResultGuard<OrderSuccessResult> = createErrorResultGuard(
         input => !!input.lines,
     );
@@ -904,15 +906,6 @@ describe('Promotions applied to Orders', () => {
             await shopClient.asAnonymousUser();
         });
 
-        async function assignPromotionToTaxIncludedChannel(promotionId: string | string[]) {
-            await adminClient.query(assignPromotionsToChannelDocument, {
-                input: {
-                    promotionIds: Array.isArray(promotionId) ? promotionId : [promotionId],
-                    channelId: taxIncludedStore.storeId,
-                },
-            });
-        }
-
         describe('orderPercentageDiscount', () => {
             const couponCode = '50%_off_order';
             let promotion: PromotionFragment;
@@ -930,7 +923,7 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
@@ -1026,7 +1019,7 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
@@ -1273,7 +1266,7 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
@@ -1394,7 +1387,7 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
@@ -1497,7 +1490,7 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel(promotion.id);
+                await copyPromotionsToStore(taxIncludedStore.storeId, promotion);
             });
 
             afterAll(async () => {
@@ -1633,7 +1626,7 @@ describe('Promotions applied to Orders', () => {
                         },
                     ],
                 });
-                await assignPromotionToTaxIncludedChannel([promotion1.id, promotion2.id]);
+                await copyPromotionsToStore(taxIncludedStore.storeId, [promotion1, promotion2]);
             });
 
             afterAll(async () => {
@@ -2673,12 +2666,7 @@ describe('Promotions applied to Orders', () => {
                     },
                 ],
             });
-            await adminClient.query(assignPromotionsToChannelDocument, {
-                input: {
-                    promotionIds: [promo100.id, promo20.id],
-                    channelId: taxIncludedStore.storeId,
-                },
-            });
+            await copyPromotionsToStore(taxIncludedStore.storeId, [promo100, promo20]);
         });
 
         it('prices exclude tax', async () => {
@@ -3099,8 +3087,39 @@ describe('Promotions applied to Orders', () => {
         return products.find(p => p.slug === slug)!.variants[0];
     }
 
+    /**
+     * A Promotion applies only in the Store which owns it, so a test which shops in a second
+     * Store gives that Store its own copy of each Promotion. deletePromotion() deletes the copies.
+     */
+    async function copyPromotionsToStore(
+        storeId: string,
+        promotions: PromotionFragment | PromotionFragment[],
+    ) {
+        for (const original of Array.isArray(promotions) ? promotions : [promotions]) {
+            const toInput = ({ code, args }: PromotionFragment['actions'][number]) => ({
+                code,
+                arguments: args,
+            });
+            const { createPromotion: copy } = await adminClient.query(createPromotionDocument, {
+                input: {
+                    enabled: original.enabled,
+                    couponCode: original.couponCode,
+                    conditions: original.conditions.map(toInput),
+                    actions: original.actions.map(toInput),
+                    translations: [{ languageCode: LanguageCode.en, name: original.name }],
+                    owner: { kind: OwnerKind.STORE, storeId },
+                },
+            });
+            const copyId = (copy as PromotionFragment).id;
+            promotionCopies.set(original.id, [...(promotionCopies.get(original.id) ?? []), copyId]);
+        }
+    }
+
     async function deletePromotion(promotionId: string) {
-        await adminClient.query(deletePromotionDocument, { id: promotionId });
+        for (const id of [promotionId, ...(promotionCopies.get(promotionId) ?? [])]) {
+            await adminClient.query(deletePromotionDocument, { id });
+        }
+        promotionCopies.delete(promotionId);
     }
 });
 

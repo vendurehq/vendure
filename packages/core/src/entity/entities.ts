@@ -19,7 +19,7 @@ import {
     ProductStore,
     PromotionChannel,
     ShippingMethodChannel,
-    StockLocationChannel,
+    StockLocationStore,
 } from './channel-assignment/channel-assignment.entities';
 import { Channel } from './channel/channel.entity';
 import { CollectionAsset } from './collection/collection-asset.entity';
@@ -175,7 +175,7 @@ export const coreEntitiesMap = {
     ProductOptionGroupChannel,
     PromotionChannel,
     ShippingMethodChannel,
-    StockLocationChannel,
+    StockLocationStore,
     ProductVariantTranslation,
     Promotion,
     PromotionTranslation,

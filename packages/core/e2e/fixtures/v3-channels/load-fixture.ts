@@ -10,6 +10,7 @@ import {
     ID,
     Listing,
     mergeConfig,
+    Order,
     PaymentMethod,
     PriceList,
     PriceListEntry,
@@ -508,7 +509,7 @@ async function buildFixture(
             }
         }
         if (channelOrders.some(o => !o.paymentMethod)) {
-            await onChannel(code, () =>
+            const { createPaymentMethod } = await onChannel(code, () =>
                 adminClient.query(createPaymentMethodDocument, {
                     input: {
                         code: `${code}-payment`,
@@ -518,18 +519,22 @@ async function buildFixture(
                     },
                 }),
             );
+            // v3 also assigned every PaymentMethod to the default Channel
+            if (code !== DEFAULT) {
+                await adminClient.query(assignPaymentMethodsDocument, {
+                    input: { channelId: channel(DEFAULT).id, paymentMethodIds: [createPaymentMethod.id] },
+                });
+            }
         }
     }
 
-    // v3 rows have no owner, and each is offered in every Channel it is assigned to
-    for (const entity of [PaymentMethod, Promotion, ShippingMethod]) {
-        await server.app
-            .get(TransactionalConnection)
-            .rawConnection.createQueryBuilder()
-            .update(entity)
-            .set({ ownerStoreId: null })
-            .execute();
-    }
+    // A PaymentMethod without an owner, as v3 has it, can be used in every Store
+    await server.app
+        .get(TransactionalConnection)
+        .rawConnection.createQueryBuilder()
+        .update(PaymentMethod)
+        .set({ ownerStoreId: null })
+        .execute();
 
     // The Listings of the Sellers whose products the orders buy, in the Store of each order
     const sellerIds = new Map<string, string>();
@@ -573,6 +578,15 @@ async function buildFixture(
                 countryCode: zoneCountry[fixture.channels?.find(c => c.code === code)?.zone ?? 'Europe'],
             },
         });
+        // v4 offers a ShippingMethod only in the Store which owns it, so a method of several
+        // Channels moves to the Store of the order. The owners are cleared below, as v3 has them.
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.createQueryBuilder()
+            .update(ShippingMethod)
+            .set({ ownerStoreId: channel(code).id.replace(/^T_/, '') })
+            .where({ code: In(shippingMethods), ownerSellerId: IsNull() })
+            .execute();
         const { eligibleShippingMethods } = await shopClient.query(getEligibleShippingMethodsDocument);
         const shippingMethodIds = shippingMethods.map(methodCode => {
             const matches = eligibleShippingMethods.filter(m => m.code === methodCode);
@@ -595,6 +609,18 @@ async function buildFixture(
         }
         await shopClient.asAnonymousUser();
     }
+    // v3 rows have no owner, and each is offered in every Channel it is assigned to. The orders
+    // above are placed first, because v4 offers a Promotion or ShippingMethod only in the Store
+    // which owns it.
+    for (const entity of [Promotion, ShippingMethod]) {
+        await server.app
+            .get(TransactionalConnection)
+            .rawConnection.createQueryBuilder()
+            .update(entity)
+            .set({ ownerStoreId: null })
+            .execute();
+    }
+
     shopClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
     await rewindSellersToV3(server.app.get(TransactionalConnection));
 
@@ -634,6 +660,25 @@ async function rewindSellersToV3(connection: TransactionalConnection) {
             .relation(StockLocation, 'channels')
             .of(location.id)
             .add(sellerChannels.map(c => c.id));
+    }
+    // v3 also put a seller Order in the Channels of its Seller
+    const sellerOrders = await manager.find(Order, {
+        where: { sellerId: Not(IsNull()) },
+        relations: { channels: true },
+    });
+    for (const order of sellerOrders) {
+        const sellerChannels = await manager.find(Channel, {
+            where: { sellerId: order.sellerId ?? undefined },
+        });
+        await manager
+            .createQueryBuilder()
+            .relation(Order, 'channels')
+            .of(order.id)
+            .add(
+                sellerChannels
+                    .filter(channel => !order.channels.some(c => c.id === channel.id))
+                    .map(channel => channel.id),
+            );
     }
     // v3 had no owners of shipping methods (see above), and no availableToSellers
     const sellerMethods = await manager.find(ShippingMethod, { where: { ownerSellerId: Not(IsNull()) } });

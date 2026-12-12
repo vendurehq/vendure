@@ -350,23 +350,36 @@ export class ShippingMethodChannel extends ChannelAssignment {
 
 /**
  * @description
- * The assignment of a {@link StockLocation} to a Channel. See {@link ChannelAssignment}.
+ * The assignment of a {@link StockLocation} to a {@link Store}, where the location serves the
+ * shop's own lines (RFC 6.8). A location also serves the Store which owns it, without a row. See
+ * {@link StoreAssignment}.
  *
  * @docsCategory entities
  * @since 4.0.0
  */
-@ChannelAssignmentEntity({
+@StoreAssignmentEntity({
     entity: () => StockLocation,
     entityProperty: 'stockLocation',
-    tableName: 'stock_location_channels_channel',
+    tableName: 'stock_location_store',
 })
-export class StockLocationChannel extends ChannelAssignment {
+export class StockLocationStore extends StoreAssignment {
     stockLocationId: ID;
     stockLocation: StockLocation;
 
     /**
      * @description
-     * The values of the StockLocation's Store-scoped custom fields in the Store of this Channel. See
+     * Whether the StockLocation serves the Store. Vendure writes `true`: a location stops serving
+     * a Store when its row is removed.
+     *
+     * @default true
+     * @since 4.0.0
+     */
+    @Column({ default: true })
+    enabled: boolean;
+
+    /**
+     * @description
+     * The values of the StockLocation's Store-scoped custom fields in this Store. See
      * {@link ChannelAssignment}.
      *
      * @since 4.0.0

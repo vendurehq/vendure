@@ -15,6 +15,7 @@ import {
     ProductStore,
     RequestContextService,
     Seller,
+    StockLocation,
     TransactionalConnection,
 } from '@vendure/core';
 import { createStore, createTestEnvironment, E2E_DEFAULT_CHANNEL_TOKEN } from '@vendure/testing';
@@ -126,6 +127,16 @@ describe('FastImporterService resolver', () => {
     it('imports in a Seller context for the Seller', async () => {
         const connection = server.app.get(TransactionalConnection).rawConnection;
         const seller = await connection.getRepository(Seller).save(new Seller({ name: 'Import seller' }));
+        // The Seller's stock is recorded in a location which it owns
+        await connection
+            .getRepository(StockLocation)
+            .save(
+                new StockLocation({
+                    name: 'Import seller warehouse',
+                    description: '',
+                    ownerSellerId: seller.id,
+                }),
+            );
         const sellerList = await connection.getRepository(PriceList).save(
             new PriceList({
                 name: 'Import seller USD',

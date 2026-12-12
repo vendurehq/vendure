@@ -37,7 +37,7 @@ import { PaymentStateMachine } from '../helpers/payment-state-machine/payment-st
 import { RefundState } from '../helpers/refund-state-machine/refund-state';
 import { RefundStateMachine } from '../helpers/refund-state-machine/refund-state-machine';
 import { getLineRefundAmount } from '../helpers/utils/get-line-refund-amount';
-import { assertOrderIsInChannel } from '../helpers/utils/order-utils';
+import { assertOrderIsVisible } from '../helpers/utils/order-utils';
 import { REFUND_ORDER_RELATIONS } from '../helpers/utils/refund-order-relations';
 
 import { PaymentMethodService } from './payment-method.service';
@@ -264,7 +264,7 @@ export class PaymentService {
         const payment = await this.connection.getEntityOrThrow(ctx, Payment, paymentId, {
             relations: ['order'],
         });
-        await assertOrderIsInChannel(ctx, this.connection, payment.order.id, 'Payment', paymentId);
+        await assertOrderIsVisible(ctx, this.connection, payment.order.id, 'Payment', paymentId);
         return payment;
     }
 

@@ -1943,7 +1943,7 @@ describe('Order pricing with the default OrderPricingStrategy', () => {
 
                 expect(order.subTotal).toBe(900);
 
-                // A disabled Promotion is not returned by getActivePromotionsInChannel(), so it
+                // A disabled Promotion is not returned by getActivePromotionsInStore(), so it
                 // never reaches order pricing at all.
                 await priceOrder(ctx, order, [], [], {
                     freezePromotions: true,

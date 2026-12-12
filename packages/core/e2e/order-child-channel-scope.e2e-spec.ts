@@ -47,29 +47,12 @@ import {
 import { addItemToOrderDocument } from './graphql/shop-definitions';
 import { assertThrowsWithMessage } from './utils/assert-throws-with-message';
 import { storeScope } from './utils/role-scope';
+import { copyShippingMethodsToStore } from './utils/store-shipping-methods';
 import { addPaymentToOrder, proceedToArrangingPayment } from './utils/test-order-utils';
-
-const getShippingMethodIdsDocument = graphql(`
-    query GetShippingMethodIds {
-        shippingMethods {
-            items {
-                id
-            }
-        }
-    }
-`);
 
 const createPaymentMethodDocument = graphql(`
     mutation CreateStorePaymentMethod($input: CreatePaymentMethodInput!) {
         createPaymentMethod(input: $input) {
-            id
-        }
-    }
-`);
-
-const assignShippingMethodsToChannelDocument = graphql(`
-    mutation AssignShippingMethodsToChannel($input: AssignShippingMethodsToChannelInput!) {
-        assignShippingMethodsToChannel(input: $input) {
             id
         }
     }
@@ -202,10 +185,7 @@ describe('Order child entity channel scoping', () => {
             },
         });
         adminClient.setChannelToken(E2E_DEFAULT_CHANNEL_TOKEN);
-        const { shippingMethods } = await adminClient.query(getShippingMethodIdsDocument);
-        await adminClient.query(assignShippingMethodsToChannelDocument, {
-            input: { channelId: channelBId, shippingMethodIds: shippingMethods.items.map(m => m.id) },
-        });
+        await copyShippingMethodsToStore(adminClient, channelBId);
 
         // An administrator whose only role is scoped to Channel B.
         const { createRole } = await adminClient.query(createRoleDocument, {
