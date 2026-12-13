@@ -41,6 +41,7 @@ export declare class RequestContext {
 export declare class TransactionalConnection {
     findOneInChannel<T>(ctx: RequestContext, entity: new () => T, id: ID, channelId: ID, options?: any): Promise<T | undefined>;
     findInChannel<T>(ctx: RequestContext, entity: new () => T, channelId: ID, options?: any): Promise<T[]>;
+    getRepository<T>(ctx: RequestContext, entity: new () => T): { find(options?: any): Promise<T[]> };
 }
 export declare class ChannelService {
     assignToCurrentChannel<T>(entity: T, ctx: RequestContext): Promise<T>;
@@ -298,6 +299,19 @@ connection.findInChannel(ctx, Brand, ctx.channelId);
             'connection.findOneInStore(\n    ctx,\n    Brand,\n    1,\n    ctx.storeId,\n);',
         );
         expect(text).toContain(');\nconnection.findInStore(ctx, Brand, ctx.storeId);');
+    });
+
+    it('replaces the generic flag of a repository read with the flag of the shape', () => {
+        const stale = `// TODO(vendure-v4): Brand: ${UNINFERRED_SCOPE}. Likely ctx.storeId if it becomes StoreAware.`;
+        const code =
+            preamble +
+            `${stale}\nconnection.getRepository(ctx, Brand).find({ where: { channelId: ctx.channelId } });\n`;
+        const first = transform(code, { Brand: 'StoreAware' });
+        expect(first.text).not.toContain(UNINFERRED_SCOPE);
+        expect(first.text).toContain(todo(EntityMessages.query.StoreAware('Brand')));
+        expect(first.text.split(FLAG_PREFIX).length).toBe(2);
+        const second = transform(first.text, { Brand: 'StoreAware' });
+        expect(second.text.split(EntityMessages.query.StoreAware('Brand')).length).toBe(2);
     });
 
     it('replaces the flags of an earlier run on a flag-only read and a custom relation', () => {

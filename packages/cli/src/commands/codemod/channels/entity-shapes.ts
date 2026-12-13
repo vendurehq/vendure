@@ -102,6 +102,10 @@ export const EntityMessages = {
         `${name} is a Child: it has no scope of its own and is visible wherever its parent is. ` +
         'Read it through its parent and drop the channel filters of its queries.',
     query: {
+        StoreAware: (name: string) =>
+            `${name} is StoreAware: filter on its stores relation with ctx.storeId instead of its channels relation.`,
+        StoreRecord: (name: string) =>
+            `${name} is a StoreRecord: filter on its storeId with ctx.storeId instead of its channels relation.`,
         Owned: (name: string) =>
             `${name} is Owned: read it with findOneOwnedBy() or findOwnedBy() and the owners the caller may ` +
             "see, such as [{ kind: 'global' }, { kind: 'store', storeId: ctx.storeId }].",
@@ -425,7 +429,7 @@ const STALE_FLAG_PREFIX = /^\/\/ TODO\((vendure-v4|v4-channels)\): /;
  * of the messages, which no longer apply once the node is rewritten. A message matches by its
  * start, so a hint added after it does not matter.
  */
-function removeStaleFlags(node: Node, messages: string[]): TextEdit[] {
+export function removeStaleFlags(node: Node, messages: string[]): TextEdit[] {
     const text = node.getSourceFile().getFullText();
     const edits: TextEdit[] = [];
     let lineStart = text.lastIndexOf('\n', node.getStart() - 1) + 1;

@@ -8,12 +8,26 @@ import { findGraphqlFiles } from '../shared/graphql-templates.js';
 import { LoadedProject, loadProject } from '../shared/load-project.js';
 import { transformFiles } from '../shared/transform-files.js';
 
-import { planApiBreaks } from './api-breaks.js';
+import { planApiBreaks, planRestrictToChannelRenames } from './api-breaks.js';
 import { flagCurrentUserChannelsInFile, planCurrentUserTemplateFlags } from './current-user-documents.js';
-import { EntityShapePlan, planEntityShapes, PlannedFlag, updateCoreImports } from './entity-shapes.js';
+import {
+    EntityMessages,
+    EntityShapePlan,
+    planEntityShapes,
+    PlannedFlag,
+    removeStaleFlags,
+    updateCoreImports,
+} from './entity-shapes.js';
 import { findChannelExtensionPoints } from './extension-points.js';
 import { EntityShape, MAPPING_FILE_NAME, readMappingFile, writeStarterMapping } from './mapping-file.js';
-import { ChannelReadIntent, decideChannelRead, isRequestContextType, TextEdit, unwrap } from './rules.js';
+import {
+    ChannelReadIntent,
+    decideChannelRead,
+    isRequestContextType,
+    TextEdit,
+    UNINFERRED_SCOPE,
+    unwrap,
+} from './rules.js';
 
 export const FLAG_PREFIX = '// TODO(vendure-v4):';
 
@@ -299,8 +313,18 @@ export function transformSourceFile(
                 notes: decision.notes?.map(note => note.message),
             });
         } else {
-            flags.push({ position: access.getStart(), message: decision.message });
-            reads.push({ line, property, action: 'flag', intent: decision.intent, detail: decision.message });
+            // A query on a project entity whose shape is now known gets the message of its shape,
+            // and the generic flag of an earlier run is removed
+            const uninferred = new RegExp(`^(\\w+): ${UNINFERRED_SCOPE}`).exec(decision.message);
+            const entityName = uninferred?.[1];
+            const shape = entityName ? options.entityShapes?.get(entityName) : undefined;
+            let message = decision.message;
+            if (entityName && shape) {
+                message = EntityMessages.query[shape](entityName);
+                edits.push(...removeStaleFlags(access, [`${entityName}: ${UNINFERRED_SCOPE}`]));
+            }
+            flags.push({ position: access.getStart(), message });
+            reads.push({ line, property, action: 'flag', intent: decision.intent, detail: message });
         }
     }
 
@@ -330,6 +354,7 @@ export function transformSourceFile(
         });
     }
 
+    edits.push(...planRestrictToChannelRenames(sourceFile));
     if (edits.length) {
         sourceFile.replaceWithText(applyEdits(sourceFile.getFullText(), edits));
     }

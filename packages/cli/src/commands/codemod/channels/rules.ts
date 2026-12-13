@@ -133,6 +133,7 @@ const CHANNEL_QUERY_METHODS = new Set([
     'findInChannel',
     'getEntityOrThrow',
     'restrictToChannel',
+    'restrictToStoreMembers',
 ]);
 /** Repository methods whose options object is `{ where: ... }`; the `*By` methods take the where object itself. */
 const FIND_OPTIONS_METHODS = new Set(['find', 'findOne', 'findAndCount', 'count', 'exists', 'findOneOrFail']);
@@ -618,6 +619,7 @@ const CATALOG_READ_METHODS = new Set([
     'findInChannel',
     'findByIdsInChannel',
     'restrictToChannel',
+    'restrictToStoreMembers',
 ]);
 /** Entities that `ListQueryBuilder.build()` lists by Store row when given `storeId`. */
 const STORE_ASSIGNED_LIST_ENTITIES = new Set(['Product', 'Collection']);
