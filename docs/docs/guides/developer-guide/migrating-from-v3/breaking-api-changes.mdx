@@ -14,6 +14,8 @@ This page lists the v4 changes that break plugins, custom code and Admin API cli
 | `npx vendure codemod role-assignments [path]` | [Role assignments](/developer-guide/migrating-from-v3/role-assignments#running-the-codemod) |
 | `npx vendure codemod channels [path]` | [Channels](/developer-guide/migrating-from-v3/channels#update-your-plugin-code): the `ctx.channel` and `ctx.channelId` reads whose target is clear, the permission checks that took a Channel id, the `channelId` option of the `ListQueryBuilder` for Products and Collections, and each `ChannelAware` entity, rewritten to the shape named in `vendure-v4-entities.json` in the project root. A first run writes that file, with a `null` shape for each entity: fill in `StoreAware`, `StoreRecord`, `Owned`, `PoolScoped` or `Child`, then run it again, and the TODOs of the first run give way to the ones of the shape. A name imported from `@vendure/core` that no longer resolves, as in a project whose packages are already upgraded, is read as the core one. See [Plugin entities scoped to Stores](#plugin-entities-scoped-to-stores). |
 
+The codemods find the most when they run before the `@vendure/*` packages are upgraded, while core still resolves. After the upgrade, the checks that need the type of an expression are skipped.
+
 A codemod makes the edits that have one right answer. Where the replacement depends on what your code is meant to do, it adds a `// TODO(vendure-v4):` comment naming the replacement instead.
 
 `npx vendure codemod channels` adds a comment to:
