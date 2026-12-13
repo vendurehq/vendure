@@ -45,6 +45,16 @@ describe('isCoreSymbol() for a name that no longer resolves', () => {
         expect(coreSymbolName(node)).toBe('Gone');
     });
 
+    it('does not treat the name as core when @vendure/core is not installed', () => {
+        const project = new Project({ useInMemoryFileSystem: true });
+        const file = project.createSourceFile(
+            '/src/a.ts',
+            `import { Gone } from '@vendure/core';\nclass A implements Gone {}`,
+        );
+        const node = file.getDescendantsOfKind(SyntaxKind.Identifier).filter(i => i.getText() === 'Gone')[0];
+        expect(isCoreSymbol(node)).toBe(false);
+    });
+
     it('does not treat a name imported from another module as core', () => {
         const node = identifier(`import { Gone } from './other';\nclass A implements Gone {}`);
         expect(isCoreSymbol(node)).toBe(false);

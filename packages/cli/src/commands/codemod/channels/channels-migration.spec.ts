@@ -160,6 +160,16 @@ requestContextService.create({ apiType: 'admin', channelOrToken });
         expect(text).toContain("create({ apiType: 'admin', salesChannelToken: channelOrToken });");
     });
 
+    it('leaves the call alone when salesChannelToken is set, and renames an undefined token', () => {
+        const { text } = transform(`${DECLARE}
+requestContextService.create({ apiType: 'admin', channelOrToken: token, salesChannelToken: token });
+requestContextService.create({ apiType: 'admin', channelOrToken: undefined });
+`);
+        expect(text).toContain('channelOrToken: token, salesChannelToken: token });');
+        expect(text).toContain("create({ apiType: 'admin', salesChannelToken: undefined });");
+        expect(text).not.toContain(FLAG_PREFIX);
+    });
+
     it('flags a Channel as channelOrToken', () => {
         const { text } = transform(`${DECLARE}
 requestContextService.create({ apiType: 'admin', channelOrToken: channel });

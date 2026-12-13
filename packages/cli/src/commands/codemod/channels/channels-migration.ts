@@ -268,6 +268,7 @@ export function transformSourceFile(
         rewritten,
     } = applyEntityAndApiEdits(sourceFile, options.entityShapes ?? new Map());
     const flags: PlannedFlag[] = [...earlierFlags];
+    const removedFlags = new Set<number>();
 
     for (const access of findChannelReads(sourceFile)) {
         if (handledReads.has(access.getStart())) {
@@ -321,7 +322,17 @@ export function transformSourceFile(
             let message = decision.message;
             if (entityName && shape) {
                 message = EntityMessages.query[shape](entityName);
-                edits.push(...removeStaleFlags(access, [`${entityName}: ${UNINFERRED_SCOPE}`]));
+                const staleFlag = [`${entityName}: ${UNINFERRED_SCOPE}`];
+                const statement = access.getFirstAncestor(ancestor => Node.isStatement(ancestor));
+                for (const edit of [
+                    ...removeStaleFlags(access, staleFlag),
+                    ...(statement ? removeStaleFlags(statement, staleFlag) : []),
+                ]) {
+                    if (!removedFlags.has(edit.start)) {
+                        removedFlags.add(edit.start);
+                        edits.push(edit);
+                    }
+                }
             }
             flags.push({ position: access.getStart(), message });
             reads.push({ line, property, action: 'flag', intent: decision.intent, detail: message });
