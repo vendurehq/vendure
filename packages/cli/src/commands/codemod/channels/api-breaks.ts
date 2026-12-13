@@ -188,7 +188,7 @@ function planRequestContextCreate(call: CallExpression, plan: ApiBreakPlan) {
     const property = Node.isObjectLiteralExpression(config)
         ? config.getProperty('channelOrToken')
         : undefined;
-    if (!property) {
+    if (!property || !Node.isObjectLiteralExpression(config) || config.getProperty('salesChannelToken')) {
         return;
     }
     const value = Node.isPropertyAssignment(property)
@@ -198,8 +198,10 @@ function planRequestContextCreate(call: CallExpression, plan: ApiBreakPlan) {
           : undefined;
     const type = value?.getType().getNonNullableType();
     const members = type ? (type.isUnion() ? type.getUnionTypes() : [type]) : [];
+    // `channelOrToken: undefined` has no value to keep, so it is renamed like a token
     const isToken =
-        members.length > 0 && members.every(member => member.isString() || member.isStringLiteral());
+        value?.getText() === 'undefined' ||
+        (members.length > 0 && members.every(member => member.isString() || member.isStringLiteral()));
     if (!isToken) {
         plan.flags.push({ position: property.getStart(), message: ApiMessages.channelOrToken });
         return;

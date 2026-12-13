@@ -67,9 +67,14 @@ function unresolvedCoreName(node: Node): string | undefined {
         return undefined;
     }
     for (const declaration of symbol.getDeclarations()) {
+        const importDeclaration = Node.isImportSpecifier(declaration)
+            ? declaration.getImportDeclaration()
+            : undefined;
+        // The package must resolve itself: an uninstalled package says nothing about its names
         if (
             Node.isImportSpecifier(declaration) &&
-            declaration.getImportDeclaration().getModuleSpecifierValue() === '@vendure/core'
+            importDeclaration?.getModuleSpecifierValue() === '@vendure/core' &&
+            importDeclaration.getModuleSpecifierSourceFile()
         ) {
             return declaration.getName();
         }
