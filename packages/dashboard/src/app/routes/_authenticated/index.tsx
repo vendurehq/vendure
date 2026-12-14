@@ -1,4 +1,5 @@
 import { DateRangePicker } from '@/vdb/components/date-range-picker.js';
+import { RoutePending } from '@/vdb/components/layout/route-pending.js';
 import { RefreshIcon } from '@/vdb/components/shared/refresh-icon.js';
 import { ButtonGroup } from '@/vdb/components/ui/button-group.js';
 import { Button } from '@/vdb/components/ui/button.js';
@@ -48,6 +49,7 @@ import { useInsightsRefresh } from '@/vdb/hooks/use-insights-refresh.js';
 import { useIsMobile } from '@/vdb/hooks/use-mobile.js';
 import { usePermissions } from '@/vdb/hooks/use-permissions.js';
 import { useUserSettings } from '@/vdb/hooks/use-user-settings.js';
+import { cn } from '@/vdb/lib/utils.js';
 import { z } from '@/vdb/lib/zod.js';
 import { useLingui as useLinguiRuntime } from '@lingui/react';
 import { Trans, useLingui } from '@lingui/react/macro';
@@ -56,7 +58,7 @@ import { endOfDay, startOfMonth } from 'date-fns';
 import { PlusIcon, Sparkles, SquarePen, XIcon } from 'lucide-react';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { SetupChecklist, useSetupChecklist } from './components/setup-checklist.js';
+import { SetupChecklist, useLateFindingsToast, useSetupChecklist } from './components/setup-checklist.js';
 
 export const Route = createFileRoute('/_authenticated/')({
     // `?setup=true` opens the setup checklist, as the "Setup" item of the user menu does.
@@ -88,9 +90,22 @@ const applyGridLayouts = (
             : instance;
     });
 
+/** The pending view of the page, after the same short moment the router waits before it shows one. */
+function DelayedPending() {
+    const [isShown, setIsShown] = useState(false);
+    useEffect(() => {
+        const timer = setTimeout(() => setIsShown(true), 200);
+        return () => clearTimeout(timer);
+    }, []);
+    return isShown ? (
+        <div className="absolute inset-x-0 top-0">
+            <RoutePending />
+        </div>
+    ) : null;
+}
+
 function DashboardPage() {
     const search = Route.useSearch();
-    const setupChecklist = useSetupChecklist(search.setup === true);
     const [widgets, setWidgets] = useState<DashboardWidgetInstance[]>([]);
     // Hidden widgets keep their layout so re-adding restores position/size.
     const [hiddenWidgets, setHiddenWidgets] = useState<DashboardWidgetInstance[]>([]);
@@ -99,6 +114,8 @@ function DashboardPage() {
     const [loadedWidgetIds, setLoadedWidgetIds] = useState<string[]>([]);
     const [editMode, setEditMode] = useState(false);
     const [isInitialized, setIsInitialized] = useState(false);
+    const setupChecklist = useSetupChecklist(search.setup === true, isInitialized);
+    useLateFindingsToast(setupChecklist);
     const prevEditModeRef = useRef(editMode);
     // The `settingsInitializedAt` value the draft was last built from. If the settings are
     // initialized again while editing, the draft predates the stored value and is not saved.
@@ -479,53 +496,69 @@ function DashboardPage() {
                     </ActionBarItem>
                 )}
             </PageActionBar>
-            <PageLayout>
-                {/* The keys keep the widgets mounted when the checklist appears or goes away. */}
-                {setupChecklist.visible && (
-                    <FullWidthPageBlock key="home-setup-checklist" blockId="setup-checklist">
-                        <SetupChecklist state={setupChecklist} />
-                    </FullWidthPageBlock>
-                )}
-                <FullWidthPageBlock key="home-widgets" blockId="widgets">
-                    {/* The mobile action bar shows only its last item, so the filters get their own row. */}
-                    {isMobile && <div className="mb-4 flex flex-wrap gap-2">{filterControls}</div>}
-                    <div className="w-full">
-                        {!isInitialized ? null : widgets.length > 0 ? (
-                            <WidgetFiltersProvider filters={{ dateRange, filters: filterValues }}>
-                                <GridLayout
-                                    layouts={widgets.map(w => ({ ...w.layout, i: w.id }))}
-                                    onLayoutChange={handleLayoutChange}
-                                    cols={12}
-                                    rowHeight={100}
-                                    isDraggable={editMode}
-                                    isResizable={editMode}
-                                    className="min-h-[400px]"
-                                    gutter={10}
-                                >
-                                    {
-                                        widgets
-                                            .map(widget => renderWidget(widget))
-                                            .filter(Boolean) as React.ReactElement[]
-                                    }
-                                </GridLayout>
-                            </WidgetFiltersProvider>
-                        ) : (
-                            <div
-                                className="flex items-center justify-center text-center text-muted-foreground"
-                                style={{ height: '400px' }}
-                            >
-                                {editMode ? (
-                                    <Trans>
-                                        All widgets are hidden. Use the "Add widget" button to add them back.
-                                    </Trans>
+            <div className="relative">
+                {setupChecklist.isWaiting && <DelayedPending />}
+                {/*
+                    Hidden, not left out: the widgets mount and load their data while the first setup
+                    check runs, and show where they stay. Every element is hidden: some set their own
+                    visibility, which wins over the one they inherit.
+                */}
+                <div
+                    inert={setupChecklist.isWaiting}
+                    className={cn(setupChecklist.isWaiting && 'invisible **:invisible!')}
+                >
+                    <PageLayout>
+                        {/* The keys keep the widgets mounted when the checklist appears or goes away. */}
+                        {setupChecklist.visible && (
+                            <FullWidthPageBlock key="home-setup-checklist" blockId="setup-checklist">
+                                <SetupChecklist state={setupChecklist} />
+                            </FullWidthPageBlock>
+                        )}
+                        <FullWidthPageBlock key="home-widgets" blockId="widgets">
+                            {/* The mobile action bar shows only its last item, so the filters get their own row. */}
+                            {isMobile && <div className="mb-4 flex flex-wrap gap-2">{filterControls}</div>}
+                            <div className="w-full">
+                                {!isInitialized ? null : widgets.length > 0 ? (
+                                    <WidgetFiltersProvider filters={{ dateRange, filters: filterValues }}>
+                                        <GridLayout
+                                            layouts={widgets.map(w => ({ ...w.layout, i: w.id }))}
+                                            onLayoutChange={handleLayoutChange}
+                                            cols={12}
+                                            rowHeight={100}
+                                            isDraggable={editMode}
+                                            isResizable={editMode}
+                                            className="min-h-[400px]"
+                                            gutter={10}
+                                        >
+                                            {
+                                                widgets
+                                                    .map(widget => renderWidget(widget))
+                                                    .filter(Boolean) as React.ReactElement[]
+                                            }
+                                        </GridLayout>
+                                    </WidgetFiltersProvider>
                                 ) : (
-                                    <Trans>No widgets to display. Use "Edit Layout" to add widgets.</Trans>
+                                    <div
+                                        className="flex items-center justify-center text-center text-muted-foreground"
+                                        style={{ height: '400px' }}
+                                    >
+                                        {editMode ? (
+                                            <Trans>
+                                                All widgets are hidden. Use the "Add widget" button to add
+                                                them back.
+                                            </Trans>
+                                        ) : (
+                                            <Trans>
+                                                No widgets to display. Use "Edit Layout" to add widgets.
+                                            </Trans>
+                                        )}
+                                    </div>
                                 )}
                             </div>
-                        )}
-                    </div>
-                </FullWidthPageBlock>
-            </PageLayout>
+                        </FullWidthPageBlock>
+                    </PageLayout>
+                </div>
+            </div>
         </Page>
     );
 }

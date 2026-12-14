@@ -25,7 +25,8 @@ vi.mock('@/vdb/hooks/use-insights-refresh.js', () => ({
 
 vi.mock('../../../app/routes/_authenticated/components/setup-checklist.js', () => ({
     SetupChecklist: () => null,
-    useSetupChecklist: () => ({ isVisible: false }),
+    useLateFindingsToast: () => undefined,
+    useSetupChecklist: () => ({ visible: false, isWaiting: false, isLate: false }),
 }));
 
 vi.mock('@/vdb/framework/dashboard-widget/widget-extensions.js', () => {
