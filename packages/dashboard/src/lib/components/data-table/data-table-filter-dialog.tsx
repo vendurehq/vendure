@@ -39,6 +39,7 @@ export function DataTableFilterDialog({ column, onEnter }: Readonly<DataTableFil
                     <Trans>Set filter criteria for the {columnName} column</Trans>
                 </DialogDescription>
             </DialogHeader>
+            {/* The key covers a column picked while the dialog is still closing, before the unmount. */}
             <FilterForm key={column.id} column={column} onEnter={onEnter} />
         </DialogContent>
     );
