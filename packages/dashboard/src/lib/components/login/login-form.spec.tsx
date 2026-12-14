@@ -105,7 +105,7 @@ describe('LoginForm autofill', () => {
         i18n.loadAndActivate({ locale: 'en', messages: {} });
     });
 
-    // Password managers such as KeeperFill rely on these tokens to detect the login form
+    // Browsers and password managers use these tokens to identify credential fields
     it('marks the credential inputs with username and current-password autocomplete tokens', () => {
         const html = renderLoginForm();
 
