@@ -261,6 +261,24 @@ describe('NumberInput examples', () => {
         await reset();
         expect(input()).toMatchObject({ value: '', step, disabled: false });
     });
+
+    it('Float shows the step that the input uses', async () => {
+        await open(Float);
+        const expectStep = (step: string) => {
+            expect(input().step).toBe(step);
+            expect(container.textContent).toBe(`Floating point with step ${step}`);
+        };
+        expectStep('0.01');
+
+        await setControls({ step: 0.25 });
+        expectStep('0.25');
+        await setControls({ step: undefined });
+        expectStep('0.01');
+
+        await setControls({ step: 0.5 });
+        await reset();
+        expectStep('0.01');
+    });
 });
 
 describe('MoneyInput examples', () => {
