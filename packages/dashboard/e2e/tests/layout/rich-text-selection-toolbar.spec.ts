@@ -4,8 +4,8 @@ import { VendureAdminClient } from '../../utils/vendure-admin-client.js';
 
 const SENTENCE = 'Enough plain words to fill a number of lines on every screen. ';
 const DESCRIPTION = `<p>${SENTENCE.repeat(12).trim()}</p>`;
-/** Higher than the editor, so the editor scrolls it */
-const LONG_DESCRIPTION = `<p>${SENTENCE.repeat(80).trim()}</p>`;
+/** Higher than the editor, so the editor scrolls it. Every word is wide enough to drag over. */
+const LONG_DESCRIPTION = `<p>${'Enough plain words that fill several lines across every screen. '.repeat(80).trim()}</p>`;
 const TABLE = `<table><tbody>${'<tr><td><p>One</p></td><td><p>Two</p></td><td><p>Three</p></td></tr>'.repeat(3)}</tbody></table>`;
 
 /** Opens a product and gives it a description, which is not saved. */
@@ -80,14 +80,14 @@ async function scrollEditorTop(content: Locator, top: number) {
         .toBe(top);
 }
 
-/** Turns the wheel over the left edge of the text, or over the page next to the editor. */
+/** Turns the wheel over the left edge of the text, or just left of the editor, over the page. */
 async function wheel(page: Page, content: Locator, over: 'editor' | 'page', distance: number) {
     const point = await content.evaluate((element, target) => {
         const text = element.getBoundingClientRect();
         const main = element.closest('[data-slot="app-shell-main"]')!.getBoundingClientRect();
         const top = Math.max(text.top, main.top);
         const bottom = Math.min(text.bottom, main.bottom);
-        return { x: target === 'editor' ? text.left + 4 : main.left + 4, y: (top + bottom) / 2 };
+        return { x: text.left + (target === 'editor' ? 4 : -8), y: (top + bottom) / 2 };
     }, over);
     const scrollTop = () =>
         content.evaluate(
@@ -328,6 +328,7 @@ test.describe('Rich text selection menu', () => {
         { width: 1440, height: 900 },
         { width: 390, height: 420 },
     ]) {
+        // At 390px `openEditor` also scrolls the frame around the page, which moves the page under its header
         test(`opens below the page header at ${width}x${height}`, async ({ page }) => {
             await page.setViewportSize({ width, height });
             const { content, menu } = await openEditor(page, LONG_DESCRIPTION);
