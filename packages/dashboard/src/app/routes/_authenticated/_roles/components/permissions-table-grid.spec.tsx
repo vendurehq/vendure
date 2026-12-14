@@ -223,7 +223,7 @@ describe('PermissionsTableGrid', () => {
         expect(toggleAllButtons()).toHaveLength(0);
     });
 
-    // OSS-1936 — the icon beside the section name took the pointer only
+    // OSS-1936 — the keyboard can open the description of a section, not only the pointer
     describe('section help', () => {
         const permission = (name: string, description: string) => ({ name, description, assignable: true });
         const helpOf = (label: string) =>

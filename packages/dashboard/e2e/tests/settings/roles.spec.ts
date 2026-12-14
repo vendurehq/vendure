@@ -354,7 +354,7 @@ test.describe('Role permission switches', () => {
         }
     });
 
-    // OSS-1936 — the icon beside the section name took the pointer only
+    // OSS-1936 — the keyboard can open the description of a section, not only the pointer
     test('show the section help on keyboard focus in both layouts', async ({ page }) => {
         const mutations: string[] = [];
         page.on('request', request => {
