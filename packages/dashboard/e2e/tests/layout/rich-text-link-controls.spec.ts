@@ -38,6 +38,8 @@ async function openDescription(page: Page) {
 }
 
 async function selectLastParagraph(page: Page, editor: Locator) {
+    // A triple click on text that is already selected clears the selection
+    await editor.locator('p').first().click();
     await editor.locator('p').last().click({ clickCount: 3 });
     await expect.poll(() => page.evaluate(() => getSelection()?.toString().trim())).toBe(TEXT);
 }
@@ -59,6 +61,29 @@ function uncoveredShare(control: Locator) {
             points.length
         );
     });
+}
+
+/** Whether one of the bubble menus shows in any frame of a period longer than its update delay (250ms). */
+function bubbleMenuShows(page: Page) {
+    return page.evaluate(
+        () =>
+            new Promise<boolean>(resolve => {
+                const start = performance.now();
+                const check = () => {
+                    const menus = document.querySelectorAll(
+                        '[data-testid="selection-bubble-menu"], [data-testid="link-bubble-menu"]',
+                    );
+                    if ([...menus].some(menu => getComputedStyle(menu).visibility === 'visible')) {
+                        resolve(true);
+                    } else if (performance.now() - start > 750) {
+                        resolve(false);
+                    } else {
+                        requestAnimationFrame(check);
+                    }
+                };
+                check();
+            }),
+    );
 }
 
 // OSS-1924 — the link form opened below the asset thumbnails and left the focus in the description
@@ -149,5 +174,60 @@ test.describe('Rich text link form', () => {
         });
         expect(scrolled).toBeGreaterThan(0);
         await expect.poll(gap).toBe(before);
+    });
+
+    test('leaves no menu behind after a click outside', async ({ page }) => {
+        const editor = await openDescription(page);
+        const productName = page.getByLabel('Product name');
+        const url = page.getByLabel('Link URL');
+        const toolbar = page.getByTestId('selection-bubble-menu');
+        const preview = page.getByTestId('link-bubble-menu');
+        await selectLastParagraph(page, editor);
+        const content = await editor.innerHTML();
+
+        // From the selection toolbar
+        await toolbar.getByRole('button', { name: 'Link', exact: true }).click();
+        await expect(url).toBeFocused();
+        expect(await bubbleMenuShows(page)).toBe(false);
+        await productName.click();
+        expect(await bubbleMenuShows(page)).toBe(false);
+        await expect(url).toHaveCount(0);
+        await expect(productName).toBeFocused();
+        expect(await editor.innerHTML()).toBe(content);
+
+        // From the preview of an existing link
+        await selectLastParagraph(page, editor);
+        await toolbar.getByRole('button', { name: 'Link', exact: true }).click();
+        await expect(url).toBeFocused();
+        await page.keyboard.type('example.com');
+        await page.keyboard.press('Enter');
+        await preview.getByRole('button', { name: 'Edit link' }).click();
+        await expect(url).toBeFocused();
+        await expect(url).toHaveValue('https://example.com');
+        await productName.click();
+        expect(await bubbleMenuShows(page)).toBe(false);
+        await expect(url).toHaveCount(0);
+        await expect(productName).toBeFocused();
+        await expect(editor.locator('a')).toHaveAttribute('href', 'https://example.com');
+    });
+
+    test('gives the selection and the toolbar back when it closes', async ({ page }) => {
+        const editor = await openDescription(page);
+        await selectLastParagraph(page, editor);
+        const toolbar = page.getByTestId('selection-bubble-menu');
+        const link = toolbar.getByRole('button', { name: 'Link', exact: true });
+
+        for (const [open, close] of [
+            [() => link.click(), () => page.getByRole('button', { name: 'Cancel' }).click()],
+            [() => link.press('Enter'), () => page.keyboard.press('Escape')],
+        ]) {
+            await open();
+            await expect(page.getByLabel('Link URL')).toBeFocused();
+            await expect(toolbar).toBeHidden();
+            await close();
+            await expect(editor).toBeFocused();
+            await expect.poll(() => page.evaluate(() => getSelection()?.toString().trim())).toBe(TEXT);
+            await expect(toolbar).toBeVisible();
+        }
     });
 });
