@@ -1,4 +1,3 @@
-import { cn } from '@/vdb/lib/utils.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { Editor, posToDOMRect, useEditorState } from '@tiptap/react';
 import { BubbleMenu } from '@tiptap/react/menus';
@@ -28,7 +27,6 @@ export interface LinkBubbleMenuProps {
 export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubbleMenuProps>) {
     const { t } = useLingui();
     const [editing, setEditing] = useState(false);
-    const [previewDismissed, setPreviewDismissed] = useState(false);
     const [href, setHref] = useState('');
     const [openInNewTab, setOpenInNewTab] = useState(false);
     const inputRef = useRef<HTMLInputElement>(null);
@@ -40,6 +38,13 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
             href: context.editor.getAttributes('link').href as string | undefined,
         }),
     });
+
+    const openForm = useCallback(() => {
+        // A button in a bubble menu can hold the focus here. The menus hide when the focus leaves
+        // the editor, so the editor takes the focus back before the form does.
+        editor.view.focus();
+        setEditing(true);
+    }, [editor]);
 
     useEffect(() => {
         if (editRequestToken === 0) {
@@ -58,24 +63,17 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
         }
         setHref(initialHref);
         setOpenInNewTab(attrs.target === '_blank');
-        setEditing(true);
-    }, [editRequestToken, editor]);
+        openForm();
+    }, [editRequestToken, editor, openForm]);
 
     const shouldShow = useCallback(
-        ({ editor: e }: { editor: Editor }) => e.isEditable && e.isActive('link'),
+        ({ editor: e, element }: { editor: Editor; element: HTMLElement }) =>
+            e.isEditable &&
+            e.isActive('link') &&
+            // As in the plugin's own check: only while the editor or the menu has the focus
+            (e.view.hasFocus() || element.contains(document.activeElement)),
         [],
     );
-
-    // The bubble menu plugin hides the preview when the editor loses the focus. A click outside
-    // the form happens while the form has the focus, so the preview is hidden here until the
-    // editor gets the focus back.
-    useEffect(() => {
-        const showPreview = () => setPreviewDismissed(false);
-        editor.on('focus', showPreview);
-        return () => {
-            editor.off('focus', showPreview);
-        };
-    }, [editor]);
 
     // A live rect with an element inside the editor, so the form follows the selection
     // when the editor or the page scrolls
@@ -95,7 +93,7 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
         const attrs = editor.getAttributes('link');
         setHref(attrs.href ?? '');
         setOpenInNewTab(attrs.target === '_blank');
-        setEditing(true);
+        openForm();
     };
 
     const applyLink = () => {
@@ -136,11 +134,7 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
                 shouldShow={shouldShow}
                 updateDelay={0}
                 options={{ placement: 'bottom', offset: 6 }}
-                // The plugin sets an inline `visibility`, so hiding the preview needs `!`
-                className={cn(
-                    'rounded-2xl bg-popover text-popover-foreground shadow-overlay',
-                    (editing || previewDismissed) && 'invisible!',
-                )}
+                className="rounded-2xl bg-popover text-popover-foreground shadow-overlay"
                 data-testid="link-bubble-menu"
             >
                 <div className="flex max-w-[min(24rem,calc(100vw-1rem))] items-center gap-1 p-1">
@@ -175,7 +169,6 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
                         cancelEdit();
                     } else {
                         setEditing(false);
-                        setPreviewDismissed(!editor.isFocused);
                     }
                 }}
             >
