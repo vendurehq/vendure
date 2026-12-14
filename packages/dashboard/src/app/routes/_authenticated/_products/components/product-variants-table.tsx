@@ -38,12 +38,18 @@ const disabledColumn = { meta: { disabled: true } };
 // Wide enough for the whole prompt; at the default text column width it is cut on both sides
 const promptColumnMeta = { width: '10rem' };
 
-export function ProductVariantsTable({
+export function ProductVariantsTable(props: Readonly<ProductVariantsTableProps>) {
+    // The page stays mounted when the route goes from one product to another. The rows kept while a
+    // query loads, the selection, page, sorting and filters must not carry over to the next product.
+    return <VariantsOfProductTable key={props.productId} {...props} />;
+}
+
+function VariantsOfProductTable({
     productId,
     registerRefresher,
     title,
     actions,
-}: ProductVariantsTableProps) {
+}: Readonly<ProductVariantsTableProps>) {
     const { pageId } = usePage();
     const { setTableSettings } = useUserSettings();
     const { formatCurrencyName } = useLocalFormat();
@@ -66,6 +72,8 @@ export function ProductVariantsTable({
                 ...variables,
                 productId,
             })}
+            // The result of transformVariables is not part of the default query key
+            transformQueryKey={queryKey => [...queryKey, productId]}
             defaultVisibility={{
                 featuredAsset: true,
                 name: true,
