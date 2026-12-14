@@ -108,14 +108,14 @@ const operatorPicker = () => dialog()!.querySelector<HTMLElement>('[role="combob
 const applied = () => table.getState().columnFilters;
 
 /** The element with this tag or explicit role whose whole text is `text`. */
-function findByText(tagOrRole: string, text: string, parent: ParentNode = document) {
+function queryByText(tagOrRole: string, text: string, parent: ParentNode = document) {
     return [...parent.querySelectorAll<HTMLElement>(`[role="${tagOrRole}"], ${tagOrRole}`)].find(
         el => el.textContent?.trim() === text,
     );
 }
 
 function getByText(tagOrRole: string, text: string, parent?: ParentNode) {
-    const element = findByText(tagOrRole, text, parent);
+    const element = queryByText(tagOrRole, text, parent);
     if (!element) throw new Error(`No ${tagOrRole} with the text ${text}`);
     return element;
 }
@@ -136,7 +136,7 @@ async function dialogIsClosed(focused: () => HTMLElement) {
 
 async function openFromMenu(column: string) {
     await user.click(filterButton());
-    await waitFor(() => expect(findByText('menuitem', column)).toBeDefined());
+    await waitFor(() => expect(queryByText('menuitem', column)).toBeDefined());
     await user.click(getByText('menuitem', column));
     await dialogIsReady();
 }
