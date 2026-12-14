@@ -319,25 +319,28 @@ describe('ApiKey resolver', () => {
             })
         ).createApiKey;
 
-        const readActiveChannel = async () =>
+        const readActiveStore = async () =>
             (await fetch(adminApiUrl(), {
                 method: 'POST',
                 headers: {
                     'Content-Type': 'application/json',
                     [String(config.authOptions.apiKeyHeaderKey)]: apiKey,
                 },
-                body: '{ "query": "query { activeChannel { code } }" }',
-            }).then(res => res.json())) as { data?: { activeChannel?: { code?: string } }; errors?: any[] };
+                body: '{ "query": "query { activeScope { store { code } } }" }',
+            }).then(res => res.json())) as {
+                data?: { activeScope?: { store?: { code?: string } | null } };
+                errors?: any[];
+            };
 
         // Used once first, so that the key's session is in the session cache
-        expect((await readActiveChannel()).data?.activeChannel?.code).toBe('__default_channel__');
+        expect((await readActiveStore()).data?.activeScope?.store?.code).toBe('default-store');
 
         await adminClient.asSuperAdmin();
         await adminClient.query(setAdministratorEnabledDocument, {
             id: createAdministrator.id,
             enabled: false,
         });
-        expect((await readActiveChannel()).data?.activeChannel?.code).toBe('__default_channel__');
+        expect((await readActiveStore()).data?.activeScope?.store?.code).toBe('default-store');
     });
 });
 
