@@ -168,8 +168,6 @@ export function LinkBubbleMenu({ editor, editRequestToken }: Readonly<LinkBubble
             >
                 <PopoverContent
                     anchor={getSelectionAnchor}
-                    // Centred on the selected text, like the link preview that it replaces
-                    align="center"
                     initialFocus={inputRef}
                     // Cancel, Escape and Apply focus the editor, which restores its selection.
                     // A click outside keeps the focus where the user clicked.
