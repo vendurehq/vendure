@@ -1518,6 +1518,41 @@ test.describe('Orders', () => {
             });
         });
 
+        // OSS-1955 — with the sidebar open at 768px, the search input covered "Update view" and "Save"
+        test('should keep "Update view" and "Save" clear of the search input at 768px', async ({ page }) => {
+            await page.setViewportSize({ width: 768, height: 900 });
+            const store = await mockSettingsStore(page, {
+                userViews: [seededView('narrow-view', 'Narrow view', {})],
+            });
+            const lp = listPage(page);
+            await lp.goto();
+            await lp.expectLoaded();
+            await expect(page.locator('[data-slot="sidebar"]')).toHaveAttribute('data-state', 'expanded');
+
+            await viewsTabs(page).getByRole('tab', { name: 'Narrow view' }).click();
+            await expect(lp.searchInput).toHaveValue('saved-view-a');
+            await lp.searchInput.fill('saved-view-b');
+            const update = viewsTabs(page).getByRole('button', { name: 'Update view' });
+            const save = viewsTabs(page).getByRole('button', { name: 'Save', exact: true });
+            await expect(update).toBeVisible();
+
+            const searchBox = (await lp.searchInput.boundingBox())!;
+            for (const control of [viewsTabs(page).getByRole('tab', { name: 'Narrow view' }), update, save]) {
+                const box = (await control.boundingBox())!;
+                const overlaps =
+                    box.x < searchBox.x + searchBox.width &&
+                    searchBox.x < box.x + box.width &&
+                    box.y < searchBox.y + searchBox.height &&
+                    searchBox.y < box.y + box.height;
+                expect(overlaps, `${await control.innerText()} overlaps the search input`).toBe(false);
+            }
+
+            await save.click({ trial: true });
+            await update.click();
+            await lp.expectSuccessToast('View "Narrow view" updated');
+            expect(savedViews(store, 'user')[0]).toMatchObject({ searchTerm: 'saved-view-b' });
+        });
+
         test('should save a column change to an applied view', async ({ page }) => {
             const store = await mockSettingsStore(page);
             const lp = listPage(page);
