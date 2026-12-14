@@ -39,19 +39,19 @@ const queryClient = new QueryClient({
  */
 export function CommonProviders({ children }: { children: React.ReactNode }) {
     return (
-        <QueryClientProvider client={queryClient}>
-            <UserSettingsProvider queryClient={queryClient}>
-                <AuthProvider>
-                    <DemoAuthProvider>
-                        <I18nProvider>
+        <I18nProvider>
+            <QueryClientProvider client={queryClient}>
+                <UserSettingsProvider queryClient={queryClient}>
+                    <AuthProvider>
+                        <DemoAuthProvider>
                             <ThemeProvider defaultTheme="light">
                                 <ScopeProvider>{children}</ScopeProvider>
                             </ThemeProvider>
-                        </I18nProvider>
-                    </DemoAuthProvider>
-                </AuthProvider>
-            </UserSettingsProvider>
-        </QueryClientProvider>
+                        </DemoAuthProvider>
+                    </AuthProvider>
+                </UserSettingsProvider>
+            </QueryClientProvider>
+        </I18nProvider>
     );
 }
 
