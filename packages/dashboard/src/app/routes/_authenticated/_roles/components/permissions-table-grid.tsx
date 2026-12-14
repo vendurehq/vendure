@@ -82,9 +82,9 @@ export function PermissionsTableGrid({
         // the built-in names fit on one line. A longer name wraps. The page block is the card, so the
         // rows run to its edges.
         //
-        // The browser keeps the row with the focus in view while the rows above it change height: the
-        // other rows opt out as scroll anchors. It gives up when a row itself changes its display or
-        // padding, so only the parts inside a row change these.
+        // The other rows opt out as scroll anchors, so once the page is scrolled the browser holds the row
+        // with the focus in place while the rows above it change height. It gives up when a row itself
+        // changes its display or padding, so only the parts inside a row change these.
         <div className="w-full">
             <div
                 role="list"
