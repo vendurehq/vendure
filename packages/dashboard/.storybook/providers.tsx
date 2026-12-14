@@ -26,7 +26,7 @@ import { PropsWithChildren, useEffect, useLayoutEffect, useState } from 'react';
  */
 export type SampleData = (document: DocumentNode, variables?: Record<string, any>) => object | undefined;
 
-// The sample data of the stories on screen. While there is any, no request leaves Storybook.
+// The sample data of the stories on screen. While there is any, no query or mutation goes to a server.
 const activeSampleData: SampleData[] = [];
 
 // Initialize API mocks for Storybook
