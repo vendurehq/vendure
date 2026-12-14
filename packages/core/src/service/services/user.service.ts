@@ -483,7 +483,7 @@ export class UserService {
     async setPasswordResetToken(ctx: RequestContext, emailAddress: string): Promise<User | undefined> {
         const user = await this.getUserByEmailAddress(ctx, emailAddress);
         // A disabled User gets no token, so the caller answers as for an unknown email address
-        if (!user || !user.enabled) {
+        if (!user?.enabled) {
             return;
         }
         return this.setPasswordResetTokenForUser(ctx, user);
@@ -546,7 +546,7 @@ export class UserService {
     > {
         const user = await this.getUserByPasswordResetToken(ctx, passwordResetToken);
         // A token issued before the User was disabled must not change its password
-        if (!user || !user.enabled) {
+        if (!user?.enabled) {
             return new PasswordResetTokenInvalidError();
         }
         const passwordValidationResult = await this.validatePassword(ctx, password);
