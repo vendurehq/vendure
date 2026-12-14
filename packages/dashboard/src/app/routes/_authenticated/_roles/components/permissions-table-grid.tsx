@@ -80,22 +80,24 @@ export function PermissionsTableGrid({
 
     return (
         <div className="w-full">
-            {/* Desktop Table View. The page block is the card, so the rows run to its edges. */}
-            <CardTable className="hidden md:block my-0 -ms-(--card-ps) -me-(--card-px)">
+            {/* Grid view, for a page block (the nearest container) which is wide enough for it. The page
+            block is the card, so the rows run to its edges. The first column fits the longest built-in
+            section name, and a longer name wraps. */}
+            <CardTable className="hidden @3xl:block my-0 -ms-(--card-ps) -me-(--card-px)">
                 <Table>
                     <TableBody>
                         {groupedPermissions.map((section, index) => (
                             <TableRow key={index} className="hover:bg-transparent">
-                                <TableCell className="py-3 align-top w-[150px] min-w-[150px]">
+                                <TableCell className="py-3 align-top w-61 min-w-61 whitespace-normal">
                                     <div className="space-y-2">
                                         <div className="flex items-center gap-2">
-                                            <span className="font-semibold text-sm">
+                                            <span className="font-semibold text-sm min-w-0 wrap-anywhere">
                                                 {getTranslatedText(section.label)}
                                             </span>
                                             <Tooltip>
                                                 <TooltipTrigger
                                                     render={
-                                                        <InfoIcon className="h-3 w-3 text-muted-foreground" />
+                                                        <InfoIcon className="h-3 w-3 shrink-0 text-muted-foreground" />
                                                     }
                                                 />
                                                 <TooltipContent side="right" className="max-w-[250px]">
@@ -119,7 +121,7 @@ export function PermissionsTableGrid({
                                 {sortPermissions(section.permissions).map((permission, permIndex) => (
                                     <TableCell
                                         key={permission.name}
-                                        className="p-2 text-center align-top min-w-[80px]"
+                                        className="p-2 text-center align-top min-w-[80px] whitespace-normal"
                                         colSpan={section.permissions.length === 1 ? 4 : 1}
                                     >
                                         <Tooltip>
@@ -138,7 +140,7 @@ export function PermissionsTableGrid({
                                                 />
                                                 <FieldLabel
                                                     htmlFor={`${section.id}-${permission.name}`}
-                                                    className="text-center cursor-pointer"
+                                                    className="text-center cursor-pointer wrap-anywhere"
                                                 >
                                                     {getPermissionLabel(permission, section.label)}
                                                 </FieldLabel>
@@ -170,8 +172,8 @@ export function PermissionsTableGrid({
                 </Table>
             </CardTable>
 
-            {/* Mobile List View */}
-            <div role="list" className="md:hidden -ms-(--card-ps) -me-(--card-px)">
+            {/* List view, for a narrower page block */}
+            <div role="list" className="@3xl:hidden -ms-(--card-ps) -me-(--card-px)">
                 {groupedPermissions.map((section, index) => (
                     <ListRow key={index} role="listitem" className="block py-4">
                         <div className="mb-3">
