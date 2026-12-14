@@ -140,8 +140,8 @@ test.describe('Product detail features', () => {
         await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible({ timeout: 10_000 });
     });
 
-    // OSS-1953 — going back from one product straight to another does not remount the page, and the
-    // variants table kept the rows and the selection of the product that was left
+    // OSS-1953 — after going back from one product straight to another, the variants table shows only
+    // the variants of the current product, with no selection
     test.describe('variants table after going back directly to another product', () => {
         const monitorVariants = ['Curvy Monitor 24 inch', 'Curvy Monitor 27 inch'];
 
@@ -157,19 +157,24 @@ test.describe('Product detail features', () => {
         }
 
         const variantLinks = (page: Page) => page.locator('table a[href*="/product-variants/"]');
-        const historyIndex = (page: Page) => page.evaluate(() => window.history.state.__TSR_index as number);
+        const variantHrefs = (page: Page) =>
+            variantLinks(page).evaluateAll(links => links.map(link => link.getAttribute('href')));
+        const historyLength = (page: Page) => page.evaluate(() => window.history.length);
 
-        /** Opens Curvy Monitor, then Laptop, and selects a variant of Laptop. */
+        /** Opens Curvy Monitor and then Laptop, each from the Products list. */
         async function openMonitorThenLaptop(page: Page) {
             await page.goto('/products');
             await openProductFromList(page, 'Curvy Monitor');
             await expect(variantLinks(page)).toHaveText(monitorVariants);
             const monitor = {
-                index: await historyIndex(page),
-                hrefs: await variantLinks(page).evaluateAll(links => links.map(l => l.getAttribute('href'))),
+                pathname: new URL(page.url()).pathname,
+                hrefs: await variantHrefs(page),
             };
+            const lengthAtMonitor = await historyLength(page);
             await openProductFromList(page, 'Laptop');
             await expect(variantLinks(page)).toHaveCount(4);
+            // Only the Products list is between the two products
+            expect((await historyLength(page)) - lengthAtMonitor).toBe(2);
             return monitor;
         }
 
@@ -183,8 +188,10 @@ test.describe('Product detail features', () => {
             await expect(page.getByText('1 selected')).toBeVisible();
         }
 
-        async function goToHistoryIndex(page: Page, index: number) {
-            await page.evaluate(to => window.history.go(to - window.history.state.__TSR_index), index);
+        /** Goes back over the Products list in one step, so the list does not render. */
+        async function goBackToMonitor(page: Page, pathname: string) {
+            await page.evaluate(() => window.history.go(-2));
+            await expect(page).toHaveURL(url => url.pathname === pathname);
             await expect(
                 page.getByRole('heading', { level: 1, name: 'Curvy Monitor', exact: true }),
             ).toBeVisible();
@@ -194,12 +201,10 @@ test.describe('Product detail features', () => {
             const monitor = await openMonitorThenLaptop(page);
             await selectFirstVariant(page);
 
-            await goToHistoryIndex(page, monitor.index);
+            await goBackToMonitor(page, monitor.pathname);
 
             await expect(variantLinks(page)).toHaveText(monitorVariants);
-            expect(
-                await variantLinks(page).evaluateAll(links => links.map(l => l.getAttribute('href'))),
-            ).toEqual(monitor.hrefs);
+            expect(await variantHrefs(page)).toEqual(monitor.hrefs);
             await expect(page.getByText('1 selected')).toBeHidden();
         });
 
@@ -210,22 +215,28 @@ test.describe('Product detail features', () => {
             await expect(variantLinks(page)).toHaveCount(4);
             await selectFirstVariant(page);
 
+            let heldRequests = 0;
             let release = () => {};
             const released = new Promise<void>(resolve => (release = resolve));
             await page.route('**/admin-api**', async route => {
                 if (/query ProductVariantList\b/.test(route.request().postData() ?? '')) {
+                    heldRequests++;
                     await released;
                 }
                 await route.continue();
             });
-            await goToHistoryIndex(page, monitor.index);
+            try {
+                await goBackToMonitor(page, monitor.pathname);
 
-            await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible();
-            await expect(variantLinks(page)).toHaveCount(0);
-            await expect(page.getByText('1 selected')).toBeHidden();
-
-            release();
+                await expect(page.getByRole('link', { name: /Manage variants/i })).toBeVisible();
+                await expect(variantLinks(page)).toHaveCount(0);
+                await expect(page.getByText('1 selected')).toBeHidden();
+                await expect.poll(() => heldRequests).toBeGreaterThan(0);
+            } finally {
+                release();
+            }
             await expect(variantLinks(page)).toHaveText(monitorVariants);
+            expect(await variantHrefs(page)).toEqual(monitor.hrefs);
         });
     });
 

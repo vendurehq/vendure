@@ -39,8 +39,8 @@ const disabledColumn = { meta: { disabled: true } };
 const promptColumnMeta = { width: '10rem' };
 
 export function ProductVariantsTable(props: Readonly<ProductVariantsTableProps>) {
-    // The page stays mounted when the route goes from one product to another. The rows kept while a
-    // query loads, the selection, page, sorting and filters must not carry over to the next product.
+    // The page can stay mounted when the product changes. The key gives each product its own component
+    // state: the selection, the page, the sorting, the filters and the rows shown while a query loads.
     return <VariantsOfProductTable key={props.productId} {...props} />;
 }
 
@@ -72,7 +72,7 @@ function VariantsOfProductTable({
                 ...variables,
                 productId,
             })}
-            // The result of transformVariables is not part of the default query key
+            // The default query key does not include productId, so without it all products share one cache entry
             transformQueryKey={queryKey => [...queryKey, productId]}
             defaultVisibility={{
                 featuredAsset: true,

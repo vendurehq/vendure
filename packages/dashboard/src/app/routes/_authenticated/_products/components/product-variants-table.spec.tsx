@@ -1,6 +1,12 @@
 import { setupI18n } from '@lingui/core';
 import { I18nProvider } from '@lingui/react';
-import { keepPreviousData, QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+    keepPreviousData,
+    notifyManager,
+    QueryClient,
+    QueryClientProvider,
+    QueryState,
+} from '@tanstack/react-query';
 import { DocumentNode } from 'graphql';
 import { act, useState } from 'react';
 import { createRoot } from 'react-dom/client';
@@ -59,7 +65,6 @@ const LAPTOP = '1';
 const TABLET = '2';
 const names: Record<string, string> = { [LAPTOP]: 'Laptop 8GB', [TABLET]: 'Tablet 32GB' };
 
-// OSS-1953: the table of one product showed the rows and the selection of another product
 describe('ProductVariantsTable', () => {
     let container: HTMLDivElement;
     let root: ReturnType<typeof createRoot>;
@@ -95,14 +100,8 @@ describe('ProductVariantsTable', () => {
         query.mockReset();
     });
 
-    // React Query tells the components about a result in a timeout
-    const settle = (action: () => void) =>
-        act(async () => {
-            action();
-            await new Promise(resolve => setTimeout(resolve));
-        });
     const show = (productId: string) =>
-        settle(() =>
+        act(() =>
             root.render(
                 <I18nProvider i18n={i18n}>
                     <QueryClientProvider client={queryClient}>
@@ -111,19 +110,47 @@ describe('ProductVariantsTable', () => {
                 </I18nProvider>,
             ),
         );
-    const requestsOf = (productId: string) => requests.filter(r => r.productId === productId);
-    const respond = (productId: string) => settle(() => requestsOf(productId).forEach(r => r.respond()));
-    const fail = (productId: string) => settle(() => requestsOf(productId).forEach(r => r.fail()));
+    /**
+     * Settles the last request of a product. Waits until React Query has stored the result and has
+     * told the components about it, and returns the stored state.
+     */
+    async function settle(productId: string, outcome: 'respond' | 'fail') {
+        const request = requests.filter(r => r.productId === productId).at(-1);
+        if (!request) {
+            throw new Error(`The table sent no request for product ${productId}`);
+        }
+        let state: QueryState | undefined;
+        await act(async () => {
+            const componentsNotified = new Promise<void>(resolve => {
+                const unsubscribe = queryClient.getQueryCache().subscribe(event => {
+                    if (
+                        event.type === 'updated' &&
+                        (event.action.type === 'success' || event.action.type === 'error')
+                    ) {
+                        unsubscribe();
+                        state = event.query.state;
+                        // Runs after the component updates that are already in the queue
+                        notifyManager.schedule(resolve);
+                    }
+                });
+            });
+            request[outcome]();
+            await componentsNotified;
+        });
+        return state;
+    }
+    const respond = (productId: string) => settle(productId, 'respond');
+    const fail = (productId: string) => settle(productId, 'fail');
     const table = () => container.querySelector<HTMLElement>('[data-testid="table"]');
     const click = (testId: string) =>
-        settle(() => container.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.click());
+        act(() => container.querySelector<HTMLElement>(`[data-testid="${testId}"]`)?.click());
 
     it('shows no rows of the previous product while the next product loads', async () => {
-        await show(LAPTOP);
+        show(LAPTOP);
         await respond(LAPTOP);
         expect(table()?.textContent).toBe('Laptop 8GB');
 
-        await show(TABLET);
+        show(TABLET);
         expect(table()?.textContent).toBe('loading');
 
         await respond(TABLET);
@@ -131,53 +158,58 @@ describe('ProductVariantsTable', () => {
     });
 
     it('shows no rows of the previous product when the request of the next product fails', async () => {
-        await show(LAPTOP);
+        show(LAPTOP);
         await respond(LAPTOP);
         expect(table()?.textContent).toBe('Laptop 8GB');
 
-        await show(TABLET);
-        await fail(TABLET);
+        show(TABLET);
+        expect(await fail(TABLET)).toMatchObject({ status: 'error', fetchStatus: 'idle' });
         expect(table()?.textContent).toBe('');
     });
 
     it('ignores a late response of the product that is no longer shown', async () => {
-        await show(LAPTOP);
-        await show(TABLET);
+        show(LAPTOP);
+        show(TABLET);
         await respond(TABLET);
-        await respond(LAPTOP);
+        expect(table()?.textContent).toBe('Tablet 32GB');
+
+        expect(await respond(LAPTOP)).toMatchObject({
+            status: 'success',
+            data: { productVariants: { items: [{ name: 'Laptop 8GB' }] } },
+        });
         expect(table()?.textContent).toBe('Tablet 32GB');
     });
 
     it('shows the cached rows of a product at once when going back to it', async () => {
-        await show(LAPTOP);
+        show(LAPTOP);
         await respond(LAPTOP);
-        await show(TABLET);
+        show(TABLET);
         await respond(TABLET);
 
-        await show(LAPTOP);
+        show(LAPTOP);
         expect(table()?.textContent).toBe('Laptop 8GB');
-        await show(TABLET);
+        show(TABLET);
         expect(table()?.textContent).toBe('Tablet 32GB');
     });
 
     it('clears the selection and the page when the product changes', async () => {
-        await show(LAPTOP);
+        show(LAPTOP);
         await respond(LAPTOP);
-        await click('select');
-        await click('next');
+        click('select');
+        click('next');
         expect(table()?.dataset).toMatchObject({ selected: '1-1', page: '2' });
 
-        await show(TABLET);
+        show(TABLET);
         expect(table()?.dataset).toMatchObject({ selected: '', page: '1' });
         expect(requests.at(-1)).toMatchObject({ productId: TABLET, skip: 0 });
     });
 
     it('keeps the rows and the selection of the same product while its next page loads', async () => {
-        await show(LAPTOP);
+        show(LAPTOP);
         await respond(LAPTOP);
-        await click('select');
-        await click('next');
-        await show(LAPTOP);
+        click('select');
+        click('next');
+        show(LAPTOP);
 
         expect(requests.at(-1)).toMatchObject({ productId: LAPTOP, skip: 10 });
         expect(table()?.textContent).toBe('Laptop 8GB');
