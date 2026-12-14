@@ -134,16 +134,13 @@ function SortableAsset({
     };
 
     return (
-        <div
-            ref={setNodeRef}
-            style={style}
-            className="relative group"
-            {...attributes}
-            aria-label={t`Reorder ${asset.name}`}
-        >
-            {/* Draggable Image Area */}
+        <div ref={setNodeRef} style={style} className="relative group">
+            {/* Draggable Image Area. The attributes make it the tab stop, so they stay with the
+                listeners: a key press does not reach the listeners from a parent element. */}
             <div
+                {...attributes}
                 {...listeners}
+                aria-label={t`Reorder ${asset.name}`}
                 className={`
                     flex items-center justify-center
                     ${compact ? 'w-12 h-12' : 'w-16 h-16'}
