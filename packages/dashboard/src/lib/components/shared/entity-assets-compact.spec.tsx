@@ -162,6 +162,56 @@ describe('EntityAssets, compact with no featured asset', () => {
         expect(picker()).toBeNull();
     });
 
+    describe('focus after a pick from the empty slot', () => {
+        const addAssetButton = () =>
+            Array.from(container.querySelectorAll('button')).find(
+                button => button.textContent === 'Add asset',
+            );
+        const pickWithKeyboard = async () => {
+            const user = userEvent.setup();
+            act(() => placeholder().focus());
+            await act(() => user.keyboard('{Enter}'));
+            act(() => picker()?.focus());
+            await act(() => user.keyboard('{Enter}'));
+        };
+
+        it('moves to the Add asset button, because the image replaces the slot', async () => {
+            renderAssets();
+            await pickWithKeyboard();
+
+            expect(document.activeElement).toBe(addAssetButton());
+            expect(onChange).toHaveBeenCalledTimes(1);
+            expect(onSubmit).not.toHaveBeenCalled();
+        });
+
+        it('stays on a field that took the focus', async () => {
+            const field = document.body.appendChild(document.createElement('input'));
+            onChange.mockImplementationOnce(() => field.focus());
+            renderAssets();
+            await pickWithKeyboard();
+
+            expect(document.activeElement).toBe(field);
+            field.remove();
+        });
+
+        it('does not move later when the pick made the field read-only', async () => {
+            onChange.mockImplementationOnce(() => renderAssets({ updatePermissions: false }));
+            renderAssets();
+            await pickWithKeyboard();
+            expect(document.activeElement).toBe(document.body);
+
+            renderAssets();
+            expect(document.activeElement).toBe(document.body);
+        });
+
+        it('does not move on load or when only the props change', () => {
+            renderAssets();
+            renderAssets({ assets: [asset], featuredAsset: asset });
+
+            expect(document.activeElement).toBe(document.body);
+        });
+    });
+
     it('still adds the picked asset as the featured asset', () => {
         renderAssets();
         click(placeholder());

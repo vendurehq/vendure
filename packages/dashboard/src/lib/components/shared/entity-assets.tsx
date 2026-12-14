@@ -67,6 +67,20 @@ function FeaturedAsset({
     onPreviewAsset,
 }: FeaturedAssetProps) {
     const { t } = useLingui();
+    const placeholder = updatePermissions ? (
+        <Button variant="ghost" size="icon-lg" aria-label={t`Add asset`} onClick={onSelectAssets}>
+            <ImageIcon className="size-10 text-muted-foreground" />
+        </Button>
+    ) : (
+        <div className="flex flex-col items-center justify-center text-muted-foreground">
+            <ImageIcon className={compact ? 'h-10 w-10' : 'h-16 w-16'} />
+            {!compact && (
+                <div className="mt-2">
+                    <Trans>No featured asset</Trans>
+                </div>
+            )}
+        </div>
+    );
     return (
         <div
             data-testid="entity-assets-featured"
@@ -80,19 +94,8 @@ function FeaturedAsset({
                     onClick={() => onPreviewAsset(featuredAsset)}
                     className="max-w-full max-h-full object-contain cursor-pointer"
                 />
-            ) : updatePermissions ? (
-                <Button variant="ghost" size="icon-lg" aria-label={t`Add asset`} onClick={onSelectAssets}>
-                    <ImageIcon className="size-10 text-muted-foreground" />
-                </Button>
             ) : (
-                <div className="flex flex-col items-center justify-center text-muted-foreground">
-                    <ImageIcon className={compact ? 'h-10 w-10' : 'h-16 w-16'} />
-                    {!compact && (
-                        <div className="mt-2">
-                            <Trans>No featured asset</Trans>
-                        </div>
-                    )}
-                </div>
+                placeholder
             )}
         </div>
     );
@@ -203,11 +206,23 @@ export function EntityAssets({
     const [featuredAsset, setFeaturedAsset] = useState<Asset | undefined | null>(initialFeaturedAsset);
     const [isPickerOpen, setIsPickerOpen] = useState(false);
     const [previewAsset, setPreviewAsset] = useState<Asset | null>(null);
+    const [addAssetElement, setAddAssetElement] = useState<HTMLButtonElement | null>(null);
+    const [shouldFocusAddAsset, setShouldFocusAddAsset] = useState(false);
 
     // A field that becomes read-only closes the picker, and it stays closed when editing is allowed again.
     if (isPickerOpen && !updatePermissions) {
         setIsPickerOpen(false);
     }
+
+    // A pick replaces the compact empty slot with the image, so the picker cannot return focus to it.
+    useEffect(() => {
+        if (shouldFocusAddAsset) {
+            setShouldFocusAddAsset(false);
+            if (document.activeElement === document.body) {
+                addAssetElement?.focus();
+            }
+        }
+    }, [shouldFocusAddAsset, addAssetElement]);
 
     // Setup sensors for drag and drop
     const sensors = useSensors(
@@ -254,11 +269,12 @@ export function EntityAssets({
 
                 setAssets(uniqueAssets);
                 setFeaturedAsset(newFeaturedAsset);
+                setShouldFocusAddAsset(compact && !featuredAsset);
                 emitChange(uniqueAssets, newFeaturedAsset);
             }
             setIsPickerOpen(false);
         },
-        [assets, featuredAsset, multiSelect, emitChange],
+        [assets, compact, featuredAsset, multiSelect, emitChange],
     );
 
     const handleSetAsFeatured = useCallback(
@@ -318,7 +334,13 @@ export function EntityAssets({
     const addAssetButton =
         updatePermissions &&
         (compact ? (
-            <Button variant="outline" size="sm" className="w-full" onClick={handleSelectAssets}>
+            <Button
+                ref={setAddAssetElement}
+                variant="outline"
+                size="sm"
+                className="w-full"
+                onClick={handleSelectAssets}
+            >
                 <PaperclipIcon className="mr-2 h-4 w-4" />
                 <Trans>Add asset</Trans>
             </Button>
