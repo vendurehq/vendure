@@ -1,7 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
+import { useEffect } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { RESET_STORY_ARGS } from 'storybook/internal/core-events';
+import { addons } from 'storybook/preview-api';
 
-import { asField } from '../../../../.storybook/as-field.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
 
 import { PasswordFormInput } from './password-form-input.js';
@@ -17,7 +19,7 @@ const meta = {
     argTypes: {
         value: {
             control: 'text',
-            description: 'The current password value',
+            description: 'The initial password value. Typed passwords stay in the field.',
         },
         disabled: {
             control: 'boolean',
@@ -29,38 +31,78 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+/**
+ * Controls and the page link show the args, so a typed password must never reach them. The fields start
+ * with `values`, take new `values` and follow Reset. They keep the typed passwords when another arg changes.
+ */
+function usePasswordFields<T extends Record<string, string>>(storyId: string, values: T) {
+    const { control, reset } = useForm<Record<keyof T & string, string>>({ values });
+    useEffect(() => {
+        const channel = addons.getChannel();
+        const onReset = (event: { storyId: string }) => {
+            if (event.storyId === storyId) {
+                reset();
+            }
+        };
+        channel.on(RESET_STORY_ARGS, onReset);
+        return () => channel.off(RESET_STORY_ARGS, onReset);
+    }, [storyId, reset]);
+    return control;
+}
+
 export const Playground: Story = {
     args: {
         value: 'secret123',
         disabled: false,
     },
-    render: args => {
-        const { register } = useForm();
-        const field = register('password');
+    render: (args: { value?: string; disabled?: boolean }, { id }) => {
+        const control = usePasswordFields(id, { password: args.value ?? '' });
         return (
             <div className="w-[300px]">
-                <PasswordFormInput {...asField(field)} {...args} />
+                <Controller
+                    control={control}
+                    name="password"
+                    render={({ field }) => <PasswordFormInput {...args} {...field} />}
+                />
             </div>
         );
     },
 };
 
 export const ChangePassword: Story = {
-    render: () => {
-        const { register } = useForm();
+    // Each input has its own value, so one control cannot set them
+    argTypes: { value: { table: { disable: true } } },
+    render: (args: { disabled?: boolean }, { id }) => {
+        const control = usePasswordFields(id, {
+            currentPassword: '',
+            newPassword: '',
+            confirmPassword: '',
+        });
         return (
             <div className="w-[300px] space-y-4">
                 <div className="space-y-2">
                     <label className="text-sm font-medium">Current Password</label>
-                    <PasswordFormInput {...asField(register('currentPassword'))} />
+                    <Controller
+                        control={control}
+                        name="currentPassword"
+                        render={({ field }) => <PasswordFormInput {...field} disabled={args.disabled} />}
+                    />
                 </div>
                 <div className="space-y-2">
                     <label className="text-sm font-medium">New Password</label>
-                    <PasswordFormInput {...asField(register('newPassword'))} />
+                    <Controller
+                        control={control}
+                        name="newPassword"
+                        render={({ field }) => <PasswordFormInput {...field} disabled={args.disabled} />}
+                    />
                 </div>
                 <div className="space-y-2">
                     <label className="text-sm font-medium">Confirm New Password</label>
-                    <PasswordFormInput {...asField(register('confirmPassword'))} />
+                    <Controller
+                        control={control}
+                        name="confirmPassword"
+                        render={({ field }) => <PasswordFormInput {...field} disabled={args.disabled} />}
+                    />
                 </div>
             </div>
         );
