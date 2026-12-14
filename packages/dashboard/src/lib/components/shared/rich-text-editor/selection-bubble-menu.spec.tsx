@@ -17,6 +17,23 @@ let container: HTMLDivElement;
 let root: Root;
 let editor: Editor;
 let scrollListeners: Set<unknown>;
+let otherField: HTMLInputElement;
+
+const RANGE_METHODS = ['getClientRects', 'getBoundingClientRect'] as const;
+const rangeMethods = RANGE_METHODS.map(
+    name => [name, Object.getOwnPropertyDescriptor(Range.prototype, name)] as const,
+);
+
+/** Puts back the methods that the tests replace. jsdom has none, so then they go away again. */
+function restoreRangeMethods() {
+    for (const [name, descriptor] of rangeMethods) {
+        if (descriptor) {
+            Object.defineProperty(Range.prototype, name, descriptor);
+        } else {
+            Reflect.deleteProperty(Range.prototype, name);
+        }
+    }
+}
 
 beforeEach(async () => {
     vi.useFakeTimers();
@@ -24,6 +41,9 @@ beforeEach(async () => {
     // jsdom has no layout, so it has no boxes for text
     Range.prototype.getClientRects = () => [new DOMRect(0, 0, 10, 10)] as unknown as DOMRectList;
     Range.prototype.getBoundingClientRect = () => new DOMRect(0, 0, 10, 10);
+
+    // jsdom does not scroll either
+    vi.spyOn(window, 'scrollBy').mockImplementation(() => {});
 
     scrollListeners = new Set();
     const add = document.addEventListener.bind(document);
@@ -40,8 +60,10 @@ beforeEach(async () => {
     );
 
     container = document.createElement('div');
-    document.body.appendChild(container);
+    otherField = document.createElement('input');
+    document.body.append(container, otherField);
     editor = new Editor({ extensions: [StarterKit], content: '<p>Some words to select</p>' });
+    showEditor(true);
     root = createRoot(container);
     await render();
 });
@@ -50,6 +72,8 @@ afterEach(() => {
     act(() => root.unmount());
     editor.destroy();
     container.remove();
+    otherField.remove();
+    restoreRangeMethods();
     vi.restoreAllMocks();
     vi.useRealTimers();
 });
@@ -72,6 +96,25 @@ async function selectWord() {
     await act(async () => {
         editor.view.dom.focus();
         editor.commands.setTextSelection({ from: 1, to: 5 });
+        await vi.advanceTimersByTimeAsync(300);
+    });
+}
+
+const menu = () => container.querySelector<HTMLElement>('[data-testid="selection-bubble-menu"]');
+
+function menuButton(name: string) {
+    return menu()!.querySelector<HTMLElement>(`[aria-label="${name}"]`)!;
+}
+
+/** Puts the editor and its selection in view, or out of view. jsdom has no boxes of its own. */
+function showEditor(inView: boolean) {
+    const size = inView ? 500 : 0;
+    vi.spyOn(editor.view.dom, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, size, size));
+}
+
+async function moveFocus(element: HTMLElement) {
+    await act(async () => {
+        element.focus();
         await vi.advanceTimersByTimeAsync(300);
     });
 }
@@ -129,4 +172,98 @@ describe('SelectionBubbleMenu scroll listener', () => {
         expect(onRender).not.toHaveBeenCalled();
         other.remove();
     });
+});
+
+// OSS-1932: a menu without the focus would follow the scroll over another field
+describe('SelectionBubbleMenu focus', () => {
+    it('hides when a menu button loses the focus to another field', async () => {
+        await selectWord();
+        await moveFocus(menuButton('Bold'));
+        expect(menu()!.style.visibility).toBe('visible');
+
+        await moveFocus(otherField);
+        expect(menu()).toBeNull();
+        expect(scrollListeners.size).toBe(0);
+
+        const dispatch = vi.spyOn(editor.view, 'dispatch');
+        await act(async () => {
+            container.dispatchEvent(new Event('scroll'));
+            await vi.advanceTimersByTimeAsync(300);
+        });
+        expect(dispatch).not.toHaveBeenCalled();
+        expect(menu()).toBeNull();
+        expect(document.activeElement).toBe(otherField);
+
+        await moveFocus(editor.view.dom);
+        expect(menu()).not.toBeNull();
+        expect(scrollListeners.size).toBe(1);
+    });
+
+    it('hides when a menu button loses the focus to the page', async () => {
+        await selectWord();
+        await moveFocus(menuButton('Bold'));
+        await act(async () => {
+            menuButton('Bold').blur();
+            await vi.advanceTimersByTimeAsync(300);
+        });
+        expect(menu()).toBeNull();
+        expect(document.activeElement).toBe(document.body);
+    });
+
+    it('stays while the focus moves between its buttons and the editor', async () => {
+        await selectWord();
+        for (const name of ['Bold', 'Italic', 'Link']) {
+            await moveFocus(menuButton(name));
+            expect(menu()).not.toBeNull();
+        }
+        await moveFocus(editor.view.dom);
+        expect(menu()).not.toBeNull();
+        expect(scrollListeners.size).toBe(1);
+    });
+
+    // Tiptap skips the next blur of the editor after a press in the menu
+    it('hides when the editor loses the focus after a press in the menu', async () => {
+        await selectWord();
+        await moveFocus(menuButton('Bold'));
+        await act(async () => {
+            menuButton('Italic').dispatchEvent(new MouseEvent('mousedown', { bubbles: true }));
+        });
+        await moveFocus(editor.view.dom);
+        await moveFocus(otherField);
+        expect(menu()).toBeNull();
+        expect(scrollListeners.size).toBe(0);
+    });
+
+    it('returns the focus to the editor after a scroll hides a focused button', async () => {
+        await selectWord();
+        await moveFocus(menuButton('Bold'));
+        showEditor(false);
+        await act(async () => {
+            container.dispatchEvent(new Event('scroll'));
+            await vi.advanceTimersByTimeAsync(300);
+        });
+        expect(menu()!.style.visibility).toBe('hidden');
+        expect(document.activeElement).toBe(editor.view.dom);
+    });
+
+    // The browser can move the focus to the page first, as the button hides
+    it.each([false, true])(
+        'leaves the focus in a field that gets it after the scroll, via the page: %s',
+        async viaPage => {
+            await selectWord();
+            await moveFocus(menuButton('Bold'));
+            showEditor(false);
+            await act(async () => {
+                container.dispatchEvent(new Event('scroll'));
+                await Promise.resolve();
+                if (viaPage) {
+                    menuButton('Bold').blur();
+                }
+                otherField.focus();
+                await vi.advanceTimersByTimeAsync(300);
+            });
+            expect(document.activeElement).toBe(otherField);
+            expect(menu()).toBeNull();
+        },
+    );
 });

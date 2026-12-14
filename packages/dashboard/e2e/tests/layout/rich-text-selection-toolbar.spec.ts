@@ -380,6 +380,45 @@ test.describe('Rich text selection menu', () => {
         expect(await selectedText(content)).toBe(word);
     });
 
+    for (const by of ['click', 'Tab'] as const) {
+        test(`stays away after the focus leaves a menu button by ${by}`, async ({ page }) => {
+            await page.setViewportSize({ width: 1440, height: 900 });
+            const { content, menu } = await openEditor(page, LONG_DESCRIPTION);
+            await scrollEditorTop(content, 230);
+            const word = await dragOverLastWord(page, content, 8);
+            const buttons = menu.getByRole('button');
+            await buttons.first().focus();
+            for (let index = 1; index < MENU_BUTTONS.length; index++) {
+                await page.keyboard.press('Tab');
+                await expect(buttons.nth(index)).toBeFocused();
+            }
+            await expect(menu).toBeVisible();
+
+            if (by === 'click') {
+                await page.getByLabel('Product name').click();
+            } else {
+                await page.keyboard.press('Tab');
+            }
+            await expect(menu).toHaveCount(0);
+            const focused = await page.evaluateHandle(() => document.activeElement);
+            expect(await content.evaluate((element, other) => element.contains(other), focused)).toBe(false);
+
+            // Out of view and back
+            await wheel(page, content, 'editor', 400);
+            await wheel(page, content, 'editor', -400);
+            await waitForMenuUpdate(page);
+            await expect(menu).toHaveCount(0);
+            expect(await focused.evaluate(element => element === document.activeElement)).toBe(true);
+            expect(await selectedText(content)).toBe(word);
+            expect(await content.evaluate((element: any) => element.editor.getHTML())).toBe(LONG_DESCRIPTION);
+
+            await content.evaluate((element: HTMLElement) => element.focus({ preventScroll: true }));
+            await expect(menu).toBeVisible();
+            await expect.poll(() => gapAboveSelection(content)).toBe(6);
+            expect(await selectedText(content)).toBe(word);
+        });
+    }
+
     test('goes away with the page after a scroll', async ({ page }) => {
         const errors: Error[] = [];
         page.on('pageerror', error => errors.push(error));
