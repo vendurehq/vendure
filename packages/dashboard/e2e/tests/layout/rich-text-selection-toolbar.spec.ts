@@ -70,6 +70,61 @@ function menuPlacement(content: Locator) {
     });
 }
 
+/** Scrolls the page until the top of the editor content is at a height in the window. */
+async function scrollEditorTop(content: Locator, top: number) {
+    await content.evaluate((element, y) => {
+        element.closest('[data-slot="app-shell-main"]')!.scrollTop += element.getBoundingClientRect().top - y;
+    }, top);
+    await expect
+        .poll(() => content.evaluate(element => Math.round(element.getBoundingClientRect().top)))
+        .toBe(top);
+}
+
+/** Turns the wheel over the left edge of the text, or over the page next to the editor. */
+async function wheel(page: Page, content: Locator, over: 'editor' | 'page', distance: number) {
+    const point = await content.evaluate((element, target) => {
+        const text = element.getBoundingClientRect();
+        const main = element.closest('[data-slot="app-shell-main"]')!.getBoundingClientRect();
+        const top = Math.max(text.top, main.top);
+        const bottom = Math.min(text.bottom, main.bottom);
+        return { x: target === 'editor' ? text.left + 4 : main.left + 4, y: (top + bottom) / 2 };
+    }, over);
+    const scrollTop = () =>
+        content.evaluate(
+            (element, target) =>
+                (target === 'editor' ? element : element.closest('[data-slot="app-shell-main"]')!).scrollTop,
+            over,
+        );
+    const before = await scrollTop();
+    await page.mouse.move(point.x, point.y);
+    await page.mouse.wheel(0, distance);
+    await expect.poll(scrollTop).toBe(before + distance);
+}
+
+/** The space between the menu and the selected text below it. */
+function gapAboveSelection(content: Locator) {
+    return content.evaluate(() => {
+        const menu = document.querySelector('[data-testid="selection-bubble-menu"]')!.getBoundingClientRect();
+        return Math.round(getSelection()!.getRangeAt(0).getBoundingClientRect().top - menu.bottom);
+    });
+}
+
+/** The menu buttons with nothing over any of their corners. */
+function reachableButtons(menu: Locator) {
+    return menu.evaluate(element =>
+        [...element.querySelectorAll('button')]
+            .filter(button => {
+                const { left, top, right, bottom } = button.getBoundingClientRect();
+                return [left + 4, right - 4].every(x =>
+                    [top + 4, bottom - 4].every(y => button.contains(document.elementFromPoint(x, y))),
+                );
+            })
+            .map(button => button.getAttribute('aria-label')),
+    );
+}
+
+const MENU_BUTTONS = ['Bold', 'Italic', 'Underline', 'Strikethrough', 'Inline code', 'Link'];
+
 /** The innermost box with the URL field and its buttons, so it fits an inline form and a popover. */
 function linkForm(page: Page) {
     return page
@@ -246,4 +301,104 @@ test.describe('Rich text selection menu', () => {
             await expect(productName).toBeFocused();
         });
     }
+
+    // OSS-1932: the menu follows the selection, below the page header
+    for (const width of [390, 1440]) {
+        test(`follows the selection while the editor and the page scroll at ${width}px`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 900 });
+            const { content, menu } = await openEditor(page, LONG_DESCRIPTION);
+            await scrollEditorTop(content, 230);
+            const word = await dragOverLastWord(page, content, 8);
+            await expect(menu).toBeVisible();
+            await expect.poll(() => gapAboveSelection(content)).toBe(6);
+
+            for (const over of ['editor', 'page'] as const) {
+                await wheel(page, content, over, 60);
+                await expect.poll(() => gapAboveSelection(content), `after a scroll of the ${over}`).toBe(6);
+            }
+            expect(await reachableButtons(menu)).toEqual(MENU_BUTTONS);
+            expect(await selectedText(content)).toBe(word);
+            expect(await content.evaluate((element: any) => element.editor.getHTML())).toBe(LONG_DESCRIPTION);
+            await expect(content).toBeFocused();
+        });
+    }
+
+    for (const { width, height } of [
+        { width: 390, height: 900 },
+        { width: 1440, height: 900 },
+        { width: 390, height: 420 },
+    ]) {
+        test(`opens below the page header at ${width}x${height}`, async ({ page }) => {
+            await page.setViewportSize({ width, height });
+            const { content, menu } = await openEditor(page, LONG_DESCRIPTION);
+            const headerBottom = await page
+                .locator('[data-slot="app-shell-header"]')
+                .evaluate(element => element.getBoundingClientRect().bottom);
+            // The toolbar is above the window, and the third line is the first one below the header
+            await scrollEditorTop(content, Math.round(headerBottom) - 52);
+            await dragOverLastWord(page, content, 2);
+
+            await expect(menu).toBeVisible();
+            await expect.poll(() => reachableButtons(menu)).toEqual(MENU_BUTTONS);
+            expect((await menuPlacement(content)).side).toBe('below the selection');
+            await menu.getByRole('button', { name: 'Bold', exact: true }).click({ timeout: 5_000 });
+            expect(await content.evaluate((element: any) => element.editor.isActive('bold'))).toBe(true);
+        });
+    }
+
+    for (const over of ['editor', 'page'] as const) {
+        test(`hides while a scroll of the ${over} takes the selection out of view`, async ({ page }) => {
+            await page.setViewportSize({ width: 390, height: 900 });
+            const { content, menu } = await openEditor(page, LONG_DESCRIPTION);
+            await scrollEditorTop(content, 230);
+            const word = await dragOverLastWord(page, content, 8);
+            await expect(menu).toBeVisible();
+
+            await wheel(page, content, over, 400);
+            await expect(menu).toBeHidden();
+            expect(await selectedText(content)).toBe(word);
+            await expect(content).toBeFocused();
+
+            await wheel(page, content, over, -400);
+            await expect(menu).toBeVisible();
+            await expect.poll(() => gapAboveSelection(content)).toBe(6);
+            expect(await selectedText(content)).toBe(word);
+        });
+    }
+
+    test('returns the focus to the editor when a focused button scrolls out of view', async ({ page }) => {
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const { content, menu } = await openEditor(page, LONG_DESCRIPTION);
+        await scrollEditorTop(content, 230);
+        const word = await dragOverLastWord(page, content, 8);
+        await menu.getByRole('button', { name: 'Bold', exact: true }).focus();
+
+        await wheel(page, content, 'editor', 400);
+        await expect(menu).toBeHidden();
+        await expect(content).toBeFocused();
+        expect(await selectedText(content)).toBe(word);
+    });
+
+    test('goes away with the page after a scroll', async ({ page }) => {
+        const errors: Error[] = [];
+        page.on('pageerror', error => errors.push(error));
+        await page.setViewportSize({ width: 1440, height: 900 });
+        const { content, menu } = await openEditor(page, LONG_DESCRIPTION);
+        for (let visit = 0; visit < 2; visit++) {
+            await scrollEditorTop(content, 230);
+            await content.evaluate((element: any, html) => {
+                element.editor.commands.setContent(html, { emitUpdate: false });
+            }, LONG_DESCRIPTION);
+            await dragOverLastWord(page, content, 8);
+            await expect(menu).toBeVisible();
+            await wheel(page, content, 'editor', 60);
+            await page.getByRole('link', { name: 'Products', exact: true }).first().click();
+            await expect(content).toHaveCount(0);
+            await waitForMenuUpdate(page);
+            await expect(menu).toHaveCount(0);
+            await page.goBack();
+            await expect(content).toBeVisible();
+        }
+        expect(errors).toEqual([]);
+    });
 });
