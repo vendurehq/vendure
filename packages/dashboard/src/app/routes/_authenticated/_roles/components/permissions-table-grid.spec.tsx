@@ -113,28 +113,59 @@ describe('PermissionsTableGrid', () => {
         expect(onChange).toHaveBeenCalledWith(['ReadProduct', 'UpdateProduct']);
     });
 
-    // OSS-1537 — the page block is already a card, so the grid draws no frame of its own
-    it('lists the sections in the shared table and list rows, without a frame', async () => {
+    // OSS-1537 — the page block is already a card, so the list draws no frame of its own
+    it('lists the sections as rows named after the section, without a frame', async () => {
         await render(productionI18n({}));
 
-        const table = container.querySelector('[data-slot="card-table"] [data-slot="table"]');
-        expect(table?.querySelectorAll('[data-slot="table-row"]')).toHaveLength(2);
-
         const list = container.querySelector('[role="list"]');
-        const items = list?.querySelectorAll('[data-slot="list-row"][role="listitem"]');
-        expect(items).toHaveLength(2);
+        const items = Array.from(
+            list?.querySelectorAll('[data-slot="list-row"][role="listitem"] > [role="group"]') ?? [],
+        );
+        expect(
+            items.map(
+                item => document.getElementById(item.getAttribute('aria-labelledby') ?? '')?.textContent,
+            ),
+        ).toEqual(['Product', 'SuperAdmin']);
 
-        for (const wrapper of [table?.closest('[data-slot="card-table"]'), list, ...(items ?? [])]) {
+        for (const wrapper of [list, ...items.map(item => item.parentElement)]) {
             expect(wrapper?.className.split(' ')).not.toContain('border');
         }
+    });
+
+    // OSS-1923 — a second copy of the controls for another width would take the focus with it when hidden
+    it('renders each switch and "Toggle all" button once', async () => {
+        const onChange = vi.fn();
+        await act(async () => {
+            root.render(
+                <I18nProvider i18n={productionI18n({})}>
+                    <PermissionsTableGrid value={['ReadProduct']} onChange={onChange} />
+                </I18nProvider>,
+            );
+        });
+
+        const labels = Array.from(container.querySelectorAll('label'));
+        expect(labels.map(label => label.getAttribute('aria-label'))).toEqual([
+            'CreateProduct',
+            'ReadProduct',
+            'UpdateProduct',
+            'SuperAdmin',
+        ]);
+        expect(container.querySelectorAll('[role="switch"]')).toHaveLength(4);
+
+        // SuperAdmin is a single permission, so only Product has the button
+        const toggleAll = container.querySelectorAll<HTMLElement>('button:not([role="switch"])');
+        expect(toggleAll).toHaveLength(1);
+        await act(async () => {
+            toggleAll[0].click();
+        });
+        expect(onChange).toHaveBeenCalledWith(['ReadProduct', 'CreateProduct', 'UpdateProduct']);
     });
 
     it('shows disabled switches and no "Toggle all" when read-only', async () => {
         await render(productionI18n({}));
 
         const switches = Array.from(container.querySelectorAll('[role="switch"]'));
-        // Four permissions, each in the table and in the list
-        expect(switches).toHaveLength(8);
+        expect(switches).toHaveLength(4);
         expect(switches.every(el => el.getAttribute('aria-disabled') === 'true')).toBe(true);
         expect(container.querySelector('button:not([role="switch"])')).toBeNull();
     });

@@ -151,7 +151,7 @@ test.describe('Role permission switches', () => {
         { width: 768, view: 'list' },
         { width: 1280, view: 'list' },
         { width: 1440, view: 'grid' },
-    ];
+    ] as const;
 
     const permissionsField = (page: Page) =>
         new BaseDetailPage(page, {
@@ -186,6 +186,24 @@ test.describe('Role permission switches', () => {
         });
     }
 
+    /** The grid has the four switches of a group on one line, the list has them on two. */
+    async function expectLayout(page: Page, view: 'grid' | 'list') {
+        const labels = permissionsField(page).getByText(/^(Create|Read|Update|Delete)$/);
+        await expect
+            .poll(() =>
+                labels.evaluateAll(
+                    elements =>
+                        new Set(
+                            elements
+                                .filter(element => element.getClientRects().length > 0)
+                                .slice(0, 4)
+                                .map(element => Math.round(element.getBoundingClientRect().top)),
+                        ).size,
+                ),
+            )
+            .toBe(view === 'grid' ? 1 : 2);
+    }
+
     async function expectSwitchesInCard(page: Page) {
         const { count } = await readSwitches(page);
         expect(count).toBeGreaterThan(0);
@@ -199,9 +217,7 @@ test.describe('Role permission switches', () => {
         for (const { width, view } of widths) {
             await test.step(`${width}px shows the ${view}`, async () => {
                 await page.setViewportSize({ width, height: 900 });
-                const field = permissionsField(page);
-                await expect(field.getByRole('table')).toHaveCount(view === 'grid' ? 1 : 0);
-                await expect(field.getByRole('list')).toHaveCount(view === 'list' ? 1 : 0);
+                await expectLayout(page, view);
                 counts.add(await expectSwitchesInCard(page));
             });
         }
@@ -234,13 +250,74 @@ test.describe('Role permission switches', () => {
         await page.goto('/roles/new');
 
         const field = permissionsField(page);
-        await expect(field.getByRole('table')).toBeVisible();
         await expect(field.getByRole('switch', { name })).toBeVisible();
+        await expectLayout(page, 'grid');
         await expectSwitchesInCard(page);
 
         await page.setViewportSize({ width: 768, height: 900 });
-        await expect(field.getByRole('list')).toBeVisible();
+        await expectLayout(page, 'list');
         await expectSwitchesInCard(page);
+    });
+
+    const layoutChanges = {
+        // At 1280 the card is wide enough for the grid when the sidebar is closed
+        'the sidebar shortcut': (page: Page) => page.keyboard.press('Control+b'),
+        'a window resize': (page: Page, to: 'grid' | 'list') =>
+            page.setViewportSize({ width: to === 'grid' ? 1440 : 1280, height: 900 }),
+    };
+    for (const [name, change] of Object.entries(layoutChanges)) {
+        for (const [from, to] of [
+            ['list', 'grid'],
+            ['grid', 'list'],
+        ] as const) {
+            test(`keep the focus when ${name} turns the ${from} into the ${to}`, async ({ page }) => {
+                await page.setViewportSize({ width: 1280, height: 900 });
+                await page.goto('/roles/new');
+                const field = permissionsField(page);
+                await expectLayout(page, 'list');
+                if (from === 'grid') {
+                    await change(page, from);
+                    await expectLayout(page, from);
+                }
+
+                // Far enough down that the rows above it change height by more than the window
+                const target = field.getByRole('switch').nth(60);
+                const granted = await field.getByRole('switch', { checked: true }).count();
+                await target.focus();
+                await expect(target).toBeInViewport();
+
+                await change(page, to);
+                await expectLayout(page, to);
+                await expect(target).toBeFocused();
+                await expect(target).toBeInViewport();
+                await expect(field.getByRole('switch', { checked: true })).toHaveCount(granted);
+
+                await page.keyboard.press('Tab');
+                await expect(target).not.toBeFocused();
+                await page.keyboard.press('Shift+Tab');
+                await expect(target).toBeFocused();
+                await page.keyboard.press('Space');
+                await expect(target).toBeChecked();
+            });
+        }
+    }
+
+    test('show the permission tooltip on keyboard focus in both layouts', async ({ page }) => {
+        await page.setViewportSize({ width: 1280, height: 900 });
+        await page.goto('/roles/new');
+        const switches = permissionsField(page).getByRole('switch');
+        const tooltip = page.locator('[data-slot="tooltip-content"]');
+        for (const { width, view } of widths.slice(2)) {
+            await test.step(view, async () => {
+                await page.setViewportSize({ width, height: 900 });
+                await expectLayout(page, view);
+                await switches.nth(1).focus();
+                await page.keyboard.press('Tab');
+                await expect(tooltip).toContainText('Grants permission to');
+                await page.keyboard.press('Escape');
+                await expect(tooltip).toHaveCount(0);
+            });
+        }
     });
 });
 
