@@ -106,14 +106,14 @@ test.describe('Dashboard shell sidebar', () => {
                         [LS_KEY_ACTIVE_SCOPE, LS_KEY_USER_SETTINGS],
                     );
 
-                // OSS-1946: the session starts in All Stores or in the default Store, depending on
-                // whether the new Store existed when it signed in. Switch in the UI: a scope written
-                // to localStorage while the app loads is overwritten by the one the app has.
+                // Switch in the UI, from whichever scope the session starts in: a scope written to
+                // localStorage while the app loads is overwritten by the one the app has
                 await page.goto('/');
                 await switchTo(page, storeCode);
                 await expect.poll(savedScopes).toEqual({ active: storeScope, inSettings: storeScope });
 
-                // The switch has sent its ActiveScope query, so the next one is sent by the reload
+                // The switcher shows the Store's code only once the switch's ActiveScope response is
+                // in, so the next ActiveScope request is the reload's
                 const [request] = await Promise.all([
                     page.waitForRequest(r => !!r.postData()?.includes('query ActiveScope')),
                     page.reload(),
