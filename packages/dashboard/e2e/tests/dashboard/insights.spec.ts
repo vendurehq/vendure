@@ -36,17 +36,31 @@ test.describe('Dashboard Insights', () => {
             }, language);
             await page.goto('/');
             await expect(page.locator('html')).toHaveAttribute('dir', language === 'ar' ? 'rtl' : 'ltr');
-            const axis = page.locator('.recharts-yAxis').first();
-            await expect(axis.locator('text').first()).toBeVisible();
-            return axis.evaluate(element => {
-                const line = element.querySelector('.recharts-cartesian-axis-line')!.getBoundingClientRect();
-                return Math.min(
-                    ...Array.from(
-                        element.querySelectorAll('text'),
-                        tick => line.left - tick.getBoundingClientRect().right,
-                    ),
-                );
-            });
+            // OSS-1943: the page can replace the chart after its first render, and a detached axis
+            // measures 0px. So each attempt finds the axis and measures it in one synchronous call.
+            // It waits for a rendered axis only, and returns the clearance whatever its value.
+            const measurement = await page.waitForFunction(
+                () => {
+                    const axis = document.querySelector('.recharts-yAxis');
+                    const line = axis
+                        ?.querySelector('.recharts-cartesian-axis-line')
+                        ?.getBoundingClientRect();
+                    const labels = Array.from(axis?.querySelectorAll('text') ?? [], label =>
+                        label.getBoundingClientRect(),
+                    );
+                    // The line is vertical, so its width can be 0.
+                    const isRendered =
+                        !!line?.height &&
+                        labels.length > 0 &&
+                        labels.every(label => label.width > 0 && label.height > 0);
+                    return isRendered
+                        ? { clearance: Math.min(...labels.map(label => line.left - label.right)) }
+                        : null;
+                },
+                undefined,
+                { timeout: 5_000 },
+            );
+            return (await measurement.jsonValue())!.clearance;
         };
 
         await page.goto('/');
