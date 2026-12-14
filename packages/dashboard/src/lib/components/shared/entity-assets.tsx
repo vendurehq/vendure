@@ -177,14 +177,14 @@ function SortableAsset({
                 />
             </div>
 
-            {/* Menu Trigger */}
+            {/* Menu Trigger. It lies on a photo, so it takes the variant with an opaque fill. */}
             {updatePermissions && (
-                <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100 has-aria-expanded:opacity-100 transition-opacity">
+                <div className="absolute -top-2 -right-2 opacity-0 group-hover:opacity-100 has-focus-visible:opacity-100 has-aria-expanded:opacity-100 transition-opacity has-focus-visible:transition-none">
                     <DropdownMenu>
                         <DropdownMenuTrigger
                             render={
                                 <Button
-                                    variant="secondary"
+                                    variant="outline"
                                     size="icon-xs"
                                     data-hit-area="visual"
                                     className="rounded-full"
