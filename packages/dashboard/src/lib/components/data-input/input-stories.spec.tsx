@@ -5,6 +5,7 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import type { Editor } from '@tiptap/react';
 import { act, type ComponentType } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
+// Storybook has no public export for this event. The tests need it to return args late.
 import { UPDATE_STORY_ARGS } from 'storybook/internal/core-events';
 import { addons } from 'storybook/preview-api';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,11 +28,12 @@ let container: HTMLDivElement;
 let root: Root;
 let rejections: unknown[];
 /** The args that the story sent to Storybook and Storybook has not rendered yet */
-let sentArgs: Array<{ value: unknown }>;
+let sentArgs: Array<{ value: unknown; edit?: number }>;
 
 // `register()` gives an async handler, so its error on a plain value arrives as a rejection
 const onRejection = (reason: unknown) => rejections.push(String(reason));
-const onArgsUpdate = ({ updatedArgs }: { updatedArgs: { value: unknown } }) => sentArgs.push(updatedArgs);
+const onArgsUpdate = ({ updatedArgs }: { updatedArgs: (typeof sentArgs)[number] }) =>
+    sentArgs.push(updatedArgs);
 
 beforeEach(() => {
     rejections = [];
@@ -75,6 +77,8 @@ async function render(Story: ComponentType<any>, args?: { value: unknown }) {
     );
 }
 
+const sentValues = () => sentArgs.map(({ value }) => value);
+
 const switchStates = () =>
     Array.from(container.querySelectorAll('[role="switch"]'), element =>
         element.getAttribute('aria-checked'),
@@ -99,26 +103,41 @@ describe('BooleanInput stories', () => {
         expect(switchStates()).toEqual(['false']);
 
         await clickSwitch();
-        expect(sentArgs).toEqual([{ value: true }]);
+        expect(sentValues()).toEqual([true]);
         expect(switchStates()).toEqual(['true']);
 
-        await render(booleanInput.Playground, { value: true });
-        await render(booleanInput.Playground, { value: false });
+        await render(booleanInput.Playground, sentArgs[0]);
+        await render(booleanInput.Playground, { ...sentArgs[0], value: false });
         expect(switchStates()).toEqual(['false']);
     });
 
-    it('Playground keeps the last toggle when Storybook returns the earlier ones', async () => {
+    // Safari does not focus a button on click, so the switch must not depend on focus
+    it.each(['with', 'without'])('Playground ignores late args %s focus', async focus => {
         await render(booleanInput.Playground);
-        act(() => container.querySelector<HTMLElement>('[role="switch"]')?.focus());
+        if (focus === 'with') {
+            act(() => container.querySelector<HTMLElement>('[role="switch"]')?.focus());
+        }
 
         await clickSwitch();
         await clickSwitch();
-        expect(sentArgs).toEqual([{ value: true }, { value: false }]);
+        await clickSwitch();
+        expect(sentValues()).toEqual([true, false, true]);
 
         for (const args of sentArgs) {
             await render(booleanInput.Playground, args);
-            expect(switchStates()).toEqual(['false']);
+            expect(switchStates()).toEqual(['true']);
         }
+    });
+
+    it('Playground follows a reset before Storybook returns the toggles', async () => {
+        await render(booleanInput.Playground);
+        await clickSwitch();
+        await clickSwitch();
+        await clickSwitch();
+        await render(booleanInput.Playground, sentArgs[0]);
+
+        await render(booleanInput.Playground, { value: false });
+        expect(switchStates()).toEqual(['false']);
     });
 
     it('ProductSettings toggles each switch on its own', async () => {
@@ -141,14 +160,17 @@ describe('BooleanInput stories', () => {
 });
 
 describe('RichTextInput stories', () => {
-    it('Playground keeps text typed before Storybook returns the earlier edits', async () => {
+    it.each(['with', 'without'])('Playground ignores late args %s focus', async focus => {
         await render(richTextInput.Playground, { value: '<p></p>' });
         act(() => editorElement().focus());
 
         await type('a');
         await type('b');
         await type('c');
-        expect(sentArgs).toEqual([{ value: '<p>a</p>' }, { value: '<p>ab</p>' }, { value: '<p>abc</p>' }]);
+        expect(sentValues()).toEqual(['<p>a</p>', '<p>ab</p>', '<p>abc</p>']);
+        if (focus === 'without') {
+            act(() => editorElement().blur());
+        }
 
         for (const args of sentArgs) {
             await render(richTextInput.Playground, args);
@@ -156,14 +178,20 @@ describe('RichTextInput stories', () => {
         }
     });
 
-    it('Playground follows Controls after an edit', async () => {
+    it('Playground follows Controls and a reset after an edit', async () => {
         await render(richTextInput.Playground);
-        act(() => editorElement().focus());
+        const initialContent = editorElement().editor.getHTML();
         await type('Typed. ');
-        act(() => editorElement().blur());
 
-        await render(richTextInput.Playground, { value: '<p>From Controls</p>' });
+        await render(richTextInput.Playground, { ...sentArgs[0], value: '<p>From Controls</p>' });
         expect(editorElement().innerHTML).toBe('<p>From Controls</p>');
+
+        await render(richTextInput.Playground, { ...sentArgs[0], value: '' });
+        expect(editorElement().editor.getHTML()).toBe('<p></p>');
+
+        await type('Typed again');
+        await render(richTextInput.Playground, { value: initialContent });
+        expect(editorElement().editor.getHTML()).toBe(initialContent);
     });
 
     it('EmptyEditor starts empty and takes text', async () => {

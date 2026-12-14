@@ -29,30 +29,40 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+interface PlaygroundArgs {
+    value: string;
+    /** The number of the edit that set the value. Reset removes it. */
+    edit?: number;
+}
+
+// Counts across the two playgrounds on the Docs page
+let lastEdit = 0;
+
 // Storybook's `useArgs` throws when React state re-renders the story itself, so the state lives here.
 function SyncedRichTextInput({
     value,
-    onChange,
-}: Readonly<{ value: string; onChange(value: string): void }>) {
+    edit,
+    onArgsChange,
+}: Readonly<PlaygroundArgs & { onArgsChange(args: PlaygroundArgs): void }>) {
     const { control } = useForm({ defaultValues: { content: value } });
     const { field } = useController({ control, name: 'content' });
     const { onChange: setContent } = field;
-    const containerRef = useRef<HTMLDivElement>(null);
+    const ownEdit = useRef(0);
     useEffect(() => {
-        // Each edit comes back from Storybook as an arg with a delay. Applying it during typing
-        // would drop newer characters, so args only change the editor while it is not focused.
-        const isEditing = document.hasFocus() && containerRef.current?.contains(document.activeElement);
-        if (!isEditing) {
+        // Storybook returns each edit as args with a delay. Skip the ones older than the last edit,
+        // because they would remove newer characters.
+        if (edit === undefined || edit >= ownEdit.current) {
             setContent(value);
         }
-    }, [value, setContent]);
+    }, [value, edit, setContent]);
     return (
-        <div ref={containerRef} className="grid grid-cols-[minmax(0,600px)]">
+        <div className="grid grid-cols-[minmax(0,600px)]">
             <RichTextInput
                 {...field}
                 onChange={newValue => {
                     setContent(newValue);
-                    onChange(newValue);
+                    ownEdit.current = ++lastEdit;
+                    onArgsChange({ value: newValue, edit: ownEdit.current });
                 }}
             />
         </div>
@@ -73,8 +83,8 @@ export const Playground: Story = {
         },
     },
     render: () => {
-        const [{ value }, updateArgs] = useArgs<{ value: string }>();
-        return <SyncedRichTextInput value={value} onChange={newValue => updateArgs({ value: newValue })} />;
+        const [{ value, edit }, updateArgs] = useArgs<PlaygroundArgs>();
+        return <SyncedRichTextInput value={value} edit={edit} onArgsChange={updateArgs} />;
     },
 };
 

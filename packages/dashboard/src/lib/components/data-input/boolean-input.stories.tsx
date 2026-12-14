@@ -26,31 +26,39 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
-// The Docs page shows the playground twice and only passes new args to the first one,
+interface PlaygroundArgs {
+    value: boolean;
+    /** The number of the edit that set the value. Reset removes it. */
+    edit?: number;
+}
+
+// Counts across the two playgrounds on the Docs page. Only the first one gets new args,
 // so the switch keeps its own value.
+let lastEdit = 0;
+
 function SyncedBooleanInput({
     value,
-    onChange,
-}: Readonly<{ value: boolean; onChange(value: boolean): void }>) {
+    edit,
+    onArgsChange,
+}: Readonly<PlaygroundArgs & { onArgsChange(args: PlaygroundArgs): void }>) {
     const { control } = useForm({ defaultValues: { playground: value } });
     const { field } = useController({ control, name: 'playground' });
     const { onChange: setChecked } = field;
-    const containerRef = useRef<HTMLDivElement>(null);
+    const ownEdit = useRef(0);
     useEffect(() => {
-        // Each toggle comes back from Storybook as an arg with a delay. Applying it here could
-        // undo a newer toggle, so args only change the switch while it is not focused.
-        const isToggling = document.hasFocus() && containerRef.current?.contains(document.activeElement);
-        if (!isToggling) {
+        // Storybook returns each toggle as args with a delay. Skip the ones older than the last toggle.
+        if (edit === undefined || edit >= ownEdit.current) {
             setChecked(value);
         }
-    }, [value, setChecked]);
+    }, [value, edit, setChecked]);
     return (
-        <div ref={containerRef} className="flex items-center gap-2">
+        <div className="flex items-center gap-2">
             <BooleanInput
                 {...field}
                 onChange={newValue => {
                     setChecked(newValue);
-                    onChange(newValue);
+                    ownEdit.current = ++lastEdit;
+                    onArgsChange({ value: newValue, edit: ownEdit.current });
                 }}
             />
             <label className="text-sm font-medium">Enable notifications</label>
@@ -72,8 +80,8 @@ export const Playground: Story = {
         },
     },
     render: () => {
-        const [{ value }, updateArgs] = useArgs<{ value: boolean }>();
-        return <SyncedBooleanInput value={value} onChange={newValue => updateArgs({ value: newValue })} />;
+        const [{ value, edit }, updateArgs] = useArgs<PlaygroundArgs>();
+        return <SyncedBooleanInput value={value} edit={edit} onArgsChange={updateArgs} />;
     },
 };
 
