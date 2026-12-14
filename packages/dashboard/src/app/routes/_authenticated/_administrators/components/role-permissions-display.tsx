@@ -9,6 +9,7 @@ import { cn } from '@/vdb/lib/utils.js';
 import { isSuperAdminRole } from '@/vdb/utils/is-super-admin-role.js';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { useQuery } from '@tanstack/react-query';
+import { ListRow } from '@vendure-io/ui/components/molecules/list-row';
 import { Check, Minus } from 'lucide-react';
 import { useState } from 'react';
 
@@ -137,25 +138,29 @@ export function RolePermissionsDisplay({ value = [], appliesTo }: Readonly<RoleP
 
     return (
         <div className="flex flex-col items-start gap-2 w-full">
-            <div className="rounded-xl border w-full">
-                {!showAll && !hasGranted ? (
-                    <p className="p-4 text-sm text-muted-foreground">
-                        <Trans>The assigned roles grant no permissions on this channel.</Trans>
-                    </p>
-                ) : (
-                    rows.map((row, idx) => {
+            {!showAll && !hasGranted ? (
+                <p className="py-2 text-sm text-muted-foreground">
+                    <Trans>The assigned roles grant no permissions on this channel.</Trans>
+                </p>
+            ) : (
+                // The page block is the card, so the rows run to its edges.
+                <div role="list" className="self-stretch -ms-(--card-ps) -me-(--card-px)">
+                    {rows.map(row => {
                         const anyGranted = row.permissions.some(permission => permission.granted);
                         const isSingleNonCrud =
                             row.permissions.length === 1 && row.permissions[0].name === row.label;
                         return (
-                            <div
+                            <ListRow
                                 key={row.label}
-                                className={cn(
-                                    'flex flex-wrap items-center gap-x-4 gap-y-2 p-3',
-                                    idx !== rows.length - 1 && 'border-b',
-                                )}
+                                role="listitem"
+                                className="flex-wrap gap-x-4 gap-y-2 py-2.5"
                             >
-                                <div className="flex items-center gap-2 w-56 shrink-0">
+                                <div
+                                    className={cn(
+                                        'flex items-center gap-2',
+                                        isSingleNonCrud ? 'min-w-0' : 'w-56 shrink-0',
+                                    )}
+                                >
                                     {anyGranted ? (
                                         <Check className="h-4 w-4 text-success shrink-0" />
                                     ) : (
@@ -167,7 +172,7 @@ export function RolePermissionsDisplay({ value = [], appliesTo }: Readonly<RoleP
                                                 render={
                                                     <span
                                                         className={cn(
-                                                            'text-sm font-medium cursor-default break-words',
+                                                            'text-sm font-medium cursor-default min-w-0 wrap-anywhere',
                                                             !anyGranted && 'text-muted-foreground',
                                                         )}
                                                     />
@@ -180,7 +185,7 @@ export function RolePermissionsDisplay({ value = [], appliesTo }: Readonly<RoleP
                                     ) : (
                                         <span
                                             className={cn(
-                                                'text-sm font-medium break-words',
+                                                'text-sm font-medium min-w-0 wrap-anywhere',
                                                 !anyGranted && 'text-muted-foreground',
                                             )}
                                         >
@@ -209,11 +214,11 @@ export function RolePermissionsDisplay({ value = [], appliesTo }: Readonly<RoleP
                                         ))}
                                     </div>
                                 )}
-                            </div>
+                            </ListRow>
                         );
-                    })
-                )}
-            </div>
+                    })}
+                </div>
+            )}
             <Button type="button" variant="ghost" size="sm" onClick={() => setShowAll(current => !current)}>
                 {showAll ? <Trans>Show granted only</Trans> : <Trans>Show all permissions</Trans>}
             </Button>
