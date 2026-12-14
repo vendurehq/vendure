@@ -147,6 +147,14 @@ function SortableAsset({
     // True until the menu has closed, so the trigger stays visible until focus returns to it.
     const [isMenuVisible, setIsMenuVisible] = useState(false);
 
+    // A drag goes on when its thumbnail becomes disabled, and its drop would still change the order.
+    // dnd-kit has no function to cancel a drag, but both sensors cancel it when the window resizes.
+    useEffect(() => {
+        if (isDragging && !updatePermissions) {
+            window.dispatchEvent(new Event('resize'));
+        }
+    }, [isDragging, updatePermissions]);
+
     const style = {
         transform: CSS.Transform.toString(transform),
         transition,
@@ -156,17 +164,20 @@ function SortableAsset({
         // Above the next thumbnail, which would cover part of the focus ring of the menu trigger.
         <div ref={setNodeRef} style={style} className="relative group has-focus-visible:z-1">
             {/* Draggable Image Area. The attributes make it the tab stop, so they stay with the
-                listeners: a key press does not reach the listeners from a parent element. */}
+                listeners: a key press does not reach the listeners from a parent element.
+                Without update permission this is a plain image, named by its alt text. */}
             <div
-                {...attributes}
-                {...listeners}
-                aria-label={t`Reorder ${asset.name}`}
+                {...(updatePermissions && {
+                    ...attributes,
+                    ...listeners,
+                    'aria-label': t`Reorder ${asset.name}`,
+                })}
                 className={`
                     flex items-center justify-center
                     ${compact ? 'w-12 h-12' : 'w-16 h-16'}
-                    border rounded-md overflow-hidden cursor-grab bg-muted
+                    border rounded-md overflow-hidden bg-muted
                     ${isFeatured ? 'border-primary ring-1 ring-primary/30' : 'border-border'}
-                    ${updatePermissions ? 'hover:border-muted-foreground' : ''}
+                    ${updatePermissions ? 'cursor-grab hover:border-muted-foreground' : ''}
                     ${isDragging ? 'opacity-50 cursor-grabbing' : ''}
                 `}
             >

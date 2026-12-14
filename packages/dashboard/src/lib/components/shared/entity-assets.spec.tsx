@@ -73,6 +73,14 @@ const pressKey = (element: Element, code: string) =>
         await new Promise(resolve => setTimeout(resolve));
     });
 
+// jsdom has no layout. Put the thumbnails in a row, 72px apart.
+const layOutThumbnailsInRow = () =>
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
+        const tile = this.matches('.group') ? this : this.parentElement;
+        const index = tile?.matches('.group') ? Array.from(tile.parentElement!.children).indexOf(tile) : 0;
+        return new DOMRect(index * 72, 0, 64, 64);
+    });
+
 afterEach(() => act(() => root.render(null)));
 
 describe('EntityAssets', () => {
@@ -166,14 +174,7 @@ describe('EntityAssets', () => {
         beforeEach(() => {
             onChange.mockClear();
             vi.spyOn(console, 'error').mockImplementation(() => undefined);
-            // jsdom has no layout. Put the thumbnails in a row, 72px apart.
-            vi.spyOn(Element.prototype, 'getBoundingClientRect').mockImplementation(function (this: Element) {
-                const tile = this.querySelector('[aria-label^="Reorder "]') ? this : this.parentElement;
-                const index = tile?.matches('.group')
-                    ? Array.from(tile.parentElement!.children).indexOf(tile)
-                    : 0;
-                return new DOMRect(index * 72, 0, 64, 64);
-            });
+            layOutThumbnailsInRow();
             act(() =>
                 root.render(
                     <StrictMode>
@@ -256,14 +257,91 @@ describe('EntityAssets', () => {
         expect(actions?.closest('[role="button"]')).toBeNull();
     });
 
-    it('marks the Reorder control as disabled and shows no Actions button without update permission', async () => {
-        renderAssets(() => undefined, [asset, secondAsset], { updatePermissions: false });
-        const reorder = byLabel('Reorder chair.jpg');
+    // OSS-1921 — the thumbnails kept the role, tab stop, label and cursor of a drag that cannot start.
+    describe.each([{ compact: false }, { compact: true }])('without update permission: %o', ({ compact }) => {
+        const readOnly = { compact, updatePermissions: false };
+        const editable = { compact, updatePermissions: true };
+        const featured = () => byLabel('Preview of chair.jpg')!;
+        const thumbnails = () =>
+            Array.from(container.querySelectorAll('img')).filter(image => !featured().contains(image));
+        const tabStops = () =>
+            Array.from(container.querySelectorAll<HTMLElement>('button, [tabindex]'))
+                .filter(element => element.tabIndex >= 0)
+                .map(element => element.getAttribute('aria-label') ?? element.textContent);
 
-        expect(reorder?.getAttribute('aria-disabled')).toBe('true');
-        expect(byLabel('Actions for chair.jpg')).toBeNull();
+        afterEach(() => vi.restoreAllMocks());
 
-        await pressKey(reorder!, 'Space');
-        expect(reorder?.getAttribute('aria-pressed')).not.toBe('true');
+        it.each([
+            ['one asset', [asset]],
+            ['several assets', [asset, secondAsset]],
+        ])('shows the thumbnails of %s as plain images', (_, assets) => {
+            renderAssets(() => undefined, assets, readOnly);
+
+            expect(thumbnails().map(image => image.alt)).toEqual(assets.map(({ name }) => name));
+            expect(tabStops()).toEqual(['Preview of chair.jpg']);
+            expect(
+                container.querySelector(
+                    '[aria-label^="Reorder "], [aria-label^="Actions "], [role="button"], [aria-roledescription], [aria-describedby], [aria-disabled], [class*="cursor-grab"]',
+                ),
+            ).toBeNull();
+        });
+
+        it('starts no drag from a thumbnail', async () => {
+            const onChange = vi.fn();
+            renderAssets(onChange, [asset, secondAsset], readOnly);
+
+            await pressKey(thumbnails()[0], 'Space');
+            await pressKey(thumbnails()[0], 'ArrowRight');
+            await pressKey(thumbnails()[0], 'Space');
+
+            expect(container.querySelector('[aria-pressed], .opacity-50')).toBeNull();
+            expect(onChange).not.toHaveBeenCalled();
+        });
+
+        it('adds and removes the controls when the permission changes', async () => {
+            const onChange = vi.fn();
+            renderAssets(onChange, [asset, secondAsset], editable);
+            const [image] = thumbnails();
+            const editableTabStops = [
+                'Preview of chair.jpg',
+                'Reorder chair.jpg',
+                'Actions for chair.jpg',
+                'Reorder table.jpg',
+                'Actions for table.jpg',
+                'Add asset',
+            ];
+            expect(tabStops()).toEqual(editableTabStops);
+
+            renderAssets(onChange, [asset, secondAsset], readOnly);
+            expect(tabStops()).toEqual(['Preview of chair.jpg']);
+            expect(thumbnails()[0]).toBe(image);
+
+            renderAssets(onChange, [asset, secondAsset], editable);
+            expect(tabStops()).toEqual(editableTabStops);
+            expect(byLabel('Reorder chair.jpg')?.className).toContain('cursor-grab');
+
+            await pressKey(byLabel('Reorder chair.jpg')!, 'Space');
+            expect(byLabel('Reorder chair.jpg')?.getAttribute('aria-pressed')).toBe('true');
+            await pressKey(byLabel('Reorder chair.jpg')!, 'Escape');
+            expect(onChange).not.toHaveBeenCalled();
+        });
+
+        it('cancels a drag when the permission is lost', async () => {
+            layOutThumbnailsInRow();
+            const onChange = vi.fn();
+            renderAssets(onChange, [asset, secondAsset], editable);
+            await pressKey(byLabel('Reorder chair.jpg')!, 'Space');
+            await pressKey(byLabel('Reorder chair.jpg')!, 'ArrowRight');
+            expect(container.querySelector('.opacity-50')).not.toBeNull();
+
+            renderAssets(onChange, [asset, secondAsset], readOnly);
+            expect(container.querySelector('.opacity-50')).toBeNull();
+
+            await pressKey(document.body, 'Space');
+            expect(onChange).not.toHaveBeenCalled();
+
+            renderAssets(onChange, [asset, secondAsset], editable);
+            expect(container.querySelector('[aria-pressed="true"], .opacity-50')).toBeNull();
+        });
     });
 });
