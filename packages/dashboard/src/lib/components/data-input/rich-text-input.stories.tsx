@@ -1,6 +1,8 @@
 import type { ConfigurableFieldDef } from '@/vdb/framework/form-engine/form-engine-types.js';
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useEffect, useRef } from 'react';
 import { useController, useForm } from 'react-hook-form';
+import { useArgs } from 'storybook/preview-api';
 
 import { asField } from '../../../../.storybook/as-field.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
@@ -27,28 +29,53 @@ const meta = {
 export default meta;
 type Story = StoryObj<typeof meta>;
 
+// Storybook's `useArgs` throws when React state re-renders the story itself, so the state lives here.
+function SyncedRichTextInput({
+    value,
+    onChange,
+}: Readonly<{ value: string; onChange(value: string): void }>) {
+    const { control } = useForm({ defaultValues: { content: value } });
+    const { field } = useController({ control, name: 'content' });
+    const { onChange: setContent } = field;
+    const containerRef = useRef<HTMLDivElement>(null);
+    useEffect(() => {
+        // Each edit comes back from Storybook as an arg with a delay. Applying it during typing
+        // would drop newer characters, so args only change the editor while it is not focused.
+        const isEditing = document.hasFocus() && containerRef.current?.contains(document.activeElement);
+        if (!isEditing) {
+            setContent(value);
+        }
+    }, [value, setContent]);
+    return (
+        <div ref={containerRef} className="w-[600px]">
+            <RichTextInput
+                {...field}
+                onChange={newValue => {
+                    setContent(newValue);
+                    onChange(newValue);
+                }}
+            />
+        </div>
+    );
+}
+
 export const Playground: Story = {
     args: {
         value: '<p>Edit this <strong>rich text</strong> content!</p>',
     },
-    render: args => {
-        const { register } = useForm();
-        const field = register('content');
-        return (
-            <div className="w-[600px]">
-                <RichTextInput {...asField(field)} {...args} />
-            </div>
-        );
+    render: () => {
+        const [{ value }, updateArgs] = useArgs<{ value: string }>();
+        return <SyncedRichTextInput value={value} onChange={newValue => updateArgs({ value: newValue })} />;
     },
 };
 
 export const EmptyEditor: Story = {
     render: () => {
-        const { register } = useForm();
-        const field = register('empty');
+        const { control } = useForm({ defaultValues: { empty: '' } });
+        const { field } = useController({ control, name: 'empty' });
         return (
             <div className="w-[600px]">
-                <RichTextInput {...asField(field)} />
+                <RichTextInput {...field} />
             </div>
         );
     },
@@ -102,25 +129,26 @@ export const WithValidationError: Story = {
 
 export const WithComplexContent: Story = {
     render: () => {
-        const { register } = useForm();
-        const field = register('complex');
+        const { control } = useForm({
+            defaultValues: {
+                complex: `
+                    <h2>Product Description</h2>
+                    <p>This is a <strong>high-quality</strong> product with the following features:</p>
+                    <ul>
+                        <li>Feature one with <em>emphasis</em></li>
+                        <li>Feature two with a <a href="https://example.com">link</a></li>
+                        <li>Feature three</li>
+                    </ul>
+                    <blockquote>
+                        <p>Customer testimonial goes here</p>
+                    </blockquote>
+                `,
+            },
+        });
+        const { field } = useController({ control, name: 'complex' });
         return (
             <div className="w-[600px]">
-                <RichTextInput
-                    {...asField(field)}
-                    value={`
-                        <h2>Product Description</h2>
-                        <p>This is a <strong>high-quality</strong> product with the following features:</p>
-                        <ul>
-                            <li>Feature one with <em>emphasis</em></li>
-                            <li>Feature two with a <a href="https://example.com">link</a></li>
-                            <li>Feature three</li>
-                        </ul>
-                        <blockquote>
-                            <p>Customer testimonial goes here</p>
-                        </blockquote>
-                    `}
-                />
+                <RichTextInput {...field} />
             </div>
         );
     },

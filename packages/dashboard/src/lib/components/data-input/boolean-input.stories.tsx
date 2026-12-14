@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { useForm } from 'react-hook-form';
+import { useController, useForm } from 'react-hook-form';
+import { useArgs } from 'storybook/preview-api';
 
 import { asField } from '../../../../.storybook/as-field.js';
 import { withDescription } from '../../../../.storybook/with-description.js';
@@ -31,10 +32,11 @@ export const Playground: Story = {
     },
     render: args => {
         const { register } = useForm();
+        const [, updateArgs] = useArgs();
         const field = register('playground');
         return (
             <div className="flex items-center gap-2">
-                <BooleanInput {...asField(field)} {...args} />
+                <BooleanInput {...asField(field)} {...args} onChange={value => updateArgs({ value })} />
                 <label className="text-sm font-medium">Enable notifications</label>
             </div>
         );
@@ -43,7 +45,13 @@ export const Playground: Story = {
 
 export const ProductSettings: Story = {
     render: () => {
-        const { register } = useForm();
+        const { control } = useForm({
+            defaultValues: { enabled: false, featured: false, trackInventory: false, allowBackorder: false },
+        });
+        const { field: enabled } = useController({ control, name: 'enabled' });
+        const { field: featured } = useController({ control, name: 'featured' });
+        const { field: trackInventory } = useController({ control, name: 'trackInventory' });
+        const { field: allowBackorder } = useController({ control, name: 'allowBackorder' });
         return (
             <div className="w-[350px] space-y-3">
                 <div className="flex items-center justify-between">
@@ -53,28 +61,28 @@ export const ProductSettings: Story = {
                             Make this product visible in the catalog
                         </p>
                     </div>
-                    <BooleanInput {...asField(register('enabled'))} />
+                    <BooleanInput {...enabled} />
                 </div>
                 <div className="flex items-center justify-between">
                     <div>
                         <label className="text-sm font-medium">Featured</label>
                         <p className="text-xs text-muted-foreground">Show on homepage</p>
                     </div>
-                    <BooleanInput {...asField(register('featured'))} />
+                    <BooleanInput {...featured} />
                 </div>
                 <div className="flex items-center justify-between">
                     <div>
                         <label className="text-sm font-medium">Track inventory</label>
                         <p className="text-xs text-muted-foreground">Monitor stock levels</p>
                     </div>
-                    <BooleanInput {...asField(register('trackInventory'))} />
+                    <BooleanInput {...trackInventory} />
                 </div>
                 <div className="flex items-center justify-between">
                     <div>
                         <label className="text-sm font-medium">Allow backorder</label>
                         <p className="text-xs text-muted-foreground">Accept orders when out of stock</p>
                     </div>
-                    <BooleanInput {...asField(register('allowBackorder'))} />
+                    <BooleanInput {...allowBackorder} />
                 </div>
             </div>
         );
@@ -83,16 +91,18 @@ export const ProductSettings: Story = {
 
 export const StringValues: Story = {
     render: () => {
-        const { register } = useForm();
+        const { control } = useForm({ defaultValues: { trueValue: 'true', falseValue: 'false' } });
+        const { field: trueValue } = useController({ control, name: 'trueValue' });
+        const { field: falseValue } = useController({ control, name: 'falseValue' });
         return (
             <div className="space-y-4">
                 <div className="flex items-center gap-2">
-                    <BooleanInput {...asField(register('trueValue'))} />
+                    <BooleanInput {...trueValue} />
                     <label className="text-sm font-medium">String value: "true"</label>
                 </div>
 
                 <div className="flex items-center gap-2">
-                    <BooleanInput {...asField(register('falseValue'))} />
+                    <BooleanInput {...falseValue} />
                     <label className="text-sm font-medium">String value: "false"</label>
                 </div>
 
