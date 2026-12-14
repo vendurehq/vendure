@@ -6,6 +6,7 @@ import {
     DropdownMenuTrigger,
 } from '@/vdb/components/ui/dropdown-menu.js';
 import { AssetFragment } from '@/vdb/graphql/fragments.js';
+import { cn } from '@/vdb/lib/utils.js';
 import {
     closestCenter,
     DndContext,
@@ -26,7 +27,7 @@ import {
 import { CSS } from '@dnd-kit/utilities';
 import { Trans, useLingui } from '@lingui/react/macro';
 import { EllipsisIcon, ImageIcon, PaperclipIcon, PlusIcon } from 'lucide-react';
-import { type ReactNode, useCallback, useEffect, useState } from 'react';
+import { type ComponentProps, type ReactNode, useCallback, useEffect, useState } from 'react';
 
 import { AssetPickerDialog } from './asset/asset-picker-dialog.js';
 import { AssetPreviewDialog } from './asset/asset-preview-dialog.js';
@@ -50,6 +51,31 @@ interface EntityAssetsProps {
     onChange?: (change: EntityAssetValue) => void;
 }
 
+// The featured image, as a button that opens its preview
+function FeaturedImageButton({
+    asset,
+    className,
+    imageClassName,
+    ...props
+}: Omit<ComponentProps<typeof Button>, 'className'> & {
+    asset: Asset;
+    className: string;
+    imageClassName: string;
+}) {
+    const { t } = useLingui();
+    return (
+        <Button
+            variant="link"
+            // eslint-disable-next-line vendure/button-repaint-syntax -- OSS-1775: the design system has no pressable image tile
+            className={cn('p-0 active:scale-none', className)}
+            aria-label={t`Preview of ${asset.name}`}
+            {...props}
+        >
+            <VendureImage asset={asset} mode="crop" preset="small" className={imageClassName} />
+        </Button>
+    );
+}
+
 // FeaturedAsset component
 interface FeaturedAssetProps {
     featuredAsset?: Asset | null;
@@ -64,27 +90,18 @@ function FeaturedAsset({
     onSelectAssets,
     onPreviewAsset,
 }: FeaturedAssetProps) {
-    const { t } = useLingui();
     return (
         <div
             data-testid="entity-assets-featured"
             className={`flex items-center justify-center ${compact ? 'h-40' : 'h-64'} border border-dashed rounded-md`}
         >
             {featuredAsset ? (
-                <Button
-                    variant="link"
-                    // eslint-disable-next-line vendure/button-repaint-syntax -- OSS-1775: the design system has no pressable image tile
-                    className="h-full max-w-full rounded-sm border-0 p-0 active:scale-none"
-                    aria-label={t`Preview of ${featuredAsset.name}`}
+                <FeaturedImageButton
+                    asset={featuredAsset}
                     onClick={() => onPreviewAsset(featuredAsset)}
-                >
-                    <VendureImage
-                        asset={featuredAsset}
-                        mode="crop"
-                        preset="small"
-                        className="max-w-full max-h-full object-contain"
-                    />
-                </Button>
+                    className="h-full max-w-full rounded-sm border-0"
+                    imageClassName="max-w-full max-h-full object-contain"
+                />
             ) : (
                 <div
                     className="flex flex-col items-center justify-center text-muted-foreground cursor-pointer"
@@ -203,7 +220,6 @@ export function EntityAssets({
     multiSelect = true,
     onChange,
 }: EntityAssetsProps) {
-    const { t } = useLingui();
     const [assets, setAssets] = useState<Asset[]>([...initialAssets]);
     const [featuredAsset, setFeaturedAsset] = useState<Asset | undefined | null>(initialFeaturedAsset);
     const [isPickerOpen, setIsPickerOpen] = useState(false);
@@ -367,21 +383,13 @@ export function EntityAssets({
                 <div data-asset-count={many ? 'many' : 'few'} className="flex items-start gap-2">
                     {featuredAsset && (
                         // Two thumbnail rows and the gap between them.
-                        <Button
-                            variant="link"
+                        <FeaturedImageButton
                             data-testid="entity-assets-featured"
-                            // eslint-disable-next-line vendure/button-repaint-syntax -- OSS-1775: the design system has no pressable image tile
-                            className="size-34 cursor-zoom-in overflow-hidden rounded-md border-border bg-muted bg-clip-border p-0 active:scale-none"
-                            aria-label={t`Preview of ${featuredAsset.name}`}
+                            asset={featuredAsset}
                             onClick={() => setPreviewAsset(featuredAsset)}
-                        >
-                            <VendureImage
-                                asset={featuredAsset}
-                                mode="crop"
-                                preset="small"
-                                className="size-full object-cover"
-                            />
-                        </Button>
+                            className="size-34 cursor-zoom-in overflow-hidden rounded-md border-border bg-muted bg-clip-border"
+                            imageClassName="size-full object-cover"
+                        />
                     )}
                     <AssetList
                         assets={assets}
